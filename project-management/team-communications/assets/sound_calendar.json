@@ -1,0 +1,78 @@
+{
+  "team": "Sound team",
+  "currency": "USD",
+  "people": [
+    {
+      "id": "amara",
+      "name": "Amara",
+      "hourly_cost": 118
+    },
+    {
+      "id": "dev",
+      "name": "Dev",
+      "hourly_cost": 92
+    },
+    {
+      "id": "priya",
+      "name": "Priya",
+      "hourly_cost": 135
+    },
+    {
+      "id": "kai",
+      "name": "Kai",
+      "hourly_cost": 122
+    }
+  ],
+  "meetings": [
+    {
+      "id": "s1",
+      "title": "Daily standup",
+      "type": "sync-up",
+      "occurrences_per_week": 5,
+      "duration_min": 15,
+      "day": "mon",
+      "start_utc": "13:00",
+      "attendees": [
+        "amara",
+        "dev",
+        "priya"
+      ],
+      "has_agenda": true,
+      "has_notes": true,
+      "decisions_last_month": 6
+    },
+    {
+      "id": "s2",
+      "title": "Backlog grooming",
+      "type": "working-session",
+      "occurrences_per_week": 1,
+      "duration_min": 45,
+      "day": "wed",
+      "start_utc": "12:00",
+      "attendees": [
+        "kai",
+        "amara",
+        "dev"
+      ],
+      "has_agenda": true,
+      "has_notes": true,
+      "decisions_last_month": 6
+    },
+    {
+      "id": "s3",
+      "title": "Metrics review",
+      "type": "working-session",
+      "occurrences_per_week": 1,
+      "duration_min": 30,
+      "day": "thu",
+      "start_utc": "13:00",
+      "attendees": [
+        "kai",
+        "priya"
+      ],
+      "has_agenda": true,
+      "has_notes": true,
+      "decisions_last_month": 3
+    }
+  ]
+}

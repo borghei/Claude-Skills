@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/org_health_scorer.py",
+      "args": [
+        "assets/sample_org_metrics.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/org_health_scorer.py",
+      "args": [
+        "assets/flawed_org_metrics.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/org_health_scorer.py",
+      "args": [
+        "assets/malformed_org_metrics.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/org_health_scorer.py",
+      "args": [
+        "assets/flawed_org_metrics.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/compensation_analyzer.py",
+      "args": [
+        "assets/sample_comp_data.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/compensation_analyzer.py",
+      "args": [
+        "assets/flawed_comp_data.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/compensation_analyzer.py",
+      "args": [
+        "assets/malformed_comp_data.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/compensation_analyzer.py",
+      "args": [
+        "assets/flawed_comp_data.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/workforce_dashboard.py",
+      "args": [
+        "assets/sample_workforce.csv",
+        "--as-of",
+        "2026-03-31"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/workforce_dashboard.py",
+      "args": [
+        "assets/flawed_workforce.csv",
+        "--as-of",
+        "2026-03-31"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/workforce_dashboard.py",
+      "args": [
+        "assets/malformed_workforce.csv",
+        "--as-of",
+        "2026-03-31"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/workforce_dashboard.py",
+      "args": [
+        "assets/flawed_workforce.csv",
+        "--format",
+        "json",
+        "--as-of",
+        "2026-03-31"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

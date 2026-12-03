@@ -75,17 +75,17 @@ What are you building?
 
 ```bash
 # 1. Generate a schema from flags (or --from-python FILE --function NAME, or --from-config FILE)
-python scripts/schema_generator.py --name search_docs \
+python3 scripts/schema_generator.py --name search_docs \
     --desc "Search internal docs by keyword and return the top matches" \
     --param "query:string:required:Search terms" --param "limit:integer:optional:Max results" \
     --protocol openai --strict --output /tmp/search_docs.json
 
 # 2. Validate it (auto-detects MCP, A2A agent card, OpenAI single tool / tools list / functions list)
-python scripts/protocol_validator.py assets/sample_mcp_tool.json assets/sample_openai_tool.json --strict  # PASS, exit 0
-python scripts/protocol_validator.py assets/sample_mcp_tool_flawed.json --strict                         # 2 errors, exit 1
+python3 scripts/protocol_validator.py assets/sample_mcp_tool.json assets/sample_openai_tool.json --strict  # PASS, exit 0
+python3 scripts/protocol_validator.py assets/sample_mcp_tool_flawed.json --strict                         # 2 errors, exit 1
 
 # 3. Map capabilities across files: inventory, duplicate names, compatibility matrix, quality gaps
-python scripts/capability_mapper.py assets/sample_mcp_tool.json assets/sample_openai_tool.json
+python3 scripts/capability_mapper.py assets/sample_mcp_tool.json assets/sample_openai_tool.json
 ```
 
 ## Tools Overview
@@ -96,10 +96,12 @@ python scripts/capability_mapper.py assets/sample_mcp_tool.json assets/sample_op
 | `protocol_validator.py` | Naming, description quality, types, required-vs-properties consistency, strict-mode rules | `--protocol auto\|mcp\|a2a\|openai`, `--strict`, `--json` |
 | `capability_mapper.py` | Inventory and duplicate detection across protocols; reads everything the generator writes | `--detect-conflicts`, `--compatibility-matrix`, `--gap-analysis`, `--scan-dir`, `--json` |
 
-**Exit codes.** `protocol_validator.py`: `0` no errors, `1` validation errors, `2` missing file or
-invalid JSON. `capability_mapper.py`: `0` clean, `1` an unreadable protocol file or a likely
-duplicate tool (same name and description in two places, as in step 3), `2` missing file or
-directory. `schema_generator.py`: `0` written, `2` bad arguments.
+**Exit codes.** `protocol_validator.py`: `0` no errors, `1` validation errors, `2` missing file,
+invalid JSON or non-UTF-8 input. `capability_mapper.py`: `0` clean, `1` a likely duplicate
+tool or quality gap (same name and description in two places, as in step 3), `2` unusable input
+(missing file, a directory passed as FILE, or no readable capabilities, including non-UTF-8 or
+invalid JSON when it is the only input). `schema_generator.py`: `0` written, `2` bad arguments
+(non-snake_case `--name` for mcp/openai, unknown param type, missing `--desc`).
 
 **Done when:** every schema passes `protocol_validator.py --strict`, each tool description says
 what it does, when to use it and what it returns, and the mapper shows no unintended duplicates

@@ -30,7 +30,7 @@ Run candidates through these gates **in order**. Anything that fails a gate is g
 7. **Trademark test:** Search USPTO TESS (or your jurisdiction). Any live trademark in the same Nice class?
 8. **Domain test:** Check at least 3 TLDs (.com, .ai, .io, .co). At least one needs to be obtainable at a reasonable price.
 
-After this filter, you typically lose 80-90% of candidates. That is the filter doing its job.
+The filter rejects names; how many depends on your seeds. With `assets/sample_seeds.txt`, `name_generator.py` reports 128 of 162 candidates passing the automated gates (the other checks above are manual), so expect to cut hard by hand after the tool.
 
 ---
 
@@ -56,7 +56,7 @@ After this filter, you typically lose 80-90% of candidates. That is the filter d
 - **The future-locking name.** "PetSitterApp" is great until you expand to dog walking, vet bookings, and pet insurance.
 - **The pun that ages out.** Cultural pun names date themselves to a specific year (and not always flatteringly).
 - **The unsearchable name.** Any common dictionary word will cost you SEO investment that goes elsewhere if you pick a distinct name.
-- **The "we'll fix it later" rebrand.** Rebrands cost 5-10x what picking the right name costs upfront.
+- **The "we'll fix it later" rebrand.** Rebrands usually cost far more than picking the right name upfront (rule of thumb, no sourced figure).
 
 ---
 

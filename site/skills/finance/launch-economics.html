@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Launch Economics - Claude Skills</title>
-  <meta name="description" content="Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, or deciding whether ">
+  <meta name="description" content="Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/finance/launch-economics.html">
   <meta property="og:title" content="Launch Economics - Claude Skills">
-  <meta property="og:description" content="Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, or deciding whether ">
+  <meta property="og:description" content="Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/finance/launch-economics.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Launch Economics", "description": "Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking \"is this profitable\", finding break-even, sizing startup cash, or deciding whether to launch.", "applicationCategory": "Finance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/finance/launch-economics.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Launch Economics", "description": "Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking \"is this profitable\", finding break-even, sizing startup cash, stress-testing a price, or deciding whether to launch, wait or rework.", "applicationCategory": "Finance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/finance/launch-economics.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Launch Economics</h1>
-    <p class="page-subtitle">Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, or deciding whether to launch.</p>
+    <p class="page-subtitle">Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, stress-testing a price, or deciding whether to launch, wait or rework.</p>
     <div class="badge-bar"><span class="badge badge-domain">Finance</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">unit-economics</span><span class="tag">break-even</span><span class="tag">cash-runway</span><span class="tag">small-business</span><span class="tag">launch</span><span class="tag">viability</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Launch Economics (Finance domain).
 
-Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, or deciding whether to launch.
+Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, stress-testing a price, or deciding whether to launch, wait or rework.
 
 Margins decide whether a good idea is a business. This skill builds the numbers for a business that has not opened yet: what each sale leaves after its own costs, how many sales a day cover the fixed costs, what year one looks like
 
@@ -427,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Launch Economics (Finance domain).
 
-Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, or deciding whether to launch.
+Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, stress-testing a price, or deciding whether to launch, wait or rework.
 
 Margins decide whether a good idea is a business. This skill builds the numbers for a business that has not opened yet: what each sale leaves after its own costs, how many sales a day cover the fixed costs, what year one looks like
 
@@ -531,10 +533,12 @@ assumptions at the top, with every assumed line tagged `estimate`.
 
 ## Quick Start
 
+Run from the repository root. Sample inputs ship in `assets/`.
+
 ```bash
 # 1. Model the economics (exit 1 if any check fails)
 python3 finance/launch-economics/scripts/launch_economics.py \
-  --input finance/launch-economics/assets/sample_launch_numbers.json
+  finance/launch-economics/assets/sample_launch_numbers_flawed.json
 
 # 2. Save the report as JSON for the verdict
 python3 finance/launch-economics/scripts/launch_economics.py \
@@ -547,14 +551,42 @@ python3 finance/launch-economics/scripts/viability_verdict.py \
   --evidence finance/launch-economics/assets/sample_evidence.json
 ```
 
+Real output of step 1 (excerpt, flawed sample, exit 1):
+
+```text
+Launch economics — Night Owl, a late-night dessert delivery kitchen (deliberately flawed example)
+Price per order: 14.00   unit cost: 12.00   contribution: 2.00 (14%)
+Break-even: 240.0 order/day   plan: 160/day   capacity: 120.0
+Findings: 4 fail, 3 warn
+  [FAIL] break-even needs 240/day but capacity is 120/day
+         fix: raise price to 16.00 (break-even at capacity) or cut fixed costs below 7,200/month
+...
+FIX 4 issues
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `launch_economics.py`: no fail finding (text ends `PASS`). `viability_verdict.py`: VIABLE or UNCONFIRMED |
+| 1 | `launch_economics.py`: at least one fail finding (text ends `FIX n issues`). `viability_verdict.py`: NOT YET or INCOMPLETE |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, non-finite or negative numbers, zero price or plan, empty cost lists, bad evidence. One-line `error:` message, never a traceback |
+
+Every fail or warn finding carries a `fix:` line with a concrete value; the report
+ends with at most three ranked next actions. The thresholds (80% month-1 ramp, 50%
+estimate share, 12-month payback, 5% real conversion, 25% panel buy rate, 30 people
+reached, 1.2x funding buffer) are internal heuristics for small launches, not
+published benchmarks; the evidence file can override the verdict thresholds.
+
 ## Tools Overview
 
 | Tool | Input | Output | Exit codes |
 |------|-------|--------|------------|
-| `launch_economics.py` | Numbers JSON | Contribution, break-even/day, margin at plan, 12-month table, cash needed, payback month, four what-ifs, findings | 0 clean, 1 fail finding, 2 bad input |
+| `launch_economics.py` | Numbers JSON (positional or `--input`) | Contribution, break-even/day, margin at plan, 12-month table, cash needed, payback month, four what-ifs, findings | 0 clean, 1 fail finding, 2 bad input |
 | `viability_verdict.py` | Report JSON + evidence JSON | VIABLE / UNCONFIRMED / NOT YET / INCOMPLETE with every check and next actions | 0 VIABLE or UNCONFIRMED, 1 NOT YET or INCOMPLETE, 2 bad input |
 
-Both tools are stdlib-only, deterministic, and support `--format text|json`.
+Both tools are stdlib-only, deterministic, and support `--format text|json`
+(`launch_economics.py` also accepts `--json` as an alias).
 `launch_economics.py` also takes `--price` and `--volume-factor` for quick
 what-ifs without editing the file.
 
@@ -575,7 +607,7 @@ what-ifs without editing the file.
 
 ```bash
 python3 finance/launch-economics/scripts/launch_economics.py \
-  --input numbers.json --format text
+  finance/launch-economics/assets/sample_launch_numbers.json --format text
 ```
 
 ### Workflow 2 — Find the line to watch and improve the margin
@@ -585,8 +617,8 @@ python3 finance/launch-economics/scripts/launch_economics.py \
 2. Run each improvement lever as a what-if rather than estimating its effect:
 
 ```bash
-python3 finance/launch-economics/scripts/launch_economics.py --input numbers.json --price 52
-python3 finance/launch-economics/scripts/launch_economics.py --input numbers.json --volume-factor 0.8
+python3 finance/launch-economics/scripts/launch_economics.py finance/launch-economics/assets/sample_launch_numbers.json --price 52
+python3 finance/launch-economics/scripts/launch_economics.py finance/launch-economics/assets/sample_launch_numbers.json --volume-factor 0.8
 ```
 
 3. Record three levers with the margin before and after each, and keep only the
@@ -608,7 +640,7 @@ python3 finance/launch-economics/scripts/launch_economics.py --input numbers.jso
 
 ```bash
 python3 finance/launch-economics/scripts/viability_verdict.py \
-  --economics report.json --evidence evidence.json --format json
+  --economics report.json --evidence finance/launch-economics/assets/sample_evidence.json --format json
 ```
 
 ### Validation checkpoint before sharing the memo
@@ -702,6 +734,9 @@ separate checks, and a positive steady state can coexist with all three failing.
 | `references/demand-evidence-ladder.md` | Evidence strength, test selection, threshold rationale |
 | `assets/sample_launch_numbers.json` | Sound example: a bicycle repair counter (exit 0) |
 | `assets/sample_launch_numbers_flawed.json` | Deliberately flawed example: delivery kitchen (exit 1) |
+| `assets/malformed_launch_numbers.json` | Zero price and empty cost lists (exit 2) |
+| `assets/malformed_evidence.json` | Unknown test kind and converted &gt; reached (exit 2) |
+| `assets/contract.json` | The declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_economics_report.json` | JSON report from the sound example, input for the verdict |
 | `assets/sample_economics_report_flawed.json` | JSON report from the flawed example |
 | `assets/sample_evidence.json` | Evidence that confirms demand (verdict VIABLE, exit 0) |
@@ -760,7 +795,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Launch Economics&quot;**
-   - Description: &quot;Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, or deciding whether to launch.&quot;
+   - Description: &quot;Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, stress-testing a price, or deciding whether to launch, wait or rework.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -845,10 +880,12 @@ assumptions at the top, with every assumed line tagged `estimate`.
 
 ## Quick Start
 
+Run from the repository root. Sample inputs ship in `assets/`.
+
 ```bash
 # 1. Model the economics (exit 1 if any check fails)
 python3 finance/launch-economics/scripts/launch_economics.py \
-  --input finance/launch-economics/assets/sample_launch_numbers.json
+  finance/launch-economics/assets/sample_launch_numbers_flawed.json
 
 # 2. Save the report as JSON for the verdict
 python3 finance/launch-economics/scripts/launch_economics.py \
@@ -861,14 +898,42 @@ python3 finance/launch-economics/scripts/viability_verdict.py \
   --evidence finance/launch-economics/assets/sample_evidence.json
 ```
 
+Real output of step 1 (excerpt, flawed sample, exit 1):
+
+```text
+Launch economics — Night Owl, a late-night dessert delivery kitchen (deliberately flawed example)
+Price per order: 14.00   unit cost: 12.00   contribution: 2.00 (14%)
+Break-even: 240.0 order/day   plan: 160/day   capacity: 120.0
+Findings: 4 fail, 3 warn
+  [FAIL] break-even needs 240/day but capacity is 120/day
+         fix: raise price to 16.00 (break-even at capacity) or cut fixed costs below 7,200/month
+...
+FIX 4 issues
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `launch_economics.py`: no fail finding (text ends `PASS`). `viability_verdict.py`: VIABLE or UNCONFIRMED |
+| 1 | `launch_economics.py`: at least one fail finding (text ends `FIX n issues`). `viability_verdict.py`: NOT YET or INCOMPLETE |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, non-finite or negative numbers, zero price or plan, empty cost lists, bad evidence. One-line `error:` message, never a traceback |
+
+Every fail or warn finding carries a `fix:` line with a concrete value; the report
+ends with at most three ranked next actions. The thresholds (80% month-1 ramp, 50%
+estimate share, 12-month payback, 5% real conversion, 25% panel buy rate, 30 people
+reached, 1.2x funding buffer) are internal heuristics for small launches, not
+published benchmarks; the evidence file can override the verdict thresholds.
+
 ## Tools Overview
 
 | Tool | Input | Output | Exit codes |
 |------|-------|--------|------------|
-| `launch_economics.py` | Numbers JSON | Contribution, break-even/day, margin at plan, 12-month table, cash needed, payback month, four what-ifs, findings | 0 clean, 1 fail finding, 2 bad input |
+| `launch_economics.py` | Numbers JSON (positional or `--input`) | Contribution, break-even/day, margin at plan, 12-month table, cash needed, payback month, four what-ifs, findings | 0 clean, 1 fail finding, 2 bad input |
 | `viability_verdict.py` | Report JSON + evidence JSON | VIABLE / UNCONFIRMED / NOT YET / INCOMPLETE with every check and next actions | 0 VIABLE or UNCONFIRMED, 1 NOT YET or INCOMPLETE, 2 bad input |
 
-Both tools are stdlib-only, deterministic, and support `--format text|json`.
+Both tools are stdlib-only, deterministic, and support `--format text|json`
+(`launch_economics.py` also accepts `--json` as an alias).
 `launch_economics.py` also takes `--price` and `--volume-factor` for quick
 what-ifs without editing the file.
 
@@ -889,7 +954,7 @@ what-ifs without editing the file.
 
 ```bash
 python3 finance/launch-economics/scripts/launch_economics.py \
-  --input numbers.json --format text
+  finance/launch-economics/assets/sample_launch_numbers.json --format text
 ```
 
 ### Workflow 2 — Find the line to watch and improve the margin
@@ -899,8 +964,8 @@ python3 finance/launch-economics/scripts/launch_economics.py \
 2. Run each improvement lever as a what-if rather than estimating its effect:
 
 ```bash
-python3 finance/launch-economics/scripts/launch_economics.py --input numbers.json --price 52
-python3 finance/launch-economics/scripts/launch_economics.py --input numbers.json --volume-factor 0.8
+python3 finance/launch-economics/scripts/launch_economics.py finance/launch-economics/assets/sample_launch_numbers.json --price 52
+python3 finance/launch-economics/scripts/launch_economics.py finance/launch-economics/assets/sample_launch_numbers.json --volume-factor 0.8
 ```
 
 3. Record three levers with the margin before and after each, and keep only the
@@ -922,7 +987,7 @@ python3 finance/launch-economics/scripts/launch_economics.py --input numbers.jso
 
 ```bash
 python3 finance/launch-economics/scripts/viability_verdict.py \
-  --economics report.json --evidence evidence.json --format json
+  --economics report.json --evidence finance/launch-economics/assets/sample_evidence.json --format json
 ```
 
 ### Validation checkpoint before sharing the memo
@@ -1016,6 +1081,9 @@ separate checks, and a positive steady state can coexist with all three failing.
 | `references/demand-evidence-ladder.md` | Evidence strength, test selection, threshold rationale |
 | `assets/sample_launch_numbers.json` | Sound example: a bicycle repair counter (exit 0) |
 | `assets/sample_launch_numbers_flawed.json` | Deliberately flawed example: delivery kitchen (exit 1) |
+| `assets/malformed_launch_numbers.json` | Zero price and empty cost lists (exit 2) |
+| `assets/malformed_evidence.json` | Unknown test kind and converted &gt; reached (exit 2) |
+| `assets/contract.json` | The declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_economics_report.json` | JSON report from the sound example, input for the verdict |
 | `assets/sample_economics_report_flawed.json` | JSON report from the flawed example |
 | `assets/sample_evidence.json` | Evidence that confirms demand (verdict VIABLE, exit 0) |
@@ -1074,7 +1142,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Launch Economics&quot;**
-   - Description: &quot;Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, or deciding whether to launch.&quot;
+   - Description: &quot;Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new business that has not opened. Use when asking &quot;is this profitable&quot;, finding break-even, sizing startup cash, stress-testing a price, or deciding whether to launch, wait or rework.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1134,9 +1202,11 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python finance/launch-economics/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># 1. Model the economics (exit 1 if any check fails)
+  <h2>Quick Start</h2>Run from the repository root. Sample inputs ship in `assets/`.
+
+<pre><code># 1. Model the economics (exit 1 if any check fails)
 python3 finance/launch-economics/scripts/launch_economics.py \
-  --input finance/launch-economics/assets/sample_launch_numbers.json
+  finance/launch-economics/assets/sample_launch_numbers_flawed.json
 
 # 2. Save the report as JSON for the verdict
 python3 finance/launch-economics/scripts/launch_economics.py \
@@ -1148,7 +1218,19 @@ python3 finance/launch-economics/scripts/viability_verdict.py \
   --economics report.json \
   --evidence finance/launch-economics/assets/sample_evidence.json
 </code></pre>
-  <h2>Related Skills in Finance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/finance/business-investment-advisor.html" class="skill-card" style="text-decoration:none"><h3>Business Investment Advisor</h3><p>This skill should be used when the user asks to &quot;screen investments&quot;, &quot;analyze a portfolio&quot;,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/financial-analyst.html" class="skill-card" style="text-decoration:none"><h3>Financial Analyst</h3><p>Performs financial ratio analysis, DCF valuation, budget variance analysis, and rolling forecast...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/saas-metrics-coach.html" class="skill-card" style="text-decoration:none"><h3>Saas Metrics Coach</h3><p>This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS...</p></a></div>
+
+Real output of step 1 (excerpt, flawed sample, exit 1):
+
+<pre><code>Launch economics — Night Owl, a late-night dessert delivery kitchen (deliberately flawed example)
+Price per order: 14.00   unit cost: 12.00   contribution: 2.00 (14%)
+Break-even: 240.0 order/day   plan: 160/day   capacity: 120.0
+Findings: 4 fail, 3 warn
+  [FAIL] break-even needs 240/day but capacity is 120/day
+         fix: raise price to 16.00 (break-even at capacity) or cut fixed costs below 7,200/month
+...
+FIX 4 issues
+</code></pre>
+  <h2>Related Skills in Finance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/finance/business-investment-advisor.html" class="skill-card" style="text-decoration:none"><h3>Business Investment Advisor</h3><p>Screens and ranks investment opportunities, analyzes portfolio concentration and liquidity, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/financial-analyst.html" class="skill-card" style="text-decoration:none"><h3>Financial Analyst</h3><p>Computes financial ratios, a DCF valuation, budget-vs-actual variances and a scenario forecast...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/saas-metrics-coach.html" class="skill-card" style="text-decoration:none"><h3>Saas Metrics Coach</h3><p>Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/finance/launch-economics/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

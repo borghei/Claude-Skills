@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/_repo_input.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "assets/links_sound"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/api_doc_validator.py",
+      "args": [
+        "assets/api_sound/src",
+        "assets/api_sound/docs"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/drift_analyzer.py",
+      "args": [
+        "assets/sound_repo.bundle",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/doc_staleness_scorer.py",
+      "args": [
+        "assets/sound_repo.bundle",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "assets/links_flawed"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/api_doc_validator.py",
+      "args": [
+        "assets/api_flawed/src",
+        "assets/api_flawed/docs"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/drift_analyzer.py",
+      "args": [
+        "assets/flawed_repo.bundle",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/doc_staleness_scorer.py",
+      "args": [
+        "assets/flawed_repo.bundle",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "assets/links_malformed"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/api_doc_validator.py",
+      "args": [
+        "assets/api_malformed/src",
+        "assets/api_malformed/docs"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/drift_analyzer.py",
+      "args": [
+        "assets/malformed_repo.bundle"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/doc_staleness_scorer.py",
+      "args": [
+        "assets/malformed_repo.bundle"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "assets/links_flawed",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/api_doc_validator.py",
+      "args": [
+        "assets/api_flawed/src",
+        "assets/api_flawed/docs",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/drift_analyzer.py",
+      "args": [
+        "assets/flawed_repo.bundle",
+        "--as-of",
+        "2026-12-01",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/doc_staleness_scorer.py",
+      "args": [
+        "assets/flawed_repo.bundle",
+        "--as-of",
+        "2026-12-01",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

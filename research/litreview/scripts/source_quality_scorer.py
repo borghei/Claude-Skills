@@ -1,265 +1,230 @@
 #!/usr/bin/env python3
 """
-source_quality_scorer.py — Score literature sources on quality + relevance.
+source_quality_scorer.py - triage literature sources on six quality checks plus relevance.
 
-Reads a JSON of sources with metadata; rates each on 6 quality dimensions
-(methodology, sample, peer review, reproducibility, recency, citation
-impact) + relevance to research question; triages as include / exclude /
-read-in-full.
+Each source is checked on: methodology described, sample adequate, peer review, data/code
+available, recency, citation rate. A check is "met", "not met" or "not recorded". Missing
+metadata is reported as not recorded, never counted as a failure or a pass. There is no
+composite score: the decision follows the written rules below (an internal heuristic, not a
+published instrument; it does not replace a formal risk-of-bias tool).
 
-Stdlib only. JSON or markdown output.
+Decision rules, in order:
+  retracted                                  -> exclude
+  relevance low                              -> exclude (out of question scope)
+  relevance or >= 4 checks not recorded      -> cannot decide: complete the metadata
+  met share of recorded checks >= 0.67 and relevance high -> include (read in full)
+  met share >= 0.5                           -> candidate (read in full to decide)
+  otherwise                                  -> marginal (skim; exclude unless it adds something)
 
 Usage:
-    python3 source_quality_scorer.py --input sources.json
-    python3 source_quality_scorer.py --input sources.json --format markdown
+    python3 source_quality_scorer.py sources.json
+    python3 source_quality_scorer.py --input sources.json --format json --max-age 10
 
 Input schema:
 {
-  "as_of": "2026-05-27",
+  "as_of": "2026-05-27",                 # optional, default today
   "research_question": "...",
-  "sources": [
-      {
-          "id": "S-001",
-          "title": "Effects of X on Y in Z",
-          "authors": ["Smith J","Lee A"],
-          "year": 2023,
-          "venue": "Journal Name",
-          "venue_tier": "tier1",        # tier1|tier2|tier3|tier4|tier5
-          "peer_reviewed": true,
-          "method_described": true,
-          "sample_size_adequate": true,
-          "data_or_code_available": false,
-          "study_type": "RCT",          # RCT|cohort|case-control|review|case-study|theoretical|other
-          "citation_count": 47,
-          "preprint": false,
-          "retracted": false,
-          "relevance_to_question": "high"   # high|medium|low
-      }
-  ]
+  "sources": [{"id": "S-001", "title": "...", "year": 2023, "venue": "Journal",
+               "peer_reviewed": true, "preprint": false, "retracted": false,
+               "method_described": true, "sample_size_adequate": true,
+               "data_or_code_available": false, "citation_count": 47,
+               "study_type": "RCT", "relevance_to_question": "high"}]   # high|medium|low
 }
+Thresholds (heuristics): recent = age <= --max-age years (default 10); cited = >= 3 citations per
+year since publication (raw counts differ by field, so treat as a weak signal).
+
+Exit codes: 0 every source is include or candidate with complete metadata, 1 findings,
+2 unusable input.
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import sys
-from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
 from typing import Any
 
+from pathlib import Path
 
-VENUE_TIER_SCORES = {"tier1": 20, "tier2": 15, "tier3": 10, "tier4": 5, "tier5": 2}
-STUDY_TYPE_SCORES = {
-    "systematic-review": 15, "meta-analysis": 15, "rct": 15,
-    "cohort": 12, "case-control": 10, "case-study": 7,
-    "review": 8, "theoretical": 8, "other": 5,
-}
+from litreview_io import BadInput, emit, input_path, make_parser, parse_object, read_failed, run
 
-
-@dataclass
-class Assessment:
-    id: str
-    title: str
-    quality_score: int
-    relevance_score: int
-    total_score: int
-    decision: str
-    notes: list[str]
+CHECKS = ["methodology", "sample", "peer_review", "reproducibility", "recency", "citation_rate"]
+RELEVANCE = {"high", "medium", "low"}
 
 
-def score_source(s: dict[str, Any], current_year: int) -> Assessment:
-    notes: list[str] = []
-    quality = 0
+def _bool(s: dict, key: str):
+    v = s.get(key)
+    if v is None:
+        return None
+    if not isinstance(v, bool):
+        raise BadInput(f"source {s.get('id', '?')}: {key} must be true or false, got {v!r}")
+    return v
 
-    # Methodology
-    if s.get("method_described"):
-        quality += 10
-    else:
-        notes.append("method not described")
 
-    study = (s.get("study_type") or "other").lower().replace(" ", "-")
-    quality += STUDY_TYPE_SCORES.get(study, 5)
-    notes.append(f"study type: {study}")
+def _int(s: dict, key: str):
+    v = s.get(key)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise BadInput(f"source {s.get('id', '?')}: {key} must be a non-negative integer, got {v!r}")
+    return v
 
-    # Sample
-    if s.get("sample_size_adequate"):
-        quality += 8
-    else:
-        notes.append("sample adequacy unclear")
 
-    # Peer review
-    if s.get("peer_reviewed"):
-        quality += 10
-    elif s.get("preprint"):
-        quality += 3
-        notes.append("preprint (not peer-reviewed)")
-    else:
-        quality += 1
-        notes.append("not peer-reviewed")
+def assess(s: dict[str, Any], year_now: int, max_age: int) -> dict[str, Any]:
+    sid = s.get("id")
+    title = s.get("title")
+    if not sid or not isinstance(sid, str):
+        raise BadInput("every source needs a string 'id'")
+    label = f"{sid} {title!r}" if title else sid
+    checks: dict[str, Any] = {}
+    fixes: list[str] = []
+    reasons: list[str] = []
 
-    # Reproducibility
-    if s.get("data_or_code_available"):
-        quality += 8
-    else:
-        notes.append("data/code not available")
+    checks["methodology"] = _bool(s, "method_described")
+    checks["sample"] = _bool(s, "sample_size_adequate")
+    pr, pre = _bool(s, "peer_reviewed"), _bool(s, "preprint")
+    checks["peer_review"] = True if pr else (False if (pr is False or pre) else None)
+    checks["reproducibility"] = _bool(s, "data_or_code_available")
+    year, cites = _int(s, "year"), _int(s, "citation_count")
+    if year is not None and not 1500 <= year <= year_now + 1:
+        raise BadInput(f"source {sid}: year {year} is not a plausible publication year")
+    age = None if year is None else max(0, year_now - year)
+    checks["recency"] = None if age is None else age <= max_age
+    checks["citation_rate"] = None if (cites is None or age is None) else (cites / max(1, age) >= 3)
+    rel = s.get("relevance_to_question")
+    if rel is not None:
+        rel = str(rel).lower()
+        if rel not in RELEVANCE:
+            raise BadInput(f"source {sid}: relevance_to_question must be high, medium or low, got {rel!r}")
+    retracted = _bool(s, "retracted") or False
 
-    # Recency
-    year = int(s.get("year", 0) or 0)
-    if year > 0:
-        age = max(0, current_year - year)
-        if age <= 2:
-            quality += 10
-        elif age <= 5:
-            quality += 7
-        elif age <= 10:
-            quality += 4
-        else:
-            quality += 1
-            notes.append(f"older source ({year})")
+    for name, v in checks.items():
+        if v is None:
+            reasons.append(f"{name}: not recorded")
+    unrec = [n for n, v in checks.items() if v is None]
+    failed = [n for n, v in checks.items() if v is False]
+    met = [n for n, v in checks.items() if v is True]
+    recorded = len(met) + len(failed)
 
-    # Venue
-    tier = (s.get("venue_tier") or "tier3").lower()
-    quality += VENUE_TIER_SCORES.get(tier, 5)
-
-    # Citation impact
-    cites = int(s.get("citation_count", 0) or 0)
-    age = max(1, current_year - year) if year > 0 else 1
-    cites_per_year = cites / age
-    if cites_per_year >= 30:
-        quality += 10
-        notes.append(f"high citation impact ({cites_per_year:.1f}/yr)")
-    elif cites_per_year >= 10:
-        quality += 7
-    elif cites_per_year >= 3:
-        quality += 4
-    else:
-        quality += 1
-
-    # Penalties
-    if s.get("retracted"):
-        quality -= 100
-        notes.append("RETRACTED — exclude")
-
-    quality = max(0, min(100, quality))
-
-    relevance = {"high": 100, "medium": 60, "low": 25}.get(
-        (s.get("relevance_to_question") or "medium").lower(), 50,
-    )
-
-    total = round(quality * 0.6 + relevance * 0.4)
-
-    if s.get("retracted"):
-        decision = "exclude (retracted)"
-    elif total >= 75:
-        decision = "include (read in full)"
-    elif total >= 55:
-        decision = "candidate (read in full to decide)"
-    elif total >= 35:
-        decision = "marginal (skim first; exclude unless surprising)"
-    else:
+    if retracted:
         decision = "exclude"
-
-    return Assessment(
-        id=s.get("id", ""),
-        title=s.get("title", ""),
-        quality_score=quality,
-        relevance_score=relevance,
-        total_score=total,
-        decision=decision,
-        notes=notes,
-    )
-
-
-def score_all(state: dict[str, Any]) -> dict[str, Any]:
-    sources = state.get("sources", []) or []
-    current_year = date.today().year
-    results = [score_source(s, current_year) for s in sources]
-    results.sort(key=lambda r: r.total_score, reverse=True)
-    decision_counts: dict[str, int] = {}
-    for r in results:
-        decision_counts[r.decision] = decision_counts.get(r.decision, 0) + 1
+        reasons.insert(0, "retracted")
+        fixes.append("remove it from the review and cite the retraction notice in the exclusion log")
+    elif rel == "low":
+        decision = "exclude"
+        reasons.insert(0, "relevance low")
+        fixes.append("log it as excluded: 'outside the research question' with the title quoted")
+    elif rel is None or len(unrec) >= 4 or recorded == 0:
+        decision = "cannot decide"
+        fixes.append("fill in: " + ", ".join((["relevance_to_question"] if rel is None else [])
+                                             + [n for n in unrec]))
+    else:
+        share = len(met) / recorded
+        if share >= 0.67 and rel == "high":
+            decision = "include"
+        elif share >= 0.5:
+            decision = "candidate"
+        else:
+            decision = "marginal"
+        if decision != "include":
+            fixes.append("read the full text; " + (f"weak on: {', '.join(failed)}" if failed else "confirm relevance"))
+    if unrec and decision in ("include", "candidate", "marginal"):
+        fixes.append("record the missing metadata: " + ", ".join(unrec))
     return {
-        "as_of": state.get("as_of", ""),
-        "research_question": state.get("research_question", ""),
-        "source_count": len(sources),
-        "decision_counts": decision_counts,
-        "sources": [
-            {
-                "id": r.id, "title": r.title,
-                "quality_score": r.quality_score,
-                "relevance_score": r.relevance_score,
-                "total_score": r.total_score,
-                "decision": r.decision,
-                "notes": r.notes,
-            }
-            for r in results
-        ],
+        "id": sid, "title": title or "", "decision": decision, "relevance": rel,
+        "met": met, "not_met": failed, "not_recorded": unrec,
+        "study_type": s.get("study_type"), "preprint": bool(pre),
+        "reasons": reasons, "fix": "; ".join(fixes),
+        "needs_action": decision in ("exclude", "cannot decide", "marginal") or bool(unrec),
+        "label": label,
     }
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append("# Source Quality Assessment\n")
-    if report.get("research_question"):
-        lines.append(f"**Question:** {report['research_question']}\n")
-    lines.append(f"**Sources:** {report['source_count']}\n")
-    lines.append("## Decision counts")
-    for d, n in report["decision_counts"].items():
-        lines.append(f"- {d}: {n}")
-    lines.append("")
-    lines.append("## Sources (ranked by total score)")
-    lines.append("| ID | Quality | Relevance | Total | Decision | Title |")
-    lines.append("|----|---------|-----------|-------|----------|-------|")
-    for r in report["sources"]:
-        title = (r["title"][:60] + "…") if len(r["title"]) > 60 else r["title"]
-        lines.append(f"| {r['id']} | {r['quality_score']}/100 | {r['relevance_score']}/100 | "
-                    f"{r['total_score']} | {r['decision']} | {title} |")
-    lines.append("")
-    lines.append("## Per-source notes")
-    for r in report["sources"]:
-        if r["notes"]:
-            lines.append(f"### {r['id']} — {r['title']}")
-            for n in r["notes"]:
-                lines.append(f"- {n}")
-            lines.append("")
-    return "\n".join(lines)
+def build(state: dict[str, Any], max_age: int) -> dict[str, Any]:
+    srcs = state.get("sources")
+    if not isinstance(srcs, list) or not srcs:
+        raise BadInput("'sources' is missing or empty: add at least one source")
+    if not all(isinstance(s, dict) for s in srcs):
+        raise BadInput("every entry in 'sources' must be an object")
+    as_of = state.get("as_of")
+    try:
+        year_now = int(str(as_of)[:4]) if as_of else date.today().year
+    except ValueError:
+        raise BadInput(f"as_of must start with a year, got {as_of!r}")
+    ids = [s.get("id") for s in srcs]
+    results = [assess(s, year_now, max_age) for s in srcs]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    counts: dict[str, int] = {}
+    for r in results:
+        counts[r["decision"]] = counts.get(r["decision"], 0) + 1
+    findings = []
+    for r in results:
+        if r["needs_action"]:
+            findings.append({"source": r["id"], "quote": r["label"], "decision": r["decision"],
+                             "issue": "; ".join(r["reasons"]) or "weak on " + ", ".join(r["not_met"]),
+                             "fix": r["fix"]})
+    for d in dupes:
+        findings.append({"source": d, "quote": d, "decision": "duplicate id",
+                         "issue": "id used more than once", "fix": "give each source a unique id"})
+    return {
+        "as_of": str(as_of) if as_of else f"{year_now} (today)",
+        "research_question": state.get("research_question", ""),
+        "thresholds": {"max_age_years": max_age, "min_citations_per_year": 3,
+                       "note": "internal heuristics, not a published instrument"},
+        "read": {"sources": len(srcs)},
+        "decision_counts": counts,
+        "sources": results,
+        "findings": findings,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} source(s)",
+        "next_actions": _next(counts),
+    }
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Score literature sources on quality + relevance",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of sources")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def _next(counts: dict[str, int]) -> list[str]:
+    a = []
+    if counts.get("cannot decide"):
+        a.append("Complete the missing metadata for the 'cannot decide' sources, then re-run.")
+    if counts.get("include") or counts.get("candidate"):
+        a.append("Read the include and candidate sources in full.")
+    if counts.get("exclude") or counts.get("marginal"):
+        a.append("Write the exclusion reasons into the PRISMA log.")
+    return a[:3]
+
+
+def render(r: dict[str, Any]) -> str:
+    L = [f"Source triage as of {r['as_of']}: {r['read']['sources']} sources read",
+         "Decisions: " + ", ".join(f"{k} {v}" for k, v in sorted(r["decision_counts"].items())), ""]
+    for s in r["sources"]:
+        L.append(f"{s['id']}  {s['decision'].upper():13} met {len(s['met'])}/"
+                 f"{len(s['met']) + len(s['not_met'])} recorded, {len(s['not_recorded'])} not recorded"
+                 f"  {s['title'][:60]}")
+    if r["findings"]:
+        L += ["", "Findings:"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"  {i}. {f['quote']} -> {f['decision']}: {f['issue']}", f"     Fix: {f['fix']}"]
+    L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
+
+
+def read_json(args) -> dict[str, Any]:
+    path = input_path(args)
+    try:
+        raw = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise read_failed(path, e)
+    return parse_object(raw, path)
 
 
 def main() -> int:
-    args = parse_args()
-    try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
-        return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    report = score_all(state)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+    p = make_parser(__doc__, "Triage literature sources on quality and relevance")
+    p.add_argument("--max-age", type=int, default=10, help="years counted as recent (default 10)")
+    args = p.parse_args()
+    if args.max_age < 0:
+        raise BadInput("--max-age must be >= 0")
+    report = build(read_json(args), args.max_age)
+    emit(args, report, render(report))
+    return 1 if report["findings"] else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(main))

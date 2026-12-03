@@ -18,6 +18,9 @@ import re
 import sys
 from typing import Dict, List, Tuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nda_common import CARVEOUT_FIXES, read_nda, search, write_output  # noqa: E402
+
 
 # 10-point screening criteria with detection patterns
 SCREENING_CRITERIA = [
@@ -108,6 +111,7 @@ SCREENING_CRITERIA = [
                 "name": "use_restriction",
                 "patterns": [
                     r"(?:use|utilized?)\s+(?:solely|only|exclusively)\s+(?:for|in\s+connection)",
+                    r"(?:use|utilize)\s+(?:the\s+)?confidential\s+information\s+(?:solely|only|exclusively)",
                     r"shall\s+not\s+(?:use|utilize)\s+(?:the\s+)?confidential.*(?:except|other\s+than)",
                     r"(?:restricted|limited)\s+(?:to\s+)?(?:the\s+)?(?:purpose|permitted\s+use)",
                 ],
@@ -347,17 +351,12 @@ SCREENING_CRITERIA = [
 ]
 
 
-def read_nda(file_path: str) -> str:
-    """Read NDA text from file."""
-    if not os.path.isfile(file_path):
-        print(f"Error: File not found: {file_path}", file=sys.stderr)
-        sys.exit(1)
-    try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            return f.read()
-    except UnicodeDecodeError:
-        with open(file_path, "r", encoding="latin-1") as f:
-            return f.read()
+def _fix(check: Dict) -> str:
+    if check["name"] in CARVEOUT_FIXES:
+        return CARVEOUT_FIXES[check["name"]]
+    if check.get("negative"):
+        return f"Delete it: {check['description'].replace('No ', 'the ', 1)} is not appropriate in an NDA."
+    return f"Add a clause covering: {check['description'].lower()}."
 
 
 def evaluate_criterion(text: str, criterion: Dict) -> Dict:
@@ -368,13 +367,8 @@ def evaluate_criterion(text: str, criterion: Dict) -> Dict:
     critical_fail = False
 
     for check in criterion["checks"]:
-        found = False
-        for pattern in check["patterns"]:
-            if re.search(pattern, text_lower):
-                found = True
-                break
-
         is_negative = check.get("negative", False)
+        found, quote = search(check["patterns"], text_lower, text, skip_negated=is_negative)
 
         if is_negative:
             # For negative checks, finding the pattern means FAIL
@@ -393,6 +387,8 @@ def evaluate_criterion(text: str, criterion: Dict) -> Dict:
             "description": check["description"],
             "passed": passed,
             "negative_check": is_negative,
+            "quote": quote if is_negative and not passed else "",
+            "fix": "" if passed else _fix(check),
         })
 
     # Determine overall status for this criterion
@@ -453,7 +449,7 @@ def format_text_output(result: Dict) -> str:
     lines = []
     lines.append("NDA COMPLIANCE CHECKLIST")
     lines.append("=" * 50)
-    lines.append(f"File: {result['file']}")
+    lines.append(f"File: {result['file']} ({result['words_read']} words read)")
     lines.append(f"Overall: {result['classification']} ({result['pass_count']}/{result['total']} PASS)")
     lines.append("")
 
@@ -469,7 +465,6 @@ def format_text_output(result: Dict) -> str:
 
     lines.append("")
 
-    # Failed criteria details
     failed = [c for c in result["criteria"] if c["status"] in ("FAIL", "PARTIAL")]
     if failed:
         lines.append("DETAILS ON FAILED/PARTIAL CRITERIA")
@@ -478,10 +473,17 @@ def format_text_output(result: Dict) -> str:
             lines.append(f"  [{criterion['status']}] #{criterion['id']} {criterion['name']}")
             for check in criterion["checks"]:
                 if not check["passed"]:
-                    prefix = "  [!]" if check.get("negative_check") else "  [-]"
-                    lines.append(f"    {prefix} {check['description']}")
+                    lines.append(f"    - {check['description']}")
+                    if check["quote"]:
+                        lines.append(f"      quote: \"{check['quote']}\"")
+                    lines.append(f"      fix:   {check['fix']}")
             lines.append("")
-
+    if result["next_actions"]:
+        lines.append("NEXT ACTIONS (max 3, by impact)")
+        for i, a in enumerate(result["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+        lines.append("")
+    lines.append(result["verdict"])
     return "\n".join(lines)
 
 
@@ -495,43 +497,41 @@ def generate_checklist(file_path: str) -> Dict:
         results.append(result)
 
     classification, pass_count, total = classify_from_checklist(results)
-
+    # critical (negative-check / carveout) failures first, then the rest
+    ordered = sorted(results, key=lambda r: ({9: 0, 4: 1}.get(r["id"], 2), r["id"]))
+    actions = []
+    for r in ordered:
+        for c in r["checks"]:
+            if not c["passed"]:
+                actions.append(c["fix"] + (f' (quote: "{c["quote"]}")' if c["quote"] else ""))
+    n_fail = sum(1 for r in results if r["status"] != "PASS")
     return {
         "file": os.path.basename(file_path),
+        "words_read": len(text.split()),
         "classification": classification,
         "pass_count": pass_count,
         "total": total,
         "criteria": results,
+        "next_actions": actions[:3],
+        "verdict": (f"{classification}: all {total} criteria pass" if classification == "GREEN"
+                    else f"{classification}: {n_fail} of {total} criteria not passing"),
     }
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate a 10-point compliance checklist for an NDA."
-    )
+        description="Generate a 10-point compliance checklist for an NDA. "
+                    "Exit 0 GREEN, 1 YELLOW or RED, 2 unusable input.")
     parser.add_argument("nda_file", help="Path to NDA text file (.txt or .md)")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output in JSON format")
+                        help="Alias for --format json")
     parser.add_argument("-o", "--output", help="Write output to file")
-
     args = parser.parse_args()
     result = generate_checklist(args.nda_file)
-
-    if args.json_output:
-        output = json.dumps(result, indent=2)
-    else:
-        output = format_text_output(result)
-
-    if args.output:
-        try:
-            with open(args.output, "w", encoding="utf-8") as f:
-                f.write(output)
-            print(f"Output written to {args.output}")
-        except IOError as e:
-            print(f"Error writing to {args.output}: {e}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        print(output)
+    as_json = args.json_output or args.format == "json"
+    write_output(json.dumps(result, indent=2) if as_json else format_text_output(result), args.output)
+    sys.exit(0 if result["classification"] == "GREEN" else 1)
 
 
 if __name__ == "__main__":

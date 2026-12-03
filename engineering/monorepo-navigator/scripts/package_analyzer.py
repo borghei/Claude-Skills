@@ -1,413 +1,170 @@
 #!/usr/bin/env python3
 """
-Package Analyzer - Analyze monorepo package structure and dependencies.
+Package Analyzer - inventory a monorepo and flag dependency version drift and cycles.
 
-Detects packages in a monorepo by scanning workspace configuration files
-(pnpm-workspace.yaml, package.json workspaces, lerna.json), resolves
-internal cross-package dependencies, identifies shared external dependencies,
-and reports on package health metrics.
+Reads the workspace config and every package.json under it. Findings (exit 1):
+  * the same external dependency pinned to different specifiers in different packages
+  * internal dependency cycles
+  * package.json files matched by the workspace globs that cannot be parsed
+Orphans, leaves and roots are reported as information only.
 
-License: MIT
+Exit codes: 0 clean, 1 findings, 2 unusable input (not a directory, no workspace config,
+unreadable root package.json, no packages).
 """
 
 import argparse
-import glob
 import json
-import os
 import re
 import sys
-from dataclasses import dataclass, field, asdict
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Tuple
+
+from workspace import WorkspaceError, find_cycles, load_workspace
+
+SKIP_PREFIX = ("workspace:", "catalog:", "link:", "file:", "git", "http", "npm:")
 
 
-@dataclass
-class Package:
-    """Represents a monorepo package."""
-    name: str
-    path: str
-    version: str
-    private: bool
-    internal_deps: List[str] = field(default_factory=list)
-    external_deps: Dict[str, str] = field(default_factory=dict)
-    dev_deps: Dict[str, str] = field(default_factory=dict)
-    peer_deps: Dict[str, str] = field(default_factory=dict)
-    scripts: List[str] = field(default_factory=list)
-    has_tests: bool = False
-    has_build: bool = False
-    entry_point: Optional[str] = None
+def _ver_key(spec: str) -> Tuple[int, ...]:
+    m = re.search(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?", spec)
+    return tuple(int(x or 0) for x in m.groups()) if m else (0, 0, 0)
 
 
-@dataclass
-class AnalysisResult:
-    """Full analysis result for the monorepo."""
-    root_path: str
-    workspace_tool: str
-    total_packages: int
-    packages: List[Dict[str, Any]]
-    internal_dependency_count: int
-    shared_external_deps: List[Dict[str, Any]]
-    orphan_packages: List[str]
-    leaf_packages: List[str]
-    root_packages: List[str]
-    warnings: List[str]
+def analyze(path: str) -> dict:
+    ws = load_workspace(path)
+    pk = ws.packages
+
+    usage: Dict[str, List[Tuple[str, str, str]]] = {}   # dep -> (package, spec, section)
+    for name, info in pk.items():
+        for sec in ("dependencies", "devDependencies", "optionalDependencies"):
+            for dep, spec in info["sections"].get(sec, {}).items():
+                if dep in pk or not isinstance(spec, str) or spec.startswith(SKIP_PREFIX):
+                    continue
+                usage.setdefault(dep, []).append((name, spec, sec))
+
+    shared, findings = [], []
+    for dep, users in sorted(usage.items()):
+        if len({u[0] for u in users}) < 2:
+            continue
+        specs = sorted({u[1] for u in users})
+        drift = len(specs) > 1
+        shared.append({"name": dep, "used_by": sorted({u[0] for u in users}), "specifiers": specs, "drift": drift})
+        if drift:
+            target = max(specs, key=_ver_key)
+            behind = [u for u in users if u[1] != target]
+            quoted = "; ".join(f'{u[0]} "{u[1]}" ({u[2]})' for u in users)
+            fixes = "; ".join(f'set "{dep}": "{target}" in {pk[u[0]]["path"]}/package.json ({u[2]})' for u in behind)
+            findings.append({
+                "rule": "version-drift", "severity": "fix",
+                "evidence": f"{dep}: {quoted}",
+                "threshold": "one specifier per external dependency across the workspace (internal heuristic)",
+                "fix": f"{fixes}. Highest specifier chosen; confirm the newer major is acceptable first.",
+            })
+
+    for cyc in find_cycles(ws):
+        a, b = cyc[-2], cyc[-1]
+        sec = ws.edges[a][b]
+        findings.append({
+            "rule": "dependency-cycle", "severity": "fix",
+            "evidence": " -> ".join(cyc),
+            "threshold": "internal dependency graph must be acyclic (task runners cannot order a cycle)",
+            "fix": f'remove "{b}" from {sec} in {pk[a]["path"]}/package.json, or move the code both sides need into a new package that both depend on.',
+        })
+
+    for u in ws.unreadable:
+        findings.append({
+            "rule": "unreadable-package-json", "severity": "fix", "evidence": u,
+            "threshold": "every package.json matched by the workspace globs must parse as JSON",
+            "fix": "fix the JSON syntax in that file (or exclude its folder with a '!' glob in the workspace config).",
+        })
+
+    depended = {d for e in ws.edges.values() for d in e}
+    result = {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "exit": 0 if not findings else 1,
+        "read": {
+            "root": str(ws.root), "workspace_tool": ws.tool, "globs": ws.globs,
+            "packages": len(pk), "unreadable_package_json": len(ws.unreadable),
+            "internal_dependencies": sum(len(e) for e in ws.edges.values()),
+        },
+        "findings": findings,
+        "packages": [{
+            "name": n, "path": i["path"], "version": i["version"], "private": i["private"],
+            "internal_deps": sorted(ws.edges[n]),
+            "external_dep_count": sum(1 for s in ("dependencies", "devDependencies", "optionalDependencies")
+                                      for d in i["sections"].get(s, {}) if d not in pk),
+            "scripts": i["scripts"],
+        } for n, i in sorted(pk.items())],
+        "shared_external_deps": shared,
+        "orphan_packages": sorted(n for n in pk if n not in depended and not ws.edges[n]),
+        "leaf_packages": sorted(n for n in pk if not ws.edges[n]),
+        "root_packages": sorted(n for n in pk if n not in depended),
+        "warnings": ws.warnings,
+    }
+    nxt = []
+    if findings:
+        nxt.append("apply the fixes above, then re-run this command until it prints PASS")
+        if any(f["rule"] == "version-drift" for f in findings):
+            nxt.append("pin shared versions in one place (pnpm catalog or root overrides) so drift cannot return")
+    result["next_actions"] = nxt[:3]
+    return result
 
 
-class PackageAnalyzer:
-    """Analyzes monorepo package structure and dependencies."""
-
-    def __init__(self, root_path: str):
-        self.root_path = Path(root_path).resolve()
-        self.packages: Dict[str, Package] = {}
-        self.workspace_tool = "unknown"
-        self.warnings: List[str] = []
-
-    def analyze(self) -> AnalysisResult:
-        """Run full analysis on the monorepo."""
-        workspace_globs = self._detect_workspace_config()
-        if not workspace_globs:
-            self.warnings.append("No workspace configuration found. Scanning for package.json files.")
-            workspace_globs = ["packages/*", "apps/*", "libs/*", "modules/*"]
-
-        self._discover_packages(workspace_globs)
-        self._resolve_internal_deps()
-        self._detect_package_features()
-
-        shared_deps = self._find_shared_external_deps()
-        orphans = self._find_orphan_packages()
-        leaves = self._find_leaf_packages()
-        roots = self._find_root_packages()
-
-        return AnalysisResult(
-            root_path=str(self.root_path),
-            workspace_tool=self.workspace_tool,
-            total_packages=len(self.packages),
-            packages=[asdict(p) for p in self.packages.values()],
-            internal_dependency_count=sum(len(p.internal_deps) for p in self.packages.values()),
-            shared_external_deps=shared_deps,
-            orphan_packages=orphans,
-            leaf_packages=leaves,
-            root_packages=roots,
-            warnings=self.warnings,
-        )
-
-    def _detect_workspace_config(self) -> List[str]:
-        """Detect workspace configuration and return package globs."""
-        # Try pnpm-workspace.yaml
-        pnpm_ws = self.root_path / "pnpm-workspace.yaml"
-        if pnpm_ws.exists():
-            self.workspace_tool = "pnpm"
-            return self._parse_pnpm_workspace(pnpm_ws)
-
-        # Try root package.json workspaces field
-        root_pkg = self.root_path / "package.json"
-        if root_pkg.exists():
-            try:
-                with open(root_pkg, "r") as f:
-                    data = json.load(f)
-                workspaces = data.get("workspaces", None)
-                if isinstance(workspaces, list):
-                    self.workspace_tool = "npm/yarn"
-                    return workspaces
-                if isinstance(workspaces, dict) and "packages" in workspaces:
-                    self.workspace_tool = "yarn"
-                    return workspaces["packages"]
-            except (json.JSONDecodeError, OSError):
-                pass
-
-        # Try lerna.json
-        lerna_cfg = self.root_path / "lerna.json"
-        if lerna_cfg.exists():
-            self.workspace_tool = "lerna"
-            try:
-                with open(lerna_cfg, "r") as f:
-                    data = json.load(f)
-                return data.get("packages", ["packages/*"])
-            except (json.JSONDecodeError, OSError):
-                return ["packages/*"]
-
-        return []
-
-    def _parse_pnpm_workspace(self, filepath: Path) -> List[str]:
-        """Parse pnpm-workspace.yaml without PyYAML (stdlib only)."""
-        globs = []
-        try:
-            with open(filepath, "r") as f:
-                in_packages = False
-                for line in f:
-                    stripped = line.strip()
-                    if stripped == "packages:":
-                        in_packages = True
-                        continue
-                    if in_packages:
-                        if stripped.startswith("- "):
-                            val = stripped[2:].strip().strip("'\"")
-                            globs.append(val)
-                        elif stripped and not stripped.startswith("#"):
-                            break
-        except OSError:
-            self.warnings.append(f"Could not read {filepath}")
-        return globs
-
-    def _discover_packages(self, workspace_globs: List[str]) -> None:
-        """Find all packages matching workspace globs."""
-        for ws_glob in workspace_globs:
-            # Skip negation patterns
-            if ws_glob.startswith("!"):
-                continue
-            pattern = str(self.root_path / ws_glob / "package.json")
-            for pkg_path in sorted(glob.glob(pattern)):
-                self._load_package(Path(pkg_path))
-
-    def _load_package(self, pkg_json_path: Path) -> None:
-        """Load a single package from its package.json."""
-        try:
-            with open(pkg_json_path, "r") as f:
-                data = json.load(f)
-        except (json.JSONDecodeError, OSError) as e:
-            self.warnings.append(f"Could not parse {pkg_json_path}: {e}")
-            return
-
-        name = data.get("name")
-        if not name:
-            self.warnings.append(f"Package at {pkg_json_path.parent} has no name field")
-            return
-
-        pkg = Package(
-            name=name,
-            path=str(pkg_json_path.parent.relative_to(self.root_path)),
-            version=data.get("version", "0.0.0"),
-            private=data.get("private", False),
-            external_deps=dict(data.get("dependencies", {})),
-            dev_deps=dict(data.get("devDependencies", {})),
-            peer_deps=dict(data.get("peerDependencies", {})),
-            scripts=list(data.get("scripts", {}).keys()),
-            entry_point=data.get("main") or data.get("module") or data.get("exports"),
-        )
-        self.packages[name] = pkg
-
-    def _resolve_internal_deps(self) -> None:
-        """Separate internal workspace deps from external deps."""
-        internal_names = set(self.packages.keys())
-        for pkg in self.packages.values():
-            internal = []
-            external_only = {}
-            for dep_name, dep_version in pkg.external_deps.items():
-                if dep_name in internal_names:
-                    internal.append(dep_name)
-                else:
-                    external_only[dep_name] = dep_version
-            pkg.internal_deps = sorted(internal)
-            pkg.external_deps = external_only
-
-            # Also check devDependencies for internal refs
-            dev_external = {}
-            for dep_name, dep_version in pkg.dev_deps.items():
-                if dep_name in internal_names and dep_name not in pkg.internal_deps:
-                    pkg.internal_deps.append(dep_name)
-                else:
-                    dev_external[dep_name] = dep_version
-            pkg.dev_deps = dev_external
-            pkg.internal_deps = sorted(set(pkg.internal_deps))
-
-    def _detect_package_features(self) -> None:
-        """Detect if packages have tests, build scripts, etc."""
-        for pkg in self.packages.values():
-            pkg.has_tests = any(s in pkg.scripts for s in ("test", "test:unit", "test:e2e", "vitest"))
-            pkg.has_build = any(s in pkg.scripts for s in ("build", "compile", "bundle"))
-
-    def _find_shared_external_deps(self) -> List[Dict[str, Any]]:
-        """Find external dependencies shared across multiple packages."""
-        dep_usage: Dict[str, List[Tuple[str, str]]] = {}
-        for pkg in self.packages.values():
-            for dep_name, dep_version in pkg.external_deps.items():
-                dep_usage.setdefault(dep_name, []).append((pkg.name, dep_version))
-
-        shared = []
-        for dep_name, users in sorted(dep_usage.items()):
-            if len(users) < 2:
-                continue
-            versions = list(set(v for _, v in users))
-            entry = {
-                "name": dep_name,
-                "used_by_count": len(users),
-                "packages": [u[0] for u in users],
-                "versions": versions,
-                "version_mismatch": len(versions) > 1,
-            }
-            shared.append(entry)
-
-        shared.sort(key=lambda x: x["used_by_count"], reverse=True)
-        return shared
-
-    def _find_orphan_packages(self) -> List[str]:
-        """Find packages that nobody depends on and that depend on nothing internal."""
-        all_depended_on: Set[str] = set()
-        for pkg in self.packages.values():
-            all_depended_on.update(pkg.internal_deps)
-
-        orphans = []
-        for name, pkg in self.packages.items():
-            if name not in all_depended_on and not pkg.internal_deps:
-                orphans.append(name)
-        return sorted(orphans)
-
-    def _find_leaf_packages(self) -> List[str]:
-        """Find packages with no internal dependencies (leaves of the dep tree)."""
-        return sorted(name for name, pkg in self.packages.items() if not pkg.internal_deps)
-
-    def _find_root_packages(self) -> List[str]:
-        """Find packages that nothing else depends on (roots/apps)."""
-        all_depended_on: Set[str] = set()
-        for pkg in self.packages.values():
-            all_depended_on.update(pkg.internal_deps)
-        return sorted(name for name in self.packages if name not in all_depended_on)
-
-
-def format_human(result: AnalysisResult) -> str:
-    """Format analysis result for human-readable output."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("MONOREPO PACKAGE ANALYSIS")
-    lines.append("=" * 60)
-    lines.append(f"Root:            {result.root_path}")
-    lines.append(f"Workspace Tool:  {result.workspace_tool}")
-    lines.append(f"Total Packages:  {result.total_packages}")
-    lines.append(f"Internal Deps:   {result.internal_dependency_count}")
-    lines.append("")
-
-    # Package summary table
-    lines.append("-" * 60)
-    lines.append("PACKAGES")
-    lines.append("-" * 60)
-    for pkg in result.packages:
-        private_tag = " [private]" if pkg["private"] else ""
-        lines.append(f"  {pkg['name']}@{pkg['version']}{private_tag}")
-        lines.append(f"    Path: {pkg['path']}")
-        if pkg["internal_deps"]:
-            lines.append(f"    Internal deps: {', '.join(pkg['internal_deps'])}")
-        ext_count = len(pkg["external_deps"])
-        dev_count = len(pkg["dev_deps"])
-        lines.append(f"    External deps: {ext_count}  Dev deps: {dev_count}")
-        features = []
-        if pkg["has_build"]:
-            features.append("build")
-        if pkg["has_tests"]:
-            features.append("tests")
-        if features:
-            lines.append(f"    Features: {', '.join(features)}")
-        lines.append("")
-
-    # Leaf packages
-    if result.leaf_packages:
-        lines.append("-" * 60)
-        lines.append("LEAF PACKAGES (no internal deps)")
-        lines.append("-" * 60)
-        for name in result.leaf_packages:
-            lines.append(f"  - {name}")
-        lines.append("")
-
-    # Root packages
-    if result.root_packages:
-        lines.append("-" * 60)
-        lines.append("ROOT PACKAGES (nothing depends on them)")
-        lines.append("-" * 60)
-        for name in result.root_packages:
-            lines.append(f"  - {name}")
-        lines.append("")
-
-    # Orphan packages
-    if result.orphan_packages:
-        lines.append("-" * 60)
-        lines.append("ORPHAN PACKAGES (isolated - no internal connections)")
-        lines.append("-" * 60)
-        for name in result.orphan_packages:
-            lines.append(f"  - {name}")
-        lines.append("")
-
-    # Shared deps
-    if result.shared_external_deps:
-        lines.append("-" * 60)
-        lines.append("SHARED EXTERNAL DEPENDENCIES")
-        lines.append("-" * 60)
-        for dep in result.shared_external_deps[:15]:
-            mismatch = " [VERSION MISMATCH]" if dep["version_mismatch"] else ""
-            lines.append(f"  {dep['name']} (used by {dep['used_by_count']} packages){mismatch}")
-            if dep["version_mismatch"]:
-                lines.append(f"    Versions: {', '.join(dep['versions'])}")
-        lines.append("")
-
-    # Warnings
-    if result.warnings:
-        lines.append("-" * 60)
-        lines.append("WARNINGS")
-        lines.append("-" * 60)
-        for w in result.warnings:
-            lines.append(f"  ! {w}")
-        lines.append("")
-
-    return "\n".join(lines)
+def render_text(r: dict, only_shared: bool, only_orphans: bool) -> str:
+    L = [r["verdict"]]
+    rd = r["read"]
+    L.append(f"Read: {rd['packages']} packages via {rd['workspace_tool']} ({', '.join(rd['globs'])}); "
+             f"{rd['internal_dependencies']} internal dependencies; {rd['unreadable_package_json']} unreadable package.json")
+    if only_shared:
+        L.append("")
+        for d in r["shared_external_deps"]:
+            L.append(f"{d['name']}: {', '.join(d['specifiers'])} ({len(d['used_by'])} packages)" + (" DRIFT" if d["drift"] else ""))
+        if not r["shared_external_deps"]:
+            L.append("No external dependency is used by more than one package.")
+        return "\n".join(L)
+    if only_orphans:
+        L.append("")
+        L.extend(r["orphan_packages"] or ["No orphan packages."])
+        return "\n".join(L)
+    if r["findings"]:
+        L.append("\nFINDINGS")
+        for i, f in enumerate(r["findings"], 1):
+            L.append(f"{i}. [{f['rule']}] {f['evidence']}")
+            L.append(f"   rule: {f['threshold']}")
+            L.append(f"   fix: {f['fix']}")
+    L.append("\nPACKAGES")
+    for p in r["packages"]:
+        deps = f"  internal: {', '.join(p['internal_deps'])}" if p["internal_deps"] else ""
+        L.append(f"  {p['name']}@{p['version'] or '?'}  {p['path']}  external deps: {p['external_dep_count']}{deps}")
+    L.append(f"\nLeaf packages (no internal deps): {', '.join(r['leaf_packages']) or 'none'}")
+    L.append(f"Root packages (nothing depends on them): {', '.join(r['root_packages']) or 'none'}")
+    L.append(f"Orphans (isolated, informational): {', '.join(r['orphan_packages']) or 'none'}")
+    if r["warnings"]:
+        L.append("\nWARNINGS")
+        L.extend(f"  ! {w}" for w in r["warnings"])
+    if r["next_actions"]:
+        L.append("\nNEXT")
+        L.extend(f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1))
+    return "\n".join(L)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Analyze monorepo package structure, dependencies, and health.",
-        epilog="Example: python package_analyzer.py /path/to/monorepo --json",
-    )
-    parser.add_argument(
-        "path",
-        nargs="?",
-        default=".",
-        help="Path to monorepo root (default: current directory)",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON",
-    )
-    parser.add_argument(
-        "--only-shared",
-        action="store_true",
-        help="Only show shared external dependencies",
-    )
-    parser.add_argument(
-        "--only-orphans",
-        action="store_true",
-        help="Only show orphan packages",
-    )
-
-    args = parser.parse_args()
-
-    root = Path(args.path).resolve()
-    if not root.is_dir():
-        print(f"Error: {root} is not a valid directory", file=sys.stderr)
+    p = argparse.ArgumentParser(description="Inventory a monorepo; flag dependency version drift and cycles.",
+                                epilog="Exit codes: 0 clean, 1 findings, 2 unusable input.")
+    p.add_argument("path", nargs="?", default=".", help="monorepo root (default: current directory)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_output", help="alias for --format json")
+    p.add_argument("--only-shared", action="store_true", help="text mode: only shared external dependencies")
+    p.add_argument("--only-orphans", action="store_true", help="text mode: only orphan packages")
+    a = p.parse_args()
+    try:
+        r = analyze(a.path)
+    except WorkspaceError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
         sys.exit(2)
-
-    analyzer = PackageAnalyzer(str(root))
-    result = analyzer.analyze()
-
-    if result.total_packages == 0:
-        print("No packages found. Is this a monorepo with workspace configuration?", file=sys.stderr)
-        sys.exit(2)
-
-    if args.json_output:
-        print(json.dumps(asdict(result), indent=2))
-    elif args.only_shared:
-        if not result.shared_external_deps:
-            print("No shared external dependencies found.")
-        else:
-            for dep in result.shared_external_deps:
-                mismatch = " [MISMATCH]" if dep["version_mismatch"] else ""
-                print(f"{dep['name']} ({dep['used_by_count']} packages){mismatch}")
-    elif args.only_orphans:
-        if not result.orphan_packages:
-            print("No orphan packages found.")
-        else:
-            for name in result.orphan_packages:
-                print(name)
+    if a.json_output or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print(format_human(result))
+        print(render_text(r, a.only_shared, a.only_orphans))
+    sys.exit(r["exit"])
 
 
 if __name__ == "__main__":

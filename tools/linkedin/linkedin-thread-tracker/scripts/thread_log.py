@@ -210,6 +210,8 @@ def main() -> None:
     """Parse arguments, run the subcommand, print the result and set the exit code."""
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--log", required=True, help="Path to the local thread log (JSON).")
+    common.add_argument("--json", dest="as_json", action="store_true",
+                        help="Alias for --format json.")
     common.add_argument("--at", default=None,
                         help="ISO 8601 time of the action (default: now, UTC).")
     common.add_argument("--dry-run", action="store_true",
@@ -243,6 +245,8 @@ def main() -> None:
     close.add_argument("--reason", required=True, help="Why it is finished.")
     sub.add_parser("validate", parents=[common], help="Check the log's structure.")
     args = parser.parse_args()
+    if args.as_json:
+        args.format = "json"
 
     result = apply(args)
     output(result, args.format)

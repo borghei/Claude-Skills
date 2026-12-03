@@ -1,9 +1,11 @@
 ---
 name: talent-acquisition
 description: >
-  Talent acquisition across recruiting strategy, sourcing, interviews, and
-  hiring analytics. Use when writing job descriptions, designing interview
-  scorecards, analyzing hiring funnels, or improving offer acceptance rates.
+  Audits job descriptions for exclusionary wording, jargon and inflated
+  requirements, computes hiring-funnel conversion from an ATS CSV export, and
+  generates weighted interview scorecards. Use when writing or reviewing a job
+  description, preparing interviewers for a role and level, diagnosing where a
+  hiring funnel loses candidates, or improving offer acceptance.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -40,6 +42,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 > Checkpoint: After step 1, validate the job description against DEI inclusive language guidelines before posting.
 
 ## Hiring Funnel Metrics
+
+The ranges below are internal heuristic starting points, not published statistics. Replace them with your own last-four-quarters history; `candidate_pipeline_tracker.py` uses the same heuristic ranges and says so in its output.
 
 | Stage | Metric | Benchmark |
 |-------|--------|-----------|
@@ -217,19 +221,52 @@ Structure the EVP around five pillars:
 
 ## Scripts
 
+Standard library only; run from the skill folder.
+
 ```bash
-# Analyze job descriptions for bias, readability, and quality
-python scripts/job_posting_analyzer.py --file job_description.md
-python scripts/job_posting_analyzer.py --file job_description.md --json
+# Audit a job description (file, or - for stdin)
+python3 scripts/job_posting_analyzer.py assets/flawed_job_posting.md
+python3 scripts/job_posting_analyzer.py assets/sample_job_posting.md --format json
 
-# Track candidate pipeline funnel metrics
-python scripts/candidate_pipeline_tracker.py --file pipeline.csv
-python scripts/candidate_pipeline_tracker.py --file pipeline.csv --json
+# Funnel, source and time metrics from an ATS export
+python3 scripts/candidate_pipeline_tracker.py assets/flawed_pipeline.csv
+python3 scripts/candidate_pipeline_tracker.py assets/sample_pipeline.csv --format json
 
-# Generate structured interview scorecards
-python scripts/interview_scorecard.py --role "Senior Engineer" --level IC3
-python scripts/interview_scorecard.py --role "Product Manager" --level IC2 --json
+# Interview scorecard for a role and level (IC1-IC5, M1, M2, VP)
+python3 scripts/interview_scorecard.py --role "Senior Engineer" --level IC3
+python3 scripts/interview_scorecard.py --role "Product Manager" --level M1 --format markdown
+python3 scripts/interview_scorecard.py --role "Sales Manager" --level M2 --competencies negotiation,leadership,analytics
 ```
+
+The old `--file` and `--json` flags still work as aliases for the input argument and `--format json`.
+
+### Pipeline CSV format
+
+Required columns `candidate_id`, `stage`, `applied_date`; optional `role`, `source`, `stage_date`. Stages: Applied, Screened, Interviewed, Offered, Accepted, Rejected, Withdrawn. A candidate counts at every stage up to the furthest reached. A stage rate is judged only when at least 10 candidates reached the previous stage.
+
+### Real output
+
+```
+$ python3 scripts/candidate_pipeline_tracker.py assets/flawed_pipeline.csv
+Stage         Count    Rate  Heuristic  Status
+Applied         300      --  --
+Screened         60   20.0%  40-50%     BELOW_RANGE
+Interviewed      10   16.7%  30-40%     BELOW_RANGE
+Offered           2   20.0%  15-25%     IN_RANGE
+...
+FIX 2 issues
+1. [stage-below-heuristic-range] Applied -> Screened: 60 of 300 = 20.0%
+   Rule: heuristic range 40-50% (internal starting range, not a published benchmark)
+   Fix: Tighten the job ad's must-haves or add a knock-out question ...
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `job_posting_analyzer.py` / `candidate_pipeline_tracker.py`: no findings. `interview_scorecard.py`: scorecard produced |
+| 1 | Findings to act on (analyzer and tracker only) |
+| 2 | Unusable input: missing or empty file, fewer than 40 words, JSON or gibberish instead of a posting, CSV without the required columns, blank role, unknown level |
 
 ## Troubleshooting
 

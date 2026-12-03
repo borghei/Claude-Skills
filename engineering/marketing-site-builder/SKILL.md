@@ -66,6 +66,31 @@ python3 engineering/marketing-site-builder/scripts/finish_gate.py engineering/ma
 python3 engineering/marketing-site-builder/scripts/access_links_check.py engineering/marketing-site-builder/assets/flawed_page.html --format json
 ```
 
+### Real output
+
+```text
+$ python3 engineering/marketing-site-builder/scripts/finish_gate.py engineering/marketing-site-builder/assets/sound_page.html
+finish_gate: engineering/marketing-site-builder/assets/sound_page.html
+  copy_lint           0 FAIL, 0 WARN, 0 waived
+  copy_devices        0 FAIL, 0 WARN, 0 waived
+  page_gate           0 FAIL, 0 WARN, 0 waived
+  access_links_check  0 FAIL, 0 WARN, 0 waived
+  consistency_check   0 FAIL, 0 WARN, 0 waived
+  style_rules         0 FAIL, 0 WARN, 0 waived
+GATE: PASS
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Clean (`GATE: PASS` or `DONE` for the gate) |
+| 1 | Findings to fix (`GATE: FAIL` or `OPEN`); every finding quotes the input line and the rule |
+| 2 | Unusable input, one `error:` line and no traceback: missing or empty file, `.html` name with no markup, fewer than 8 words of copy or 8+ words that do not read as prose (gibberish or a word list: under 8% common English/German/French/Spanish/Italian function words), no CSS declarations found (`consistency_check.py`, `style_rules.py`; pass `--css`) |
+
+Too-short text such as `asdf qwer` (`assets/malformed_draft.txt`) and longer gibberish (`assets/malformed_nonsense.txt`) both exit 2. `assets/contract.json` lists
+every run with its expected exit code.
+
 ## Workflow
 
 Step tags: [PROVEN] means the step has held up across many projects; [RECOMMENDED] means a strong default you can depart from with a stated reason.

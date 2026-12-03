@@ -2,8 +2,9 @@
 name: ecommerce-advisor
 description: >
   Strategic advisory for e-commerce founders on unit economics, fulfillment models,
-  payments, and channel strategy. Use when evaluating an ecommerce idea or modeling
-  unit economics, or mentioning DTC, Shopify, Amazon, 3PL, or CAC.
+  payments, and channel strategy, with a calculator that returns contribution margin,
+  CAC payback and a fix per finding. Use when evaluating an ecommerce idea, modeling
+  unit economics from real order costs, or when DTC, Shopify, Amazon, 3PL, or CAC come up.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -47,10 +48,22 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/ecom_unit_economics_calculator.py model.json
+python3 scripts/ecom_unit_economics_calculator.py assets/flawed_model.json
 ```
 
-Calculates gross margin, contribution margin, CAC payback, and per-order profit from a structured input file.
+Real output (excerpt):
+
+```
+Unit economics: Amazon FBA (flawed)
+  contribution_per_order_pre_cac             -4.46
+  profit_per_customer_year_one               -50.35
+1. contribution margin must be positive (before CAC)
+   input: average_order_value=40.0, contribution per order=-$4.46
+   fix: Raise average_order_value to at least $44.60 (all other inputs unchanged), ...
+FIX 1 issue(s)
+```
+
+Copy `assets/sample_model.json`, edit it with your own figures for one channel, and run it.
 
 ---
 
@@ -58,7 +71,7 @@ Calculates gross margin, contribution margin, CAC payback, and per-order profit 
 
 ### Workflow 1: Unit Economics Model
 1. Build a JSON config: COGS, fulfillment cost, payment processing %, returns %, ad spend %, AOV
-2. Run calculator: `python scripts/ecom_unit_economics_calculator.py model.json`
+2. Run calculator: `python3 scripts/ecom_unit_economics_calculator.py model.json`
 3. Identify the marginal cost line items eating most of the margin
 4. Decide: cut costs, raise price, change channel mix, or kill the SKU
 
@@ -85,20 +98,21 @@ Calculates gross margin, contribution margin, CAC payback, and per-order profit 
 
 ### ecom_unit_economics_calculator.py
 
-Models per-order, per-month, and CAC-payback economics from a structured input.
+Per-order and first-year customer economics for one channel.
 
 ```bash
-python scripts/ecom_unit_economics_calculator.py model.json
-python scripts/ecom_unit_economics_calculator.py model.json --json
+python3 scripts/ecom_unit_economics_calculator.py model.json
+python3 scripts/ecom_unit_economics_calculator.py model.json --format json   # --json also works
+cat model.json | python3 scripts/ecom_unit_economics_calculator.py -
 ```
 
-**Input model schema** in the script's docstring; example in `assets/unit_economics_template.json`.
+**Input:** JSON object with 11 required numeric fields (see the script docstring and `assets/sample_model.json`); `channel` and `units_per_order` (default 1, stated in output) are optional. Missing fields are reported, never defaulted: there is no assumed payment fee.
 
-**Outputs:**
-- Gross margin (% and absolute)
-- Contribution margin (after marginal CAC)
-- CAC payback period (months)
-- Break-even repeat rate
+**Outputs:** gross margin, contribution margin before CAC, year-one profit per customer, CAC payback (orders, months), break-even extra repeat orders. Findings quote the input and give a concrete fix (price floor, CAC ceiling, repeat orders needed).
+
+**Assumptions:** returned goods are written off (COGS plus reverse logistics); repeat orders are evenly spaced over 12 months; the 6-month payback bar is this skill's heuristic, not an external benchmark.
+
+**Exit codes:** `0` clean (contribution positive, payback within 6 months); `1` findings (negative contribution, payback over 6 or over 12 months); `2` unusable input (missing file, empty, invalid JSON, missing or negative field), with a one-line `BLOCKED:` message.
 
 ---
 
@@ -132,7 +146,8 @@ python scripts/ecom_unit_economics_calculator.py model.json --json
 
 ## Templates
 
-- **`assets/unit_economics_template.json`** — Input file for the calculator with example values
+- **`assets/sample_model.json`** (sound), `flawed_model.json`, `slow_payback_model.json`, `malformed_model.json` — calculator inputs; `unit_economics_template.json` is the annotated original
+- **`assets/contract.json`** — runs checked by `scripts/skill_contract_check.py`
 
 ---
 

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Meeting Analyzer - Claude Skills</title>
-  <meta name="description" content="Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting&#x27;s recap use summarize-meeting.">
+  <meta name="description" content="Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/meeting-analyzer.html">
   <meta property="og:title" content="Meeting Analyzer - Claude Skills">
-  <meta property="og:description" content="Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting&#x27;s recap use summarize-meeting.">
+  <meta property="og:description" content="Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/meeting-analyzer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Meeting Analyzer", "description": "Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting's recap use summarize-meeting.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/meeting-analyzer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Meeting Analyzer", "description": "Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments get dropped, notes need an action register, or a recurring meeting seems to decide nothing; for a single meeting's recap use summarize-meeting.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/meeting-analyzer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Meeting Analyzer</h1>
-    <p class="page-subtitle">Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting&#x27;s recap use summarize-meeting.</p>
+    <p class="page-subtitle">Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments get dropped, notes need an action register, or a recurring meeting seems to decide nothing; for a single meeting&#x27;s recap use summarize-meeting.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">meeting-notes</span><span class="tag">action-items</span><span class="tag">accountability</span><span class="tag">decision-log</span><span class="tag">meeting-health</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Meeting Analyzer (Project Management domain).
 
-Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting&#x27;s recap use summarize-meeting.
+Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments get dropped, notes need an action register, or a recurring meeting seems to decide nothing; for a single meeting&#x27;s recap use summarize-meeting.
 
 Meetings fail at the seam between talking and tracking. The decision gets made and nobody records who approved it; the action gets stated and nobody&#x27;s name lands on it; the same topic returns for the seventh week because discussing it
 
@@ -401,9 +403,9 @@ Meetings fail at the seam between talking and tracking. The decision gets made a
 - — Extract an accountable register from raw notes
 - — Track follow-through across a series
 - — Diagnose a recurring meeting that decides nothing
-- The action-item completeness gate [PROVEN]
-- Follow-through benchmarks [RECOMMENDED]
-- Decision density verdicts [PROVEN]
+- The action-item completeness gate [heuristic]
+- Follow-through thresholds [heuristic]
+- Decision density verdicts [heuristic]
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Meeting Analyzer (Project Management domain).
 
-Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting&#x27;s recap use summarize-meeting.
+Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments get dropped, notes need an action register, or a recurring meeting seems to decide nothing; for a single meeting&#x27;s recap use summarize-meeting.
 
 Meetings fail at the seam between talking and tracking. The decision gets made and nobody records who approved it; the action gets stated and nobody&#x27;s name lands on it; the same topic returns for the seventh week because discussing it
 
@@ -434,9 +436,9 @@ Meetings fail at the seam between talking and tracking. The decision gets made a
 - — Extract an accountable register from raw notes
 - — Track follow-through across a series
 - — Diagnose a recurring meeting that decides nothing
-- The action-item completeness gate [PROVEN]
-- Follow-through benchmarks [RECOMMENDED]
-- Decision density verdicts [PROVEN]
+- The action-item completeness gate [heuristic]
+- Follow-through thresholds [heuristic]
+- Decision density verdicts [heuristic]
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -534,13 +536,12 @@ Ask about the two or three inputs that matter most for this request, not the who
    remembers, and the answer becomes whoever feels most guilty.
 4. Never infer a missing owner or date. A flagged gap is the deliverable — it is
    the thing that gets fixed.
-5. Add `--strict` in CI over a notes directory to fail the build when a meeting
+5. In CI, run it over each notes file: exit 1 fails the build when a meeting
    lands actions with no owner or date.
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
-  --input project-management/meeting-analyzer/assets/sample_notes.md \
-  --format text --strict
+  project-management/meeting-analyzer/assets/sample_notes.md
 ```
 
 ### Workflow 2 — Track follow-through across a series
@@ -559,7 +560,7 @@ python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/commitment_tracker.py \
-  --input project-management/meeting-analyzer/assets/sample_commitments.json \
+  project-management/meeting-analyzer/assets/sample_commitments.json \
   --as-of 2026-07-21 --format text
 ```
 
@@ -579,13 +580,13 @@ python3 project-management/meeting-analyzer/scripts/commitment_tracker.py \
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/meeting_series_diagnostic.py \
-  --input project-management/meeting-analyzer/assets/sample_series.json \
+  project-management/meeting-analyzer/assets/sample_series.json \
   --churn-threshold 3 --format text
 ```
 
 ## Decision frameworks
 
-### The action-item completeness gate [PROVEN]
+### The action-item completeness gate [heuristic]
 
 | Has owner | Has date | Verdict |
 |-----------|----------|---------|
@@ -598,7 +599,9 @@ python3 project-management/meeting-analyzer/scripts/meeting_series_diagnostic.py
 they occupy the grammatical slot. Accepting them launders the gap instead of
 surfacing it.
 
-### Follow-through benchmarks [RECOMMENDED]
+### Follow-through thresholds [heuristic]
+
+These bands are this skill&#x27;s own rules of thumb, not a published benchmark; adjust them to your team.
 
 | Metric | Healthy | Warning | Broken |
 |--------|---------|---------|--------|
@@ -611,7 +614,9 @@ surfacing it.
 Carry-over predicts abandonment better than age. An item carried three times has
 usually been silently deprioritised by its owner but never formally dropped.
 
-### Decision density verdicts [PROVEN]
+### Decision density verdicts [heuristic]
+
+The 0.15 and 0.35 lines are internal heuristics, not a published benchmark.
 
 Density = decisions produced / person-hours consumed.
 
@@ -662,13 +667,46 @@ interpretation guidance in `references/accountability-and-series-health.md`.
 **Why it happens:** The density number is damning and cancellation is a satisfying, visible action.
 **Instead:** Fix hygiene first — agenda-or-cancel plus published notes — and re-measure over four occurrences. A series at 30% agenda compliance has not been tried as a well-run meeting yet, and cancelling it moves the same unresolved topics somewhere less visible.
 
-**Exit codes (all three tools):** `0` report produced · `1` `meeting_notes_parser.py --strict` only: an action has no owner or no date · `2` missing or unreadable file, invalid JSON, or the wrong shape. CI can tell a broken input (2) from a failed check (1).
+## Example output
+
+```bash
+python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
+  project-management/meeting-analyzer/assets/sample_notes.md
+```
+
+```
+MEETING NOTES EXTRACTION - assets/sample_notes.md
+==================================================================
+Read 61 lines: decisions 3 | actions 6 (33.3% fully specified) | open questions 4
+
+FIX 4 action(s): 4 of 6 lack an owner or a date (33.3% fully specified; 60% is this tool&#x27;s heuristic line for &#x27;intentions, not commitments&#x27;).
+...
+        gap: no owner — an action owned by &#x27;the team&#x27; is owned by nobody
+        gap: no due date — reads as &#x27;someday&#x27;
+        fix: ACTION: &lt;owner name&gt; to tell Treasury we are unblocking ourselves by &lt;YYYY-MM-DD&gt;
+  !! L41   Lena will produce a weekday-only p95 breakdown soon
+        owner: Lena           due: (none)
+        gap: due date is vague (&#x27;soon&#x27;, &#x27;next sprint&#x27;) — pin a calendar date
+...
+```
+
+Every finding quotes the line and ends in a paste-ready `ACTION: &lt;owner&gt; to ... by &lt;date&gt;` rewrite. Add `--format json` for the same content as JSON (`findings`, `next_actions`).
+
+## Exit codes (all three tools)
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: every action has an owner and a date / no follow-through findings / series is KEEP with no hygiene issues |
+| `1` | Findings to act on (missing owner or date, overdue or stale actions, weak decision density, nothing extractable from the notes) |
+| `2` | Unusable input: missing or unreadable file, empty file, invalid JSON, wrong shape, unknown `status`, or an occurrence missing `attended`, `duration_min` or `decisions` (never guessed) |
+
+Input is positional or `--input`; `--format text|json` (`--json` is an alias). Missing data is reported as missing, never defaulted.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `scripts/meeting_notes_parser.py` | Extracts decisions, actions and questions from notes; detects owners and dates; flags gaps; `--strict` exits 1 |
+| `scripts/meeting_notes_parser.py` | Extracts decisions, actions and questions from notes; detects owners and dates; flags gaps with a rewrite; exits 1 on any gap |
 | `scripts/commitment_tracker.py` | Ageing, completion and on-time rates, carry-over, per-owner and per-meeting breakdowns, deterministic `--as-of` |
 | `scripts/meeting_series_diagnostic.py` | Decision density, churning topics, attendance decay, hygiene compliance, KEEP/RESTRUCTURE/ASYNC/KILL verdict |
 | `references/extraction-rules-and-note-conventions.md` | Cue catalogue, owner/date detection, reflow, source-format handling, deduplication, note conventions, failure modes |
@@ -677,7 +715,10 @@ interpretation guidance in `references/accountability-and-series-health.md`.
 | `assets/sample_notes.md` | Wrapped markdown notes, mixed-quality actions (extracts at 33% completeness) |
 | `assets/sample_notes_transcript.txt` | Labelled transcript (extracts at 100%) — the contrast shows what note conventions buy |
 | `assets/sample_commitments.json` | 18-action register across 5 meetings and 7 weeks |
-| `assets/sample_series.json` | 10 occurrences of a weekly alignment meeting |
+| `assets/sample_series.json` | 10 occurrences of a weekly alignment meeting (flawed: exit 1) |
+| `assets/sound_commitments.json`, `assets/sound_series.json` | Healthy inputs (exit 0) |
+| `assets/malformed_*` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |
 
 ---
 
@@ -705,7 +746,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Meeting Analyzer&quot;**
-   - Description: &quot;Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting&#x27;s recap use summarize-meeting.&quot;
+   - Description: &quot;Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments get dropped, notes need an action register, or a recurring meeting seems to decide nothing; for a single meeting&#x27;s recap use summarize-meeting.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -795,13 +836,12 @@ Ask about the two or three inputs that matter most for this request, not the who
    remembers, and the answer becomes whoever feels most guilty.
 4. Never infer a missing owner or date. A flagged gap is the deliverable — it is
    the thing that gets fixed.
-5. Add `--strict` in CI over a notes directory to fail the build when a meeting
+5. In CI, run it over each notes file: exit 1 fails the build when a meeting
    lands actions with no owner or date.
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
-  --input project-management/meeting-analyzer/assets/sample_notes.md \
-  --format text --strict
+  project-management/meeting-analyzer/assets/sample_notes.md
 ```
 
 ### Workflow 2 — Track follow-through across a series
@@ -820,7 +860,7 @@ python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/commitment_tracker.py \
-  --input project-management/meeting-analyzer/assets/sample_commitments.json \
+  project-management/meeting-analyzer/assets/sample_commitments.json \
   --as-of 2026-07-21 --format text
 ```
 
@@ -840,13 +880,13 @@ python3 project-management/meeting-analyzer/scripts/commitment_tracker.py \
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/meeting_series_diagnostic.py \
-  --input project-management/meeting-analyzer/assets/sample_series.json \
+  project-management/meeting-analyzer/assets/sample_series.json \
   --churn-threshold 3 --format text
 ```
 
 ## Decision frameworks
 
-### The action-item completeness gate [PROVEN]
+### The action-item completeness gate [heuristic]
 
 | Has owner | Has date | Verdict |
 |-----------|----------|---------|
@@ -859,7 +899,9 @@ python3 project-management/meeting-analyzer/scripts/meeting_series_diagnostic.py
 they occupy the grammatical slot. Accepting them launders the gap instead of
 surfacing it.
 
-### Follow-through benchmarks [RECOMMENDED]
+### Follow-through thresholds [heuristic]
+
+These bands are this skill&#x27;s own rules of thumb, not a published benchmark; adjust them to your team.
 
 | Metric | Healthy | Warning | Broken |
 |--------|---------|---------|--------|
@@ -872,7 +914,9 @@ surfacing it.
 Carry-over predicts abandonment better than age. An item carried three times has
 usually been silently deprioritised by its owner but never formally dropped.
 
-### Decision density verdicts [PROVEN]
+### Decision density verdicts [heuristic]
+
+The 0.15 and 0.35 lines are internal heuristics, not a published benchmark.
 
 Density = decisions produced / person-hours consumed.
 
@@ -923,13 +967,46 @@ interpretation guidance in `references/accountability-and-series-health.md`.
 **Why it happens:** The density number is damning and cancellation is a satisfying, visible action.
 **Instead:** Fix hygiene first — agenda-or-cancel plus published notes — and re-measure over four occurrences. A series at 30% agenda compliance has not been tried as a well-run meeting yet, and cancelling it moves the same unresolved topics somewhere less visible.
 
-**Exit codes (all three tools):** `0` report produced · `1` `meeting_notes_parser.py --strict` only: an action has no owner or no date · `2` missing or unreadable file, invalid JSON, or the wrong shape. CI can tell a broken input (2) from a failed check (1).
+## Example output
+
+```bash
+python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
+  project-management/meeting-analyzer/assets/sample_notes.md
+```
+
+```
+MEETING NOTES EXTRACTION - assets/sample_notes.md
+==================================================================
+Read 61 lines: decisions 3 | actions 6 (33.3% fully specified) | open questions 4
+
+FIX 4 action(s): 4 of 6 lack an owner or a date (33.3% fully specified; 60% is this tool&#x27;s heuristic line for &#x27;intentions, not commitments&#x27;).
+...
+        gap: no owner — an action owned by &#x27;the team&#x27; is owned by nobody
+        gap: no due date — reads as &#x27;someday&#x27;
+        fix: ACTION: &lt;owner name&gt; to tell Treasury we are unblocking ourselves by &lt;YYYY-MM-DD&gt;
+  !! L41   Lena will produce a weekday-only p95 breakdown soon
+        owner: Lena           due: (none)
+        gap: due date is vague (&#x27;soon&#x27;, &#x27;next sprint&#x27;) — pin a calendar date
+...
+```
+
+Every finding quotes the line and ends in a paste-ready `ACTION: &lt;owner&gt; to ... by &lt;date&gt;` rewrite. Add `--format json` for the same content as JSON (`findings`, `next_actions`).
+
+## Exit codes (all three tools)
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: every action has an owner and a date / no follow-through findings / series is KEEP with no hygiene issues |
+| `1` | Findings to act on (missing owner or date, overdue or stale actions, weak decision density, nothing extractable from the notes) |
+| `2` | Unusable input: missing or unreadable file, empty file, invalid JSON, wrong shape, unknown `status`, or an occurrence missing `attended`, `duration_min` or `decisions` (never guessed) |
+
+Input is positional or `--input`; `--format text|json` (`--json` is an alias). Missing data is reported as missing, never defaulted.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `scripts/meeting_notes_parser.py` | Extracts decisions, actions and questions from notes; detects owners and dates; flags gaps; `--strict` exits 1 |
+| `scripts/meeting_notes_parser.py` | Extracts decisions, actions and questions from notes; detects owners and dates; flags gaps with a rewrite; exits 1 on any gap |
 | `scripts/commitment_tracker.py` | Ageing, completion and on-time rates, carry-over, per-owner and per-meeting breakdowns, deterministic `--as-of` |
 | `scripts/meeting_series_diagnostic.py` | Decision density, churning topics, attendance decay, hygiene compliance, KEEP/RESTRUCTURE/ASYNC/KILL verdict |
 | `references/extraction-rules-and-note-conventions.md` | Cue catalogue, owner/date detection, reflow, source-format handling, deduplication, note conventions, failure modes |
@@ -938,7 +1015,10 @@ interpretation guidance in `references/accountability-and-series-health.md`.
 | `assets/sample_notes.md` | Wrapped markdown notes, mixed-quality actions (extracts at 33% completeness) |
 | `assets/sample_notes_transcript.txt` | Labelled transcript (extracts at 100%) — the contrast shows what note conventions buy |
 | `assets/sample_commitments.json` | 18-action register across 5 meetings and 7 weeks |
-| `assets/sample_series.json` | 10 occurrences of a weekly alignment meeting |
+| `assets/sample_series.json` | 10 occurrences of a weekly alignment meeting (flawed: exit 1) |
+| `assets/sound_commitments.json`, `assets/sound_series.json` | Healthy inputs (exit 0) |
+| `assets/malformed_*` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |
 
 ---
 
@@ -966,7 +1046,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Meeting Analyzer&quot;**
-   - Description: &quot;Turns meeting notes into an accountable register and diagnoses recurring meetings. Use when commitments get dropped or a series decides nothing; for a single meeting&#x27;s recap use summarize-meeting.&quot;
+   - Description: &quot;Extracts decisions, actions and open questions from meeting notes, flags actions with no owner or date, tracks follow-through across a register, and diagnoses recurring meetings. Use when commitments get dropped, notes need an action register, or a recurring meeting seems to decide nothing; for a single meeting&#x27;s recap use summarize-meeting.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

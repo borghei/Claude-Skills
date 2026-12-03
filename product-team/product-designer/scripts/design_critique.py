@@ -46,6 +46,9 @@ DATA = load_data()
 NIELSEN_HEURISTICS = DATA["heuristics"]
 A11Y_HEURISTICS = DATA["accessibility"]
 SEVERITY_LEVELS = DATA["severity_levels"]
+FIXES = DATA["fixes"]
+KNOWN_CHECKS = {cp for source in (NIELSEN_HEURISTICS, A11Y_HEURISTICS) for h in source for cp in h["checkpoints"]}
+MIN_ANSWERED = len(KNOWN_CHECKS) // 2  # a review below half the checklist is not graded
 
 
 def generate_checklist() -> Dict:
@@ -87,6 +90,7 @@ def analyze_answers(answers: Dict) -> Dict:
     total_checks = 0
     passed_checks = 0
     unanswered = 0
+    unknown = []
 
     for section_key in ["heuristics", "accessibility"]:
         section = answers.get(section_key, [])
@@ -100,6 +104,9 @@ def analyze_answers(answers: Dict) -> Dict:
             for cp in heuristic.get("checkpoints", []):
                 if not isinstance(cp, dict) or "check" not in cp:
                     raise InputError(f"{heuristic['id']}: every checkpoint needs a 'check' text")
+                if cp["check"] not in KNOWN_CHECKS:
+                    unknown.append(str(cp["check"]))
+                    continue
                 if cp.get("pass") is None:
                     unanswered += 1
                     continue
@@ -121,12 +128,19 @@ def analyze_answers(answers: Dict) -> Dict:
                         "severity_label": SEVERITY_LEVELS[severity]["label"],
                         "action": SEVERITY_LEVELS[severity]["action"],
                         "notes": cp.get("notes", ""),
+                        "fix": FIXES[cp["check"]] + ("" if str(cp.get("notes", "")).strip()
+                                                     else " Also add a note naming the screen and what happens."),
                     })
                 else:
                     raise InputError(f"{heuristic['id']} '{cp['check']}': pass must be true, false or null")
 
-    if total_checks == 0:
-        raise InputError("no answered checkpoints; set \"pass\" to true or false for each one you reviewed")
+    if unknown:
+        shown = ", ".join(repr(u) for u in unknown[:3])
+        raise InputError(f"{len(unknown)} checkpoint(s) are not in the checklist (e.g. {shown}); "
+                         "start from `design_critique.py --checklist --format json` and keep the 'check' text unchanged")
+    if total_checks < MIN_ANSWERED:
+        raise InputError(f"only {total_checks} checkpoint(s) answered; a critique needs at least {MIN_ANSWERED} "
+                         f"of {len(KNOWN_CHECKS)}. Set \"pass\" to true or false for each one you reviewed")
 
     # Sort issues by severity (highest first)
     issues.sort(key=lambda x: -x["severity"])
@@ -165,7 +179,14 @@ def analyze_answers(answers: Dict) -> Dict:
         "issues": issues,
         "strengths": passes[:5],
         "top_priorities": issues[:5],
+        "verdict": "BLOCKED: fix Critical issues first" if gate_failed_summary(summary) else "PASS",
+        "next_actions": [f"{i['severity_label']}: {i['fix']}" for i in issues[:3]],
     }
+
+
+def gate_failed_summary(s: Dict) -> bool:
+    """Gate on a summary: any Critical issue or grade D/F."""
+    return s["severity_distribution"].get("Critical", 0) > 0 or s["grade"] in ("D", "F")
 
 
 def gate_failed(report: Dict) -> bool:
@@ -221,9 +242,8 @@ def format_report_output(report: Dict) -> str:
         for i, issue in enumerate(report["top_priorities"], 1):
             lines.append(f"  {i}. [{issue['severity_label'].upper()}] {issue['checkpoint']}")
             lines.append(f"     Heuristic: {issue['heuristic_id']} - {issue['heuristic_name']}")
-            lines.append(f"     Action: {issue['action']}")
-            if issue["notes"]:
-                lines.append(f"     Notes: {issue['notes']}")
+            lines.append(f"     Notes: {issue['notes'] or '(none: add one)'}")
+            lines.append(f"     Fix: {issue['fix']}")
 
     if report["strengths"]:
         lines.append("\n  STRENGTHS")
@@ -237,6 +257,10 @@ def format_report_output(report: Dict) -> str:
         for issue in report["issues"]:
             lines.append(f"    [{issue['severity_label']:<9}] {issue['checkpoint']}")
 
+    lines.append("\n  NEXT ACTIONS")
+    for i, action in enumerate(report["next_actions"], 1):
+        lines.append(f"    {i}. {action}")
+    lines.append(f"\n  {report['verdict']}")
     return "\n".join(lines)
 
 

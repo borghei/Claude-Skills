@@ -1,0 +1,62 @@
+# Sound sample: every control claimed true (illustrative data)
+areas:
+  Clause_4_Context:
+    scope_documented: true
+    interested_parties_identified: true
+    context_factors_documented: true
+    aims_structure_defined: true
+  Clause_5_Leadership:
+    leadership_commitment_evident: true
+    ai_policy_signed_recent: true
+    roles_responsibilities_defined: true
+    communication_internal_external: true
+  Clause_6_Planning:
+    ai_risk_register_current: true
+    risk_treatment_plans: true
+    aiia_per_system: true
+    ai_objectives_measurable: true
+  Clause_7_Support:
+    resources_allocated: true
+    competence_records: true
+    awareness_training: true
+    communication_procedures: true
+    documented_information_controlled: true
+  Clause_8_Operation:
+    lifecycle_process_documented: true
+    lifecycle_records_per_system: true
+    supplier_relationships_managed: true
+    aiia_applied_to_changes: true
+  Clause_9_Performance:
+    monitoring_per_system: true
+    internal_audit_completed: true
+    management_review_held: true
+  Clause_10_Improvement:
+    nc_log_current: true
+    corrective_actions_with_effectiveness: true
+    continual_improvement_evidence: true
+  AnnexA_2_Policies:
+    ai_policy_in_place: true
+    policy_aligns_with_org_policies: true
+    policy_reviewed_annually: true
+  AnnexA_5_Impact_Assessment:
+    aiia_process_documented: true
+    aiia_per_in_scope_system: true
+    societal_impact_assessed: true
+  AnnexA_6_Lifecycle:
+    objectives_for_responsible_dev: true
+    design_dev_process_documented: true
+    system_requirements_per_system: true
+    design_dev_documented: true
+    vv_per_system: true
+    deployment_controlled: true
+    monitoring_per_system: true
+    tech_documentation_per_system: true
+  AnnexA_7_Data:
+    data_sources_documented_per_system: true
+    data_quality_assessed: true
+    data_lineage_tracked: true
+    sensitive_data_protected: true
+  AnnexA_10_Third_Party:
+    third_party_ai_inventory: true
+    vendor_ai_assessment: true
+    contract_terms_ai_specific: true

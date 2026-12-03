@@ -1,9 +1,12 @@
 {
   "metadata": {
-    "analysis_date": "2026-02-16T12:59:31.382843",
+    "analysis_date": "2026-12-03T02:01:14.670000",
     "framework_used": "cost_of_delay",
     "team_size": 5,
     "sprint_capacity_hours": 80,
+    "debt_share": 0.2,
+    "items_skipped": 0,
+    "model_note": "effort, impact and interest figures come from fixed per-type tables in this script (heuristics, not measurements); the ranking is only as good as the item types and severities in the inventory",
     "total_items_analyzed": 20
   },
   "prioritized_backlog": [
@@ -42,6 +45,7 @@
       },
       "cost_of_delay": 2.1,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -82,6 +86,7 @@
       },
       "cost_of_delay": 0.16,
       "category": "code_quality",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -121,6 +126,7 @@
       },
       "cost_of_delay": 2.1,
       "category": "maintenance",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -161,6 +167,7 @@
       },
       "cost_of_delay": 7.01,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -200,7 +207,8 @@
         "compound_rate": 0.02
       },
       "cost_of_delay": 7.01,
-      "category": "other",
+      "category": "code_quality",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -241,6 +249,7 @@
       },
       "cost_of_delay": 7.01,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -286,6 +295,7 @@
       },
       "cost_of_delay": 7.01,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -327,6 +337,7 @@
       },
       "cost_of_delay": 7.01,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -367,6 +378,7 @@
       },
       "cost_of_delay": 7.01,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "quick-win"
       ],
@@ -408,6 +420,7 @@
       },
       "cost_of_delay": 19.48,
       "category": "code_quality",
+      "fix": "Split into helpers of at most 50 lines.",
       "impact_tags": [
         "velocity-blocker",
         "quality-risk",
@@ -449,6 +462,7 @@
       },
       "cost_of_delay": 0.35,
       "category": "code_quality",
+      "fix": "Add a one-line docstring.",
       "impact_tags": [
         "quick-win"
       ],
@@ -489,6 +503,7 @@
       },
       "cost_of_delay": 14.73,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "velocity-blocker",
         "quality-risk",
@@ -534,6 +549,7 @@
       },
       "cost_of_delay": 14.73,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "velocity-blocker",
         "quality-risk",
@@ -581,6 +597,7 @@
       },
       "cost_of_delay": 14.73,
       "category": "other",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "velocity-blocker",
         "quality-risk",
@@ -622,7 +639,8 @@
         "compound_rate": 0.02
       },
       "cost_of_delay": 25.26,
-      "category": "other",
+      "category": "security",
+      "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
       "impact_tags": [
         "velocity-blocker",
         "quality-risk",
@@ -664,6 +682,7 @@
       },
       "cost_of_delay": 0.11,
       "category": "maintenance",
+      "fix": "Open a ticket and replace the comment with its id, or do the work.",
       "impact_tags": [
         "quick-win"
       ],
@@ -707,6 +726,7 @@
       },
       "cost_of_delay": 12.69,
       "category": "code_quality",
+      "fix": "Extract the repeated block into one shared function.",
       "impact_tags": [
         "quick-win"
       ],
@@ -751,6 +771,7 @@
       },
       "cost_of_delay": 50.82,
       "category": "testing",
+      "fix": "Add a failing test for the behaviour first, then refactor.",
       "impact_tags": [
         "customer-facing",
         "revenue-impact",
@@ -796,6 +817,7 @@
       },
       "cost_of_delay": 42.36,
       "category": "code_quality",
+      "fix": "Replace nested branches with early returns or a lookup table; extract each branch.",
       "impact_tags": [
         "revenue-impact",
         "velocity-blocker",
@@ -839,6 +861,7 @@
       },
       "cost_of_delay": 61.91,
       "category": "security",
+      "fix": "Move the secret or unsafe call out of source (environment variable or secret store) and rotate any exposed credential.",
       "impact_tags": [
         "security-critical",
         "customer-facing",
@@ -894,6 +917,7 @@
             },
             "cost_of_delay": 2.1,
             "category": "other",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -934,6 +958,7 @@
             },
             "cost_of_delay": 0.16,
             "category": "code_quality",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -973,6 +998,7 @@
             },
             "cost_of_delay": 2.1,
             "category": "maintenance",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -1020,6 +1046,7 @@
             },
             "cost_of_delay": 7.01,
             "category": "other",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -1066,7 +1093,8 @@
               "compound_rate": 0.02
             },
             "cost_of_delay": 7.01,
-            "category": "other",
+            "category": "code_quality",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -1114,6 +1142,7 @@
             },
             "cost_of_delay": 7.01,
             "category": "other",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -1166,6 +1195,7 @@
             },
             "cost_of_delay": 7.01,
             "category": "other",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -1214,6 +1244,7 @@
             },
             "cost_of_delay": 7.01,
             "category": "other",
+            "fix": "Review the flagged code and refactor it; re-scan to confirm it is gone.",
             "impact_tags": [
               "quick-win"
             ],
@@ -1232,24 +1263,25 @@
   },
   "insights": {
     "category_distribution": {
-      "other": 11,
-      "code_quality": 5,
+      "other": 9,
+      "code_quality": 6,
       "maintenance": 2,
-      "testing": 1,
-      "security": 1
+      "security": 2,
+      "testing": 1
     },
     "total_effort_hours": 277.4,
     "effort_by_category": {
-      "other": 130.0,
-      "code_quality": 61.6,
+      "other": 100.0,
+      "code_quality": 71.6,
       "maintenance": 5.8,
-      "testing": 36.0,
-      "security": 44.0
+      "security": 64.0,
+      "testing": 36.0
     },
     "priority_distribution": {
       "medium": 17,
       "low": 3
     },
+    "cost_of_delay_unit": "developer-hours (heuristic model, not currency)",
     "high_risk_items_count": 1,
     "quick_wins_count": 5,
     "total_cost_of_delay": 303.6,
@@ -1257,15 +1289,15 @@
     "top_categories_by_effort": [
       [
         "other",
-        130.0
+        100.0
       ],
       [
         "code_quality",
-        61.625
+        71.625
       ],
       [
         "security",
-        44.0
+        64.0
       ]
     ]
   },
@@ -1303,7 +1335,7 @@
         "x": 10.0,
         "y": 4.72,
         "label": "Deep nesting detected: 6 levels in preferences han",
-        "category": "other",
+        "category": "code_quality",
         "size": 7.01
       },
       {
@@ -1373,7 +1405,7 @@
         "x": 20.0,
         "y": 3.24,
         "label": "Potential SQL injection in user query",
-        "category": "other",
+        "category": "security",
         "size": 25.26
       },
       {
@@ -1415,23 +1447,23 @@
     "category_effort_distribution": [
       {
         "category": "other",
-        "effort": 130.0
+        "effort": 100.0
       },
       {
         "category": "code_quality",
-        "effort": 61.6
+        "effort": 71.6
       },
       {
         "category": "maintenance",
         "effort": 5.8
       },
       {
-        "category": "testing",
-        "effort": 36.0
+        "category": "security",
+        "effort": 64.0
       },
       {
-        "category": "security",
-        "effort": 44.0
+        "category": "testing",
+        "effort": 36.0
       }
     ],
     "priority_timeline": [
@@ -1600,7 +1632,7 @@
       {
         "item_index": 4,
         "daily_cost": 4.0,
-        "category": "other"
+        "category": "code_quality"
       },
       {
         "item_index": 5,
@@ -1650,7 +1682,7 @@
       {
         "item_index": 14,
         "daily_cost": 7.199999999999999,
-        "category": "other"
+        "category": "security"
       },
       {
         "item_index": 15,
@@ -1681,6 +1713,6 @@
   },
   "recommendations": [
     "Start with 5 quick wins to build momentum and demonstrate immediate value from tech debt reduction efforts.",
-    "Focus initial efforts on 'other' category debt, which represents the largest effort investment (130.0 hours)."
+    "Focus initial efforts on 'other' category debt, which represents the largest effort investment (100.0 hours)."
   ]
 }

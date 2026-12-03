@@ -33,6 +33,13 @@ def load_data(path: str, key: str = "stories") -> dict:
     items = data.get(key) if isinstance(data, dict) else None
     if not isinstance(items, list) or not items or not all(isinstance(i, dict) for i in items):
         fail(f"{path} must be a JSON object with a non-empty '{key}' list of objects")
+    for i, it in enumerate(items, 1):
+        for field in ("role", "want"):
+            v = it.get(field)
+            if not isinstance(v, str) or not v.strip():
+                fail(f"{path}: story {i} ('{it.get('title', 'Untitled')}') has no '{field}' text")
+        if not isinstance(it.get("so_that", ""), str):
+            fail(f"{path}: story {i} 'so_that' must be text")
     return data
 
 
@@ -58,7 +65,7 @@ def convert_story(story: dict) -> dict:
     so_that = str(story.get("so_that", "")).strip()
     title = story.get("title", "Untitled")
 
-    original = f"As {_article(role)} {role}, I want to {want}, so that {so_that.rstrip('.')}."
+    original = f"As {_article(role)} {role}, I want to {want}" + (f", so that {so_that.rstrip('.')}." if so_that else " (no outcome given).")
     outcome, first_person = _clean_outcome(so_that)
 
     # The situation is the part a converter cannot know: it must come from research.
@@ -77,6 +84,8 @@ def convert_story(story: dict) -> dict:
     if re.search(r"\b(button|dropdown|modal|api|click|tap|screen)\b", want, re.IGNORECASE):
         warnings.append("The 'I want' names a UI element or action. Describe the capability, not the control.")
 
+    if not so_that:
+        outcome_clause = "so I can [OUTCOME: the progress the user is trying to make]"
     return {
         "title": title,
         "original_user_story": original,
@@ -120,7 +129,7 @@ def batch_convert(data: dict) -> dict:
 
 
 def print_report(result: dict) -> None:
-    print(f"\nStory Conversion: User Stories -> Job Stories")
+    print("Story Conversion: User Stories -> Job Stories")
     print(f"Converted: {result['converted']}  |  Needs Refinement: {result['needs_refinement']}")
     print("=" * 65)
 
@@ -135,6 +144,7 @@ def print_report(result: dict) -> None:
             for n in s["conversion_notes"]:
                 print(f"    > {n}")
     print()
+    print(f"DONE: converted {result['converted']} stories; {result['needs_refinement']} need refinement (fill every [SITUATION] from research)")
 
 
 def print_example() -> None:

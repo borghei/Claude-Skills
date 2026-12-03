@@ -1,0 +1,33 @@
+{
+  "_note": "Illustrative numbers for a fictional library. Replace with figures you pulled from the registry and repository on the day you evaluate.",
+  "ecosystem": {
+    "technology": "abandoned-lib",
+    "github": {
+      "stars": 120,
+      "forks": 8,
+      "contributors": 2,
+      "commits_last_month": 0,
+      "open_issues": 90,
+      "issue_resolution_rate": 0.1,
+      "avg_issue_response_hours": 400,
+      "releases_per_year": 0,
+      "active_maintainers": 1
+    },
+    "npm": {
+      "weekly_downloads": 300,
+      "version": "4.2.0",
+      "dependencies_count": 60,
+      "days_since_last_publish": 900
+    },
+    "community": {
+      "stackoverflow_questions": 30,
+      "job_postings": 0,
+      "tutorials_count": 2,
+      "forum_members": 40
+    },
+    "corporate_backing": {
+      "type": "none",
+      "funding_millions": 0
+    }
+  }
+}

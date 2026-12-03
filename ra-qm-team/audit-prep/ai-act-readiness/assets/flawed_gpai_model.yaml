@@ -1,0 +1,11 @@
+model_name: Atlas-XL
+is_general_purpose: true
+training_compute_flops: 3.0e25
+obligations:
+  technical_documentation_annex_xi:
+    complete: false
+    notes: draft covers training only
+  training_data_summary_public: true
+  copyright_policy: false
+  adversarial_testing: true
+  cybersecurity_protection: true

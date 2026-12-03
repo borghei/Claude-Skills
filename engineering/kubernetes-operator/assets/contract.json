@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/crd_validator.py",
+      "args": [
+        "--schema",
+        "assets/sample_crd_sound.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/crd_validator.py",
+      "args": [
+        "--schema",
+        "assets/sample_crd_weak.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/crd_validator.py",
+      "args": [
+        "--schema",
+        "assets/malformed_crd.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/crd_validator.py",
+      "args": [
+        "--schema",
+        "assets/sample_crd_weak.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/reconciliation_audit.py",
+      "args": [
+        "--controller-path",
+        "assets/sound_controller",
+        "--crd",
+        "assets/sample_crd_sound.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/reconciliation_audit.py",
+      "args": [
+        "--controller-path",
+        "assets/sample_controller_flawed.go",
+        "--crd",
+        "assets/sample_crd_weak.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/reconciliation_audit.py",
+      "args": [
+        "--controller-path",
+        "assets/malformed_controller.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/reconciliation_audit.py",
+      "args": [
+        "--controller-path",
+        "assets/sample_controller_flawed.go",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/operator_scaffold.py",
+      "args": [
+        "--name",
+        "db-operator",
+        "--group",
+        "example.com",
+        "--kind",
+        "Policy",
+        "--out",
+        "out/db-operator"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/operator_scaffold.py",
+      "args": [
+        "--name",
+        "Bad Name!",
+        "--group",
+        "example.com",
+        "--kind",
+        "Policy",
+        "--out",
+        "out/bad"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/operator_scaffold.py",
+      "args": [
+        "--name",
+        "db-operator",
+        "--group",
+        "nodots",
+        "--kind",
+        "Policy",
+        "--out",
+        "out/bad2"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/operator_scaffold.py",
+      "args": [
+        "--name",
+        "db-operator",
+        "--group",
+        "example.com",
+        "--kind",
+        "Policy",
+        "--out",
+        "out/j",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

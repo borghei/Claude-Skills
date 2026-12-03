@@ -1,0 +1,15 @@
+{
+  "channel": "DTC slow payback",
+  "average_order_value": 80.0,
+  "units_per_order": 1,
+  "cogs_per_unit": 16.0,
+  "shipping_charged_to_customer": 5.0,
+  "shipping_actual_cost": 8.5,
+  "fulfillment_pick_pack_per_order": 3.5,
+  "payment_processing_pct": 2.9,
+  "payment_processing_fixed": 0.3,
+  "return_rate_pct": 12.0,
+  "return_cost_per_returned_order": 12.0,
+  "marketing_spend_per_acquired_customer": 120,
+  "repeat_orders_in_first_year": 1.0
+}

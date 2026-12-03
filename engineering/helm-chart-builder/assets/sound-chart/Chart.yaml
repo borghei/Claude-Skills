@@ -1,0 +1,10 @@
+apiVersion: v2
+name: acme-webapp
+description: Acme web application
+type: application
+version: 0.2.0
+appVersion: "2.4.1"
+dependencies:
+  - name: postgresql
+    version: "~12.5.0"
+    repository: "https://charts.bitnami.com/bitnami"

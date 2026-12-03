@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Computer Use Automation - Claude Skills</title>
-  <meta name="description" content="Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing">
+  <meta name="description" content="Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driv">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/computer-use-automation.html">
   <meta property="og:title" content="Computer Use Automation - Claude Skills">
-  <meta property="og:description" content="Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing">
+  <meta property="og:description" content="Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driv">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/computer-use-automation.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Computer Use Automation", "description": "Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing its action plan.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/computer-use-automation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Computer Use Automation", "description": "Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driving agent or an API, or when reviewing a planned action list before a dry run.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/computer-use-automation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Computer Use Automation</h1>
-    <p class="page-subtitle">Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing its action plan.</p>
+    <p class="page-subtitle">Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driving agent or an API, or when reviewing a planned action list before a dry run.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">computer-use</span><span class="tag">browser-automation</span><span class="tag">agents</span><span class="tag">gui</span><span class="tag">reliability</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Computer Use Automation (Engineering domain).
 
-Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing its action plan.
+Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driving agent or an API, or when reviewing a planned action list before a dry run.
 
 &gt; **Category:** Engineering &gt; **Domain:** AI Agents The **Computer Use Automation** skill helps you design AI agents that operate a graphical interface the way a person does — take a screenshot, reason about what is on screen, then click, type, scroll, or navigate, and repeat. It covers the core per
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Computer Use Automation (Engineering domain).
 
-Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing its action plan.
+Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driving agent or an API, or when reviewing a planned action list before a dry run.
 
 &gt; **Category:** Engineering &gt; **Domain:** AI Agents The **Computer Use Automation** skill helps you design AI agents that operate a graphical interface the way a person does — take a screenshot, reason about what is on screen, then click, type, scroll, or navigate, and repeat. It covers the core per
 
@@ -489,32 +491,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Decide computer-use vs API/MCP for a target
-python scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low --json
+# Decide computer-use vs API/MCP for a target (--api-exists is required)
+python3 scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low
 
 # Lint a planned action sequence for safety/reliability gaps
-python scripts/action_safety_linter.py --file assets/sample_plan_safe.json    # CLEAN, exit 0
-python scripts/action_safety_linter.py --file assets/sample_plan_risky.json   # HIGH, exit 1
+python3 scripts/action_safety_linter.py --file assets/sample_plan_safe.json     # PASS, exit 0
+python3 scripts/action_safety_linter.py --file assets/sample_plan_risky.json    # FIX 11 issues, exit 1
 
-# Read actions from stdin and emit a markdown risk report
-echo &#x27;[{&quot;type&quot;:&quot;click&quot;,&quot;target&quot;:&quot;Delete&quot;},{&quot;type&quot;:&quot;submit&quot;,&quot;target&quot;:&quot;Confirm&quot;}]&#x27; \
-  | python scripts/action_safety_linter.py --format markdown
+# Read actions from stdin; JSON output
+echo &#x27;[{&quot;type&quot;:&quot;click&quot;,&quot;target&quot;:&quot;Delete&quot;}]&#x27; | python3 scripts/action_safety_linter.py --format json
+```
+
+Real output (`action_safety_linter.py --file assets/sample_plan_risky.json`, excerpt):
+
+```
+FIX 11 issues (5 high, 6 medium)
+  - [HIGH] #3 (no-confirmation-gate): Destructive/irreversible action has no confirmation gate ...
+      input: {&quot;type&quot;: &quot;click&quot;, &quot;target&quot;: &quot;Pay now&quot;, &quot;text&quot;: &quot;&quot;, &quot;confirmed&quot;: false, &quot;verified&quot;: false}
+      fix  : Insert a human approval step before it, then set &quot;confirmed&quot;: true on &quot;click Pay now&quot;.
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `tool_choice_advisor.py` | Recommend computer-use vs structured API/MCP for a target, with rationale | `--api-exists`, `--gui-stability`, `--volume`, `--reversible`, `--json` |
-| `action_safety_linter.py` | Scan a planned action list for destructive verbs, missing verification, missing confirmation gates, and dialog-triggering patterns | `--file`, `--format`, `--json` |
+| `tool_choice_advisor.py` | Recommend computer-use vs structured API/MCP for a target, with rationale | `--api-exists` (required), `--gui-stability`, `--volume`, `--reversible`, `--format text\|json` |
+| `action_safety_linter.py` | Scan a planned action list for destructive verbs, missing verification, missing confirmation gates, and dialog-triggering patterns | `--file` (or stdin), `--format text\|markdown\|json` |
 
-All scripts: Python 3 standard library only, argparse CLI, `--json` and human-readable output. Run `--help` for full usage.
+All scripts: Python 3 standard library only, argparse CLI, `--format` output (`--json` kept as an alias). Run `--help` for full usage.
 
 **Action plan format.** A JSON list of objects with `type` (or its alias `action`): `screenshot`, `observe`, `verify`, `click`, `type`, `submit`, `navigate`, `upload`, ...; `target` (the visible label); optional `text` (what gets typed), `confirmed` (a human or explicit gate approved it) and `verified` (the step checks its own result). Plain text with one `&lt;type&gt; &lt;target&gt;` per line also works. An object with no `type` or `action` is rejected rather than silently passed.
 
 **What the linter flags.** High: destructive verbs (delete, send, pay, submit...) without `confirmed`, state changes on a destructive step with no verification, and typed text that looks like a destructive command (`rm -rf`, `DROP TABLE`, `sudo`...). Medium: unverified state changes, typing into password or payment fields, actions that open native dialogs. Low: actions not preceded by a fresh screenshot.
 
-**Exit codes.** `action_safety_linter.py`: `0` no high finding, `1` at least one high finding, `2` unreadable file or an action list it cannot parse. `tool_choice_advisor.py`: `0` recommendation printed, `2` invalid option value.
+**Exit codes.** `action_safety_linter.py`: `0` no high or medium finding (low notes only), `1` at least one high or medium finding, `2` unusable input: unreadable file, empty input, unparseable list, or an action `type` it does not know (plain text such as `hello world` is rejected, not passed). `tool_choice_advisor.py`: `0` recommendation printed, `2` missing `--api-exists` or an invalid option value.
+
+**Heuristics.** The advisor&#x27;s weights are internal heuristics, not a benchmark. Options you leave out are shown as &quot;not given&quot; and add nothing to the score; no default is assumed. The linter matches destructive verbs as whole words, so &quot;Open dropdown menu&quot; and &quot;Postal code&quot; are not flagged.
 
 **Done when:**
 1. The advisor&#x27;s recommendation is recorded, and an API or MCP route was ruled out with a reason.
@@ -579,7 +591,7 @@ All scripts: Python 3 standard library only, argparse CLI, `--json` and human-re
 ## Files
 
 - `scripts/tool_choice_advisor.py`, `scripts/action_safety_linter.py` — the two CLIs above.
-- `assets/sample_plan_safe.json` (clean plan) and `assets/sample_plan_risky.json` (destructive command, payment field, ungated delete).
+- `assets/sample_plan_safe.json` and `assets/sound_plan.txt` (clean, exit 0), `assets/sample_plan_risky.json` (destructive command, payment field, ungated delete, exit 1), `assets/malformed_plan.txt` and `assets/empty_plan.json` (exit 2), `assets/contract.json`.
 - `references/computer-use-patterns.md` — action loop, decision matrix, reliability and safety patterns, evaluation.
 
 ## Common Patterns
@@ -625,7 +637,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Computer Use Automation&quot;**
-   - Description: &quot;Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing its action plan.&quot;
+   - Description: &quot;Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driving agent or an API, or when reviewing a planned action list before a dry run.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -676,32 +688,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Decide computer-use vs API/MCP for a target
-python scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low --json
+# Decide computer-use vs API/MCP for a target (--api-exists is required)
+python3 scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low
 
 # Lint a planned action sequence for safety/reliability gaps
-python scripts/action_safety_linter.py --file assets/sample_plan_safe.json    # CLEAN, exit 0
-python scripts/action_safety_linter.py --file assets/sample_plan_risky.json   # HIGH, exit 1
+python3 scripts/action_safety_linter.py --file assets/sample_plan_safe.json     # PASS, exit 0
+python3 scripts/action_safety_linter.py --file assets/sample_plan_risky.json    # FIX 11 issues, exit 1
 
-# Read actions from stdin and emit a markdown risk report
-echo &#x27;[{&quot;type&quot;:&quot;click&quot;,&quot;target&quot;:&quot;Delete&quot;},{&quot;type&quot;:&quot;submit&quot;,&quot;target&quot;:&quot;Confirm&quot;}]&#x27; \
-  | python scripts/action_safety_linter.py --format markdown
+# Read actions from stdin; JSON output
+echo &#x27;[{&quot;type&quot;:&quot;click&quot;,&quot;target&quot;:&quot;Delete&quot;}]&#x27; | python3 scripts/action_safety_linter.py --format json
+```
+
+Real output (`action_safety_linter.py --file assets/sample_plan_risky.json`, excerpt):
+
+```
+FIX 11 issues (5 high, 6 medium)
+  - [HIGH] #3 (no-confirmation-gate): Destructive/irreversible action has no confirmation gate ...
+      input: {&quot;type&quot;: &quot;click&quot;, &quot;target&quot;: &quot;Pay now&quot;, &quot;text&quot;: &quot;&quot;, &quot;confirmed&quot;: false, &quot;verified&quot;: false}
+      fix  : Insert a human approval step before it, then set &quot;confirmed&quot;: true on &quot;click Pay now&quot;.
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `tool_choice_advisor.py` | Recommend computer-use vs structured API/MCP for a target, with rationale | `--api-exists`, `--gui-stability`, `--volume`, `--reversible`, `--json` |
-| `action_safety_linter.py` | Scan a planned action list for destructive verbs, missing verification, missing confirmation gates, and dialog-triggering patterns | `--file`, `--format`, `--json` |
+| `tool_choice_advisor.py` | Recommend computer-use vs structured API/MCP for a target, with rationale | `--api-exists` (required), `--gui-stability`, `--volume`, `--reversible`, `--format text\|json` |
+| `action_safety_linter.py` | Scan a planned action list for destructive verbs, missing verification, missing confirmation gates, and dialog-triggering patterns | `--file` (or stdin), `--format text\|markdown\|json` |
 
-All scripts: Python 3 standard library only, argparse CLI, `--json` and human-readable output. Run `--help` for full usage.
+All scripts: Python 3 standard library only, argparse CLI, `--format` output (`--json` kept as an alias). Run `--help` for full usage.
 
 **Action plan format.** A JSON list of objects with `type` (or its alias `action`): `screenshot`, `observe`, `verify`, `click`, `type`, `submit`, `navigate`, `upload`, ...; `target` (the visible label); optional `text` (what gets typed), `confirmed` (a human or explicit gate approved it) and `verified` (the step checks its own result). Plain text with one `&lt;type&gt; &lt;target&gt;` per line also works. An object with no `type` or `action` is rejected rather than silently passed.
 
 **What the linter flags.** High: destructive verbs (delete, send, pay, submit...) without `confirmed`, state changes on a destructive step with no verification, and typed text that looks like a destructive command (`rm -rf`, `DROP TABLE`, `sudo`...). Medium: unverified state changes, typing into password or payment fields, actions that open native dialogs. Low: actions not preceded by a fresh screenshot.
 
-**Exit codes.** `action_safety_linter.py`: `0` no high finding, `1` at least one high finding, `2` unreadable file or an action list it cannot parse. `tool_choice_advisor.py`: `0` recommendation printed, `2` invalid option value.
+**Exit codes.** `action_safety_linter.py`: `0` no high or medium finding (low notes only), `1` at least one high or medium finding, `2` unusable input: unreadable file, empty input, unparseable list, or an action `type` it does not know (plain text such as `hello world` is rejected, not passed). `tool_choice_advisor.py`: `0` recommendation printed, `2` missing `--api-exists` or an invalid option value.
+
+**Heuristics.** The advisor&#x27;s weights are internal heuristics, not a benchmark. Options you leave out are shown as &quot;not given&quot; and add nothing to the score; no default is assumed. The linter matches destructive verbs as whole words, so &quot;Open dropdown menu&quot; and &quot;Postal code&quot; are not flagged.
 
 **Done when:**
 1. The advisor&#x27;s recommendation is recorded, and an API or MCP route was ruled out with a reason.
@@ -766,7 +788,7 @@ All scripts: Python 3 standard library only, argparse CLI, `--json` and human-re
 ## Files
 
 - `scripts/tool_choice_advisor.py`, `scripts/action_safety_linter.py` — the two CLIs above.
-- `assets/sample_plan_safe.json` (clean plan) and `assets/sample_plan_risky.json` (destructive command, payment field, ungated delete).
+- `assets/sample_plan_safe.json` and `assets/sound_plan.txt` (clean, exit 0), `assets/sample_plan_risky.json` (destructive command, payment field, ungated delete, exit 1), `assets/malformed_plan.txt` and `assets/empty_plan.json` (exit 2), `assets/contract.json`.
 - `references/computer-use-patterns.md` — action loop, decision matrix, reliability and safety patterns, evaluation.
 
 ## Common Patterns
@@ -812,7 +834,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Computer Use Automation&quot;**
-   - Description: &quot;Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when designing a computer-use agent or reviewing its action plan.&quot;
+   - Description: &quot;Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions for missing confirmation, verification and grounding. Use when deciding whether a task needs a screen-driving agent or an API, or when reviewing a planned action list before a dry run.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -872,18 +894,25 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/computer-use-automation/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Decide computer-use vs API/MCP for a target
-python scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low --json
+  <h2>Quick Start</h2><pre><code># Decide computer-use vs API/MCP for a target (--api-exists is required)
+python3 scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low
 
 # Lint a planned action sequence for safety/reliability gaps
-python scripts/action_safety_linter.py --file assets/sample_plan_safe.json    # CLEAN, exit 0
-python scripts/action_safety_linter.py --file assets/sample_plan_risky.json   # HIGH, exit 1
+python3 scripts/action_safety_linter.py --file assets/sample_plan_safe.json     # PASS, exit 0
+python3 scripts/action_safety_linter.py --file assets/sample_plan_risky.json    # FIX 11 issues, exit 1
 
-# Read actions from stdin and emit a markdown risk report
-echo &#x27;[{&quot;type&quot;:&quot;click&quot;,&quot;target&quot;:&quot;Delete&quot;},{&quot;type&quot;:&quot;submit&quot;,&quot;target&quot;:&quot;Confirm&quot;}]&#x27; \
-  | python scripts/action_safety_linter.py --format markdown
+# Read actions from stdin; JSON output
+echo &#x27;[{&quot;type&quot;:&quot;click&quot;,&quot;target&quot;:&quot;Delete&quot;}]&#x27; | python3 scripts/action_safety_linter.py --format json
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output (`action_safety_linter.py --file assets/sample_plan_risky.json`, excerpt):
+
+<pre><code>FIX 11 issues (5 high, 6 medium)
+  - [HIGH] #3 (no-confirmation-gate): Destructive/irreversible action has no confirmation gate ...
+      input: {&quot;type&quot;: &quot;click&quot;, &quot;target&quot;: &quot;Pay now&quot;, &quot;text&quot;: &quot;&quot;, &quot;confirmed&quot;: false, &quot;verified&quot;: false}
+      fix  : Insert a human approval step before it, then set &quot;confirmed&quot;: true on &quot;click Pay now&quot;.
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/computer-use-automation/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

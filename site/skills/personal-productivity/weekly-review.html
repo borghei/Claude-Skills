@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -406,7 +408,6 @@ Turn a hand-filled summary of the week into a structured review covering wins, l
 ## Frameworks &amp; Templates You Know
 - 4. Use input template; tune over 4 weeks until format works for you
 - Templates
-- - **`assets/weekly_review_input.json`** — Input template
 
 ## How to Help
 When the user asks for help in this domain:
@@ -439,7 +440,6 @@ Turn a hand-filled summary of the week into a structured review covering wins, l
 ## Frameworks &amp; Templates You Know
 - 4. Use input template; tune over 4 weeks until format works for you
 - Templates
-- - **`assets/weekly_review_input.json`** — Input template
 
 ## How to Help
 When the user asks for help in this domain:
@@ -493,9 +493,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Fill in `assets/weekly_review_input.json` with the past week&#x27;s wins, learnings, blockers, OKR progress
-2. Run: `python scripts/weekly_review_synthesizer.py weekly_review_input.json`
-3. Save the output as your week&#x27;s review
+1. Copy `assets/sound_weekly_review.json` and replace it with the past week&#x27;s wins, learnings, blockers, OKR progress
+2. Run: `python3 scripts/weekly_review_synthesizer.py my_week.json`
+3. Fix any findings, then save the rendered review as your week&#x27;s review
 
 ---
 
@@ -507,7 +507,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. Capture top 1-3 blockers / risks for next week
 4. Update OKR / goal progress
 5. List top 3 priorities for next week
-6. Run synthesizer
+6. Run the synthesizer and fix what it flags
 
 **Time Estimate:** 30-45 minutes weekly.
 
@@ -533,19 +533,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### weekly_review_synthesizer.py
 
-Renders a hand-filled weekly input JSON as a markdown weekly review. It formats what you entered, adds item counts and self-coach prompts, and does no analysis. `--json` prints the input back as JSON, not a review.
+Checks a hand-filled weekly input JSON, reports what it read, flags gaps, and renders the markdown review. Checks: valid `week_of` date, energy 1-10, wins and learnings present, 1-3 next-week priorities (the cap of 3 is a heuristic from the methodology reference), priorities of at least 3 words, every blocker has an owner and mitigation, every OKR has progress and status, and every at-risk OKR has a matching priority or mitigation (word overlap, a heuristic). Each finding quotes the input and gives a fix; at most three next actions are listed.
 
 ```bash
-python scripts/weekly_review_synthesizer.py input.json
-python scripts/weekly_review_synthesizer.py input.json --json
+python3 scripts/weekly_review_synthesizer.py assets/flawed_weekly_review.json
+python3 scripts/weekly_review_synthesizer.py my_week.json --format json   # --json is an alias
+cat my_week.json | python3 scripts/weekly_review_synthesizer.py -
 ```
+
+Real output (excerpt):
+
+```
+Read: week_of=1, energy_level_1_to_10=1, blockers_or_risks=2, okr_progress=1, next_week_priorities=5
+
+FIX 13 issues
+1. [week_of not a date] last friday
+   fix: Replace &quot;last friday&quot; with an ISO date such as &quot;2026-05-04&quot;.
+2. [energy outside 1-10] 14
+   fix: Set &quot;energy_level_1_to_10&quot; to a whole number from 1 to 10.
+3. [no wins] wins: []
+   fix: Add 3-5 concrete wins, each with a number or a named outcome.
+```
+
+**Exit codes:** `0` review complete, `1` review rendered with findings, `2` unusable input (missing, empty, not JSON, not an object, no review fields; one-line `BLOCKED:` message on stderr).
 
 ---
 
 ## Scope &amp; Limitations
 
 **In Scope:**
-- A markdown weekly review rendered from a hand-filled JSON input (`assets/weekly_review_input.json`) by `weekly_review_synthesizer.py`.
+- A checked markdown weekly review rendered from a hand-filled JSON input (`assets/sound_weekly_review.json`) by `weekly_review_synthesizer.py`.
 - Sections for wins, learnings, blockers, OKR or goal progress, and next-week priorities.
 - GTD weekly review and OKR check-in methodology in `references/weekly_review_methodology.md`.
 - Friday review, first-time setup and quarterly pattern review workflows.
@@ -558,8 +575,8 @@ python scripts/weekly_review_synthesizer.py input.json --json
 - Processing the capture inbox (see `personal-productivity/capture/`).
 
 **Important Caveats:**
-- The synthesizer formats the input. It does not analyse it, detect patterns or judge OKR drift.
-- The `--json` flag echoes the input rather than producing a JSON review.
+- The synthesizer checks completeness and formats the input. It does not judge whether your wins or priorities are the right ones, and the OKR-to-priority match is word overlap only.
+- `--format json` returns verdict, findings, next actions and the review markdown.
 - The quarterly pattern review is a manual read of saved reviews. No tool aggregates weeks.
 
 ---
@@ -572,7 +589,7 @@ python scripts/weekly_review_synthesizer.py input.json --json
 
 ## Templates
 
-- **`assets/weekly_review_input.json`** — Input template
+- **`assets/sound_weekly_review.json`** — complete input (exit 0); `flawed_weekly_review.json` (exit 1); `malformed_weekly_review.json` (exit 2)
 
 ---
 
@@ -660,9 +677,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Fill in `assets/weekly_review_input.json` with the past week&#x27;s wins, learnings, blockers, OKR progress
-2. Run: `python scripts/weekly_review_synthesizer.py weekly_review_input.json`
-3. Save the output as your week&#x27;s review
+1. Copy `assets/sound_weekly_review.json` and replace it with the past week&#x27;s wins, learnings, blockers, OKR progress
+2. Run: `python3 scripts/weekly_review_synthesizer.py my_week.json`
+3. Fix any findings, then save the rendered review as your week&#x27;s review
 
 ---
 
@@ -674,7 +691,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. Capture top 1-3 blockers / risks for next week
 4. Update OKR / goal progress
 5. List top 3 priorities for next week
-6. Run synthesizer
+6. Run the synthesizer and fix what it flags
 
 **Time Estimate:** 30-45 minutes weekly.
 
@@ -700,19 +717,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### weekly_review_synthesizer.py
 
-Renders a hand-filled weekly input JSON as a markdown weekly review. It formats what you entered, adds item counts and self-coach prompts, and does no analysis. `--json` prints the input back as JSON, not a review.
+Checks a hand-filled weekly input JSON, reports what it read, flags gaps, and renders the markdown review. Checks: valid `week_of` date, energy 1-10, wins and learnings present, 1-3 next-week priorities (the cap of 3 is a heuristic from the methodology reference), priorities of at least 3 words, every blocker has an owner and mitigation, every OKR has progress and status, and every at-risk OKR has a matching priority or mitigation (word overlap, a heuristic). Each finding quotes the input and gives a fix; at most three next actions are listed.
 
 ```bash
-python scripts/weekly_review_synthesizer.py input.json
-python scripts/weekly_review_synthesizer.py input.json --json
+python3 scripts/weekly_review_synthesizer.py assets/flawed_weekly_review.json
+python3 scripts/weekly_review_synthesizer.py my_week.json --format json   # --json is an alias
+cat my_week.json | python3 scripts/weekly_review_synthesizer.py -
 ```
+
+Real output (excerpt):
+
+```
+Read: week_of=1, energy_level_1_to_10=1, blockers_or_risks=2, okr_progress=1, next_week_priorities=5
+
+FIX 13 issues
+1. [week_of not a date] last friday
+   fix: Replace &quot;last friday&quot; with an ISO date such as &quot;2026-05-04&quot;.
+2. [energy outside 1-10] 14
+   fix: Set &quot;energy_level_1_to_10&quot; to a whole number from 1 to 10.
+3. [no wins] wins: []
+   fix: Add 3-5 concrete wins, each with a number or a named outcome.
+```
+
+**Exit codes:** `0` review complete, `1` review rendered with findings, `2` unusable input (missing, empty, not JSON, not an object, no review fields; one-line `BLOCKED:` message on stderr).
 
 ---
 
 ## Scope &amp; Limitations
 
 **In Scope:**
-- A markdown weekly review rendered from a hand-filled JSON input (`assets/weekly_review_input.json`) by `weekly_review_synthesizer.py`.
+- A checked markdown weekly review rendered from a hand-filled JSON input (`assets/sound_weekly_review.json`) by `weekly_review_synthesizer.py`.
 - Sections for wins, learnings, blockers, OKR or goal progress, and next-week priorities.
 - GTD weekly review and OKR check-in methodology in `references/weekly_review_methodology.md`.
 - Friday review, first-time setup and quarterly pattern review workflows.
@@ -725,8 +759,8 @@ python scripts/weekly_review_synthesizer.py input.json --json
 - Processing the capture inbox (see `personal-productivity/capture/`).
 
 **Important Caveats:**
-- The synthesizer formats the input. It does not analyse it, detect patterns or judge OKR drift.
-- The `--json` flag echoes the input rather than producing a JSON review.
+- The synthesizer checks completeness and formats the input. It does not judge whether your wins or priorities are the right ones, and the OKR-to-priority match is word overlap only.
+- `--format json` returns verdict, findings, next actions and the review markdown.
 - The quarterly pattern review is a manual read of saved reviews. No tool aggregates weeks.
 
 ---
@@ -739,7 +773,7 @@ python scripts/weekly_review_synthesizer.py input.json --json
 
 ## Templates
 
-- **`assets/weekly_review_input.json`** — Input template
+- **`assets/sound_weekly_review.json`** — complete input (exit 0); `flawed_weekly_review.json` (exit 1); `malformed_weekly_review.json` (exit 2)
 
 ---
 
@@ -838,12 +872,12 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python personal-productivity/weekly-review/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>1. Fill in `assets/weekly_review_input.json` with the past week's wins, learnings, blockers, OKR progress
-2. Run: `python scripts/weekly_review_synthesizer.py weekly_review_input.json`
-3. Save the output as your week's review
+  <h2>Quick Start</h2>1. Copy `assets/sound_weekly_review.json` and replace it with the past week's wins, learnings, blockers, OKR progress
+2. Run: `python3 scripts/weekly_review_synthesizer.py my_week.json`
+3. Fix any findings, then save the rendered review as your week's review
 
 ---
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Generate one-page meeting briefings from structured input (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Validate a monthly investor update against a rubric of strong-update sections (transparency,...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Triage a capture log (JSON or markdown bullets) into action / project / reference / someday /...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Check a draft monthly investor update for missing sections, thin metrics, no runway figure,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/weekly-review/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

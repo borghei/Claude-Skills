@@ -1,9 +1,11 @@
 ---
 name: content-creator
 description: >
-  Create SEO-optimized marketing content with consistent brand voice, using a
-  brand voice analyzer, SEO optimizer, and content frameworks. Use when writing
-  blog posts, creating social content, or analyzing brand voice.
+  Create and check marketing content: an SEO checker that reads the real title and
+  meta description (HTML or markdown front matter) and writes corrected tags, a
+  brand voice profiler that cites the sentences behind each score and rewrites
+  off-voice ones, and content frameworks. Use when writing or editing blog posts,
+  fixing on-page SEO of an article, or checking that copy matches a brand voice.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -68,7 +70,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. Choose template from `references/content_frameworks.md`
 2. Research keywords for topic
 3. Write content following template structure
-4. Run `scripts/seo_optimizer.py [file] [primary-keyword]` to optimize
+4. Run `python3 scripts/seo_optimizer.py <file> "<primary keyword>"` and apply the fixes
 5. Apply recommendations before publishing
 
 ### Social Media Content
@@ -89,7 +91,7 @@ For new brands or clients:
 **Step 1: Analyze Existing Content (if available)**
 
 ```bash
-python scripts/brand_voice_analyzer.py existing_content.txt
+python3 scripts/brand_voice_analyzer.py existing_content.md
 ```
 
 **Step 2: Define Voice Attributes**
@@ -122,15 +124,14 @@ python scripts/brand_voice_analyzer.py existing_content.txt
 **Step 3: Optimization Check**
 
 ```bash
-python scripts/seo_optimizer.py blog_post.md "primary keyword" "secondary,keywords,list"
+python3 scripts/seo_optimizer.py blog_post.md "primary keyword" "secondary,keywords,list"
 ```
 
 **Step 4: Apply SEO Recommendations**
 
-- Adjust keyword density to 1-3%
-- Ensure proper heading structure
-- Add internal and external links
-- Optimize meta description
+- Paste the corrected title and meta description from the "Paste-ready meta" block
+- Apply each finding's fix (H1, keyword placement, alt text, internal links)
+- Re-run until the verdict is `PASS`
 
 ### Workflow 3: Create Social Media Content
 
@@ -177,67 +178,58 @@ python scripts/seo_optimizer.py blog_post.md "primary keyword" "secondary,keywor
 
 ## Tools
 
-### Brand Voice Analyzer
+Two stdlib-only tools share a parser (`scripts/content_parse.py`) for markdown with YAML front matter, HTML and plain text. Both take `--format text|json` (`--json` still works) and exit `0` clean, `1` findings, `2` unusable input.
 
-Analyzes text content for voice characteristics, readability, and consistency.
-
-**Usage:**
+### SEO Optimizer (`scripts/seo_optimizer.py`)
 
 ```bash
-# Human-readable output
-python scripts/brand_voice_analyzer.py content.txt
-
-# JSON output for integrations
-python scripts/brand_voice_analyzer.py content.txt json
+python3 scripts/seo_optimizer.py assets/flawed_article.md "reconcile stripe payouts"
+python3 scripts/seo_optimizer.py page.html --keyword "reconcile stripe payouts" --secondary "payout report,stripe fees" --format json
 ```
 
-**Parameters:**
+Reads the real meta description: `<meta name="description" content="...">` in HTML (any attribute case or order), or `description:` (also `meta_description`, `excerpt`, `summary`, folded `>` values) in front matter. Length is counted in characters after decoding entities. It then checks the title, H1 (missing or duplicate), keyword count, density and placement (first 100 words, H1), secondary keywords, body length, long paragraphs, images without alt and internal links. Each finding quotes the input and gives one corrected value that meets every rule at once; the output ends with a paste-ready meta block in the input's own format (front matter or HTML tags).
 
-| Parameter | Required | Description |
-|-----------|----------|-------------|
-| `file` | Yes | Path to content file |
-| `format` | No | Output format: `text` (default) or `json` |
+Thresholds are heuristics, not published limits: titles 30-60 characters and descriptions 70-160 (search engines truncate by pixel width), density above 3% with 3+ uses reads as stuffing, under 300 body words is thin for an article. There is no 0-100 score.
 
-**Output:**
+```
+$ python3 scripts/seo_optimizer.py assets/flawed_article.md "reconcile stripe payouts"
+FIX 6 issues
+Read assets/flawed_article.md (markdown): 95 body words, 3 headings (1 H1), 1 images, 0 links (0 internal)
+...
+1. [medium] meta-description (line 3)
+   Quote: Stripe payouts never match your bank feed on the first try. This guide shows ...
+   Why:   200 characters; over 160 it is usually cut off in results (heuristic, pixel-based); does not contain the keyword 'reconcile stripe payouts'
+   Fix:   Replace with (85 chars): description: "Reconcile Stripe payouts: Stripe payouts never match your bank feed on the first try."
+```
 
-- Voice profile (formality, tone, perspective)
-- Readability score (Flesch Reading Ease)
-- Sentence structure analysis
-- Improvement recommendations
-
-### SEO Optimizer
-
-Analyzes content for SEO optimization and provides actionable recommendations.
-
-**Usage:**
+### Brand Voice Analyzer (`scripts/brand_voice_analyzer.py`)
 
 ```bash
-# Basic analysis
-python scripts/seo_optimizer.py article.md "main keyword"
-
-# With secondary keywords
-python scripts/seo_optimizer.py article.md "main keyword" "secondary,keywords,list"
-
-# JSON output
-python scripts/seo_optimizer.py article.md "keyword" --json
+python3 scripts/brand_voice_analyzer.py assets/flawed_voice.md
+python3 scripts/brand_voice_analyzer.py post.md --target casual --format json
+python3 scripts/brand_voice_analyzer.py post.md json        # legacy positional format still works
 ```
 
-**Parameters:**
+Profiles formality (0 casual, 50 neutral, 100 formal, from formal vs casual markers), reader focus (you/your vs we/our), readability (Flesch Reading Ease, Flesch 1948) and passive voice. Every score lists the sentences that drive it, with line numbers and the markers found. Findings, each with a rewrite: off-register sentences (against `--target`, or the minority register when the text mixes both), buzzwords, sentences over 30 words, passive voice above 20% of sentences ("Reports are generated by the system every night." becomes "The system generated reports every night."), and Flesch under 30. Thresholds other than Flesch's bands are internal heuristics.
 
-| Parameter | Required | Description |
-|-----------|----------|-------------|
-| `file` | Yes | Path to content file (md or html) |
-| `primary_keyword` | Yes | Main target keyword |
-| `secondary_keywords` | No | Comma-separated secondary keywords |
-| `--json` | No | Output in JSON format |
+### Exit codes
 
-**Output:**
+| Script | 0 | 1 | 2 |
+|---|---|---|---|
+| `seo_optimizer.py` | no findings | any finding above | missing, unreadable or binary file; under 30 words; mostly non-words |
+| `brand_voice_analyzer.py` | no findings | any finding above | as above |
 
-- SEO score (0-100)
-- Keyword density analysis
-- Structure assessment
-- Meta tag suggestions
-- Specific optimization recommendations
+### Samples
+
+| File | seo_optimizer | brand_voice_analyzer |
+|---|---|---|
+| `assets/sample_article.md` | 0 | 0 |
+| `assets/flawed_article.md` (200-char description, 107-char title, stuffing, image without alt) | 1 | - |
+| `assets/flawed_page.html` (12-char `<META NAME="Description">`, two H1s) | 1 | - |
+| `assets/flawed_voice.md` (mixed register, buzzwords, passive) | - | 1 |
+| `assets/malformed_article.md` (non-words) | 2 | 2 |
+
+`assets/contract.json` lists the runs. `examples/` holds two walkthroughs of real runs.
 
 ---
 
@@ -291,7 +283,7 @@ python scripts/seo_optimizer.py article.md "keyword" --json
 
 ### Quality Indicators
 
-- SEO score above 75/100
+- `seo_optimizer.py` verdict is PASS
 - Readability appropriate for audience
 - Consistent brand voice throughout
 - Clear value proposition
@@ -327,33 +319,30 @@ This skill works best with:
 
 | Problem | Likely Cause | Solution |
 |---------|-------------|----------|
-| SEO score is low despite keyword inclusion | Keywords present but not in strategic positions (title, H1, first paragraph, H2s) | Place primary keyword in the first paragraph, at least one H2, and the page title. Keyword density alone is no longer a ranking factor -- placement and natural integration matter more in 2026 |
-| Brand voice analyzer shows inconsistent results across content | Multiple authors writing without shared voice guidelines | Establish a baseline by running `brand_voice_analyzer.py` on your best-performing content. Document the formality score, tone, and perspective as your target profile. Have all authors reference this baseline |
-| Content ranks initially then drops | Thin content or lack of E-E-A-T signals | Google's December 2025 core update and helpful content system penalize shallow content. Add first-person experience, original data (3+ fresh statistics per 1,000 words), expert quotes, and case studies. Content must demonstrate Experience that AI cannot replicate |
-| AI-generated content flagged or not ranking | Unedited AI output lacking human oversight, expertise, or originality | Google does not penalize AI-assisted content per se, but mass-produced AI content without human review, original perspective, or expertise signals will underperform. Always add personal experience, proprietary data, and fact-checked claims. Layer in E-E-A-T signals: author bylines with credentials, cited sources, real examples |
-| SEO optimizer recommends increasing keyword density above 3% | Legacy recommendation conflicting with current best practice | Override any density target above 2%. A 2026 study of 1,500+ Google results found no correlation between keyword density and ranking. Pages in the top 10 have 50% lower keyword density than two years ago. Focus on topical coverage and semantic relevance instead |
-| Content not winning featured snippets | Missing concise answer format near the top of the page | Provide a 2-3 sentence direct answer to the core question within the first 120-150 words. Use short paragraphs (2-4 sentences), bulleted lists, and clear H2/H3 subheadings. Featured snippets have 42.9% CTR -- the highest of any SERP feature |
-| Social media content underperforming despite good blog content | Direct copy-paste without platform adaptation | Each platform requires format-specific adaptation. LinkedIn favors 1,300-character posts with carousel documents (21.77% median engagement rate). Instagram prioritizes visual-first carousel posts. TikTok requires short-form video. Use the repurposing matrix in `references/content_frameworks.md` |
+| `seo_optimizer.py` reports "no meta description" but the CMS has one | The CMS injects it at render time; the file you checked is the source | Run the tool on the rendered HTML (save the page source), or add `description:` to the front matter |
+| Description fix is shorter than you want | The tool cuts at a sentence end so the snippet never stops mid-phrase | Edit the suggested text; keep it 70-160 characters and keep the keyword |
+| Keyword density finding on a short page | 3+ uses in a short text push density over 3% | Use the related terms the finding lists instead of repeating the keyword |
+| Brand voice formality flips between pieces | Different authors, no shared target | Run with `--target formal|neutral|casual` on every piece; the off-register sentences come back with rewrites |
+| Content ranks then drops | Thin content or no first-hand experience | Add original data, worked examples and an author byline; see `references/content_frameworks.md` |
+| Social posts underperform despite a good article | Copy pasted without platform adaptation | Use the repurposing matrix in `references/content_frameworks.md` and `references/social_media_optimization.md` |
 
 ---
 
 ## Success Criteria
 
-- **SEO Score**: Achieve 75+/100 on the SEO optimizer for all published content. Top-performing content averages 80-90. Track scores before and after optimization to measure improvement
-- **Content Length**: Target 1,500-2,500 words for comprehensive blog posts. Top-10 Google results average 1,447 words; position-1 results average 1,890 words. Content over 3,000 words wins 3x more traffic and 4x more shares but requires strong structure
-- **Keyword Placement**: Primary keyword must appear in the page title, first paragraph, and at least one H2. Keyword density between 1-2% (not higher). Secondary keywords should appear naturally throughout with no forced repetition
-- **Readability**: Target Flesch Reading Ease score of 60-70 for general audiences (8th-9th grade level). B2B technical content can target 40-55. Sentence variety should be rated "medium" or "high" by the brand voice analyzer
-- **E-E-A-T Compliance**: Every piece of content must include at least one first-person experience element, 3+ cited statistics per 1,000 words, and author attribution with relevant credentials. This is non-negotiable for ranking in 2026 following Google's helpful content updates
-- **Brand Voice Consistency**: Maintain consistent formality, tone, and perspective scores across all content pieces as measured by `brand_voice_analyzer.py`. Variance of more than 15 points in formality score between pieces indicates inconsistency
-- **Content Calendar Adherence**: Follow the 40/25/25/10 content pillar ratio (educational/thought leadership/product/promotional). Publish at minimum 2-4 blog posts per month and 5-7 social posts per week across primary platforms
+- `seo_optimizer.py` returns `PASS` for the target keyword on every published article.
+- `brand_voice_analyzer.py --target <voice>` returns `PASS`, or every remaining finding is a deliberate exception.
+- The keyword is in the title, the H1 and the first 100 words; the description is 70-160 characters and contains it (heuristics, see Tools).
+- Every image has alt text that describes it.
+- Readability: Flesch Reading Ease 60-70 suits a general audience (Flesch's "standard" band); technical B2B content can sit lower.
 
 ---
 
 ## Scope & Limitations
 
 **In Scope:**
-- Brand voice analysis: formality scoring, tone detection, perspective analysis, readability (Flesch Reading Ease), sentence structure analysis
-- SEO content optimization: keyword density, content structure evaluation, meta tag suggestions, heading analysis, link audit, SEO score (0-100)
+- Brand voice analysis: formality, reader focus, readability (Flesch Reading Ease), passive voice, each with the sentences that drive it; rewrites for off-voice sentences
+- SEO content checks: real title and meta description (HTML and front matter), headings, keyword placement and density, alt text, internal links; corrected tags as output
 - Content framework guidance via reference documents (blog templates, social media formats, email structures)
 - Content calendar planning and platform-specific optimization guidance
 
@@ -367,71 +356,3 @@ This skill works best with:
 - AI content detection scoring (Google does not penalize AI content by detection alone; focus on quality signals instead)
 
 ---
-
-## Integration Points
-
-| Integration | Purpose | How to Connect |
-|-------------|---------|----------------|
-| **Google Search Console** | Monitor indexing, search queries, CTR, and position data | Use Search Console data to identify underperforming pages, then run `seo_optimizer.py` to diagnose and fix issues. Track position changes after optimization |
-| **Google Analytics 4 (GA4)** | Content performance measurement, engagement metrics | Measure page views, time on page, bounce rate, and conversions per content piece. Feed insights back into content strategy decisions |
-| **SEO Tools (Ahrefs, SEMrush, Moz)** | Keyword research, backlink data, competitive analysis | Export target keywords from SEO tools to use as input for `seo_optimizer.py`. Use competitive gap analysis to inform content topics |
-| **CMS Platforms (WordPress, Webflow, Ghost)** | Content publishing and meta tag implementation | Apply meta tag suggestions from `seo_optimizer.py` directly to CMS fields. Implement heading structure recommendations in post editor |
-| **social-media-analyzer skill** | Social content performance tracking | Analyze which content formats and topics perform best on social, then use findings to inform content creation priorities |
-| **campaign-analytics skill** | Content ROI measurement | Track content-attributed conversions through campaign analytics. Identify which content pieces drive the most pipeline or revenue |
-| **app-store-optimization skill** | App description writing | Apply SEO writing principles and brand voice consistency to app store descriptions using shared voice guidelines |
-
----
-
-## Tool Reference
-
-### brand_voice_analyzer.py
-
-**Type:** CLI script (positional arguments, no argparse flags)
-
-**Usage:**
-```bash
-python brand_voice_analyzer.py <file> [format]
-```
-
-| Argument | Position | Required | Default | Description |
-|----------|----------|----------|---------|-------------|
-| `file` | 1st | Yes | -- | Path to text content file to analyze |
-| `format` | 2nd | No | `text` | Output format: `text` (human-readable) or `json` (machine-readable) |
-
-**Output Fields:**
-- `word_count` -- Total words in content
-- `readability_score` -- Flesch Reading Ease (0-100). Below 30 = difficult, 30-60 = moderate, 60-70 = standard, 70+ = easy
-- `voice_profile` -- Per-dimension analysis:
-  - `formality` -- Dominant: formal or casual (based on keyword matching)
-  - `tone` -- Dominant: professional or friendly
-  - `perspective` -- Dominant: authoritative or conversational
-- `sentence_analysis` -- Average sentence length (words), variety (low/medium/high), total count
-- `recommendations` -- Actionable suggestions for readability, sentence variety, and voice consistency
-
-### seo_optimizer.py
-
-**Type:** CLI script (positional arguments with one optional flag)
-
-**Usage:**
-```bash
-python seo_optimizer.py <file> [primary_keyword] [secondary_keywords] [--json]
-```
-
-| Argument | Position/Flag | Required | Default | Description |
-|----------|--------------|----------|---------|-------------|
-| `file` | 1st | Yes | -- | Path to content file (markdown or HTML) |
-| `primary_keyword` | 2nd | No | None | Main target keyword for density and placement analysis |
-| `secondary_keywords` | 3rd | No | None | Comma-separated secondary keywords (e.g., `"seo,content,optimization"`) |
-| `--json` | Flag | No | text output | Output raw JSON instead of human-readable format |
-
-**Output Fields:**
-- `optimization_score` -- Overall SEO score (0-100). Scoring: content length (20 pts), keyword optimization (30 pts), structure (25 pts), readability (25 pts)
-- `content_length` -- Word count
-- `keyword_analysis`:
-  - `primary_keyword` -- Count, density (0-1 scale), in_first_paragraph (bool), in_headings (bool)
-  - `secondary_keywords` -- Per-keyword count and density
-  - `lsi_keywords` -- Top 10 semantically related terms extracted from content
-- `structure_analysis` -- Heading counts (h1/h2/h3), paragraph count, average paragraph length, list count, internal/external link counts
-- `readability` -- Score (0-100), level (Easy/Moderate/Difficult/Very Difficult), average sentence length
-- `meta_suggestions` -- Generated title, meta description, URL slug, Open Graph tags
-- `recommendations` -- Prioritized list of specific improvement actions

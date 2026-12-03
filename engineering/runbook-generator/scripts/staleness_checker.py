@@ -161,11 +161,11 @@ def check_runbook_staleness(filepath, thresholds, repo_root=None, today=None):
     }
 
     try:
-        with open(filepath, "r") as f:
+        with open(filepath, "r", encoding="utf-8") as f:
             content = f.read()
-    except FileNotFoundError:
+    except (OSError, UnicodeDecodeError) as e:
         result["status"] = "error"
-        result["issues"].append(f"File not found: {filepath}")
+        result["issues"].append(f"Cannot read {filepath}: {getattr(e, 'strerror', None) or 'not UTF-8 text'}")
         return result
 
     if not content.strip():
@@ -176,31 +176,29 @@ def check_runbook_staleness(filepath, thresholds, repo_root=None, today=None):
     verified_date = extract_verified_date(content)
 
     if verified_date is None:
+        # No fallback to file mtime: a checkout resets it, so it would report a runbook
+        # nobody verified as fresh.
         result["status"] = "unknown"
         result["issues"].append(
-            "No 'Last verified' or 'Last updated' date found. "
-            "Add '**Last verified:** YYYY-MM-DD' to the runbook header."
+            "No 'Last verified' date found, so age cannot be measured. "
+            "Fix: add '**Last verified**: YYYY-MM-DD' (date of the last staging dry run) to the header."
         )
-        # Fall back to git modification date of the runbook itself
-        git_date = get_git_modified_date(filepath, repo_root)
-        fs_date = get_file_modified_date(filepath)
-        fallback = git_date or fs_date
-        if fallback:
-            verified_date = fallback
-            result["issues"].append(
-                f"Using file modification date as fallback: {fallback.isoformat()}"
-            )
 
     if verified_date:
         result["verified_date"] = verified_date.isoformat()
         days = (today - verified_date).days
         result["days_since_verified"] = days
-        result["status"] = classify_staleness(days, thresholds)
+        result["status"] = classify_staleness(days, thresholds) if days >= 0 else "unknown"
+        if days < 0:
+            result["issues"].append(
+                f"Last verified date {verified_date.isoformat()} is in the future "
+                f"(after {today.isoformat()}). Fix: correct the date to the real dry-run date.")
 
         if result["status"] in ("stale", "critical"):
             result["issues"].append(
                 f"Runbook was last verified {days} days ago ({verified_date.isoformat()}). "
-                f"Threshold: {thresholds['stale_days']} days."
+                f"Threshold: {thresholds['stale_days']} days (heuristic default; set --threshold to your policy). "
+                f"Fix: dry-run the steps in staging, then set '**Last verified**: {today.isoformat()}'."
             )
 
     # Check config drift
@@ -211,7 +209,7 @@ def check_runbook_staleness(filepath, thresholds, repo_root=None, today=None):
         result["issues"].append(
             f"Config drift: {d['config_file']} was modified {d['drift_days']} days "
             f"after the runbook was last verified (modified: {d['modified_date']}, "
-            f"verified: {d['verified_date']})"
+            f"verified: {d['verified_date']}). Fix: re-check the steps that use it, then re-date the runbook."
         )
         if result["status"] == "fresh":
             result["status"] = "drift"
@@ -229,7 +227,7 @@ def load_config(config_path):
             if key in data:
                 thresholds[key] = int(data[key])
         return thresholds
-    except (json.JSONDecodeError, FileNotFoundError, ValueError) as e:
+    except (json.JSONDecodeError, OSError, ValueError, TypeError) as e:
         print(f"Error loading config: {e}", file=sys.stderr)
         sys.exit(2)
 
@@ -287,8 +285,6 @@ def format_human_output(results, thresholds):
         lines.append(f"\n{stale_count} runbook(s) need review.")
     elif status_counts["drift"] > 0:
         lines.append(f"\n{status_counts['drift']} runbook(s) have config drift.")
-    else:
-        lines.append("\nAll runbooks are up to date.")
 
     return "\n".join(lines)
 
@@ -316,8 +312,10 @@ def main():
 
             Exit codes:
               0 = all runbooks fresh or warning-level
-              1 = one or more stale or critical runbooks
-              2 = input error
+              1 = a runbook is stale, critical, has config drift, or has no/invalid date
+              2 = unusable input (missing, empty or unreadable file; bad flag value)
+
+            Default thresholds are heuristics, not an external standard.
         """),
     )
     parser.add_argument("paths", nargs="*", help="Runbook files or directories to check")
@@ -329,7 +327,8 @@ def main():
                         help=f"Critical threshold in days (default: {DEFAULT_THRESHOLDS['critical_days']})")
     parser.add_argument("--config", "-c", help="Path to JSON config file with thresholds")
     parser.add_argument("--repo-root", "-r", help="Repository root for resolving config file paths")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+    parser.add_argument("--json", action="store_true", help="Same as --format json")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
     parser.add_argument("--as-of", help="Measure age from this date (YYYY-MM-DD) instead of today")
 
     args = parser.parse_args()
@@ -380,15 +379,22 @@ def main():
         for f in files
     ]
 
-    # Output
-    if args.json:
-        print(json.dumps(results, indent=2))
+    bad = [r for r in results if r["status"] == "error"]
+    if bad:
+        print("Error: unusable input: " + "; ".join(f"{r['file']}: {r['issues'][0]}" for r in bad), file=sys.stderr)
+        sys.exit(2)
+
+    needs_action = [r for r in results if r["status"] in ("stale", "critical", "drift", "unknown")]
+    verdict = (f"FIX {len(needs_action)} of {len(results)} runbook(s): " +
+               ", ".join(sorted({r['status'] for r in needs_action}))) if needs_action else \
+        f"PASS: {len(results)} runbook(s) within {thresholds['stale_days']} days, no config drift"
+    if args.json or args.format == "json":
+        print(json.dumps({"verdict": verdict, "as_of": (AS_OF or date.today()).isoformat(),
+                          "thresholds": thresholds, "runbooks": results}, indent=2))
     else:
         print(format_human_output(results, thresholds))
-
-    # Exit code
-    has_stale = any(r["status"] in ("stale", "critical") for r in results)
-    sys.exit(1 if has_stale else 0)
+        print(verdict)
+    sys.exit(1 if needs_action else 0)
 
 
 if __name__ == "__main__":

@@ -85,6 +85,7 @@ def parse_ddl(sql: str) -> List[Table]:
 
         # Split body on commas, respecting parentheses depth
         parts = _split_comma_top_level(body)
+        fk_targets: List[Tuple[str, str]] = []
 
         for part in parts:
             part = part.strip()
@@ -96,8 +97,16 @@ def parse_ddl(sql: str) -> List[Table]:
                 table.primary_key = [c.strip().strip('"') for c in pk_match.group(1).split(',')]
                 continue
 
-            # Table-level UNIQUE or INDEX (inline)
-            if re.match(r'(UNIQUE|INDEX|KEY|CONSTRAINT)\s', upper):
+            # Table-level FOREIGN KEY: mark the local column(s) as references
+            fk_tl = re.match(
+                r'(?:CONSTRAINT\s+"?\w+"?\s+)?FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+"?(\w+)"?',
+                part, re.IGNORECASE)
+            if fk_tl:
+                fk_targets.extend((c.strip().strip('"'), fk_tl.group(2)) for c in fk_tl.group(1).split(','))
+                continue
+
+            # Other table-level constraints and indexes
+            if re.match(r'(UNIQUE|INDEX|KEY|CONSTRAINT|CHECK|EXCLUDE|LIKE)\b', upper):
                 continue
 
             # Column definition
@@ -126,6 +135,9 @@ def parse_ddl(sql: str) -> List[Table]:
                 if is_pk:
                     table.primary_key = [cname]
 
+        for fk_col, fk_ref in fk_targets:
+            if fk_col in table.columns:
+                table.columns[fk_col].references = fk_ref
         tables.append(table)
         table_map[tname] = table
 
@@ -238,6 +250,8 @@ def _check_timestamps(table: Table, findings: List[Finding]):
 
 def _check_fk_indexes(table: Table, findings: List[Finding]):
     indexed_cols = set()
+    if table.primary_key:
+        indexed_cols.add(table.primary_key[0])
     for idx in table.indexes:
         if idx.columns:
             indexed_cols.add(idx.columns[0])
@@ -355,45 +369,56 @@ def format_json(findings: List[Finding], tables: List[Table]) -> str:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate SQL DDL schemas for normalization violations, missing indexes, and naming conventions."
+        description="Validate SQL DDL schemas for missing keys, FK indexes, timestamps, soft-delete indexes and naming. "
+                    "Exit 0 clean, 1 errors (or warnings with --strict), 2 unusable input."
     )
-    parser.add_argument("file", help="Path to SQL DDL file to validate")
+    parser.add_argument("file", nargs="?", help="Path to SQL DDL file to validate (or use --input)")
+    parser.add_argument("--input", dest="input_path", help="Path to SQL DDL file (alternative to positional)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
     parser.add_argument("--strict", action="store_true",
                         help="Exit with code 1 on any warning (not just errors)")
     args = parser.parse_args()
 
-    try:
-        with open(args.file, 'r') as f:
-            sql = f.read()
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.file}", file=sys.stderr)
+    path = args.input_path or args.file
+    if not path:
+        print("Error: no input file given (pass a .sql path or --input).", file=sys.stderr)
         sys.exit(2)
-    except IOError as e:
-        print(f"Error reading file: {e}", file=sys.stderr)
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            sql = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {path}: {e}", file=sys.stderr)
         sys.exit(2)
 
     tables = parse_ddl(sql)
     if not tables:
-        print("Warning: No CREATE TABLE statements found in the file.", file=sys.stderr)
-        sys.exit(0)
+        print(f"Error: no CREATE TABLE statements found in {path}; nothing to validate.", file=sys.stderr)
+        sys.exit(2)
 
     findings = validate(tables)
-
-    if args.json_output:
-        print(format_json(findings, tables))
-    else:
-        print(format_human(findings, tables))
-
     error_count = sum(1 for f in findings if f.severity == Severity.ERROR)
     warn_count = sum(1 for f in findings if f.severity == Severity.WARNING)
+    failing = error_count > 0 or (args.strict and warn_count > 0)
 
-    if error_count > 0:
-        sys.exit(1)
-    if args.strict and warn_count > 0:
-        sys.exit(1)
-    sys.exit(0)
+    if args.json_output or args.format == "json":
+        data = json.loads(format_json(findings, tables))
+        data["columns_parsed"] = sum(len(t.columns) for t in tables)
+        data["indexes_parsed"] = sum(len(t.indexes) for t in tables)
+        data["verdict"] = "FIX" if failing else "PASS"
+        print(json.dumps(data, indent=2))
+    else:
+        ncols = sum(len(t.columns) for t in tables)
+        nidx = sum(len(t.indexes) for t in tables)
+        print(f"Read: {len(tables)} tables, {ncols} columns, {nidx} CREATE INDEX statements")
+        print(format_human(findings, tables))
+        if failing:
+            n = error_count + (warn_count if args.strict else 0)
+            print(f"FIX {n} issue{'s' if n != 1 else ''} ({error_count} errors, {warn_count} warnings)")
+        else:
+            print(f"PASS ({warn_count} warnings, not blocking; use --strict to fail on them)")
+    sys.exit(1 if failing else 0)
 
 
 if __name__ == "__main__":

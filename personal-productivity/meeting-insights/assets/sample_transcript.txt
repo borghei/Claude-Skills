@@ -1,0 +1,6 @@
+Alice: We decided to go with the March 14 launch date.
+Bob: I will send the draft announcement by Friday.
+Carol: I'll update the pricing page by Wednesday.
+Alice: Are we blocked on legal review?
+Bob: Yes, that's the risk, because if legal slips then the launch slips for everyone.
+Alice: Agreed, Bob will follow up with legal tomorrow.

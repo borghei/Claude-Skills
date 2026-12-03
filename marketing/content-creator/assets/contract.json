@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/content_parse.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/seo_optimizer.py",
+      "args": [
+        "assets/sample_article.md",
+        "reconcile stripe payouts"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/seo_optimizer.py",
+      "args": [
+        "assets/flawed_article.md",
+        "reconcile stripe payouts"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/seo_optimizer.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--keyword",
+        "reconcile stripe payouts"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/seo_optimizer.py",
+      "args": [
+        "assets/malformed_article.md",
+        "reconcile stripe payouts"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/seo_optimizer.py",
+      "args": [
+        "assets/flawed_article.md",
+        "reconcile stripe payouts",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/brand_voice_analyzer.py",
+      "args": [
+        "assets/sample_article.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/brand_voice_analyzer.py",
+      "args": [
+        "assets/flawed_voice.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/brand_voice_analyzer.py",
+      "args": [
+        "assets/malformed_article.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/brand_voice_analyzer.py",
+      "args": [
+        "assets/flawed_voice.md",
+        "--target",
+        "formal",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,26 +1,25 @@
 ---
-description: Activate a cross-domain persona for the current session.
+description: Map a retired persona role to the matching agent and delegate to it.
 ---
 
-Switch to a persona's perspective for cross-domain thinking.
+Personas were retired. Each role now maps to a `cs-*` agent.
 
-**Available Personas:**
+| Role | Agent | Plugin |
+|---|---|---|
+| `startup-cto` | cs-cto-advisor | c-level-skills |
+| `solo-founder` | cs-ceo-advisor | c-level-skills |
+| `finance-lead` | cs-ceo-advisor | c-level-skills |
+| `growth-marketer` | cs-growth-marketer | marketing-skills |
+| `content-strategist` | cs-marketing-lead | marketing-skills |
+| `product-manager` | cs-product-manager | product-skills |
+| `devops-engineer` | cs-platform-engineer | engineering-advanced-skills |
+| `skill-creator` | no agent: use the `write-a-skill` skill in engineering | engineering-advanced-skills |
 
-| Persona | Domains | Best For |
-|---------|---------|----------|
-| `startup-cto` | Engineering + Strategy + Product | Technical decisions with business tradeoffs |
-| `growth-marketer` | Marketing + Analytics + Product | Data-driven growth and funnel optimization |
-| `solo-founder` | All domains | Resource-constrained one-person decisions |
-| `content-strategist` | Content + SEO + Brand | Narrative-driven content and distribution |
-| `devops-engineer` | Infra + Security + Dev | Systems reliability and automation |
-| `finance-lead` | Finance + Strategy + Ops | ROI analysis and unit economics |
-| `product-manager` | Product + Eng + Business | Customer-focused outcome decisions |
+**Usage:** `/persona <role> [request]`
 
-**Activation:**
-1. Ask the user which persona to activate (or recommend based on their current task).
-2. Read the persona file from `agents/personas/{name}.md`.
-3. Adopt the persona's identity, communication style, and decision framework.
-4. Apply the persona's cross-domain perspective to all subsequent responses.
-5. Maintain the persona until the user deactivates or switches.
+1. If a role was given, look it up in the table.
+2. Delegate the user's request (the rest of the arguments, or ask for it if none) to that agent with the Agent tool. For `skill-creator`, read the `write-a-skill` skill instead.
+3. If the agent is not installed, tell the user to run `npx @borghei/claude-skills add-agent <agent>`.
+4. With no argument, print the table and ask which role fits.
 
-**Usage:** `/persona startup-cto` or `/persona` to see the list.
+See `agents/README.md` for the full agent index.

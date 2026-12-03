@@ -1,0 +1,9 @@
+step_id,step_name,owner,duration_min,wait_time_min,type,value_add,error_rate_pct,automation
+1,Receive order,Ops,10,2,process,yes,1,automated
+2,Validate order,Ops,12,3,decision,no,2,semi-auto
+3,Pick items,Ops,15,4,process,yes,2,manual
+4,Pack items,Ops,14,3,process,yes,1,manual
+5,Label parcel,Ops,10,2,process,yes,1,automated
+6,Quality check,QA,12,3,inspection,no,1,manual
+7,Hand to carrier,Ops,11,4,handoff,yes,1,semi-auto
+8,Confirm dispatch,Ops,10,2,process,yes,0,automated

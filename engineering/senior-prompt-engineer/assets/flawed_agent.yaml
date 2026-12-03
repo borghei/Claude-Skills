@@ -1,0 +1,8 @@
+name: loop_agent
+pattern: react
+max_iterations: 0
+tools:
+  - name: search
+    description: Search the wiki
+  - name: search
+    description: Search the web

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "DEBT-0001",
+    "type": "todo_comment",
+    "description": "TODO: rename helper",
+    "file_path": "src/util.py",
+    "line_number": 12,
+    "severity": "low",
+    "status": "identified"
+  },
+  {
+    "id": "DEBT-0002",
+    "type": "missing_docstring",
+    "description": "Function 'net_price' missing docstring",
+    "file_path": "src/pricing.py",
+    "line_number": 3,
+    "severity": "low",
+    "status": "identified"
+  },
+  {
+    "id": "DEBT-0003",
+    "type": "long_line",
+    "description": "Line too long: 131 characters",
+    "file_path": "src/report.py",
+    "line_number": 44,
+    "severity": "low",
+    "status": "identified"
+  },
+  {
+    "id": "DEBT-0004",
+    "type": "missing_docstring",
+    "description": "Class 'Report' missing docstring",
+    "file_path": "src/report.py",
+    "line_number": 9,
+    "severity": "low",
+    "status": "identified"
+  }
+]

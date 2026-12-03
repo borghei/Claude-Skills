@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Generate dashboard layout specifications from KPI definitions.
 
+Exit codes: 0 spec generated, 2 unusable input. Chart choices are rule-based
+heuristics from each KPI's dimensions/time_grain/chart_hint.
+
 Reads a KPI definitions file and produces a structured dashboard
 specification with chart types, layout positions, filters, and
 recommended visualizations.
 
 Usage:
-    python dashboard_spec_generator.py --definitions kpis.json
-    python dashboard_spec_generator.py --definitions kpis.json --title "Sales Dashboard" --json
-    python dashboard_spec_generator.py --definitions kpis.json --layout 2-column
+    python3 dashboard_spec_generator.py --definitions kpis.json
+    python3 dashboard_spec_generator.py --definitions kpis.json --title "Sales Dashboard" --format json
+    python3 dashboard_spec_generator.py --definitions kpis.json --layout 2-column
 
 KPI definition format:
 [
@@ -183,9 +186,9 @@ def generate_dashboard_spec(kpi_defs: list, title: str, layout: str) -> dict:
         "design_notes": [
             "Place summary KPI cards in the top row for immediate visibility.",
             "Trend charts should show comparison to target or prior period.",
-            "Limit dashboard to 5-8 widgets per page for readability.",
+            "Heuristic: keep a page to 5-8 widgets; split into tabs beyond that.",
             "Use consistent color palette: GREEN #28A745, YELLOW #FFC107, RED #DC3545.",
-            "Dashboard load time target: < 5 seconds.",
+            "Heuristic: aim for page load under 5 seconds.",
         ],
     }
 
@@ -233,32 +236,44 @@ def _format_text(spec: dict) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description="Generate dashboard layout specifications from KPI definitions.")
-    parser.add_argument("--definitions", required=True, help="Path to KPI definitions JSON file")
+    parser.add_argument("--definitions", "--input", dest="definitions", required=True, help="Path to KPI definitions JSON file")
     parser.add_argument("--title", default="Analytics Dashboard", help="Dashboard title")
     parser.add_argument("--layout", choices=["2-column", "3-column"], default="2-column", help="Layout style")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
 
-    if not os.path.exists(args.definitions):
-        print(f"Error: File not found: {args.definitions}", file=sys.stderr)
-        sys.exit(1)
-
-    with open(args.definitions, "r") as f:
-        kpi_defs = json.load(f)
-
-    if not isinstance(kpi_defs, list) or not kpi_defs:
-        print("Error: Definitions file must contain a non-empty JSON array.", file=sys.stderr)
-        sys.exit(1)
+    if not os.path.isfile(args.definitions):
+        print(f"ERROR: file not found: {args.definitions}", file=sys.stderr)
+        return 2
+    try:
+        with open(args.definitions, "r", encoding="utf-8") as f:
+            kpi_defs = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        print(f"ERROR: cannot read {args.definitions}: {e}", file=sys.stderr)
+        return 2
+    if not isinstance(kpi_defs, list) or not kpi_defs or not all(isinstance(k, dict) for k in kpi_defs):
+        print("ERROR: definitions must be a non-empty JSON array of objects", file=sys.stderr)
+        return 2
+    bad = [i + 1 for i, k in enumerate(kpi_defs) if not isinstance(k.get("name"), str) or not k["name"].strip()]
+    if bad:
+        print(f"ERROR: KPI entries {bad} have no 'name'", file=sys.stderr)
+        return 2
+    unknown = [k["chart_hint"] for k in kpi_defs if k.get("chart_hint") and k["chart_hint"] not in CHART_RULES]
+    if unknown:
+        print(f"ERROR: unknown chart_hint {unknown[0]!r}; use one of: {', '.join(CHART_RULES)}", file=sys.stderr)
+        return 2
 
     spec = generate_dashboard_spec(kpi_defs, args.title, args.layout)
 
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(spec, indent=2))
     else:
+        print(f"Read {len(kpi_defs)} KPI definitions.")
         print(_format_text(spec))
-
-    sys.exit(0)
+        print(f"\nDONE: {spec['dashboard']['total_widgets']} widgets laid out")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

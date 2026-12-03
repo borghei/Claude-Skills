@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/tweet_analyzer.py",
+      "args": [
+        "assets/sample_tweets.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tweet_analyzer.py",
+      "args": [
+        "assets/flawed_tweets.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tweet_analyzer.py",
+      "args": [
+        "assets/malformed_tweets.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tweet_analyzer.py",
+      "args": [
+        "assets/flawed_tweets.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/growth_tracker.py",
+      "args": [
+        "assets/sample_analytics.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/growth_tracker.py",
+      "args": [
+        "assets/flawed_analytics.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/growth_tracker.py",
+      "args": [
+        "assets/malformed_analytics.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/growth_tracker.py",
+      "args": [
+        "assets/flawed_analytics.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/thread_builder.py",
+      "args": [
+        "assets/sample_thread.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thread_builder.py",
+      "args": [
+        "assets/flawed_thread.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/thread_builder.py",
+      "args": [
+        "assets/malformed_thread.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/thread_builder.py",
+      "args": [
+        "assets/flawed_thread.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -46,95 +46,146 @@ def classify_assumption(text: str) -> str:
     return "value"
 
 
+class InputError(Exception):
+    """Unusable input: reported as one line, exit 2."""
+
+
 def load_data(path: str) -> dict:
-    with open(path, "r") as f:
-        return json.load(f)
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}")
+    except ValueError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict) or not isinstance(data.get("ideas"), list) or not data["ideas"]:
+        raise InputError(f"{path} needs an object with a non-empty \"ideas\" list (see --example)")
+    return data
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def score_ideas(data: dict) -> dict:
-    ideas = data.get("ideas", [])
+    ideas = data["ideas"]
     weights = data.get("weights", DEFAULT_WEIGHTS)
-    context = data.get("context", {})
+    context = data.get("context", {}) if isinstance(data.get("context"), dict) else {}
+    if not isinstance(weights, dict) or not weights or not all(_num(w) and w >= 0 for w in weights.values()) \
+            or sum(weights.values()) <= 0:
+        raise InputError('"weights" must map criterion names to non-negative numbers')
+    total_w = sum(weights.values())
+    weights = {k: w / total_w for k, w in weights.items()}  # normalise so weights always sum to 1
 
-    results = []
-    for idea in ideas:
-        name = idea.get("name", "Untitled")
-        scores = idea.get("scores", {})
-
-        weighted_score = 0
+    results, findings = [], []
+    for n, idea in enumerate(ideas, 1):
+        if not isinstance(idea, dict):
+            raise InputError(f"ideas[{n - 1}] must be an object")
+        name = str(idea.get("name") or "").strip()
+        label = name or f"idea #{n}"
+        if not name:
+            findings.append({"idea": label, "rule": "unnamed idea", "quote": json.dumps(idea)[:80],
+                             "fix": 'add a short "name" so the idea can be discussed and ranked'})
+        scores = idea.get("scores")
+        scores = scores if isinstance(scores, dict) else {}
+        missing, bad = [], []
+        weighted = 0.0
         for criterion, weight in weights.items():
-            raw = scores.get(criterion, 5)
-            raw = max(1, min(10, raw))
-            weighted_score += raw * weight
+            raw = scores.get(criterion)
+            if raw is None:
+                missing.append(criterion)
+            elif not _num(raw) or not 1 <= raw <= 10:
+                bad.append(f"{criterion}={raw!r}")
+            else:
+                weighted += raw * weight
+        for c in missing:
+            findings.append({"idea": label, "rule": "missing score", "quote": f'scores has no "{c}"',
+                             "fix": f'add "{c}": a 1-10 integer; the idea is not ranked until all {len(weights)} criteria are scored'})
+        for b in bad:
+            findings.append({"idea": label, "rule": "score outside 1-10", "quote": b,
+                             "fix": "use a number from 1 to 10"})
+        complete = not missing and not bad
 
-        weighted_score = round(weighted_score, 2)
-
-        weakest = min(scores.items(), key=lambda x: x[1]) if scores else ("unknown", 5)
-        # The validation step tests the riskiest assumption, so it follows the assumption's
-        # risk type: explicit "assumption_type", else keywords in the assumption text.
-        assumption = idea.get("riskiest_assumption", "TBD")
-        risk_type = idea.get("assumption_type") or classify_assumption(assumption)
-        validation_focus = VALIDATION_BY_RISK[risk_type]
+        assumption = idea.get("riskiest_assumption")
+        has_assumption = isinstance(assumption, str) and assumption.strip()
+        if not has_assumption:
+            findings.append({"idea": label, "rule": "no riskiest assumption", "quote": '"riskiest_assumption" absent',
+                             "fix": 'write the one belief that, if false, kills the idea, e.g. "Users will complete the wizard rather than skip it"'})
+        risk_type = idea.get("assumption_type") or (classify_assumption(assumption) if has_assumption else None)
+        if risk_type is not None and risk_type not in VALIDATION_BY_RISK:
+            raise InputError(f'ideas[{n - 1}].assumption_type must be one of {", ".join(VALIDATION_BY_RISK)}')
         confidence = idea.get("confidence")
+        if confidence is None:
+            findings.append({"idea": label, "rule": "confidence not stated", "quote": '"confidence" absent',
+                             "fix": 'add "confidence": 1-10 and say what evidence it rests on (interviews, data, or a hunch)'})
+        elif not _num(confidence) or not 1 <= confidence <= 10:
+            findings.append({"idea": label, "rule": "confidence outside 1-10", "quote": f"confidence={confidence!r}",
+                             "fix": "use a number from 1 to 10"})
+        elif confidence < 5:
+            findings.append({"idea": label, "rule": "low confidence (<5, internal heuristic)", "quote": f"confidence={confidence}",
+                             "fix": (VALIDATION_BY_RISK[risk_type] if risk_type else "run the cheapest test") + " Then re-score."})
 
+        valid_scores = {k: v for k, v in scores.items() if _num(v) and k in weights}
+        weakest = min(valid_scores.items(), key=lambda x: x[1])[0] if valid_scores else None
         results.append({
-            "rank": 0,
-            "name": name,
-            "source": idea.get("source", "Unknown"),
+            "rank": None,
+            "name": label,
+            "source": idea.get("source"),
             "description": idea.get("description", ""),
-            "weighted_score": weighted_score,
+            "weighted_score": round(weighted, 2) if complete else None,
             "scores": scores,
-            "effort": idea.get("effort", "M"),
-            "riskiest_assumption": assumption,
+            "missing_scores": missing + bad,
+            "effort": idea.get("effort"),
+            "riskiest_assumption": assumption if has_assumption else None,
             "assumption_type": risk_type,
             "confidence": confidence,
-            "validation_suggestion": validation_focus,
-            "weakest_criterion": weakest[0],
+            "validation_suggestion": VALIDATION_BY_RISK.get(risk_type),
+            "weakest_criterion": weakest,
         })
 
-    results.sort(key=lambda x: x["weighted_score"], reverse=True)
-    for i, r in enumerate(results, 1):
+    ranked = sorted([r for r in results if r["weighted_score"] is not None], key=lambda x: -x["weighted_score"])
+    for i, r in enumerate(ranked, 1):
         r["rank"] = i
-
+    unranked = [r for r in results if r["weighted_score"] is None]
     return {
         "context": context,
-        "weights": weights,
-        "total_ideas": len(results),
-        "ideas": results,
-        "top_5": results[:5],
+        "weights": {k: round(w, 3) for k, w in weights.items()},
+        "read": {"ideas": len(results), "ranked": len(ranked), "unranked": len(unranked)},
+        "ideas": ranked + unranked,
+        "top_5": ranked[:5],
+        "findings": findings,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
     }
 
 
 def print_report(result: dict) -> None:
     ctx = result.get("context", {})
-    if ctx:
-        print(f"\nIdea Scoring: {ctx.get('target_outcome', 'Product Ideation')}")
-    else:
-        print(f"\nIdea Scoring Results")
+    print(f"\nIdea Scoring: {ctx.get('target_outcome', 'no target_outcome given')}")
     print("=" * 70)
-
-    print(f"\nRanking ({result['total_ideas']} ideas):")
-    print(f"  {'Rank':>4} {'Name':<25} {'Source':<10} {'Score':>6} {'Effort':<6} {'Weakest'}")
-    print(f"  {'-'*4} {'-'*25} {'-'*10} {'-'*6} {'-'*6} {'-'*20}")
+    rd = result["read"]
+    print(f"Read {rd['ideas']} ideas: {rd['ranked']} fully scored, {rd['unranked']} not ranked (missing scores).")
+    print("Weights (normalised): " + ", ".join(f"{k} {w}" for k, w in result["weights"].items()))
+    print(f"\n  {'Rank':>4} {'Name':<27} {'Score':>6} {'Effort':<6} Weakest")
     for idea in result["ideas"]:
-        name = idea["name"][:23] + ".." if len(idea["name"]) > 25 else idea["name"]
-        print(f"  {idea['rank']:>4} {name:<25} {idea['source']:<10} {idea['weighted_score']:>6.2f} {idea['effort']:<6} {idea['weakest_criterion']}")
-
-    print(f"\nTop 5 Details:")
+        name = idea["name"][:25] + ".." if len(idea["name"]) > 27 else idea["name"]
+        score = f"{idea['weighted_score']:.2f}" if idea["weighted_score"] is not None else "n/a"
+        rank = idea["rank"] if idea["rank"] else "-"
+        print(f"  {rank:>4} {name:<27} {score:>6} {idea['effort'] or '-':<6} {idea['weakest_criterion'] or '-'}")
+    print("\nTop 5:")
     for idea in result["top_5"]:
-        print(f"\n  #{idea['rank']} {idea['name']} (Score: {idea['weighted_score']:.2f})")
-        if idea["description"]:
-            print(f"     {idea['description'][:80]}")
-        print(f"     Riskiest Assumption ({idea['assumption_type']}): {idea['riskiest_assumption']}")
-        if idea["confidence"] is None:
-            print("     Confidence: not stated - say what evidence the scores rest on")
-        elif idea["confidence"] < 5:
-            print(f"     Confidence: {idea['confidence']}/10 - low; test this bet before ranking it")
-        print(f"     Validation: {idea['validation_suggestion']}")
-    print()
+        print(f"  #{idea['rank']} {idea['name']} ({idea['weighted_score']:.2f}, confidence {idea['confidence'] if idea['confidence'] is not None else 'not stated'})")
+        if idea["riskiest_assumption"]:
+            print(f"     Riskiest assumption ({idea['assumption_type']}): {idea['riskiest_assumption']}")
+            print(f"     Test: {idea['validation_suggestion']}")
+    if result["findings"]:
+        print("\nFindings:")
+        for f in result["findings"]:
+            print(f"  - {f['idea']}: {f['rule']} [{f['quote']}]\n      Fix: {f['fix']}")
+    print(f"\n{result['verdict']}")
 
 
 def print_example() -> None:
+    """Input template only (not analysis output)."""
     example = {
         "context": {"target_outcome": "Reduce time-to-value from 14 days to 3 days"},
         "ideas": [
@@ -170,29 +221,33 @@ def print_example() -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score and rank product ideas.")
+    parser = argparse.ArgumentParser(
+        description="Score and rank product ideas. Exit 0 clean, 1 findings, 2 unusable input.")
     parser.add_argument("--ideas", type=str, help="Path to ideas JSON file")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example and exit")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--example", action="store_true", help="print an input template and exit")
     args = parser.parse_args()
 
     if args.example:
         print_example()
-        return
+        return 0
     if not args.ideas:
-        parser.error("--ideas is required")
-
-    data = load_data(args.ideas)
-    result = score_ideas(data)
-    if args.json:
+        raise InputError("--ideas is required (or --example for the input shape)")
+    result = score_ideas(load_data(args.ideas))
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
         sys.exit(2)

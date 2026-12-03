@@ -1,0 +1,10 @@
+{
+  "name": "Dashboard",
+  "personas": ["end user"],
+  "scope": [
+    "View key metrics",
+    {"action": "Make the dashboard fast and user-friendly", "points": 13},
+    {"action": "Share dashboard after the permissions rework ships so that teams collaborate", "points": 4},
+    {"action": "Set up automated reports so that I save time", "points": 5, "depends_on": ["DSH-001"]}
+  ]
+}

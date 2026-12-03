@@ -1,0 +1,3 @@
+{"market": "Japan", "product_type": "saas", "languages": ["en"], "currencies": ["USD"],
+ "payment_methods": ["Credit Card"], "privacy_compliant": false, "local_contract_template": false,
+ "local_pricing": false, "local_icp": true, "has_entity": false, "arr_from_market": 300000}

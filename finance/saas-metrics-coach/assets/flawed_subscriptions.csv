@@ -1,0 +1,9 @@
+customer_id,plan,mrr,start_date,end_date,status
+B1,enterprise,500,2025-01-10,2025-06-10,churned
+B2,enterprise,200,2025-02-01,,active
+B2,pro,100,2025-06-02,,active
+B3,pro,100,2025-02-15,2025-06-25,churned
+B4,pro,100,2025-03-01,,active
+B5,pro,100,2025-04-01,,active
+B6,pro,100,2025-06-08,,active
+B7,pro,100,2025-05-12,,churned

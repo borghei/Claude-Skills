@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/posture_rules.py",
+    "scripts/iam_rules.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/posture_auditor.py",
+      "args": [
+        "assets/sound_inventory.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/posture_auditor.py",
+      "args": [
+        "assets/sample_inventory.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/posture_auditor.py",
+      "args": [
+        "assets/malformed_inventory.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/posture_auditor.py",
+      "args": [
+        "assets/sample_inventory.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/posture_auditor.py",
+      "args": [
+        "assets/sample_inventory.json",
+        "--min-severity",
+        "critical",
+        "--fail-on",
+        "critical"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/posture_auditor.py",
+      "args": [
+        "--list-rules"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/iam_least_privilege.py",
+      "args": [
+        "assets/sound_iam_export.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/iam_least_privilege.py",
+      "args": [
+        "assets/sample_iam_export.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/iam_least_privilege.py",
+      "args": [
+        "assets/malformed_iam_export.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/iam_least_privilege.py",
+      "args": [
+        "assets/sample_iam_export.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/iam_least_privilege.py",
+      "args": [
+        "assets/sample_iam_export.json",
+        "--min-severity",
+        "critical",
+        "--fail-on",
+        "critical"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/iam_least_privilege.py",
+      "args": [
+        "--list-rules"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{"schema": 1,
+ "runs": [
+  {"tool": "scripts/idea_scorer.py", "args": ["assets/sample_ideas.json"], "exit": 0},
+  {"tool": "scripts/idea_scorer.py", "args": ["assets/flawed_ideas.json"], "exit": 1},
+  {"tool": "scripts/idea_scorer.py", "args": ["assets/malformed_ideas.json"], "exit": 2},
+  {"tool": "scripts/idea_scorer.py", "args": ["assets/flawed_ideas.json", "--format", "json"], "exit": 1, "json": true},
+  {"tool": "scripts/trend_evaluator.py", "args": ["assets/sample_trends.json"], "exit": 0},
+  {"tool": "scripts/trend_evaluator.py", "args": ["assets/flawed_trends.json"], "exit": 1},
+  {"tool": "scripts/trend_evaluator.py", "args": ["assets/malformed_trends.json"], "exit": 2},
+  {"tool": "scripts/trend_evaluator.py", "args": ["assets/sample_trends.json", "--format", "json"], "exit": 0, "json": true},
+  {"tool": "scripts/campaign_brief_generator.py", "args": ["assets/sample_campaign.json"], "exit": 0},
+  {"tool": "scripts/campaign_brief_generator.py", "args": ["assets/thin_campaign.json"], "exit": 0},
+  {"tool": "scripts/campaign_brief_generator.py", "args": ["assets/malformed_campaign.json"], "exit": 2},
+  {"tool": "scripts/campaign_brief_generator.py", "args": ["assets/sample_campaign.json", "--format", "json"], "exit": 0, "json": true}
+ ]}

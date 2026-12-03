@@ -2,6 +2,8 @@
 
 Reference thresholds for Core Web Vitals, network analysis, and application performance profiling.
 
+**Sources:** Core Web Vitals thresholds (LCP, INP, CLS) are Google's published web.dev values; INP replaced FID as a Core Web Vital in March 2024. TTFB, FCP, TTI, TBT, Speed Index, resource budgets, long-task bands and the other numbers below are rules of thumb used by this skill (heuristics), not published standards. Check web.dev for current values before citing them.
+
 ---
 
 ## Core Web Vitals Thresholds

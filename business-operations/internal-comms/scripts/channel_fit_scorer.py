@@ -2,12 +2,23 @@
 """Rank internal communication channels against a message profile.
 
 Usage:
-    python3 channel_fit_scorer.py --input profile.json [--top 4] [--format text|json]
+    python3 channel_fit_scorer.py profile.json [--top 4] [--format text|json]
+    python3 channel_fit_scorer.py --input profile.json
 
 Input JSON shape (each value 1-5 unless noted):
     {"message": {"name": "...", "urgency": 4, "complexity": 3,
                  "audience_size": 800, "sensitivity": 5,
                  "needs_discussion": true, "needs_record": true}}
+
+All six fields are required (urgency, complexity, sensitivity are integers 1-5;
+audience_size is an integer >= 1; the two needs_* fields are true/false). Nothing is
+defaulted: a missing or out-of-range field is an error.
+
+Exit codes: 0 one channel satisfies every constraint, 1 no single channel does (use the
+primary + record pairing printed), 2 unusable input.
+
+The channel capability table and the fit weights are an internal heuristic, not
+measured data; treat the ranking as a structured prompt for judgment.
 """
 
 import argparse
@@ -44,24 +55,40 @@ CHANNELS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def clamp(value: Any, low: int = 1, high: int = 5) -> int:
-    """Coerce a value to an integer within the given inclusive range."""
-    try:
-        num = int(value)
-    except (TypeError, ValueError):
-        num = low
-    return max(low, min(high, num))
+def validate_message(msg: Any) -> Dict[str, Any]:
+    """Return a clean profile or raise ValueError naming every bad field."""
+    if not isinstance(msg, dict):
+        raise ValueError("input JSON must contain a 'message' object")
+    problems: List[str] = []
+    clean: Dict[str, Any] = {"name": str(msg.get("name") or "(unnamed message)")}
+    for key in ("urgency", "complexity", "sensitivity"):
+        v = msg.get(key)
+        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 5:
+            problems.append(f"{key} must be an integer 1-5 (got {v!r})")
+        else:
+            clean[key] = v
+    v = msg.get("audience_size")
+    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+        problems.append(f"audience_size must be an integer >= 1 (got {v!r})")
+    else:
+        clean["audience_size"] = v
+    for key in ("needs_discussion", "needs_record"):
+        v = msg.get(key)
+        if not isinstance(v, bool):
+            problems.append(f"{key} must be true or false (got {v!r})")
+        else:
+            clean[key] = v
+    if problems:
+        raise ValueError("invalid message profile: " + "; ".join(problems))
+    return clean
 
 
 def score_channel(name: str, traits: Dict[str, Any],
                   msg: Dict[str, Any]) -> Dict[str, Any]:
     """Score one channel against the message profile, with disqualification reasons."""
-    urgency = clamp(msg.get("urgency", 3))
-    complexity = clamp(msg.get("complexity", 3))
-    sensitivity = clamp(msg.get("sensitivity", 3))
-    size = int(msg.get("audience_size", 50) or 0)
-    needs_discussion = bool(msg.get("needs_discussion", False))
-    needs_record = bool(msg.get("needs_record", False))
+    urgency, complexity, sensitivity = msg["urgency"], msg["complexity"], msg["sensitivity"]
+    size = msg["audience_size"]
+    needs_discussion, needs_record = msg["needs_discussion"], msg["needs_record"]
 
     raw = 0.0
     raw += traits["speed"] * (urgency / 5.0) * 4
@@ -101,11 +128,11 @@ def score_channel(name: str, traits: Dict[str, Any],
 
 def rank(data: Dict[str, Any], top: int) -> Dict[str, Any]:
     """Rank all channels for the message and pick a primary and a record channel."""
-    msg = data.get("message")
-    if not isinstance(msg, dict):
-        raise ValueError("input JSON must contain a 'message' object")
+    if not isinstance(data, dict):
+        raise ValueError("input JSON must be an object with a 'message' field")
+    msg = validate_message(data.get("message"))
 
-    size = int(msg.get("audience_size", 50) or 0)
+    size = msg["audience_size"]
     scored = [score_channel(name, traits, msg) for name, traits in CHANNELS.items()]
     # Clean channels always outrank disqualified ones, regardless of raw fit.
     scored.sort(key=lambda c: (bool(c["disqualifiers"]), -c["fit"], c["channel"]))
@@ -143,15 +170,9 @@ def rank(data: Dict[str, Any], top: int) -> Dict[str, Any]:
         record = durable_pool[0]["channel"] if durable_pool else "intranet / wiki post"
 
     return {
-        "message": msg.get("name", "(unnamed message)"),
-        "profile": {
-            "urgency": clamp(msg.get("urgency", 3)),
-            "complexity": clamp(msg.get("complexity", 3)),
-            "sensitivity": clamp(msg.get("sensitivity", 3)),
-            "audience_size": size,
-            "needs_discussion": bool(msg.get("needs_discussion", False)),
-            "needs_record": bool(msg.get("needs_record", False)),
-        },
+        "message": msg["name"],
+        "profile": {k: msg[k] for k in ("urgency", "complexity", "sensitivity",
+                                        "audience_size", "needs_discussion", "needs_record")},
         "single_channel_sufficient": bool(clean),
         "primary_channel": primary,
         "record_channel": record,
@@ -163,6 +184,11 @@ def rank(data: Dict[str, Any], top: int) -> Dict[str, Any]:
 
 def output(result: Dict[str, Any], fmt: str) -> None:
     """Print the ranking as JSON or human-readable text."""
+    if result["single_channel_sufficient"]:
+        result["verdict"] = f"PASS: send via {result['primary_channel']}"
+    else:
+        result["verdict"] = (f"FIX 1 issue: no single channel fits; deliver via "
+                             f"{result['primary_channel']}, then record in {result['record_channel']}")
     if fmt == "json":
         print(json.dumps(result, indent=2))
         return
@@ -174,8 +200,6 @@ def output(result: Dict[str, Any], fmt: str) -> None:
     print(f"  needs_discussion={prof['needs_discussion']} needs_record={prof['needs_record']}")
     print(f"\nPrimary channel: {result['primary_channel']}")
     print(f"System of record: {result['record_channel']}")
-    if not result["single_channel_sufficient"]:
-        print("Single channel sufficient: NO - use the pairing above")
     for note in result["notes"]:
         print(f"  ! {note}")
     print("\nRanked:")
@@ -184,41 +208,49 @@ def output(result: Dict[str, Any], fmt: str) -> None:
         print(f"  {entry['fit']:>5}  {entry['channel']}{flag}")
         for reason in entry["disqualifiers"]:
             print(f"         - {reason}")
-    if result["disqualified"]:
-        print("\nDisqualified channels:")
-        for entry in result["disqualified"]:
-            print(f"  {entry['channel']}: {'; '.join(entry['disqualifiers'])}")
+    print("\nFit is an internal heuristic ranking, not measured data.")
+    if not result["single_channel_sufficient"]:
+        print("\nNext actions:")
+        print(f"  - Deliver live via {result['primary_channel']}.")
+        print(f"  - Publish the same content to {result['record_channel']} within the hour.")
+        print("  - Re-run with a smaller audience slice if one group can be handled separately.")
+    print(result["verdict"])
 
 
 def main() -> None:
     """Parse arguments, rank the channels, and emit the report."""
     parser = argparse.ArgumentParser(
         description="Rank internal communication channels against a message profile.")
-    parser.add_argument("--input", required=True,
-                        help="Path to a JSON file containing a 'message' profile object")
+    parser.add_argument("path", nargs="?", help="JSON file containing a 'message' profile object")
+    parser.add_argument("--input", help="same as the positional path")
     parser.add_argument("--top", type=int, default=5,
-                        help="How many ranked channels to show (default: 5)")
+                        help="how many ranked channels to show (default: 5)")
     parser.add_argument("--format", choices=["text", "json"], default="text",
-                        help="Output format (default: text)")
+                        help="output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
+    path = args.input or args.path
+    if not path:
+        print("Error: no input file given (pass a path or --input)", file=sys.stderr)
+        sys.exit(2)
 
     try:
-        with open(args.input, "r", encoding="utf-8") as fh:
+        with open(path, "r", encoding="utf-8") as fh:
             data = json.load(fh)
-    except FileNotFoundError:
-        print(f"Error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"Error: {args.input} is not valid JSON ({exc})", file=sys.stderr)
-        sys.exit(1)
-
-    try:
         result = rank(data, args.top)
+    except OSError as exc:
+        print(f"Error: cannot read {path}: {exc.strerror}", file=sys.stderr)
+        sys.exit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        print(f"Error: {path} is not valid JSON ({exc})", file=sys.stderr)
+        sys.exit(2)
     except (ValueError, TypeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
-    output(result, args.format)
+    output(result, fmt)
+    sys.exit(0 if result["single_channel_sufficient"] else 1)
 
 
 if __name__ == "__main__":

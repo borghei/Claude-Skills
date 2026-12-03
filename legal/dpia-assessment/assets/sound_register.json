@@ -1,0 +1,47 @@
+{
+  "dpia_title": "",
+  "processing_activity": "",
+  "controller": "",
+  "created": "2026-12-03T02:15:52.898536",
+  "last_modified": "2026-12-03T02:15:52.995343",
+  "risks": [
+    {
+      "id": 1,
+      "description": "Unauthorised access to subscriber emails",
+      "rights_category": "right-to-privacy",
+      "likelihood": 3,
+      "severity": 3,
+      "score": 9,
+      "level": "Medium",
+      "mitigations": [
+        {
+          "measure": "Role-based access and encryption at rest",
+          "likelihood_reduction": 2,
+          "severity_reduction": 1,
+          "added": "2026-12-03T02:15:52.961027"
+        }
+      ],
+      "residual_likelihood": 1,
+      "residual_severity": 2,
+      "residual_score": 2,
+      "residual_level": "Low",
+      "added": "2026-12-03T02:15:52.930128"
+    },
+    {
+      "id": 2,
+      "description": "Subscriber not told how long data is kept",
+      "rights_category": "right-to-information",
+      "likelihood": 2,
+      "severity": 2,
+      "score": 4,
+      "level": "Low",
+      "mitigations": [],
+      "residual_likelihood": 2,
+      "residual_severity": 2,
+      "residual_score": 4,
+      "residual_level": "Low",
+      "added": "2026-12-03T02:15:52.995337"
+    }
+  ],
+  "next_id": 3
+}

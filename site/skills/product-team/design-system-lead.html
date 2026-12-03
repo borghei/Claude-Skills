@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Design System Lead - Claude Skills</title>
-  <meta name="description" content="Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generatin">
+  <meta name="description" content="Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html">
   <meta property="og:title" content="Design System Lead - Claude Skills">
-  <meta property="og:description" content="Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generatin">
+  <meta property="og:description" content="Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Design System Lead", "description": "Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generating cross-platform tokens.", "applicationCategory": "Product", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Design System Lead", "description": "Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold a component spec, or audit design system adoption from a per-product CSV.", "applicationCategory": "Product", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Design System Lead</h1>
-    <p class="page-subtitle">Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generating cross-platform tokens.</p>
+    <p class="page-subtitle">Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold a component spec, or audit design system adoption from a per-product CSV.</p>
     <div class="badge-bar"><span class="badge badge-domain">Product</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">design-systems</span><span class="tag">components</span><span class="tag">tokens</span><span class="tag">documentation</span><span class="tag">figma</span></div>
   </div>
@@ -393,13 +395,14 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Design System Lead (Product domain).
 
-Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generating cross-platform tokens.
+Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold a component spec, or audit design system adoption from a per-product CSV.
 
 The agent operates as a senior design system lead, delivering scalable component libraries, token architectures, governance processes, and adoption strategies for cross-functional product teams. Before generating the design system, settle the inputs below. When one is missing or vague and would chan
 
 ## Your Key Capabilities
 - Component Specification: Button
 - Versioning Strategy
+- Exit codes
 - token_gen.py
 - component_scaffold.py
 - adoption_analyzer.py
@@ -426,13 +429,14 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Design System Lead (Product domain).
 
-Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generating cross-platform tokens.
+Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold a component spec, or audit design system adoption from a per-product CSV.
 
 The agent operates as a senior design system lead, delivering scalable component libraries, token architectures, governance processes, and adoption strategies for cross-functional product teams. Before generating the design system, settle the inputs below. When one is missing or vague and would chan
 
 ## Your Key Capabilities
 - Component Specification: Button
 - Versioning Strategy
+- Exit codes
 - token_gen.py
 - component_scaffold.py
 - adoption_analyzer.py
@@ -660,6 +664,8 @@ const buttonVariants = cva(
 
 ## Adoption Metrics Dashboard
 
+Illustrative layout only (the numbers are an example, not data from any real product; run `adoption_analyzer.py` on your own CSV):
+
 ```
 Design System Health
   Adoption: 82% (12/15 products)
@@ -676,59 +682,95 @@ Design System Health
 
 ## Tool Reference
 
+All three tools use only the Python standard library, take their input from arguments or a file, and share one exit-code contract.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Done / clean |
+| 1 | Findings to act on (adoption gaps; a brand color that fails WCAG AA with white text) |
+| 2 | Unusable input (one-line `BLOCKED: ...` message on stderr, no traceback) |
+
 ### token_gen.py
 
-Generates a three-tier design token system (primitive, semantic, component) from a brand color. Supports CSS, SCSS, and JSON output. Includes WCAG contrast ratio checking.
+Generates a three-tier token set (primitive, semantic, component) from a brand color. The brand color is exactly step 500 of the scale. The semantic `primary` is the lightest step from 500 up that gives at least 4.5:1 against white (WCAG 2.x AA, normal text); when 500 itself fails, the tool says so, names the step it used, and exits 1. CSS/SCSS output has every `{reference}` resolved to a literal value.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--color`, `-c` | string | #0066CC | Brand color in hex |
-| `--format`, `-f` | choice | summary | Output format: `json`, `css`, `scss`, `summary` |
-| `--tiers`, `-t` | choice | all | Token tiers: `all`, `primitive`, `semantic`, `component` |
-| `--output`, `-o` | string | (stdout) | Output directory for generated files |
-| `--json` | flag | False | Shortcut for `--format json` |
+| Flag | Description |
+|------|-------------|
+| `--color`, `-c` | Required. Brand color, `#rgb` or `#rrggbb` |
+| `--format`, `-f` | `text` (summary, default), `json`, `css`, `scss` |
+| `--tiers`, `-t` | `all` (default), `primitive`, `semantic`, `component` |
+| `--output`, `-o` | Directory to write `tokens.css` / `tokens.scss` into |
+| `--json` | Alias for `--format json` |
 
 ```bash
-python scripts/token_gen.py --color &quot;#0066CC&quot;
-python scripts/token_gen.py --color &quot;#0066CC&quot; --format css --output dist/
-python scripts/token_gen.py --color &quot;#8B4513&quot; --tiers primitive --json
+python3 scripts/token_gen.py --color &quot;#FFD60A&quot;
+python3 scripts/token_gen.py --color &quot;#0066CC&quot; --format css --output dist/
+python3 scripts/token_gen.py --color &quot;#8B4513&quot; --tiers primitive --format json
+```
+
+Real output for a light brand color (exit 1):
+
+```
+CONTRAST (white text on fill, WCAG 2.x AA needs 4.5:1)
+  blue.500 #ffd60a: 1.41:1 FAIL
+  blue.800 #796400: 5.78:1 PASS
+
+Findings
+- [brand-contrast] --color #ffd60a: white text on #ffd609 (blue.500) = 1.41:1 (need &gt;= 4.5:1 (WCAG 2.x AA, normal text))
+  fix: primary is mapped to blue.800 (#796400, 5.78:1) instead of blue.500; use a darker brand color if blue.500 must be the button fill
+
+FIX 1 issue
 ```
 
 ### component_scaffold.py
 
-Generates component documentation scaffolds with props tables, variants, states, accessibility requirements, anatomy, usage guidelines, and code examples.
+Generates a component spec scaffold: anatomy, variants, sizes, states, props table, proposed token mapping, accessibility requirements, usage guidelines, file layout and test checklist. Variants and sizes come from your arguments (category defaults otherwise). The token names it lists are proposals; define them in your token set.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--name`, `-n` | string | (required) | Component name in PascalCase |
-| `--category`, `-c` | choice | (required) | Category: `primitive`, `composite`, `pattern` |
-| `--variants`, `-v` | string | (category default) | Comma-separated variant names |
-| `--sizes`, `-s` | string | sm,md,lg | Comma-separated size names |
-| `--json` | flag | False | Output as JSON |
+| Flag | Description |
+|------|-------------|
+| `--name`, `-n` | Required. PascalCase component name |
+| `--category`, `-c` | Required. `primitive`, `composite` or `pattern` |
+| `--variants`, `-v` | Comma-separated variant names |
+| `--sizes`, `-s` | Comma-separated size names |
+| `--format`, `-f` | `text` (default) or `json` (`--json` alias) |
 
 ```bash
-python scripts/component_scaffold.py --name Button --category primitive
-python scripts/component_scaffold.py --name DataTable --category pattern --variants &quot;default,compact,striped&quot;
-python scripts/component_scaffold.py --name Modal --category composite --json
+python3 scripts/component_scaffold.py --name Button --category primitive
+python3 scripts/component_scaffold.py --name DataTable --category pattern --variants &quot;default,compact,striped&quot;
+python3 scripts/component_scaffold.py --name Modal --category composite --format json
 ```
 
 ### adoption_analyzer.py
 
-Analyzes design system adoption across products by evaluating component coverage, token compliance, custom overrides, and accessibility scores. Produces a health dashboard with per-product and portfolio-level analysis.
+Reads a per-product CSV and reports component coverage, token compliance, override rate and a health score. Every finding quotes the CSV line, states the threshold and gives a concrete fix (for example how many components to migrate). The targets (80% coverage, 90% token compliance, 85 a11y, at most 10 overrides) and the 30/30/20/20 health-score weights are internal heuristics from this skill&#x27;s success criteria, not industry benchmarks. Rows that cannot be parsed are reported with their line number and skipped; a missing column or an empty file exits 2.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `input` | positional | (required) | CSV file with adoption data or &quot;sample&quot; |
-| `--threshold`, `-t` | int | 75 | Health score threshold for flagging |
-| `--json` | flag | False | Output as JSON |
+CSV columns: `product, total_components, ds_components, total_tokens, ds_tokens, custom_overrides, a11y_score` and optional `last_audit`.
 
-**CSV columns:** `product, total_components, ds_components, total_tokens, ds_tokens, custom_overrides, a11y_score, last_audit`
+| Flag | Description |
+|------|-------------|
+| `input` / `--input` | CSV file, or `-` for stdin |
+| `--threshold`, `-t` | Health score below this is flagged (default 75) |
+| `--format`, `-f` | `text` (default) or `json` (`--json` alias) |
+| `--demo` | Run on built-in example rows, labelled `DEMO DATA` |
 
 ```bash
-python scripts/adoption_analyzer.py sample
-python scripts/adoption_analyzer.py adoption_data.csv
-python scripts/adoption_analyzer.py adoption_data.csv --threshold 80 --json
+python3 scripts/adoption_analyzer.py assets/flawed_adoption.csv
+python3 scripts/adoption_analyzer.py adoption.csv --threshold 80 --format json
 ```
+
+Real output (exit 1):
+
+```
+Product               Coverage   Tokens   A11y  Health
+Marketing Site           66.7%    70.0%     78    56.6 *
+
+- [component-coverage] line 3 (Marketing Site): ds_components=30 of total_components=45 (66.7%) (need &gt;= 80% (internal target))
+  fix: migrate at least 6 of the 15 custom components to reach 80%
+```
+
+Samples live in `assets/` (`sample_adoption.csv` exits 0, `flawed_adoption.csv` exits 1, `malformed_adoption.csv` exits 2); `assets/contract.json` lists every run.
 
 ---
 
@@ -788,7 +830,7 @@ python scripts/adoption_analyzer.py adoption_data.csv --threshold 80 --json
 | Style Dictionary | Use token_gen JSON as source | Build multi-platform tokens (iOS, Android, web) |
 | Storybook | component_scaffold output as stories template | Auto-generate component documentation |
 | Chromatic / Percy | Pair with component_scaffold test checklist | Visual regression testing pipeline |
-| CI/CD | adoption_analyzer `--json` in pipeline | Automated adoption health checks on PRs |
+| CI/CD | adoption_analyzer `--format json` in pipeline (exit 1 fails the job) | Automated adoption health checks on PRs |
 | Tailwind / CSS-in-JS | token_gen CSS/JSON export | Theme configuration from design tokens |
 
 ---
@@ -817,7 +859,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Design System Lead&quot;**
-   - Description: &quot;Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generating cross-platform tokens.&quot;
+   - Description: &quot;Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold a component spec, or audit design system adoption from a per-product CSV.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1033,6 +1075,8 @@ const buttonVariants = cva(
 
 ## Adoption Metrics Dashboard
 
+Illustrative layout only (the numbers are an example, not data from any real product; run `adoption_analyzer.py` on your own CSV):
+
 ```
 Design System Health
   Adoption: 82% (12/15 products)
@@ -1049,59 +1093,95 @@ Design System Health
 
 ## Tool Reference
 
+All three tools use only the Python standard library, take their input from arguments or a file, and share one exit-code contract.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Done / clean |
+| 1 | Findings to act on (adoption gaps; a brand color that fails WCAG AA with white text) |
+| 2 | Unusable input (one-line `BLOCKED: ...` message on stderr, no traceback) |
+
 ### token_gen.py
 
-Generates a three-tier design token system (primitive, semantic, component) from a brand color. Supports CSS, SCSS, and JSON output. Includes WCAG contrast ratio checking.
+Generates a three-tier token set (primitive, semantic, component) from a brand color. The brand color is exactly step 500 of the scale. The semantic `primary` is the lightest step from 500 up that gives at least 4.5:1 against white (WCAG 2.x AA, normal text); when 500 itself fails, the tool says so, names the step it used, and exits 1. CSS/SCSS output has every `{reference}` resolved to a literal value.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--color`, `-c` | string | #0066CC | Brand color in hex |
-| `--format`, `-f` | choice | summary | Output format: `json`, `css`, `scss`, `summary` |
-| `--tiers`, `-t` | choice | all | Token tiers: `all`, `primitive`, `semantic`, `component` |
-| `--output`, `-o` | string | (stdout) | Output directory for generated files |
-| `--json` | flag | False | Shortcut for `--format json` |
+| Flag | Description |
+|------|-------------|
+| `--color`, `-c` | Required. Brand color, `#rgb` or `#rrggbb` |
+| `--format`, `-f` | `text` (summary, default), `json`, `css`, `scss` |
+| `--tiers`, `-t` | `all` (default), `primitive`, `semantic`, `component` |
+| `--output`, `-o` | Directory to write `tokens.css` / `tokens.scss` into |
+| `--json` | Alias for `--format json` |
 
 ```bash
-python scripts/token_gen.py --color &quot;#0066CC&quot;
-python scripts/token_gen.py --color &quot;#0066CC&quot; --format css --output dist/
-python scripts/token_gen.py --color &quot;#8B4513&quot; --tiers primitive --json
+python3 scripts/token_gen.py --color &quot;#FFD60A&quot;
+python3 scripts/token_gen.py --color &quot;#0066CC&quot; --format css --output dist/
+python3 scripts/token_gen.py --color &quot;#8B4513&quot; --tiers primitive --format json
+```
+
+Real output for a light brand color (exit 1):
+
+```
+CONTRAST (white text on fill, WCAG 2.x AA needs 4.5:1)
+  blue.500 #ffd60a: 1.41:1 FAIL
+  blue.800 #796400: 5.78:1 PASS
+
+Findings
+- [brand-contrast] --color #ffd60a: white text on #ffd609 (blue.500) = 1.41:1 (need &gt;= 4.5:1 (WCAG 2.x AA, normal text))
+  fix: primary is mapped to blue.800 (#796400, 5.78:1) instead of blue.500; use a darker brand color if blue.500 must be the button fill
+
+FIX 1 issue
 ```
 
 ### component_scaffold.py
 
-Generates component documentation scaffolds with props tables, variants, states, accessibility requirements, anatomy, usage guidelines, and code examples.
+Generates a component spec scaffold: anatomy, variants, sizes, states, props table, proposed token mapping, accessibility requirements, usage guidelines, file layout and test checklist. Variants and sizes come from your arguments (category defaults otherwise). The token names it lists are proposals; define them in your token set.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--name`, `-n` | string | (required) | Component name in PascalCase |
-| `--category`, `-c` | choice | (required) | Category: `primitive`, `composite`, `pattern` |
-| `--variants`, `-v` | string | (category default) | Comma-separated variant names |
-| `--sizes`, `-s` | string | sm,md,lg | Comma-separated size names |
-| `--json` | flag | False | Output as JSON |
+| Flag | Description |
+|------|-------------|
+| `--name`, `-n` | Required. PascalCase component name |
+| `--category`, `-c` | Required. `primitive`, `composite` or `pattern` |
+| `--variants`, `-v` | Comma-separated variant names |
+| `--sizes`, `-s` | Comma-separated size names |
+| `--format`, `-f` | `text` (default) or `json` (`--json` alias) |
 
 ```bash
-python scripts/component_scaffold.py --name Button --category primitive
-python scripts/component_scaffold.py --name DataTable --category pattern --variants &quot;default,compact,striped&quot;
-python scripts/component_scaffold.py --name Modal --category composite --json
+python3 scripts/component_scaffold.py --name Button --category primitive
+python3 scripts/component_scaffold.py --name DataTable --category pattern --variants &quot;default,compact,striped&quot;
+python3 scripts/component_scaffold.py --name Modal --category composite --format json
 ```
 
 ### adoption_analyzer.py
 
-Analyzes design system adoption across products by evaluating component coverage, token compliance, custom overrides, and accessibility scores. Produces a health dashboard with per-product and portfolio-level analysis.
+Reads a per-product CSV and reports component coverage, token compliance, override rate and a health score. Every finding quotes the CSV line, states the threshold and gives a concrete fix (for example how many components to migrate). The targets (80% coverage, 90% token compliance, 85 a11y, at most 10 overrides) and the 30/30/20/20 health-score weights are internal heuristics from this skill&#x27;s success criteria, not industry benchmarks. Rows that cannot be parsed are reported with their line number and skipped; a missing column or an empty file exits 2.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `input` | positional | (required) | CSV file with adoption data or &quot;sample&quot; |
-| `--threshold`, `-t` | int | 75 | Health score threshold for flagging |
-| `--json` | flag | False | Output as JSON |
+CSV columns: `product, total_components, ds_components, total_tokens, ds_tokens, custom_overrides, a11y_score` and optional `last_audit`.
 
-**CSV columns:** `product, total_components, ds_components, total_tokens, ds_tokens, custom_overrides, a11y_score, last_audit`
+| Flag | Description |
+|------|-------------|
+| `input` / `--input` | CSV file, or `-` for stdin |
+| `--threshold`, `-t` | Health score below this is flagged (default 75) |
+| `--format`, `-f` | `text` (default) or `json` (`--json` alias) |
+| `--demo` | Run on built-in example rows, labelled `DEMO DATA` |
 
 ```bash
-python scripts/adoption_analyzer.py sample
-python scripts/adoption_analyzer.py adoption_data.csv
-python scripts/adoption_analyzer.py adoption_data.csv --threshold 80 --json
+python3 scripts/adoption_analyzer.py assets/flawed_adoption.csv
+python3 scripts/adoption_analyzer.py adoption.csv --threshold 80 --format json
 ```
+
+Real output (exit 1):
+
+```
+Product               Coverage   Tokens   A11y  Health
+Marketing Site           66.7%    70.0%     78    56.6 *
+
+- [component-coverage] line 3 (Marketing Site): ds_components=30 of total_components=45 (66.7%) (need &gt;= 80% (internal target))
+  fix: migrate at least 6 of the 15 custom components to reach 80%
+```
+
+Samples live in `assets/` (`sample_adoption.csv` exits 0, `flawed_adoption.csv` exits 1, `malformed_adoption.csv` exits 2); `assets/contract.json` lists every run.
 
 ---
 
@@ -1161,7 +1241,7 @@ python scripts/adoption_analyzer.py adoption_data.csv --threshold 80 --json
 | Style Dictionary | Use token_gen JSON as source | Build multi-platform tokens (iOS, Android, web) |
 | Storybook | component_scaffold output as stories template | Auto-generate component documentation |
 | Chromatic / Percy | Pair with component_scaffold test checklist | Visual regression testing pipeline |
-| CI/CD | adoption_analyzer `--json` in pipeline | Automated adoption health checks on PRs |
+| CI/CD | adoption_analyzer `--format json` in pipeline (exit 1 fails the job) | Automated adoption health checks on PRs |
 | Tailwind / CSS-in-JS | token_gen CSS/JSON export | Theme configuration from design tokens |
 
 ---
@@ -1190,7 +1270,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Design System Lead&quot;**
-   - Description: &quot;Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when architecting a token system, building a component library, defining governance, or generating cross-platform tokens.&quot;
+   - Description: &quot;Design systems leadership across component libraries, design tokens, and design-dev collaboration. Use when you need to generate design tokens from a brand color (with a WCAG contrast check), scaffold a component spec, or audit design system adoption from a per-product CSV.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1251,7 +1331,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python product-team/design-system-lead/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and run statistically rigorous A/B tests and experiments. Use when planning experiments,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use for writing user...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-direction.html" class="skill-card" style="text-decoration:none"><h3>Design Direction</h3><p>Turns a product brief into a design-system spec: style direction, contrast-checked palette, type...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics for instrumenting products, defining metrics, and building retention funnels....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-designer.html" class="skill-card" style="text-decoration:none"><h3>Product Designer</h3><p>Turns user research into design decisions: journey maps with gap checks, SUS and task scoring,...</p></a></div>
+  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Check an A/B hypothesis, size the test, and analyse results from a CSV with data-quality checks...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use when you have an epic...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-direction.html" class="skill-card" style="text-decoration:none"><h3>Design Direction</h3><p>Turns a product brief into a design-system spec: style direction, contrast-checked palette, type...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics checks for metric trees, event taxonomies and retention cohorts. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-designer.html" class="skill-card" style="text-decoration:none"><h3>Product Designer</h3><p>Turns user research into design decisions: journey maps with gap checks, SUS and task scoring,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/product-team/design-system-lead/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

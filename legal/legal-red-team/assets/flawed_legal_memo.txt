@@ -1,0 +1,3 @@
+Breach notification memo
+
+Under GDPR Article 120 and Article 83(9), ENISA requires every controller to notify within 30 days after discovery. The Data Protection Directive 95/46 still governs transfers, and Safe Harbor is the safe route. The new rules will apply from 25 May 2018, and courts will likely side with regulators. Companies must always notify, and the law requires a register of every incident.

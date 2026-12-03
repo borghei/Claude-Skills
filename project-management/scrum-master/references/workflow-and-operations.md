@@ -9,9 +9,9 @@ Read this when running the end-to-end Scrum Master workflow (assess â†’ health â
 The agent collects sprint data and establishes baselines:
 
 ```bash
-python scripts/velocity_analyzer.py sprint_data.json --format json > velocity_baseline.json
-python scripts/sprint_health_scorer.py sprint_data.json --format text
-python scripts/retrospective_analyzer.py sprint_data.json --format text
+python3 scripts/velocity_analyzer.py assets/sample_sprint_data.json --format json > velocity_baseline.json
+python3 scripts/sprint_health_scorer.py assets/sample_sprint_data.json --format text
+python3 scripts/retrospective_analyzer.py assets/sample_sprint_data.json --format text
 ```
 
 **Validation checkpoint:** Confirm at least 3 sprints of data exist (6+ recommended for statistical significance).
@@ -36,7 +36,7 @@ Output: Overall health score (0-100) with grade, dimension breakdowns, trend ana
 The agent runs Monte Carlo simulation on historical velocity data:
 
 ```bash
-python scripts/velocity_analyzer.py sprint_data.json --format text
+python3 scripts/velocity_analyzer.py assets/sample_sprint_data.json --format text
 ```
 
 Output includes:
@@ -51,30 +51,29 @@ Output includes:
 ### 4. Plan Sprint Capacity
 
 ```bash
-python scripts/sprint_capacity_calculator.py team_data.json --format text
+python3 scripts/sprint_capacity_calculator.py assets/sample_team_data.json --format text
 ```
 
 The calculator accounts for:
 - Per-member availability (PTO, allocation percentage)
 - Ceremony overhead: planning (2h) + daily standup (15min/day) + review (1h) + retro (1h) + refinement (1h)
 - Focus factor (80% realistic, 85% optimistic)
-- Story point estimates (conservative, realistic, optimistic) from historical velocity
+- Story point estimates (realistic, optimistic) when `historical_velocity` and `historical_net_hours` are supplied
 
-**Validation checkpoint:** If any team member has >40% PTO or <50% allocation, the tool raises a warning.
+**Validation checkpoint:** A member with >50% PTO or <50% allocation raises a finding (exit 1).
 
 ### 5. Facilitate Retrospective
 
 The agent uses retrospective analyzer insights to guide discussion:
 
 ```bash
-python scripts/retrospective_analyzer.py sprint_data.json --format text
+python3 scripts/retrospective_analyzer.py assets/sample_sprint_data.json --format text
 ```
 
 Analysis includes:
-- Action item completion rates by priority and owner
-- Recurring theme identification with persistence scoring
-- Sentiment trend tracking (positive/negative)
-- Team maturity assessment (forming/storming/norming/performing)
+- Action item completion rate, overdue items, items without owner or date
+- Recurring problems in `to_improve` with the quoted retro lines
+- Tuckman-stage coaching stays a facilitator judgement; the tool does not score maturity
 
 **Validation checkpoint:** Limit new action items to the team's historical completion rate. If the team completes 50% of action items, cap at 2-3 new items per retro.
 
@@ -93,24 +92,23 @@ Psychological safety assessment uses Edmondson's 7-point scale. Track speaking-u
 
 ## Example: Sprint Planning with Forecast
 
-Given 6 sprints of velocity data [18, 22, 20, 19, 23, 21]:
+Given the 6 sample sprints in `assets/sample_sprint_data.json` (completed points 18, 21, 19, 22, 17, 24):
 
 ```bash
-$ python scripts/velocity_analyzer.py sprint_data.json --format text
+$ python3 scripts/velocity_analyzer.py assets/sample_sprint_data.json
+```
 
-Velocity Analysis
-=================
-Average: 20.5 points
-Trend: Stable (slope: +0.3/sprint)
-Volatility: Low (CV: 8.7%)
+Excerpt of the real output (exit 0):
 
-Monte Carlo Forecast (next sprint):
-  50% confidence: 19-22 points
-  85% confidence: 17-24 points
-  95% confidence: 16-25 points
-
-Recommendation: Commit to 19-20 points for reliable delivery.
-Use 22 points only if team has no PTO and no known blockers.
+```
+VELOCITY SUMMARY
+Average Velocity: 20.2 points
+Coefficient of Variation: 13.09%
+Trend Direction: Stable
+FORECAST (next 6 sprints, seed 42)
+  85%: 114 points
+PASTE-READY COMMITMENT
+- Next sprint commitment: 17 points (85% chance to deliver at least this many points).
 ```
 
 The agent then cross-references this with capacity calculator output and health scores to recommend a sustainable commitment level.

@@ -1,311 +1,204 @@
 #!/usr/bin/env python3
-"""Generate quarterly business review (QBR) templates from customer data.
+"""Draft a quarterly business review (QBR) per customer from a CSV or JSON export.
 
-Reads customer metrics, achievements, and goals to produce structured QBR
-documents ready for presentation. Supports markdown and JSON output.
+Everything in the draft comes from the columns you supply. Nothing is invented:
+a section with no data is listed under "Gaps to fill before the meeting" with
+the column that would fill it, and the run exits 1.
 
 Usage:
-    python qbr_generator.py --data customer.json
-    python qbr_generator.py --data customer.csv --quarter Q1-2026
-    python qbr_generator.py --data customer.json --json
+    python3 scripts/qbr_generator.py assets/sample_qbr.json --quarter Q4-2026
+    python3 scripts/qbr_generator.py customers.csv --format json --today 2026-12-01
+
+Exit codes: 0 every QBR has achievements, metrics and next-quarter goals,
+1 at least one QBR has gaps, 2 unusable input.
 """
 
 import argparse
 import csv
 import json
 import os
+import re
 import sys
 from datetime import datetime
 
-
-def load_data(filepath):
-    """Load customer data from CSV or JSON file."""
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".json":
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else [data]
-    elif ext == ".csv":
-        with open(filepath, "r") as f:
-            return list(csv.DictReader(f))
-    else:
-        print(f"Error: Unsupported file format '{ext}'. Use .csv or .json.", file=sys.stderr)
-        sys.exit(1)
+METRICS = [
+    ("active_users", "Active Users", ""), ("licensed_seats", "Licensed Seats", ""),
+    ("login_frequency", "Avg Logins / Week", ""), ("feature_adoption", "Feature Adoption Score", "/10"),
+    ("nps_score", "NPS Score", ""), ("support_tickets", "Support Tickets (Quarter)", ""),
+    ("time_saved_hours", "Hours Saved", ""), ("roi", "ROI Achieved", ""),
+]
 
 
-def safe_float(value, default=0.0):
-    """Parse float safely."""
+class InputError(Exception):
+    pass
+
+
+def load_rows(path):
+    if not os.path.isfile(path):
+        raise InputError(f"file not found: {path}")
+    ext = os.path.splitext(path)[1].lower()
     try:
-        return float(str(value).replace("$", "").replace(",", "").replace("%", "").strip())
-    except (ValueError, TypeError):
-        return default
-
-
-def calculate_health_summary(customer):
-    """Generate health summary from available metrics."""
-    health_score = safe_float(customer.get("health_score", 0))
-
-    if health_score >= 80:
-        status = "Healthy"
-        trend = "strong"
-    elif health_score >= 60:
-        status = "Needs Attention"
-        trend = "moderate"
-    else:
-        status = "At Risk"
-        trend = "concerning"
-
-    return {
-        "score": health_score,
-        "status": status,
-        "trend": trend,
-    }
-
-
-def extract_achievements(customer):
-    """Extract achievements from customer data."""
-    achievements = []
-
-    # Check for explicitly listed achievements
-    for key in ["achievement_1", "achievement_2", "achievement_3", "achievements"]:
-        val = customer.get(key, "")
-        if val:
-            if isinstance(val, list):
-                achievements.extend(val)
-            elif ";" in str(val):
-                achievements.extend([a.strip() for a in str(val).split(";")])
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            if ext == ".json":
+                data = json.load(f)
+                if isinstance(data, dict):
+                    data = data.get("customers", [data])
+            elif ext == ".csv":
+                data = list(csv.DictReader(f))
             else:
-                achievements.append(str(val))
+                raise InputError(f"unsupported file type '{ext}' (use .csv or .json)")
+    except (json.JSONDecodeError, UnicodeDecodeError, csv.Error) as e:
+        raise InputError(f"cannot parse {path}: {e}")
+    if not isinstance(data, list) or not data or not all(isinstance(r, dict) for r in data):
+        raise InputError(f"{path} holds no customer records (expected a non-empty list of objects/rows)")
+    return data
 
-    # Generate from metrics if no explicit achievements
+
+def num(v):
+    try:
+        return float(str(v).replace("$", "").replace(",", "").replace("%", "").strip())
+    except ValueError:
+        return None
+
+
+def items(row, keys):
+    out = []
+    for k in keys:
+        v = row.get(k)
+        if not v:
+            continue
+        if isinstance(v, list):
+            out += [str(x) for x in v if str(x).strip()]
+        else:
+            out += [x.strip() for x in str(v).split(";") if x.strip()]
+    return out
+
+
+def present(row, *keys):
+    for k in keys:
+        v = row.get(k)
+        if v is not None and str(v).strip() != "":
+            return str(v).strip()
+    return None
+
+
+def build(row, quarter, today):
+    name = present(row, "customer_name", "name", "account")
+    gaps = []
+    if not name:
+        gaps.append({"section": "Customer name", "fix": "Add a customer_name column."})
+    achievements = [{"text": t, "derived": False} for t in items(row, ["achievement_1", "achievement_2", "achievement_3", "achievements"])]
+    active, lic = num(row.get("active_users")), num(row.get("licensed_seats"))
     if not achievements:
-        active = safe_float(customer.get("active_users", 0))
-        licensed = safe_float(customer.get("licensed_seats", 0))
-        if active > 0 and licensed > 0:
-            adoption = round(active / licensed * 100, 1)
-            achievements.append(f"Achieved {adoption}% user adoption ({int(active)} of {int(licensed)} seats active)")
-
-        roi = customer.get("roi_achieved", customer.get("roi", ""))
+        if active and lic:
+            achievements.append({"text": f"{active / lic * 100:.1f}% seat adoption ({active:g} of {lic:g} seats active)", "derived": True})
+        roi = present(row, "roi_achieved", "roi")
         if roi:
-            achievements.append(f"Demonstrated {roi} ROI")
-
-        time_saved = customer.get("time_saved_hours", customer.get("hours_saved", ""))
-        if time_saved:
-            achievements.append(f"Saved {time_saved} hours through platform usage")
-
-    return achievements if achievements else ["Review customer metrics to identify key achievements"]
-
-
-def extract_metrics(customer):
-    """Extract key metrics for QBR presentation."""
+            achievements.append({"text": f"ROI reported: {roi}", "derived": True})
+        hrs = present(row, "time_saved_hours", "hours_saved")
+        if hrs:
+            achievements.append({"text": f"{hrs} hours saved", "derived": True})
+    if not achievements:
+        gaps.append({"section": "Achievements", "fix": "Add an achievements column (separate items with ';') or active_users + licensed_seats."})
     metrics = []
-
-    metric_mappings = [
-        ("active_users", "Active Users", None),
-        ("licensed_seats", "Licensed Seats", None),
-        ("login_frequency", "Avg Logins / Week", None),
-        ("feature_adoption", "Feature Adoption Score", "/10"),
-        ("nps_score", "NPS Score", None),
-        ("support_tickets", "Support Tickets (Quarter)", None),
-        ("time_saved_hours", "Hours Saved", None),
-        ("roi", "ROI Achieved", None),
-    ]
-
-    for field, label, suffix in metric_mappings:
-        val = customer.get(field, "")
-        if val and str(val).strip():
-            target = customer.get(f"{field}_target", "")
-            trend = customer.get(f"{field}_trend", "")
-            metrics.append({
-                "metric": label,
-                "actual": str(val) + (suffix or ""),
-                "target": str(target) if target else "N/A",
-                "trend": str(trend) if trend else "N/A",
-            })
-
-    return metrics
-
-
-def extract_goals(customer):
-    """Extract next quarter goals."""
-    goals = []
-    for key in ["goal_1", "goal_2", "goal_3", "next_quarter_goals"]:
-        val = customer.get(key, "")
-        if val:
-            if isinstance(val, list):
-                goals.extend(val)
-            elif ";" in str(val):
-                goals.extend([g.strip() for g in str(val).split(";")])
-            else:
-                goals.append(str(val))
-
-    return goals if goals else [
-        "Increase platform adoption to [target]%",
-        "Achieve [specific business outcome]",
-        "Expand usage to [new department/use case]",
-    ]
-
-
-def generate_qbr(customer, quarter):
-    """Generate QBR content for a single customer."""
-    name = customer.get("customer_name", customer.get("name", customer.get("account", "Unknown")))
-    arr = customer.get("arr", customer.get("revenue", "N/A"))
-    since = customer.get("customer_since", customer.get("start_date", "N/A"))
-    csm = customer.get("csm", customer.get("account_manager", "N/A"))
-
-    health = calculate_health_summary(customer)
-    achievements = extract_achievements(customer)
-    metrics = extract_metrics(customer)
-    goals = extract_goals(customer)
-
-    active = safe_float(customer.get("active_users", 0))
-    licensed = safe_float(customer.get("licensed_seats", 0))
-
-    value_items = []
-    time_saved = customer.get("time_saved_hours", "")
-    cost_reduction = customer.get("cost_reduction", "")
-    other_impact = customer.get("business_impact", customer.get("impact", ""))
-    if time_saved:
-        value_items.append(f"Time saved: {time_saved} hours")
-    if cost_reduction:
-        value_items.append(f"Cost reduction: ${cost_reduction}")
-    if other_impact:
-        value_items.append(f"Business impact: {other_impact}")
-
-    risks = []
-    for key in ["risk_1", "risk_2", "risks"]:
-        val = customer.get(key, "")
-        if val:
-            if isinstance(val, list):
-                risks.extend(val)
-            elif ";" in str(val):
-                risks.extend([r.strip() for r in str(val).split(";")])
-            else:
-                risks.append(str(val))
-
+    for f, label, suf in METRICS:
+        v = present(row, f)
+        if v:
+            metrics.append({"metric": label, "actual": v + suf, "target": present(row, f + "_target") or "not given",
+                            "trend": present(row, f + "_trend") or "not given"})
+    if not metrics:
+        gaps.append({"section": "Key metrics", "fix": "Add at least one of: " + ", ".join(m[0] for m in METRICS)})
+    goals = items(row, ["goal_1", "goal_2", "goal_3", "next_quarter_goals"])
+    if not goals:
+        gaps.append({"section": "Next quarter goals", "fix": "Add goal_1..goal_3 or next_quarter_goals with a metric and target in each, e.g. 'Raise seat adoption from 72% to 85% by end of Q1'."})
+    value = []
+    if present(row, "time_saved_hours"):
+        value.append(f"Time saved: {present(row, 'time_saved_hours')} hours")
+    if present(row, "cost_reduction"):
+        value.append(f"Cost reduction: {present(row, 'cost_reduction')}")
+    if present(row, "business_impact", "impact"):
+        value.append(f"Business impact: {present(row, 'business_impact', 'impact')}")
+    hs = num(row.get("health_score"))
+    health = None
+    if hs is not None:
+        health = {"score": hs, "status": "Healthy" if hs >= 80 else "Needs attention" if hs >= 60 else "At risk"}
     return {
-        "customer_name": name,
-        "quarter": quarter,
-        "arr": arr,
-        "customer_since": since,
-        "csm": csm,
-        "active_users": int(active) if active else "N/A",
-        "licensed_seats": int(licensed) if licensed else "N/A",
-        "health_summary": health,
-        "achievements": achievements,
-        "metrics": metrics,
-        "value_delivered": value_items,
-        "next_quarter_goals": goals,
-        "risks": risks,
+        "customer_name": name or "(unnamed)", "quarter": quarter, "prepared": f"{today:%Y-%m-%d}",
+        "csm": present(row, "csm", "account_manager"), "arr": present(row, "arr", "revenue"),
+        "customer_since": present(row, "customer_since", "start_date"),
+        "active_users": active, "licensed_seats": lic, "health": health,
+        "achievements": achievements, "metrics": metrics, "value_delivered": value,
+        "next_quarter_goals": goals, "risks": items(row, ["risk_1", "risk_2", "risks"]), "gaps": gaps,
     }
 
 
-def format_markdown(qbr):
-    """Generate QBR as markdown document."""
-    lines = []
-    lines.append(f"# Quarterly Business Review: {qbr['customer_name']}")
-    lines.append(f"\n**Quarter:** {qbr['quarter']}")
-    lines.append(f"**Prepared:** {datetime.now().strftime('%Y-%m-%d')}")
-    lines.append(f"**CSM:** {qbr['csm']}")
-
-    lines.append(f"\n## Partnership Summary")
-    lines.append(f"- Customer since: {qbr['customer_since']}")
-    lines.append(f"- Current ARR: {qbr['arr']}")
-    lines.append(f"- Users: {qbr['active_users']} active / {qbr['licensed_seats']} licensed")
-    lines.append(f"- Health Score: {qbr['health_summary']['score']}/100 ({qbr['health_summary']['status']})")
-
-    lines.append(f"\n## Quarter in Review")
-    lines.append(f"\n### Achievements")
-    for a in qbr["achievements"]:
-        lines.append(f"- {a}")
-
-    if qbr["metrics"]:
-        lines.append(f"\n### Key Metrics")
-        lines.append(f"| Metric | Actual | Target | Trend |")
-        lines.append(f"|--------|--------|--------|-------|")
-        for m in qbr["metrics"]:
-            lines.append(f"| {m['metric']} | {m['actual']} | {m['target']} | {m['trend']} |")
-
-    if qbr["value_delivered"]:
-        lines.append(f"\n## Value Delivered")
-        for v in qbr["value_delivered"]:
-            lines.append(f"- {v}")
-
-    lines.append(f"\n## Next Quarter Goals")
-    for i, g in enumerate(qbr["next_quarter_goals"], 1):
-        lines.append(f"{i}. {g}")
-
-    if qbr["risks"]:
-        lines.append(f"\n## Risks & Concerns")
-        for r in qbr["risks"]:
-            lines.append(f"- {r}")
-
-    lines.append(f"\n## Discussion Topics")
-    lines.append(f"1. Review of achievements and value delivered this quarter")
-    lines.append(f"2. Alignment on next quarter priorities and success metrics")
-    lines.append(f"3. Product roadmap items relevant to {qbr['customer_name']}")
-    lines.append(f"4. Expansion opportunities and growth planning")
-    lines.append(f"5. Open items and action plan")
-
-    lines.append(f"\n---")
-    lines.append(f"*Generated by QBR Generator | {datetime.now().strftime('%Y-%m-%d %H:%M')}*")
-
-    return "\n".join(lines)
-
-
-def format_human(qbrs):
-    """Format multiple QBRs for console output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("QBR GENERATION REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append(f"Customers: {len(qbrs)}")
-    lines.append("=" * 70)
-
-    for qbr in qbrs:
-        lines.append(f"\n{format_markdown(qbr)}")
-        lines.append("\n" + "=" * 70)
-
-    return "\n".join(lines)
+def markdown(q):
+    ns = "not provided"
+    L = [f"# Quarterly Business Review: {q['customer_name']}", "",
+         f"**Quarter:** {q['quarter']}  |  **Prepared:** {q['prepared']}  |  **CSM:** {q['csm'] or ns}", "",
+         "## Partnership Summary",
+         f"- Customer since: {q['customer_since'] or ns}", f"- Current ARR: {q['arr'] or ns}"]
+    if q["active_users"] is not None or q["licensed_seats"] is not None:
+        a = f"{q['active_users']:g}" if q["active_users"] is not None else ns
+        s = f"{q['licensed_seats']:g}" if q["licensed_seats"] is not None else ns
+        L.append(f"- Users: {a} active / {s} licensed")
+    L.append("- Health score: " + (f"{q['health']['score']:g}/100 ({q['health']['status']})" if q["health"] else ns))
+    L += ["", "## Quarter in Review", "", "### Achievements"]
+    L += [f"- {a['text']}" + (" (derived from your metrics)" if a["derived"] else "") for a in q["achievements"]] or ["- none provided"]
+    if q["metrics"]:
+        L += ["", "### Key Metrics", "| Metric | Actual | Target | Trend |", "|---|---|---|---|"]
+        L += [f"| {m['metric']} | {m['actual']} | {m['target']} | {m['trend']} |" for m in q["metrics"]]
+    if q["value_delivered"]:
+        L += ["", "## Value Delivered"] + [f"- {v}" for v in q["value_delivered"]]
+    L += ["", "## Next Quarter Goals"]
+    L += [f"{i}. {g}" for i, g in enumerate(q["next_quarter_goals"], 1)] or ["_none provided_"]
+    if q["risks"]:
+        L += ["", "## Risks & Concerns"] + [f"- {r}" for r in q["risks"]]
+    if q["gaps"]:
+        L += ["", "## Gaps to fill before the meeting"] + [f"- {g['section']}: {g['fix']}" for g in q["gaps"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate quarterly business review templates from customer data."
-    )
-    parser.add_argument("--data", required=True, help="Path to customer data CSV or JSON file")
-    parser.add_argument(
-        "--quarter", default=None, help="Quarter label (e.g., Q1-2026). Auto-detected if omitted."
-    )
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    if not os.path.exists(args.data):
-        print(f"Error: File not found: {args.data}", file=sys.stderr)
-        sys.exit(1)
-
-    # Auto-detect quarter if not specified
-    quarter = args.quarter
-    if not quarter:
-        now = datetime.now()
-        q = (now.month - 1) // 3 + 1
-        quarter = f"Q{q}-{now.year}"
-
-    customers = load_data(args.data)
-    if not customers:
-        print("Error: No customers found in input file.", file=sys.stderr)
-        sys.exit(1)
-
-    qbrs = [generate_qbr(c, quarter) for c in customers]
-
-    if args.json:
-        print(json.dumps(qbrs, indent=2))
+    p = argparse.ArgumentParser(description="Draft a QBR per customer from supplied data.")
+    p.add_argument("input", nargs="?", help="CSV or JSON file of customers")
+    p.add_argument("--input", "--data", dest="input_opt", help="same as the positional argument")
+    p.add_argument("--quarter", help="label like Q4-2026 (default: from --today)")
+    p.add_argument("--today", help="as-of date YYYY-MM-DD (default: today)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.input_opt or a.input
+    try:
+        if not path:
+            raise InputError("no input file given")
+        today = datetime.now()
+        if a.today:
+            try:
+                today = datetime.strptime(a.today, "%Y-%m-%d")
+            except ValueError:
+                raise InputError("--today must be YYYY-MM-DD")
+        quarter = a.quarter or f"Q{(today.month - 1) // 3 + 1}-{today.year}"
+        if not re.fullmatch(r"Q[1-4]-\d{4}", quarter):
+            raise InputError("--quarter must look like Q4-2026")
+        rows = load_rows(path)
+        if not any(present(r, "customer_name", "name", "account") or any(present(r, m[0]) for m in METRICS) for r in rows):
+            raise InputError("no recognised customer columns found (customer_name, active_users, goal_1, ...)")
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    qbrs = [build(r, quarter, today) for r in rows]
+    ngap = sum(1 for q in qbrs if q["gaps"])
+    if fmt == "json":
+        print(json.dumps({"verdict": "FIX" if ngap else "PASS", "quarter": quarter, "qbrs": qbrs,
+                          "markdown": [markdown(q) for q in qbrs]}, indent=2))
     else:
-        print(format_human(qbrs))
-
-    sys.exit(0)
+        print(f"Read {len(qbrs)} customer(s) for {quarter}.\n")
+        print("\n\n---\n\n".join(markdown(q) for q in qbrs))
+        print(f"\n\nFIX {ngap} QBR(s) with gaps" if ngap else "\n\nPASS: all QBRs complete")
+    return 1 if ngap else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

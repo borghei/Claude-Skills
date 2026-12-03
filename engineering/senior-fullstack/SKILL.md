@@ -1,10 +1,11 @@
 ---
 name: senior-fullstack
 description: >
-  Fullstack development toolkit with project scaffolding for
-  Next.js/FastAPI/MERN/Django stacks and code quality analysis. Use when
-  scaffolding new projects, analyzing codebase quality, or implementing
-  fullstack architecture patterns.
+  Scaffolds Next.js, FastAPI+React, MERN or Django+React projects and
+  statically scans a codebase for secrets, injection patterns, vulnerable
+  dependencies, missing tests and oversized functions, with a fix per finding.
+  Use when starting a new fullstack app, doing a quality pass before a review
+  or handover, or choosing a fullstack stack.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -21,7 +22,7 @@ Fullstack development skill that scaffolds production-ready project structures (
 ## Core Capabilities
 
 - **Project scaffolding** — generate complete Next.js, FastAPI+React, MERN, or Django+React structures with TypeScript, Docker/docker-compose, env templates, and package configs.
-- **Code quality analysis** — static scan for security issues, cyclomatic complexity, dependency CVEs, test coverage estimate, and documentation scoring, with an overall score/grade and prioritized P0/P1/P2 recommendations.
+- **Code quality analysis** — static scan for security issues, cyclomatic complexity, dependency CVEs, test coverage estimate, and documentation scoring, with a quoted line and a fix per finding.
 - **Stack selection** — decision matrix and trade-off guides for frameworks, databases, ORMs, auth, and deployment platforms by use case (MVP, SaaS, Enterprise).
 - **Architecture patterns** — frontend component design, backend clean architecture, API design (REST/GraphQL), caching, and authentication.
 - **Lifecycle workflows** — local setup, git, CI/CD, testing, code review, deployment, and observability.
@@ -48,27 +49,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools Overview
 
-| Tool | Purpose | Example (runs as written) |
-|------|---------|---------|
-| `project_scaffolder.py` | Scaffold `nextjs`, `fastapi-react`, `mern` or `django-react` with Docker, env templates and per-service package configs (`--output`, `--list-templates`, `--json`) | `python scripts/project_scaffolder.py fastapi-react my-app --output /tmp/projects` |
-| `code_quality_analyzer.py` | Static scan for security patterns, complexity, dependency hygiene, test-file ratio and docs, with a grade and P0-P2 actions (`--verbose`, `--json`, `--output`) | `python scripts/code_quality_analyzer.py /tmp/projects/my-app --json` |
+| Tool | Purpose |
+|------|---------|
+| `scripts/project_scaffolder.py` | Scaffold `nextjs`, `fastapi-react`, `mern` or `django-react` with Docker, env templates and per-service package configs. `--output <dir>` is required; `--list-templates`; `--format text\|json` |
+| `scripts/code_quality_analyzer.py` | Static scan: hardcoded secrets, string-built SQL, unsafe HTML, http URLs, debug code, Python function complexity/length, large files, vulnerable pinned dependencies, missing tests/README. Each finding quotes the line and gives a fix. `--format text\|json`, `--verbose`, `--output report.json` |
 
-Exit codes: `0` ok; `2` bad input (unknown template, target folder exists, unwritable path,
-missing analysis path). The analyzer's grade never fails the run.
+Real run (the sample project shipped in `assets/`):
+
+```bash
+python3 scripts/code_quality_analyzer.py assets/flawed_project
+```
+
+```
+Read 2 source files, 16 lines (2 source, 0 test); manifests: npm
+Findings: critical 1, high 3, medium 3, low 3, info 1
+
+[CRITICAL] hardcoded_secret  src/app.py:1
+  found: API_KEY = "sk_live_9f8a7b6c5d4e3f2a"
+  fix:   Move the value to an environment variable (process.env.X / os.environ['X']), rotate it, ...
+...
+FIX 7 issues
+```
+
+Scaffold example: `python3 scripts/project_scaffolder.py fastapi-react my-app --output ./projects`
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Scaffolder: written. Analyzer: no critical/high/medium findings (`PASS`) |
+| `1` | Analyzer only: critical, high or medium findings (`FIX n issues`); low/info are shown with `--verbose` and do not fail the run |
+| `2` | Unusable input: unknown template, invalid project name (path separators are rejected), target folder exists, missing `--output`, unwritable path, analysis path missing, not a directory, or no source files under it |
+
+There is no overall score or grade: the analyzer reports findings, not a number.
+Limits: "tests" are test files found by name, not measured coverage (use the test
+runner's report); the dependency check covers only four packages (use `npm audit` /
+`pip-audit`); complexity and length are measured for Python only (McCabe's limit of 10;
+length and file-size limits are internal heuristics).
 
 The scaffolds target Next.js 16, React 19, Tailwind CSS v4, Vite 8, Express 5, Node 22,
 Python 3.12 and PostgreSQL 17 / MongoDB 7. Most generated files are working starting points;
 some (database clients, auth) are stubs to fill in. Run `npm install && npm run build` (and
-the backend's install and migrations) once before handing a scaffold over. The analyzer's
-"coverage" is a test-file ratio, not measured coverage; use the test runner's coverage report
-for real numbers.
+the backend's install and migrations) once before handing a scaffold over.
 
 ## Workflow
 
 1. Pick the template from the Clarify First answers and scaffold into the target folder.
 2. Install and build every service once; fix anything the build reports before writing features.
-3. Run `code_quality_analyzer.py` on the result and on each later milestone; act on P0 items first.
-4. Done when every service builds and starts with `docker compose up`, the health endpoint answers, and the analyzer reports no P0 findings.
+3. Run `code_quality_analyzer.py` on the result and on each later milestone; act on critical and high findings first.
+4. Done when every service builds and starts with `docker compose up`, the health endpoint answers, and the analyzer exits 0.
 
 ## References
 
@@ -83,7 +112,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 **What this skill covers:**
 - Project scaffolding for Next.js, FastAPI+React, MERN, and Django+React stacks with Docker, TypeScript, and environment configuration
-- Static code quality analysis including complexity metrics, security pattern detection, dependency vulnerability checks, test coverage estimation, and documentation scoring
+- Static code quality analysis including complexity checks (Python), security pattern detection, dependency checks against a small advisory list, test-file presence and README checks
 - Stack selection guidance via the tech stack decision matrix and reference guides
 - Fullstack architecture patterns (frontend component design, backend clean architecture, API design, caching, auth)
 
@@ -105,9 +134,9 @@ Load the reference that matches the task — keep this file lean and pull detail
 **Why it happens:** It saves a mapping layer.
 **Instead:** Keep request/response schemas (Pydantic, Zod, DRF serializers) separate from persistence models, so a column change does not silently change the public API or leak fields like password hashes.
 
-### Grading Quality by the Analyzer Alone
-**Mistake:** Reporting an A grade as "the codebase is healthy".
-**Why it happens:** The grade is a single, quotable number.
+### Treating a Clean Scan as Proof
+**Mistake:** Reporting a PASS as "the codebase is healthy".
+**Why it happens:** One verdict line is easy to quote.
 **Instead:** The analyzer reads code statically. Pair it with the real test suite's coverage, `npm audit` / `pip-audit`, and a human review of the riskiest modules.
 
 ## Files
@@ -115,5 +144,5 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/project_scaffolder.py` | Fullstack project scaffolder for four stacks |
-| `scripts/code_quality_analyzer.py` | Static code quality scan and grade |
+| `scripts/code_quality_analyzer.py` | Static code quality scan |
 | `references/*.md` | Tooling and quality workflows, architecture patterns, development workflows, stack guide |

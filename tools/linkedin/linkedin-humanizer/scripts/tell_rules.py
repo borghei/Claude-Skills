@@ -214,7 +214,10 @@ def normalise(text: str) -> str:
     return text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
 
 
-def read_text(path_arg: str) -> str:
+MIN_DRAFT_WORDS = 10  # internal heuristic: below this there is no prose to judge
+
+
+def read_text(path_arg: str, min_words: int = 0, what: str = "draft") -> str:
     """Read a UTF-8 draft from a path or '-' (stdin); exit 2 with guidance on failure."""
     try:
         text = sys.stdin.read() if path_arg == "-" else Path(path_arg).read_text(encoding="utf-8")
@@ -224,7 +227,11 @@ def read_text(path_arg: str) -> str:
         fail(f"cannot read {path_arg} as UTF-8 text ({exc.__class__.__name__}). "
              "Save the draft as a plain .txt file and retry.")
     if not text.strip():
-        fail(f"{path_arg} is empty. Paste the draft text into the file first.")
+        fail(f"{path_arg} is empty. Paste the {what} text into the file first.")
+    count = len(words(text))
+    if count < min_words:
+        fail(f"{path_arg} has {count} words; need at least {min_words} to judge. "
+             f"Paste the full {what}.")
     return text
 
 
@@ -265,14 +272,17 @@ def main() -> None:
     """List the catalogue or explain a single rule."""
     parser = argparse.ArgumentParser(
         description="List or explain the machine-tell rules used by tell_audit.py.",
-        epilog="Exit codes: 0 ok, 2 bad input (unknown rule id).")
-    parser.add_argument("--list", action="store_true", help="List every rule (default action).")
+        epilog="Exit codes: 0 ok, 2 bad input (unknown rule id, or --explain combined with --list/--tier).")
+    parser.add_argument("--list", action="store_true",
+                        help="List every rule (default action; cannot be combined with --explain).")
     parser.add_argument("--tier", choices=TIERS, help="Only list rules in this tier.")
     parser.add_argument("--explain", metavar="RULE_ID", help="Why one rule fires and its fix.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
     args = parser.parse_args()
 
+    if args.explain and (args.list or args.tier):
+        fail("--explain shows one rule; drop --list/--tier, or drop --explain to list the catalogue.")
     if args.explain:
         rule = get_rule(args.explain)
         if rule is None:

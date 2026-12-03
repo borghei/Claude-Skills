@@ -1,5 +1,5 @@
 {
-  "_note": "Sample brief. With this budget the Copilot arm is underpowered, so the planner exits 2 on purpose - raise monthly_budget, extend test_weeks or drop a platform to get exit 0.",
+  "_note": "Sample brief. With this budget the Copilot arm is underpowered, so the planner exits 1 on purpose (findings; exit 2 means unusable input) - raise monthly_budget, extend test_weeks or drop a platform to get exit 0.",
   "product": "Trailhead 2 waterproof hiking boot",
   "category": "retail",
   "regions": ["US", "CA"],

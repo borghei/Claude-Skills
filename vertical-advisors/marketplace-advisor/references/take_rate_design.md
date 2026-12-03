@@ -6,6 +6,8 @@ Take rate (the % of GMV the marketplace keeps) is the core pricing decision for 
 
 ## Take Rate Benchmarks
 
+These are approximate, rounded figures from public fee pages and filings, not audited and undated per row. Fee schedules change often; verify the current figure on the company's own page before quoting it.
+
 | Marketplace | Take rate | Notes |
 |-------------|-----------|-------|
 | eBay | 10-13% | Plus listing fees, payment processing |

@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/page_auditor.py",
+      "args": [
+        "assets/sample_page.html",
+        "--url",
+        "https://ledgerline.com/guides/reconcile-stripe-payouts"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/page_auditor.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--url",
+        "https://ledgerline.com/guides/reconcile-stripe-payouts"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/page_auditor.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/page_auditor.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/sample_article.md",
+        "--keyword",
+        "stripe payouts"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/flawed_article.md",
+        "--keyword",
+        "stripe payouts"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--keyword",
+        "stripe payouts"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/malformed_article.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/flawed_article.md",
+        "--keyword",
+        "stripe payouts",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/sitemap_analyzer.py",
+      "args": [
+        "--file",
+        "assets/sample_sitemap.xml",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/sitemap_analyzer.py",
+      "args": [
+        "--file",
+        "assets/flawed_sitemap.xml",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/sitemap_analyzer.py",
+      "args": [
+        "--file",
+        "assets/malformed_sitemap.xml",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/sitemap_analyzer.py",
+      "args": [
+        "--file",
+        "assets/flawed_sitemap.xml",
+        "--today",
+        "2026-12-01",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/redirect_checker.py",
+      "args": [
+        "--map",
+        "assets/sample_redirects.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/redirect_checker.py",
+      "args": [
+        "--map",
+        "assets/flawed_redirects.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/redirect_checker.py",
+      "args": [
+        "--map",
+        "assets/malformed_redirects.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/redirect_checker.py",
+      "args": [
+        "--map",
+        "assets/flawed_redirects.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/redirect_checker.py",
+      "args": [
+        "--file",
+        "assets/sample_urls.txt",
+        "--patterns-only"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/redirect_checker.py",
+      "args": [
+        "--file",
+        "assets/flawed_urls.txt",
+        "--patterns-only"
+      ],
+      "exit": 1
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/persona_generator.py", "args": ["assets/sample_research.json", "--segment-by", "segment"], "exit": 0},
+    {"tool": "scripts/persona_generator.py", "args": ["assets/flawed_research.json"], "exit": 1},
+    {"tool": "scripts/persona_generator.py", "args": ["assets/malformed_research.json"], "exit": 2},
+    {"tool": "scripts/persona_generator.py", "args": ["assets/sample_research.json"], "exit": 1},
+    {"tool": "scripts/persona_generator.py", "args": ["assets/flawed_research.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

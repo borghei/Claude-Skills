@@ -1,0 +1,6 @@
+{"ideas": [
+  {"name": "Email subject line grader", "type": "grader", "monthly_searches": 2400,
+   "scores": {"search_volume": 5, "competition": 4, "build_effort": 4, "lead_capture": 5, "seo_value": 4, "viral_potential": 4}},
+  {"name": "Churn cost calculator", "type": "calculator", "monthly_searches": 1300,
+   "scores": {"search_volume": 4, "competition": 3, "build_effort": 5, "lead_capture": 4, "seo_value": 4, "viral_potential": 3}}
+]}

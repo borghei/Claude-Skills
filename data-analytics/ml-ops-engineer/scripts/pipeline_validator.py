@@ -6,8 +6,14 @@ incorrect ordering, missing validation gates, absent monitoring hooks,
 and configuration issues.
 
 Usage:
-    python pipeline_validator.py --pipeline pipeline.json
-    python pipeline_validator.py --pipeline pipeline.json --strict --json
+    python3 pipeline_validator.py pipeline.json
+    python3 pipeline_validator.py --pipeline pipeline.json --strict --format json
+
+Exit codes: 0 no errors or warnings, 1 at least one error or warning,
+2 unusable input (missing/unreadable file, invalid JSON, empty object, "stages" not a list
+of objects). Info-level findings (strict only) do not change the exit code.
+Inputs that come from outside the pipeline (e.g. a held-out test set) are declared in a
+top-level "external_inputs" list so they are not reported as unresolved.
 
 Pipeline definition format:
 {
@@ -49,6 +55,7 @@ Pipeline definition format:
             "rollback": true
         }
     ],
+    "external_inputs": ["raw_transactions", "test_data"],
     "schedule": "0 2 * * 1",
     "notifications": {"on_failure": "ml-team@company.com"}
 }
@@ -71,6 +78,25 @@ VALID_STAGE_TYPES = {"data", "transform", "train", "evaluate", "deploy", "monito
 
 EXPECTED_ORDER = ["data", "transform", "train", "evaluate", "deploy", "monitor"]
 CRON_PATTERN = re.compile(r"^(\*|[0-9,\-\/]+)\s+(\*|[0-9,\-\/]+)\s+(\*|[0-9,\-\/]+)\s+(\*|[0-9,\-\/]+)\s+(\*|[0-9,\-\/]+)$")
+
+
+CRON_RANGES = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 7)]
+
+
+def _valid_cron(expr) -> bool:
+    if not isinstance(expr, str) or not CRON_PATTERN.match(expr.strip()):
+        return False
+    for field, (lo, hi) in zip(expr.split(), CRON_RANGES):
+        for part in field.split(","):
+            base, _, step = part.partition("/")
+            if step and not step.isdigit():
+                return False
+            if base == "*":
+                continue
+            for n in base.split("-"):
+                if not n.isdigit() or not lo <= int(n) <= hi:
+                    return False
+    return True
 
 
 def _validate_pipeline(pipeline: dict, strict: bool = False) -> list:
@@ -102,10 +128,11 @@ def _validate_pipeline(pipeline: dict, strict: bool = False) -> list:
                 "severity": "warning",
                 "rule": "MISSING_RECOMMENDED_STAGE",
                 "message": f"Pipeline is missing recommended '{rec}' stage.",
+                "fix": f'Add a stage with "type": "{rec}" (or ignore this strict-only note).',
             })
 
     # Per-stage validation
-    all_outputs = set()
+    all_outputs = set(pipeline.get("external_inputs") or [])
     stage_names = []
 
     for i, stage in enumerate(stages):
@@ -128,7 +155,7 @@ def _validate_pipeline(pipeline: dict, strict: bool = False) -> list:
             issues.append({"severity": "warning", "rule": "NO_OUTPUTS", "message": f"Stage '{sname}' defines no outputs."})
 
         # Check that inputs are produced by earlier stages (except first stage)
-        if i > 0 and inputs:
+        if inputs:
             for inp in inputs:
                 if inp not in all_outputs:
                     issues.append({
@@ -194,8 +221,8 @@ def _validate_pipeline(pipeline: dict, strict: bool = False) -> list:
 
     # Schedule validation
     schedule = pipeline.get("schedule")
-    if schedule and not CRON_PATTERN.match(schedule.strip()):
-        issues.append({"severity": "warning", "rule": "INVALID_SCHEDULE", "message": f"Schedule '{schedule}' does not match cron format."})
+    if schedule is not None and not _valid_cron(schedule):
+        issues.append({"severity": "warning", "rule": "INVALID_SCHEDULE", "message": f"Schedule '{schedule}' is not a valid 5-field cron expression."})
 
     # Notifications
     if not pipeline.get("notifications"):
@@ -204,8 +231,30 @@ def _validate_pipeline(pipeline: dict, strict: bool = False) -> list:
     return issues
 
 
+FIXES = {
+    "MISSING_NAME": 'Add a top-level "name": "<pipeline_name>".',
+    "NO_STAGES": 'Add a "stages" list with at least data, transform, train and evaluate stages.',
+    "MISSING_REQUIRED_STAGE": 'Add a stage with that "type" (see the pipeline format in the module docstring).',
+    "MISSING_RECOMMENDED_STAGE": 'Add a "deploy" and/or "monitor" stage, or ignore this strict-only note.',
+    "STAGE_MISSING_NAME": 'Give the stage a unique "name".',
+    "UNKNOWN_STAGE_TYPE": "Use one of: data, transform, train, evaluate, deploy, monitor, validate, register, test.",
+    "NO_OUTPUTS": 'Declare an "outputs" list so later stages can depend on this stage.',
+    "UNRESOLVED_INPUT": 'Produce the input in an earlier stage, or list it under top-level "external_inputs" if it comes from outside.',
+    "DUPLICATE_OUTPUT": "Rename one of the outputs so every artifact has a single producer.",
+    "MISSING_EVAL_GATE": 'Add "gate": {"metric": "<metric>", "threshold": <value>} to the evaluate stage.',
+    "NO_ROLLBACK": 'Add "rollback": true (and make sure the previous model version is kept).',
+    "NO_TIMEOUT": 'Add "timeout_minutes": <n> to the stage.',
+    "STAGE_ORDER": "Reorder the stages to follow data -> transform -> train -> evaluate -> deploy -> monitor.",
+    "DUPLICATE_STAGE_NAME": "Rename one of the stages; names must be unique.",
+    "INVALID_SCHEDULE": 'Use a 5-field cron expression such as "0 2 * * 1" with in-range values.',
+    "NO_NOTIFICATIONS": 'Add "notifications": {"on_failure": "<address or channel>"}.',
+}
+
+
 def validate(pipeline: dict, strict: bool = False) -> dict:
     issues = _validate_pipeline(pipeline, strict)
+    for i in issues:
+        i.setdefault("fix", FIXES.get(i["rule"], ""))
     errors = sum(1 for i in issues if i["severity"] == "error")
     warnings = sum(1 for i in issues if i["severity"] == "warning")
     infos = sum(1 for i in issues if i["severity"] == "info")
@@ -217,50 +266,67 @@ def validate(pipeline: dict, strict: bool = False) -> dict:
         "errors": errors,
         "warnings": warnings,
         "info": infos,
-        "valid": errors == 0,
+        "valid": errors == 0 and warnings == 0,
         "issues": issues,
     }
 
 
+def _fail(msg):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Validate ML pipeline definitions for completeness and best practices.")
-    parser.add_argument("--pipeline", required=True, help="Path to pipeline definition JSON file")
-    parser.add_argument("--strict", action="store_true", help="Enable strict validation (recommended and info checks)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("path", nargs="?", help="pipeline definition JSON file (same as --pipeline)")
+    parser.add_argument("--pipeline", help="pipeline definition JSON file")
+    parser.add_argument("--strict", action="store_true", help="strict validation (recommended stages, timeouts, gate errors)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
 
-    if not os.path.exists(args.pipeline):
-        print(f"Error: File not found: {args.pipeline}", file=sys.stderr)
-        sys.exit(1)
+    path = args.pipeline or args.path
+    if not path:
+        _fail("no pipeline file given (pass a path or --pipeline <file>)")
+    if not os.path.isfile(path):
+        _fail(f"file not found: {path}")
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            pipeline = json.load(f)
+    except (OSError, UnicodeDecodeError) as e:
+        _fail(f"cannot read {path}: {e}")
+    except json.JSONDecodeError as e:
+        _fail(f"{path} is not valid JSON: {e}")
 
-    with open(args.pipeline, "r") as f:
-        pipeline = json.load(f)
-
-    if not isinstance(pipeline, dict):
-        print("Error: Pipeline definition must be a JSON object.", file=sys.stderr)
-        sys.exit(1)
+    if not isinstance(pipeline, dict) or not pipeline:
+        _fail("pipeline definition must be a non-empty JSON object")
+    stages = pipeline.get("stages")
+    if not isinstance(stages, list) or not stages or not all(isinstance(s, dict) for s in stages):
+        _fail('"stages" must be a non-empty list of objects')
+    for key in ("inputs", "outputs"):
+        for s in stages:
+            if key in s and not (isinstance(s[key], list) and all(isinstance(x, str) for x in s[key])):
+                _fail(f'stage "{s.get("name", "?")}": "{key}" must be a list of strings')
+    ext = pipeline.get("external_inputs", [])
+    if not isinstance(ext, list) or not all(isinstance(x, str) for x in ext):
+        _fail('"external_inputs" must be a list of strings')
 
     result = validate(pipeline, args.strict)
+    findings = result["errors"] + result["warnings"]
 
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        status = "PASS" if result["valid"] else "FAIL"
-        print("ML Pipeline Validation Report")
-        print("=" * 60)
-        print(f"Pipeline: {result['pipeline_name']}  |  Stages: {result['total_stages']}")
-        print(f"Status: [{status}]  |  Errors: {result['errors']}  Warnings: {result['warnings']}  Info: {result['info']}")
+        print(f"Read pipeline '{result['pipeline_name']}' with {result['total_stages']} stage(s)")
+        for issue in result["issues"]:
+            print(f"  [{issue['severity'].upper()}] {issue['rule']}: {issue['message']}")
+            print(f"    fix: {issue['fix']}")
         print()
-
-        if not result["issues"]:
-            print("Pipeline definition passes all validation checks.")
+        if findings:
+            print(f"FIX {findings} issue(s): {result['errors']} error(s), {result['warnings']} warning(s)")
         else:
-            for issue in result["issues"]:
-                sev = issue["severity"].upper()
-                print(f"  [{sev}] {issue['rule']}")
-                print(f"    {issue['message']}")
-
-    sys.exit(1 if result["errors"] > 0 else 0)
+            print(f"PASS pipeline '{result['pipeline_name']}' has no errors or warnings")
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

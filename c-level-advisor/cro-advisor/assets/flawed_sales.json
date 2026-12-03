@@ -1,0 +1,5 @@
+{"company":"Burn Co",
+"revenue":{"net_new_arr_quarter":300000,"new_customers":10,"avg_arr_per_customer":30000,"gross_margin_pct":70,"avg_customer_lifetime_months":24},
+"costs":{"prior_q_sm_spend":1500000,"total_sm_spend_period":1500000},
+"pipeline":{"closed_won":8,"closed_lost":72,"avg_sales_cycle_days":120,"cycle_trend":"increasing"},
+"rep_attainments":[80,45,40,30,20,60,35,90]}

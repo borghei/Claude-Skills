@@ -1,0 +1,77 @@
+{
+  "as_of": "2026-12-03",
+  "contracts": [
+    {
+      "id": "CON-001",
+      "counterparty": "Acme Corp",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 1,
+      "tcv_usd": 2700000,
+      "acv_usd": 900000,
+      "expiration_date": "2026-12-31",
+      "auto_renew": true,
+      "liability_cap_label": "uncapped",
+      "liability_cap_usd": 0,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [
+        "MFN clause",
+        "extended audit rights"
+      ],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-002",
+      "counterparty": "Birch Labs",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 300000,
+      "acv_usd": 100000,
+      "expiration_date": "2026-06-30",
+      "auto_renew": false,
+      "liability_cap_label": "12mo_fees",
+      "liability_cap_usd": 100000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-003",
+      "counterparty": "Cobalt Retail",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 240000,
+      "acv_usd": 80000,
+      "expiration_date": "2027-09-30",
+      "auto_renew": false,
+      "liability_cap_label": "fixed_amount",
+      "liability_cap_usd": 2500000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-004",
+      "counterparty": "",
+      "acv_usd": "n/a"
+    },
+    {
+      "id": "CON-005",
+      "counterparty": "Ember Foods",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 150000,
+      "acv_usd": 50000,
+      "expiration_date": "not a date",
+      "auto_renew": false,
+      "liability_cap_label": "",
+      "liability_cap_usd": 50000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "breach_id": "BR-2026-002",
+  "description": "Customer database exported by an intruder",
+  "t0": "2026-04-10T08:00:00",
+  "applies": ["gdpr_72h_sa", "nis2_24h_ew", "pci_24h"],
+  "events": [
+    {"timestamp": "2026-04-10T09:00:00", "action": "Breach confirmed", "category": "detection", "hours_from_t0": 1.0, "checklist_item": "C1"}
+  ],
+  "completed_actions": ["C1"],
+  "notifications_sent": [{"deadline": "nis2_24h_ew", "sent_at": "2026-04-12T09:00:00", "note": "late"}]
+}

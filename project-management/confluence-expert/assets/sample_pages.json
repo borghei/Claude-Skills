@@ -1,50 +1,44 @@
 {
-  "space": "Engineering Team",
+  "space": "Platform Docs",
+  "as_of": "2026-06-01",
   "pages": [
     {
-      "title": "Onboarding Guide",
+      "title": "Database failover runbook",
       "owner": "Alice",
-      "last_updated": "2026-03-01",
+      "last_updated": "2026-05-02",
       "labels": [
-        "onboarding",
-        "guide"
+        "runbook",
+        "database"
       ],
       "has_parent": true,
-      "views_30d": 45,
-      "word_count": 500,
+      "views_30d": 40,
+      "word_count": 820,
       "has_links": true
     },
     {
-      "title": "Old Architecture Doc",
-      "owner": "",
-      "last_updated": "2024-06-15",
-      "labels": [],
-      "has_parent": true,
-      "views_30d": 2,
-      "word_count": 1200,
-      "has_links": true
-    },
-    {
-      "title": "Untitled Draft",
+      "title": "Cache flush runbook",
       "owner": "Bob",
-      "last_updated": "2026-01-10",
-      "labels": [],
-      "has_parent": false,
-      "views_30d": 0,
-      "word_count": 30,
-      "has_links": false
-    },
-    {
-      "title": "API Reference",
-      "owner": "Carol",
-      "last_updated": "2026-02-20",
+      "last_updated": "2026-04-11",
       "labels": [
-        "api",
-        "reference"
+        "runbook",
+        "cache"
       ],
       "has_parent": true,
-      "views_30d": 120,
-      "word_count": 2000,
+      "views_30d": 12,
+      "word_count": 410,
+      "has_links": true
+    },
+    {
+      "title": "Atlas design decisions",
+      "owner": "Carol",
+      "last_updated": "2026-03-20",
+      "labels": [
+        "design",
+        "atlas"
+      ],
+      "has_parent": true,
+      "views_30d": 25,
+      "word_count": 1500,
       "has_links": true
     }
   ]

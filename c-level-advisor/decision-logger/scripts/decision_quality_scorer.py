@@ -1,308 +1,152 @@
 #!/usr/bin/env python3
-"""
-Decision Quality Scorer - Score decision quality across 6 dimensions.
+"""Decision Quality Scorer - review self-assessed decision quality.
 
-Evaluates framing, alternatives, information, reasoning, commitment, and metacognition.
-Generates quality profiles, identifies improvement areas, and tracks quality over time.
+Input: assessments with 1-10 scores for six dimensions. Missing dimensions are
+reported as missing, never defaulted. Weighted average uses internal heuristic
+weights (not an external benchmark).
 
 Usage:
-    python decision_quality_scorer.py --input decision_assessments.json
-    python decision_quality_scorer.py --input decision_assessments.json --json
+    python3 decision_quality_scorer.py assessments.json
+    python3 decision_quality_scorer.py --input assessments.json --format json
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
+LOW = 5  # a dimension scoring below this is a finding (internal heuristic)
 
-QUALITY_DIMENSIONS = {
-    "framing": {
-        "label": "Framing",
-        "description": "Problem definition clarity and scope",
-        "weight": 0.20,
-        "improvement_tips": {
-            "low": "Spend more time defining the problem before jumping to solutions",
-            "medium": "Validate the problem framing with stakeholders before proceeding",
-            "high": "Strong framing -- ensure it is revisited if new information emerges",
-        },
-    },
-    "alternatives": {
-        "label": "Alternatives",
-        "description": "Number and quality of options considered",
-        "weight": 0.20,
-        "improvement_tips": {
-            "low": "Require minimum 3 alternatives before deciding -- avoid anchoring on first option",
-            "medium": "Include creative or contrarian options -- not just obvious choices",
-            "high": "Excellent option generation -- document why rejected alternatives were dropped",
-        },
-    },
-    "information": {
-        "label": "Information",
-        "description": "Quality and completeness of evidence used",
-        "weight": 0.15,
-        "improvement_tips": {
-            "low": "Decision made with insufficient data -- identify what data would change the decision",
-            "medium": "Adequate data but gaps remain -- document known unknowns",
-            "high": "Strong evidence base -- ensure data is current and unbiased",
-        },
-    },
-    "reasoning": {
-        "label": "Reasoning",
-        "description": "Logic soundness and bias awareness",
-        "weight": 0.15,
-        "improvement_tips": {
-            "low": "Check for common biases: confirmation bias, sunk cost, anchoring, recency",
-            "medium": "Logic is sound but may benefit from devil's advocate review",
-            "high": "Rigorous reasoning -- ensure it is documented for future reference",
-        },
-    },
-    "commitment": {
-        "label": "Commitment",
-        "description": "Action clarity, ownership, and deadlines",
-        "weight": 0.15,
-        "improvement_tips": {
-            "low": "Decision made but no clear actions, owners, or deadlines -- add them immediately",
-            "medium": "Actions defined but may lack specific deadlines or success criteria",
-            "high": "Clear actions with owners and deadlines -- ensure follow-up is scheduled",
-        },
-    },
-    "metacognition": {
-        "label": "Metacognition",
-        "description": "Awareness of uncertainty and reversibility",
-        "weight": 0.15,
-        "improvement_tips": {
-            "low": "Overconfident -- explicitly state what could go wrong and how you would know",
-            "medium": "Some uncertainty acknowledged -- add specific triggers for re-evaluation",
-            "high": "Excellent self-awareness -- review date set and contingency plan documented",
-        },
-    },
+DIMS = {
+    "framing": (0.20, "Problem definition clarity and scope",
+                "write the problem in one sentence and have a stakeholder confirm it before re-scoring"),
+    "alternatives": (0.20, "Number and quality of options considered",
+                     "list at least 3 options, including 'do nothing', and record why each rejected one lost"),
+    "information": (0.15, "Quality and completeness of evidence",
+                    "write down the one datapoint that would change the decision and go get it"),
+    "reasoning": (0.15, "Soundness of logic",
+                  "name the bias most likely at play (anchoring, sunk cost, confirmation) and have someone argue the other side"),
+    "commitment": (0.15, "Action clarity, ownership, deadlines",
+                   "add actions each with one owner and a YYYY-MM-DD deadline"),
+    "metacognition": (0.15, "Awareness of uncertainty and reversibility",
+                      "state what would make you reverse this decision and set a review date"),
 }
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+class InputError(Exception):
+    pass
 
 
-def get_quality_level(score):
-    if score >= 8:
-        return "high"
-    elif score >= 5:
-        return "medium"
-    else:
-        return "low"
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise InputError(f"file not found: {path}")
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+        raise InputError(f"cannot read {path} as JSON: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("assessments"), list):
+        raise InputError('expected a JSON object with an "assessments" list')
+    if not data["assessments"]:
+        raise InputError('"assessments" is empty: nothing to score')
+    for i, a in enumerate(data["assessments"], 1):
+        if not isinstance(a, dict) or not isinstance(a.get("scores"), dict):
+            raise InputError(f'assessment #{i} needs a "scores" object')
+        for k, v in a["scores"].items():
+            if k not in DIMS:
+                raise InputError(f'assessment #{i}: unknown dimension {k!r} (use {", ".join(DIMS)})')
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 1 <= v <= 10:
+                raise InputError(f'assessment #{i}: {k} = {v!r} is not a number from 1 to 10')
+    return data
 
 
-def get_overall_label(score):
-    if score >= 8:
-        return "Excellent"
-    elif score >= 6:
-        return "Good"
-    elif score >= 4:
-        return "Adequate"
-    else:
-        return "Poor"
+def analyze(data):
+    findings, results = [], []
+    dim_vals = {k: [] for k in DIMS}
+    for a in data["assessments"]:
+        title = a.get("title") or "(untitled)"
+        s = a["scores"]
+        present = {k: s[k] for k in DIMS if k in s}
+        missing = [k for k in DIMS if k not in s]
+        wsum = sum(DIMS[k][0] for k in present)
+        overall = round(sum(v * DIMS[k][0] for k, v in present.items()) / wsum, 1) if present else None
+        for k, v in present.items():
+            dim_vals[k].append(v)
+            if v < LOW:
+                findings.append({"rule": "low-dimension", "decision": title,
+                                 "quote": f"{k} = {v}/10", "threshold": f"< {LOW}/10 (heuristic)",
+                                 "fix": f'{DIMS[k][2]} ("{title}")'})
+        for k in missing:
+            findings.append({"rule": "missing-dimension", "decision": title,
+                             "quote": f"{k} not scored", "threshold": "all 6 dimensions scored",
+                             "fix": f'score {k} ({DIMS[k][1].lower()}) for "{title}"; it is excluded from the average until then'})
+        results.append({"title": title, "date": a.get("date"), "overall": overall,
+                        "scored_dimensions": len(present), "scores": present,
+                        "weakest": min(present, key=present.get) if present else None,
+                        "outcome": a.get("outcome")})
+    avgs = {k: round(sum(v) / len(v), 1) for k, v in dim_vals.items() if v}
+    wins = [r for r in results if isinstance(r["outcome"], dict) and isinstance(r["outcome"].get("success"), bool)]
+    corr = None
+    if wins:
+        hi = [r for r in wins if r["overall"] is not None and r["overall"] >= 7]
+        lo = [r for r in wins if r["overall"] is not None and r["overall"] < 7]
+        corr = {"with_outcome": len(wins),
+                "high_quality_success": f'{sum(r["outcome"]["success"] for r in hi)}/{len(hi)}',
+                "lower_quality_success": f'{sum(r["outcome"]["success"] for r in lo)}/{len(lo)}',
+                "note": "counts only; too few decisions to infer a relationship" if len(wins) < 10 else "counts only"}
+    actions = []
+    if findings:
+        worst = sorted(avgs, key=avgs.get)[:1]
+        if worst:
+            actions.append(f"Fix {worst[0]} first (average {avgs[worst[0]]}/10): {DIMS[worst[0]][2]}.")
+        if any(f["rule"] == "missing-dimension" for f in findings):
+            actions.append("Score the missing dimensions so the average is comparable.")
+    return {"verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
+            "read": {"assessments": len(results), "organization": data.get("organization")},
+            "weights_note": "weights are an internal heuristic, scores are self-assessed",
+            "decisions": results, "dimension_averages": avgs, "outcome_counts": corr,
+            "findings": findings, "next_actions": actions[:3]}
 
 
-def score_decision(assessment):
-    """Score a single decision across all dimensions."""
-    title = assessment.get("title", "Unnamed Decision")
-    scores = assessment.get("scores", {})
-    outcome = assessment.get("outcome", {})
-
-    dimension_results = {}
-    weighted_total = 0
-
-    for dim_key, dim_config in QUALITY_DIMENSIONS.items():
-        score = scores.get(dim_key, 5)  # Default to 5 if not provided
-        score = max(1, min(10, score))  # Clamp 1-10
-        level = get_quality_level(score)
-        weighted = score * dim_config["weight"]
-        weighted_total += weighted
-
-        dimension_results[dim_key] = {
-            "label": dim_config["label"],
-            "score": score,
-            "level": level,
-            "weighted_score": round(weighted, 2),
-            "improvement_tip": dim_config["improvement_tips"][level],
-        }
-
-    overall = round(weighted_total, 1)
-
-    result = {
-        "title": title,
-        "date": assessment.get("date", "Unknown"),
-        "overall_quality_score": overall,
-        "overall_label": get_overall_label(overall),
-        "dimensions": dimension_results,
-        "weakest_dimension": min(dimension_results, key=lambda k: dimension_results[k]["score"]),
-        "strongest_dimension": max(dimension_results, key=lambda k: dimension_results[k]["score"]),
-    }
-
-    # Outcome correlation (if available)
-    if outcome:
-        result["outcome"] = {
-            "success": outcome.get("success", None),
-            "outcome_score": outcome.get("outcome_score", None),
-            "notes": outcome.get("notes", ""),
-        }
-
-    return result
-
-
-def analyze_decisions(data):
-    """Analyze all decision quality assessments."""
-    assessments = data.get("assessments", [])
-    org_name = data.get("organization", "Organization")
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "organization": org_name,
-        "decisions_assessed": len(assessments),
-        "decision_results": [],
-        "aggregate_scores": {},
-        "dimension_averages": {},
-        "patterns": [],
-        "recommendations": [],
-    }
-
-    all_dimension_scores = {dim: [] for dim in QUALITY_DIMENSIONS}
-    all_overall_scores = []
-
-    for assessment in assessments:
-        result = score_decision(assessment)
-        results["decision_results"].append(result)
-        all_overall_scores.append(result["overall_quality_score"])
-
-        for dim_key, dim_data in result["dimensions"].items():
-            all_dimension_scores[dim_key].append(dim_data["score"])
-
-    # Aggregate scores
-    if all_overall_scores:
-        results["aggregate_scores"] = {
-            "avg_quality": round(sum(all_overall_scores) / len(all_overall_scores), 1),
-            "min_quality": min(all_overall_scores),
-            "max_quality": max(all_overall_scores),
-            "quality_label": get_overall_label(sum(all_overall_scores) / len(all_overall_scores)),
-        }
-
-    # Dimension averages
-    for dim_key, scores in all_dimension_scores.items():
-        if scores:
-            avg = round(sum(scores) / len(scores), 1)
-            results["dimension_averages"][dim_key] = {
-                "label": QUALITY_DIMENSIONS[dim_key]["label"],
-                "average": avg,
-                "level": get_quality_level(avg),
-            }
-
-    # Patterns
-    if results["dimension_averages"]:
-        weakest = min(results["dimension_averages"], key=lambda k: results["dimension_averages"][k]["average"])
-        strongest = max(results["dimension_averages"], key=lambda k: results["dimension_averages"][k]["average"])
-        results["patterns"].append(f"Consistently weakest: {QUALITY_DIMENSIONS[weakest]['label']} (avg: {results['dimension_averages'][weakest]['average']}/10)")
-        results["patterns"].append(f"Consistently strongest: {QUALITY_DIMENSIONS[strongest]['label']} (avg: {results['dimension_averages'][strongest]['average']}/10)")
-
-    # Check for low-alternatives pattern
-    alt_avg = results["dimension_averages"].get("alternatives", {}).get("average", 5)
-    if alt_avg < 5:
-        results["patterns"].append("Pattern: decisions consistently lack sufficient alternatives -- anchoring risk")
-
-    # Recommendations
-    recs = results["recommendations"]
-    if results["aggregate_scores"].get("avg_quality", 0) < 5:
-        recs.append("Overall decision quality is low -- implement structured decision-making process")
-
-    for dim_key, dim_info in results["dimension_averages"].items():
-        if dim_info["level"] == "low":
-            tip = QUALITY_DIMENSIONS[dim_key]["improvement_tips"]["low"]
-            recs.append(f"Improve {dim_info['label']}: {tip}")
-
-    # Outcome correlation
-    decisions_with_outcomes = [d for d in results["decision_results"] if d.get("outcome", {}).get("success") is not None]
-    if len(decisions_with_outcomes) >= 3:
-        high_q_success = sum(1 for d in decisions_with_outcomes if d["overall_quality_score"] >= 7 and d["outcome"]["success"])
-        high_q_total = sum(1 for d in decisions_with_outcomes if d["overall_quality_score"] >= 7)
-        if high_q_total > 0:
-            success_rate = round((high_q_success / high_q_total) * 100, 0)
-            recs.append(f"High-quality decisions (score >= 7) have {success_rate}% success rate")
-
-    return results
-
-
-def format_text(results):
-    lines = [
-        "=" * 60,
-        "DECISION QUALITY REPORT",
-        "=" * 60,
-        f"Organization: {results['organization']}",
-        f"Decisions Assessed: {results['decisions_assessed']}",
-        f"Report Date: {results['timestamp'][:10]}",
-    ]
-
-    agg = results["aggregate_scores"]
-    if agg:
-        lines.extend([
-            "",
-            f"AGGREGATE QUALITY: {agg['avg_quality']}/10 ({agg['quality_label']})",
-            f"  Range: {agg['min_quality']} - {agg['max_quality']}",
-        ])
-
-    if results["dimension_averages"]:
-        lines.append("")
-        lines.append("DIMENSION AVERAGES")
-        sorted_dims = sorted(results["dimension_averages"].items(), key=lambda x: x[1]["average"])
-        for dim_key, info in sorted_dims:
-            lines.append(f"  {info['label']}: {info['average']}/10 ({info['level']})")
-
-    lines.append("")
-    lines.append("INDIVIDUAL DECISIONS")
-    for d in results["decision_results"]:
-        lines.append(f"\n  {d['title']} ({d['date']})")
-        lines.append(f"    Quality: {d['overall_quality_score']}/10 ({d['overall_label']})")
-        lines.append(f"    Weakest: {QUALITY_DIMENSIONS[d['weakest_dimension']]['label']} | "
-                      f"Strongest: {QUALITY_DIMENSIONS[d['strongest_dimension']]['label']}")
-        for dim_key, dim_data in d["dimensions"].items():
-            lines.append(f"      {dim_data['label']}: {dim_data['score']}/10")
-        if d.get("outcome", {}).get("success") is not None:
-            lines.append(f"    Outcome: {'Success' if d['outcome']['success'] else 'Failed'}")
-
-    if results["patterns"]:
-        lines.append("")
-        lines.append("PATTERNS")
-        for p in results["patterns"]:
-            lines.append(f"  * {p}")
-
-    if results["recommendations"]:
-        lines.append("")
-        lines.append("RECOMMENDATIONS")
-        for rec in results["recommendations"]:
-            lines.append(f"  * {rec}")
-
-    return "\n".join(lines)
+def render(r):
+    out = [f"Read {r['read']['assessments']} assessment(s); {r['weights_note']}"]
+    for d in r["decisions"]:
+        out.append(f"\n{d['title']} ({d['date'] or 'no date'}): "
+                   + (f"{d['overall']}/10 over {d['scored_dimensions']}/6 dimensions" if d["overall"] is not None else "no scores"))
+        out.append("  " + ", ".join(f"{k}={v}" for k, v in d["scores"].items()))
+    if r["dimension_averages"]:
+        out.append("\nDimension averages: " + ", ".join(f"{k}={v}" for k, v in sorted(r["dimension_averages"].items(), key=lambda x: x[1])))
+    if r["outcome_counts"]:
+        c = r["outcome_counts"]
+        out.append(f"Outcomes ({c['with_outcome']}): success at score>=7 {c['high_quality_success']}, below 7 {c['lower_quality_success']} ({c['note']})")
+    for f in r["findings"]:
+        out += ["", f"[{f['rule']}] {f['decision']}", f"  Found: {f['quote']}",
+                f"  Rule: {f['threshold']}", f"  Fix: {f['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out += ["", r["verdict"]]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score decision quality across 6 dimensions")
-    parser.add_argument("--input", required=True, help="Path to JSON decision assessments file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Review self-assessed decision quality (JSON)")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="assessments JSON file")
+    p.add_argument("--input", help="assessments JSON file (same as positional)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input or a.input_pos
     try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_decisions(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        if not path:
+            raise InputError("no input file given")
+        r = analyze(load(path))
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

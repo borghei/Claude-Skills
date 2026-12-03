@@ -2,18 +2,25 @@
 """
 Due Diligence Checklist Generator
 
-Generates comprehensive due diligence checklists for investment targets,
-customized by company type, stage, and investment amount. Supports scoring
-completed checklists to produce a weighted DD score.
+Generates a due diligence checklist for an investment target, customised by
+company type, stage and cheque size (all three are required, none is
+defaulted). With --score-file (JSON {"item_id": score 0-10}) it scores the
+checklist, reports unscored and weak items, and refuses a verdict when too
+little has been scored. Category weights and score bands are internal
+heuristics, not a published standard.
+
+Exit codes: 0 checklist generated / no findings, 1 findings in a scored
+checklist, 2 unusable input.
 
 Usage:
-    python due_diligence_checklist.py --type saas --stage series-a --amount 500000
-    python due_diligence_checklist.py --type ecommerce --stage seed --format json
-    python due_diligence_checklist.py --type saas --stage series-b --score-file scores.json
+    python3 due_diligence_checklist.py --type saas --stage series-a --amount 500000
+    python3 due_diligence_checklist.py --type saas --stage series-a --amount 500000 --score-file scores.json
+    python3 due_diligence_checklist.py --type hardware --stage seed --amount 80000 --format json
 """
 
 import argparse
 import json
+import math
 import sys
 from typing import Any, Dict, List, Optional
 
@@ -130,194 +137,272 @@ TYPE_EXTRAS = {
 }
 
 STAGE_ORDER = {"seed": 0, "series-a": 1, "series-b": 2, "growth": 3, "late": 4}
+MIN_COVERAGE = 0.6   # internal heuristic: below this share scored, no verdict
+WEAK_SCORE = 5       # internal heuristic: item scores under this are findings
+RED_FLAG = 4         # internal heuristic: a high-priority item under this caps the verdict
+
+ITEM_FIX = {
+    "fin_01": "Request three years of P&L, balance sheet and cash flow statements and reconcile them to bank statements.",
+    "fin_02": "Have the accountant document the revenue recognition policy and trace five sampled invoices to cash.",
+    "fin_03": "Rebuild LTV, CAC and gross margin from customer-level data and compare with the company's claimed figures.",
+    "fin_04": "Rebuild the cash flow forecast from actual monthly burn and confirm the runway under a downside case.",
+    "fin_05": "Get the fully diluted cap table and model dilution through the next two rounds, including the option pool and any convertibles.",
+    "fin_06": "Obtain the receivables aging report and test collectability of balances older than 90 days.",
+    "fin_07": "Get the debt schedule and lender letters confirming covenant compliance.",
+    "fin_08": "Request filed tax returns and confirm no open notices or unpaid liabilities.",
+    "fin_09": "Analyse monthly working capital and the cash needed to fund growth.",
+    "fin_10": "Read the audit opinion and management letter and ask about every qualification or control weakness.",
+    "com_01": "Get revenue by customer for the top ten accounts and set a cap on any single-customer share.",
+    "com_02": "Hold at least five customer reference calls, including one churned customer, chosen by you rather than the company.",
+    "com_03": "Rebuild TAM/SAM/SOM bottom-up from customer counts and price, not from analyst top-down figures.",
+    "com_04": "Map direct and indirect competitors with pricing and win/loss evidence from recent deals.",
+    "com_05": "Export the CRM pipeline with stage-by-stage conversion and age, and compare the forecast with closed-won history.",
+    "com_06": "Compare pricing with three competitors and review discounting history on recent deals.",
+    "com_07": "Get cohort churn and NPS/CSAT data for the last 12 months and explain every spike.",
+    "com_08": "Review partner contracts and the revenue share by channel.",
+    "com_09": "Read the top contracts for termination rights and get renewal rates by cohort.",
+    "tech_01": "Commission an architecture review with load-test evidence for the next 10x of usage.",
+    "tech_02": "Run a code quality scan and estimate the engineering time needed to clear the main debt items.",
+    "tech_03": "Commission an independent penetration test and make closing conditional on fixing critical findings.",
+    "tech_04": "Review deployment, monitoring and incident history for the last six months.",
+    "tech_05": "Map where personal data lives and get written evidence of GDPR/CCPA compliance and data processing agreements.",
+    "tech_06": "List third-party dependencies and test the cost and time to replace the most critical ones.",
+    "tech_07": "Ask for the disaster recovery plan and the date of the last successful restore test.",
+    "tech_08": "Have an independent engineer check the roadmap against team capacity and past delivery dates.",
+    "leg_01": "Obtain the formation documents, articles and shareholder agreements and confirm the entity structure.",
+    "leg_02": "Have counsel confirm signed IP assignment agreements from every founder and contractor who wrote code.",
+    "leg_03": "Have counsel review the top contracts for change-of-control, exclusivity and termination clauses.",
+    "leg_04": "Review employment agreements for non-competes, notice periods and IP clauses.",
+    "leg_05": "Get a written litigation disclosure from the company and a registry search by counsel; add an indemnity for undisclosed claims.",
+    "leg_06": "Have counsel list the regulations that apply and request proof of licences and filings.",
+    "leg_07": "Get the option pool size, the grants made and the vesting terms, and check the remaining pool covers planned hires.",
+    "leg_08": "Request the insurance schedule and compare cover limits with the main risks.",
+    "team_01": "Run at least three back-channel reference checks on the founders and verify their stated track record.",
+    "team_02": "Name the five people the business cannot lose and check each has vesting and retention terms.",
+    "team_03": "Get the org chart and list open key roles with a plan and date to fill them.",
+    "team_04": "Benchmark salaries and equity grants against market data and flag outliers on the payroll.",
+    "team_05": "Review attrition, exit interview themes and any employee survey results.",
+    "team_06": "Review board composition and decision rights, and negotiate a board or observer seat if warranted.",
+    "team_07": "Review the hiring plan against the budget and the time-to-hire for recent roles.",
+    "ops_01": "Get written KPI definitions and the last 12 months of values, and check them against source systems.",
+    "ops_02": "Walk through onboarding and support with the team and review ticket volumes and resolution times.",
+    "ops_03": "List critical suppliers and check for single-source dependencies.",
+    "ops_04": "Check that operations can handle 3x volume without proportional headcount.",
+    "ops_05": "Review the test process and the defect and return rates.",
+    "saas_01": "Get the MRR/ARR bridge (new, expansion, contraction, churn) by month and reconcile it to invoiced revenue.",
+    "saas_02": "Compute net revenue retention by cohort from billing data rather than accepting the stated figure.",
+    "saas_03": "Have an engineer test tenant data isolation and review access controls.",
+    "ecom_01": "Get inventory turnover and fulfilment times by product line and check for slow-moving stock.",
+    "ecom_02": "Compute repeat purchase rate by acquisition cohort from order data.",
+    "ecom_03": "List suppliers by share of cost and confirm at least one qualified backup for each key input.",
+    "mkt_01": "Measure fill rate and time-to-match on both sides of the market by region.",
+    "mkt_02": "Reconcile GMV and take rate to payment processor records.",
+    "mkt_03": "Check how many repeat transactions move off-platform and what stops them.",
+    "hw_01": "Visit the factory or get yield reports and the cost per unit at current volume.",
+    "hw_02": "Commission a freedom-to-operate search from a patent attorney.",
+    "hw_03": "Get copies of the certificates and the timeline for any outstanding ones.",
+}
+CATEGORY_FIX = {
+    "financial": "Obtain audited or bank-reconciled statements and re-run the unit economics before signing.",
+    "commercial": "Hold three more customer reference calls and get the customer-level revenue split.",
+    "technical": "Commission an independent code and security review; make closing conditional on its findings.",
+    "legal": "Have counsel confirm IP assignment and open disputes in writing; add a warranty or indemnity.",
+    "team": "Run reference checks on the founders and key hires; add vesting or retention terms.",
+    "operational": "Walk the operating process with the team and get the KPI definitions in writing.",
+}
+
+
+class InputError(Exception):
+    pass
 
 
 def filter_items_by_stage(items: List[Dict], stage: str) -> List[Dict]:
-    """Filter DD items applicable to the investment stage."""
-    stage_val = STAGE_ORDER.get(stage, 0)
-    return [item for item in items if STAGE_ORDER.get(item.get("min_stage", "seed"), 0) <= stage_val]
+    sv = STAGE_ORDER[stage]
+    return [i for i in items if STAGE_ORDER.get(i.get("min_stage", "seed"), 0) <= sv]
 
 
 def generate_checklist(company_type: str, stage: str, amount: float) -> Dict[str, Any]:
-    """Generate a due diligence checklist."""
-    checklist = {"type": company_type, "stage": stage, "amount": amount, "categories": {}}
-    total_items = 0
-
-    for cat_key, cat_data in DD_CATEGORIES.items():
-        filtered = filter_items_by_stage(cat_data["items"], stage)
-        items_out = []
-        for item in filtered:
-            items_out.append({
-                "id": item["id"],
-                "item": item["item"],
-                "priority": item["priority"],
-                "score": None,
-                "notes": "",
-            })
-        checklist["categories"][cat_key] = {
-            "label": cat_data["label"],
-            "weight": cat_data["weight"],
-            "items": items_out,
+    cl: Dict[str, Any] = {"type": company_type, "stage": stage, "amount": amount, "categories": {}}
+    for key, cat in DD_CATEGORIES.items():
+        cl["categories"][key] = {
+            "label": cat["label"], "weight": cat["weight"],
+            "items": [{"id": i["id"], "item": i["item"], "priority": i["priority"]}
+                      for i in filter_items_by_stage(cat["items"], stage)],
         }
-        total_items += len(items_out)
-
-    # Add type-specific items
-    extras = TYPE_EXTRAS.get(company_type, [])
-    for extra in extras:
-        cat_key = extra["category"]
-        if cat_key in checklist["categories"]:
-            checklist["categories"][cat_key]["items"].append({
-                "id": extra["id"],
-                "item": extra["item"],
-                "priority": extra["priority"],
-                "score": None,
-                "notes": "",
-            })
-            total_items += 1
-
-    # Adjust depth based on investment size
+    for ex in TYPE_EXTRAS.get(company_type, []):
+        cl["categories"][ex["category"]]["items"].append(
+            {"id": ex["id"], "item": ex["item"], "priority": ex["priority"]})
     depth = "standard"
     if amount >= 1_000_000:
         depth = "comprehensive"
     elif amount < 100_000:
-        depth = "lightweight"
-        # Remove low-priority items for small investments
-        for cat_key in checklist["categories"]:
-            checklist["categories"][cat_key]["items"] = [
-                i for i in checklist["categories"][cat_key]["items"]
-                if i["priority"] != "low"
-            ]
-            total_items = sum(
-                len(c["items"]) for c in checklist["categories"].values()
-            )
-
-    checklist["depth"] = depth
-    checklist["total_items"] = total_items
-    return checklist
+        depth = "lightweight"  # low-priority items dropped for small cheques
+        for c in cl["categories"].values():
+            c["items"] = [i for i in c["items"] if i["priority"] != "low"]
+    cl["depth"] = depth
+    cl["total_items"] = sum(len(c["items"]) for c in cl["categories"].values())
+    return cl
 
 
-def score_checklist(checklist: Dict, scores: Dict[str, float]) -> Dict[str, Any]:
-    """Score a completed checklist and produce weighted DD score."""
-    category_scores = {}
-    total_weighted = 0.0
-    total_weight = 0.0
+def load_scores(path: str, checklist: Dict[str, Any]) -> Dict[str, float]:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except OSError as e:
+        raise InputError(f"cannot read {path}: {e.strerror}")
+    except (ValueError, UnicodeDecodeError) as e:
+        raise InputError(f"{path} is not valid JSON: {e}")
+    if not isinstance(raw, dict) or not raw:
+        raise InputError(f"{path} must be a non-empty JSON object of item_id -> score")
+    for k, v in raw.items():
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 10:
+            raise InputError(f"{path}: score for {k!r} must be a number 0-10, got {v!r}")
+    return {k: float(v) for k, v in raw.items()}
 
-    for cat_key, cat_data in checklist["categories"].items():
-        item_scores = []
-        for item in cat_data["items"]:
-            score = scores.get(item["id"])
-            if score is not None:
-                item["score"] = score
-                item_scores.append(score)
 
-        if item_scores:
-            avg = sum(item_scores) / len(item_scores)
-            category_scores[cat_key] = {
-                "label": cat_data["label"],
-                "average_score": round(avg, 1),
-                "items_scored": len(item_scores),
-                "items_total": len(cat_data["items"]),
-                "weight": cat_data["weight"],
-            }
-            total_weighted += avg * cat_data["weight"]
-            total_weight += cat_data["weight"]
-
-    composite = total_weighted / total_weight if total_weight > 0 else 0
-
-    # Recommendation
-    if composite >= 8:
-        recommendation = "PROCEED - Strong due diligence results across all categories"
-    elif composite >= 6:
-        recommendation = "PROCEED WITH CONDITIONS - Generally positive, address flagged items"
-    elif composite >= 4:
-        recommendation = "CAUTION - Material concerns identified, require resolution before closing"
+def score_checklist(cl: Dict[str, Any], scores: Dict[str, float]) -> Dict[str, Any]:
+    ids = {i["id"]: (ck, i) for ck, c in cl["categories"].items() for i in c["items"]}
+    findings: List[Dict[str, str]] = []
+    for k in scores:
+        if k not in ids:
+            findings.append({"rule": "unknown item id", "quote": f"{k}={scores[k]:g}",
+                             "fix": f"Remove {k} or use an id from this checklist (type {cl['type']}, stage {cl['stage']}, depth {cl['depth']})."})
+    cats: Dict[str, Any] = {}
+    tw = tws = 0.0
+    n_scored = 0
+    capped = False
+    for ck, c in cl["categories"].items():
+        vals = []
+        for i in c["items"]:
+            sc = scores.get(i["id"])
+            if sc is None:
+                if i["priority"] == "high":
+                    findings.append({"rule": "high-priority item unscored", "quote": f"{i['id']}: {i['item']}",
+                                     "fix": f"Score {i['id']} (0-10) after collecting the evidence; this is a high-priority item."})
+                continue
+            vals.append(sc)
+            if sc < WEAK_SCORE:
+                findings.append({"rule": f"item score < {WEAK_SCORE} (internal heuristic)", "quote": f"{i['id']} {i['item']} = {sc:g}",
+                                 "fix": ITEM_FIX.get(i["id"], CATEGORY_FIX[ck])})
+            if i["priority"] == "high" and sc < RED_FLAG:
+                capped = True
+        n_scored += len(vals)
+        if vals:
+            avg = sum(vals) / len(vals)
+            cats[ck] = {"label": c["label"], "average": round(avg, 1), "scored": len(vals),
+                        "total": len(c["items"]), "weight": c["weight"]}
+            tw += avg * c["weight"]
+            tws += c["weight"]
+    coverage = n_scored / cl["total_items"] if cl["total_items"] else 0
+    out: Dict[str, Any] = {"items_scored": n_scored, "items_total": cl["total_items"],
+                           "coverage_pct": round(coverage * 100, 1), "categories": cats, "findings": findings}
+    if coverage < MIN_COVERAGE:
+        out["composite"] = None
+        out["recommendation"] = None
+        out["blocked"] = (f"only {n_scored}/{cl['total_items']} items scored ({coverage*100:.0f}%); "
+                          f"need at least {MIN_COVERAGE*100:.0f}% for a verdict")
+        findings.insert(0, {"rule": f"coverage >= {MIN_COVERAGE*100:.0f}% (internal heuristic)", "quote": f"{n_scored}/{cl['total_items']} scored",
+                            "fix": f"Score at least {int(MIN_COVERAGE * cl['total_items'] + 0.999) - n_scored} more items, high-priority ones first."})
+        return out
+    comp = tw / tws
+    out["composite"] = round(comp, 1)
+    if comp >= 8:
+        rec = "Proceed"
+    elif comp >= 6:
+        rec = "Proceed with conditions"
+    elif comp >= 4:
+        rec = "Hold: resolve material concerns before closing"
     else:
-        recommendation = "DO NOT PROCEED - Significant red flags identified"
-
-    return {
-        "composite_score": round(composite, 1),
-        "category_scores": category_scores,
-        "recommendation": recommendation,
-        "items_scored": sum(c["items_scored"] for c in category_scores.values()),
-        "items_total": checklist["total_items"],
-    }
+        rec = "Do not proceed"
+    if capped and rec in ("Proceed", "Proceed with conditions"):
+        rec = "Hold: a high-priority item scored below %d despite a good average" % RED_FLAG
+    out["recommendation"] = rec
+    return out
 
 
-def format_currency(amount: float) -> str:
-    if amount >= 1_000_000:
-        return f"${amount/1_000_000:.1f}M"
-    elif amount >= 1_000:
-        return f"${amount/1_000:.0f}K"
-    return f"${amount:,.0f}"
+def money(a: float) -> str:
+    return f"${a/1e6:.1f}M" if a >= 1e6 else f"${a/1e3:.0f}K" if a >= 1e3 else f"${a:,.0f}"
 
 
-def print_human(checklist: Dict, scoring: Optional[Dict] = None) -> None:
-    """Print checklist in human-readable format."""
-    print("=" * 72)
-    print(f"  Due Diligence Checklist")
-    print("=" * 72)
-    print(f"\n  Type:   {checklist['type']}")
-    print(f"  Stage:  {checklist['stage']}")
-    print(f"  Amount: {format_currency(checklist['amount'])}")
-    print(f"  Depth:  {checklist['depth']}")
-    print(f"  Items:  {checklist['total_items']}")
-
-    for cat_key, cat_data in checklist["categories"].items():
-        items = cat_data["items"]
-        if not items:
+def render_text(cl: Dict[str, Any], sc: Optional[Dict[str, Any]], verdict: str, actions: List[str]) -> str:
+    L = [f"Checklist for {cl['type']} / {cl['stage']} / {money(cl['amount'])}: depth {cl['depth']}, {cl['total_items']} items.", ""]
+    for ck, c in cl["categories"].items():
+        if not c["items"]:
             continue
-        print(f"\n  --- {cat_data['label']} (Weight: {cat_data['weight']*100:.0f}%) ---")
-        for item in items:
-            priority_marker = {"high": "[H]", "medium": "[M]", "low": "[L]"}
-            marker = priority_marker.get(item["priority"], "[ ]")
-            score_str = f" [{item['score']}/10]" if item.get("score") is not None else " [ /10]"
-            print(f"  {marker} {item['id']}: {item['item']}{score_str}")
+        L.append(f"{c['label']} (weight {c['weight']*100:.0f}%, heuristic)")
+        for i in c["items"]:
+            s = (sc or {}).get("_scores", {}).get(i["id"])
+            L.append(f"- [{'x' if s is not None else ' '}] {i['id']} ({i['priority']}): {i['item']}" + (f" -> {s:g}/10" if s is not None else ""))
+        L.append("")
+    if sc:
+        L.append(f"Scored {sc['items_scored']}/{sc['items_total']} ({sc['coverage_pct']}%).")
+        if sc["composite"] is not None:
+            L.append(f"Composite {sc['composite']}/10 -> {sc['recommendation']}")
+            for k, v in sc["categories"].items():
+                L.append(f"  {v['label']:<28} {v['average']:>4.1f}/10 ({v['scored']}/{v['total']} scored)")
+        if sc["findings"]:
+            L += ["", "Findings:"]
+            for f in sc["findings"]:
+                L += [f"  - {f['rule']}: {f['quote']}", f"    fix: {f['fix']}"]
+        if actions:
+            L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(actions, 1)]
+        L.append("")
+    L.append(verdict)
+    return "\n".join(L)
 
-    if scoring:
-        print(f"\n  {'=' * 68}")
-        print(f"  DD SCORING RESULTS")
-        print(f"  {'=' * 68}")
-        print(f"\n  Composite Score: {scoring['composite_score']}/10.0")
-        print(f"  Items Scored:    {scoring['items_scored']}/{scoring['items_total']}")
-        print(f"\n  Category Breakdown:")
-        for cat_key, cs in scoring["category_scores"].items():
-            bar = "#" * int(cs["average_score"])
-            print(f"    {cs['label']:<30} {cs['average_score']:>4.1f}/10  {bar}")
-        print(f"\n  --> {scoring['recommendation']}")
 
-    print()
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Generate due diligence checklist for investment targets"
-    )
-    parser.add_argument("--type", choices=["saas", "ecommerce", "marketplace", "hardware", "general"],
-                        default="general", help="Company type (default: general)")
-    parser.add_argument("--stage", choices=["seed", "series-a", "series-b", "growth", "late"],
-                        default="series-a", help="Investment stage (default: series-a)")
-    parser.add_argument("--amount", type=float, default=500000,
-                        help="Investment amount in USD (default: 500000)")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument("--score-file", help="JSON file with item scores to compute DD score")
-    args = parser.parse_args()
-
-    checklist = generate_checklist(args.type, args.stage, args.amount)
-
-    scoring = None
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Generate (and optionally score) a due diligence checklist.")
+    ap.add_argument("--type", required=True, choices=["saas", "ecommerce", "marketplace", "hardware", "general"], help="Company type")
+    ap.add_argument("--stage", required=True, choices=list(STAGE_ORDER), help="Investment stage")
+    ap.add_argument("--amount", required=True, type=float, help="Investment amount in USD")
+    ap.add_argument("--format", choices=["text", "human", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    ap.add_argument("--score-file", help='JSON {"item_id": score 0-10} to score the checklist')
+    args = ap.parse_args()
+    fmt = "json" if args.json else ("text" if args.format == "human" else args.format)
+    if not math.isfinite(args.amount) or args.amount <= 0:
+        print(f"ERROR: --amount must be a finite number greater than 0, got {args.amount:g}", file=sys.stderr)
+        return 2
+    cl = generate_checklist(args.type, args.stage, args.amount)
+    sc = None
+    verdict = f"DONE: checklist of {cl['total_items']} items generated"
+    actions: List[str] = []
+    rc = 0
     if args.score_file:
-        with open(args.score_file, "r", encoding="utf-8") as f:
-            scores = json.load(f)
-        scoring = score_checklist(checklist, scores)
-
-    if args.format == "json":
-        output = {"checklist": checklist}
-        if scoring:
-            output["scoring"] = scoring
-        print(json.dumps(output, indent=2, default=str))
+        try:
+            scores = load_scores(args.score_file, cl)
+        except InputError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 2
+        sc = score_checklist(cl, scores)
+        sc["_scores"] = scores
+        n = len(sc["findings"])
+        if sc.get("blocked"):
+            verdict = f"BLOCKED: {sc['blocked']}"
+        elif n:
+            verdict = f"FIX {n} issue{'s' if n != 1 else ''}"
+        else:
+            verdict = f"PASS: {sc['recommendation']}"
+        rc = 1 if (n or sc.get("blocked")) else 0
+        weak = [f for f in sc["findings"] if f["rule"].startswith("item score")]
+        unscored = [f for f in sc["findings"] if "unscored" in f["rule"] or f["rule"].startswith("coverage")]
+        if weak:
+            actions.append(weak[0]["fix"])
+        if unscored:
+            actions.append(unscored[0]["fix"])
+        actions = actions[:3]
+    if fmt == "json":
+        out: Dict[str, Any] = {"checklist": cl, "verdict": verdict}
+        if sc:
+            sc = {k: v for k, v in sc.items() if k != "_scores"}
+            sc["next_actions"] = actions
+            out["scoring"] = sc
+        print(json.dumps(out, indent=2))
     else:
-        print_human(checklist, scoring)
+        print(render_text(cl, sc, verdict, actions))
+    return rc
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

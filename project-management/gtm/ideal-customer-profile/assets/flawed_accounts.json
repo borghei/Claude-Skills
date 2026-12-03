@@ -1,0 +1,8 @@
+{
+  "icp_name": "Mid-market HR analytics, North America",
+  "accounts": [
+    {"name": "Northwind Software", "industry_fit": 3, "size_fit": 3, "geography": 3, "tech_stack_fit": 3, "buyer_role_match": 3, "trigger_event_present": 3, "budget_authority": 2, "timeline": 2},
+    {"name": "Contoso Logistics", "industry_fit": 2, "size_fit": 3, "geography": 3, "tech_stack_fit": 3, "buyer_role_match": 2, "trigger_event_present": 0, "budget_authority": 2},
+    {"name": "Fabrikam Retail", "industry_fit": 7, "size_fit": 1, "geography": 3, "tech_stack_fit": 1, "buyer_role_match": 2, "trigger_event_present": 1, "budget_authority": 1, "timeline": 1}
+  ]
+}

@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/sound_feedback.jsonl"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/sample_feedback.jsonl"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "patterns",
+        "--input",
+        "assets/sound_feedback.jsonl",
+        "--min-count",
+        "2"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "patterns",
+        "--input",
+        "assets/sample_feedback.jsonl",
+        "--min-count",
+        "2"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "trends",
+        "--input",
+        "assets/sound_feedback.jsonl"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "trends",
+        "--input",
+        "assets/sample_feedback.jsonl"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "opportunities",
+        "--input",
+        "assets/sound_feedback.jsonl"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "opportunities",
+        "--input",
+        "assets/sample_feedback.jsonl"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/malformed_feedback.jsonl"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/sample_feedback.jsonl",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pattern_extractor.py",
+      "args": [
+        "--input",
+        "assets/clean_sessions.jsonl"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pattern_extractor.py",
+      "args": [
+        "--input",
+        "assets/sample_sessions.jsonl",
+        "--min-occurrences",
+        "3"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pattern_extractor.py",
+      "args": [
+        "--input",
+        "assets/malformed_feedback.jsonl"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pattern_extractor.py",
+      "args": [
+        "--input",
+        "assets/sample_sessions.jsonl",
+        "--min-occurrences",
+        "3",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/regression_detector.py",
+      "args": [
+        "compare",
+        "--input",
+        "assets/sound_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/regression_detector.py",
+      "args": [
+        "compare",
+        "--input",
+        "assets/sample_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/regression_detector.py",
+      "args": [
+        "report",
+        "--input",
+        "assets/sound_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/regression_detector.py",
+      "args": [
+        "report",
+        "--input",
+        "assets/sample_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/regression_detector.py",
+      "args": [
+        "diagnose",
+        "--input",
+        "assets/sample_metrics.json",
+        "--metric",
+        "avg_turns"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/regression_detector.py",
+      "args": [
+        "compare",
+        "--input",
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/regression_detector.py",
+      "args": [
+        "compare",
+        "--input",
+        "assets/sample_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/memory_health_checker.py",
+      "args": [
+        "--memory",
+        "assets/memory_clean/MEMORY.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/memory_health_checker.py",
+      "args": [
+        "--memory",
+        "assets/memory_index/MEMORY.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/memory_health_checker.py",
+      "args": [
+        "--memory",
+        "assets/malformed_memory.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/memory_health_checker.py",
+      "args": [
+        "--memory",
+        "assets/memory_index/MEMORY.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rule_promoter.py",
+      "args": [
+        "--memory",
+        "assets/memory_sections/MEMORY.md",
+        "--entry-title",
+        "pnpm",
+        "--dry-run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rule_promoter.py",
+      "args": [
+        "--memory",
+        "assets/memory_sections/MEMORY.md",
+        "--entry-title",
+        "Rename the exporter"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rule_promoter.py",
+      "args": [
+        "--memory",
+        "assets/memory_clean/MEMORY.md",
+        "--list-candidates"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rule_promoter.py",
+      "args": [
+        "--memory",
+        "assets/memory_sections/MEMORY.md",
+        "--list-candidates"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rule_promoter.py",
+      "args": [
+        "--memory",
+        "assets/memory_index/MEMORY.md",
+        "--list-candidates"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rule_promoter.py",
+      "args": [
+        "--memory",
+        "assets/memory_sections/MEMORY.md",
+        "--entry-title",
+        "pnpm",
+        "--apply",
+        "--target",
+        "claude-md",
+        "--target-path",
+        "promoted_CLAUDE.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rule_promoter.py",
+      "args": [
+        "--memory",
+        "assets/memory_sections/MEMORY.md",
+        "--list-candidates",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rule_manager.py",
+      "args": [
+        "--db",
+        "assets/sample_rules_kb.json",
+        "list"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rule_manager.py",
+      "args": [
+        "--db",
+        "assets/sample_rules_kb.json",
+        "search",
+        "--query",
+        "pnpm"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rule_manager.py",
+      "args": [
+        "--db",
+        "assets/sample_rules_kb.json",
+        "prune",
+        "--max-age",
+        "90",
+        "--dry-run"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rule_manager.py",
+      "args": [
+        "--db",
+        "assets/malformed_rules_kb.json",
+        "list"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rule_manager.py",
+      "args": [
+        "--db",
+        "assets/missing_rules_kb.json",
+        "list"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rule_manager.py",
+      "args": [
+        "--db",
+        "new_rules_kb.json",
+        "add",
+        "--rule",
+        "Run the formatter before committing",
+        "--category",
+        "style-guide"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rule_manager.py",
+      "args": [
+        "--db",
+        "assets/sample_rules_kb.json",
+        "list",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/feedback_analyzer.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/flawed_missing_fields.jsonl"
+      ],
+      "exit": 1
+    }
+  ]
+}

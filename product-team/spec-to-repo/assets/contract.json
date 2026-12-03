@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/prd_to_tickets_decomposer.py",
+      "args": [
+        "assets/sample_prd.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prd_to_tickets_decomposer.py",
+      "args": [
+        "assets/flawed_prd.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prd_to_tickets_decomposer.py",
+      "args": [
+        "assets/malformed_prd.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prd_to_tickets_decomposer.py",
+      "args": [
+        "assets/flawed_prd.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pr_scope_analyzer.py",
+      "args": [
+        "assets/sample_pr_plan.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pr_scope_analyzer.py",
+      "args": [
+        "assets/flawed_pr_plan.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pr_scope_analyzer.py",
+      "args": [
+        "assets/malformed_pr_plan.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pr_scope_analyzer.py",
+      "args": [
+        "assets/flawed_pr_plan.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/branch_naming_validator.py",
+      "args": [
+        "assets/sample_branches.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/branch_naming_validator.py",
+      "args": [
+        "assets/flawed_branches.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/branch_naming_validator.py",
+      "args": [
+        "assets/malformed_branches.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/branch_naming_validator.py",
+      "args": [
+        "assets/flawed_branches.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ticket_graph_validator.py",
+      "args": [
+        "assets/sound_tracer_tickets.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ticket_graph_validator.py",
+      "args": [
+        "assets/sample_tracer_tickets.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ticket_graph_validator.py",
+      "args": [
+        "assets/flawed_tracer_tickets.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ticket_graph_validator.py",
+      "args": [
+        "assets/malformed_tracer_tickets.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ticket_graph_validator.py",
+      "args": [
+        "assets/flawed_tracer_tickets.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

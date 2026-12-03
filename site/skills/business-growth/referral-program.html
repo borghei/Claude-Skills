@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Referral Program - Claude Skills</title>
-  <meta name="description" content="Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization play">
+  <meta name="description" content="Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/business-growth/referral-program.html">
   <meta property="og:title" content="Referral Program - Claude Skills">
-  <meta property="og:description" content="Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization play">
+  <meta property="og:description" content="Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-growth/referral-program.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Referral Program", "description": "Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization playbook.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/referral-program.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Referral Program", "description": "Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics and commission tiers. Use when designing, launching or diagnosing a referral or affiliate program, or when a reward needs sizing against LTV and CAC.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/referral-program.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Referral Program</h1>
-    <p class="page-subtitle">Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization playbook.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics and commission tiers. Use when designing, launching or diagnosing a referral or affiliate program, or when a reward needs sizing against LTV and CAC.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">referral</span><span class="tag">affiliate</span><span class="tag">growth</span><span class="tag">viral</span><span class="tag">word-of-mouth</span><span class="tag">acquisition</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,9 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Referral Program (Business &amp; Growth domain).
 
-Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization playbook.
+Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics and commission tiers. Use when designing, launching or diagnosing a referral or affiliate program, or when a reward needs sizing against LTV and CAC.
 
 Production-grade referral and affiliate program framework covering the 4-stage referral loop, incentive design methodology, trigger moment optimization, share mechanics, viral coefficient modeling, affiliate program architecture, and systematic optimization playbook. Designed to build programs that 
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -415,9 +420,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Referral Program (Business &amp; Growth domain).
 
-Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization playbook.
+Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics and commission tiers. Use when designing, launching or diagnosing a referral or affiliate program, or when a reward needs sizing against LTV and CAC.
 
 Production-grade referral and affiliate program framework covering the 4-stage referral loop, incentive design methodology, trigger moment optimization, share mechanics, viral coefficient modeling, affiliate program architecture, and systematic optimization playbook. Designed to build programs that 
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -484,8 +492,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Pick the program type** — use the Referral vs Affiliate Decision table (enthusiastic/social customers → referral; team buyers → affiliate).
 2. **Build the loop in order** — trigger → share → convert → reward; a broken Stage 1 can&#x27;t be fixed by a bigger reward at Stage 4.
 3. **Size the incentive** — cap reward at &lt;30% of first payment; go double-sided if referral rate &lt;1%.
-4. **Model and validate** — run the scripts (`referral_economics_calculator.py`, `referral_funnel_analyzer.py`, `affiliate_commission_modeler.py`) to size rewards, find the weakest stage, and model affiliate tiers.
+4. **Model and validate** — run the three scripts below on your own numbers to size rewards, find the weakest stage, and model affiliate tiers.
 5. **Optimize by priority** — fix awareness first, then share flow, then referred experience, then the incentive.
+
+## Tools
+
+All three read a JSON file (or `-` for stdin), take `--format text|json` (`--json` is an alias), and use only the standard library. Nothing is defaulted: a missing required field is reported, not guessed. Thresholds are internal heuristics and are labelled as such in the output; replace them with your own history when you have it.
+
+| Script | Input | Checks |
+|---|---|---|
+| `scripts/referral_funnel_analyzer.py funnel.json` | `stages` percentages (awareness, active_referrers, share_rate, referred_conversion, reward_redemption), optional `active_users`, `avg_invitations_per_referrer` | each stage against a &quot;good&quot; threshold, weakest stage, modelled impact of fixing it |
+| `scripts/referral_economics_calculator.py program.json` | `business` (LTV, first payment, other-channel CAC, users, revenue) and `program` (rewards, invitations, conversion) | K-factor, reward vs 15% of LTV and 30% of first payment, referral vs other-channel CAC, first-year revenue vs reward cost |
+| `scripts/affiliate_commission_modeler.py affiliate.json` | `business`, `program.tiers`, `program.commission_type`, optional `partners` | commission share of gross margin per tier, loss-making tiers, non-escalating tiers, partner payouts |
+
+Samples to copy: `assets/sample_*.json` (clean), `assets/flawed_*.json` (findings), `assets/malformed_*.json` (rejected).
+
+### Exit codes
+
+- `0` no findings
+- `1` findings: each quotes the input value, the threshold and a concrete fix; the first line is `FIX n issues`
+- `2` unusable input (missing file, empty file, invalid JSON, missing required field, non-numeric value): one `ERROR:` line on stderr, no traceback
+
+### Example
+
+```bash
+python3 scripts/referral_economics_calculator.py assets/flawed_program.json
+```
+
+```
+FIX 5 issues
+
+K-factor: 0.025 (negligible) = invitations per user x invitation conversion
+Referral CAC: $100.00 (assumed equal to total reward paid per converted referral)
+...
+FINDINGS
+  1. [reward too large vs LTV] referrer $60 + referred $40 = $100 per referral, LTV $300
+     threshold: total reward &lt;= 15% of LTV = $45.00 (internal heuristic)
+     fix: Cut the total reward to $45.00 or less (e.g. referrer $27.00, referred $18.00).
+```
 
 ## References
 
@@ -539,7 +583,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Referral Program&quot;**
-   - Description: &quot;Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization playbook.&quot;
+   - Description: &quot;Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics and commission tiers. Use when designing, launching or diagnosing a referral or affiliate program, or when a reward needs sizing against LTV and CAC.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -601,8 +645,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Pick the program type** — use the Referral vs Affiliate Decision table (enthusiastic/social customers → referral; team buyers → affiliate).
 2. **Build the loop in order** — trigger → share → convert → reward; a broken Stage 1 can&#x27;t be fixed by a bigger reward at Stage 4.
 3. **Size the incentive** — cap reward at &lt;30% of first payment; go double-sided if referral rate &lt;1%.
-4. **Model and validate** — run the scripts (`referral_economics_calculator.py`, `referral_funnel_analyzer.py`, `affiliate_commission_modeler.py`) to size rewards, find the weakest stage, and model affiliate tiers.
+4. **Model and validate** — run the three scripts below on your own numbers to size rewards, find the weakest stage, and model affiliate tiers.
 5. **Optimize by priority** — fix awareness first, then share flow, then referred experience, then the incentive.
+
+## Tools
+
+All three read a JSON file (or `-` for stdin), take `--format text|json` (`--json` is an alias), and use only the standard library. Nothing is defaulted: a missing required field is reported, not guessed. Thresholds are internal heuristics and are labelled as such in the output; replace them with your own history when you have it.
+
+| Script | Input | Checks |
+|---|---|---|
+| `scripts/referral_funnel_analyzer.py funnel.json` | `stages` percentages (awareness, active_referrers, share_rate, referred_conversion, reward_redemption), optional `active_users`, `avg_invitations_per_referrer` | each stage against a &quot;good&quot; threshold, weakest stage, modelled impact of fixing it |
+| `scripts/referral_economics_calculator.py program.json` | `business` (LTV, first payment, other-channel CAC, users, revenue) and `program` (rewards, invitations, conversion) | K-factor, reward vs 15% of LTV and 30% of first payment, referral vs other-channel CAC, first-year revenue vs reward cost |
+| `scripts/affiliate_commission_modeler.py affiliate.json` | `business`, `program.tiers`, `program.commission_type`, optional `partners` | commission share of gross margin per tier, loss-making tiers, non-escalating tiers, partner payouts |
+
+Samples to copy: `assets/sample_*.json` (clean), `assets/flawed_*.json` (findings), `assets/malformed_*.json` (rejected).
+
+### Exit codes
+
+- `0` no findings
+- `1` findings: each quotes the input value, the threshold and a concrete fix; the first line is `FIX n issues`
+- `2` unusable input (missing file, empty file, invalid JSON, missing required field, non-numeric value): one `ERROR:` line on stderr, no traceback
+
+### Example
+
+```bash
+python3 scripts/referral_economics_calculator.py assets/flawed_program.json
+```
+
+```
+FIX 5 issues
+
+K-factor: 0.025 (negligible) = invitations per user x invitation conversion
+Referral CAC: $100.00 (assumed equal to total reward paid per converted referral)
+...
+FINDINGS
+  1. [reward too large vs LTV] referrer $60 + referred $40 = $100 per referral, LTV $300
+     threshold: total reward &lt;= 15% of LTV = $45.00 (internal heuristic)
+     fix: Cut the total reward to $45.00 or less (e.g. referrer $27.00, referred $18.00).
+```
 
 ## References
 
@@ -656,7 +736,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Referral Program&quot;**
-   - Description: &quot;Referral and affiliate program design covering referral loop architecture, incentive design, trigger moment optimization, viral coefficient modeling, affiliate program structure, and optimization playbook.&quot;
+   - Description: &quot;Referral and affiliate program design: referral loop, incentive sizing, trigger moments, K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel, reward economics and commission tiers. Use when designing, launching or diagnosing a referral or affiliate program, or when a reward needs sizing against LTV and CAC.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -719,9 +799,9 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   <h2>Quick Start</h2>1. **Pick the program type** — use the Referral vs Affiliate Decision table (enthusiastic/social customers → referral; team buyers → affiliate).
 2. **Build the loop in order** — trigger → share → convert → reward; a broken Stage 1 can't be fixed by a bigger reward at Stage 4.
 3. **Size the incentive** — cap reward at <30% of first payment; go double-sided if referral rate <1%.
-4. **Model and validate** — run the scripts (`referral_economics_calculator.py`, `referral_funnel_analyzer.py`, `affiliate_commission_modeler.py`) to size rewards, find the weakest stage, and model affiliate tiers.
+4. **Model and validate** — run the three scripts below on your own numbers to size rewards, find the weakest stage, and model affiliate tiers.
 5. **Optimize by priority** — fix awareness first, then share flow, then referred experience, then the incentive.
-  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: design and analyze the financial structure of go-to-market channels. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Commercial policy: the governance framework defining what terms sales can offer and what...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis covering product teardowns, 12-dimension scoring rubric, feature...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Create competitor comparison and alternative pages for SEO and sales enablement. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Generate business documents — contracts, proposals, SOWs, NDAs, MSAs — with jurisdiction-aware...</p></a></div>
+  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: model the net contribution of a deal per channel, check a partner tier...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis: 12-dimension evidence-backed scoring, feature comparison...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Plan, write and check competitor comparison and alternative pages for SEO and sales enablement;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Draft contracts, proposals, SOWs, NDAs and MSAs with jurisdiction-aware clauses (US, EU, UK,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-growth/referral-program/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

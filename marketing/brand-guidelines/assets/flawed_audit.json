@@ -1,0 +1,5 @@
+{"audits": [
+ {"channel": "website", "color_usage": 4, "typography": 4, "logo_usage": 5, "voice_consistency": 3, "content_quality": 4},
+ {"channel": "email", "color_usage": 2, "typography": 3, "logo_usage": 2, "voice_consistency": 2, "notes": {"logo_usage": "stretched logo in footer", "color_usage": "off-brand orange CTA"}},
+ {"channel": "sales_materials", "color_usage": 3, "typography": 2, "logo_usage": 1, "layout_patterns": 2, "notes": {"logo_usage": "2019 logo still on pitch deck"}}
+]}

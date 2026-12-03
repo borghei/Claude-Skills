@@ -50,7 +50,7 @@ This guide covers the 82 production-ready engineering skills and their Python au
 **Usage:**
 ```bash
 # Create new project
-python senior-fullstack/scripts/project_scaffolder.py my-project --type nextjs-graphql
+python3 senior-fullstack/scripts/project_scaffolder.py my-project --type nextjs-graphql
 
 # Start services
 cd my-project && docker-compose up -d
@@ -71,10 +71,10 @@ cd my-project && docker-compose up -d
 **Usage:**
 ```bash
 # Analyze project
-python senior-fullstack/scripts/code_quality_analyzer.py /path/to/project
+python3 senior-fullstack/scripts/code_quality_analyzer.py /path/to/project
 
 # JSON output
-python senior-fullstack/scripts/code_quality_analyzer.py /path/to/project --json
+python3 senior-fullstack/scripts/code_quality_analyzer.py /path/to/project --json
 ```
 
 **Output:**
@@ -98,7 +98,7 @@ Recommendations:
 
 **Usage:**
 ```bash
-python senior-fullstack/scripts/fullstack_scaffolder.py my-app --stack nextjs-graphql
+python3 senior-fullstack/scripts/fullstack_scaffolder.py my-app --stack nextjs-graphql
 ```
 
 ## AI/ML/Data Tools
@@ -217,7 +217,7 @@ python senior-fullstack/scripts/fullstack_scaffolder.py my-app --stack nextjs-gr
 
 ```bash
 # 1. Scaffold project
-python senior-fullstack/scripts/project_scaffolder.py my-app --type nextjs-graphql
+python3 senior-fullstack/scripts/project_scaffolder.py my-app --type nextjs-graphql
 
 # 2. Start services
 cd my-app && docker-compose up -d
@@ -233,7 +233,7 @@ npm run dev
 
 ```bash
 # 1. Analyze codebase
-python senior-fullstack/scripts/code_quality_analyzer.py ./
+python3 senior-fullstack/scripts/code_quality_analyzer.py ./
 
 # 2. Fix security issues
 npm audit fix
@@ -249,10 +249,10 @@ npm run build
 
 ```bash
 # 1. Setup MLOps infrastructure
-python senior-ml-engineer/scripts/mlops_setup_tool.py
+python3 senior-ml-engineer/scripts/mlops_setup_tool.py
 
 # 2. Deploy model
-python senior-ml-engineer/scripts/model_deployment_pipeline.py --input deployment_spec.json --output deploy/
+python3 senior-ml-engineer/scripts/model_deployment_pipeline.py --input deployment_spec.json --output deploy/
 
 # 3. Monitor performance
 # Check MLflow dashboard

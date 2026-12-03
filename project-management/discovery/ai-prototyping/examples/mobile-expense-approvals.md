@@ -22,7 +22,7 @@ What the plan says, and what the PM does with it:
 
 Total prototype timebox: 10 days, exactly on budget.
 
-The contrast case, [`../assets/hypotheses_untestable.json`](../assets/hypotheses_untestable.json), exits **2**: "Sales reps will love an auto-generated call recap" has no metric, no threshold and no segment, so there is nothing a test could falsify.
+The contrast case, [`../assets/hypotheses_untestable.json`](../assets/hypotheses_untestable.json), exits **1** (findings): "Sales reps will love an auto-generated call recap" has no metric, no threshold and no segment, so there is nothing a test could falsify.
 
 ## Step 2 - Generate and test
 
@@ -39,7 +39,7 @@ The handoff below uses [`../assets/handoff_template.md`](../assets/handoff_templ
 python3 scripts/prototype_handoff_checker.py --input examples/mobile-expense-approvals.md
 # exit 0
 python3 scripts/prototype_handoff_checker.py --input assets/handoff_incomplete.json
-# exit 2 - real call recordings uploaded without approval, no throwaway list,
+# exit 1 - real call recordings uploaded without approval, no throwaway list,
 #          no security or accessibility notes, a "finding" with zero participants
 ```
 

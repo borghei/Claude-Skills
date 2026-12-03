@@ -1,0 +1,5 @@
+[
+  {"id": 1, "title": "Draft NDA for Vendor X", "owner": "Jane Smith", "priority": "high", "deadline": "2026-04-20", "status": "in-progress", "meeting": "Series B Review", "notes": "Redline sent 2026-04-01", "created": "2026-03-30", "updated": "2026-04-01", "completed_date": null},
+  {"id": 2, "title": "Confirm board approval threshold", "owner": "Omar Reyes", "priority": "medium", "deadline": "2026-04-25", "status": "open", "meeting": "Series B Review", "notes": "", "created": "2026-03-30", "updated": "2026-03-30", "completed_date": null},
+  {"id": 3, "title": "File privilege log", "owner": "Jane Smith", "priority": "low", "deadline": "2026-03-31", "status": "complete", "meeting": "Litigation Sync", "notes": "", "created": "2026-03-01", "updated": "2026-03-30", "completed_date": "2026-03-30"}
+]

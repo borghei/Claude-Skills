@@ -1,0 +1,65 @@
+{
+  "app_name": "Trailhead",
+  "screens": [
+    {
+      "name": "Home",
+      "interactive_elements": [
+        {
+          "name": "Compose",
+          "type": "button",
+          "has_a11y_label": true,
+          "has_a11y_hint": true,
+          "has_a11y_traits": true,
+          "touch_target_pt": 44
+        },
+        {
+          "name": "Filters",
+          "type": "icon-button",
+          "has_a11y_label": true,
+          "has_a11y_hint": true,
+          "has_a11y_traits": true,
+          "touch_target_pt": 44
+        },
+        {
+          "name": "Saved",
+          "type": "tab",
+          "has_a11y_label": true,
+          "has_a11y_hint": true,
+          "has_a11y_traits": true,
+          "touch_target_pt": 44
+        }
+      ],
+      "decorative_images_hidden_from_a11y": true,
+      "voiceover_focus_order_validated": true,
+      "color_only_state_indicators": false,
+      "supports_dynamic_type": true,
+      "max_dynamic_type_tested": true,
+      "respects_reduce_motion": true,
+      "respects_reduce_transparency": true,
+      "supports_voice_control": true,
+      "supports_switch_control": true
+    },
+    {
+      "name": "Trail detail",
+      "interactive_elements": [
+        {
+          "name": "Share",
+          "type": "button",
+          "has_a11y_label": true,
+          "has_a11y_hint": true,
+          "has_a11y_traits": true,
+          "touch_target_pt": 44
+        }
+      ],
+      "decorative_images_hidden_from_a11y": true,
+      "voiceover_focus_order_validated": true,
+      "color_only_state_indicators": false,
+      "supports_dynamic_type": true,
+      "max_dynamic_type_tested": true,
+      "respects_reduce_motion": true,
+      "respects_reduce_transparency": true,
+      "supports_voice_control": true,
+      "supports_switch_control": true
+    }
+  ]
+}

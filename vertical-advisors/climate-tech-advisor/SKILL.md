@@ -51,10 +51,24 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/carbon_impact_estimator.py business_description.txt
+python3 scripts/carbon_impact_estimator.py assets/sample_description.txt
 ```
 
-Estimates rough order-of-magnitude carbon impact category and surfaces verification considerations. **Not** a verified carbon accounting result.
+Real output (excerpt):
+
+```
+Read 52 words; 1 category detected.
+- Buildings (matched: heat pumps, retrofit)
+    share: buildings ~6% direct, ~16% incl. indirect (IPCC AR6 WGIII, 2022)
+    ...
+PASS
+```
+
+On `assets/flawed_description.txt` it prints `[vague-claim] "..."` findings with a fix each and ends `FIX 3 issues`.
+
+Classifies the description and checks the impact claim. **Not** a verified carbon accounting result.
+
+**Exit codes:** `0` clean, `1` findings (no category, vague claim, no tonnage, tonnage without a basis, no mechanism), `2` unusable input (missing, binary, or under 8 words). Text output ends with a verdict line (`PASS` / `FIX n issues` / `BLOCKED: reason`).
 
 ---
 
@@ -91,11 +105,12 @@ Estimates rough order-of-magnitude carbon impact category and surfaces verificat
 
 ### carbon_impact_estimator.py
 
-Classifies a business description into climate categories and provides order-of-magnitude impact ranges and verification considerations.
+Matches mechanism words (not marketing words) to eight climate categories, then flags vague claims ("carbon neutral", "eco-friendly"), a missing tonnage, a tonnage with no baseline or method, and a missing mechanism. Each finding quotes your text and gives a rewrite. Sector shares cite IPCC AR6 WGIII (2022).
 
 ```bash
-python scripts/carbon_impact_estimator.py description.txt
-python scripts/carbon_impact_estimator.py description.txt --json
+python3 scripts/carbon_impact_estimator.py description.txt
+python3 scripts/carbon_impact_estimator.py --input description.txt --format json
+cat description.txt | python3 scripts/carbon_impact_estimator.py -
 ```
 
 **This is a categorization tool, not a verified carbon-accounting calculator.** Real GHG accounting requires methodology selection, data collection, and (for credit issuance) third-party verification.
@@ -120,7 +135,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 
 - **Quantify in tons, not adjectives.** "Significant climate impact" means nothing. "1 Mt CO2e abated annually at $50/ton" is a real claim.
 - **Pick a verifiable methodology.** Voluntary carbon markets (Verra, Gold Standard, Puro.earth, Isometric) have specific methodologies. Pick before building.
-- **Avoid greenwashing.** Lifecycle assessment (LCA) often shows products are 20-50% less green than initial claims. Be honest in modeling.
+- **Avoid greenwashing.** Run a lifecycle assessment (LCA) before publishing a claim; it often shows a smaller benefit than the first estimate. Be honest in modeling.
 - **Plan for IRA / IRA expiration.** US IRA tax credits drove much of the 2023-2025 climate-tech boom. Policy can shift; build for value beyond subsidy where possible.
 - **Customer-side ESG reporting matters.** Selling to a CSRD-reporting customer requires you to provide audit-grade data on Scope 3 — this is a competitive advantage if you're ready and a deal-killer if you're not.
 
@@ -130,7 +145,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 
 **In Scope:**
 - Category selection across energy, storage, transport, industry, buildings, food and agriculture, carbon removal, and software and data
-- Keyword-based classification of a business description, with order-of-magnitude impact ranges and verification considerations, from `carbon_impact_estimator.py`
+- Keyword-based classification of a business description, with claim-quality findings and verification considerations, from `carbon_impact_estimator.py`
 - Funding strategy that blends grants, tax credits, dilutive equity and later project finance, mapped to US and EU sources
 - GHG accounting orientation (Scope 1/2/3, GHG Protocol, MRV) and how customer reporting under CSRD, the SEC climate rule or voluntary frameworks shapes the product
 
@@ -141,7 +156,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 - Grant writing or applications for a specific program
 
 **Important Caveats:**
-- `carbon_impact_estimator.py` is a categorization tool. It matches keywords in your text, and its impact ranges are rough orders of magnitude, not a tonnage you can claim.
+- `carbon_impact_estimator.py` is a categorization tool. It matches keywords in your text, and it never produces a tonnage; any number it accepts must come from you, with a basis.
 - Impact claims for credits or audit-grade customer data need a recognized methodology and third-party verification, as the disclaimer above states.
 - Funding programs, tax credits and reporting rules change with policy. Check current program terms and rule status before planning around them.
 

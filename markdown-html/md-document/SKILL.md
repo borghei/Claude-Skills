@@ -202,7 +202,7 @@ is what causes the problem.
 | `assets/document_theme.css` | Bundled theme inlined by default — this skill's own copy |
 | `assets/document_outline_template.md` | Starting structure for a new report or memo |
 
-All scripts share one exit-code contract: **0** clean, **2** gate failed (findings at or above the threshold), **1** the tool itself errored. A CI job can therefore tell a real defect from a broken invocation.
+See **Exit codes** below for the contract shared by all three tools.
 
 **Three CLI tools, one module.** `md_render.py` is a library, not a fourth
 command — it holds the parser that `md_to_html.py` imports. A single-file
@@ -210,6 +210,26 @@ converter came to 429 lines, well over the 300-line ceiling. Splitting CLI from
 parser is the remedy the tool-design standard prescribes for an oversized script,
 and same-directory imports keep the package self-contained: `md-slides` carries
 its own separate `slide_render.py` rather than importing this one.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings at or above the threshold (or `--no-gate`) |
+| 1 | Findings: unresolved references, undefined footnotes, or audit findings at or above `--max-severity` |
+| 2 | Unusable input: missing file, empty, non-UTF-8, NUL bytes, no markdown headings, bad flag value, malformed JSON profile. One-line message on stderr, no traceback |
+
+A file with no headings (for example `{}` or plain nonsense) exits 2 rather than passing as an empty document.
+
+Real output of `python3 markdown-html/md-document/scripts/crossref_auditor.py --input markdown-html/md-document/assets/sample_document.md`:
+
+```text
+Cross-reference audit - 1 figures, 1 tables, 5 labels, 3 references
+  [INFO   ] line   23  XREF_FORWARD: [@fig:access] is referenced before it is defined
+                       fix: expected in reports; numbering still resolves correctly
+0 error, 0 warning, 3 info
+PASS (gate: error and above)
+```
 
 ## Scope & Limitations
 

@@ -1,0 +1,5 @@
+Senior Backend Engineer
+We are hiring a backend engineer to build Python services on PostgreSQL and Kubernetes.
+You will design REST APIs, write automated tests, and run CI/CD pipelines on AWS.
+Experience with Docker, Terraform and observability tooling is required.
+You will mentor engineers and own production reliability of the payments platform.

@@ -1,0 +1,5 @@
+{"risks": [
+  {"severity": 2, "likelihood": 2, "category": "Regulatory", "description": "Minor annual filing delay"},
+  {"severity": 3, "likelihood": 2, "category": "Contract", "description": "Vendor renewal terms lapse without notice"},
+  {"severity": 1, "likelihood": 3, "category": "IP", "description": "Unregistered internal tool name"}
+]}

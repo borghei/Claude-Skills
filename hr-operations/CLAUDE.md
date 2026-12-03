@@ -62,16 +62,16 @@ This guide covers the 4 HR operations skills and planned Python automation tools
 **Cross-Domain Workflow:**
 ```bash
 # 1. Score current organizational health
-python hr-business-partner/scripts/org_health_scorer.py --file org_metrics.csv
+python3 hr-business-partner/scripts/org_health_scorer.py --file hr-business-partner/assets/sample_org_metrics.csv
 
 # 2. Model headcount needs for next quarter
-python people-analytics/scripts/headcount_planner.py --file workforce.csv --growth 0.15 --attrition 0.12
+python3 people-analytics/scripts/headcount_planner.py --file people-analytics/assets/sample_workforce.csv --growth 0.15 --attrition 0.12
 
 # 3. Evaluate hiring funnel health
-python talent-acquisition/scripts/candidate_pipeline_tracker.py --file pipeline.csv
+python3 talent-acquisition/scripts/candidate_pipeline_tracker.py --file talent-acquisition/assets/sample_pipeline.csv
 
 # 4. Benchmark compensation for open roles
-python hr-business-partner/scripts/compensation_analyzer.py --file comp_data.csv
+python3 hr-business-partner/scripts/compensation_analyzer.py --file hr-business-partner/assets/sample_comp_data.csv
 ```
 
 ## Quality Standards
@@ -80,7 +80,7 @@ python hr-business-partner/scripts/compensation_analyzer.py --file comp_data.csv
 - Use standard library only (no external dependencies)
 - Support both JSON and human-readable output via `--format` flag
 - Provide clear error messages for invalid input
-- Return appropriate exit codes (0 success, 1 error)
+- Return appropriate exit codes (0 clean, 1 findings, 2 bad input)
 - Process files locally with no API calls or network access
 - Include argparse CLI with `--help` support
 - Handle sensitive data assumptions (tools process anonymized or aggregated data only)

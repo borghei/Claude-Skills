@@ -390,14 +390,27 @@ def parse_args() -> argparse.Namespace:
         epilog=__doc__,
     )
     p.add_argument("--schema", nargs="+", required=True, help="Path(s) or globs to CRD YAML files")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text",
+                   help="text (markdown tables, default) or json; 'markdown' is an alias of text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     p.add_argument("--severity", choices=["info", "warning", "critical"], default="info",
                    help="Minimum severity to report (default: info)")
-    return p.parse_args()
+    a = p.parse_args()
+    if a.json:
+        a.format = "json"
+    return a
 
 
 SEVERITY_LEVEL = {"info": 0, "warning": 1, "critical": 2}
+
+
+def verdict(reports: list[CrdReport]) -> str:
+    n = {k: sum(1 for r in reports for f in r.findings if f.severity == k) for k in SEVERITY_LEVEL}
+    if n["critical"]:
+        return (f"FIX {n['critical']} critical issue(s) ({n['warning']} warning, {n['info']} info) "
+                f"across {len(reports)} CRD(s)")
+    return f"PASS: no critical issues in {len(reports)} CRD(s) ({n['warning']} warning, {n['info']} info)"
 
 
 def render_markdown(reports: list[CrdReport], min_sev: str) -> str:
@@ -422,6 +435,7 @@ def render_markdown(reports: list[CrdReport], min_sev: str) -> str:
         for f in sorted(rel_findings, key=lambda f: (-SEVERITY_LEVEL[f.severity], f.path)):
             out.append(f"| {f.severity} | {f.version} | `{f.path}` | {f.issue} | {f.recommendation} |")
         out.append("")
+    out.append(verdict(reports))
     return "\n".join(out)
 
 
@@ -434,26 +448,34 @@ def main() -> int:
         else:
             files.append(s)
     if not files:
-        print("error: no files matched", file=sys.stderr)
+        print("error: no files matched --schema", file=sys.stderr)
         return 2
     reports: list[CrdReport] = []
     for f in files:
         try:
-            text = Path(f).read_text()
-        except OSError as e:
+            text = Path(f).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
             print(f"error reading {f}: {e}", file=sys.stderr)
             return 2
-        docs = parse_yaml(text)
+        try:
+            docs = parse_yaml(text)
+        except Exception as e:  # minimal parser: report, never a traceback
+            print(f"error: cannot parse {f}: {e}", file=sys.stderr)
+            return 2
+        docs = [d for d in docs if isinstance(d, dict)]
         for d in docs:
             if d.get("kind") != "CustomResourceDefinition":
                 continue
             reports.append(validate_crd(d, f))
     if not reports:
-        print("error: no CRDs found in input files", file=sys.stderr)
+        print("error: no CustomResourceDefinition found in the input files", file=sys.stderr)
         return 2
     if args.format == "json":
         out = json.dumps(
-            {"reports": [asdict(r) for r in reports]},
+            {"verdict": verdict(reports),
+             "crds_read": len(reports),
+             "files_read": files,
+             "reports": [asdict(r) for r in reports]},
             indent=2,
             default=str,
         )

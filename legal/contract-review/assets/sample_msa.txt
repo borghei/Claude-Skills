@@ -1,0 +1,27 @@
+MASTER SERVICES AGREEMENT
+
+This Master Services Agreement is made between Acme Software Ltd ("Provider") and Northwind Retail GmbH ("Customer").
+
+1. Fees and Payment
+Customer shall pay each invoice within thirty (30) days of receipt. Fees are fixed for the initial term.
+
+2. Intellectual Property
+Each party retains ownership of its pre-existing intellectual property. Deliverables created specifically for Customer are assigned to Customer upon full payment. Provider keeps its general tools and know-how.
+
+3. Confidentiality
+Each party shall protect the other's confidential information with reasonable care for three (3) years after disclosure.
+
+4. Data Protection
+Provider processes personal data only on Customer's instructions under the attached DPA. Provider shall notify Customer of a personal data breach without undue delay and within 72 hours of becoming aware of it.
+
+5. Indemnification
+Each party shall indemnify, defend and hold harmless the other against third-party claims arising from its breach of this Agreement or its negligence.
+
+6. Limitation of Liability
+The aggregate liability of either party shall not exceed the fees paid in the twelve (12) months preceding the claim. Neither party is liable for indirect or consequential damages.
+
+7. Term and Termination
+The initial term is twenty-four (24) months. Either party may terminate for material breach if the breach is not cured within thirty (30) days after written notice.
+
+8. Governing Law
+This Agreement is governed by the laws of England and Wales. The courts of London have jurisdiction.

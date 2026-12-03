@@ -1,0 +1,6 @@
+{"cohorts": [
+ {"name": "Jan W1", "initial_users": 1000, "retention": [1000, 450, 350, 280, 250]},
+ {"name": "Feb W1", "initial_users": 1200, "retention": [1200, 420, 280, 200, 150]},
+ {"name": "Mar W1", "initial_users": 1100, "retention": [1100, 500, 560, 300]},
+ {"name": "Apr W1", "initial_users": 900, "retention": [900, 380]}
+]}

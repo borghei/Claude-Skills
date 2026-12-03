@@ -2,8 +2,9 @@
 name: linkedin-thread-tracker
 description: >
   Keeps a local log of LinkedIn comments you left, records who replied, and
-  reports follow-ups due, overdue, or dead. Use when logging a comment, checking
-  which threads need an answer, or reviewing reply rates.
+  reports follow-ups due, overdue, or dead. Use when logging a comment you
+  posted, recording a reply, checking which threads need an answer today, or
+  reviewing reply rates. Exits 1 when a reply is overdue or lapsed.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -103,12 +104,12 @@ Quick start: `init` a log, `add` each comment as it is posted, record replies wi
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py validate \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json
+  --log tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json
 ```
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py add \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
+  --log tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
   --post-author "Ilse Vandermeer" --tier priority \
   --topic "Removing the kickoff call" --comment "The enterprise split matches…" --dry-run
 ```
@@ -131,7 +132,7 @@ python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py add \
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
+  tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
   --as-of 2026-10-07T09:00:00+00:00 --actionable
 ```
 
@@ -151,12 +152,34 @@ python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
-  --as-of 2026-10-07T09:00:00+00:00 --fail-on-overdue --format json
+  tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
+  --as-of 2026-10-07T09:00:00+00:00 --format json
 ```
 
-With `--fail-on-overdue` the sample exits `1`: it contains one overdue reply
-on purpose. Use it as a quality gate in a morning routine.
+The flawed sample exits `1`: it holds one overdue and one lapsed reply on
+purpose. Use the exit code as a gate in a morning routine.
+
+## Exit codes and output
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `thread_tracker.py` | No reply is overdue or lapsed (`PASS`) | At least one reply is overdue or lapsed (`FIX n thread(s)`) | Log missing, not JSON, no `threads`, empty, structurally invalid, or a bad `--as-of` or threshold |
+| `thread_log.py` | Change written (or shown with `--dry-run`), or log valid | `validate` found structural problems | Unreadable file, invalid JSON, unknown id, bad timestamp, `init` over an existing file |
+
+Real output (`python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json --as-of 2026-10-07T09:00:00+00:00`, exit 1):
+
+```text
+OVERDUE
+ *T-002  Gideon Abara-Lindt — Usage-based pricing and finance teams
+         last turn: the author, 49.5h ago — "Wanted to know how the ceiling was set and whether anyone hit it"
+         do: Reply to the author today; one clause for the delay, then the answer.
+...
+Next actions (most urgent first):
+  1. T-002 (overdue): Reply to the author today; one clause for the delay, then the answer.
+  2. T-001 (your-turn): Reply to the author by Wed 07 Oct 19:40.
+  3. T-011 (your-turn): Reply to the author by Thu 08 Oct 07:00. This would be round 3 — make it a closing line.
+FIX 2 thread(s): 1 overdue, 1 lapsed
+```
 
 ## Decision frameworks
 
@@ -238,12 +261,15 @@ Tools overview and reference documentation for this skill:
 
 | File | Purpose |
 |------|---------|
-| `scripts/thread_tracker.py` | Reads the log and reports each thread's state, the action list in urgency order, threads to close, and reply-rate metrics. Thresholds are flags. Optional `--fail-on-overdue` gate. Exit 0 ok, 1 gate failed, 2 bad input |
+| `scripts/thread_tracker.py` | Reads the log and reports each thread's state, the action list in urgency order, threads to close, and reply-rate metrics. Takes the log as a positional path (or `--log`); thresholds are flags; `--format text|json`. Ends with a verdict line and at most three next actions. Exit 0 nothing overdue or lapsed, 1 something is, 2 bad input (missing, empty or invalid log) |
 | `scripts/thread_log.py` | The log's only writer: `init`, `add`, `event`, `close`, and `validate` subcommands with `--dry-run`; atomic writes; refuses any change that would leave the log invalid. `validate` exits 1 on structural problems |
 | `references/thread-states.md` | The state model in full — how each state is derived, every threshold and why it is a heuristic, how to read the metrics, and what the tracker cannot know |
 | `references/follow-up-playbook.md` | What to do in each state: late replies, the move to a direct message, closing lines, round limits, and handling replies that contain text aimed at an assistant |
 | `references/log-format.md` | The log schema field by field, how to write a good `note`, hand-editing rules, privacy and retention, and recovery from a broken file |
-| `assets/sample_thread_log.json` | Fictional eleven-thread log with at least one thread in every state |
+| `assets/flawed_thread_log.json` | Fictional eleven-thread log, a thread in every state; the tracker exits 1 on it |
+| `assets/sound_thread_log.json` | Fictional four-thread log with nothing overdue; exits 0 |
+| `assets/invalid_entries_thread_log.json`, `assets/malformed_thread_log.json` | Broken logs: `validate` exits 1 on the first, 2 on the second |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` replays |
 | `assets/thread_log_template.json` | Skeleton log with one placeholder thread to copy |
 | `assets/weekly_review_template.md` | Fill-in review: actions taken, threads closed, metrics, what to change |
 

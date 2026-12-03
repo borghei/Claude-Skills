@@ -10,7 +10,7 @@ of how an incident progressed from detection through resolution.
 
 Usage:
     python timeline_reconstructor.py --input events.json --output timeline.md
-    python timeline_reconstructor.py --input events.json --detect-phases --gap-analysis
+    python timeline_reconstructor.py --input events.json --gap-analysis --format markdown
     cat events.json | python timeline_reconstructor.py --format text
 """
 
@@ -176,9 +176,12 @@ class TimelineReconstructor:
             Dictionary with timeline analysis and metrics
         """
         # Parse and normalize events
+        self.skipped = []
         events = self._parse_events(events_data)
         if not events:
-            return {"error": "No valid events found"}
+            return {"error": "No valid events found: %d item(s) read, none had a parseable "
+                             "'timestamp' (first problem: %s)" % (
+                                 len(events_data), self.skipped[0] if self.skipped else "empty input")}
         
         # Sort events chronologically
         events.sort(key=lambda e: e.timestamp)
@@ -209,6 +212,12 @@ class TimelineReconstructor:
                 "phases": [self._phase_to_dict(phase) for phase in phases],
                 "events": [self._event_to_dict(event) for event in events]
             },
+            "input": {
+                "events_read": len(events_data),
+                "events_parsed": len(events),
+                "events_skipped": len(self.skipped),
+                "skipped": self.skipped[:10],
+            },
             "metrics": metrics,
             "gap_analysis": gap_analysis,
             "narrative": narrative,
@@ -220,15 +229,20 @@ class TimelineReconstructor:
         """Parse raw event data into normalized Event objects."""
         events = []
         
-        for event_dict in events_data:
+        for idx, event_dict in enumerate(events_data):
             try:
+                if not isinstance(event_dict, dict):
+                    self.skipped.append("item %d: not an object (%r)" % (idx, str(event_dict)[:40]))
+                    continue
                 # Parse timestamp
                 timestamp_str = event_dict.get("timestamp", event_dict.get("time", ""))
                 if not timestamp_str:
+                    self.skipped.append("item %d: no timestamp" % idx)
                     continue
                 
                 timestamp = self._parse_timestamp(timestamp_str)
                 if not timestamp:
+                    self.skipped.append("item %d: unparseable timestamp %r" % (idx, str(timestamp_str)[:40]))
                     continue
                 
                 # Extract other fields
@@ -442,7 +456,7 @@ class TimelineReconstructor:
         phase_durations = {phase.name: phase.duration for phase in phases}
         
         # Detection metrics
-        detection_time = 0
+        detection_time = None
         if phases and phases[0].name == "detection":
             detection_time = phases[0].duration
         
@@ -476,9 +490,10 @@ class TimelineReconstructor:
         return {
             "duration_metrics": {
                 "total_duration_minutes": round(total_duration, 1),
-                "detection_duration_minutes": round(detection_time, 1),
-                "time_to_mitigation_minutes": round(mitigation_start or 0, 1),
-                "time_to_resolution_minutes": round(resolution_time or 0, 1),
+                # None = the phase never appeared in the input (not zero minutes)
+                "detection_duration_minutes": None if detection_time is None else round(detection_time, 1),
+                "time_to_mitigation_minutes": None if mitigation_start is None else round(mitigation_start, 1),
+                "time_to_resolution_minutes": None if resolution_time is None else round(resolution_time, 1),
                 "phase_durations": {k: round(v, 1) for k, v in phase_durations.items()}
             },
             "activity_metrics": {
@@ -543,7 +558,9 @@ class TimelineReconstructor:
             warnings.append({
                 "type": "missing_phase",
                 "phase": missing_phase,
-                "message": f"Expected phase '{missing_phase}' not detected in timeline"
+                "message": f"Expected phase '{missing_phase}' not detected in timeline. Fix: add the event(s) that show it "
+                           f"({self.phase_patterns[missing_phase]['event_types'][0]}-type events or wording like "
+                           f"'{self.phase_patterns[missing_phase]['keywords'][0]}'), or record that the phase did not occur"
             })
         
         # Check for unusually long phases
@@ -600,7 +617,8 @@ The incident progressed through {len(phases)} distinct phases: {', '.join(p.name
 Key milestones:"""
         
         for phase in phases:
-            summary += f"\n- {phase.name.title()}: {phase.start_time.strftime('%H:%M')} ({phase.duration:.0f} min)"
+            summary += (f"\n- {phase.name.title()}: {phase.start_time.strftime('%H:%M')} "
+                        + ("(single event)" if len(phase.events) == 1 else f"({phase.duration:.0f} min)"))
         
         return {
             "summary": summary,
@@ -775,8 +793,39 @@ def format_json_output(result: Dict) -> str:
     return json.dumps(result, indent=2, ensure_ascii=False)
 
 
-def format_text_output(result: Dict) -> str:
-    """Format result as human-readable text."""
+def gap_analysis_lines(gap_analysis: Dict, markdown: bool = False) -> List[str]:
+    """Every gap and warning from the gap analysis, as text or markdown lines."""
+    bullet = "- " if markdown else "  "
+    lines = []
+    summary = gap_analysis.get("gap_summary", {})
+    lines.append(f"{bullet}Gaps over threshold: {summary.get('total_gaps', 0)} "
+                 f"({summary.get('critical_gaps', 0)} critical, {summary.get('warning_gaps', 0)} warning)")
+    for gap in gap_analysis.get("gaps", []):
+        where = f" {gap['from_phase']} -> {gap['to_phase']}" if gap.get("from_phase") else ""
+        lines.append(f"{bullet}[{gap['severity'].upper()}] {gap['type'].replace('_', ' ')}{where}: "
+                     f"{gap['gap_minutes']} min (threshold {gap['threshold_minutes']} min)")
+    for warning in gap_analysis.get("warnings", []):
+        lines.append(f"{bullet}[WARN] {warning['message']}")
+    return lines
+
+
+def _minutes(value) -> str:
+    """Format a minute count; None means the phase was not in the input."""
+    return "not detected (no matching events)" if value is None else f"{value} minutes"
+
+
+def verdict_line(result: Dict) -> str:
+    """One verdict line: PASS, or FIX n issues (gaps, missing phases, long phases)."""
+    ga = result.get("gap_analysis", {})
+    n = len(ga.get("gaps", [])) + len(ga.get("warnings", []))
+    return "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}"
+
+
+def format_text_output(result: Dict, gap_analysis: bool = False) -> str:
+    """Format result as human-readable text.
+
+    gap_analysis prints every gap and warning; otherwise up to five gaps print when any exist.
+    """
     if "error" in result:
         return f"Error: {result['error']}"
     
@@ -797,6 +846,11 @@ def format_text_output(result: Dict) -> str:
     output.append(f"  Total Duration: {time_range['duration_minutes']} minutes")
     output.append(f"  Total Events: {timeline['total_events']}")
     output.append(f"  Phases Detected: {len(timeline['phases'])}")
+    inp = result.get("input", {})
+    output.append(f"  Read: {inp.get('events_parsed', 0)} of {inp.get('events_read', 0)} events"
+                  f" ({inp.get('events_skipped', 0)} skipped)")
+    for note in inp.get("skipped", []):
+        output.append(f"    skipped {note}")
     output.append("")
     
     # Phase summary
@@ -813,8 +867,8 @@ def format_text_output(result: Dict) -> str:
     if "duration_metrics" in metrics:
         duration_metrics = metrics["duration_metrics"]
         output.append("KEY METRICS:")
-        output.append(f"  Time to Mitigation: {duration_metrics.get('time_to_mitigation_minutes', 'N/A')} minutes")
-        output.append(f"  Time to Resolution: {duration_metrics.get('time_to_resolution_minutes', 'N/A')} minutes")
+        output.append(f"  Time to Mitigation: {_minutes(duration_metrics.get('time_to_mitigation_minutes'))}")
+        output.append(f"  Time to Resolution: {_minutes(duration_metrics.get('time_to_resolution_minutes'))}")
         
         if "activity_metrics" in metrics:
             activity = metrics["activity_metrics"]
@@ -829,19 +883,24 @@ def format_text_output(result: Dict) -> str:
         output.append("")
     
     # Gap analysis
-    if "gap_analysis" in result and result["gap_analysis"]["gaps"]:
+    if gap_analysis and "gap_analysis" in result:
+        output.append("GAP ANALYSIS:")
+        output.extend(gap_analysis_lines(result["gap_analysis"]))
+        output.append("")
+    elif "gap_analysis" in result and result["gap_analysis"]["gaps"]:
         output.append("GAP ANALYSIS:")
         for gap in result["gap_analysis"]["gaps"][:5]:  # Show first 5 gaps
             output.append(f"  {gap['type'].replace('_', ' ').title()}: {gap['gap_minutes']} min gap (threshold: {gap['threshold_minutes']} min)")
         output.append("")
     
     output.append("=" * 80)
+    output.append(verdict_line(result))
     
     return "\n".join(output)
 
 
-def format_markdown_output(result: Dict) -> str:
-    """Format result as Markdown timeline."""
+def format_markdown_output(result: Dict, gap_analysis: bool = False) -> str:
+    """Format result as Markdown timeline; gap_analysis adds a Gap Analysis section."""
     if "error" in result:
         return f"# Error\n\n{result['error']}"
     
@@ -876,13 +935,20 @@ def format_markdown_output(result: Dict) -> str:
     for phase in timeline["phases"]:
         output.append(f"### {phase['name'].title()} Phase")
         output.append("")
-        output.append(f"**Duration:** {phase['duration_minutes']} minutes  ")
+        output.append(f"**Duration:** {phase['duration_minutes']} minutes"
+                      + (" (single event)" if phase['event_count'] == 1 else "") + "  ")
         output.append(f"**Start:** {phase['start_time']}  ")
         output.append(f"**Events:** {phase['event_count']}  ")
         output.append("")
         output.append(phase["description"])
         output.append("")
     
+    if gap_analysis and "gap_analysis" in result:
+        output.append("## Gap Analysis")
+        output.append("")
+        output.extend(gap_analysis_lines(result["gap_analysis"], markdown=True))
+        output.append("")
+
     # Detailed timeline
     output.append("## Detailed Event Timeline")
     output.append("")
@@ -892,18 +958,20 @@ def format_markdown_output(result: Dict) -> str:
         output.append(f"**{timestamp.strftime('%H:%M:%S')}** [{event['source']}] {event['message']}")
         output.append("")
     
+    output.append(verdict_line(result))
     return "\n".join(output)
 
 
 def main():
     """Main function with argument parsing and execution."""
     parser = argparse.ArgumentParser(
-        description="Reconstruct incident timeline from timestamped events",
+        description="Reconstruct incident timeline from timestamped events. "
+                    "Exit codes: 0 no gaps or missing phases, 1 gaps/missing phases found, 2 unusable input",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   python timeline_reconstructor.py --input events.json --output timeline.md
-  python timeline_reconstructor.py --input events.json --detect-phases --gap-analysis
+  python timeline_reconstructor.py --input events.json --gap-analysis --format markdown
   cat events.json | python timeline_reconstructor.py --format text
   
 Input JSON format:
@@ -936,17 +1004,15 @@ Input JSON format:
         default="json",
         help="Output format (default: json)"
     )
-    
-    parser.add_argument(
-        "--detect-phases",
-        action="store_true",
-        help="Enable advanced phase detection"
-    )
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json")
     
     parser.add_argument(
         "--gap-analysis",
         action="store_true",
-        help="Perform gap analysis on timeline"
+        help="Text and markdown output: list every gap and warning (slow phase transitions, "
+             "communication gaps, missing or long phases). JSON always carries the gap analysis; "
+             "phase detection always runs"
     )
     
     parser.add_argument(
@@ -984,14 +1050,17 @@ Input JSON format:
         
         # Reconstruct timeline
         result = reconstructor.reconstruct_timeline(events_data)
+        if "error" in result:
+            print(f"Error: {result['error']}", file=sys.stderr)
+            sys.exit(2)
         
         # Format output
         if args.format == "json":
             output = format_json_output(result)
         elif args.format == "markdown":
-            output = format_markdown_output(result)
+            output = format_markdown_output(result, gap_analysis=args.gap_analysis)
         else:
-            output = format_text_output(result)
+            output = format_text_output(result, gap_analysis=args.gap_analysis)
         
         # Write output
         if args.output:
@@ -1000,7 +1069,10 @@ Input JSON format:
                 f.write('\n')
         else:
             print(output)
+        sys.exit(0 if verdict_line(result) == "PASS" else 1)
     
+    except SystemExit:
+        raise
     except FileNotFoundError as e:
         print(f"Error: File not found - {e}", file=sys.stderr)
         sys.exit(2)

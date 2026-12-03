@@ -5,10 +5,16 @@ risks, and quotes from a meeting transcript.
 
 Usage:
     python transcript_analyzer.py transcript.txt
-    python transcript_analyzer.py transcript.txt --json
+    python transcript_analyzer.py transcript.txt --format json
 
 Expected transcript format (one turn per line):
     Speaker: utterance
+
+Exit codes: 0 every action item has a named owner and a due date,
+            1 action items need an owner and/or due date,
+            2 unusable input (missing, empty, not UTF-8, no "Speaker: text" lines).
+The extraction is keyword-based (internal heuristic, not a model): it
+misses indirect phrasing and owners/dates are guesses to be verified.
 """
 
 import argparse
@@ -26,13 +32,17 @@ DECISION_MARKERS = [
     r"\bsign[- ]?off\b",
 ]
 
+_NOT_COMMITMENT = r"(?!(?:be|see|have|not|never|say|think|know|agree|wonder|let|get\s+back\s+to\s+you\s+on\s+that)\b)"
+
 ACTION_MARKERS = [
-    r"\b(?:i|we|i'll|we'll|i will|we will) (?:will |'ll )?(?:send|share|draft|review|prepare|set up|schedule|build|ship|own|take|follow up|circle back|sync|email|message|update|investigate|test|deploy|publish|hand off)\b",
+    # first person commitment followed by any verb ("I will do it", "we'll ship it")
+    r"\b(?:i|we)(?: will|'ll| need to| should| have to| can| am going to| are going to|'m going to) " + _NOT_COMMITMENT + r"[a-z]+",
+    # third person / unowned: "Someone needs to ...", "Bob will ...", "Carol to ..."
+    r"\b(?:someone|somebody|everyone|anyone|[a-z]{2,30}) (?:needs to|need to|has to|will) " + _NOT_COMMITMENT + r"[a-z]+",
     r"\bfollow up\b",
     r"\baction item\b",
     r"\bnext step(?:s)?\b",
     r"\b(?:i'll|we'll) get (?:that|this) (?:done|to you|over)\b",
-    r"\b(?:i|we) (?:can|need to|should|have to|will) (?:send|share|draft|review|prepare|set up|schedule|build|ship|own|take|follow up|circle back|sync|email|message|update|investigate|test|deploy|publish|hand off)\b",
 ]
 
 RISK_MARKERS = [
@@ -103,14 +113,16 @@ def guess_owner(sentence, current_speaker):
     """Heuristic: if speaker says 'I will', they own it.
     If they say 'X will' or 'X is going to', X owns it."""
     s = sentence.strip()
-    if re.search(r"\b(i|i'll|i will|i'm going to|i can|i need to|i should)\b", s, re.IGNORECASE):
+    if re.search(r"\b(?:someone|somebody|everyone|anyone|nobody) (?:needs? to|has to|will|should)\b", s, re.IGNORECASE):
+        return "unassigned"
+    if re.search(r"\b(?:i'll|i will|i'm going to|i am going to|i can|i need to|i have to|i should)\b", s, re.IGNORECASE):
         return current_speaker or "self"
     m = re.search(r"\b([A-Z][a-zA-Z]{1,30}) (?:will|'ll|is going to|can|needs to|should|to)\b", s)
-    if m and m.group(1).lower() not in {"we", "they", "you", "i"}:
+    if m and m.group(1).lower() not in {"we", "they", "you", "i", "someone", "somebody", "everyone", "anyone", "nobody", "it", "that", "this", "which", "who"}:
         return m.group(1)
     if re.search(r"\bwe (?:will|'ll|are going to|can|need to|should)\b", s, re.IGNORECASE):
         return "team"
-    return current_speaker or "unassigned"
+    return "unassigned"
 
 
 def analyze(text):
@@ -133,7 +145,7 @@ def analyze(text):
                 })
             if sentence.endswith("?"):
                 questions.append({"speaker": speaker, "text": sentence})
-            if matches_any(sentence, RISK_MARKERS):
+            if not sentence.endswith("?") and matches_any(sentence, RISK_MARKERS):
                 risks.append({"speaker": speaker, "text": sentence})
             if matches_any(sentence, PAIN_MARKERS):
                 pains.append({"speaker": speaker, "text": sentence})
@@ -161,51 +173,141 @@ def analyze(text):
     }
 
 
-def render_human(result):
-    lines = []
-    sections = [
-        ("Decisions", result["decisions"], None),
-        ("Action items", result["action_items"], "action"),
-        ("Open questions", result["open_questions"], None),
-        ("Risks", result["risks"], None),
-        ("Pains", result["pains"], None),
-        ("Notable quotes", result["quotes"], None),
-    ]
-    for title, items, kind in sections:
-        lines.append(f"\n## {title} ({len(items)})")
-        if not items:
-            lines.append("  (none)")
+
+GENERIC_OWNERS = {"team", "self", "unassigned", ""}
+
+
+def stats(text):
+    turns = list(parse_transcript(text))
+    labelled = [t for t in turns if t[0]]
+    return {
+        "lines": len(turns),
+        "speaker_turns": len(labelled),
+        "speakers": sorted({t[0] for t in labelled}),
+        "words": len(text.split()),
+    }
+
+
+def find_issues(result):
+    issues = []
+    for a in result["action_items"]:
+        owner = a["owner"]
+        missing = []
+        if owner.lower() in GENERIC_OWNERS:
+            missing.append("owner")
+        if not a["due"]:
+            missing.append("due date")
+        if not missing:
             continue
-        for item in items:
-            if kind == "action":
-                owner = item.get("owner", "unassigned")
-                due = item.get("due") or "no due date"
-                lines.append(f"  - [{owner} · {due}] {item['text']}")
-            else:
-                speaker = item.get("speaker") or "—"
-                lines.append(f"  - ({speaker}) {item['text']}")
-    return "\n".join(lines).lstrip()
+        base = a["text"].rstrip(".")
+        named = owner if owner.lower() not in GENERIC_OWNERS else "<NAME>"
+        issues.append({
+            "rule": "action item needs " + " and ".join(missing)
+                    + " (internal rule: owner + date or it does not exist)",
+            "quote": a["text"],
+            "owner_guess": owner,
+            "fix": (f"Rewrite as: \"{named}: {base} by <DATE>.\"" if "owner" in missing and "due date" in missing
+                    else (f"Name one owner: \"<NAME>: {base}.\"" if "owner" in missing
+                          else f"Add a date: \"{base} by <DATE>.\"")),
+        })
+    return issues
+
+
+def build_recap(result):
+    lines = ["## Decisions"]
+    lines += [f"- {d['text']}" for d in result["decisions"]] or ["- (none detected)"]
+    lines += ["", "## Action items", "| Owner | Action | Due |", "|---|---|---|"]
+    for a in result["action_items"]:
+        lines.append(f"| {a['owner']} | {a['text']} | {a['due'] or 'TBD'} |")
+    if not result["action_items"]:
+        lines.append("| - | (none detected) | - |")
+    lines += ["", "## Open questions"]
+    lines += [f"- {q['text']}" for q in result["open_questions"]] or ["- (none detected)"]
+    lines += ["", "## Risks"]
+    lines += [f"- {r['text']}" for r in result["risks"]] or ["- (none detected)"]
+    return "\n".join(lines)
+
+
+def next_actions(result, issues):
+    acts = []
+    if issues:
+        acts.append(f"Assign an owner and date to the {len(issues)} flagged action item(s) before sending the recap.")
+    if result["open_questions"]:
+        acts.append(f"Answer or assign the {len(result['open_questions'])} open question(s).")
+    if result["risks"]:
+        acts.append(f"Name a mitigation owner for the {len(result['risks'])} risk(s).")
+    return acts[:3]
+
+
+def render_human(result, st, issues, recap, acts):
+    lines = [f"Read: {st['lines']} lines, {st['speaker_turns']} speaker turns, "
+             f"{len(st['speakers'])} speakers ({', '.join(st['speakers'])}), {st['words']} words.",
+             f"Found: {len(result['decisions'])} decisions, {len(result['action_items'])} action items, "
+             f"{len(result['open_questions'])} questions, {len(result['risks'])} risks, "
+             f"{len(result['pains'])} pains, {len(result['quotes'])} quotes (keyword heuristic; verify).", ""]
+    if issues:
+        lines.append("Findings")
+        for i in issues:
+            lines.append(f"  - \"{i['quote']}\"")
+            lines.append(f"      rule: {i['rule']}")
+            lines.append(f"      fix: {i['fix']}")
+        lines.append("")
+    for title, key in (("Pains", "pains"), ("Notable quotes", "quotes")):
+        if result[key]:
+            lines.append(f"## {title} ({len(result[key])})")
+            lines += [f"  - ({x['speaker']}) {x['text']}" for x in result[key]]
+            lines.append("")
+    if acts:
+        lines.append("Next actions")
+        lines += [f"  {n}. {a}" for n, a in enumerate(acts, 1)]
+        lines.append("")
+    lines += ["Recap (paste-ready)", "", recap, ""]
+    if issues:
+        lines.append(f"FIX {len(issues)} issue(s)")
+    elif result["action_items"]:
+        lines.append("PASS: every action item has an owner and a due date")
+    else:
+        lines.append("NOTE: no action items were found, so nothing was checked (keyword heuristic; "
+                     "indirect phrasing is missed). Read the transcript yourself before trusting this.")
+    return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Extract decisions, actions, questions, risks from a transcript.")
-    parser.add_argument("transcript", help="Path to transcript text file")
-    parser.add_argument("--json", action="store_true", help="Output JSON instead of human-readable")
+    parser = argparse.ArgumentParser(description="Extract decisions, actions, questions, risks from a transcript. "
+                                     "Exit 0 clean, 1 action items lack owner/date, 2 unusable input.")
+    parser.add_argument("transcript", nargs="?", help="Path to transcript text file (or use --input / '-' for stdin)")
+    parser.add_argument("--input", help="Path to transcript (alternative to positional)")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
 
+    path = args.input or args.transcript
+    if not path:
+        print("BLOCKED: no transcript given (pass a file path or '-' for stdin)")
+        return 2
     try:
-        text = Path(args.transcript).read_text(encoding="utf-8")
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"BLOCKED: cannot read transcript: {exc}")
+        return 2
+
+    st = stats(text)
+    if st["speaker_turns"] == 0 or st["words"] < 5:
+        print("BLOCKED: no 'Speaker: text' lines found; label each turn like 'Alice: I will send it by Friday.'")
+        return 2
 
     result = analyze(text)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    issues = find_issues(result)
+    recap = build_recap(result)
+    acts = next_actions(result, issues)
+    verdict = "FIX" if issues else ("PASS" if result["action_items"] else "NO_ACTIONS")
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "read": st, "findings": issues,
+                          "extracted": result, "next_actions": acts, "recap_markdown": recap}, indent=2))
     else:
-        print(render_human(result))
-    return 0
+        print(render_human(result, st, issues, recap, acts))
+    return 1 if issues else 0
 
 
 if __name__ == "__main__":

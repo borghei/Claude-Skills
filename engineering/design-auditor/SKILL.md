@@ -67,34 +67,58 @@ The slop detector here grades landing-page templates; it carries no fix rules of
 
 ## Quick Start
 
-Run from the skill folder (`engineering/design-auditor`):
+Run from the skill folder (`engineering/design-auditor`). Output is text by default; add `--format json` for JSON.
 
 ```bash
-python3 scripts/color_contrast_checker.py --input assets/sample_color_pairs.json --level AA --suggest-fixes --format text  # 2 of 4 fail (exit 1)
-python3 scripts/color_contrast_checker.py --input assets/sample_color_pairs_sound.json --level AA --format text            # 5 of 5 pass (exit 0)
-python3 scripts/design_system_validator.py --tokens assets/sample_tokens.json --input assets/sample_page.css --format text --min-compliance 80   # 10% (exit 1)
-python3 scripts/design_system_validator.py --tokens assets/sample_tokens.json --input assets/sample_page_sound.css --min-compliance 80         # 100% (exit 0)
-python3 scripts/ai_slop_detector.py --input assets/sample_page.html --css assets/sample_page.css --format text                              # gradient, 3-card grid, stock copy (exit 1)
-python3 scripts/ai_slop_detector.py --input assets/sample_page_sound.html --css assets/sample_page_sound.css --format text                  # grade A (exit 0)
-python3 scripts/score_model.py --input assets/sample_audit_data.json                                                                       # valid, 67.15/100 (exit 0)
-python3 scripts/design_scorer.py --input assets/sample_audit_data.json --format text --verbose                                             # D / C / C (exit 0)
+python3 scripts/color_contrast_checker.py --input assets/sample_color_pairs.json --level AA --suggest-fixes   # 2 of 4 fail (exit 1)
+python3 scripts/color_contrast_checker.py --input assets/sample_color_pairs_sound.json --level AA             # all pass (exit 0)
+python3 scripts/design_system_validator.py --tokens assets/sample_tokens.json --input assets/sample_page.css --min-compliance 80        # 10% (exit 1)
+python3 scripts/design_system_validator.py --tokens assets/sample_tokens.json --input assets/sample_page_sound.css --min-compliance 80  # 100% (exit 0)
+python3 scripts/ai_slop_detector.py --input assets/sample_page.html --css assets/sample_page.css              # gradient, 3-card grid, stock copy (exit 1)
+python3 scripts/ai_slop_detector.py --input assets/sample_page_sound.html --css assets/sample_page_sound.css  # grade A (exit 0)
+python3 scripts/score_model.py --input assets/sample_audit_data.json                                          # valid findings file (exit 0)
+python3 scripts/design_scorer.py --input assets/sample_audit_data.json --verbose                              # D / C / C, 12 critical/high findings (exit 1)
 ```
+
+Real output of the slop detector on the flawed page (excerpt):
+
+```text
+AI Slop Grade: C
+Total patterns detected: 3
+  [0.80] Type: copy_buzzwords
+  High buzzword density — 5 buzzwords in 52 words (9.6%)
+  Fix: Replace buzzwords with specific, measurable claims. 'Reduces build time by 40%' beats 'powerful and seamless'.
+  [0.75] Type: structural_grid  (Line: 15)
+  3-column feature grid with icon + heading + paragraph — extremely common AI pattern
+  ...
+FIX 3 pattern(s) at or above confidence 0.5
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all pairs pass, compliance at or above `--min-compliance` (or no violations), nothing at or above the slop threshold, no critical or high finding in the scorer input |
+| 1 | Findings to act on (the text report ends with `FIX <n> ...`; a clean run ends with `PASS: ...`) |
+| 2 | Unusable input: missing, unreadable or empty file, HTML with no markup, CSS with no token-checkable values, a token file with no tokens, an unparseable colour, an invalid findings file. One-line message on stderr, no traceback |
+
+`design_scorer.py` exits 1 when any critical or high finding is present; the grades come from the findings the agent entered, so they are a judgment aggregate, not a measurement. `design_system_validator.py` without `--min-compliance` exits 1 on any hard-coded value.
 
 ## Tools Overview
 
 | Tool | What it does | Key flags | Exit codes |
 |------|--------------|-----------|------------|
 | `color_contrast_checker.py` | WCAG contrast ratio per pair (hex, rgb, hsl), AA/AAA, closest passing color, grade | `--fg/--bg` or `--input pairs.json` (`{"pairs": [{label, foreground, background, text_size}]}`), `--level`, `--size normal|large|ui`, `--suggest-fixes` | 0 all pass, 1 a pair fails, 2 bad input |
-| `design_system_validator.py` | Hard-coded colors, spacing, font sizes, radii, shadows, z-index, transitions vs tokens; compliance % | `--tokens`, `--input <css|dir>`, `--glob`, `--min-compliance` | 0, 1 below `--min-compliance`, 2 bad input |
+| `design_system_validator.py` | Hard-coded colors, spacing, font sizes, radii, shadows, z-index, transitions vs tokens; compliance % | `--tokens`, `--input <css|dir>`, `--glob`, `--min-compliance` | 0, 1 violations (or below `--min-compliance`), 2 bad input |
 | `ai_slop_detector.py` | Visual, copy and structural patterns typical of generated landing pages, with confidence; A-F grade | `--input page.html`, `--css`, `--threshold 0-1` | 0 nothing at/above threshold, 1 patterns found, 2 bad input |
-| `design_scorer.py` | Aggregate the agent's 12-category scores and findings into the three grades, with trend | `--input findings.json`, `--baseline`, `--verbose` | 0, 2 invalid findings file |
+| `design_scorer.py` | Aggregate the agent's 12-category scores and findings into the three grades, with trend | `--input findings.json`, `--baseline`, `--verbose` | 0, 1 critical/high findings, 2 invalid findings file |
 | `score_model.py` | Validate a findings file and show its weighted score | `--input findings.json` | 0 valid, 2 invalid |
 | `slop_visual_checks.py`, `slop_content_checks.py` | One layer of the slop detector alone (CSS side; markup and copy side) | `--input`, `--css` | 0 none, 1 findings, 2 bad input |
 | `contrast_pairs.py` | One pair with the closest passing foreground and background | `--fg`, `--bg`, `--level`, `--size` | 0 pass, 1 fail, 2 bad colour |
 | `color_parse.py` | How a colour string is read; luminance; ratio with `--against` | `--color`, `--against` | 0, 2 bad colour |
 | `css_declarations.py` | The declarations and token values the validator reads from one CSS file | `--input`, `--category` | 0, 2 unreadable file |
 
-All tools take `--format json|text`; the four entry points also take `--output <file>`. All are stdlib-only and offline.
+All tools take `--format text|json` (text by default; `--json` is an alias on the four entry points, which also take `--output <file>`). All are stdlib-only and offline.
 
 ## Anti-Patterns
 
@@ -137,7 +161,10 @@ All tools take `--format json|text`; the four entry points also take `--output <
 | `assets/sample_tokens.json` | Token file for both CSS samples |
 | `assets/sample_page.html`, `assets/sample_page.css` | Flawed page: stock gradient, 3-card grid, buzzwords (slop exit 1, tokens 10%) |
 | `assets/sample_page_sound.html`, `assets/sample_page_sound.css` | Sound page (slop exit 0, tokens 100%) |
-| `assets/sample_audit_data.json` | Scorer input: 12 categories with findings |
+| `assets/sample_audit_data.json` | Scorer input: 12 categories with findings (exit 1) |
+| `assets/sample_audit_data_sound.json` | Scorer input with no critical or high findings (exit 0) |
+| `assets/malformed_*.{json,html,css}` | Unusable inputs for each tool (exit 2) |
+| `assets/contract.json` | Contract runs for every command (checked by `scripts/skill_contract_check.py`) |
 | `assets/design_audit_template.md` | Report template |
 
 ## Reference Documentation

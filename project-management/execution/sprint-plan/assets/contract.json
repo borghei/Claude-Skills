@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/sprint_planner.py", "args": ["assets/sound_sprint_plan.json"], "exit": 0},
+    {"tool": "scripts/sprint_planner.py", "args": ["assets/flawed_sprint_plan.json"], "exit": 1},
+    {"tool": "scripts/sprint_planner.py", "args": ["assets/malformed_sprint_plan.json"], "exit": 2},
+    {"tool": "scripts/sprint_planner.py", "args": ["assets/flawed_sprint_plan.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

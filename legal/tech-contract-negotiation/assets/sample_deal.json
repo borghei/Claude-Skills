@@ -1,0 +1,10 @@
+{
+  "deal_value": 250000,
+  "duration_months": 12,
+  "parties": 2,
+  "regulatory_requirements": [],
+  "multi_jurisdictional": false,
+  "technical_complexity": "low",
+  "strategic_importance": "low",
+  "ip_sensitivity": "low"
+}

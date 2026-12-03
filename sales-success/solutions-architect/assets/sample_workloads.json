@@ -1,0 +1,2 @@
+[{"name":"Initech portal","total_users":20000,"concurrent_users":1500,"data_volume_gb":400,
+"retention_months":12,"ha_required":"true","uptime_target":"99.9%","response_time_ms":500,"environments":3}]

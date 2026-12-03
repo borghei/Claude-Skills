@@ -40,13 +40,13 @@ action-verb1, action-verb2, domain-term1, domain-term2
 
 ```bash
 # Primary tool - basic usage
-python scripts/tool_one.py input_file.txt
+python3 scripts/tool_one.py input_file.txt
 
 # Primary tool - with options
-python scripts/tool_one.py input_file.txt --option value --json
+python3 scripts/tool_one.py input_file.txt --option value --json
 
 # Secondary tool
-python scripts/tool_two.py /path/to/dir --format table
+python3 scripts/tool_two.py /path/to/dir --format table
 ```
 
 ---
@@ -59,13 +59,13 @@ Brief description of what this tool does and when to use it.
 
 ```bash
 # Basic usage
-python scripts/tool_one.py input
+python3 scripts/tool_one.py input
 
 # With options
-python scripts/tool_one.py input --option value
+python3 scripts/tool_one.py input --option value
 
 # JSON output for piping
-python scripts/tool_one.py input --json
+python3 scripts/tool_one.py input --json
 ```
 
 | Parameter | Description |
@@ -94,8 +94,8 @@ Findings:
 Brief description of what this tool does and when to use it.
 
 ```bash
-python scripts/tool_two.py /path/to/dir
-python scripts/tool_two.py /path/to/dir --depth 3 --json
+python3 scripts/tool_two.py /path/to/dir
+python3 scripts/tool_two.py /path/to/dir --depth 3 --json
 ```
 
 | Parameter | Description |
@@ -115,7 +115,7 @@ Description of when and why to use this workflow.
 **Step 1: Analyze the Current State**
 
 ```bash
-python scripts/tool_one.py target --json > analysis.json
+python3 scripts/tool_one.py target --json > analysis.json
 ```
 
 Review the output and identify areas that need attention.
@@ -131,7 +131,7 @@ Based on the analysis, take the following actions:
 **Step 3: Validate**
 
 ```bash
-python scripts/tool_one.py target --json
+python3 scripts/tool_one.py target --json
 ```
 
 Verify the score has improved and no regressions were introduced.
@@ -143,7 +143,7 @@ Description of the secondary use case.
 **Step 1: Setup**
 
 ```bash
-python scripts/tool_two.py /path/to/project
+python3 scripts/tool_two.py /path/to/project
 ```
 
 **Step 2: Execute**

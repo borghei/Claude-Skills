@@ -104,6 +104,18 @@ QUALITY_PATTERNS = {
 }
 
 
+FIXES = {
+    "verify_blocks": "After each step add a line like 'VERIFY: the command exits 0 and the pod count equals $REPLICA_COUNT'",
+    "time_estimates": "Put a time in each step heading, e.g. '## Step 2: Apply migrations (5 min)'",
+    "code_blocks": "Put each command in a ```bash fenced block so it can be copy-pasted",
+    "last_verified": "Add '**Last verified**: YYYY-MM-DD' (the date of the last staging dry run)",
+    "owner_field": "Add '**Owner**: <team name>' under the title",
+    "checklist_items": "Add a '- [ ] ...' pre-check list before step 1",
+    "escalation_table": "Add '| L1 | <who> | First responder | <contact> |' rows for L1, L2 and L3",
+    "monitoring_links": "Add '**Dashboard**: <url>' under the title",
+}
+
+
 def detect_runbook_type(content):
     """Detect the type of runbook from its content."""
     lower = content.lower()
@@ -166,19 +178,24 @@ def check_quality_patterns(content):
         if spec["min_count"] == 0:
             # Inverted check: we want zero matches
             if count > 0:
-                findings.append({
-                    "check": name,
-                    "severity": spec["severity"],
-                    "message": f"Found {count} instance(s) of: {spec['description']}",
-                    "suggestion": "Use environment variables instead of hardcoded values",
-                })
+                for ln, line in enumerate(content.split("\n"), 1):
+                    m = re.search(spec["pattern"], line)
+                    if m:
+                        masked = re.sub(r"(://\w+:)\w+@", r"\1****@", line.strip())
+                        findings.append({
+                            "check": name,
+                            "severity": spec["severity"],
+                            "message": f"Line {ln}: {spec['description']}: '{masked}' (password masked here)",
+                            "suggestion": "Replace the URL with an env var, e.g. DATABASE_URL=\"$PROD_DB_URL\", "
+                                          "and rotate the exposed password",
+                        })
         else:
             if count < spec["min_count"]:
                 findings.append({
                     "check": name,
                     "severity": spec["severity"],
                     "message": f"Missing: {spec['description']} (found {count}, need >= {spec['min_count']})",
-                    "suggestion": f"Add at least {spec['min_count']} {spec['description'].lower()}",
+                    "suggestion": FIXES.get(name, f"Add at least {spec['min_count']} {spec['description'].lower()}"),
                 })
 
     return findings
@@ -277,7 +294,7 @@ def check_placeholder_commands(content):
 def validate_runbook(filepath):
     """Run all validation checks on a single runbook file."""
     try:
-        with open(filepath, "r") as f:
+        with open(filepath, "r", encoding="utf-8") as f:
             content = f.read()
     except FileNotFoundError:
         return {
@@ -418,15 +435,37 @@ def main():
         print(f"Error: File not found: {', '.join(missing)}", file=sys.stderr)
         sys.exit(2)
 
+    unusable = []
+    for f in files:
+        try:
+            with open(f, "r", encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError) as e:
+            unusable.append(f"{f}: cannot read ({getattr(e, 'strerror', None) or 'not UTF-8 text'})")
+            continue
+        if not text.strip():
+            unusable.append(f"{f}: file is empty")
+    if unusable:
+        print("Error: unusable input: " + "; ".join(unusable), file=sys.stderr)
+        sys.exit(2)
+
     results = [validate_runbook(f) for f in files]
 
     if args.json or args.format == "json":
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_human_output(results))
-
+        pass
     has_errors = any(r["errors"] > 0 for r in results)
     has_warnings = any(r["warnings"] > 0 for r in results)
+    n_err = sum(r["errors"] for r in results)
+    n_warn = sum(r["warnings"] for r in results)
+    failing = has_errors or (args.strict and has_warnings)
+    n_fix = n_err + (n_warn if args.strict else 0)
+    verdict = (f"FIX {n_fix} issue(s) across {len(results)} file(s)" if failing
+               else f"PASS: {len(results)} file(s) checked" + (f" ({n_warn} warning(s), not strict)" if n_warn else ""))
+    if args.json or args.format == "json":
+        print(json.dumps({"verdict": verdict, "strict": args.strict, "files": results}, indent=2))
+    else:
+        print(format_human_output(results))
+        print(verdict)
 
     if has_errors:
         sys.exit(1)

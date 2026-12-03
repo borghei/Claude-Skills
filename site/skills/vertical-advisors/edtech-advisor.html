@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Edtech Advisor - Claude Skills</title>
-  <meta name="description" content="Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or menti">
+  <meta name="description" content="Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/G">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html">
   <meta property="og:title" content="Edtech Advisor - Claude Skills">
-  <meta property="og:description" content="Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or menti">
+  <meta property="og:description" content="Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/G">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Edtech Advisor", "description": "Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or mentioning edtech, K-12, FERPA, COPPA, or LMS.", "applicationCategory": "Vertical Advisors", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Edtech Advisor", "description": "Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/GDPR-K/state-law exposure and missing safeguards. Use when scoping an edtech product, preparing a district privacy review or navigating procurement, or when edtech, K-12, FERPA, COPPA or LMS comes up.", "applicationCategory": "Vertical Advisors", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Edtech Advisor</h1>
-    <p class="page-subtitle">Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or mentioning edtech, K-12, FERPA, COPPA, or LMS.</p>
+    <p class="page-subtitle">Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/GDPR-K/state-law exposure and missing safeguards. Use when scoping an edtech product, preparing a district privacy review or navigating procurement, or when edtech, K-12, FERPA, COPPA or LMS comes up.</p>
     <div class="badge-bar"><span class="badge badge-domain">Vertical Advisors</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">edtech</span><span class="tag">ferpa</span><span class="tag">coppa</span><span class="tag">k-12</span><span class="tag">district-sales</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Edtech Advisor (Vertical Advisors domain).
 
-Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or mentioning edtech, K-12, FERPA, COPPA, or LMS.
+Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/GDPR-K/state-law exposure and missing safeguards. Use when scoping an edtech product, preparing a district privacy review or navigating procurement, or when edtech, K-12, FERPA, COPPA or LMS comes up.
 
 Strategic frameworks for education-technology founders, operators, and product leaders. &gt; **Disclaimer:** Frameworks and orientation only. Not legal advice. Edtech compliance (FERPA, COPPA, GDPR, state laws) requires specialist counsel. Use this skill to organize strategy. edtech, K-12, higher educa
 
@@ -425,7 +427,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Edtech Advisor (Vertical Advisors domain).
 
-Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or mentioning edtech, K-12, FERPA, COPPA, or LMS.
+Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/GDPR-K/state-law exposure and missing safeguards. Use when scoping an edtech product, preparing a district privacy review or navigating procurement, or when edtech, K-12, FERPA, COPPA or LMS comes up.
 
 Strategic frameworks for education-technology founders, operators, and product leaders. &gt; **Disclaimer:** Frameworks and orientation only. Not legal advice. Edtech compliance (FERPA, COPPA, GDPR, state laws) requires specialist counsel. Use this skill to organize strategy. edtech, K-12, higher educa
 
@@ -502,7 +504,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Core Workflows
 
 ### Workflow 1: Student Data Compliance Scoping
-1. Run: `python scripts/student_data_compliance_checker.py description.txt`
+1. Run: `python3 scripts/student_data_compliance_checker.py description.txt`
 2. Cross-reference with `references/student_data_privacy.md`
 3. Hand findings to counsel — FERPA / COPPA / GDPR-K + state laws
 4. Document scope and BAA / Student Data Privacy Agreement (SDPA) inventory
@@ -531,12 +533,30 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### student_data_compliance_checker.py
 
-Scans a product description for indicators of student-data handling and likely compliance regime exposure (FERPA, COPPA, GDPR-K, state laws).
+Reads a text description of your product, finds which student-data regimes it likely touches (FERPA, COPPA, GDPR-K, state laws, higher-ed/L&amp;D), and checks that the description states a safeguard for each. A triggered regime with no stated safeguard is a finding: it quotes your sentence, names the rule and gives a fix. Matching is a keyword heuristic, not a legal determination.
 
 ```bash
-python scripts/student_data_compliance_checker.py description.txt
-python scripts/student_data_compliance_checker.py description.txt --json
+python3 scripts/student_data_compliance_checker.py assets/flawed_description.txt
+python3 scripts/student_data_compliance_checker.py assets/flawed_description.txt --format json
+cat description.txt | python3 scripts/student_data_compliance_checker.py -
 ```
+
+Real output (excerpt, `assets/flawed_description.txt`):
+
+```
+Student Data Compliance Scan (43 words, 4 sentences read)
+
+1. MISSING SAFEGUARD: FERPA (US Family Educational Rights and Privacy Act)
+   Quote: &quot;ReadWell is a reading app for kids in elementary school.&quot;
+   Matched: district, elementary, grades, lms, student records
+   Fix: State in the description that the school or district is the controller ...
+...
+FIX 4 issue(s): triggered regime(s) without a stated safeguard
+```
+
+`assets/sample_description.txt` (safeguards stated) exits 0; `assets/malformed_description.txt` (no education terms) exits 2.
+
+**Exit codes:** `0` every triggered regime has a stated safeguard; `1` at least one regime lacks one; `2` unusable input (missing, unreadable, empty, not UTF-8, or no education terms), with a one-line `BLOCKED:` message on stderr.
 
 ---
 
@@ -579,7 +599,7 @@ python scripts/student_data_compliance_checker.py description.txt --json
 
 - Pairs with `legal/` for SDPA / DPA contract review
 - Pairs with `marketing/launch-strategy` for back-to-school launch timing
-- Pairs with `agents/c-level/cs-fundraising-advisor.md` (agent) for edtech-specific fundraising
+- Pairs with `c-level-advisor/agents/cs-ceo-advisor.md` (agent) for edtech-specific fundraising
 
 ## Best Practices
 
@@ -614,7 +634,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Edtech Advisor&quot;**
-   - Description: &quot;Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or mentioning edtech, K-12, FERPA, COPPA, or LMS.&quot;
+   - Description: &quot;Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/GDPR-K/state-law exposure and missing safeguards. Use when scoping an edtech product, preparing a district privacy review or navigating procurement, or when edtech, K-12, FERPA, COPPA or LMS comes up.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -674,7 +694,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Core Workflows
 
 ### Workflow 1: Student Data Compliance Scoping
-1. Run: `python scripts/student_data_compliance_checker.py description.txt`
+1. Run: `python3 scripts/student_data_compliance_checker.py description.txt`
 2. Cross-reference with `references/student_data_privacy.md`
 3. Hand findings to counsel — FERPA / COPPA / GDPR-K + state laws
 4. Document scope and BAA / Student Data Privacy Agreement (SDPA) inventory
@@ -703,12 +723,30 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### student_data_compliance_checker.py
 
-Scans a product description for indicators of student-data handling and likely compliance regime exposure (FERPA, COPPA, GDPR-K, state laws).
+Reads a text description of your product, finds which student-data regimes it likely touches (FERPA, COPPA, GDPR-K, state laws, higher-ed/L&amp;D), and checks that the description states a safeguard for each. A triggered regime with no stated safeguard is a finding: it quotes your sentence, names the rule and gives a fix. Matching is a keyword heuristic, not a legal determination.
 
 ```bash
-python scripts/student_data_compliance_checker.py description.txt
-python scripts/student_data_compliance_checker.py description.txt --json
+python3 scripts/student_data_compliance_checker.py assets/flawed_description.txt
+python3 scripts/student_data_compliance_checker.py assets/flawed_description.txt --format json
+cat description.txt | python3 scripts/student_data_compliance_checker.py -
 ```
+
+Real output (excerpt, `assets/flawed_description.txt`):
+
+```
+Student Data Compliance Scan (43 words, 4 sentences read)
+
+1. MISSING SAFEGUARD: FERPA (US Family Educational Rights and Privacy Act)
+   Quote: &quot;ReadWell is a reading app for kids in elementary school.&quot;
+   Matched: district, elementary, grades, lms, student records
+   Fix: State in the description that the school or district is the controller ...
+...
+FIX 4 issue(s): triggered regime(s) without a stated safeguard
+```
+
+`assets/sample_description.txt` (safeguards stated) exits 0; `assets/malformed_description.txt` (no education terms) exits 2.
+
+**Exit codes:** `0` every triggered regime has a stated safeguard; `1` at least one regime lacks one; `2` unusable input (missing, unreadable, empty, not UTF-8, or no education terms), with a one-line `BLOCKED:` message on stderr.
 
 ---
 
@@ -751,7 +789,7 @@ python scripts/student_data_compliance_checker.py description.txt --json
 
 - Pairs with `legal/` for SDPA / DPA contract review
 - Pairs with `marketing/launch-strategy` for back-to-school launch timing
-- Pairs with `agents/c-level/cs-fundraising-advisor.md` (agent) for edtech-specific fundraising
+- Pairs with `c-level-advisor/agents/cs-ceo-advisor.md` (agent) for edtech-specific fundraising
 
 ## Best Practices
 
@@ -786,7 +824,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Edtech Advisor&quot;**
-   - Description: &quot;Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Use when scoping an edtech product or navigating procurement, or mentioning edtech, K-12, FERPA, COPPA, or LMS.&quot;
+   - Description: &quot;Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D dynamics, district sales, and pricing. Includes a scanner that checks a product description for FERPA/COPPA/GDPR-K/state-law exposure and missing safeguards. Use when scoping an edtech product, preparing a district privacy review or navigating procurement, or when edtech, K-12, FERPA, COPPA or LMS comes up.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

@@ -2,659 +2,426 @@
 """
 Architecture Diagram Generator
 
-Generates architecture diagrams from project structure in multiple formats:
-- Mermaid (default)
-- PlantUML
-- ASCII
+Draws a component, layer or deployment diagram of a project directory in
+Mermaid, PlantUML or ASCII. Everything drawn is read from the project: top-level
+code directories, the imports between them, package manifests and deployment
+files. Nothing is invented; a deployment diagram only shows what the files prove.
 
-Supports diagram types:
-- component: Shows modules and their relationships
-- layer: Shows architectural layers
-- deployment: Shows deployment topology
+Exit codes: 0 diagram produced, 2 unusable input (missing path, not a directory,
+no code directories found).
 """
 
-import os
-import sys
-import json
 import argparse
+import json
+import os
 import re
-from pathlib import Path
-from typing import Dict, List, Set, Tuple, Optional
+import sys
 from collections import defaultdict
+from pathlib import Path
+from typing import Dict, List, Set, Tuple
+
+IGNORE_DIRS = {'.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', 'build',
+               '.next', '.nuxt', 'coverage', '.pytest_cache', 'target', '.idea', '.tox'}
+CODE_EXT = {'.py', '.js', '.ts', '.jsx', '.tsx', '.go', '.rs', '.java', '.vue'}
+
+# Directory-name heuristics (substring match, plural-insensitive).
+LAYER_PATTERNS = {
+    'presentation': ['controller', 'handler', 'view', 'page', 'component', 'ui'],
+    'api': ['api', 'route', 'endpoint', 'rest', 'graphql'],
+    'business': ['service', 'usecase', 'domain', 'logic', 'core'],
+    'data': ['repository', 'dao', 'model', 'entity', 'schema', 'migration'],
+    'infrastructure': ['config', 'util', 'helper', 'middleware', 'plugin'],
+}
+LAYER_ORDER = ['presentation', 'api', 'business', 'data', 'infrastructure', 'other']
+
+# Dependency names that prove a data store (matched against manifest dependencies).
+DATASTORE_HINTS = {
+    'PostgreSQL': ['psycopg2', 'psycopg', 'asyncpg', 'pg', 'postgres', 'postgresql'],
+    'MySQL': ['mysqlclient', 'pymysql', 'mysql', 'mysql2', 'mariadb'],
+    'MongoDB': ['pymongo', 'motor', 'mongoose', 'mongodb'],
+    'Redis': ['redis', 'ioredis', 'aioredis'],
+    'SQLite': ['sqlite3', 'better-sqlite3'],
+    'Kafka': ['kafka-python', 'kafkajs', 'confluent-kafka'],
+    'RabbitMQ': ['pika', 'amqplib', 'celery'],
+}
+FRONTEND_DEPS = {'react', 'vue', 'angular', '@angular/core', 'svelte', 'next', 'nuxt'}
+
+
+def name_matches(name: str, pattern: str) -> bool:
+    name = name.lower()
+    if pattern in name:
+        return True
+    return pattern.endswith('y') and (pattern[:-1] + 'ies') in name
+
+
+def import_segments(imp: str) -> Set[str]:
+    return {s.lower() for s in re.split(r'[./\\\\@~:\s]+', imp) if s}
 
 
 class ProjectScanner:
-    """Scans project structure to detect components and relationships."""
-
-    # Common architectural layer patterns
-    LAYER_PATTERNS = {
-        'presentation': ['controller', 'handler', 'view', 'page', 'component', 'ui'],
-        'api': ['api', 'route', 'endpoint', 'rest', 'graphql'],
-        'business': ['service', 'usecase', 'domain', 'logic', 'core'],
-        'data': ['repository', 'dao', 'model', 'entity', 'schema', 'migration'],
-        'infrastructure': ['config', 'util', 'helper', 'middleware', 'plugin'],
-    }
-
-    # File patterns for different technologies
-    TECH_PATTERNS = {
-        'react': ['jsx', 'tsx', 'package.json'],
-        'vue': ['vue', 'nuxt.config'],
-        'angular': ['component.ts', 'module.ts', 'angular.json'],
-        'node': ['package.json', 'express', 'fastify'],
-        'python': ['requirements.txt', 'pyproject.toml', 'setup.py'],
-        'go': ['go.mod', 'go.sum'],
-        'rust': ['Cargo.toml'],
-        'java': ['pom.xml', 'build.gradle'],
-        'docker': ['Dockerfile', 'docker-compose'],
-        'kubernetes': ['deployment.yaml', 'service.yaml', 'k8s'],
-    }
-
     def __init__(self, project_path: Path):
-        self.project_path = project_path
+        self.root = project_path
         self.components: Dict[str, Dict] = {}
-        self.relationships: List[Tuple[str, str, str]] = []  # (from, to, type)
+        self.relationships: List[Tuple[str, str, str]] = []
         self.layers: Dict[str, List[str]] = defaultdict(list)
         self.technologies: Set[str] = set()
         self.external_deps: Set[str] = set()
+        self.root_files: List[str] = []
+        self.manifests: List[str] = []
+        self.deploy_files: List[str] = []
 
     def scan(self) -> Dict:
-        """Scan the project and return structure information."""
-        self._scan_directories()
-        self._detect_technologies()
+        self._scan_components()
+        self._scan_manifests_and_deploy()
         self._detect_relationships()
         self._classify_layers()
-
         return {
             'components': self.components,
             'relationships': self.relationships,
             'layers': dict(self.layers),
-            'technologies': list(self.technologies),
-            'external_deps': list(self.external_deps),
+            'technologies': sorted(self.technologies),
+            'external_deps': sorted(self.external_deps),
+            'manifests': sorted(self.manifests),
+            'deployment_files': sorted(self.deploy_files),
+            'root_code_files': sorted(self.root_files),
         }
 
-    def _scan_directories(self):
-        """Scan directory structure for components."""
-        ignore_dirs = {'.git', 'node_modules', '__pycache__', '.venv', 'venv',
-                       'dist', 'build', '.next', '.nuxt', 'coverage', '.pytest_cache'}
+    def _scan_components(self):
+        for item in sorted(self.root.iterdir()):
+            if item.is_file() and item.suffix in CODE_EXT:
+                self.root_files.append(item.name)
+            if not item.is_dir() or item.name in IGNORE_DIRS or item.name.startswith('.'):
+                continue
+            code_files = []
+            for dp, dns, fns in os.walk(item):
+                dns[:] = [d for d in dns if d not in IGNORE_DIRS]
+                code_files += [Path(dp) / f for f in fns if Path(f).suffix in CODE_EXT]
+            if not code_files:
+                continue
+            imports: Set[str] = set()
+            for f in code_files:
+                imports |= self._extract_imports(f)
+            self.components[item.name] = {
+                'path': item.name,
+                'files': len(code_files),
+                'imports': sorted(imports),
+                'type': self._guess_type(item.name),
+            }
 
-        for item in self.project_path.iterdir():
-            if item.is_dir() and item.name not in ignore_dirs and not item.name.startswith('.'):
-                component_info = self._analyze_directory(item)
-                if component_info['files'] > 0:
-                    self.components[item.name] = component_info
-
-    def _analyze_directory(self, dir_path: Path) -> Dict:
-        """Analyze a directory to understand its role."""
-        files = list(dir_path.rglob('*'))
-        code_files = [f for f in files if f.is_file() and f.suffix in
-                      ['.py', '.js', '.ts', '.jsx', '.tsx', '.go', '.rs', '.java', '.vue']]
-
-        # Count imports/dependencies within the directory
-        imports = set()
-        for f in code_files[:50]:  # Limit to avoid large projects
-            imports.update(self._extract_imports(f))
-
-        return {
-            'path': str(dir_path.relative_to(self.project_path)),
-            'files': len(code_files),
-            'imports': list(imports)[:20],  # Top 20 imports
-            'type': self._guess_component_type(dir_path.name),
-        }
-
-    def _extract_imports(self, file_path: Path) -> Set[str]:
-        """Extract import statements from a file."""
-        imports = set()
+    @staticmethod
+    def _extract_imports(file_path: Path) -> Set[str]:
+        imports: Set[str] = set()
         try:
             content = file_path.read_text(encoding='utf-8', errors='ignore')
-
-            # Python imports
-            py_imports = re.findall(r'^(?:from|import)\s+([\w.]+)', content, re.MULTILINE)
-            imports.update(py_imports)
-
-            # JS/TS imports
-            js_imports = re.findall(r'(?:import|require)\s*\(?[\'"]([^\'"\s]+)[\'"]', content)
-            imports.update(js_imports)
-
-            # Go imports
-            go_imports = re.findall(r'import\s+(?:\(\s*)?["\']([^"\']+)["\']', content)
-            imports.update(go_imports)
-
-        except Exception:
-            pass
-
+        except OSError:
+            return imports
+        imports.update(re.findall(r'^\s*(?:from|import)\s+([\w.]+)', content, re.MULTILINE))
+        imports.update(re.findall(r'(?:import|require)\s*\(?\s*[\'"]([^\'"\s]+)[\'"]', content))
+        imports.update(re.findall(r'^\s*"([^"\s]+/[^"\s]+)"\s*$', content, re.MULTILINE) if file_path.suffix == '.go' else [])
         return imports
 
-    def _guess_component_type(self, name: str) -> str:
-        """Guess component type from directory name."""
-        name_lower = name.lower()
-        for layer, patterns in self.LAYER_PATTERNS.items():
-            for pattern in patterns:
-                if pattern in name_lower:
-                    return layer
+    @staticmethod
+    def _guess_type(name: str) -> str:
+        for layer, patterns in LAYER_PATTERNS.items():
+            if any(name_matches(name, p) for p in patterns):
+                return layer
         return 'unknown'
 
-    def _detect_technologies(self):
-        """Detect technologies used in the project."""
-        for tech, patterns in self.TECH_PATTERNS.items():
-            for pattern in patterns:
-                matches = list(self.project_path.rglob(f'*{pattern}*'))
-                if matches:
-                    self.technologies.add(tech)
-                    break
+    def _scan_manifests_and_deploy(self):
+        names: Dict[str, str] = {}
+        for dp, dns, fns in os.walk(self.root):
+            dns[:] = [d for d in dns if d not in IGNORE_DIRS and not d.startswith('.')]
+            depth = len(Path(dp).relative_to(self.root).parts)
+            if depth > 2:
+                continue
+            for f in fns:
+                names.setdefault(f, str(Path(dp, f).relative_to(self.root)))
+        lower = {n.lower(): p for n, p in names.items()}
 
-        # Detect external dependencies from package files
+        def has(*files):
+            return any(f.lower() in lower for f in files)
+
+        if has('Dockerfile') or any(n.startswith('dockerfile') for n in lower):
+            self.technologies.add('docker')
+        if has('docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml'):
+            self.technologies.add('docker-compose')
+        if any(p.lower().startswith(('k8s/', 'kubernetes/', 'manifests/')) or n in ('kustomization.yaml',)
+               for n, p in lower.items()) or has('Chart.yaml'):
+            self.technologies.add('kubernetes')
+        for n in lower:
+            if n.startswith('dockerfile') or n.startswith('docker-compose') or n in (
+                    'compose.yml', 'compose.yaml', 'chart.yaml', 'kustomization.yaml'):
+                self.deploy_files.append(lower[n])
+        for tech, files in (('node', ['package.json']), ('python', ['requirements.txt', 'pyproject.toml', 'setup.py']),
+                            ('go', ['go.mod']), ('rust', ['Cargo.toml']), ('java', ['pom.xml', 'build.gradle'])):
+            if has(*files):
+                self.technologies.add(tech)
+        for m in ['package.json', 'requirements.txt', 'pyproject.toml', 'go.mod', 'Cargo.toml']:
+            if m.lower() in lower:
+                self.manifests.append(lower[m.lower()])
         self._parse_package_json()
-        self._parse_requirements_txt()
+        self._parse_requirements()
         self._parse_go_mod()
+        if self.external_deps & FRONTEND_DEPS:
+            self.technologies.add('frontend')
 
     def _parse_package_json(self):
-        """Parse package.json for dependencies."""
-        pkg_path = self.project_path / 'package.json'
-        if pkg_path.exists():
+        p = self.root / 'package.json'
+        if p.is_file():
             try:
-                data = json.loads(pkg_path.read_text())
-                deps = list(data.get('dependencies', {}).keys())[:10]
-                self.external_deps.update(deps)
-            except Exception:
+                data = json.loads(p.read_text(encoding='utf-8', errors='ignore'))
+                self.external_deps.update((data.get('dependencies') or {}).keys())
+            except (ValueError, AttributeError):
                 pass
 
-    def _parse_requirements_txt(self):
-        """Parse requirements.txt for dependencies."""
-        req_path = self.project_path / 'requirements.txt'
-        if req_path.exists():
-            try:
-                content = req_path.read_text()
-                deps = re.findall(r'^([a-zA-Z0-9_-]+)', content, re.MULTILINE)[:10]
-                self.external_deps.update(deps)
-            except Exception:
-                pass
+    def _parse_requirements(self):
+        p = self.root / 'requirements.txt'
+        if p.is_file():
+            content = p.read_text(encoding='utf-8', errors='ignore')
+            self.external_deps.update(re.findall(r'^([A-Za-z0-9_.\-]+)', content, re.MULTILINE))
 
     def _parse_go_mod(self):
-        """Parse go.mod for dependencies."""
-        mod_path = self.project_path / 'go.mod'
-        if mod_path.exists():
-            try:
-                content = mod_path.read_text()
-                deps = re.findall(r'^\s+([^\s]+)\s+v', content, re.MULTILINE)[:10]
-                self.external_deps.update([d.split('/')[-1] for d in deps])
-            except Exception:
-                pass
+        p = self.root / 'go.mod'
+        if p.is_file():
+            content = p.read_text(encoding='utf-8', errors='ignore')
+            self.external_deps.update(d.split('/')[-1] for d in re.findall(r'^\s+([^\s]+)\s+v', content, re.MULTILINE))
 
     def _detect_relationships(self):
-        """Detect relationships between components."""
-        component_names = set(self.components.keys())
-
-        for comp_name, comp_info in self.components.items():
-            for imp in comp_info.get('imports', []):
-                # Check if import references another component
-                for other_comp in component_names:
-                    if other_comp != comp_name and other_comp.lower() in imp.lower():
-                        self.relationships.append((comp_name, other_comp, 'uses'))
+        names = {n.lower(): n for n in self.components}
+        seen = set()
+        for comp, info in self.components.items():
+            for imp in info['imports']:
+                for seg in import_segments(imp):
+                    other = names.get(seg)
+                    if other and other != comp and (comp, other) not in seen:
+                        seen.add((comp, other))
+                        self.relationships.append((comp, other, 'uses'))
 
     def _classify_layers(self):
-        """Classify components into architectural layers."""
-        for comp_name, comp_info in self.components.items():
-            layer = comp_info.get('type', 'unknown')
-            if layer != 'unknown':
-                self.layers[layer].append(comp_name)
-            else:
-                self.layers['other'].append(comp_name)
-
-
-class DiagramGenerator:
-    """Base class for diagram generators."""
-
-    def __init__(self, scan_result: Dict):
-        self.components = scan_result['components']
-        self.relationships = scan_result['relationships']
-        self.layers = scan_result['layers']
-        self.technologies = scan_result['technologies']
-        self.external_deps = scan_result['external_deps']
-
-    def generate(self, diagram_type: str) -> str:
-        """Generate diagram based on type."""
-        if diagram_type == 'component':
-            return self._generate_component_diagram()
-        elif diagram_type == 'layer':
-            return self._generate_layer_diagram()
-        elif diagram_type == 'deployment':
-            return self._generate_deployment_diagram()
-        else:
-            return self._generate_component_diagram()
-
-    def _generate_component_diagram(self) -> str:
-        raise NotImplementedError
-
-    def _generate_layer_diagram(self) -> str:
-        raise NotImplementedError
-
-    def _generate_deployment_diagram(self) -> str:
-        raise NotImplementedError
-
-
-class MermaidGenerator(DiagramGenerator):
-    """Generate Mermaid diagrams."""
-
-    def _generate_component_diagram(self) -> str:
-        lines = ['graph TD']
-
-        # Add components
-        for name, info in self.components.items():
-            safe_name = self._safe_id(name)
-            file_count = info.get('files', 0)
-            lines.append(f'    {safe_name}["{name}<br/>{file_count} files"]')
-
-        # Add relationships
-        seen = set()
-        for src, dst, rel_type in self.relationships:
-            key = (src, dst)
-            if key not in seen:
-                seen.add(key)
-                lines.append(f'    {self._safe_id(src)} --> {self._safe_id(dst)}')
-
-        # Add external dependencies if any
-        if self.external_deps:
-            lines.append('')
-            lines.append('    subgraph External')
-            for dep in list(self.external_deps)[:5]:
-                safe_dep = self._safe_id(dep)
-                lines.append(f'        {safe_dep}(("{dep}"))')
-            lines.append('    end')
-
-        return '\n'.join(lines)
-
-    def _generate_layer_diagram(self) -> str:
-        lines = ['graph TB']
-
-        layer_order = ['presentation', 'api', 'business', 'data', 'infrastructure', 'other']
-
-        for layer in layer_order:
-            components = self.layers.get(layer, [])
-            if components:
-                lines.append(f'    subgraph {layer.title()} Layer')
-                for comp in components:
-                    safe_comp = self._safe_id(comp)
-                    lines.append(f'        {safe_comp}["{comp}"]')
-                lines.append('    end')
-                lines.append('')
-
-        # Add layer relationships (top-down)
-        prev_layer = None
-        for layer in layer_order:
-            if self.layers.get(layer):
-                if prev_layer and self.layers.get(prev_layer):
-                    first_prev = self._safe_id(self.layers[prev_layer][0])
-                    first_curr = self._safe_id(self.layers[layer][0])
-                    lines.append(f'    {first_prev} -.-> {first_curr}')
-                prev_layer = layer
-
-        return '\n'.join(lines)
-
-    def _generate_deployment_diagram(self) -> str:
-        lines = ['graph LR']
-
-        # Client
-        lines.append('    subgraph Client')
-        lines.append('        browser["Browser/Mobile"]')
-        lines.append('    end')
-        lines.append('')
-
-        # Determine if we have typical deployment components
-        has_api = any('api' in t for t in self.technologies)
-        has_docker = 'docker' in self.technologies
-        has_k8s = 'kubernetes' in self.technologies
-
-        # Application tier
-        lines.append('    subgraph Application')
-        if has_k8s:
-            lines.append('        k8s["Kubernetes Cluster"]')
-        elif has_docker:
-            lines.append('        docker["Docker Container"]')
-        else:
-            lines.append('        app["Application Server"]')
-        lines.append('    end')
-        lines.append('')
-
-        # Data tier
-        lines.append('    subgraph Data')
-        lines.append('        db[("Database")]')
-        if self.external_deps:
-            lines.append('        cache[("Cache")]')
-        lines.append('    end')
-        lines.append('')
-
-        # Connections
-        if has_k8s:
-            lines.append('    browser --> k8s')
-            lines.append('    k8s --> db')
-        elif has_docker:
-            lines.append('    browser --> docker')
-            lines.append('    docker --> db')
-        else:
-            lines.append('    browser --> app')
-            lines.append('    app --> db')
-
-        return '\n'.join(lines)
-
-    def _safe_id(self, name: str) -> str:
-        """Convert name to safe Mermaid ID."""
-        return re.sub(r'[^a-zA-Z0-9]', '_', name)
-
-
-class PlantUMLGenerator(DiagramGenerator):
-    """Generate PlantUML diagrams."""
-
-    def _generate_component_diagram(self) -> str:
-        lines = ['@startuml', 'skinparam componentStyle rectangle', '']
-
-        # Add components
-        for name, info in self.components.items():
-            file_count = info.get('files', 0)
-            lines.append(f'component "{name}\\n({file_count} files)" as {self._safe_id(name)}')
-
-        lines.append('')
-
-        # Add relationships
-        seen = set()
-        for src, dst, rel_type in self.relationships:
-            key = (src, dst)
-            if key not in seen:
-                seen.add(key)
-                lines.append(f'{self._safe_id(src)} --> {self._safe_id(dst)}')
-
-        # External dependencies
-        if self.external_deps:
-            lines.append('')
-            lines.append('package "External Dependencies" {')
-            for dep in list(self.external_deps)[:5]:
-                lines.append(f'  [{dep}]')
-            lines.append('}')
-
-        lines.append('')
-        lines.append('@enduml')
-        return '\n'.join(lines)
-
-    def _generate_layer_diagram(self) -> str:
-        lines = ['@startuml', 'skinparam packageStyle rectangle', '']
-
-        layer_order = ['presentation', 'api', 'business', 'data', 'infrastructure', 'other']
-
-        for layer in layer_order:
-            components = self.layers.get(layer, [])
-            if components:
-                lines.append(f'package "{layer.title()} Layer" {{')
-                for comp in components:
-                    lines.append(f'  [{comp}]')
-                lines.append('}')
-                lines.append('')
-
-        lines.append('@enduml')
-        return '\n'.join(lines)
-
-    def _generate_deployment_diagram(self) -> str:
-        lines = ['@startuml', '']
-
-        lines.append('node "Client" {')
-        lines.append('  [Browser/Mobile] as browser')
-        lines.append('}')
-        lines.append('')
-
-        has_docker = 'docker' in self.technologies
-        has_k8s = 'kubernetes' in self.technologies
-
-        lines.append('node "Application Server" {')
-        if has_k8s:
-            lines.append('  [Kubernetes Cluster] as app')
-        elif has_docker:
-            lines.append('  [Docker Container] as app')
-        else:
-            lines.append('  [Application] as app')
-        lines.append('}')
-        lines.append('')
-
-        lines.append('database "Data Store" {')
-        lines.append('  [Database] as db')
-        lines.append('}')
-        lines.append('')
-
-        lines.append('browser --> app')
-        lines.append('app --> db')
-        lines.append('')
-        lines.append('@enduml')
-        return '\n'.join(lines)
-
-    def _safe_id(self, name: str) -> str:
-        """Convert name to safe PlantUML ID."""
-        return re.sub(r'[^a-zA-Z0-9]', '_', name)
-
-
-class ASCIIGenerator(DiagramGenerator):
-    """Generate ASCII diagrams."""
-
-    def _generate_component_diagram(self) -> str:
-        lines = []
-        lines.append('=' * 60)
-        lines.append('COMPONENT DIAGRAM')
-        lines.append('=' * 60)
-        lines.append('')
-
-        # Components
-        lines.append('Components:')
-        lines.append('-' * 40)
-        for name, info in self.components.items():
-            file_count = info.get('files', 0)
-            comp_type = info.get('type', 'unknown')
-            lines.append(f'  [{name}]')
-            lines.append(f'      Files: {file_count}')
-            lines.append(f'      Type: {comp_type}')
-            lines.append('')
-
-        # Relationships
-        if self.relationships:
-            lines.append('Relationships:')
-            lines.append('-' * 40)
-            seen = set()
-            for src, dst, rel_type in self.relationships:
-                key = (src, dst)
-                if key not in seen:
-                    seen.add(key)
-                    lines.append(f'  {src} --> {dst}')
-            lines.append('')
-
-        # External dependencies
-        if self.external_deps:
-            lines.append('External Dependencies:')
-            lines.append('-' * 40)
-            for dep in list(self.external_deps)[:10]:
-                lines.append(f'  - {dep}')
-
-        lines.append('')
-        lines.append('=' * 60)
-        return '\n'.join(lines)
-
-    def _generate_layer_diagram(self) -> str:
-        lines = []
-        lines.append('=' * 60)
-        lines.append('LAYERED ARCHITECTURE')
-        lines.append('=' * 60)
-        lines.append('')
-
-        layer_order = ['presentation', 'api', 'business', 'data', 'infrastructure', 'other']
-
-        for layer in layer_order:
-            components = self.layers.get(layer, [])
-            if components:
-                lines.append(f'+{"-" * 56}+')
-                lines.append(f'| {layer.upper():^54} |')
-                lines.append(f'+{"-" * 56}+')
-                for comp in components:
-                    lines.append(f'|   [{comp:^48}]   |')
-                lines.append(f'+{"-" * 56}+')
-                lines.append('           |')
-                lines.append('           v')
-
-        # Remove last arrow
-        if lines[-2:] == ['           |', '           v']:
-            lines = lines[:-2]
-
-        lines.append('')
-        lines.append('=' * 60)
-        return '\n'.join(lines)
-
-    def _generate_deployment_diagram(self) -> str:
-        lines = []
-        lines.append('=' * 60)
-        lines.append('DEPLOYMENT DIAGRAM')
-        lines.append('=' * 60)
-        lines.append('')
-
-        has_docker = 'docker' in self.technologies
-        has_k8s = 'kubernetes' in self.technologies
-
-        # Client tier
-        lines.append('+----------------------+')
-        lines.append('|       CLIENT         |')
-        lines.append('|  [Browser/Mobile]    |')
-        lines.append('+----------+-----------+')
-        lines.append('           |')
-        lines.append('           v')
-
-        # Application tier
-        lines.append('+----------------------+')
-        lines.append('|     APPLICATION      |')
-        if has_k8s:
-            lines.append('| [Kubernetes Cluster] |')
-        elif has_docker:
-            lines.append('| [Docker Container]   |')
-        else:
-            lines.append('| [App Server]         |')
-        lines.append('+----------+-----------+')
-        lines.append('           |')
-        lines.append('           v')
-
-        # Data tier
-        lines.append('+----------------------+')
-        lines.append('|        DATA          |')
-        lines.append('|     [(Database)]     |')
-        lines.append('+----------------------+')
-
-        lines.append('')
-
-        # Technologies detected
-        if self.technologies:
-            lines.append('Technologies detected:')
-            lines.append('-' * 40)
-            for tech in sorted(self.technologies):
-                lines.append(f'  - {tech}')
-
-        lines.append('')
-        lines.append('=' * 60)
-        return '\n'.join(lines)
+        for name, info in sorted(self.components.items()):
+            self.layers[info['type'] if info['type'] != 'unknown' else 'other'].append(name)
+
+
+def datastores(scan: Dict) -> List[str]:
+    deps = {d.lower() for d in scan['external_deps']}
+    return [store for store, hints in DATASTORE_HINTS.items() if deps & set(hints)]
+
+
+def deployment_model(scan: Dict) -> Dict:
+    """Nodes and edges proven by files. Returns {'nodes': [(id, label, kind)], 'edges': [(a, b)]}."""
+    tech = set(scan['technologies'])
+    nodes, edges = [], []
+    runtime = [t for t in ('python', 'node', 'go', 'rust', 'java') if t in tech]
+    app_label = 'Application (' + ', '.join(runtime) + ')' if runtime else 'Application'
+    nodes.append(('app', app_label, 'app'))
+    host = None
+    if 'kubernetes' in tech:
+        host = ('host', 'Kubernetes manifests', 'host')
+    elif 'docker-compose' in tech:
+        host = ('host', 'Docker Compose', 'host')
+    elif 'docker' in tech:
+        host = ('host', 'Docker image', 'host')
+    if host:
+        nodes.append(host)
+        edges.append(('host', 'app'))
+    if 'frontend' in tech:
+        nodes.insert(0, ('client', 'Browser client', 'client'))
+        edges.append(('client', 'app'))
+    for i, store in enumerate(datastores(scan)):
+        nodes.append((f'store{i}', store, 'store'))
+        edges.append(('app', f'store{i}'))
+    return {'nodes': nodes, 'edges': edges}
+
+
+def sid(name: str) -> str:
+    return re.sub(r'[^a-zA-Z0-9]', '_', name)
+
+
+class Renderer:
+    def __init__(self, scan: Dict):
+        self.s = scan
+
+    def generate(self, kind: str) -> str:
+        return getattr(self, f'_{kind}')()
+
+
+class MermaidGenerator(Renderer):
+    def _component(self) -> str:
+        out = ['graph TD']
+        for n, info in sorted(self.s['components'].items()):
+            out.append(f'    {sid(n)}["{n}<br/>{info["files"]} files"]')
+        for a, b, _ in self.s['relationships']:
+            out.append(f'    {sid(a)} --> {sid(b)}')
+        if self.s['external_deps']:
+            out += ['', '    subgraph External']
+            for d in self.s['external_deps']:
+                out.append(f'        ext_{sid(d)}(("{d}"))')
+            out.append('    end')
+        return '\n'.join(out)
+
+    def _layer(self) -> str:
+        out = ['graph TB']
+        for layer in LAYER_ORDER:
+            comps = self.s['layers'].get(layer, [])
+            if comps:
+                out.append(f'    subgraph {layer.title()}["{layer.title()} layer"]')
+                out += [f'        {sid(c)}["{c}"]' for c in comps]
+                out += ['    end', '']
+        for a, b, _ in self.s['relationships']:
+            out.append(f'    {sid(a)} --> {sid(b)}')
+        return '\n'.join(out)
+
+    def _deployment(self) -> str:
+        m = deployment_model(self.s)
+        out = ['graph LR']
+        for i, label, kind in m['nodes']:
+            out.append(f'    {i}[("{label}")]' if kind == 'store' else f'    {i}["{label}"]')
+        out += [f'    {a} --> {b}' for a, b in m['edges']]
+        return '\n'.join(out)
+
+
+class PlantUMLGenerator(Renderer):
+    def _component(self) -> str:
+        out = ['@startuml']
+        for n, info in sorted(self.s['components'].items()):
+            out.append(f'component "{n} ({info["files"]} files)" as {sid(n)}')
+        for a, b, _ in self.s['relationships']:
+            out.append(f'{sid(a)} --> {sid(b)}')
+        for d in self.s['external_deps']:
+            out.append(f'cloud "{d}" as ext_{sid(d)}')
+        out.append('@enduml')
+        return '\n'.join(out)
+
+    def _layer(self) -> str:
+        out = ['@startuml']
+        for layer in LAYER_ORDER:
+            comps = self.s['layers'].get(layer, [])
+            if comps:
+                out.append(f'package "{layer.title()} layer" {{')
+                out += [f'  component "{c}" as {sid(c)}' for c in comps]
+                out.append('}')
+        for a, b, _ in self.s['relationships']:
+            out.append(f'{sid(a)} --> {sid(b)}')
+        out.append('@enduml')
+        return '\n'.join(out)
+
+    def _deployment(self) -> str:
+        m = deployment_model(self.s)
+        out = ['@startuml']
+        for i, label, kind in m['nodes']:
+            out.append(f'database "{label}" as {i}' if kind == 'store' else f'node "{label}" as {i}')
+        out += [f'{a} --> {b}' for a, b in m['edges']]
+        out.append('@enduml')
+        return '\n'.join(out)
+
+
+class ASCIIGenerator(Renderer):
+    def _component(self) -> str:
+        out = ['COMPONENT DIAGRAM', '-' * 40]
+        rel = defaultdict(list)
+        for a, b, _ in self.s['relationships']:
+            rel[a].append(b)
+        for n, info in sorted(self.s['components'].items()):
+            out.append(f'[{n}] ({info["files"]} files, {info["type"]})')
+            for b in rel.get(n, []):
+                out.append(f'    +--> [{b}]')
+        if self.s['external_deps']:
+            out += ['', 'External dependencies: ' + ', '.join(self.s['external_deps'])]
+        return '\n'.join(out)
+
+    def _layer(self) -> str:
+        out = ['LAYER DIAGRAM', '-' * 40]
+        for layer in LAYER_ORDER:
+            comps = self.s['layers'].get(layer, [])
+            if comps:
+                out.append(f'{layer.upper():16} ' + '  '.join(f'[{c}]' for c in comps))
+        out.append('')
+        for a, b, _ in self.s['relationships']:
+            out.append(f'  {a} --> {b}')
+        return '\n'.join(out)
+
+    def _deployment(self) -> str:
+        m = deployment_model(self.s)
+        label = {i: l for i, l, _ in m['nodes']}
+        out = ['DEPLOYMENT DIAGRAM (only what the files prove)', '-' * 40]
+        out += [f'[{label[a]}] --> [{label[b]}]' for a, b in m['edges']]
+        if not m['edges']:
+            out.append(f'[{m["nodes"][0][1]}]  (no Dockerfile, compose/k8s files, data-store or frontend dependency found)')
+        return '\n'.join(out)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        description='Draw an architecture diagram from a project directory (read from its folders, imports and manifests)',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='''Examples:
+  architecture_diagram_generator.py ./my-project --format mermaid
+  architecture_diagram_generator.py ./my-project --format plantuml --type layer
+  architecture_diagram_generator.py ./my-project --format json
+  architecture_diagram_generator.py ./my-project --format ascii -o architecture.txt
+
+Formats: mermaid (default), plantuml, ascii (alias: text), json (scan results plus all three diagrams).
+Types:   component (default), layer, deployment.
+Exit codes: 0 diagram produced, 2 unusable input.''')
+    p.add_argument('project_path', nargs='?', help='Path to the project directory')
+    p.add_argument('--input', dest='input_path', help='Path to the project directory (same as the positional)')
+    p.add_argument('--format', '-f', choices=['mermaid', 'plantuml', 'ascii', 'text', 'json'], default='mermaid')
+    p.add_argument('--type', '-t', choices=['component', 'layer', 'deployment'], default='component')
+    p.add_argument('--output', '-o', help='Write the result to this file instead of stdout')
+    p.add_argument('--verbose', '-v', action='store_true', help='Print scan details to stderr')
+    p.add_argument('--json', action='store_true', help='Alias for --format json')
+    return p
+
+
+def fail(msg: str):
+    print(f'BLOCKED: {msg}', file=sys.stderr)
+    sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description='Generate architecture diagrams from project structure',
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='''
-Examples:
-  %(prog)s ./my-project --format mermaid
-  %(prog)s ./my-project --format plantuml --type layer
-  %(prog)s ./my-project --format ascii -o architecture.txt
+    args = build_parser().parse_args()
+    raw = args.input_path or args.project_path
+    if not raw:
+        fail('no project path given')
+    root = Path(raw).resolve()
+    if not root.exists():
+        fail(f'project path does not exist: {raw}')
+    if not root.is_dir():
+        fail(f'project path is not a directory: {raw}')
 
-Diagram types:
-  component   - Shows modules and their relationships (default)
-  layer       - Shows architectural layers
-  deployment  - Shows deployment topology
+    scan = ProjectScanner(root).scan()
+    if not scan['components']:
+        extra = (f' (only top-level files: {", ".join(scan["root_code_files"][:5])})'
+                 if scan['root_code_files'] else '')
+        fail(f'no code directories found under {raw}; a diagram needs at least one folder with source files{extra}')
 
-Output formats:
-  mermaid     - Mermaid.js format (default)
-  plantuml    - PlantUML format
-  ascii       - ASCII art format
-        '''
-    )
-
-    parser.add_argument(
-        'project_path',
-        help='Path to the project directory'
-    )
-    parser.add_argument(
-        '--format', '-f',
-        choices=['mermaid', 'plantuml', 'ascii'],
-        default='mermaid',
-        help='Output format (default: mermaid)'
-    )
-    parser.add_argument(
-        '--type', '-t',
-        choices=['component', 'layer', 'deployment'],
-        default='component',
-        help='Diagram type (default: component)'
-    )
-    parser.add_argument(
-        '--output', '-o',
-        help='Output file path (prints to stdout if not specified)'
-    )
-    parser.add_argument(
-        '--verbose', '-v',
-        action='store_true',
-        help='Enable verbose output'
-    )
-    parser.add_argument(
-        '--json',
-        action='store_true',
-        help='Output raw scan results as JSON'
-    )
-
-    args = parser.parse_args()
-
-    project_path = Path(args.project_path).resolve()
-    if not project_path.exists():
-        print(f"Error: Project path does not exist: {project_path}", file=sys.stderr)
-        sys.exit(2)
-
-    if not project_path.is_dir():
-        print(f"Error: Project path is not a directory: {project_path}", file=sys.stderr)
-        sys.exit(2)
-
-    if args.verbose:
-        print(f"Scanning project: {project_path}")
-
-    # Scan project
-    scanner = ProjectScanner(project_path)
-    scan_result = scanner.scan()
-
-    if args.verbose:
-        print(f"Found {len(scan_result['components'])} components")
-        print(f"Found {len(scan_result['relationships'])} relationships")
-        print(f"Technologies: {', '.join(scan_result['technologies']) or 'none detected'}")
-
-    # Output raw JSON if requested
-    if args.json:
-        output = json.dumps(scan_result, indent=2)
-        if args.output:
-            Path(args.output).write_text(output)
-            print(f"Results written to {args.output}")
-        else:
-            print(output)
-        return
-
-    # Generate diagram
-    generators = {
-        'mermaid': MermaidGenerator,
-        'plantuml': PlantUMLGenerator,
-        'ascii': ASCIIGenerator,
-    }
-
-    generator = generators[args.format](scan_result)
-    diagram = generator.generate(args.type)
-
-    # Output
-    if args.output:
-        Path(args.output).write_text(diagram)
-        print(f"Diagram written to {args.output}")
+    fmt = 'json' if args.json else args.format
+    if fmt == 'json':
+        gens = {'mermaid': MermaidGenerator, 'plantuml': PlantUMLGenerator, 'ascii': ASCIIGenerator}
+        scan = dict(scan)
+        scan['verdict'] = 'OK'
+        scan['diagram_type'] = args.type
+        scan['diagrams'] = {k: g(scan).generate(args.type) for k, g in gens.items()}
+        result = json.dumps(scan, indent=2)
     else:
-        print(diagram)
+        gen = {'mermaid': MermaidGenerator, 'plantuml': PlantUMLGenerator,
+               'ascii': ASCIIGenerator, 'text': ASCIIGenerator}[fmt]
+        result = gen(scan).generate(args.type)
+
+    note = (f'OK: {len(scan["components"])} components, {len(scan["relationships"])} relationships, '
+            f'{len(scan["external_deps"])} external dependencies read from {root.name}/')
+    if args.output:
+        try:
+            Path(args.output).write_text(result + '\n', encoding='utf-8')
+        except OSError as e:
+            fail(f'cannot write {args.output}: {e}')
+        print(f'{note}; written to {args.output}')
+    else:
+        print(result)
+        print(note, file=sys.stderr)
+    if args.verbose:
+        print(f'technologies: {", ".join(scan["technologies"]) or "none detected"}', file=sys.stderr)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

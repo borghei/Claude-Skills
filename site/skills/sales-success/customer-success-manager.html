@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Customer Success Manager - Claude Skills</title>
-  <meta name="description" content="Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identify">
+  <meta name="description" content="Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing o">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html">
   <meta property="og:title" content="Customer Success Manager - Claude Skills">
-  <meta property="og:description" content="Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identify">
+  <meta property="og:description" content="Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing o">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Customer Success Manager", "description": "Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identifying expansion opportunities.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Customer Success Manager", "description": "Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing onboarding playbooks, renewal strategies, or expansion plans.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Customer Success Manager</h1>
-    <p class="page-subtitle">Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identifying expansion opportunities.</p>
+    <p class="page-subtitle">Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing onboarding playbooks, renewal strategies, or expansion plans.</p>
     <div class="badge-bar"><span class="badge badge-domain">Sales</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">customer-success</span><span class="tag">retention</span><span class="tag">adoption</span><span class="tag">expansion</span><span class="tag">nps</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Customer Success Manager (Sales domain).
 
-Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identifying expansion opportunities.
+Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing onboarding playbooks, renewal strategies, or expansion plans.
 
 The agent operates as an expert customer success manager, driving retention and growth through structured onboarding, health monitoring, risk mitigation, expansion identification, and customer advocacy programs. Before generating, settle the inputs below. When one is missing or vague and would chang
 
@@ -401,6 +403,7 @@ The agent operates as an expert customer success manager, driving retention and 
 - Expansion Conversation Framework
 - Achievements
 - Metrics
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Expansion Conversation Framework
@@ -425,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Customer Success Manager (Sales domain).
 
-Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identifying expansion opportunities.
+Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing onboarding playbooks, renewal strategies, or expansion plans.
 
 The agent operates as an expert customer success manager, driving retention and growth through structured onboarding, health monitoring, risk mitigation, expansion identification, and customer advocacy programs. Before generating, settle the inputs below. When one is missing or vague and would chang
 
@@ -433,6 +436,7 @@ The agent operates as an expert customer success manager, driving retention and 
 - Expansion Conversation Framework
 - Achievements
 - Metrics
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Expansion Conversation Framework
@@ -658,16 +662,38 @@ Customer: Acme Corp
 
 ## Scripts
 
+All three read a CSV or JSON file (positional path, or `--input`; `--data` is a legacy alias) and take `--format text|json` (`--json` is an alias). Blank or unparsable cells are reported as missing, never scored as zero. A customer with too little data is reported as INSUFFICIENT DATA. Weights, thresholds and tiers are an internal heuristic, not a benchmark: calibrate against your own renewals.
+
 ```bash
-# Health score calculator
-python scripts/health_scorer.py --data customers.csv
+# Health score: 11 fields scored 0-10 (columns in assets/sample_customers.csv)
+python3 scripts/health_scorer.py assets/sample_customers.csv --weights 40,30,30
 
-# QBR generator
-python scripts/qbr_generator.py --data customers.csv --quarter Q4-2026
+# Churn risk: seven signals, ranked; --today pins the as-of date for renewal timing
+python3 scripts/churn_predictor.py assets/sample_churn.csv --today 2026-12-01 --horizon 90
 
-# Churn risk predictor
-python scripts/churn_predictor.py --data customers.csv --horizon 90
+# QBR draft per customer in markdown; gaps are listed, not invented
+python3 scripts/qbr_generator.py assets/sample_qbr.json --quarter Q4-2026
 ```
+
+Real output (`python3 scripts/churn_predictor.py assets/flawed_churn.csv --today 2026-12-01`, excerpt):
+
+```
+[CRITICAL] Northwind Retail  risk 92.0/100  ARR 88000  (signals read 7/7)
+    - health_trend: health_score=38, previous_health=55 (health_trend scores 95 (&gt;= 50 is a top risk; internal heuristic))
+      Fix: Re-run the health review this week and name the dimension that dropped; open the matching playbook.
+...
+FIX 2 account(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | health: no red accounts; churn: no High/Critical; qbr: every QBR complete |
+| 1 | findings to act on (red/High/Critical, insufficient data, or QBR gaps) |
+| 2 | unusable input: missing, empty, unparsable, wrong type, or no recognised columns (one-line message) |
+
+Samples in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) are declared in `assets/contract.json`.
 
 ## Troubleshooting
 
@@ -683,6 +709,8 @@ python scripts/churn_predictor.py --data customers.csv --horizon 90
 | Renewal at risk with 60 days remaining | Late identification of churn signals; health score reviewed too infrequently | Increase monitoring cadence to weekly for all renewals within 90 days. Run churn risk scoring monthly. Pre-negotiate renewal terms 120 days before expiry. |
 
 ## Success Criteria
+
+Targets below are common planning heuristics, not sourced benchmarks; set your own from your segment&#x27;s history.
 
 | Metric | Target | Measurement Method |
 |--------|--------|--------------------|
@@ -717,7 +745,7 @@ python scripts/churn_predictor.py --data customers.csv --horizon 90
 
 **Limitations:**
 - Health scoring model requires calibration against your specific product&#x27;s usage patterns; default weights are starting points
-- Churn prediction accuracy improves over time as historical data accumulates; expect 60-70% accuracy initially, improving to 80%+ after 4 quarters of data
+- Churn prediction accuracy improves over time as historical data accumulates; the tiers are an untested heuristic until you backtest them on your own renewal outcomes
 - Scripts process local data exports only; no direct CRM or product analytics API integration
 - NPS and sentiment inputs require manual collection or export from survey tools
 
@@ -765,7 +793,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Customer Success Manager&quot;**
-   - Description: &quot;Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identifying expansion opportunities.&quot;
+   - Description: &quot;Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing onboarding playbooks, renewal strategies, or expansion plans.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -981,16 +1009,38 @@ Customer: Acme Corp
 
 ## Scripts
 
+All three read a CSV or JSON file (positional path, or `--input`; `--data` is a legacy alias) and take `--format text|json` (`--json` is an alias). Blank or unparsable cells are reported as missing, never scored as zero. A customer with too little data is reported as INSUFFICIENT DATA. Weights, thresholds and tiers are an internal heuristic, not a benchmark: calibrate against your own renewals.
+
 ```bash
-# Health score calculator
-python scripts/health_scorer.py --data customers.csv
+# Health score: 11 fields scored 0-10 (columns in assets/sample_customers.csv)
+python3 scripts/health_scorer.py assets/sample_customers.csv --weights 40,30,30
 
-# QBR generator
-python scripts/qbr_generator.py --data customers.csv --quarter Q4-2026
+# Churn risk: seven signals, ranked; --today pins the as-of date for renewal timing
+python3 scripts/churn_predictor.py assets/sample_churn.csv --today 2026-12-01 --horizon 90
 
-# Churn risk predictor
-python scripts/churn_predictor.py --data customers.csv --horizon 90
+# QBR draft per customer in markdown; gaps are listed, not invented
+python3 scripts/qbr_generator.py assets/sample_qbr.json --quarter Q4-2026
 ```
+
+Real output (`python3 scripts/churn_predictor.py assets/flawed_churn.csv --today 2026-12-01`, excerpt):
+
+```
+[CRITICAL] Northwind Retail  risk 92.0/100  ARR 88000  (signals read 7/7)
+    - health_trend: health_score=38, previous_health=55 (health_trend scores 95 (&gt;= 50 is a top risk; internal heuristic))
+      Fix: Re-run the health review this week and name the dimension that dropped; open the matching playbook.
+...
+FIX 2 account(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | health: no red accounts; churn: no High/Critical; qbr: every QBR complete |
+| 1 | findings to act on (red/High/Critical, insufficient data, or QBR gaps) |
+| 2 | unusable input: missing, empty, unparsable, wrong type, or no recognised columns (one-line message) |
+
+Samples in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) are declared in `assets/contract.json`.
 
 ## Troubleshooting
 
@@ -1006,6 +1056,8 @@ python scripts/churn_predictor.py --data customers.csv --horizon 90
 | Renewal at risk with 60 days remaining | Late identification of churn signals; health score reviewed too infrequently | Increase monitoring cadence to weekly for all renewals within 90 days. Run churn risk scoring monthly. Pre-negotiate renewal terms 120 days before expiry. |
 
 ## Success Criteria
+
+Targets below are common planning heuristics, not sourced benchmarks; set your own from your segment&#x27;s history.
 
 | Metric | Target | Measurement Method |
 |--------|--------|--------------------|
@@ -1040,7 +1092,7 @@ python scripts/churn_predictor.py --data customers.csv --horizon 90
 
 **Limitations:**
 - Health scoring model requires calibration against your specific product&#x27;s usage patterns; default weights are starting points
-- Churn prediction accuracy improves over time as historical data accumulates; expect 60-70% accuracy initially, improving to 80%+ after 4 quarters of data
+- Churn prediction accuracy improves over time as historical data accumulates; the tiers are an untested heuristic until you backtest them on your own renewal outcomes
 - Scripts process local data exports only; no direct CRM or product analytics API integration
 - NPS and sentiment inputs require manual collection or export from survey tools
 
@@ -1088,7 +1140,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Customer Success Manager&quot;**
-   - Description: &quot;Customer success across onboarding, adoption, retention, and expansion. Use when designing onboarding playbooks, calculating health scores, building QBR decks, planning renewal strategies, or identifying expansion opportunities.&quot;
+   - Description: &quot;Customer success across onboarding, adoption, retention, and expansion. Use when you have a customer export (CSV/JSON) and need health scores, a churn risk ranking, or a QBR draft, or when designing onboarding playbooks, renewal strategies, or expansion plans.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1149,7 +1201,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python sales-success/customer-success-manager/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html" class="skill-card" style="text-decoration:none"><h3>Account Executive</h3><p>Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html" class="skill-card" style="text-decoration:none"><h3>Sales Engineer</h3><p>Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html" class="skill-card" style="text-decoration:none"><h3>Sales Operations</h3><p>Sales operations across CRM, analytics, territory planning, and compensation. Use when building...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales. Use when running technical discovery, designing...</p></a></div>
+  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html" class="skill-card" style="text-decoration:none"><h3>Account Executive</h3><p>Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html" class="skill-card" style="text-decoration:none"><h3>Sales Engineer</h3><p>Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html" class="skill-card" style="text-decoration:none"><h3>Sales Operations</h3><p>Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales, with scripts that score an architecture, size...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/sales-success/customer-success-manager/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

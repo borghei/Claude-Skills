@@ -1,0 +1,76 @@
+{
+  "alerts": [
+    {
+      "alert": "CheckoutDown",
+      "expr": "up{service=\"checkout\"} == 0",
+      "for": "2m",
+      "labels": {
+        "severity": "critical",
+        "service": "checkout",
+        "team": "payments"
+      },
+      "annotations": {
+        "summary": "CheckoutDown",
+        "runbook_url": "https://runbooks.example.com/checkoutdown"
+      },
+      "historical_data": {
+        "fires_per_day": 0.2,
+        "false_positive_rate": 0.05
+      }
+    },
+    {
+      "alert": "CheckoutHighLatency",
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service=\"checkout\"}[5m]))) > 0.8",
+      "for": "10m",
+      "labels": {
+        "severity": "warning",
+        "service": "checkout",
+        "team": "payments"
+      },
+      "annotations": {
+        "summary": "CheckoutHighLatency",
+        "runbook_url": "https://runbooks.example.com/checkouthighlatency"
+      },
+      "historical_data": {
+        "fires_per_day": 0.4,
+        "false_positive_rate": 0.1
+      }
+    },
+    {
+      "alert": "CheckoutErrorBudgetBurn",
+      "expr": "sum(rate(http_requests_total{service=\"checkout\",code=~\"5..\"}[1h])) / sum(rate(http_requests_total{service=\"checkout\"}[1h])) > 0.0144",
+      "for": "5m",
+      "labels": {
+        "severity": "warning",
+        "service": "checkout",
+        "team": "payments"
+      },
+      "annotations": {
+        "summary": "CheckoutErrorBudgetBurn",
+        "runbook_url": "https://runbooks.example.com/checkouterrorbudgetburn"
+      },
+      "historical_data": {
+        "fires_per_day": 0.1,
+        "false_positive_rate": 0.05
+      }
+    },
+    {
+      "alert": "CheckoutMemoryPressure",
+      "expr": "process_resident_memory_bytes{service=\"checkout\"} / 2147483648 > 0.95",
+      "for": "15m",
+      "labels": {
+        "severity": "warning",
+        "service": "checkout",
+        "team": "payments"
+      },
+      "annotations": {
+        "summary": "CheckoutMemoryPressure",
+        "runbook_url": "https://runbooks.example.com/checkoutmemorypressure"
+      },
+      "historical_data": {
+        "fires_per_day": 0.3,
+        "false_positive_rate": 0.1
+      }
+    }
+  ]
+}

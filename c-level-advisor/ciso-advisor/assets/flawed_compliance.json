@@ -1,0 +1,41 @@
+{
+  "company": "Flawed Co",
+  "target_frameworks": [
+    "soc2_type1",
+    "iso27001"
+  ],
+  "control_status": {
+    "soc2_type1": {
+      "security": {
+        "implemented": 10,
+        "in_progress": 5
+      },
+      "availability": {
+        "implemented": 2,
+        "in_progress": 2
+      },
+      "privacy": {
+        "implemented": 3,
+        "in_progress": 3
+      }
+    },
+    "iso27001": {
+      "organizational": {
+        "implemented": 20,
+        "in_progress": 8
+      },
+      "people": {
+        "implemented": 8,
+        "in_progress": 0
+      },
+      "physical": {
+        "implemented": 4,
+        "in_progress": 3
+      },
+      "technological": {
+        "implemented": 30,
+        "in_progress": 2
+      }
+    }
+  }
+}

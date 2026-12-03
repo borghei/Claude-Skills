@@ -1,325 +1,196 @@
 #!/usr/bin/env python3
 """
-eng_productivity_dashboard.py — Classify engineering teams by DORA + DevEx
-performance and surface intervention candidates.
+eng_productivity_dashboard.py - classify engineering teams by DORA band and flag
+reliability, on-call and developer-experience problems, from per-team metrics you supply.
 
-Reads a JSON of teams with per-team metrics; classifies each team into a
-band (Elite / High / Medium / Low / Needs intervention); identifies the
-top 3 dimensions to focus on per team; emits org rollup + per-team detail.
+A team needs at least 3 of the 4 DORA metrics (deploys_per_week, lead_time_hours_median,
+mttr_hours_median, change_fail_rate_pct) to be rated; otherwise it is reported UNRATED.
+Missing metrics are listed as missing, never scored as zero.
 
-Stdlib only. JSON or markdown output.
+DORA cut-offs are approximations of the DORA State of DevOps 2023 performance clusters
+(deploy: daily+ / weekly+ / monthly+; lead time: under 1 day / 1 week / 1 month;
+recovery: under 1 hour / 1 day / 1 week; change-fail rate: ~5% / 10% / 15%). The
+non-DORA thresholds (uptime, pages, CI, PR review, DevEx, flake, adoption) are internal
+heuristics and are labelled as such in every finding.
 
 Usage:
-    python3 eng_productivity_dashboard.py --input team_metrics.json
-    python3 eng_productivity_dashboard.py --input team_metrics.json --format markdown
+    python3 scripts/eng_productivity_dashboard.py assets/sample_team_metrics.json
+    python3 scripts/eng_productivity_dashboard.py --input team_metrics.json --format json
 
-Input schema:
-{
-  "as_of": "2026-05-27",
-  "org_name": "Acme",
-  "teams": [
-      {
-          "id": "team-payments",
-          "name": "Payments",
-          "engineers": 8,
-          "deploys_per_week": 12,
-          "lead_time_hours_median": 6,
-          "mttr_hours_median": 2,
-          "change_fail_rate_pct": 12,
-          "uptime_pct": 99.95,
-          "sev1_quarter": 0,
-          "on_call_pages_per_week": 3,
-          "after_hours_page_pct": 15,
-          "ci_minutes_median": 9,
-          "pr_review_hours_median": 5,
-          "devex_score": 75,
-          "test_flake_pct": 0.5,
-          "platform_adoption_pct": 85
-      }
-  ]
-}
+Input:
+{"org_name": "Acme", "as_of": "2026-05-27",
+ "teams": [{"id": "payments", "name": "Payments", "engineers": 8,
+            "deploys_per_week": 12, "lead_time_hours_median": 6, "mttr_hours_median": 0.5,
+            "change_fail_rate_pct": 4,
+            "uptime_pct": 99.95, "sev1_quarter": 0, "on_call_pages_per_week": 3,
+            "after_hours_page_pct": 15, "ci_minutes_median": 9, "pr_review_hours_median": 5,
+            "devex_score": 75, "test_flake_pct": 0.5, "platform_adoption_pct": 85}]}
+
+Exit codes: 0 every team rated and no findings, 1 findings or an UNRATED team, 2 unusable input.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
+from vpe_common import InputError, add_common_args, emit, fmt, input_path, load_object, number
 
-def _band_deploy(deploys_per_week: float) -> tuple[str, int]:
-    if deploys_per_week >= 7:
-        return ("elite", 25)
-    if deploys_per_week >= 1:
-        return ("high", 18)
-    if deploys_per_week >= 0.25:
-        return ("medium", 10)
-    return ("low", 3)
+POINTS = {"elite": 25, "high": 18, "medium": 10, "low": 3}
+SOURCE = "DORA State of DevOps 2023 clusters, approximated"
 
-
-def _band_lead_time(hours: float) -> tuple[str, int]:
-    if hours < 1:
-        return ("elite", 25)
-    if hours <= 168:
-        return ("high", 18)
-    if hours <= 720:
-        return ("medium", 10)
-    return ("low", 3)
-
-
-def _band_mttr(hours: float) -> tuple[str, int]:
-    if hours < 1:
-        return ("elite", 25)
-    if hours <= 24:
-        return ("high", 18)
-    if hours <= 168:
-        return ("medium", 10)
-    return ("low", 3)
-
-
-def _band_cfr(pct: float) -> tuple[str, int]:
-    if pct <= 15:
-        return ("elite", 25)
-    if pct <= 30:
-        return ("high", 18)
-    if pct <= 45:
-        return ("medium", 10)
-    return ("low", 3)
-
-
-OVERALL_BANDS = [
-    (88, "Elite"),
-    (65, "High"),
-    (40, "Medium"),
-    (20, "Low"),
-    (0, "Needs intervention"),
+# key, label, unit, bands (limit, band) best-first, higher_is_better, fix by band
+DORA = [
+    ("deploys_per_week", "deploy frequency", "/wk", [(7, "elite"), (1, "high"), (0.25, "medium")], True,
+     "ship smaller changes behind feature flags and automate the release so it can go out at least weekly"),
+    ("lead_time_hours_median", "lead time", "h", [(24, "elite"), (168, "high"), (720, "medium")], False,
+     "find the longest wait in commit-to-production (review queue, CI, manual approval) and cut it"),
+    ("mttr_hours_median", "time to restore", "h", [(1, "elite"), (24, "high"), (168, "medium")], False,
+     "add rollback-first runbooks and alert-to-page automation; practice with a game day"),
+    ("change_fail_rate_pct", "change fail rate", "%", [(5, "elite"), (10, "high"), (15, "medium")], False,
+     "add canary or progressive rollout and pre-merge checks on the services that cause the failures"),
 ]
 
-
-@dataclass
-class TeamReport:
-    id: str
-    name: str
-    engineers: int
-    dora_score: int
-    health_score: int
-    overall_band: str
-    deploy_band: str
-    lead_time_band: str
-    mttr_band: str
-    cfr_band: str
-    findings: list[str] = field(default_factory=list)
-    interventions: list[dict[str, Any]] = field(default_factory=list)
-
-
-def overall_band(score: int) -> str:
-    for threshold, label in OVERALL_BANDS:
-        if score >= threshold:
-            return label
-    return "Unknown"
-
-
-def assess_team(t: dict[str, Any]) -> TeamReport:
-    name = t.get("name", "")
-    tid = t.get("id", "")
-    engineers = int(t.get("engineers", 0) or 0)
-
-    deploys = float(t.get("deploys_per_week", 0) or 0)
-    lt = float(t.get("lead_time_hours_median", 99999) or 99999)
-    mttr = float(t.get("mttr_hours_median", 99999) or 99999)
-    cfr = float(t.get("change_fail_rate_pct", 100) or 100)
-
-    df_band, df_score = _band_deploy(deploys)
-    lt_band, lt_score = _band_lead_time(lt)
-    mttr_band, mttr_score = _band_mttr(mttr)
-    cfr_band, cfr_score = _band_cfr(cfr)
-    dora_score = df_score + lt_score + mttr_score + cfr_score  # max 100
-
-    health_score = dora_score
-    findings: list[str] = []
-    interventions: list[dict[str, Any]] = []
-
-    # Adjust health for non-DORA signals
-    uptime = float(t.get("uptime_pct", 100) or 100)
-    sev1 = int(t.get("sev1_quarter", 0) or 0)
-    if uptime < 99.9:
-        health_score -= 5
-        interventions.append({"area": "reliability",
-                              "action": f"uptime {uptime}% — drill into top incident drivers"})
-    if sev1 > 1:
-        health_score -= sev1 * 2
-        interventions.append({"area": "reliability",
-                              "action": f"{sev1} SEV1 this quarter — postmortem trends"})
-
-    on_call = float(t.get("on_call_pages_per_week", 0) or 0)
-    if on_call > 10:
-        health_score -= 5
-        interventions.append({"area": "on-call",
-                              "action": f"{on_call} pages/wk — noisy alerts; reduce paging"})
-    elif on_call > 5:
-        interventions.append({"area": "on-call",
-                              "action": f"{on_call} pages/wk — review alert hygiene"})
-
-    after_hours = float(t.get("after_hours_page_pct", 0) or 0)
-    if after_hours > 30:
-        health_score -= 5
-        interventions.append({"area": "on-call",
-                              "action": f"{after_hours}% after-hours pages — sleep disruption"})
-
-    ci = float(t.get("ci_minutes_median", 0) or 0)
-    if ci > 20:
-        health_score -= 5
-        interventions.append({"area": "productivity",
-                              "action": f"CI {ci}min — flow killer; optimize pipeline"})
-
-    pr_hours = float(t.get("pr_review_hours_median", 0) or 0)
-    if pr_hours > 24:
-        health_score -= 3
-        interventions.append({"area": "productivity",
-                              "action": f"PR review median {pr_hours}h — set review SLA"})
-
-    devex = int(t.get("devex_score", 0) or 0)
-    if devex and devex < 60:
-        health_score -= 5
-        interventions.append({"area": "devex",
-                              "action": f"DevEx score {devex} — interview top 3 friction"})
-
-    flake = float(t.get("test_flake_pct", 0) or 0)
-    if flake > 2:
-        interventions.append({"area": "quality",
-                              "action": f"test flake {flake}% — quarantine flakies"})
-
-    plat = int(t.get("platform_adoption_pct", 0) or 0)
-    if plat and plat < 60:
-        interventions.append({"area": "platform",
-                              "action": f"platform adoption {plat}% — identify blockers"})
-
-    if df_band in ("elite", "high"):
-        findings.append(f"deploy frequency: {df_band}")
-    if lt_band in ("elite", "high"):
-        findings.append(f"lead time: {lt_band}")
-    if mttr_band in ("elite", "high"):
-        findings.append(f"MTTR: {mttr_band}")
-    if cfr_band in ("elite", "high"):
-        findings.append(f"change fail rate: {cfr_band}")
-
-    health_score = max(0, min(100, health_score))
-
-    return TeamReport(
-        id=tid, name=name, engineers=engineers,
-        dora_score=dora_score, health_score=health_score,
-        overall_band=overall_band(health_score),
-        deploy_band=df_band, lead_time_band=lt_band,
-        mttr_band=mttr_band, cfr_band=cfr_band,
-        findings=findings, interventions=interventions[:5],
-    )
+# key, label, unit, flagged?(value), rule text, fix. All internal heuristics.
+HEURISTICS = [
+    ("uptime_pct", "uptime", "%", lambda v: v < 99.9, "below 99.9%",
+     "list the top 3 incident causes last quarter and fund the fix for the largest"),
+    ("sev1_quarter", "SEV1 incidents this quarter", "", lambda v: v >= 2, "2 or more",
+     "review the SEV1 postmortems for a shared cause and assign one owner to remove it"),
+    ("on_call_pages_per_week", "pages per week", "", lambda v: v > 5, "above 5",
+     "delete or downgrade the 3 noisiest alerts and require every page to have a runbook"),
+    ("after_hours_page_pct", "after-hours pages", "%", lambda v: v > 30, "above 30%",
+     "move non-urgent alerts to business hours and rotate on-call so no one carries it two weeks running"),
+    ("ci_minutes_median", "median CI time", "min", lambda v: v > 20, "above 20 minutes",
+     "parallelise the slowest test stage and cache dependencies; target under 10 minutes"),
+    ("pr_review_hours_median", "median PR review time", "h", lambda v: v > 24, "above 24 hours",
+     "set a 1-business-day review SLA and use a daily review slot"),
+    ("devex_score", "DevEx score", "", lambda v: v < 60, "below 60",
+     "interview 5 engineers for their top friction and publish the three fixes you will make this quarter"),
+    ("test_flake_pct", "test flake rate", "%", lambda v: v > 2, "above 2%",
+     "quarantine the flaky tests and give each an owner and a deadline"),
+    ("platform_adoption_pct", "platform adoption", "%", lambda v: v < 60, "below 60%",
+     "ask the non-adopting teams what blocks them and fix the top blocker"),
+]
+PCT_KEYS = {"change_fail_rate_pct", "uptime_pct", "after_hours_page_pct", "test_flake_pct",
+            "platform_adoption_pct", "devex_score"}
 
 
-def rollup(reports: list[TeamReport]) -> dict[str, Any]:
-    if not reports:
-        return {"avg_dora": 0, "avg_health": 0, "band_counts": {}}
-    avg_dora = round(sum(r.dora_score for r in reports) / len(reports), 1)
-    avg_health = round(sum(r.health_score for r in reports) / len(reports), 1)
-    bands: dict[str, int] = {}
+def band_of(value: float, bands: list[tuple[float, str]], higher: bool) -> str:
+    for limit, name in bands:
+        if (value >= limit) if higher else (value <= limit):
+            return name
+    return "low"
+
+
+def team_band(score: float) -> str:
+    return "Elite" if score >= 88 else "High" if score >= 65 else "Medium" if score >= 40 else "Low"
+
+
+def assess(t: dict[str, Any], i: int) -> dict[str, Any]:
+    where = f"teams[{i}]."
+    name = t.get("name") or t.get("id") or f"team {i + 1}"
+    vals: dict[str, float | None] = {}
+    for key in [d[0] for d in DORA] + [h[0] for h in HEURISTICS] + ["engineers"]:
+        vals[key] = number(t, key, where, lo=0, hi=100 if key in PCT_KEYS else None)
+    bands, points, missing = {}, [], []
+    findings: list[dict[str, str]] = []
+    for key, label, unit, cuts, higher, fix in DORA:
+        v = vals[key]
+        if v is None:
+            missing.append(key)
+            continue
+        b = band_of(v, cuts, higher)
+        bands[key] = b
+        points.append(POINTS[b])
+        if b in ("medium", "low"):
+            findings.append({"area": "delivery", "severity": b,
+                             "evidence": f"{name}: {label} {fmt(v)}{unit} is {b}",
+                             "rule": f"{b} band ({SOURCE})", "fix": fix})
+    for key, label, unit, flag, rule, fix in HEURISTICS:
+        v = vals[key]
+        if v is not None and flag(v):
+            findings.append({"area": key, "severity": "heuristic",
+                             "evidence": f"{name}: {label} {fmt(v)}{unit}",
+                             "rule": f"{rule} (internal heuristic)", "fix": fix})
+    rated = len(points) >= 3
+    score = round(sum(points) / len(points) * 4, 1) if rated else None
+    return {"id": t.get("id", ""), "name": name, "engineers": vals["engineers"],
+            "rated": rated, "dora_score": score, "band": team_band(score) if rated else "UNRATED",
+            "dora_bands": bands, "missing_metrics": missing, "findings": findings}
+
+
+def build(raw: dict[str, Any]) -> dict[str, Any]:
+    teams = raw.get("teams")
+    if not isinstance(teams, list) or not teams or any(not isinstance(t, dict) for t in teams):
+        raise InputError("teams must be a non-empty list of objects (see assets/sample_team_metrics.json)")
+    reports = [assess(t, i) for i, t in enumerate(teams)]
+    if not any(any(k in t for k in [d[0] for d in DORA] + [h[0] for h in HEURISTICS]) for t in teams):
+        raise InputError("no team has any recognised metric (deploys_per_week, lead_time_hours_median, ...)")
+    reports.sort(key=lambda r: (r["dora_score"] is not None, r["dora_score"] or 0))
+    rated = [r for r in reports if r["rated"]]
+    unrated = [r["name"] for r in reports if not r["rated"]]
+    findings = []
     for r in reports:
-        bands[r.overall_band] = bands.get(r.overall_band, 0) + 1
-    return {"avg_dora": avg_dora, "avg_health": avg_health, "band_counts": bands}
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Engineering Productivity Dashboard — {report.get('org_name','(unnamed)')}")
-    lines.append(f"_as of {report['as_of']}_\n")
-    ro = report["rollup"]
-    lines.append("## Org rollup")
-    lines.append(f"- Avg DORA score: **{ro['avg_dora']}/100**")
-    lines.append(f"- Avg health score: **{ro['avg_health']}/100**")
-    lines.append("- Band distribution: " +
-                ", ".join(f"{k} ({v})" for k, v in ro["band_counts"].items()))
-    lines.append("")
-    lines.append("## Per-team summary")
-    lines.append("| Team | Engineers | Deploy | Lead | MTTR | CFR | DORA | Health | Band |")
-    lines.append("|------|-----------|--------|------|------|-----|------|--------|------|")
-    for t in report["teams"]:
-        lines.append(
-            f"| {t['name']} | {t['engineers']} | {t['deploy_band']} | {t['lead_time_band']} | "
-            f"{t['mttr_band']} | {t['cfr_band']} | {t['dora_score']} | {t['health_score']} | "
-            f"{t['overall_band']} |"
-        )
-    lines.append("")
-    lines.append("## Team detail")
-    for t in report["teams"]:
-        lines.append(f"### {t['name']} ({t['id']}) — {t['overall_band']}")
-        lines.append(f"_engineers: {t['engineers']} | DORA: {t['dora_score']}/100 | "
-                    f"health: {t['health_score']}/100_")
-        if t["findings"]:
-            lines.append("\n**Strengths:**")
-            for f in t["findings"]:
-                lines.append(f"- {f}")
-        if t["interventions"]:
-            lines.append("\n**Suggested interventions:**")
-            for iv in t["interventions"]:
-                lines.append(f"- ({iv['area']}) {iv['action']}")
-        lines.append("")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Classify teams by DORA + DevEx; surface interventions",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of team metrics")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
-
-
-def main() -> int:
-    args = parse_args()
-    try:
-        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
-        return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    reports = [assess_team(t) for t in raw.get("teams", [])]
-    # Sort by health (low first; most need attention)
-    reports.sort(key=lambda r: r.health_score)
-    ro = rollup(reports)
-
-    out_data = {
-        "as_of": raw.get("as_of", ""),
-        "org_name": raw.get("org_name", ""),
-        "rollup": ro,
-        "teams": [
-            {
-                "id": r.id, "name": r.name, "engineers": r.engineers,
-                "dora_score": r.dora_score, "health_score": r.health_score,
-                "overall_band": r.overall_band,
-                "deploy_band": r.deploy_band, "lead_time_band": r.lead_time_band,
-                "mttr_band": r.mttr_band, "cfr_band": r.cfr_band,
-                "findings": r.findings, "interventions": r.interventions,
-            }
-            for r in reports
-        ],
+        if not r["rated"]:
+            findings.append({"team": r["name"], "area": "data", "severity": "unrated",
+                             "evidence": f"{r['name']}: only {4 - len(r['missing_metrics'])} of 4 DORA metrics given "
+                                         f"(missing {', '.join(r['missing_metrics'])})",
+                             "rule": "at least 3 of 4 DORA metrics are needed to rate a team",
+                             "fix": f"instrument {', '.join(r['missing_metrics'])} for {r['name']} and re-run"})
+        findings += [dict(f, team=r["name"]) for f in r["findings"]]
+    rank = {"unrated": 0, "low": 1, "medium": 2, "heuristic": 3}
+    findings.sort(key=lambda f: rank[f["severity"]])
+    return {
+        "org_name": raw.get("org_name", ""), "as_of": raw.get("as_of", ""),
+        "read": {"teams": len(reports), "rated": len(rated), "unrated": unrated},
+        "rollup": {"avg_dora_score": round(sum(r["dora_score"] for r in rated) / len(rated), 1) if rated else None,
+                   "band_counts": {b: sum(1 for r in rated if r["band"] == b) for b in
+                                   ("Elite", "High", "Medium", "Low") if any(r["band"] == b for r in rated)}},
+        "teams": reports, "findings": findings,
+        "next_actions": [f"{f['team']}: {f['fix']}" for f in findings[:3]],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
     }
 
-    out = render_markdown(out_data) if args.format == "markdown" else json.dumps(out_data, indent=2)
 
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+def render(res: dict[str, Any]) -> str:
+    r, ro = res["read"], res["rollup"]
+    L = [res["verdict"], "",
+         f"Read {r['teams']} team(s); {r['rated']} rated" + (f", UNRATED: {', '.join(r['unrated'])}" if r["unrated"] else "") + ".",
+         f"Average DORA score: {ro['avg_dora_score']}" if ro["avg_dora_score"] is not None else "No team could be rated.",
+         "", "| Team | Eng | Deploy | Lead | MTTR | CFR | DORA score | Band |", "|---|---|---|---|---|---|---|---|"]
+    for t in res["teams"]:
+        b = t["dora_bands"]
+        L.append(f"| {t['name']} | {fmt(t['engineers']) if t['engineers'] is not None else '-'} | "
+                 f"{b.get('deploys_per_week', '-')} | {b.get('lead_time_hours_median', '-')} | "
+                 f"{b.get('mttr_hours_median', '-')} | {b.get('change_fail_rate_pct', '-')} | "
+                 f"{t['dora_score'] if t['rated'] else '-'} | {t['band']} |")
+    gaps = [f"{t['name']}: {', '.join(t['missing_metrics'])}" for t in res["teams"]
+            if t["missing_metrics"] and t["rated"]]
+    if gaps:
+        L += ["", "Rated on 3 of 4 DORA metrics (missing): " + "; ".join(gaps)]
+    if res["findings"]:
+        L += ["", "## Findings"]
+        for f in res["findings"]:
+            L += [f"- {f['evidence']}", f"  Rule: {f['rule']}", f"  Fix: {f['fix']}"]
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    L += ["", "DORA scores describe teams and systems, not individuals."]
+    return "\n".join(L)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Classify teams by DORA band and flag friction",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_common_args(p, "per-team metrics")
+    args = p.parse_args(argv)
+    try:
+        res = build(load_object(input_path(args)))
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    emit(args, render(res), res)
+    return 0 if not res["findings"] else 1
 
 
 if __name__ == "__main__":

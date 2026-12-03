@@ -1,7 +1,7 @@
 ---
 name: whistleblower-compliance
 description: >
-  Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.
+  Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Use when auditing an existing whistleblower channel, preparing for the EU 50-worker deadline, or drafting a whistleblower policy.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -17,7 +17,7 @@ metadata:
 
 ## Overview
 
-Production-ready whistleblower compliance toolkit for auditing existing reporting systems and drafting compliant policies. Covers EU Directive 2019/1937, US SOX Section 806, US Dodd-Frank, and UK Public Interest Disclosure Act 1998. Operates in two modes: Mode A (Assessment) runs an 8-phase, 56-checkpoint audit of existing systems; Mode B (Drafting) generates jurisdiction-specific reporting policies.
+Production-ready whistleblower compliance toolkit for auditing existing reporting systems and drafting compliant policies. Covers EU Directive 2019/1937, US SOX Section 806, US Dodd-Frank, and UK Public Interest Disclosure Act 1998. Operates in two modes: Mode A (Assessment) checks the facts you declare about an existing system and reports gaps with a fix each (no invented score); Mode B (Drafting) generates jurisdiction-specific reporting policies.
 
 ## Table of Contents
 
@@ -34,7 +34,7 @@ Production-ready whistleblower compliance toolkit for auditing existing reportin
 
 Before generating output, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
-- **Mode: assess an existing system or draft a policy:** Mode A runs a 56-checkpoint audit with gap scoring; Mode B produces a policy skeleton — completely different artifacts.
+- **Mode: assess an existing system or draft a policy:** Mode A reports gaps from the facts you declare; Mode B produces a policy skeleton — completely different artifacts.
 - **Jurisdiction:** EU, US, or UK — sets which regulation's requirements, thresholds, and timelines apply (EU 7-day ack / 3-month feedback vs SOX 180-day filing).
 - **Headcount + org type:** EU thresholds differ (private 50+, public sector all); determines applicability and which sections are mandatory.
 - **Sector:** financial, healthcare, defense, nuclear, transport — triggers the Phase 8 sector-specific requirements.
@@ -45,40 +45,58 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### 1. Compliance Checker (`scripts/whistleblower_compliance_checker.py`)
 
-Assess an existing whistleblower system against regulatory requirements. Takes organizational parameters and outputs a compliance score with priority-classified gaps.
+Checks what you declare about the system. Anything you do not confirm is reported as a gap (never assumed to pass). No percentage score is shown: the tool reads declared yes/no facts and cannot judge quality. Input is flags or a JSON file (`assets/sample_system.json` shows every field).
 
 ```bash
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction EU --headcount 300 --sector financial \
-  --channels internal,external --has-designated-person \
-  --has-confidentiality --has-gdpr-measures --has-dissemination
+python3 scripts/whistleblower_compliance_checker.py assets/flawed_system.json
 
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction US --headcount 5000 --sector healthcare \
-  --channels internal --json
+python3 scripts/whistleblower_compliance_checker.py \
+  --jurisdiction EU --headcount 300 --sector financial --channels internal,external \
+  --has-designated-person --has-confidentiality --has-gdpr-measures --has-dissemination \
+  --has-acknowledgment-timeline --has-feedback-timeline \
+  --sector-measure aml-integration --sector-measure regulator-notification \
+  --sector-measure market-abuse-separation
 
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction UK --headcount 50 --sector technology \
-  --channels none
+python3 scripts/whistleblower_compliance_checker.py assets/flawed_system.json --format json
 ```
+
+Real output (excerpt of `assets/flawed_system.json`):
+
+```
+Read: EU Directive 2019/1937, headcount 300, sector financial, channels internal; confirmed: confidentiality
+
+[CRITICAL] Designated persons / Person appointed
+  input: has-designated-person not stated
+  rule:  EU Art. 9(1)(c): an impartial person or department competent to follow up on reports
+  fix:   Appoint a named primary and alternate (not in the reporter's management line) and record the mandate in writing
+...
+FIX 10 issues
+```
+
+Sector items (`aml-integration`, `patient-safety-integration`, ...) are an internal best-practice list, labelled heuristic in the output, not statute. EU size rules (Art. 8(3)-(4)) downgrade gaps to IMPROVEMENT for private entities under 50 workers outside financial services. US channel gaps are CRITICAL only with `--listed`.
 
 ### 2. Policy Scaffolder (`scripts/whistleblower_policy_scaffolder.py`)
 
-Generate a whistleblower policy skeleton pre-populated with required sections per regulatory framework.
+Generates a policy skeleton with the mandatory sections for the jurisdiction. Placeholders are marked `[CUSTOMIZE]` / `[INSERT ...]`. Headcount drives an applicability note (EU under 50 workers); `--sector` adds sector sections.
 
 ```bash
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction EU --org-type private --headcount 500 \
-  --org-name "Acme Corp"
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction EU --org-type private --headcount 500 --org-name "Acme Corp" --sector financial
 
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction US --org-type public --headcount 10000 \
-  --org-name "MegaCorp Inc" --json
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction US --org-type public --headcount 10000 --org-name "MegaCorp Inc" --format json
 
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction UK --org-type nonprofit --headcount 100 \
-  --org-name "CharityOrg" --output policy-draft.md
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction UK --org-type nonprofit --headcount 100 --org-name "CharityOrg" --output policy-draft.md
 ```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Checker: no CRITICAL or IMPORTANT gap (verdict `PASS`). Scaffolder: policy generated. |
+| 1 | Checker only: gaps to act on (verdict `FIX n issues`). |
+| 2 | Unusable input: missing/unknown jurisdiction, headcount below 1, unknown channel, empty or malformed JSON. One-line `error:` message on stderr. |
 
 ## Reference Guides
 
@@ -105,7 +123,7 @@ python scripts/whistleblower_policy_scaffolder.py \
 4. **Legal Review** -- Route draft through legal counsel for jurisdiction-specific validation
 5. **Approval & Publication** -- Obtain board/management approval and disseminate to all personnel
 
-### 8-Phase Assessment Framework
+### Manual Assessment Framework (see `references/assessment_checklist.md`)
 
 | Phase | Focus | Checkpoints |
 |-------|-------|-------------|
@@ -118,6 +136,8 @@ python scripts/whistleblower_policy_scaffolder.py \
 | 7. Data Protection/GDPR | Privacy compliance | 12 |
 | 8. Sector-Specific | Industry requirements | 6 |
 | **Total** | | **60** |
+
+The checker automates only the declared-fact items; the rest of the checklist is manual.
 
 ### Three Reporting Channels
 
@@ -150,7 +170,7 @@ python scripts/whistleblower_policy_scaffolder.py \
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Checker reports all CRITICAL | No system parameters provided | Provide accurate `--channels`, `--has-designated-person`, and other flags |
+| Checker reports many CRITICAL gaps | Flags not passed are treated as not in place | Pass every `--has-*` flag that is true, or use a JSON file |
 | Wrong jurisdiction requirements | Multi-jurisdiction entity using single jurisdiction | Run checker separately per jurisdiction; use strictest requirements |
 | Policy scaffold missing sections | Jurisdiction flag incorrect | Verify `--jurisdiction` matches EU, US, or UK |
 | Headcount threshold confusion | EU directive has different thresholds by entity type | Private sector: 50+ employees; public sector: all municipalities |
@@ -194,56 +214,9 @@ python scripts/whistleblower_policy_scaffolder.py \
 
 ## Tool Reference
 
-### `scripts/whistleblower_compliance_checker.py`
+Run `python3 scripts/<tool>.py --help` for the full flag list.
 
-Assess whistleblower system compliance against regulatory requirements.
+- `whistleblower_compliance_checker.py [input.json] [--jurisdiction EU|US|UK] [--headcount N] [--sector S] [--channels internal,external,none] [--has-designated-person] [--has-confidentiality] [--has-gdpr-measures] [--has-dissemination] [--has-acknowledgment-timeline] [--has-feedback-timeline] [--public-sector] [--listed] [--sector-measure ITEM] [--format text|json]`
+- `whistleblower_policy_scaffolder.py --jurisdiction EU|US|UK --org-type public|private|nonprofit --headcount N [--org-name NAME] [--sector S] [--output FILE] [--format text|json]`
 
-```
-usage: whistleblower_compliance_checker.py [-h] [--json]
-                                           --jurisdiction {EU,US,UK}
-                                           --headcount HEADCOUNT
-                                           --sector SECTOR
-                                           [--channels CHANNELS]
-                                           [--has-designated-person]
-                                           [--has-confidentiality]
-                                           [--has-gdpr-measures]
-                                           [--has-dissemination]
-                                           [--has-acknowledgment-timeline]
-                                           [--has-feedback-timeline]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --jurisdiction        Regulatory jurisdiction: EU, US, or UK
-  --headcount           Number of employees in the organization
-  --sector              Industry sector (financial, healthcare, technology, etc.)
-  --channels            Comma-separated channel types: internal, external, none
-  --has-designated-person  Designated person(s) appointed for handling reports
-  --has-confidentiality    Confidentiality measures in place
-  --has-gdpr-measures      GDPR/data protection measures implemented
-  --has-dissemination      Policy disseminated to all personnel
-  --has-acknowledgment-timeline  7-day acknowledgment timeline met
-  --has-feedback-timeline  3-month feedback timeline met
-```
-
-### `scripts/whistleblower_policy_scaffolder.py`
-
-Generate jurisdiction-specific whistleblower policy skeleton.
-
-```
-usage: whistleblower_policy_scaffolder.py [-h] [--json]
-                                          --jurisdiction {EU,US,UK}
-                                          --org-type {public,private,nonprofit}
-                                          --headcount HEADCOUNT
-                                          [--org-name ORG_NAME]
-                                          [--output OUTPUT]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --jurisdiction        Regulatory jurisdiction: EU, US, or UK
-  --org-type            Organization type
-  --headcount           Number of employees
-  --org-name            Organization name (used in policy template)
-  --output              Write policy to file instead of stdout
-```
+`--json` remains an alias for `--format json` on both tools.

@@ -4,12 +4,18 @@ C-Suite Ecosystem Mapper - Visualize advisor relationships and coverage.
 
 Maps the C-suite advisory ecosystem, identifies coverage gaps,
 tracks cross-functional dependencies, and generates ecosystem health reports.
+
+Input: --active NAME... or a JSON file {"active_skills": [...], "recent_queries":
+[{"routed_to": "CFO"}], "decisions_logged": 12}. Names match the role name or the
+skill path, case-insensitively. Use --demo for a labelled sample.
+
+Exit codes: 0 core coverage complete, 1 findings (core gap, unknown name, no
+decisions logged), 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
 
 ECOSYSTEM = {
@@ -55,154 +61,159 @@ CROSS_DEPENDENCIES = [
 ]
 
 
+REQUIRED = ("c_suite", "orchestration")  # gaps here are findings; "strategic" gaps are informational
+
+
+def die(msg):
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
 def map_ecosystem(data: dict) -> dict:
-    """Map the ecosystem and identify gaps."""
-    active_skills = data.get("active_skills", [])
-    recent_queries = data.get("recent_queries", [])
-    decision_count = data.get("decisions_logged", 0)
+    active_raw = data.get("active_skills")
+    if not isinstance(active_raw, list) or not all(isinstance(x, str) for x in active_raw):
+        die("'active_skills' must be a list of strings")
+    if not active_raw:
+        die("no active skills given: pass --active NAME... or a JSON file with 'active_skills'")
+    queries = data.get("recent_queries")
+    if queries is not None and not isinstance(queries, list):
+        die("'recent_queries' must be a list")
+    decisions = data.get("decisions_logged")
+    if decisions is not None and (not isinstance(decisions, int) or decisions < 0):
+        die("'decisions_logged' must be a non-negative integer")
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "ecosystem_summary": {
-            "total_skills": sum(len(cat) for cat in ECOSYSTEM.values()),
-            "active_skills": len(active_skills),
-            "categories": {},
-        },
-        "category_details": {},
-        "coverage_gaps": [],
-        "dependency_map": CROSS_DEPENDENCIES,
-        "utilization": {},
-        "recommendations": [],
-    }
+    active = {a.strip().lower() for a in active_raw}
+    known = set()
+    for skills in ECOSYSTEM.values():
+        for name, cfg in skills.items():
+            known |= {name.lower(), cfg["path"].lower()}
+    unknown = [a for a in active_raw if a.strip().lower() not in known]
 
-    # Category breakdown
-    for cat_name, skills in ECOSYSTEM.items():
-        active_in_cat = [s for s in skills if s in active_skills or skills[s]["path"] in active_skills]
-        coverage = len(active_in_cat) / len(skills) * 100 if skills else 0
+    findings, gaps, cats, details = [], [], {}, {}
+    for cat, skills in ECOSYSTEM.items():
+        details[cat] = {}
+        n_active = 0
+        for name, cfg in skills.items():
+            on = name.lower() in active or cfg["path"].lower() in active
+            n_active += on
+            details[cat][name] = {"domain": cfg["domain"], "path": cfg["path"], "active": on}
+            if not on:
+                gaps.append({"skill": name, "category": cat, "domain": cfg["domain"], "path": cfg["path"]})
+        cats[cat] = {"total": len(skills), "active": n_active, "coverage_pct": round(n_active / len(skills) * 100)}
 
-        results["ecosystem_summary"]["categories"][cat_name] = {
-            "total": len(skills),
-            "active": len(active_in_cat),
-            "coverage_pct": round(coverage),
-        }
+    for g in gaps:
+        if g["category"] in REQUIRED:
+            findings.append({"rule": "core-role-inactive", "quote": g["skill"],
+                             "fix": f"Activate {g['skill']} ({g['domain']}): add '{g['skill']}' or '{g['path']}' to active_skills once its skill folder is installed."})
+    for u in unknown:
+        findings.append({"rule": "unknown-skill-name", "quote": u,
+                         "fix": "Not a known role or skill path; use one of: " + ", ".join(sorted({n for s in ECOSYSTEM.values() for n in s})) + "."})
 
-        results["category_details"][cat_name] = {}
-        for skill_name, config in skills.items():
-            is_active = skill_name in active_skills or config["path"] in active_skills
-            results["category_details"][cat_name][skill_name] = {
-                "domain": config["domain"],
-                "path": config["path"],
-                "active": is_active,
-            }
-            if not is_active:
-                results["coverage_gaps"].append({
-                    "skill": skill_name,
-                    "category": cat_name,
-                    "domain": config["domain"],
-                    "path": config["path"],
-                })
-
-    # Utilization from recent queries
-    role_usage = {}
-    for query in recent_queries:
-        role = query.get("routed_to", "")
+    usage = {}
+    for q in queries or []:
+        role = q.get("routed_to") if isinstance(q, dict) else None
         if role:
-            role_usage[role] = role_usage.get(role, 0) + 1
+            usage[role] = usage.get(role, 0) + 1
+    if queries is None:
+        util = {"queries_analyzed": None, "note": "recent_queries not provided; utilization not assessed"}
+    else:
+        util = {"queries_analyzed": len(queries), "by_role": usage,
+                "most_consulted": max(usage, key=usage.get) if usage else None,
+                "least_consulted": min(usage, key=usage.get) if usage else None}
+        for r in usage:
+            if r.lower() not in active:
+                findings.append({"rule": "queries-routed-to-inactive-role", "quote": f"{r} ({usage[r]} queries)",
+                                 "fix": f"Add {r} to active_skills or stop routing to it."})
+    if decisions is None:
+        dec = "decisions_logged not provided; decision logging not assessed"
+    elif decisions == 0:
+        dec = "0 logged"
+        findings.append({"rule": "no-decisions-logged", "quote": "decisions_logged: 0",
+                         "fix": "Log each routed decision (decision-logger skill) so rejected proposals do not resurface."})
+    else:
+        dec = f"{decisions} logged"
 
-    results["utilization"] = {
-        "queries_analyzed": len(recent_queries),
-        "by_role": role_usage,
-        "most_consulted": max(role_usage.items(), key=lambda x: x[1])[0] if role_usage else "N/A",
-        "least_consulted": min(role_usage.items(), key=lambda x: x[1])[0] if role_usage else "N/A",
-        "decisions_logged": decision_count,
+    return {
+        "summary": {"total_skills": sum(len(v) for v in ECOSYSTEM.values()),
+                    "active_recognized": sum(c["active"] for c in cats.values()),
+                    "unrecognized_names": unknown, "categories": cats},
+        "category_details": details, "coverage_gaps": gaps,
+        "dependency_map": CROSS_DEPENDENCIES, "utilization": util, "decisions": dec,
+        "findings": findings,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "next_actions": [f["fix"] for f in findings[:3]] or ["Keep the decision log current; no coverage gaps in core roles."],
     }
 
-    # Recommendations
-    if results["coverage_gaps"]:
-        gap_count = len(results["coverage_gaps"])
-        results["recommendations"].append(f"{gap_count} skills inactive. Consider activating for full coverage.")
 
-    c_suite_gaps = [g for g in results["coverage_gaps"] if g["category"] == "c_suite"]
-    if c_suite_gaps:
-        results["recommendations"].append(f"C-suite gaps: {', '.join(g['skill'] for g in c_suite_gaps)}. These are core advisory roles.")
+def format_text(r: dict, demo: bool = False) -> str:
+    s = r["summary"]
+    L = []
+    if demo:
+        L.append("DEMO DATA (built-in sample, not your ecosystem)")
+    L.append(f"Read: {s['active_recognized']} recognized active of {s['total_skills']} known; unrecognized: {', '.join(s['unrecognized_names']) or 'none'}")
+    L.append("")
+    for cat, det in r["category_details"].items():
+        c = s["categories"][cat]
+        L.append(f"{cat.upper().replace('_', ' ')} ({c['active']}/{c['total']}, {c['coverage_pct']}%)")
+        for name, cfg in det.items():
+            L.append(f"  {'[x]' if cfg['active'] else '[ ]'} {name:<20} {cfg['domain']}")
+        L.append("")
+    u = r["utilization"]
+    if u.get("by_role"):
+        L.append("Utilization:")
+        for role, n in sorted(u["by_role"].items(), key=lambda x: -x[1]):
+            L.append(f"  {role:<8} {'#' * min(20, n)} ({n})")
+    else:
+        L.append(f"Utilization: {u.get('note', 'no routed queries in input')}")
+    L.append(f"Decisions: {r['decisions']}")
+    if r["findings"]:
+        L += ["", "Findings:"] + [f'  - {f["rule"]}: "{f["quote"]}" -> {f["fix"]}' for f in r["findings"]]
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"][:3], 1)]
+    L.append(r["verdict"])
+    return "\n".join(L)
 
-    if decision_count == 0:
-        results["recommendations"].append("No decisions logged. Implement decision logging to prevent repeated debates.")
 
-    return results
-
-
-def format_text(results: dict) -> str:
-    """Format as human-readable ecosystem map."""
-    lines = [
-        "=" * 60,
-        "C-SUITE ECOSYSTEM MAP",
-        "=" * 60,
-        f"Date: {results['timestamp'][:10]}",
-        f"Total Skills: {results['ecosystem_summary']['total_skills']}  |  Active: {results['ecosystem_summary']['active_skills']}",
-        "",
-    ]
-
-    for cat_name, details in results["category_details"].items():
-        cat_summary = results["ecosystem_summary"]["categories"][cat_name]
-        lines.append(f"{cat_name.upper().replace('_', ' ')} ({cat_summary['active']}/{cat_summary['total']} active, {cat_summary['coverage_pct']}%)")
-        for skill_name, config in details.items():
-            icon = "[x]" if config["active"] else "[ ]"
-            lines.append(f"  {icon} {skill_name:<20} {config['domain']}")
-        lines.append("")
-
-    if results["coverage_gaps"]:
-        lines.extend(["COVERAGE GAPS:"])
-        for gap in results["coverage_gaps"][:8]:
-            lines.append(f"  - {gap['skill']} ({gap['category']}): {gap['domain']}")
-        lines.append("")
-
-    lines.extend(["KEY DEPENDENCIES:"])
-    for dep in CROSS_DEPENDENCIES[:8]:
-        lines.append(f"  {dep['from']} <-> {dep['to']}: {dep['on']}")
-
-    util = results["utilization"]
-    if util.get("by_role"):
-        lines.extend(["", "UTILIZATION:"])
-        for role, count in sorted(util["by_role"].items(), key=lambda x: x[1], reverse=True):
-            bar = "#" * min(20, count)
-            lines.append(f"  {role:<8} {bar} ({count})")
-
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "=" * 60])
-    return "\n".join(lines)
+DEMO = {
+    "active_skills": ["CEO", "CFO", "CTO", "CMO", "CHRO", "CISO", "CPO", "CRO", "COO", "Chief of Staff", "Board Meeting"],
+    "recent_queries": [{"routed_to": x} for x in ["CFO", "CFO", "CEO", "CTO", "CHRO", "CFO", "CMO", "CISO"]],
+    "decisions_logged": 12,
+}
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Map C-suite advisory ecosystem")
-    parser.add_argument("--input", "-i", help="JSON file with ecosystem data")
-    parser.add_argument("--active", nargs="*", default=[], help="List of active skills")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
+    ap = argparse.ArgumentParser(description="Map C-suite advisory ecosystem")
+    ap.add_argument("input", nargs="?", help="JSON file with ecosystem data")
+    ap.add_argument("--input", "-i", dest="input_opt", help="Same as the positional argument")
+    ap.add_argument("--active", nargs="*", default=None, help="Active skills (role names or paths)")
+    ap.add_argument("--demo", action="store_true", help="Use built-in sample data (labelled DEMO DATA)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    a = ap.parse_args()
+    path = a.input_opt or a.input
+    if a.demo:
+        data = dict(DEMO)
+    elif path:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, UnicodeDecodeError) as e:
+            die(f"cannot read {path}: {e}")
+        except json.JSONDecodeError as e:
+            die(f"{path} is not valid JSON: {e}")
+        if not isinstance(data, dict):
+            die("input must be a JSON object")
+    elif a.active:
+        data = {"active_skills": a.active}
     else:
-        data = {
-            "active_skills": args.active or ["CEO", "CFO", "CTO", "CMO", "CHRO", "CISO", "CPO", "CRO", "COO", "Chief of Staff", "Board Meeting"],
-            "recent_queries": [
-                {"routed_to": "CFO"}, {"routed_to": "CFO"}, {"routed_to": "CEO"},
-                {"routed_to": "CTO"}, {"routed_to": "CHRO"}, {"routed_to": "CFO"},
-                {"routed_to": "CMO"}, {"routed_to": "CISO"},
-            ],
-            "decisions_logged": 12,
-        }
-
-    results = map_ecosystem(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
+        die("no input: pass a JSON file, --active NAME..., or --demo")
+    r = map_ecosystem(data)
+    if a.json or a.format == "json":
+        if a.demo:
+            r["demo"] = True
+        print(json.dumps(r, indent=2))
     else:
-        print(format_text(results))
+        print(format_text(r, a.demo))
+    sys.exit(0 if not r["findings"] else 1)
 
 
 if __name__ == "__main__":

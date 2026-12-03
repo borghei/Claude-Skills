@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/idea_scorer.py",
+      "args": [
+        "--ideas",
+        "assets/sound_ideas.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/idea_scorer.py",
+      "args": [
+        "--ideas",
+        "assets/flawed_ideas.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/idea_scorer.py",
+      "args": [
+        "--ideas",
+        "assets/malformed_ideas.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/idea_scorer.py",
+      "args": [
+        "--ideas",
+        "assets/flawed_ideas.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/opportunity_tree_builder.py",
+      "args": [
+        "--tree",
+        "assets/sound_tree.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/opportunity_tree_builder.py",
+      "args": [
+        "--tree",
+        "assets/flawed_tree.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/opportunity_tree_builder.py",
+      "args": [
+        "--tree",
+        "assets/malformed_tree.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/opportunity_tree_builder.py",
+      "args": [
+        "--tree",
+        "assets/flawed_tree.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/scamper_generator.py",
+      "args": [
+        "--input",
+        "assets/sound_feature.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/scamper_generator.py",
+      "args": [
+        "--input",
+        "assets/sound_feature_2.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/scamper_generator.py",
+      "args": [
+        "--input",
+        "assets/malformed_feature.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/scamper_generator.py",
+      "args": [
+        "--feature",
+        "team calendar",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

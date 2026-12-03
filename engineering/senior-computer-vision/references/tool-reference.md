@@ -9,7 +9,7 @@ Read this when you need the full parameter reference, examples, and output forma
 **Usage:**
 
 ```bash
-python scripts/vision_model_trainer.py <data_dir> [options]
+python3 scripts/vision_model_trainer.py <data_dir> [options]
 ```
 
 **Parameters:**
@@ -31,13 +31,13 @@ python scripts/vision_model_trainer.py <data_dir> [options]
 
 ```bash
 # Generate Ultralytics YOLO training config
-python scripts/vision_model_trainer.py data/coco/ --task detection --arch yolo26m --epochs 100 --batch 16 --output configs/train.yaml
+python3 scripts/vision_model_trainer.py data/coco/ --task detection --arch yolo26m --epochs 100 --batch 16 --output configs/train.yaml
 
 # Analyze dataset only
-python scripts/vision_model_trainer.py data/coco/ --analyze-only --json
+python3 scripts/vision_model_trainer.py data/coco/ --analyze-only --json
 
 # Generate Detectron2 config
-python scripts/vision_model_trainer.py data/coco/ --framework detectron2 --arch faster_rcnn_R_50_FPN --output configs/detectron2.py
+python3 scripts/vision_model_trainer.py data/coco/ --framework detectron2 --arch faster_rcnn_R_50_FPN --output configs/detectron2.py
 ```
 
 **Output Formats:**
@@ -55,7 +55,7 @@ python scripts/vision_model_trainer.py data/coco/ --framework detectron2 --arch 
 **Usage:**
 
 ```bash
-python scripts/inference_optimizer.py <model_path> [options]
+python3 scripts/inference_optimizer.py <model_path> [options]
 ```
 
 **Parameters:**
@@ -78,16 +78,16 @@ python scripts/inference_optimizer.py <model_path> [options]
 
 ```bash
 # Analyze model structure
-python scripts/inference_optimizer.py model.onnx --analyze
+python3 scripts/inference_optimizer.py model.onnx --analyze
 
 # Benchmark with custom batch sizes
-python scripts/inference_optimizer.py model.pt --benchmark --input-size 640 640 --batch-sizes 1 4 8 16 --warmup 10 --iterations 100
+python3 scripts/inference_optimizer.py model.pt --benchmark --input-size 640 640 --batch-sizes 1 4 8 16 --warmup 10 --iterations 100
 
 # Get optimization recommendations for edge deployment
-python scripts/inference_optimizer.py model.pt --analyze --recommend --target edge --json
+python3 scripts/inference_optimizer.py model.pt --analyze --recommend --target edge --json
 
 # Save full report
-python scripts/inference_optimizer.py model.onnx --analyze --benchmark --recommend --output report.json
+python3 scripts/inference_optimizer.py model.onnx --analyze --benchmark --recommend --output report.json
 ```
 
 **Output Formats:**
@@ -105,7 +105,7 @@ python scripts/inference_optimizer.py model.onnx --analyze --benchmark --recomme
 **Usage:**
 
 ```bash
-python scripts/dataset_pipeline_builder.py <command> [options]
+python3 scripts/dataset_pipeline_builder.py <command> [options]
 ```
 
 **Subcommands:**
@@ -118,8 +118,8 @@ python scripts/dataset_pipeline_builder.py <command> [options]
 | `--json` | flag | off | Output as JSON |
 
 ```bash
-python scripts/dataset_pipeline_builder.py analyze --input data/coco/
-python scripts/dataset_pipeline_builder.py analyze --input data/coco/ --json
+python3 scripts/dataset_pipeline_builder.py analyze --input data/coco/
+python3 scripts/dataset_pipeline_builder.py analyze --input data/coco/ --json
 ```
 
 ### `convert` -- Convert between annotation formats
@@ -132,8 +132,8 @@ python scripts/dataset_pipeline_builder.py analyze --input data/coco/ --json
 | `--source-format`, `-s` | choice | None | Source format: `yolo`, `coco`, `voc` (auto-detected if omitted) |
 
 ```bash
-python scripts/dataset_pipeline_builder.py convert --input data/voc/ --output data/coco/ --format coco
-python scripts/dataset_pipeline_builder.py convert --input data/coco/ --output data/yolo/ --format yolo --source-format coco
+python3 scripts/dataset_pipeline_builder.py convert --input data/voc/ --output data/coco/ --format coco
+python3 scripts/dataset_pipeline_builder.py convert --input data/coco/ --output data/yolo/ --format yolo --source-format coco
 ```
 
 ### `split` -- Split dataset into train/val/test sets
@@ -149,7 +149,7 @@ python scripts/dataset_pipeline_builder.py convert --input data/coco/ --output d
 | `--seed` | int | `42` | Random seed for reproducibility |
 
 ```bash
-python scripts/dataset_pipeline_builder.py split --input data/coco/ --train 0.8 --val 0.1 --test 0.1 --stratify --seed 42
+python3 scripts/dataset_pipeline_builder.py split --input data/coco/ --train 0.8 --val 0.1 --test 0.1 --stratify --seed 42
 ```
 
 ### `augment-config` -- Generate augmentation configuration
@@ -162,7 +162,7 @@ python scripts/dataset_pipeline_builder.py split --input data/coco/ --train 0.8 
 | `--output`, `-o` | string | None | Output file path |
 
 ```bash
-python scripts/dataset_pipeline_builder.py augment-config --task detection --intensity heavy --output augmentations.json
+python3 scripts/dataset_pipeline_builder.py augment-config --task detection --intensity heavy --output augmentations.json
 ```
 
 ### `validate` -- Validate dataset integrity
@@ -174,7 +174,7 @@ python scripts/dataset_pipeline_builder.py augment-config --task detection --int
 | `--json` | flag | off | Output as JSON |
 
 ```bash
-python scripts/dataset_pipeline_builder.py validate --input data/coco/ --format coco
+python3 scripts/dataset_pipeline_builder.py validate --input data/coco/ --format coco
 ```
 
 **Output Formats:**

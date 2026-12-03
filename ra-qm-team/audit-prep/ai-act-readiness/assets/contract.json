@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/_yaml_lite.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/ai_act_readiness_score.py",
+      "args": [
+        "assets/sample_ai_system.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_act_readiness_score.py",
+      "args": [
+        "assets/flawed_ai_system.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_act_readiness_score.py",
+      "args": [
+        "assets/malformed_ai_system.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_act_readiness_score.py",
+      "args": [
+        "assets/flawed_ai_system.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/gpai_obligation_checker.py",
+      "args": [
+        "assets/sample_gpai_model.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gpai_obligation_checker.py",
+      "args": [
+        "assets/flawed_gpai_model.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/gpai_obligation_checker.py",
+      "args": [
+        "assets/malformed_gpai_model.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gpai_obligation_checker.py",
+      "args": [
+        "assets/flawed_gpai_model.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

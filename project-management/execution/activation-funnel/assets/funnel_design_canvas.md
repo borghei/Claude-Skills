@@ -118,8 +118,8 @@ If counts are not yet available, document the instrumentation work needed and re
 Convert the table above to JSON and run:
 
 ```bash
-python scripts/funnel_analyzer.py --input my_funnel.json --format markdown > funnel_analysis.md
-python scripts/funnel_analyzer.py --input my_funnel.json --format mermaid >> funnel_analysis.md
+python3 scripts/funnel_analyzer.py --input my_funnel.json --format markdown > funnel_analysis.md
+python3 scripts/funnel_analyzer.py --input my_funnel.json --format mermaid >> funnel_analysis.md
 ```
 
 Share with the team.

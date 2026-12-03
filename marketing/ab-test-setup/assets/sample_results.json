@@ -1,0 +1,4 @@
+{"test_name": "Homepage CTA colour", "metric": "cta_click_rate", "significance_level": 0.05,
+ "allocation": {"control": 0.5, "treatment": 0.5},
+ "variants": {"control": {"visitors": 12500, "conversions": 563},
+              "treatment": {"visitors": 12480, "conversions": 702}}}

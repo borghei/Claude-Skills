@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/wizard_spec_validate.py", "args": ["--spec", "assets/sample_wizard_spec.json"], "exit": 0},
+    {"tool": "scripts/wizard_spec_validate.py", "args": ["--spec", "assets/sample_wizard_spec_flawed.json"], "exit": 1},
+    {"tool": "scripts/wizard_spec_validate.py", "args": ["--spec", "assets/malformed_wizard_spec.json"], "exit": 2},
+    {"tool": "scripts/wizard_spec_validate.py", "args": ["--spec", "assets/malformed_wizard_spec.txt"], "exit": 2},
+    {"tool": "scripts/wizard_spec_validate.py", "args": ["--spec", "assets/sample_wizard_spec_flawed.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/wizard_generate.py", "args": ["--spec", "assets/sample_wizard_spec.json", "--stdout"], "exit": 0},
+    {"tool": "scripts/wizard_generate.py", "args": ["--spec", "assets/sample_wizard_spec_flawed.json", "--stdout"], "exit": 1},
+    {"tool": "scripts/wizard_generate.py", "args": ["--spec", "assets/malformed_wizard_spec.json", "--stdout"], "exit": 2}
+  ]
+}

@@ -1,9 +1,10 @@
 ---
 name: dependency-auditor
 description: >
-  Scan project dependencies for vulnerabilities, license issues, and upgrade opportunities
-  across Python, Node.js, Go, and Rust. Use when auditing dependencies, checking licenses,
-  planning upgrades, or assessing supply chain security.
+  Inventories project dependencies, flags license conflicts and unresolved licenses, and phases
+  upgrades across Python, Node.js, Go, Rust and Ruby; its vulnerability table is a small offline
+  sample. Use when auditing dependencies, checking licenses before distribution, planning
+  upgrades, or adding a dependency gate to CI.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -50,12 +51,24 @@ Ask about the two or three inputs that matter most for this request, not the who
 5. **Report.** Lead with exploitable, reachable high-severity issues and license conflicts that block distribution; then the phased upgrades. Say which data was live and which was offline.
 
 ```bash
-# Offline demo from the skill folder
-python3 scripts/dep_scanner.py assets/sample_package.json                 # 3 sample advisories (exit 0)
-python3 scripts/dep_scanner.py assets/sample_requirements.txt --fail-on-high  # 2 HIGH -> exit 1
-python3 scripts/license_checker.py assets/sample_package.json --inventory assets/sample_inventory.json --warn-conflicts  # GPL-3.0 in an MIT project -> exit 1
-python3 scripts/upgrade_planner.py assets/sample_inventory.json --timeline 60   # phased plan, 2 major upgrades
+# From the skill folder
+python3 scripts/dep_scanner.py assets/sample_requirements.txt       # 3 advisories matched -> exit 1
+python3 scripts/license_checker.py assets/sample_package.json --inventory assets/flawed_inventory.json   # GPL-3.0 in an MIT project -> exit 1
+python3 scripts/upgrade_planner.py assets/flawed_inventory.json --timeline 60   # phased plan -> exit 1 while upgrades are pending
 ```
+
+Real output (`license_checker.py` on the flawed inventory, last lines):
+
+```
+Conflict: readline-sync-gpl (GPL-3.0)
+  Issue: GPL dependency readline-sync-gpl may contaminate permissive project
+  Severity: CRITICAL
+  Resolutions: Remove GPL dependency, Change project license to GPL
+...
+FIX 2 license conflict(s); 1 dependency(ies) with no license data (supply --inventory)
+```
+
+Sound samples (`assets/sound_package.json`, `assets/sound_inventory.json`) exit 0; `assets/malformed_*` exit 2.
 
 Done means: every HIGH/CRITICAL advisory from the live tool has a fix version or an accepted-risk note, no unresolved or conflicting license blocks distribution, and the upgrade phases have owners.
 
@@ -63,11 +76,15 @@ Done means: every HIGH/CRITICAL advisory from the live tool has a fix version or
 
 | Tool | What it does | Key flags | Exit codes |
 |------|--------------|-----------|------------|
-| `dep_scanner.py <dir-or-manifest>` | Parse manifests/lockfiles; match against the offline sample CVE table | `--format json`, `--fail-on-high`, `--output` | 0 ok, 1 HIGH found with `--fail-on-high`, 2 path missing or no manifest found |
-| `license_checker.py <dir-or-package.json>` | Classify licenses (permissive / weak / strong copyleft / proprietary / unknown), detect conflicts with the project license, score compliance | `--inventory`, `--project-license`, `--policy strict`, `--warn-conflicts` | 0 ok, 1 strict score < 80 or conflicts with `--warn-conflicts`, 2 bad path/inventory |
-| `upgrade_planner.py <inventory.json>` | Semver gap, risk, security-fix and breaking-change notes, phased plan | `--timeline`, `--risk-threshold`, `--security-only`, `--format json` | 0 ok, 2 bad inventory |
+| `dep_scanner.py <dir-or-manifest>` | Parse manifests/lockfiles; match against the offline sample CVE table | `--format json`, `--fail-on-high`, `--quick-scan`, `--output` | 0 no advisory matched, 1 any advisory matched (only HIGH/CRITICAL with `--fail-on-high`), 2 path missing or no manifest found |
+| `license_checker.py <dir-or-package.json>` | Classify licenses (permissive / weak / strong copyleft / proprietary / unknown), detect conflicts with the project license, score compliance | `--inventory`, `--project-license`, `--policy strict` | 0 all licenses resolved, no conflicts, 1 conflicts, unresolved licenses, or strict score < 80, 2 bad path/inventory |
+| `upgrade_planner.py <inventory.json>` | Semver gap, risk, security-fix and breaking-change notes, phased plan | `--timeline`, `--risk-threshold`, `--security-only`, `--format json` | 0 nothing to upgrade, 1 upgrades pending within the risk threshold, 2 bad inventory |
 
 **Inventory format** (shared by `--inventory` and the planner): a list, or `{"dependencies": [...]}`, of objects with `name` and `version`, plus optional `latest`, `license` (SPDX id), `ecosystem`, `direct`. See `assets/sample_inventory.json`.
+
+## Exit codes
+
+`0` clean, `1` findings (advisories matched, license conflicts or unresolved licenses, upgrades pending), `2` unusable input (missing path, no manifest, malformed or empty inventory). Each text run ends with a `PASS` or `FIX ...` verdict line (on stderr under `--format json`). A `PASS` from `dep_scanner.py` only means the offline sample table matched nothing.
 
 ## Anti-Patterns
 
@@ -86,7 +103,7 @@ Done means: every HIGH/CRITICAL advisory from the live tool has a fix version or
 ## Files
 
 - `scripts/dep_scanner.py`, `scripts/license_checker.py`, `scripts/upgrade_planner.py` — the three tools.
-- `assets/sample_package.json`, `assets/sample_requirements.txt`, `assets/sample_go.mod` — manifests for the scanner; `assets/sample_inventory.json` — inventory with licenses and latest versions.
+- `assets/sample_*` manifests and `assets/sample_inventory.json` — scanner inputs; `assets/sound_*`, `assets/flawed_inventory.json`, `assets/malformed_*` — exit 0 / 1 / 2 samples; `assets/contract.json` — the checked runs.
 - `expected_outputs/` — reference outputs; `test-project/` — a minimal project folder for directory scans.
 
 ## References

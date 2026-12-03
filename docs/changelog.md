@@ -8,6 +8,13 @@ For the complete version history and release notes, see [CHANGELOG.md](https://g
 
 ## Current Version
 
+**v5.0.0** (December 2026)
+
+- All 403 skills meet one output standard: a verdict, exit codes 0/1/2, findings that quote your input with a fix each, missing data reported as missing, and a sound/flawed/malformed sample set replayed by `skill_contract_check.py`
+- 68 agents and 8 personas became 16 agents that run their tools end to end and answer with one verdict; see the [migration table](https://github.com/borghei/Claude-Skills/blob/main/agents/README.md#migration)
+- The `marketings` plugin is now `marketing-skills`; CLI gained `agents` and `add-agent`
+- Tools that exited 0 with findings now exit 1, and tools that printed sample numbers on empty input now exit 2 unless you pass `--demo`
+
 **v4.17.1** (December 2026)
 
 - Design and interface tools no longer stall on large or malformed input, and contrast checks now account for transparency

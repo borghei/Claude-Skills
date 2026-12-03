@@ -22,7 +22,7 @@ Merge outputs from multiple agents into a coherent final deliverable. Handles di
 
 Gather all outputs from terminal nodes (agents with no dependents):
 ```bash
-python scripts/result_ranker.py --session <session-id> --list-outputs
+python3 scripts/result_ranker.py --session <session-id> --list-outputs
 ```
 
 ### Step 3: Apply Merge

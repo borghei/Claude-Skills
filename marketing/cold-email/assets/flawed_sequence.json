@@ -1,0 +1,9 @@
+{
+  "sequence_name": "Q1 blast",
+  "emails": [
+    {"position": 1, "day": 1, "subject": "{{first_name}}, quick question", "sent": 1000, "delivered": 930, "bounced": 70, "opened": 410, "replied": 6, "unsubscribed": 4, "complaints": 2},
+    {"position": 2, "day": 3, "subject": "following up", "sent": 920, "delivered": 905, "bounced": 15, "opened": 300, "replied": 4, "unsubscribed": 12, "complaints": 4},
+    {"position": 3, "day": 4, "subject": "FREE audit for your team!!!", "sent": 880, "delivered": 870, "bounced": 10, "opened": 210, "replied": 1, "unsubscribed": 9},
+    {"position": 4, "day": 5, "subject": "Re: our call", "sent": 860, "bounced": 8, "opened": 190, "replied": 3}
+  ]
+}

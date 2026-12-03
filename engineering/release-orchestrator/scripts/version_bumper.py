@@ -105,6 +105,10 @@ class SemVer:
         return SemVer(self.major, self.minor, self.patch, pre=f"{self.pre}.1")
 
 
+class BumpError(Exception):
+    """Unusable input (exit 2)."""
+
+
 @dataclass
 class VersionSource:
     """A file that contains a version string."""
@@ -139,7 +143,14 @@ class BumpResult:
                 for s in self.sources_found
             ],
             "updated_files": self.sources_updated,
+            "disagreements": self.disagreements(),
         }
+
+    def disagreements(self) -> List[str]:
+        files = [x for x in self.sources_found if x.filepath != "(git tag)"]
+        if len({x.current_version for x in files}) > 1:
+            return [f"{x.filepath}:{x.line_number} says {x.current_version}" for x in files]
+        return []
 
 
 # ---------------------------------------------------------------------------
@@ -423,29 +434,23 @@ def bump_version(
             )]
 
     if not sources:
-        return BumpResult(
-            current="0.0.0",
-            next="0.1.0",
-            bump_type=bump_type or "minor",
-            sources_found=[],
-            sources_updated=[],
-            dry_run=dry_run,
-            auto_detected=False,
-            commit_analysis={},
-        )
+        raise BumpError("no version found: expected package.json, pyproject.toml, setup.py, setup.cfg, "
+                        "Cargo.toml, a VERSION file or a git tag in " + repo)
 
     # Use first source as canonical version
     current_version_str = sources[0].current_version
     current = SemVer.parse(current_version_str)
     if current is None:
-        print(f"Error: Could not parse version '{current_version_str}'", file=sys.stderr)
-        sys.exit(1)
+        raise BumpError(f"could not parse version '{current_version_str}' as SemVer (x.y.z)")
 
     # Auto-detect bump type from commits if not specified
     auto_detected = bump_type is None
     commit_analysis: Dict[str, int] = {}
     if bump_type is None:
         bump_type, commit_analysis = detect_bump_from_commits(repo)
+        if commit_analysis.get("total", 0) == 0:
+            raise BumpError("no commits since the last tag (or not a git repository), so no bump can be inferred; "
+                            "pass --bump major|minor|patch")
     else:
         _, commit_analysis = detect_bump_from_commits(repo)
 
@@ -470,7 +475,8 @@ def bump_version(
 
     # Update files
     updated_files: List[str] = []
-    if not dry_run:
+    conflict = len({x.current_version for x in sources if x.filepath != "(git tag)"}) > 1
+    if not dry_run and not conflict:
         for source in sources:
             if source.filepath == "(git tag)":
                 continue
@@ -532,7 +538,15 @@ def render_text(result: BumpResult) -> str:
                 lines.append(f"    - {source.filepath}")
 
     lines.append("")
-    lines.append("=" * 60)
+    bad = result.disagreements()
+    if bad:
+        lines.append("  Version files disagree (the first one was used as current):")
+        lines += [f"    - {b}" for b in bad]
+        lines.append("  Fix: set every file to the same version before bumping.")
+        lines.append("")
+        lines.append(f"FIX 1 issue: {len(bad)} version files disagree")
+    else:
+        lines.append(f"PASS: {result.current} -> {result.next} ({result.bump_type})")
     return "\n".join(lines)
 
 
@@ -552,7 +566,8 @@ Examples:
     parser.add_argument("--bump", choices=["major", "minor", "patch"], help="Bump type (auto-detected if omitted)")
     parser.add_argument("--pre", help="Pre-release tag (alpha, beta, rc)")
     parser.add_argument("--dry-run", action="store_true", help="Show what would change without modifying files")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
+    parser.add_argument("--format", choices=["text", "json"], default="text", dest="fmt", help="Output format")
 
     args = parser.parse_args()
     repo = os.path.abspath(args.repo)
@@ -561,17 +576,22 @@ Examples:
         print(f"Error: {repo} is not a directory", file=sys.stderr)
         sys.exit(2)
 
-    result = bump_version(
-        repo=repo,
-        bump_type=args.bump,
-        pre_tag=args.pre,
-        dry_run=args.dry_run,
-    )
+    try:
+        result = bump_version(
+            repo=repo,
+            bump_type=args.bump,
+            pre_tag=args.pre,
+            dry_run=args.dry_run,
+        )
+    except BumpError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
 
-    if args.json_output:
+    if args.json_output or args.fmt == "json":
         print(json.dumps(result.to_dict(), indent=2))
     else:
         print(render_text(result))
+    sys.exit(1 if result.disagreements() else 0)
 
 
 if __name__ == "__main__":

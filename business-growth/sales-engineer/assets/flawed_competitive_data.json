@@ -1,0 +1,82 @@
+{
+  "our_product": "Northwind Analytics",
+  "competitors": [
+    "Contoso BI",
+    "Fabrikam Data"
+  ],
+  "categories": [
+    {
+      "name": "Integration",
+      "weight": 3,
+      "features": [
+        {
+          "name": "Native connectors",
+          "scores": {
+            "Northwind Analytics": "full",
+            "Contoso BI": "partial",
+            "Fabrikam Data": "limited"
+          }
+        },
+        {
+          "name": "Streaming ingestion",
+          "scores": {
+            "Northwind Analytics": "none",
+            "Contoso BI": "full",
+            "Fabrikam Data": "partial"
+          }
+        },
+        {
+          "name": "CDC sync",
+          "scores": {
+            "Northwind Analytics": "partial",
+            "Contoso BI": "partial",
+            "Fabrikam Data": "partial"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Security",
+      "weight": 2,
+      "features": [
+        {
+          "name": "Row-level security",
+          "scores": {
+            "Northwind Analytics": "limited",
+            "Contoso BI": "partial",
+            "Fabrikam Data": "full"
+          }
+        },
+        {
+          "name": "SOC 2 Type II",
+          "scores": {
+            "Northwind Analytics": "full",
+            "Contoso BI": "full",
+            "Fabrikam Data": "full"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usability",
+      "weight": 1,
+      "features": [
+        {
+          "name": "Drag-and-drop dashboards",
+          "scores": {
+            "Northwind Analytics": "full",
+            "Contoso BI": "full"
+          }
+        },
+        {
+          "name": "Natural language query",
+          "scores": {
+            "Northwind Analytics": "partial",
+            "Contoso BI": "limited",
+            "Fabrikam Data": "none"
+          }
+        }
+      ]
+    }
+  ]
+}

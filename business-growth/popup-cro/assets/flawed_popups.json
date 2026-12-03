@@ -1,0 +1,13 @@
+{"popups": [
+ {"id": "welcome-takeover", "type": "lead_capture", "format": "full_screen_overlay", "trigger": "time_delay",
+  "delay_seconds": 3, "show_on_mobile": true, "max_per_session": 3, "cooldown_days": 1,
+  "exclude_converted_users": false, "decline_text": "No, I don't want to save money",
+  "close_button_visible": false, "captures_email": true, "target_regions": ["gdpr"],
+  "compliance": {"privacy_link": true}, "target_pages": ["all"]},
+ {"id": "exit-offer", "type": "lead_capture", "format": "exit_intent_modal", "trigger": "exit_intent",
+  "show_on_mobile": true, "max_per_session": 1, "cooldown_days": 7, "exclude_converted_users": true,
+  "exclude_checkout_flow": true, "target_pages": ["all"]},
+ {"id": "promo-bar", "type": "promotion", "format": "top_bar", "trigger": "entry", "show_on_mobile": true,
+  "max_per_session": 1, "cooldown_days": 7, "exclude_converted_users": true, "exclude_checkout_flow": true,
+  "target_pages": ["all"]}
+]}

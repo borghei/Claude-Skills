@@ -1,0 +1,17 @@
+From: Dana Reyes <dana@relay-outbound.example>
+To: priya@northwind.example
+Subject: Northwind's 4 new SDR roles
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=relay-outbound.example; dkim=pass header.d=relay-outbound.example; dmarc=fail header.from=relay-outbound.example
+Content-Type: text/plain; charset="utf-8"
+
+Hi Priya,
+
+Saw Northwind posted four SDR roles this month, which usually means outbound volume is about to double.
+
+Worth a 15-minute look at how Brightline kept replies at 4.1% while new reps ramped?
+
+If this isn't relevant, reply "no" and I won't email you again.
+
+Best,
+Dana Reyes
+Relay Outbound, 410 Market Street, Suite 300, San Francisco, CA 94111

@@ -29,7 +29,7 @@ TEMPLATES: Dict[str, Dict[str, Dict[str, Any]]] = {
                 "We acknowledge receipt of your data subject request submitted on {request_date}. "
                 "Your request for {request_type} has been logged and assigned reference number {ref_number}.\n\n"
                 "We will respond to your request within the timeframe required by applicable data "
-                "protection law (generally 30 days from receipt). If we require additional time, "
+                "protection law (for example, one month under GDPR Art. 12(3) or 45 days under CCPA, Cal. Civ. Code 1798.130). If we require additional time, "
                 "we will notify you of any extension and the reasons for it.\n\n"
                 "Before we can process your request, we may need to verify your identity. If so, "
                 "we will contact you with further instructions.\n\n"
@@ -39,7 +39,7 @@ TEMPLATES: Dict[str, Dict[str, Dict[str, Any]]] = {
             ),
             "variables": ["requestor_name", "request_date", "request_type", "ref_number",
                           "sender_name", "sender_title"],
-            "follow_up": ["Verify identity within 5 business days", "Set 30-day response deadline"],
+            "follow_up": ["Verify identity if needed, before processing", "Set the statutory response deadline for the applicable regime (GDPR Art. 12(3): one month; CCPA: 45 days)"],
             "privileged": False,
         },
         "verification": {
@@ -50,14 +50,14 @@ TEMPLATES: Dict[str, Dict[str, Dict[str, Any]]] = {
                 "Before we can process your request, we are required to verify your identity.\n\n"
                 "Please provide the following:\n"
                 "- {verification_method}\n\n"
-                "Please submit your verification documents within 14 days. "
+                "Please submit your verification documents within {verification_deadline}. "
                 "The response timeline for your request will be paused until identity verification "
                 "is complete.\n\n"
                 "Regards,\n{sender_name}\n{sender_title}"
             ),
-            "variables": ["requestor_name", "ref_number", "verification_method",
+            "variables": ["requestor_name", "ref_number", "verification_method", "verification_deadline",
                           "sender_name", "sender_title"],
-            "follow_up": ["Track verification deadline (14 days)", "Resume timeline upon verification"],
+            "follow_up": ["Track the verification deadline you set", "Resume timeline upon verification"],
             "privileged": False,
         },
         "fulfillment": {
@@ -490,17 +490,7 @@ TEMPLATES: Dict[str, Dict[str, Dict[str, Any]]] = {
     },
 }
 
-# Default variable values
-DEFAULTS: Dict[str, str] = {
-    "ref_number": "[REF-XXXX]",
-    "sender_name": "[SENDER NAME]",
-    "sender_title": "[SENDER TITLE]",
-    "notice_date": datetime.now().strftime("%Y-%m-%d"),
-    "nda_type": "Mutual",
-    "term": "2 years",
-    "age_threshold": "13",
-    "review_timeline": "10 business days",
-}
+# No default variable values: every placeholder must come from the user (--var).
 
 
 def get_template(category: str, sub_type: str) -> Optional[Dict[str, Any]]:
@@ -512,21 +502,21 @@ def get_template(category: str, sub_type: str) -> Optional[Dict[str, Any]]:
 
 
 def substitute_variables(text: str, variables: Dict[str, str]) -> Tuple[str, List[str]]:
-    """Substitute variables in template text. Returns (text, missing_vars)."""
-    missing = []
-    pattern = re.compile(r'\{(\w+)\}')
-    found_vars = pattern.findall(text)
+    """Substitute variables in template text. Returns (text, missing_vars).
 
-    for var in found_vars:
+    Missing variables stay visible as [[MISSING: name]] so they cannot be sent by accident.
+    """
+    missing: List[str] = []
+
+    def repl(m: "re.Match[str]") -> str:
+        var = m.group(1)
         if var in variables:
-            text = text.replace(f"{{{var}}}", variables[var])
-        elif var in DEFAULTS:
-            text = text.replace(f"{{{var}}}", DEFAULTS[var])
-        else:
+            return variables[var]
+        if var not in missing:
             missing.append(var)
-            text = text.replace(f"{{{var}}}", f"[{var.upper().replace('_', ' ')}]")
+        return f"[[MISSING: {var}]]"
 
-    return text, missing
+    return re.sub(r"\{(\w+)\}", repl, text), missing
 
 
 def generate_response(category: str, sub_type: str,
@@ -544,10 +534,21 @@ def generate_response(category: str, sub_type: str,
 
     subject, subj_missing = substitute_variables(template["subject"], variables)
     body, body_missing = substitute_variables(template["body"], variables)
-    all_missing = list(set(subj_missing + body_missing))
+    all_missing = list(dict.fromkeys(subj_missing + body_missing))
+    used = set(re.findall(r"\{(\w+)\}", template["subject"] + template["body"]))
+    unused = sorted(k for k in variables if k not in used)
+    counsel = category == "subpoena"
+
+    if counsel:
+        verdict = "BLOCKED: subpoena/legal process always goes to counsel; draft is FOR COUNSEL REVIEW ONLY"
+    elif all_missing:
+        verdict = f"FIX {len(all_missing)} missing variable(s): {', '.join(all_missing)}"
+    else:
+        verdict = "PASS: all variables filled; review before sending"
 
     return {
         "error": False,
+        "verdict": verdict,
         "generated_date": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "category": category,
         "sub_type": sub_type,
@@ -555,9 +556,14 @@ def generate_response(category: str, sub_type: str,
         "subject": subject,
         "body": body,
         "follow_up_actions": template.get("follow_up", []),
-        "required_variables": template.get("variables", []),
+        "required_variables": sorted(used),
+        "provided_variables": sorted(variables),
         "missing_variables": all_missing,
-        "escalation_note": "ALWAYS ESCALATE" if category == "subpoena" else None,
+        "unused_variables": unused,
+        "fix": ([f"Add --var {v}=<value>" for v in all_missing]
+                + [f"--var {u} is not used by this template: check the spelling" for u in unused]),
+        "counsel_review_required": counsel,
+        "escalation_note": "ALWAYS ESCALATE: draft is FOR COUNSEL REVIEW ONLY" if counsel else None,
     }
 
 
@@ -591,7 +597,9 @@ def format_text(result: Dict[str, Any]) -> str:
     if result.get("missing_variables"):
         lines.append("")
         lines.append(f"MISSING VARIABLES: {', '.join(result['missing_variables'])}")
-        lines.append("(Shown as [PLACEHOLDER] in response)")
+        lines.append("(Shown as [[MISSING: name]] in the draft; fill before sending)")
+        for f in result["fix"]:
+            lines.append(f"  fix: {f}")
 
     if result.get("follow_up_actions"):
         lines.append("")
@@ -600,48 +608,64 @@ def format_text(result: Dict[str, Any]) -> str:
             lines.append(f"  - {action}")
 
     lines.append("")
-    lines.append("=" * 70)
+    lines.append(f"Read: {len(result['provided_variables'])} variable(s) provided, "
+                 f"{len(result['required_variables'])} used by the template.")
+    lines.append(result["verdict"])
     return "\n".join(lines)
 
 
 def parse_var(var_str: str) -> Tuple[str, str]:
-    """Parse a KEY=VALUE variable string."""
+    """Parse a KEY=VALUE variable string; raises ValueError when malformed."""
     if "=" not in var_str:
-        return var_str, ""
+        raise ValueError(f"--var must be KEY=VALUE, got: {var_str!r}")
     key, value = var_str.split("=", 1)
-    return key.strip(), value.strip()
+    key, value = key.strip(), value.strip()
+    if not re.fullmatch(r"\w+", key) or not value:
+        raise ValueError(f"--var needs a word-character KEY and a non-empty VALUE, got: {var_str!r}")
+    return key, value
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate templated responses for common legal inquiries."
+        description="Generate a templated legal response from the variables you supply. "
+                    "Exit 0 = complete draft, 1 = missing variables or counsel-only category, "
+                    "2 = unusable input."
     )
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--category", required=True,
-                        choices=list(TEMPLATES.keys()),
-                        help="Response category")
+                        choices=list(TEMPLATES.keys()), help="Response category")
     parser.add_argument("--sub-type", required=True,
                         help="Response sub-type within category")
     parser.add_argument("--var", action="append", default=[],
                         help="Variable substitution as KEY=VALUE (repeatable)")
+    parser.add_argument("--list", action="store_true",
+                        help="List the variables the chosen template needs, then exit")
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
 
     try:
         variables = dict(parse_var(v) for v in args.var)
-        result = generate_response(args.category, args.sub_type, variables)
+    except ValueError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
 
-        if args.json:
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_text(result))
+    result = generate_response(args.category, args.sub_type, {} if args.list else variables)
+    if result.get("error"):
+        print(format_text(result) if not as_json else json.dumps(result, indent=2))
+        return 2
+    if args.list:
+        print(json.dumps({"required_variables": result["required_variables"]}) if as_json
+              else "Variables for {}/{}: {}".format(args.category, args.sub_type,
+                                                    ", ".join(result["required_variables"])))
+        return 0
 
-        if result.get("error"):
-            sys.exit(1)
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    print(json.dumps(result, indent=2) if as_json else format_text(result))
+    return 1 if (result["missing_variables"] or result["unused_variables"]
+                 or result["counsel_review_required"]) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

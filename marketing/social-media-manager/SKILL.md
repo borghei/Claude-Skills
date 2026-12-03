@@ -1,10 +1,12 @@
 ---
 name: social-media-manager
 description: >
-  Strategic social media management for B2B SaaS: platform selection, content
-  pillars, editorial calendars, community engagement, and crisis response. Use
-  when building social strategy, planning content calendars, or conducting social
-  audits.
+  Social media strategy for B2B SaaS (platform selection, content pillars,
+  community engagement, crisis response) plus three tools that read your own
+  data: a profile and posts audit, a posting calendar built from your post
+  history, and a weekly growth tracker. Use when auditing a social account,
+  planning a content calendar from past performance, or checking follower and
+  engagement trends from an analytics export.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -21,6 +23,45 @@ metadata:
     - crisis-response
 ---
 # Social Media Manager
+
+## What you get
+
+Paste your profile and 30-day numbers; get each failed check quoted from your own data with one specific fix.
+
+**Before** (`assets/flawed_audit.json`, excerpt):
+
+```json
+"content": {
+  "posts_last_30_days": 6,
+  "avg_engagement_rate": 1.2,
+  "pillar_mix": { "educational": 30, "promotional": 50, "behind_the_scenes": 20 }
+}
+```
+
+**After running `social_audit_scorer.py`** (exit 1, bio cell trimmed with `…`):
+
+```
+FIX 12 issues  social audit (linkedin): 2 of 14 checks passed
+Engagement rate: 1.2% (engagements ÷ impressions, reported average)
+
+| 3 | profile.bio_length | VP Operations at Northwind. Coffee, … | Bio is 247 characters; the linkedin field holds 220. | Cut to 220 characters: keep the first clause and the CTA, drop the rest. |
+| 6 | content.frequency | 6 posts in 30 days | Below 12/month for linkedin (internal heuristic, not a published benchmark). | Add 6 posts a month: 2 more per week, … |
+| 9 | content.promo_share | promotional 50% | Promotional share above 20% (internal heuristic, not a published benchmark). | Convert 2 of this month's promotional posts into customer-result posts (social proof) to get under 20%. |
+```
+
+Make those changes and the same tool on `assets/sample_audit.json` prints `PASS  social audit (linkedin): 13 of 13 checks passed`.
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/social_audit_scorer.py assets/flawed_audit.json
+python3 scripts/content_calendar_generator.py assets/sample_posts.csv --weeks 4
+python3 scripts/growth_tracker.py assets/sample_weekly.json
+```
+
+For the whole job end to end, use the `cs-content-strategist` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-content-strategist`).
+
+---
 
 **Category:** Marketing
 **Tags:** social media strategy, content calendar, community management, engagement, growth, social audit
@@ -71,6 +112,11 @@ Choose platforms based on where your audience already is, not where you think yo
 | **Instagram** | B2C, visual brands, lifestyle, recruiting | Reels, Stories, carousels | 4-7x/week | Medium (Reels preferred) |
 | **TikTok** | Young audiences, viral, brand awareness | Short video, trends, authentic | 1-3x/day | Highest organic potential |
 
+Cadence and reach in this table are starting points (internal heuristic), not published benchmarks.
+`social_audit_scorer.py` flags only the floors it enforces: fewer than 12 posts a month on LinkedIn,
+20 on X or 12 on Instagram; engagement below 2.0% (LinkedIn), 0.7% (X) or 1.5% (Instagram); and a
+promotional share above 20%. It audits LinkedIn, X and Instagram only; YouTube and TikTok are not scored.
+
 ### Selection Rules
 
 1. **Start with 1-2 platforms.** Do them exceptionally well before adding a third
@@ -82,10 +128,10 @@ Choose platforms based on where your audience already is, not where you think yo
 ### Platform-Specific Optimization
 
 **LinkedIn (B2B Priority)**
-- Personal accounts get 5-10x the reach of company pages
+- Personal accounts usually out-reach company pages (practitioner observation; measure it on your own accounts)
 - Founder/CEO posting drives more business than company page
-- Carousel posts and document shares get highest engagement
-- Post between 7-9 AM Tuesday-Thursday (local time)
+- Carousels and document posts often lead on engagement; confirm with `content_calendar_generator.py` on your own posts
+- Common starting slot: weekday mornings, local time; after 6+ posts, let your own data pick the days and hours
 - First comment within 30 minutes matters for algorithm
 - No external links in post body (kills reach) -- put links in first comment
 
@@ -97,7 +143,7 @@ Choose platforms based on where your audience already is, not where you think yo
 - Spaces (live audio) drive rapid follower growth
 
 **YouTube (Evergreen)**
-- Thumbnail quality is 50% of success
+- Thumbnail quality drives click-through more than any other packaging choice
 - First 30 seconds determine if viewers stay
 - Shorts feed subscribers into long-form
 - SEO titles and descriptions drive long-term discovery
@@ -111,7 +157,7 @@ Choose platforms based on where your audience already is, not where you think yo
 
 Every social strategy needs 3-5 content pillars that balance value delivery with business outcomes.
 
-| Pillar | Purpose | Target Mix | Examples |
+| Pillar | Purpose | Starting mix (heuristic) | Examples |
 |--------|---------|------------|---------|
 | **Educational** | Teach audience something useful | 40% | How-tos, frameworks, tips, tutorials |
 | **Behind the Scenes** | Build trust through transparency | 20% | Process, team stories, building in public |
@@ -119,7 +165,7 @@ Every social strategy needs 3-5 content pillars that balance value delivery with
 | **Engagement** | Start conversations, build community | 15% | Questions, polls, hot takes, debates |
 | **Promotional** | Drive business outcomes | 10% | Product features, launches, offers |
 
-**The 10% promotional cap is intentional.** If your feed feels like an ad channel, people unfollow. Earn the right to promote by delivering value first.
+**Start promotional at 10%.** If your feed feels like an ad channel, people unfollow. The tools flag a promotional share above 20% (internal heuristic, not a published benchmark), and `content_calendar_generator.py` caps promotional slots at 20%.
 
 ### Content Repurposing Chain
 
@@ -298,9 +344,9 @@ Communicate internally within 4 hours of a crisis becoming public. Employees sho
 
 | Metric | What It Measures | Target | Source |
 |--------|-----------------|--------|--------|
-| Engagement rate | Content resonance | >3% LinkedIn, >1% X, >2% Instagram | Platform analytics |
-| Follower growth rate | Audience building momentum | >5% monthly | Week-over-week tracking |
-| Click-through rate | Content driving action | >1% | UTM tracking |
+| Engagement rate (engagements ÷ impressions, or ÷ reach; always state which) | Content resonance | Floor 2.0% LinkedIn, 0.7% X, 1.5% Instagram (internal heuristic) | Platform analytics |
+| Follower growth rate | Audience building momentum | Positive every week; compare with your own trailing median | Week-over-week tracking |
+| Click-through rate | Content driving action | Compare with your own trailing median | UTM tracking |
 | Share/save rate | Content worth keeping/spreading | Rising month-over-month | Platform analytics |
 | Conversion rate | Social leading to business outcome | Depends on funnel | Attribution in GA4 |
 
@@ -345,7 +391,7 @@ Next Month Focus:
 ### Organic Growth Levers (Ranked by Impact)
 
 1. **Consistency** -- Post on schedule. Algorithms reward reliability over bursts.
-2. **Founder-led content** -- Personal accounts outperform brand accounts 5-10x on LinkedIn.
+2. **Founder-led content** -- Personal accounts usually out-reach brand accounts on LinkedIn (practitioner observation, not a measured multiple).
 3. **Engagement bait done right** -- Genuine questions, polls, hot takes. Not "like if you agree."
 4. **Collaboration** -- Co-create content with complementary accounts. Audience crossover is the fastest growth lever.
 5. **Trend riding** -- Jump on relevant trends fast, but only if authentic to your brand.
@@ -354,13 +400,15 @@ Next Month Focus:
 
 ### Content Formats by Engagement (B2B)
 
-| Format | Avg Engagement | Best Platform | Notes |
-|--------|---------------|---------------|-------|
-| Carousel / Document | 3-5x text post | LinkedIn | Swipeable, high dwell time |
-| Thread | 2-3x single post | X/Twitter | Shows depth, bookmarkable |
-| Short video (<60s) | 2-4x text post | All | Reels/Shorts algorithm boost |
-| Poll | 3-5x text post | LinkedIn, X | Low-effort engagement |
-| Personal story | 2-4x brand post | LinkedIn | Authenticity drives shares |
+No multiplier is given here on purpose: published "Nx a text post" figures vary by account and year. Measure your own with `content_calendar_generator.py`, which prints the median rate per format from your posts.
+
+| Format | Best Platform | Why it tends to work |
+|--------|---------------|----------------------|
+| Carousel / Document | LinkedIn | Swipeable, high dwell time |
+| Thread | X/Twitter | Shows depth, bookmarkable |
+| Short video (<60s) | All | Reels/Shorts feeds favour it |
+| Poll | LinkedIn, X | Low-effort engagement |
+| Personal story | LinkedIn | Authenticity drives shares |
 
 ---
 
@@ -393,7 +441,7 @@ Next Month Focus:
 |---------|-------------|-----|
 | Engagement rate below platform average | Content not resonating or weak hooks | Audit last 20 posts for patterns. Run `social_audit_scorer.py`. |
 | Posting dropped below 3x/week | No batching system or content calendar | Use `content_calendar_generator.py` and batch-create weekly. |
-| 100% promotional content | No pillar system | Shift to 90/10 value/promo split. Cap promotional at 10%. |
+| Promotional share above 20% | No pillar system | Let `content_calendar_generator.py` cap promotional slots; convert the excess into customer-result posts. |
 | No outbound engagement | Broadcasting without participating | Spend 15 min/day commenting on relevant posts. Social is bilateral. |
 | Same format every post | Algorithm fatigue | Mix text, carousel, video, poll formats weekly. |
 | Growing followers but flat engagement | Attracting but not resonating | Audit content pillars. Narrow topics to build deeper engagement. |
@@ -403,10 +451,10 @@ Next Month Focus:
 
 ## Success Criteria
 
-- Engagement rate: >3% LinkedIn, >1% Twitter/X, >2% Instagram
-- Follower growth rate: >5% monthly
+- Engagement rate (engagements ÷ impressions) above the internal heuristic floors: 2.0% LinkedIn, 0.7% X, 1.5% Instagram
+- Net follower growth positive every week, no silent weeks (`growth_tracker.py` exits 0)
 - Posting consistency: minimum 3x/week with no gaps longer than 3 days
-- Content pillar balance: educational 30-40%, promotional under 15%
+- Content pillar balance: educational 30-40%, promotional at or under 20% (internal heuristic)
 - Response time: under 2 hours for all comments and mentions
 - Outbound engagement: 15+ comments on others' content per week
 - Monthly reporting delivered with actionable insights (not just metrics)
@@ -423,26 +471,51 @@ Next Month Focus:
 
 ## Python Automation Tools
 
-### 1. Social Audit Scorer (`scripts/social_audit_scorer.py`)
-Scores social media profiles on profile completeness, content quality, and engagement health.
+All three tools read your own data, print a verdict line (`PASS` or `FIX n issues`), quote the value behind every finding with a concrete fix, and accept `--format text|json` (`--json` is an alias). Samples live in `assets/` (`sample_*` sound, `flawed_*`, `malformed_*`).
+
+**Engagement rate definition:** engagements ÷ reach when every row has reach, otherwise engagements ÷ impressions. The basis is printed with every rate. Thresholds are internal heuristics and are labelled as such in the output.
+
+### 1. Social audit (`scripts/social_audit_scorer.py`)
+Checks profile fields, bio text (against the platform's own bio character limit), posting frequency, engagement rate, format mix, pillar mix and engagement habits. Give a `posts` list and the counts, mixes and rate are computed from it; or give a `content` summary with `engagement_rate_basis`. Fields you leave out are listed as "not supplied" and are not scored. There is no overall grade: the output is checks passed and findings.
 
 ```bash
-python scripts/social_audit_scorer.py audit_data.json
-python scripts/social_audit_scorer.py --sample --json
+python3 scripts/social_audit_scorer.py assets/flawed_audit.json
+python3 scripts/social_audit_scorer.py assets/sample_audit.json --format json
 ```
 
-### 2. Content Calendar Generator (`scripts/content_calendar_generator.py`)
-Generates structured content calendars with pillar assignments, format recommendations, and batch creation plans.
+### 2. Content calendar (`scripts/content_calendar_generator.py`)
+Reads a posts export (CSV or JSON: `date`, `engagements`, `impressions` and/or `reach`, optional `format`, `pillar`, `text`), ranks your weekdays, hours, formats and pillars by median engagement rate, and fills the next weeks. Pillar slots are weighted by your own rates with promotional capped at 20%; topic ideas come from your top posts; every row carries its evidence.
 
 ```bash
-python scripts/content_calendar_generator.py --platform linkedin --weeks 4
-python scripts/content_calendar_generator.py --platform instagram --weeks 4 --json
+python3 scripts/content_calendar_generator.py assets/sample_posts.csv --weeks 4
+python3 scripts/content_calendar_generator.py assets/sample_posts.csv --posts-per-week 3 --start 2026-12-07 --format json
 ```
 
-### 3. Growth Tracker (`scripts/growth_tracker.py`)
-Tracks follower growth, engagement trends, and content performance over time with projections.
+### 3. Growth tracker (`scripts/growth_tracker.py`)
+Reads weekly rows (`week`, `followers`, optional `posts`, `impressions`, `reach`, `engagements`) from JSON or CSV. Flags missing weeks, follower drops, engagement decline (>20% early vs recent median), cadence drops (>25%), silent weeks and impossible numbers. The projection is a labelled straight line.
 
 ```bash
-python scripts/growth_tracker.py weekly_data.json
-python scripts/growth_tracker.py --sample --json
+python3 scripts/growth_tracker.py assets/flawed_weekly.json
+python3 scripts/growth_tracker.py assets/sample_weekly.json --format json
 ```
+
+### Real output
+
+```
+$ python3 scripts/growth_tracker.py assets/flawed_weekly.json
+FIX 7 issues  growth tracker (linkedin): 9 weeks, 2026-09-07 to 2026-11-09
+Followers 5300 → 5335 (+35, +4.4/week)
+Engagement rate = engagements ÷ impressions: median 3.45% early → 1.85% recent
+...
+5. [engagement.decline] median 3.45% (first 4 weeks) → 1.85% (last 4 weeks): Engagement rate fell
+   more than 20% (engagements ÷ impressions; internal heuristic, not a published benchmark).
+   Fix: Re-run the formats from your best weeks: 2026-09-07 (3.6%), 2026-09-14 (3.5%), 2026-09-21 (3.4%); ...
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every supplied check passes (the calendar is still printed) |
+| 1 | Findings to act on (the calendar or report is still printed) |
+| 2 | Unusable input: missing or empty file, `{}`, wrong shape, non-numeric metrics, too few rows. One line on stderr starting `BLOCKED:` |

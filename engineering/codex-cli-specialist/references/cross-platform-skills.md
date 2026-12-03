@@ -98,7 +98,7 @@ Expert guidance for X domain.
 ## Quick Start
 
 ```bash
-python scripts/tool_a.py --help
+python3 scripts/tool_a.py --help
 ```
 
 ## Workflows
@@ -206,7 +206,7 @@ Follow the patterns documented in `references/guide.md`.
 ## Tools
 When analysis is needed, suggest running:
 ```bash
-python scripts/tool_a.py <path>
+python3 scripts/tool_a.py <path>
 ```
 ```
 

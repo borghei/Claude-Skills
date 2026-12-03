@@ -10,12 +10,12 @@ Generate a new Next.js or React project with TypeScript, Tailwind CSS, and best 
 
 1. Run the scaffolder with your project name and template:
    ```bash
-   python scripts/frontend_scaffolder.py my-app --template nextjs
+   python3 scripts/frontend_scaffolder.py my-app --template nextjs
    ```
 
 2. Add optional features (auth, api, forms, testing, storybook):
    ```bash
-   python scripts/frontend_scaffolder.py dashboard --template nextjs --features auth,api
+   python3 scripts/frontend_scaffolder.py dashboard --template nextjs --features auth,api
    ```
 
 3. Navigate to the project and install dependencies:
@@ -89,22 +89,22 @@ Generate React components with TypeScript, tests, and Storybook stories.
 
 1. Generate a client component:
    ```bash
-   python scripts/component_generator.py Button --dir src/components/ui
+   python3 scripts/component_generator.py Button --dir src/components/ui
    ```
 
 2. Generate a server component:
    ```bash
-   python scripts/component_generator.py ProductCard --type server
+   python3 scripts/component_generator.py ProductCard --type server
    ```
 
 3. Generate with test and story files:
    ```bash
-   python scripts/component_generator.py UserProfile --with-test --with-story
+   python3 scripts/component_generator.py UserProfile --with-test --with-story
    ```
 
 4. Generate a custom hook:
    ```bash
-   python scripts/component_generator.py FormValidation --type hook
+   python3 scripts/component_generator.py FormValidation --type hook
    ```
 
 ### Generator Options
@@ -151,7 +151,7 @@ Analyze package.json and project structure for bundle optimization opportunities
 
 1. Run the analyzer on your project:
    ```bash
-   python scripts/bundle_analyzer.py /path/to/project
+   python3 scripts/bundle_analyzer.py /path/to/project
    ```
 
 2. Review the health score and issues:
@@ -170,7 +170,7 @@ Analyze package.json and project structure for bundle optimization opportunities
 
 4. Re-run with verbose mode to check import patterns:
    ```bash
-   python scripts/bundle_analyzer.py . --verbose
+   python3 scripts/bundle_analyzer.py . --verbose
    ```
 
 ### Bundle Score Interpretation
@@ -245,7 +245,7 @@ The analyzer identifies these common heavy packages:
 
 - **Example**:
   ```bash
-  python scripts/frontend_scaffolder.py dashboard --template nextjs --features auth,api --json
+  python3 scripts/frontend_scaffolder.py dashboard --template nextjs --features auth,api --json
   ```
   ```json
   {
@@ -287,7 +287,7 @@ The analyzer identifies these common heavy packages:
 
 - **Example**:
   ```bash
-  python scripts/component_generator.py ProductCard --dir src/components/ui --type client --with-test --with-story
+  python3 scripts/component_generator.py ProductCard --dir src/components/ui --type client --with-test --with-story
   ```
   ```
   ==================================================
@@ -318,12 +318,12 @@ The analyzer identifies these common heavy packages:
 | `project_dir` | positional | `.` | Project directory containing `package.json` |
 | `--format` | choice | `text` | `text` report or `json` analysis |
 | `--json` | flag | off | Shorthand for `--format json` |
-| `--min-score` | int | (none) | Exit 1 when the health score is below this value; without it the run never fails on score |
+| `--min-score` | int | (none) | Also exit 1 when the health score is below this value; exit 1 already happens on any finding |
 | `--verbose`, `-v` | flag | off | Include detailed import pattern analysis across `src/`, `app/`, and `pages/` directories |
 
 - **Example**:
   ```bash
-  python scripts/bundle_analyzer.py /path/to/my-app --verbose
+  python3 scripts/bundle_analyzer.py /path/to/my-app --verbose
   ```
   ```
   ============================================================

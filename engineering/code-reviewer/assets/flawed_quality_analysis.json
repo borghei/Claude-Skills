@@ -1,0 +1,155 @@
+{
+  "status": "analyzed",
+  "target": "assets/flawed_src",
+  "read": {
+    "files": 2,
+    "functions": 3,
+    "classes": 1,
+    "lines": 95,
+    "skipped": []
+  },
+  "thresholds": {
+    "long_function_lines": 50,
+    "too_many_parameters": 5,
+    "high_complexity": 10,
+    "deep_nesting": 4,
+    "god_class_methods": 20,
+    "max_imports": 15
+  },
+  "finding_count": 11,
+  "findings": [
+    {
+      "type": "high_complexity",
+      "severity": "medium",
+      "file": "cart.ts",
+      "line": 13,
+      "quote": "export function shipping(w: number, z: string): number {",
+      "message": "'shipping' has estimated cyclomatic complexity 14 (limit 10, McCabe 1976)",
+      "fix": "Use early returns, lookup tables or smaller functions",
+      "rule": "cyclomatic complexity"
+    },
+    {
+      "type": "long_function",
+      "severity": "medium",
+      "file": "orders.py",
+      "line": 5,
+      "quote": "def process(a, b, c, d, e, f, g):",
+      "message": "'process' is 65 lines (limit 50, internal heuristic)",
+      "fix": "Extract cohesive blocks of 'process' into helper functions of under 50 lines each",
+      "rule": "function length"
+    },
+    {
+      "type": "deep_nesting",
+      "severity": "medium",
+      "file": "orders.py",
+      "line": 5,
+      "quote": "def process(a, b, c, d, e, f, g):",
+      "message": "'process' nests control flow 6 levels deep (limit 4, internal heuristic)",
+      "fix": "Flatten with guard clauses (return/continue early) or extract the inner block",
+      "rule": "nesting depth"
+    },
+    {
+      "type": "bare_except",
+      "severity": "medium",
+      "file": "orders.py",
+      "line": 14,
+      "quote": "except:",
+      "message": "bare 'except:' also catches KeyboardInterrupt and SystemExit",
+      "fix": "Catch the specific exception types you expect (or 'except Exception' with logging)",
+      "rule": "error handling"
+    },
+    {
+      "type": "too_many_parameters",
+      "severity": "low",
+      "file": "cart.ts",
+      "line": 2,
+      "quote": "total(items: number[], tax: number, discount: number, coupon: string, region: string, currency: string): number {",
+      "message": "'total' takes 6 parameters (limit 5, internal heuristic)",
+      "fix": "Group related parameters into one options object or struct",
+      "rule": "parameter count"
+    },
+    {
+      "type": "magic_number",
+      "severity": "low",
+      "file": "cart.ts",
+      "line": 6,
+      "quote": "sum += i * 3600;",
+      "message": "unexplained literal 3600",
+      "fix": "Give it a descriptive constant (NAME = 3600) and use the name here",
+      "rule": "magic number"
+    },
+    {
+      "type": "unused_import",
+      "severity": "low",
+      "file": "orders.py",
+      "line": 1,
+      "quote": "import os",
+      "message": "'os' is imported but never used",
+      "fix": "Delete the import of 'os'",
+      "rule": "unused import"
+    },
+    {
+      "type": "unused_import",
+      "severity": "low",
+      "file": "orders.py",
+      "line": 2,
+      "quote": "import json",
+      "message": "'json' is imported but never used",
+      "fix": "Delete the import of 'json'",
+      "rule": "unused import"
+    },
+    {
+      "type": "too_many_parameters",
+      "severity": "low",
+      "file": "orders.py",
+      "line": 5,
+      "quote": "def process(a, b, c, d, e, f, g):",
+      "message": "'process' takes 7 parameters (limit 5, internal heuristic)",
+      "fix": "Group related parameters into a dataclass or options object",
+      "rule": "parameter count"
+    },
+    {
+      "type": "magic_number",
+      "severity": "low",
+      "file": "orders.py",
+      "line": 13,
+      "quote": "total += 86400",
+      "message": "unexplained literal 86400",
+      "fix": "Give it a descriptive constant (NAME = 86400) and use the name here",
+      "rule": "magic number"
+    },
+    {
+      "type": "commented_code",
+      "severity": "low",
+      "file": "orders.py",
+      "line": 68,
+      "quote": "# if total > 3:",
+      "message": "commented-out code",
+      "fix": "Delete it; version control keeps the history",
+      "rule": "dead code"
+    }
+  ],
+  "next_actions": [
+    "high_complexity: Use early returns, lookup tables or smaller functions (cart.ts:13)",
+    "long_function: Extract cohesive blocks of 'process' into helper functions of under 50 lines each (orders.py:5)",
+    "deep_nesting: Flatten with guard clauses (return/continue early) or extract the inner block (orders.py:5)"
+  ],
+  "files": [
+    {
+      "file": "cart.ts",
+      "language": "typescript",
+      "lines": 25,
+      "functions": 2,
+      "classes": 1,
+      "findings": 3
+    },
+    {
+      "file": "orders.py",
+      "language": "python",
+      "lines": 70,
+      "functions": 1,
+      "classes": 0,
+      "findings": 8
+    }
+  ]
+}

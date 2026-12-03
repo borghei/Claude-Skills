@@ -217,9 +217,25 @@ def check_classes(tag: str, classes: List[str], line: int, path: str, cat: dict,
     return f
 
 
+UTILITY = re.compile(
+    r"^(?:[a-z0-9-]+:)*!?-?(?:bg|text|font|leading|tracking|shadow|border|rounded|ring|outline|animate|transition|"
+    r"from|via|to|p[xytblrse]?|m[xytblrse]?|w|h|size|min-[wh]|max-[wh]|gap|space-[xy]|flex|grid|block|inline|hidden|"
+    r"italic|uppercase|lowercase|capitalize|underline|truncate|opacity|z|top|left|right|bottom|inset|items|justify|"
+    r"self|order|col|row|overflow|cursor|duration|ease|delay|object|aspect|divide|fill|stroke|backdrop|blur|"
+    r"absolute|relative|fixed|sticky|container|sr-only|antialiased)(?:-|$|\[)")
+
+
+def looks_like_path(text: str) -> bool:
+    """A single token with a slash or a file extension is a path, not a class list."""
+    toks = text.split()
+    return len(toks) == 1 and ("/" in toks[0] or re.search(r"\.[A-Za-z0-9]{1,5}$", toks[0]) is not None
+                               and not re.search(r"-\d+\.\d+$", toks[0]))
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Check one element's utility classes against the interface rules.")
-    p.add_argument("--classes", required=True, help="Space-separated class list")
+    p.add_argument("classes_pos", nargs="?", metavar="CLASSES", help="Space-separated class list (same as --classes)")
+    p.add_argument("--classes", help="Space-separated class list")
     p.add_argument("--tag", default="div", help="Element tag name (default div)")
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = p.parse_args(argv)
@@ -228,8 +244,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    explicit = args.classes
+    args.classes = args.classes or args.classes_pos or ""
     if not args.classes.strip():
-        print("error: --classes is empty", file=sys.stderr)
+        print("error: give a class list (positional or --classes); it is empty", file=sys.stderr)
+        return 2
+    if args.classes_pos and not explicit and looks_like_path(args.classes):
+        print(f"error: {args.classes!r} looks like a path; this tool takes a class list "
+              "(use ui_slop_detector.py for files)", file=sys.stderr)
+        return 2
+    if not any(UTILITY.match(t) for t in args.classes.split()):
+        print("error: no token matches a known utility class pattern", file=sys.stderr)
         return 2
     env = {"ctx": C.new_context(""), "ground": None, "page": False}
     findings = check_classes(args.tag.lower(), args.classes.split(), 1, "<classes>", cat, env)

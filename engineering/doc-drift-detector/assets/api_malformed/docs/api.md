@@ -1,0 +1,3 @@
+# API
+
+### `charge(amount)`

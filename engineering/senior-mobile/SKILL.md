@@ -3,7 +3,8 @@ name: senior-mobile
 description: >
   Mobile development across SwiftUI, Jetpack Compose, React Native (Expo) and Flutter:
   scaffolding, feature architecture, static performance checks and store listings. Use when
-  building, optimizing or shipping a mobile app.
+  starting a mobile project, scanning a mobile codebase for leaks, re-renders and oversized
+  assets, or drafting App Store / Play Store metadata.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -44,18 +45,50 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools Overview
 
+Run from the skill folder. All three accept `--format text|json` (`--json` is an alias).
+
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `mobile_scaffold.py` | Scaffold react-native (Expo Router), flutter, ios-native (SwiftUI) or android-native (Compose) into `<output-dir>/<name>` (`--platform`, `--state`, `--typescript`, `-o`, `--json`) | `python scripts/mobile_scaffold.py MyApp --platform react-native --state zustand -o /tmp/apps` |
-| `store_metadata_generator.py` | App Store / Play Store listing drafts: titles, keywords, privacy labels, age rating, checklist | `python scripts/store_metadata_generator.py --app-name FitTrack --category health --features "workout,tracking"` |
-| `app_performance_analyzer.py` | Static scan: image sizes, inline styles, re-render and leak patterns, console logs, bundle estimate | `python scripts/app_performance_analyzer.py /tmp/apps/MyApp --platform react-native` |
+| `mobile_scaffold.py` | Scaffold react-native (Expo Router), flutter, ios-native (SwiftUI) or android-native (Compose) into `<output-dir>/<name>` (`--platform`, `--state`, `--typescript`, `-o`) | `python3 scripts/mobile_scaffold.py my-app --platform react-native --state zustand -o out` |
+| `store_metadata_generator.py` | App Store / Play Store listing draft: titles checked against the 30/80 character limits, keywords, privacy labels, age rating, checklist | `python3 scripts/store_metadata_generator.py --app-name FitTrack --category health --features "workout,tracking"` |
+| `app_performance_analyzer.py` | Static scan of a project: image sizes, inline styles, re-render and leak patterns, FlatList props, console logs, heavy dependencies | `python3 scripts/app_performance_analyzer.py assets/flawed_app` |
 
 Always pass `-o` to the scaffolder: it defaults to the current directory. It refuses to
-overwrite an existing project folder.
+overwrite an existing folder and rejects names that are not a plain identifier (Flutter needs a
+Dart package name such as `fit_track`; the others allow `-`).
 
-Exit codes: `0` ok; `2` bad input (missing directory, existing or unwritable target folder, empty
-`--app-name` or `--features`, unknown state library). The analyzer reports findings with
-exit 0; read its score and issue list rather than gating on the code.
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Analyzer: no findings. Generators: done. |
+| `1` | Analyzer only: findings to act on. |
+| `2` | Unusable input: missing directory, platform not detected, no source files found, invalid project name, existing target folder, unknown state library, empty `--app-name` or `--features`. One-line `BLOCKED:` message, no traceback. |
+
+The store generator exits 0 even when it prints warnings (name over 30 characters, feature not
+in its vocabulary); read the `WARNING` lines. The analyzer gives no score: thresholds are
+heuristics, so it reports findings with a quoted line and a fix instead.
+
+### Example
+
+```
+$ python3 scripts/app_performance_analyzer.py assets/flawed_app
+FIX 14 issues: react-native project .../assets/flawed_app
+Read 1 source files (22 lines)
+Findings: 0 critical, 8 warnings, 6 info
+
+Next actions (ranked):
+  1. File renders a FlatList but never uses useCallback. (1x). Fix: Wrap renderItem and row handlers: ...
+  2. FlatList has no keyExtractor. (1x). Fix: Add keyExtractor={(item) => String(item.id)}.
+...
+  WARNING  src/List.tsx:4  Named import from the full lodash package pulls the whole library.
+           > import { debounce } from 'lodash';
+           fix: Import the function directly: import debounce from 'lodash/debounce'.
+```
+
+`assets/` holds a sound project (`sample_app`, exit 0), flawed ones (`flawed_app`,
+`flawed_flutter_app`, exit 1) and a malformed one (`malformed_app`, exit 2), listed in
+`assets/contract.json`.
 
 Version currency: the React Native template pins Expo SDK 58 (React Native 0.88, React 19.3)
 and installs the native companion packages with `npm run setup` (`npx expo install`, so they
@@ -99,8 +132,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 **Instead:** Upgrade the SDK with `npx expo install expo@latest --fix` so every native module moves to the version that SDK was tested with, then rebuild the dev client.
 
 ### Trusting a Static Score as Performance
-**Mistake:** Reporting "performance A" from `app_performance_analyzer.py` without profiling.
-**Why it happens:** The score is the most visible number in the output.
+**Mistake:** Reporting "performance fixed" because `app_performance_analyzer.py` exits 0, without profiling.
+**Why it happens:** A clean exit looks like a verdict.
 **Instead:** The analyzer finds code smells. Measure startup time, frame drops and memory on a low-end device with Xcode Instruments, Android Studio Profiler or the React Native performance monitor before claiming an improvement.
 
 ### Missing the Annual Store Deadlines
@@ -115,5 +148,6 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/mobile_scaffold.py` | Project scaffolder for four platforms |
 | `scripts/store_metadata_generator.py` | Store listing metadata and submission checklist |
 | `scripts/app_performance_analyzer.py` | Static performance scan |
+| `assets/contract.json` | Sound / flawed / malformed samples and expected exit codes |
 | `REFERENCE.md` | Extended worked code for the workflows |
 | `references/*.md` | Workflows, tool reference, troubleshooting, RN and native patterns, mobile security |

@@ -1,9 +1,11 @@
 ---
 name: code-reviewer
 description: >
-  Heuristic code-review pre-pass for TS, JS, Python, Go, Swift and Kotlin: PR risk, smells, SOLID
-  issues, and a two-axis (standards vs spec) review method. Use when reviewing a PR or preparing a
-  review checklist.
+  Heuristic code-review pre-pass for TS, JS, Python, Go, Swift and Kotlin: scans a diff for risky
+  added lines (secrets, SQL concatenation, debug leftovers), flags structural smells in source, and
+  merges both into a verdict with quoted lines and fixes. Also pins scope for a two-axis review
+  (standards vs spec). Use when reviewing a PR or diff, auditing a directory for smells, or gating
+  a merge on a review verdict.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -15,14 +17,14 @@ metadata:
 ---
 # Code Reviewer
 
-Automated code review tooling that analyzes pull requests for complexity and risk, scans source for code smells and SOLID violations, and consolidates findings into structured review reports with a verdict, score, and prioritized action items. Supports TypeScript, JavaScript, Python, Go, Swift, and Kotlin.
+Code review tooling that scans pull-request diffs for risky added lines, scans source for code smells and SOLID-flavoured signals, and consolidates findings into structured review reports with a verdict and prioritized action items. Supports TypeScript, JavaScript, Python, Go, Swift, and Kotlin.
 
 ## Core Capabilities
 
-- **PR risk analysis** — scan git diffs for hardcoded secrets, SQL injection, debug statements, lint bypasses, `any` types, and TODO/FIXME, with a 1-10 complexity score.
-- **Code quality checking** — detect long functions, large files, god classes, deep nesting, too many params, high cyclomatic complexity, missing error handling, unused imports, and magic numbers against fixed thresholds.
+- **PR risk analysis** — scan git diffs for hardcoded secrets, SQL injection, debug statements, lint bypasses, `any` types, and TODO/FIXME, with a 1-10 review-effort heuristic. Rules are scoped by file type (the `any` rule only fires on `.ts`/`.tsx`, SQL rules only on code files, never on JSON or docs).
+- **Code quality checking** — long functions, god classes, deep nesting, too many parameters, cyclomatic complexity (McCabe's limit of 10, 1976), bare or swallowed excepts and unused imports (Python), magic numbers and commented-out code. Python is parsed with `ast`; the other languages use regex and brace matching. Other thresholds are internal heuristics and say so in each finding.
 - **SOLID & antipattern detection** — flag structural, logic, security, performance, testing, and async antipatterns with fixes.
-- **Review reports** — merge PR and quality findings into a verdict (approve / request changes / block), 0-100 score, and ranked action items in text, markdown, or JSON. An empty diff gives `nothing_to_review` and a failed diff analysis `incomplete`, never an approval. The scripts are regex heuristics: they point a human or model reviewer at likely problems; they do not replace reading the diff.
+- **Review reports** — merge PR and quality findings into a verdict (approve / approve_with_suggestions / request_changes / block, decided by finding counts, no numeric score) and at most three ranked next actions in text, markdown, or JSON. An empty diff or unreadable input exits 2, never an approval; an analysis that did not run is listed as `PARTIAL`. The scripts are regex heuristics: they point a human or model reviewer at likely problems; they do not replace reading the diff.
 - **Review order prioritization** — sort files so security-sensitive code is inspected first.
 - **Commit hygiene** — validate conventional-commit format across a branch.
 - **Two-axis review** — review the diff since a fixed base twice, independently: once against repo standards, once against the original spec or issue (missed requirements, scope creep), then merge.
@@ -32,7 +34,7 @@ Automated code review tooling that analyzes pull requests for complexity and ris
 - Reviewing a PR and needing fast pre-screening before manual logic review.
 - Analyzing code quality or auditing a codebase for smells and SOLID violations.
 - Generating a structured review report or review checklist.
-- Gating merges in CI/CD on a quality score or review verdict.
+- Gating merges in CI/CD on the review verdict (exit code).
 - Checking that a branch built what its ticket or spec asked for, especially agent-written changes.
 
 ## Clarify First
@@ -41,7 +43,7 @@ Before producing the review, settle the inputs below. When one is missing or vag
 
 - **What to review:** the git diff/branch (base and head) or a source directory (sets `--base`/`--head` or the path the analyzers scan).
 - **Language:** TypeScript, JavaScript, Python, Go, Swift, or Kotlin (selects the rules `code_quality_checker.py` applies via `--language`).
-- **Output & gate:** report format (text/markdown/JSON) and any pass/fail score threshold (sets the artifact format and CI verdict).
+- **Output & gate:** report format (text/markdown/JSON) and whether the verdict gates CI (sets the artifact format and exit-code use).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
@@ -50,12 +52,38 @@ For a two-axis review, two more inputs matter: the **fixed base** (branch, tag, 
 ## Quick Start
 
 ```bash
-# Pin the scope and print both reviewer briefs (exit 2 bad ref, 1 empty diff)
-python scripts/review_scope.py --repo . --base main
+# Scan a unified diff (a file, or `git diff main...HEAD | python3 scripts/pr_analyzer.py -`)
+python3 scripts/pr_analyzer.py assets/flawed_change.diff
 
-# Automated pre-screen of the same diff
-python scripts/pr_analyzer.py . --base main --head HEAD --json
+# Or point it at a repository (run from the repo root, on a branch with commits beyond the base; otherwise exit 2): scans git diff main...HEAD
+python3 scripts/pr_analyzer.py . --base main --head HEAD --format json
+
+# Pin the scope and print both reviewer briefs (run from the repo root; exit 2 on a bad ref or empty diff)
+python3 scripts/review_scope.py --repo . --base main
 ```
+
+Real output of `python3 scripts/pr_analyzer.py assets/flawed_change.diff` (exit 1):
+
+```
+PR ANALYSIS  source: assets/flawed_change.diff
+Read: 3 files, 12 added lines scanned (+12/-1)
+FIX 7 findings (2 critical, 2 high, 2 medium, 1 low)
+[CRITICAL] src/auth/login.py:7  sql_concatenation: SQL built by string concatenation or interpolation
+    > cur.execute("SELECT * FROM users WHERE name = '" + name + "'")
+    fix: Use a parameterized query: pass values as bound parameters (e.g. cursor.execute("... WHERE id = %s", (user_id,))).
+[MEDIUM] web/src/cart.ts:3  any_type: TypeScript 'any' used
+    > const price: any = items[0].price;
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | no findings (`review_scope.py`: scope pinned; `review_report_generator.py`: verdict `approve`) |
+| 1 | findings the reviewer must look at |
+| 2 | unusable input: missing path, empty or non-diff file, Python syntax error, not a git repository, unresolvable ref. One-line `error:` or `BLOCKED:` message, no traceback |
+
+All tools take `--format text|json` (`--json` still works). Secrets in quoted lines are masked (`API_KEY = "****"`).
 
 ## Two-Axis Review Workflow [RECOMMENDED]
 
@@ -74,10 +102,10 @@ Run the passes in parallel when sub-agents are available. A lone human reviewer 
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `pr_analyzer.py` | Assess PR complexity and risk from a git diff | `python scripts/pr_analyzer.py . --base main --head feature-branch --json` |
-| `code_quality_checker.py` | Detect code smells and SOLID violations in source | `python scripts/code_quality_checker.py ./src --language typescript --json` |
-| `review_report_generator.py` | Combine PR + quality findings into a review report | `python scripts/review_report_generator.py . --format markdown --output review.md` |
-| `review_scope.py` | Pin the base, list commits and files, extract issue refs, find spec and standards sources, print both two-axis briefs | `python scripts/review_scope.py --repo . --base main --format json` |
+| `pr_analyzer.py` | Scan added lines of a diff (file, stdin or git range) for risks; rank files for review | `python3 scripts/pr_analyzer.py . --base main --head feature-branch --format json` |
+| `code_quality_checker.py` | Detect smells and SOLID-flavoured signals in a file or directory | `python3 scripts/code_quality_checker.py ./src --language typescript --format json` |
+| `review_report_generator.py` | Merge the two JSON results (or run them on a path) into one report | `python3 scripts/review_report_generator.py --pr-analysis pr.json --quality-analysis q.json --format markdown` |
+| `review_scope.py` | Pin the base (or read a diff file), list commits and files, find spec and standards sources, print both two-axis briefs | `python3 scripts/review_scope.py --repo . --base main --format json` |
 
 ## Anti-Patterns
 
@@ -116,9 +144,9 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 **Covers:**
 - Static pattern-based risk detection in git diffs (secrets, SQL injection, debug statements, lint bypasses)
-- Structural code quality analysis: function length, class size, cyclomatic complexity, parameter count, SOLID violations
-- PR metadata assessment: file categorization by risk priority, commit message validation, complexity scoring
-- Consolidated review reports with verdicts, scores, and prioritized action items across text, markdown, and JSON formats
+- Structural code quality analysis: function length, class size, cyclomatic complexity, parameter count, SOLID-flavoured signals
+- PR metadata assessment: file categorization by risk priority, commit message validation, review-effort estimate (heuristic)
+- Consolidated review reports with verdicts and prioritized action items across text, markdown, and JSON formats
 - Two-axis review of a diff since a fixed base: repo-standards conformance and fidelity to the originating spec or issue, with `review_scope.py` pinning the scope and writing both briefs
 
 **Does NOT cover:**
@@ -133,7 +161,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 |-------|-------------|-----------|
 | `senior-security` | Feed PR Analyzer critical findings into security review workflows for deeper SAST/DAST analysis | `pr_analyzer.py --json` output `risks.critical[]` → security assessment input |
 | `senior-qa` | Gate test execution on review report verdict; block test suites when verdict is `block` | `review_report_generator.py --json` output `summary.verdict` → QA pipeline gate |
-| `senior-architect` | Escalate high-complexity PRs (score 7+) to architecture review | `pr_analyzer.py` output `summary.complexity_score` → architecture review trigger |
-| `senior-fullstack` | Combine code quality scores with fullstack quality analyzer for end-to-end project health | `code_quality_checker.py --json` output → merged with `code_quality_analyzer.py` metrics |
-| `tdd-guide` | Cross-reference review findings with test coverage; flag untested code paths flagged by quality checker | Quality checker `smells[]` by file → TDD coverage gap analysis |
-| `senior-devops` | Integrate review reports into CI/CD pipelines as automated quality gates | `review_report_generator.py --json` output `summary.score` → pipeline pass/fail threshold |
+| `senior-architect` | Escalate high-effort PRs (`complexity_score` 7+, a heuristic) to architecture review | `pr_analyzer.py` output `summary.complexity_score` → architecture review trigger |
+| `senior-fullstack` | Combine code quality findings with fullstack quality analyzer for end-to-end project health | `code_quality_checker.py --json` output → merged with `code_quality_analyzer.py` metrics |
+| `tdd-guide` | Cross-reference review findings with test coverage; flag untested code paths flagged by quality checker | Quality checker `findings[]` by file → TDD coverage gap analysis |
+| `senior-devops` | Integrate review reports into CI/CD pipelines as automated quality gates | `review_report_generator.py --json` output exit code (0 only on `approve`) → pipeline pass/fail |

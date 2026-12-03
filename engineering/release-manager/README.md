@@ -28,7 +28,7 @@ git log --oneline --since="1 month ago" | python changelog_generator.py
 git log --oneline $(git describe --tags --abbrev=0)..HEAD | python version_bumper.py -c "1.2.3"
 
 # Assess release readiness
-python release_planner.py --input assets/sample_release_plan.json
+python3 release_planner.py --input assets/sample_release_plan.json
 ```
 
 ## Scripts Reference
@@ -55,7 +55,7 @@ git log --oneline --since="last release" | python changelog_generator.py \
   --base-url "https://github.com/yourorg/yourrepo"
 
 # From JSON file
-python changelog_generator.py \
+python3 changelog_generator.py \
   --input assets/sample_commits.json \
   --input-format json \
   --format both \
@@ -90,7 +90,7 @@ Analyzes commits to determine semantic version bumps according to conventional c
 git log --oneline v1.2.3..HEAD | python version_bumper.py --current-version "1.2.3"
 
 # With pre-release version
-python version_bumper.py \
+python3 version_bumper.py \
   --current-version "1.2.3" \
   --prerelease alpha \
   --input assets/sample_commits.json \
@@ -98,7 +98,7 @@ python version_bumper.py \
 
 # Include bump commands and file updates
 git log --oneline $(git describe --tags --abbrev=0)..HEAD | \
-  python version_bumper.py \
+  python3 version_bumper.py \
   --current-version "$(git describe --tags --abbrev=0)" \
   --include-commands \
   --include-files \
@@ -121,10 +121,10 @@ Assesses release readiness and generates comprehensive release coordination plan
 
 ```bash
 # Assess release readiness
-python release_planner.py --input assets/sample_release_plan.json
+python3 release_planner.py --input assets/sample_release_plan.json
 
 # Generate full release package
-python release_planner.py \
+python3 release_planner.py \
   --input release_plan.json \
   --output-format markdown \
   --include-checklist \
@@ -190,13 +190,13 @@ jobs:
       run: |
         CURRENT=$(git describe --tags --abbrev=0)
         git log --oneline $CURRENT..HEAD | \
-          python scripts/version_bumper.py -c $CURRENT --output-format json > bump.json
+          python3 scripts/version_bumper.py -c $CURRENT --output-format json > bump.json
         echo "new_version=$(jq -r '.recommended_version' bump.json)" >> $GITHUB_OUTPUT
         
     - name: Generate changelog
       run: |
         git log --oneline ${{ steps.version.outputs.current_version }}..HEAD | \
-          python scripts/changelog_generator.py \
+          python3 scripts/changelog_generator.py \
           --version "${{ steps.version.outputs.new_version }}" \
           --base-url "https://github.com/${{ github.repository }}" \
           --output CHANGELOG_ENTRY.md
@@ -296,7 +296,7 @@ if __name__ == "__main__":
 
 ```bash
 # Define custom rules for version bumping
-python version_bumper.py \
+python3 version_bumper.py \
   --current-version "1.2.3" \
   --custom-rules '{"security": "patch", "breaking": "major"}' \
   --ignore-types "docs,style,test"
@@ -317,13 +317,13 @@ for repo in "${repos[@]}"; do
     
     # Generate changelog for this repo
     git log --oneline --since="1 month ago" | \
-        python ../scripts/changelog_generator.py \
+        python3 ../scripts/changelog_generator.py \
         --version "$base_version" \
         --output "CHANGELOG_$repo.md"
     
     # Determine version bump
     git log --oneline $(git describe --tags --abbrev=0)..HEAD | \
-        python ../scripts/version_bumper.py \
+        python3 ../scripts/version_bumper.py \
         --current-version "$(git describe --tags --abbrev=0)" > "VERSION_$repo.txt"
     
     cd ..
@@ -415,13 +415,13 @@ All scripts support verbose output for debugging:
 
 ```bash
 # Add debug logging
-python changelog_generator.py --input sample.txt --debug
+python3 changelog_generator.py --input sample.txt --debug
 
 # Validate input data
 python -c "import json; print(json.load(open('release_plan.json')))" 
 
 # Test with sample data first
-python release_planner.py --input assets/sample_release_plan.json
+python3 release_planner.py --input assets/sample_release_plan.json
 ```
 
 ## Contributing

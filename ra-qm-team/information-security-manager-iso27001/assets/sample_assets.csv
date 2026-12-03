@@ -1,0 +1,4 @@
+id,name,type,owner,classification,likelihood,control_effectiveness
+A1,Marketing website,Service,Head of Marketing,low,1,0.8
+A2,Office printers,Hardware,IT Ops,minimal,1,0.5
+A3,Public documentation,Information,Docs Lead,minimal,1,0.5

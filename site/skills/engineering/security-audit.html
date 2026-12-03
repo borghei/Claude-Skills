@@ -10,7 +10,7 @@
   <meta property="og:description" content="Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/security-audit.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Security Audit", "description": "Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/security-audit.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Security Audit", "description": "Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test, or when an audit's coverage ledger or findings.json needs validating before the report.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/security-audit.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Security Audit</h1>
-    <p class="page-subtitle">Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test.</p>
+    <p class="page-subtitle">Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test, or when an audit&#x27;s coverage ledger or findings.json needs validating before the report.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 6 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">security-audit</span><span class="tag">vulnerability-research</span><span class="tag">multi-agent</span><span class="tag">code-review</span><span class="tag">appsec</span></div>
   </div>
@@ -393,17 +395,17 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Security Audit (Engineering domain).
 
-Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test.
+Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test, or when an audit&#x27;s coverage ledger or findings.json needs validating before the report.
 
 A single pass over a codebase finds the bugs that pass happened to look at and reports them with whatever confidence the reader had that day. This skill replaces that with a process: a lead agent maps the target, writes down exactly
 
 ## Your Key Capabilities
 - — Full audit
+- Try it on the bundled samples
 - — Scoped or budgeted audit
 - — Repeat audit
 - Choosing a profile
 - Severity calibration
-- Confirmed, or needs validation?
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -427,17 +429,17 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Security Audit (Engineering domain).
 
-Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test.
+Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test, or when an audit&#x27;s coverage ledger or findings.json needs validating before the report.
 
 A single pass over a codebase finds the bugs that pass happened to look at and reports them with whatever confidence the reader had that day. This skill replaces that with a process: a lead agent maps the target, writes down exactly
 
 ## Your Key Capabilities
 - — Full audit
+- Try it on the bundled samples
 - — Scoped or budgeted audit
 - — Repeat audit
 - Choosing a profile
 - Severity calibration
-- Confirmed, or needs validation?
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -522,12 +524,12 @@ Before a full audit, settle the inputs below. When one is missing or vague and w
   | `full` | Core + all 10 companions | High-stakes targets, native code, multi-tenant platforms, device apps |
 
 - **Target and scope:** the repository root, and whether to audit all of it, named paths, or a diff between two refs.
-- **Output location:** a directory outside the target (default `~/security-audits/&lt;repo&gt;/run-&lt;N&gt;`).
+- **Output location:** a directory outside the target, passed as `--output-root` (suggest `~/security-audits`; the run lands in `&lt;root&gt;/&lt;repo&gt;/run-&lt;N&gt;`).
 - **Profile and budget:** `quick`, `standard`, or `deep`, and any cap on agent invocations.
 
 Always ask the tier; ask the others only if the request leaves them
 open. If the user says &quot;just run it&quot;, use `focused`, `standard`, whole
-repository, default output, no budget cap — and state those choices at the top
+repository, `~/security-audits` as the output root, no budget cap — and state those choices at the top
 of the report.
 
 A tier limits which companions are eligible. A boundary whose companion is
@@ -590,7 +592,7 @@ gap is stated in the report&#x27;s first paragraph.
 ```bash
 # 1. Create the run outside the target (asks nothing; pass what the user chose)
 python3 engineering/security-audit/scripts/audit_run.py init \
-  --target ~/code/app --tier focused --profile standard
+  --target ~/code/app --output-root ~/security-audits --tier focused --profile standard
 
 # 2. After seeding units from reconnaissance, and after every ledger edit
 python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
@@ -610,11 +612,55 @@ python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
 python3 engineering/security-audit/scripts/audit_run.py summary --run-dir &lt;run-dir&gt;
 ```
 
+### Try it on the bundled samples
+
+From the repository root, validate the sample run end to end, including the `--final` gate:
+
+```bash
+python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
+  engineering/security-audit/assets/sample_coverage_ledger.json \
+  --metadata engineering/security-audit/assets/sample_run_metadata.json \
+  --findings engineering/security-audit/assets/sample_findings.json \
+  --run-dir engineering/security-audit/assets/sample_run --final
+```
+
+Real output (exit 0):
+
+```
+VALID: engineering/security-audit/assets/sample_coverage_ledger.json
+  blocked: 1
+  candidate: 3
+  covered: 2
+  deferred: 1
+  out_of_scope: 1
+  total: 8
+  unvalidated_candidates: 0
+```
+
+The same command on `assets/empty_coverage_ledger.json` exits 1: a ledger with zero units claims no coverage.
+
+```
+INVALID: engineering/security-audit/assets/empty_coverage_ledger.json
+  total: 0
+  - $.units: the ledger has zero units, so it claims no coverage; seed units from reconnaissance (coverage-id derives each ID) before validating
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Valid, or the action succeeded (run created, ID derived, files promoted) |
+| 1 | Findings the lead must fix: an invalid ledger or findings file (including a ledger with zero units), an infeasible budget, an empty ledger on `summary`, or a file `promote_evidence.py` rejected |
+| 2 | Unusable input, one line on stderr: unreadable or non-JSON file, wrong shape (no `units` / `findings` array), missing target, bad agent ID, blank reference, non-positive budget or units |
+
+All tools accept `--format text|json`. For `audit_run.py` the flag goes before the subcommand (`audit_run.py --format json summary ...`).
+Samples for every command are in `assets/` (`sample_*` exit 0, `flawed_*` / `empty_*` exit 1, `malformed_*` exit 2) and are declared in `assets/contract.json`.
+
 ### Workflow 2 — Scoped or budgeted audit
 
 ```bash
 python3 engineering/security-audit/scripts/audit_run.py init \
-  --target ~/code/app --tier core --profile quick \
+  --target ~/code/app --output-root ~/security-audits --tier core --profile quick \
   --scope services/billing --budget 14
 
 python3 engineering/security-audit/scripts/audit_run.py budget \
@@ -731,6 +777,7 @@ of the harm is too high.
 | `assets/sample_coverage_ledger.json` | Units in each state, including a reopened attempt; passes the validator |
 | `assets/sample_run_metadata.json` | Run metadata as `init` writes it |
 | `assets/report_template.md` | Layout for `REPORT.md` |
+| `assets/flawed_*`, `empty_*`, `malformed_*`, `sample_run/`, `sample_target/` | Samples for the exit 1 and exit 2 paths and a full run directory; used by `assets/contract.json` |
 
 ## Scope &amp; Limitations
 
@@ -778,7 +825,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Security Audit&quot;**
-   - Description: &quot;Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test.&quot;
+   - Description: &quot;Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test, or when an audit&#x27;s coverage ledger or findings.json needs validating before the report.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -854,12 +901,12 @@ Before a full audit, settle the inputs below. When one is missing or vague and w
   | `full` | Core + all 10 companions | High-stakes targets, native code, multi-tenant platforms, device apps |
 
 - **Target and scope:** the repository root, and whether to audit all of it, named paths, or a diff between two refs.
-- **Output location:** a directory outside the target (default `~/security-audits/&lt;repo&gt;/run-&lt;N&gt;`).
+- **Output location:** a directory outside the target, passed as `--output-root` (suggest `~/security-audits`; the run lands in `&lt;root&gt;/&lt;repo&gt;/run-&lt;N&gt;`).
 - **Profile and budget:** `quick`, `standard`, or `deep`, and any cap on agent invocations.
 
 Always ask the tier; ask the others only if the request leaves them
 open. If the user says &quot;just run it&quot;, use `focused`, `standard`, whole
-repository, default output, no budget cap — and state those choices at the top
+repository, `~/security-audits` as the output root, no budget cap — and state those choices at the top
 of the report.
 
 A tier limits which companions are eligible. A boundary whose companion is
@@ -922,7 +969,7 @@ gap is stated in the report&#x27;s first paragraph.
 ```bash
 # 1. Create the run outside the target (asks nothing; pass what the user chose)
 python3 engineering/security-audit/scripts/audit_run.py init \
-  --target ~/code/app --tier focused --profile standard
+  --target ~/code/app --output-root ~/security-audits --tier focused --profile standard
 
 # 2. After seeding units from reconnaissance, and after every ledger edit
 python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
@@ -942,11 +989,55 @@ python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
 python3 engineering/security-audit/scripts/audit_run.py summary --run-dir &lt;run-dir&gt;
 ```
 
+### Try it on the bundled samples
+
+From the repository root, validate the sample run end to end, including the `--final` gate:
+
+```bash
+python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
+  engineering/security-audit/assets/sample_coverage_ledger.json \
+  --metadata engineering/security-audit/assets/sample_run_metadata.json \
+  --findings engineering/security-audit/assets/sample_findings.json \
+  --run-dir engineering/security-audit/assets/sample_run --final
+```
+
+Real output (exit 0):
+
+```
+VALID: engineering/security-audit/assets/sample_coverage_ledger.json
+  blocked: 1
+  candidate: 3
+  covered: 2
+  deferred: 1
+  out_of_scope: 1
+  total: 8
+  unvalidated_candidates: 0
+```
+
+The same command on `assets/empty_coverage_ledger.json` exits 1: a ledger with zero units claims no coverage.
+
+```
+INVALID: engineering/security-audit/assets/empty_coverage_ledger.json
+  total: 0
+  - $.units: the ledger has zero units, so it claims no coverage; seed units from reconnaissance (coverage-id derives each ID) before validating
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Valid, or the action succeeded (run created, ID derived, files promoted) |
+| 1 | Findings the lead must fix: an invalid ledger or findings file (including a ledger with zero units), an infeasible budget, an empty ledger on `summary`, or a file `promote_evidence.py` rejected |
+| 2 | Unusable input, one line on stderr: unreadable or non-JSON file, wrong shape (no `units` / `findings` array), missing target, bad agent ID, blank reference, non-positive budget or units |
+
+All tools accept `--format text|json`. For `audit_run.py` the flag goes before the subcommand (`audit_run.py --format json summary ...`).
+Samples for every command are in `assets/` (`sample_*` exit 0, `flawed_*` / `empty_*` exit 1, `malformed_*` exit 2) and are declared in `assets/contract.json`.
+
 ### Workflow 2 — Scoped or budgeted audit
 
 ```bash
 python3 engineering/security-audit/scripts/audit_run.py init \
-  --target ~/code/app --tier core --profile quick \
+  --target ~/code/app --output-root ~/security-audits --tier core --profile quick \
   --scope services/billing --budget 14
 
 python3 engineering/security-audit/scripts/audit_run.py budget \
@@ -1063,6 +1154,7 @@ of the harm is too high.
 | `assets/sample_coverage_ledger.json` | Units in each state, including a reopened attempt; passes the validator |
 | `assets/sample_run_metadata.json` | Run metadata as `init` writes it |
 | `assets/report_template.md` | Layout for `REPORT.md` |
+| `assets/flawed_*`, `empty_*`, `malformed_*`, `sample_run/`, `sample_target/` | Samples for the exit 1 and exit 2 paths and a full run directory; used by `assets/contract.json` |
 
 ## Scope &amp; Limitations
 
@@ -1110,7 +1202,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Security Audit&quot;**
-   - Description: &quot;Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test.&quot;
+   - Description: &quot;Multi-agent source security audit with a coverage ledger, independently verified findings, and machine-checked records. Use when asked to audit a codebase, find vulnerabilities, or run a source-level pen test, or when an audit&#x27;s coverage ledger or findings.json needs validating before the report.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1171,7 +1263,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/security-audit/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/security-audit/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

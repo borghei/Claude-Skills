@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import Any, Dict, List, NoReturn, Set
 
 SEVERITY_RANK = {"blocker": 0, "rework": 1, "note": 2}
+FAIL_LEVELS = ["blocker", "rework", "note", "none"]
+DEFAULT_FAIL_ON = "rework"
 
 # House defaults, not platform facts. All are CLI-overridable.
 TARGET_MIN_CHARS = 800
@@ -79,6 +81,9 @@ RULES = {
                "Open on the point, not on where the material came from."),
     "FD-007": ("note", "Draft is a single block of text",
                "Add paragraph breaks."),
+    "FD-009": ("blocker", "Draft shares too little wording with the source",
+               "Rebuild the draft from this source's own points and figures; "
+               "it does not appear to be made from it."),
     "FD-008": ("note", "Names appear that the source does not contain",
                "Confirm each with the author."),
 }
@@ -166,6 +171,14 @@ def stale_opening(opening: str) -> bool:
     patterns = dict(ARTEFACTS)
     return bool(GREETING_RE.search(opening)) or any(
         patterns[rule].search(opening) for rule in ("RP-008", "RP-009", "RP-011"))
+
+
+def gate_exit(findings: List[Dict[str, Any]], fail_on: str) -> int:
+    """Return 1 when any finding is at or above the fail-on level, else 0."""
+    if fail_on == "none":
+        return 0
+    return int(any(SEVERITY_RANK[f["severity"]] <= SEVERITY_RANK[fail_on]
+                   for f in findings))
 
 
 def finding(rule_id: str, evidence: str, lines: List[int]) -> Dict[str, Any]:

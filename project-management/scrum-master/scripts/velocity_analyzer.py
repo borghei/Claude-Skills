@@ -9,13 +9,20 @@ probabilistic forecasting for scrum teams.
 Usage:
     python velocity_analyzer.py sprint_data.json
     python velocity_analyzer.py sprint_data.json --format json
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
 import argparse
 import json
 import math
+import os
+import random
 import statistics
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sprint_io import InputError, clean_sprints, finding, load_object, number, render_findings, verdict  # noqa: E402
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -45,7 +52,7 @@ VELOCITY_THRESHOLDS: Dict[str, Dict[str, float]] = {
 }
 
 FORECASTING_CONFIG: Dict[str, Any] = {
-    "confidence_levels": [0.50, 0.70, 0.85, 0.95],
+    "confidence_levels": [0.50, 0.70, 0.85, 0.95],  # chance of delivering AT LEAST the total
     "monte_carlo_iterations": 10000,
     "min_sprints_for_forecast": 3,
     "max_sprints_lookback": 8,
@@ -77,9 +84,11 @@ class SprintData:
         self.commitment_ratio: float = (
             self.completed_points / max(self.planned_points, 1)
         )
-        self.scope_change_ratio: float = (
-            (self.added_points + self.removed_points) / max(self.planned_points, 1)
-        )
+        # Scope change needs both fields; absent data stays None instead of counting as 0.
+        if number(data.get("added_points")) is not None and number(data.get("removed_points")) is not None:
+            self.scope_change_ratio = (self.added_points + self.removed_points) / max(self.planned_points, 1)
+        else:
+            self.scope_change_ratio = None
 
 
 class VelocityAnalysis:
@@ -90,7 +99,9 @@ class VelocityAnalysis:
         self.trend_analysis: Dict[str, Any] = {}
         self.forecasting: Dict[str, Any] = {}
         self.anomalies: List[Dict[str, Any]] = []
-        self.recommendations: List[str] = []
+        self.findings: List[Dict[str, str]] = []
+        self.data_read: Dict[str, Any] = {}
+        self.next_commitment: Dict[str, Any] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -260,173 +271,156 @@ def detect_anomalies(sprints: List[SprintData]) -> List[Dict[str, Any]]:
     return anomalies
 
 
-def monte_carlo_forecast(sprints: List[SprintData], sprints_ahead: int = 6) -> Dict[str, Any]:
-    """Generate probabilistic velocity forecasts using Monte Carlo simulation."""
+def monte_carlo_forecast(sprints: List[SprintData], sprints_ahead: int = 6, seed: int = 42) -> Dict[str, Any]:
+    """Monte Carlo forecast of total points over the next sprints (normal model on recent velocities).
+
+    A key such as "85%" is the total the team reaches or beats in 85% of simulated runs, so
+    higher confidence gives a LOWER total. The RNG is seeded, so the same input gives the same output.
+    """
     if len(sprints) < FORECASTING_CONFIG["min_sprints_for_forecast"]:
-        return {"error": "insufficient_historical_data"}
-    
-    # Use recent sprints for forecasting
+        return {"error": "insufficient_historical_data",
+                "detail": f"{len(sprints)} sprint(s) read, need at least {FORECASTING_CONFIG['min_sprints_for_forecast']}"}
+
     lookback = min(len(sprints), FORECASTING_CONFIG["max_sprints_lookback"])
-    recent_sprints = sprints[-lookback:]
-    velocities = [sprint.velocity for sprint in recent_sprints]
-    
-    if not velocities:
-        return {"error": "no_velocity_data"}
-    
+    velocities = [sprint.velocity for sprint in sprints[-lookback:]]
     mean_velocity = statistics.mean(velocities)
     std_dev = statistics.stdev(velocities) if len(velocities) > 1 else 0
-    
-    # Monte Carlo simulation
+
+    rng = random.Random(seed)
     iterations = FORECASTING_CONFIG["monte_carlo_iterations"]
-    confidence_levels = FORECASTING_CONFIG["confidence_levels"]
-    
     simulated_totals = []
-    
     for _ in range(iterations):
-        total_points = 0
+        total_points = 0.0
         for _ in range(sprints_ahead):
-            # Sample from normal distribution
-            if std_dev > 0:
-                simulated_velocity = max(0, random_normal(mean_velocity, std_dev))
-            else:
-                simulated_velocity = mean_velocity
-            total_points += simulated_velocity
+            total_points += max(0.0, rng.gauss(mean_velocity, std_dev)) if std_dev > 0 else mean_velocity
         simulated_totals.append(total_points)
-    
-    # Calculate percentiles for confidence intervals
     simulated_totals.sort()
+
     forecasts = {}
-    
-    for confidence in confidence_levels:
-        percentile_index = int(confidence * iterations)
-        percentile_index = min(percentile_index, iterations - 1)
-        forecasts[f"{int(confidence * 100)}%"] = simulated_totals[percentile_index]
-    
+    for confidence in FORECASTING_CONFIG["confidence_levels"]:
+        index = min(max(int((1 - confidence) * iterations), 0), iterations - 1)
+        forecasts[f"{int(round(confidence * 100))}%"] = simulated_totals[index]
+
     return {
         "sprints_ahead": sprints_ahead,
         "historical_sprints_used": lookback,
         "mean_velocity": mean_velocity,
         "velocity_std_dev": std_dev,
+        "seed": seed,
+        "model": "normal distribution on the last %d velocities (heuristic)" % lookback,
         "forecasted_totals": forecasts,
         "average_per_sprint": mean_velocity,
         "expected_total": mean_velocity * sprints_ahead,
     }
 
 
-def random_normal(mean: float, std_dev: float) -> float:
-    """Generate a random number from a normal distribution using Box-Muller transform."""
-    import random
-    import math
-    
-    # Box-Muller transformation
-    u1 = random.random()
-    u2 = random.random()
-    
-    z0 = math.sqrt(-2 * math.log(u1)) * math.cos(2 * math.pi * u2)
-    return mean + z0 * std_dev
+def build_findings(analysis: VelocityAnalysis, sprints: List[SprintData]) -> List[Dict[str, str]]:
+    """Findings that quote the input, name the rule and threshold, and give a concrete fix."""
+    findings: List[Dict[str, str]] = []
+    velocities = [s.velocity for s in sprints]
+    series = ", ".join(f"S{s.sprint_number}={s.velocity:g}" for s in sprints)
+    nxt = analysis.next_commitment
+    commit_fix = (f"Plan the next sprint at {nxt['points']:g} points or fewer "
+                  f"(85% chance to deliver at least that, from this history)." if nxt else
+                  "Collect at least 3 completed sprints before committing to a forecast.")
 
+    if len(sprints) < FORECASTING_CONFIG["min_sprints_for_forecast"]:
+        findings.append(finding(
+            "history-too-short", f"{len(sprints)} sprint(s) read: {series}",
+            "at least 3 sprints to forecast (6+ recommended; heuristic)",
+            "Add the last 3-6 completed sprints (sprint_number, planned_points, completed_points) and rerun."))
+        return findings
 
-def generate_recommendations(analysis: VelocityAnalysis) -> List[str]:
-    """Generate actionable recommendations based on velocity analysis."""
-    recommendations = []
-    
-    # Trend-based recommendations
-    trend = analysis.trend_analysis.get("trend", "")
-    if trend == "strong_decline":
-        recommendations.append("URGENT: Address strong declining velocity trend. Review impediments, team capacity, and story complexity.")
-    elif trend == "decline":
-        recommendations.append("Monitor declining velocity. Consider impediment removal and capacity planning review.")
-    elif trend == "strong_improvement":
-        recommendations.append("Excellent improvement trend! Document successful practices to maintain momentum.")
-    
-    # Volatility-based recommendations
-    volatility = analysis.summary.get("volatility", {}).get("volatility", "")
-    if volatility == "very_high":
-        recommendations.append("HIGH PRIORITY: Reduce velocity volatility. Review story sizing, definition of done, and sprint planning process.")
-    elif volatility == "high":
-        recommendations.append("Work on consistency. Review estimation practices and sprint commitment process.")
-    elif volatility == "low":
-        recommendations.append("Good velocity stability. Continue current practices.")
-    
-    # Anomaly-based recommendations
-    if len(analysis.anomalies) > 0:
-        extreme_anomalies = [a for a in analysis.anomalies if a["anomaly_type"] == "extreme_outlier"]
-        if extreme_anomalies:
-            recommendations.append(f"Investigate {len(extreme_anomalies)} extreme velocity anomalies for root causes.")
-    
-    # Commitment ratio recommendations
-    commitment_ratios = analysis.summary.get("commitment_analysis", {})
-    avg_commitment = commitment_ratios.get("average_commitment_ratio", 1.0)
-    if avg_commitment < 0.8:
-        recommendations.append("Low sprint commitment achievement. Review capacity planning and story complexity estimation.")
-    elif avg_commitment > 1.2:
-        recommendations.append("Consistently over-committing. Consider more realistic sprint planning.")
-    
-    return recommendations
+    trend = analysis.trend_analysis
+    if trend.get("trend") in ("decline", "strong_decline"):
+        findings.append(finding(
+            "velocity-declining", f"{series}; slope {trend['slope']:+.1f} points per sprint "
+            f"({trend['relative_slope']:+.0%} of average)",
+            "relative slope below -5% per sprint (heuristic)",
+            "Open the next retro with the sprints that dropped and list what changed (team size, scope, blockers); "
+            + commit_fix))
+
+    vol = analysis.summary.get("volatility", {})
+    if vol.get("volatility") in ("high", "very_high"):
+        findings.append(finding(
+            "velocity-volatile", f"{series}; CV {vol['coefficient_of_variation']:.0%} "
+            f"(sd {vol['standard_deviation']:.1f} on mean {vol['mean_velocity']:.1f})",
+            "CV above 25% is high, above 40% very high (heuristic)",
+            "Re-estimate the backlog against two reference stories and cap carry-over; "
+            f"until CV is under 25% use the conservative figure: {commit_fix}"))
+
+    for a in analysis.anomalies:
+        findings.append(finding(
+            "velocity-outlier", f"Sprint {a['sprint_number']} velocity {a['velocity']:g} "
+            f"({a['deviation_percentage']:+.0f}% vs mean, z={a['z_score']:.1f})",
+            "z-score of 2.0 or more (heuristic)",
+            f"Ask what was different in sprint {a['sprint_number']} (holiday, outage, scope swap) and exclude it from "
+            "the forecast if it will not repeat."))
+
+    comm = analysis.summary["commitment_analysis"]
+    avg = comm["average_commitment_ratio"]
+    if avg < 0.8:
+        findings.append(finding(
+            "over-planning", f"average delivered/planned = {avg:.0%} (planned vs completed per sprint: "
+            + ", ".join(f"S{s.sprint_number} {s.planned_points}->{s.completed_points}" for s in sprints) + ")",
+            "below 80% delivered (heuristic)", commit_fix))
+    elif avg > 1.2:
+        findings.append(finding(
+            "under-planning", f"average delivered/planned = {avg:.0%}",
+            "above 120% delivered (heuristic)",
+            f"Planned points are being beaten by a wide margin; raise the commitment toward the mean of {statistics.mean(velocities):.0f} points."))
+    return findings
 
 
 # ---------------------------------------------------------------------------
 # Main Analysis Function
 # ---------------------------------------------------------------------------
 
-def analyze_velocity(data: Dict[str, Any]) -> VelocityAnalysis:
-    """Perform comprehensive velocity analysis."""
+def analyze_velocity(data: Dict[str, Any], sprints_ahead: int = 6, seed: int = 42) -> VelocityAnalysis:
+    """Perform velocity analysis on validated input. Raises InputError for unusable input."""
     analysis = VelocityAnalysis()
-    
-    try:
-        # Parse sprint data
-        sprint_records = data.get("sprints", [])
-        sprints = [SprintData(record) for record in sprint_records]
-        
-        if not sprints:
-            raise ValueError("No sprint data found")
-        
-        # Sort by sprint number
-        sprints.sort(key=lambda s: s.sprint_number)
-        
-        # Basic summary statistics
-        velocities = [sprint.velocity for sprint in sprints]
-        commitment_ratios = [sprint.commitment_ratio for sprint in sprints]
-        scope_change_ratios = [sprint.scope_change_ratio for sprint in sprints]
-        
-        analysis.summary = {
-            "total_sprints": len(sprints),
-            "velocity_stats": {
-                "mean": statistics.mean(velocities),
-                "median": statistics.median(velocities),
-                "min": min(velocities),
-                "max": max(velocities),
-                "total_points": sum(velocities),
-            },
-            "commitment_analysis": {
-                "average_commitment_ratio": statistics.mean(commitment_ratios),
-                "commitment_consistency": statistics.stdev(commitment_ratios) if len(commitment_ratios) > 1 else 0,
-                "sprints_under_committed": sum(1 for r in commitment_ratios if r < 1.0),
-                "sprints_over_committed": sum(1 for r in commitment_ratios if r > 1.0),
-            },
-            "scope_change_analysis": {
-                "average_scope_change": statistics.mean(scope_change_ratios),
-                "scope_change_volatility": statistics.stdev(scope_change_ratios) if len(scope_change_ratios) > 1 else 0,
-            },
-            "rolling_averages": calculate_rolling_averages(sprints),
-            "volatility": calculate_volatility(sprints),
-        }
-        
-        # Trend analysis
-        analysis.trend_analysis = detect_trend(sprints)
-        
-        # Forecasting
-        analysis.forecasting = monte_carlo_forecast(sprints, sprints_ahead=6)
-        
-        # Anomaly detection
-        analysis.anomalies = detect_anomalies(sprints)
-        
-        # Generate recommendations
-        analysis.recommendations = generate_recommendations(analysis)
-        
-    except Exception as e:
-        analysis.summary = {"error": str(e)}
-    
+    records, notes = clean_sprints(data)
+    sprints = [SprintData(record) for record in records]
+    sprints.sort(key=lambda s: s.sprint_number)
+    analysis.data_read = {"sprints_in_file": len(data["sprints"]), "sprints_used": len(sprints),
+                          "skipped": notes}
+
+    velocities = [sprint.velocity for sprint in sprints]
+    commitment_ratios = [sprint.commitment_ratio for sprint in sprints]
+    scope_change_ratios = [s.scope_change_ratio for s in sprints if s.scope_change_ratio is not None]
+
+    analysis.summary = {
+        "total_sprints": len(sprints),
+        "velocity_stats": {
+            "mean": statistics.mean(velocities),
+            "median": statistics.median(velocities),
+            "min": min(velocities),
+            "max": max(velocities),
+            "total_points": sum(velocities),
+        },
+        "commitment_analysis": {
+            "average_commitment_ratio": statistics.mean(commitment_ratios),
+            "commitment_consistency": statistics.stdev(commitment_ratios) if len(commitment_ratios) > 1 else 0,
+            "sprints_under_committed": sum(1 for r in commitment_ratios if r < 1.0),
+            "sprints_over_committed": sum(1 for r in commitment_ratios if r > 1.0),
+        },
+        "scope_change_analysis": {
+            "sprints_with_scope_data": len(scope_change_ratios),
+            "average_scope_change": statistics.mean(scope_change_ratios) if scope_change_ratios else None,
+            "scope_change_volatility": statistics.stdev(scope_change_ratios) if len(scope_change_ratios) > 1 else None,
+        },
+        "rolling_averages": calculate_rolling_averages(sprints),
+        "volatility": calculate_volatility(sprints),
+    }
+    analysis.trend_analysis = detect_trend(sprints)
+    analysis.forecasting = monte_carlo_forecast(sprints, sprints_ahead=sprints_ahead, seed=seed)
+    analysis.anomalies = detect_anomalies(sprints)
+    one = monte_carlo_forecast(sprints, sprints_ahead=1, seed=seed)
+    if "error" not in one:
+        analysis.next_commitment = {"points": float(int(one["forecasted_totals"]["85%"])),
+                                    "confidence": "85% chance to deliver at least this many points",
+                                    "basis": one["model"]}
+    analysis.findings = build_findings(analysis, sprints)
     return analysis
 
 
@@ -435,93 +429,73 @@ def analyze_velocity(data: Dict[str, Any]) -> VelocityAnalysis:
 # ---------------------------------------------------------------------------
 
 def format_text_output(analysis: VelocityAnalysis) -> str:
-    """Format analysis results as readable text report."""
-    lines = []
-    lines.append("="*60)
-    lines.append("SPRINT VELOCITY ANALYSIS REPORT")
-    lines.append("="*60)
+    lines = ["=" * 60, "SPRINT VELOCITY ANALYSIS REPORT", "=" * 60, ""]
+    dr = analysis.data_read
+    lines.append(f"Read {dr['sprints_used']} of {dr['sprints_in_file']} sprints.")
+    for note in dr["skipped"]:
+        lines.append(f"  {note}")
     lines.append("")
-    
-    if "error" in analysis.summary:
-        lines.append(f"ERROR: {analysis.summary['error']}")
-        return "\n".join(lines)
-    
-    # Summary section
+
     summary = analysis.summary
-    lines.append("VELOCITY SUMMARY")
-    lines.append("-"*30)
-    lines.append(f"Total Sprints Analyzed: {summary['total_sprints']}")
-    
-    velocity_stats = summary.get("velocity_stats", {})
-    lines.append(f"Average Velocity: {velocity_stats.get('mean', 0):.1f} points")
-    lines.append(f"Median Velocity: {velocity_stats.get('median', 0):.1f} points")
-    lines.append(f"Velocity Range: {velocity_stats.get('min', 0)} - {velocity_stats.get('max', 0)} points")
-    lines.append(f"Total Points Completed: {velocity_stats.get('total_points', 0)}")
-    lines.append("")
-    
-    # Volatility analysis
-    volatility = summary.get("volatility", {})
-    lines.append("VELOCITY STABILITY")
-    lines.append("-"*30)
-    lines.append(f"Volatility Level: {volatility.get('volatility', 'Unknown').replace('_', ' ').title()}")
-    lines.append(f"Coefficient of Variation: {volatility.get('coefficient_of_variation', 0):.2%}")
-    lines.append(f"Standard Deviation: {volatility.get('standard_deviation', 0):.1f} points")
-    lines.append("")
-    
-    # Trend analysis
-    trend_analysis = analysis.trend_analysis
-    lines.append("TREND ANALYSIS")
-    lines.append("-"*30)
-    lines.append(f"Trend Direction: {trend_analysis.get('trend', 'Unknown').replace('_', ' ').title()}")
-    lines.append(f"Trend Confidence: {trend_analysis.get('confidence', 0):.1%}")
-    lines.append(f"Velocity Change Rate: {trend_analysis.get('relative_slope', 0):.1%} per sprint")
-    lines.append("")
-    
-    # Forecasting
-    forecasting = analysis.forecasting
-    lines.append("CAPACITY FORECAST (Next 6 Sprints)")
-    lines.append("-"*30)
-    if "error" not in forecasting:
-        lines.append(f"Expected Total: {forecasting.get('expected_total', 0):.0f} points")
-        lines.append(f"Average Per Sprint: {forecasting.get('average_per_sprint', 0):.1f} points")
-        
-        forecasted_totals = forecasting.get("forecasted_totals", {})
-        lines.append("Confidence Intervals:")
-        for confidence, total in forecasted_totals.items():
-            lines.append(f"  {confidence}: {total:.0f} points")
+    stats = summary["velocity_stats"]
+    lines += ["VELOCITY SUMMARY", "-" * 30,
+              f"Average Velocity: {stats['mean']:.1f} points",
+              f"Median Velocity: {stats['median']:.1f} points",
+              f"Velocity Range: {stats['min']:g} - {stats['max']:g} points",
+              f"Total Points Completed: {stats['total_points']:g}", ""]
+
+    vol = summary.get("volatility", {})
+    lines += ["VELOCITY STABILITY", "-" * 30]
+    if "coefficient_of_variation" in vol:
+        lines += [f"Volatility Level: {vol['volatility'].replace('_', ' ').title()}",
+                  f"Coefficient of Variation: {vol['coefficient_of_variation']:.2%}",
+                  f"Standard Deviation: {vol['standard_deviation']:.1f} points"]
     else:
-        lines.append(f"Forecast unavailable: {forecasting.get('error', 'Unknown error')}")
+        lines.append(f"Not available: {vol.get('volatility', 'unknown').replace('_', ' ')}")
     lines.append("")
-    
-    # Anomalies
-    if analysis.anomalies:
-        lines.append("VELOCITY ANOMALIES")
-        lines.append("-"*30)
-        for anomaly in analysis.anomalies:
-            lines.append(f"Sprint {anomaly['sprint_number']} ({anomaly['sprint_name']})")
-            lines.append(f"  Velocity: {anomaly['velocity']} points")
-            lines.append(f"  Deviation: {anomaly['deviation_percentage']:.1f}%")
-            lines.append(f"  Type: {anomaly['anomaly_type'].replace('_', ' ').title()}")
-        lines.append("")
-    
-    # Recommendations
-    if analysis.recommendations:
-        lines.append("RECOMMENDATIONS")
-        lines.append("-"*30)
-        for i, rec in enumerate(analysis.recommendations, 1):
-            lines.append(f"{i}. {rec}")
-    
+
+    trend = analysis.trend_analysis
+    lines += ["TREND ANALYSIS", "-" * 30]
+    if "slope" in trend:
+        lines += [f"Trend Direction: {trend['trend'].replace('_', ' ').title()}",
+                  f"Linear fit r: {trend['confidence']:.2f}",
+                  f"Velocity Change Rate: {trend['relative_slope']:+.1%} of average per sprint"]
+    else:
+        lines.append("Not available: fewer than 3 sprints")
+    lines.append("")
+
+    fc = analysis.forecasting
+    lines += [f"FORECAST (next {fc.get('sprints_ahead', 6)} sprints, seed {fc.get('seed', 42)})", "-" * 30]
+    if "error" not in fc:
+        lines.append(f"Expected total: {fc['expected_total']:.0f} points ({fc['average_per_sprint']:.1f} per sprint)")
+        lines.append("Total you reach or beat in this share of simulated runs:")
+        for confidence, total in fc["forecasted_totals"].items():
+            lines.append(f"  {confidence}: {total:.0f} points")
+        lines.append(f"Model: {fc['model']}")
+    else:
+        lines.append(f"Forecast unavailable: {fc['detail']}")
+    nxt = analysis.next_commitment
+    if nxt:
+        lines += ["", "PASTE-READY COMMITMENT",
+                  f"- Next sprint commitment: {nxt['points']:g} points ({nxt['confidence']})."]
+    lines.append("")
+
+    lines += render_findings(analysis.findings)
+    lines += ["", verdict(analysis.findings)]
     return "\n".join(lines)
 
 
 def format_json_output(analysis: VelocityAnalysis) -> Dict[str, Any]:
-    """Format analysis results as JSON."""
     return {
+        "verdict": verdict(analysis.findings),
+        "data_read": analysis.data_read,
         "summary": analysis.summary,
         "trend_analysis": analysis.trend_analysis,
         "forecasting": analysis.forecasting,
+        "next_commitment": analysis.next_commitment,
         "anomalies": analysis.anomalies,
-        "recommendations": analysis.recommendations,
+        "findings": analysis.findings,
+        "next_actions": [f["fix"] for f in analysis.findings[:3]],
     }
 
 
@@ -530,54 +504,29 @@ def format_json_output(analysis: VelocityAnalysis) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def main() -> int:
-    """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        description="Analyze sprint velocity data with trend detection and forecasting"
-    )
-    parser.add_argument(
-        "data_file", 
-        help="JSON file containing sprint data"
-    )
-    parser.add_argument(
-        "--format", 
-        choices=["text", "json"], 
-        default="text",
-        help="Output format (default: text)"
-    )
-    
+        description="Analyze sprint velocity data with trend detection and forecasting. "
+                    "Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("data_file", help="JSON file with a 'sprints' list (see assets/sample_sprint_data.json)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
+    parser.add_argument("--sprints-ahead", type=int, default=6, help="Sprints to forecast (default: 6)")
+    parser.add_argument("--seed", type=int, default=42, help="Monte Carlo seed (default: 42, makes output repeatable)")
     args = parser.parse_args()
-    
+    if args.sprints_ahead < 1:
+        print("Error: --sprints-ahead must be at least 1", file=sys.stderr)
+        return 2
     try:
-        # Load and validate data
-        with open(args.data_file, 'r') as f:
-            data = json.load(f)
-        
-        # Perform analysis
-        if not isinstance(data, dict):
-            raise ValueError("top level must be a JSON object (see assets/sample_sprint_data.json)")
-        analysis = analyze_velocity(data)
-        if isinstance(analysis.summary, dict) and "error" in analysis.summary:
-            raise ValueError(analysis.summary["error"])
-        
-        # Output results
-        if args.format == "json":
-            output = format_json_output(analysis)
-            print(json.dumps(output, indent=2))
-        else:
-            output = format_text_output(analysis)
-            print(output)
-        
-        return 0
-        
-    except FileNotFoundError:
-        print(f"Error: File '{args.data_file}' not found", file=sys.stderr)
+        data = load_object(args.data_file)
+        analysis = analyze_velocity(data, args.sprints_ahead, args.seed)
+    except InputError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in '{args.data_file}': {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        return 2
+    if args.format == "json":
+        print(json.dumps(format_json_output(analysis), indent=2, default=str))
+    else:
+        print(format_text_output(analysis))
+    return 1 if analysis.findings else 0
 
 
 if __name__ == "__main__":

@@ -1,0 +1,21 @@
+name: sample-skill
+description: >
+  Counts words in a text file and reports the total. Use when you need a quick
+  word count for a draft.
+instructions: |
+  You are an expert sample skill specialist.
+
+  ## Purpose
+  Counts words in a text file and reports the total. Use when you need a quick word count for a draft.
+
+  ## Output Standards
+  - Provide clear, actionable guidance
+  - Show concrete examples when possible
+  - Reference available tools when relevant
+  - Use the scripts in the scripts/ directory for automation
+tools:
+  - name: count_words
+    description: >
+      Runs count_words.py
+    command: python scripts/count_words.py
+version: 1.0.0

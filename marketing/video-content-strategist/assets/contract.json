@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/video_content_planner.py",
+      "args": [
+        "assets/sample_topics.json",
+        "--weeks",
+        "2",
+        "--frequency",
+        "2",
+        "--start-date",
+        "2026-01-05"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/video_content_planner.py",
+      "args": [
+        "assets/flawed_topics.json",
+        "--weeks",
+        "2",
+        "--frequency",
+        "2",
+        "--start-date",
+        "2026-01-05"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/video_content_planner.py",
+      "args": [
+        "assets/malformed_topics.json",
+        "--weeks",
+        "2",
+        "--frequency",
+        "2",
+        "--start-date",
+        "2026-01-05"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/video_content_planner.py",
+      "args": [
+        "assets/flawed_topics.json",
+        "--weeks",
+        "2",
+        "--frequency",
+        "2",
+        "--start-date",
+        "2026-01-05",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/video_seo_optimizer.py",
+      "args": [
+        "assets/sample_video.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/video_seo_optimizer.py",
+      "args": [
+        "assets/flawed_video.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/video_seo_optimizer.py",
+      "args": [
+        "assets/malformed_video.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/video_seo_optimizer.py",
+      "args": [
+        "assets/flawed_video.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/thumbnail_analyzer.py",
+      "args": [
+        "assets/sample_thumbnails.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thumbnail_analyzer.py",
+      "args": [
+        "assets/flawed_thumbnails.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/thumbnail_analyzer.py",
+      "args": [
+        "assets/malformed_thumbnails.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/thumbnail_analyzer.py",
+      "args": [
+        "assets/flawed_thumbnails.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

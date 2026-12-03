@@ -173,14 +173,21 @@ def px(value: str, base: float = 16.0) -> Optional[float]:
 
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Print the CSS blocks the detector reads from a file.")
-    p.add_argument("--input", required=True, help="Stylesheet, markup or JSX/TSX file")
+    p.add_argument("file", nargs="?", help="Stylesheet, markup or JSX/TSX file (same as --input)")
+    p.add_argument("--input", help="Stylesheet, markup or JSX/TSX file")
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = p.parse_args(argv)
+    args.input = args.input or args.file
+    if not args.input:
+        p.error("give one input file (positional or --input)")
     try:
         with open(args.input, encoding="utf-8-sig") as fh:
             text = fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not text.strip() or (not re.search(r"\{[^{}]*[\w-]+\s*:\s*[^;{}]+", text) and not re.search(r"<[A-Za-z]", text)):
+        print(f"error: {args.input} is empty or has neither CSS rules nor markup; nothing to parse", file=sys.stderr)
         return 2
     blocks = extract_blocks(text, js=args.input.lower().endswith((".jsx", ".tsx", ".js", ".ts")))
     if args.format == "json":

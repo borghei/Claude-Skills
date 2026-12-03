@@ -1,0 +1,9 @@
+{
+  "feature_name": "Saved searches",
+  "prs": [
+    {"id": "PR-1", "title": "Add saved_searches table", "estimated_lines": 80, "type": "scaffolding", "behind_feature_flag": true, "has_tests": true, "risk": "low"},
+    {"id": "PR-2", "title": "Save and list API", "estimated_lines": 250, "type": "backend", "behind_feature_flag": true, "has_tests": true, "has_telemetry": true, "depends_on": ["PR-1"], "risk": "medium"},
+    {"id": "PR-3", "title": "Saved list UI", "estimated_lines": 300, "type": "frontend", "behind_feature_flag": true, "has_tests": true, "has_telemetry": true, "depends_on": ["PR-2"], "risk": "low"},
+    {"id": "PR-4", "title": "Enable flag", "estimated_lines": 10, "type": "rollout", "depends_on": ["PR-3"], "risk": "low"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "poc_name": "Vague POC",
+  "complexity": "high",
+  "num_integrations": 5,
+  "scope_items": [
+    "Dashboards work",
+    "Integrations work",
+    {
+      "name": "Query speed",
+      "metric": "p95 latency"
+    }
+  ]
+}

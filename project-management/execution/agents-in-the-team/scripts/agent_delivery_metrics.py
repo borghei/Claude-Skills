@@ -13,10 +13,11 @@ Usage:
 
 Exit codes:
     0  metrics produced (and, with --gate, agent cohort within tolerance)
-    1  tool error (bad path, invalid JSON, bad timestamps)
-    2  --gate only: the agent cohort's change fail rate, post-merge rework
+    1  --gate only: the agent cohort's change fail rate, post-merge rework
        rate or escaped-defect rate exceeds the human cohort's by more than
        --tolerance
+    2  unusable input (missing file, invalid JSON, wrong shape, bad
+       timestamps, or --gate with no agent or no human PRs to compare)
 """
 
 from __future__ import annotations
@@ -34,9 +35,9 @@ MIN_SAMPLE = 10
 
 
 def fail(msg: str) -> None:
-    """Print a tool error and exit 1."""
+    """Print a one-line message and exit 2 (unusable input)."""
     print(f"error: {msg}", file=sys.stderr)
-    sys.exit(1)
+    sys.exit(2)
 
 
 def ts(value: Any, where: str) -> datetime | None:
@@ -119,19 +120,49 @@ def dora(deps: list[dict[str, Any]], agent_prs: set[str]) -> dict[str, Any]:
     return out
 
 
-def analyze(doc: dict[str, Any], tolerance: float) -> dict[str, Any]:
+def analyze(doc: dict[str, Any], tolerance: float, gate: bool = False) -> dict[str, Any]:
     """Build the full metrics report and the optional regression findings."""
     prs = doc.get("prs")
     if not isinstance(prs, list) or not prs:
         fail("input needs a non-empty 'prs' list")
     for p in prs:
+        if not isinstance(p, dict):
+            fail(f"each pr must be an object, got {type(p).__name__}")
         if str(p.get("author_type", "")).lower() not in ("human", "agent"):
             fail(f"pr {p.get('id')}: author_type must be 'human' or 'agent'")
+        pid = p.get("id")
+        if p.get("state") not in ("merged", "closed", "open"):
+            fail(f"pr {pid}: state must be 'merged', 'closed' or 'open'")
+        cr = p.get("changes_requested", 0)
+        if cr is not None and (isinstance(cr, bool) or not isinstance(cr, int) or cr < 0):
+            fail(f"pr {pid}: changes_requested must be an integer of 0 or more")
+        rm = p.get("review_minutes")
+        if rm is not None and (isinstance(rm, bool) or not isinstance(rm, (int, float)) or rm < 0):
+            fail(f"pr {pid}: review_minutes must be a number of 0 or more")
+        if "reverted" in p and not isinstance(p["reverted"], bool):
+            fail(f"pr {pid}: reverted must be true or false")
+        if p.get("fix_of") is not None and not isinstance(p["fix_of"], str):
+            fail(f"pr {pid}: fix_of must be a PR id string")
     defects = doc.get("defects") or []
+    deployments = doc.get("deployments") or []
+    for name, rows in (("defects", defects), ("deployments", deployments)):
+        if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
+            fail(f"'{name}' must be a list of objects")
+    for dep in deployments:
+        if dep.get("prs") is not None and (not isinstance(dep["prs"], list)
+                                           or not all(isinstance(i, str) for i in dep["prs"])):
+            fail(f"deployment {dep.get('id')}: prs must be a list of PR id strings")
+    if tolerance < 0:
+        fail("--tolerance must be 0 or more")
     split = {k: [p for p in prs if str(p["author_type"]).lower() == k] for k in ("human", "agent")}
     res = {k: cohort(v, defects) for k, v in split.items()}
     agent_ids = {str(p.get("id")) for p in split["agent"]}
-    d = dora(doc.get("deployments") or [], agent_ids)
+    if gate and (not split["agent"] or not split["human"]):
+        fail("--gate needs PRs from both authors: "
+             f"{len(split['human'])} human and {len(split['agent'])} agent PRs found")
+    d = dora(deployments, agent_ids)
+    known = {str(p.get("id")) for p in prs}
+    unknown = sorted({str(i) for dep in deployments for i in dep.get("prs") or []} - known)
     regressions: list[str] = []
     pairs = [("post_merge_rework_rate", res["agent"]["post_merge_rework_rate"],
               res["human"]["post_merge_rework_rate"]),
@@ -147,7 +178,14 @@ def analyze(doc: dict[str, Any], tolerance: float) -> dict[str, Any]:
                                    f"{round(h * 10, 2)} by more than {round(tolerance * 10, 2)}")
             else:
                 regressions.append(f"agent {name} {a} exceeds human {h} by more than {tolerance}")
-    return {"period": doc.get("period", {}), "by_author": res, "dora": d,
+    rework_ids = sorted(
+        {str(p.get("fix_of")) for p in split["agent"] if p.get("fix_of")}
+        | {str(p.get("id")) for p in split["agent"] if p.get("reverted")}
+        | ({str(x.get("caused_by_pr")) for x in defects} & agent_ids))
+    return {"gate": gate, "period": doc.get("period", {}), "prs_read": len(prs),
+            "deployments_read": len(deployments), "defects_read": len(defects),
+            "deployment_prs_not_in_prs": unknown, "agent_prs_needing_attention": rework_ids,
+            "by_author": res, "dora": d,
             "regressions": regressions}
 
 
@@ -160,7 +198,14 @@ def render_markdown(r: dict[str, Any]) -> str:
     """Render the report as markdown."""
     p = r["period"]
     h, a = r["by_author"]["human"], r["by_author"]["agent"]
-    out = [f"# Agent Delivery Metrics {p.get('start', '')} to {p.get('end', '')}".rstrip(), "",
+    n = len(r["regressions"])
+    verdict = "PASS" if not n else (f"FIX {n} issue{'s' if n != 1 else ''}" if r["gate"] else
+              f"REPORT: {n} regression{'s' if n != 1 else ''} beyond tolerance "
+              "(re-run with --gate to fail on them)")
+    out = [verdict, "",
+           f"# Agent Delivery Metrics {p.get('start', '')} to {p.get('end', '')}".rstrip(), "",
+           f"Read {r['prs_read']} PRs, {r['deployments_read']} deployments, "
+           f"{r['defects_read']} defect{'' if r['defects_read'] == 1 else 's'}.", "",
            "| Metric | Human | Agent |", "|--------|-------|-------|"]
     rows = [("PRs (merged)", f"{h['prs']} ({h['merged']})", f"{a['prs']} ({a['merged']})"),
             ("PR acceptance rate", pct(h["acceptance_rate"]), pct(a["acceptance_rate"])),
@@ -182,11 +227,21 @@ def render_markdown(r: dict[str, Any]) -> str:
     for k, v in r["dora"].items():
         out.append(f"| {k} | {v['deployments']} | {pct(v['change_fail_rate'])} | "
                    f"{pct(v['deployment_rework_rate'])} | "
-                   f"{v['median_failed_deployment_recovery_hours']} |")
+                   f"{'n/a' if v['median_failed_deployment_recovery_hours'] is None else v['median_failed_deployment_recovery_hours']} |")
     notes = [f"{k} cohort has fewer than {MIN_SAMPLE} merged PRs - read as directional"
              for k, c in r["by_author"].items() if c["small_sample"]]
+    if r["deployment_prs_not_in_prs"]:
+        notes.append("deployments list PR ids missing from 'prs' (counted as human-only): "
+                     + ", ".join(r["deployment_prs_not_in_prs"]))
     if notes or r["regressions"]:
         out += ["", "## Findings", ""] + [f"- {n}" for n in notes + r["regressions"]]
+    if r["regressions"]:
+        ids = ", ".join(r["agent_prs_needing_attention"]) or "none identified"
+        out += ["", "## Next actions (by impact)", "",
+                f"1. Review the agent PRs behind the rework/defects first: {ids}",
+                "2. Narrow the bands: restrict agents to tickets scoring 75+ with test coverage "
+                "'good' until the gap closes (agent_delegation_scorer.py)",
+                "3. Re-run with --gate next period; keep --tolerance in the rollout plan"]
     return "\n".join(out) + "\n"
 
 
@@ -194,14 +249,15 @@ def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(
         description="Delivery metrics split by human vs agent authorship, with DORA split.",
-        epilog="Exit codes: 0 ok, 1 tool error, 2 --gate regression beyond --tolerance.")
+        epilog="Exit codes: 0 ok, 1 --gate regression beyond --tolerance, 2 unusable input.")
     ap.add_argument("--input", required=True, help="PR / deployment / defect records JSON")
     ap.add_argument("--gate", action="store_true",
-                    help="exit 2 if agent cohort regresses beyond --tolerance")
+                    help="exit 1 if agent cohort regresses beyond --tolerance")
     ap.add_argument("--tolerance", type=float, default=0.05,
                     help="allowed absolute gap, agent minus human (default 0.05)")
-    ap.add_argument("--format", choices=["markdown", "json"], default="markdown",
-                    help="output format (default: markdown)")
+    ap.add_argument("--format", choices=["text", "markdown", "json"], default="text",
+                    help="output format (default: text; 'markdown' is an alias)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
     ap.add_argument("--output", help="write to this file instead of stdout")
     args = ap.parse_args()
     try:
@@ -210,11 +266,13 @@ def main() -> None:
         fail(f"input file not found: {args.input}")
     except json.JSONDecodeError as exc:
         fail(f"invalid JSON in {args.input}: {exc}")
+    except (OSError, UnicodeDecodeError) as exc:
+        fail(f"cannot read {args.input}: {exc}")
     if not isinstance(doc, dict):
         fail("top-level JSON must be an object")
-    res = analyze(doc, args.tolerance)
+    res = analyze(doc, args.tolerance, args.gate)
     text = (json.dumps({"schema": SCHEMA, "generated_at": str(doc.get("as_of", "")),
-                        "data": res}, indent=2) + "\n") if args.format == "json" \
+                        "data": res}, indent=2) + "\n") if (args.json or args.format == "json") \
         else render_markdown(res)
     try:
         if args.output:
@@ -223,7 +281,7 @@ def main() -> None:
             sys.stdout.write(text)
     except OSError as exc:
         fail(f"cannot write output: {exc}")
-    sys.exit(2 if args.gate and res["regressions"] else 0)
+    sys.exit(1 if args.gate and res["regressions"] else 0)
 
 
 if __name__ == "__main__":

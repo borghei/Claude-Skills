@@ -2,8 +2,9 @@
 name: email-triage
 description: >
   Classify a batch of emails into action categories (reply now, reply later,
-  archive, delete, unsubscribe) and surface unsubscribe candidates. Use after
-  a busy week, running inbox zero, or triaging email overload.
+  archive, delete, unsubscribe) and surface unsubscribe candidates. Use when
+  you have an exported inbox CSV to triage after a busy week, an inbox-zero
+  reset, or an unsubscribe pass.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -48,7 +49,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 1. Export inbox to CSV with columns: `subject,sender,snippet,received_at`
-2. Run: `python scripts/email_classifier.py inbox.csv`
+2. Run: `python3 scripts/email_classifier.py inbox.csv`
 3. Review action buckets; act on each in order
 
 ---
@@ -61,21 +62,21 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. Action in order: reply-now → reply-later (move to follow-up folder) → archive → unsubscribe → delete
 4. Apply Gmail filters (see `assets/gmail_filter_template.md`) so future similar emails route automatically
 
-**Time Estimate:** 30-45 minutes for a busy week.
+Time varies with inbox size; measure your first pass and budget from that.
 
 ### Workflow 2: Unsubscribe Pass
 1. Run classifier; review unsubscribe candidates
-2. Unsubscribe in batch (most senders honor unsubscribe links within ~10 days)
+2. Unsubscribe in batch (allow some days for senders to process the request)
 3. For senders that don't honor, set Gmail filter to auto-delete
 
-**Time Estimate:** 15 minutes per pass.
+Keep passes short and time-boxed.
 
 ### Workflow 3: Inbox-Zero Reset
 1. Apply the full inbox-zero method from `references/inbox_zero_method.md`
-2. Move every email older than 30 days to archive (you'll find 1% later via search)
+2. Move every email older than 30 days to archive (anything you still need can be found later via search)
 3. Triage the remaining recent emails using the classifier
 
-**Time Estimate:** 1-2 hours one-time; then 20 min/week to maintain.
+Plan a one-time block for the reset, then a short weekly pass to maintain it.
 
 ---
 
@@ -86,9 +87,31 @@ Ask about the two or three inputs that matter most for this request, not the who
 Classifies email rows into action buckets using rule-based pattern matching on sender domain, subject line, and snippet.
 
 ```bash
-python scripts/email_classifier.py inbox.csv
-python scripts/email_classifier.py inbox.csv --json
+python3 scripts/email_classifier.py assets/flawed_inbox.csv
+python3 scripts/email_classifier.py inbox.csv --format json
 ```
+
+Real output (excerpt) for `assets/flawed_inbox.csv`:
+
+```
+Email Triage: read 7 emails
+Buckets: reply_now 1, archive 1, unsubscribe 3, delete 1, review 1
+
+[reply_now] "URGENT: contract needs signature" from legal@client.example.com
+    fix: Reply today, or snooze with a dated reminder. ...
+[review] "Hello" from someone
+    fix: Read it and file it by hand; no rule matched (no @ in sender, or no signal).
+...
+FIX 6 emails need action
+```
+
+Each finding quotes the subject and sender and gives a fix. Missing columns are reported, not
+scored. `--json` is kept as an alias of `--format json`. Matching is keyword-based (an internal
+heuristic, not a benchmark); promotional signals outrank a bare `?` in the subject.
+
+**Exit codes:** `0` nothing needs action (only reply_later/archive), `1` at least one reply_now,
+unsubscribe, delete or review email, `2` unusable input (missing, empty, non-UTF-8, or no
+`subject`/`sender` header). Errors print one `BLOCKED:` line.
 
 Action buckets:
 - **reply_now** — direct addressing, time-sensitive language, named-person sender

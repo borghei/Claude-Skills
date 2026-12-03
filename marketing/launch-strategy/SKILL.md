@@ -2,9 +2,11 @@
 name: launch-strategy
 description: >
   Plan and execute product launches and feature announcements: phased plans
-  (alpha, beta, GA), channel strategy, Product Hunt playbooks, and post-launch
-  momentum. Use when launching a new product or feature, or planning a Product
-  Hunt launch.
+  (Tier 1-4), channel strategy, Product Hunt playbook, post-launch momentum.
+  Includes scripts that date a launch timeline, gate go/no-go on your filled-in
+  checklist, and compare launch metrics with your own targets. Use when
+  launching a product or feature, planning a Product Hunt launch, deciding
+  whether a launch is ready, or reviewing launch results.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -208,8 +210,8 @@ Product Hunt is a launch channel, not a launch strategy. It works best when comb
 **Week -1: Pre-Launch**
 - Confirm launch date (Tuesday, Wednesday, or Thursday -- avoid Monday/Friday)
 - Prepare all PH assets:
-  - Thumbnail (240x240, clean, recognizable)
-  - Gallery images (1270x760, show the product, not marketing fluff)
+  - Thumbnail (clean, recognizable; confirm the current size on Product Hunt's help pages)
+  - Gallery images (show the product, not marketing fluff; confirm the current size on Product Hunt's help pages)
   - Demo video or GIF (under 60s)
   - First comment (personal, story-driven, not corporate)
 - Notify your network: "We are launching on PH on [date]"
@@ -283,6 +285,8 @@ The launch is not over on day one. Most of the value comes from sustained post-l
 
 ## Launch Metrics
 
+The targets in these tables are rules of thumb (internal heuristics, not published benchmarks). Replace them with targets derived from your own baseline traffic, list size and category; the metrics tracker refuses to run without targets you supply.
+
 ### Pre-Launch Metrics
 
 | Metric | Target | Source |
@@ -348,13 +352,9 @@ The launch is not over on day one. Most of the value comes from sustained post-l
 
 ## Success Criteria
 
-- Launch readiness score above 80% on readiness checker before go-live decision
-- Launch day traffic at least 5x normal daily traffic
-- Signup/conversion rate between 5-15% of launch day visitors
-- 50+ social shares/mentions on launch day
-- Product Hunt top 5 finish (for Tier 1 launches using PH channel)
-- Post-launch 30-day signups at 2-5x monthly average
-- Activation rate of launch cohort matches or exceeds normal cohort within 10%
+- Readiness checker returns GO (weighted 80%+ with no blocked category) before the go-live decision
+- Every launch metric has a target set from your own baseline before launch day, and the tracker shows each met
+- Activation rate of the launch cohort is compared with the normal cohort (heuristic: within 10%)
 
 ---
 
@@ -370,8 +370,36 @@ The launch is not over on day one. Most of the value comes from sustained post-l
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/launch_readiness_checker.py` | Assess go/no-go readiness across positioning, assets, channels, team, tracking | `python scripts/launch_readiness_checker.py checklist.json --tier 1` |
-| `scripts/launch_timeline_generator.py` | Generate week-by-week launch timeline with tasks and owners | `python scripts/launch_timeline_generator.py --date 2026-04-15 --tier 1` |
-| `scripts/launch_metrics_tracker.py` | Track actual vs target metrics across pre-launch, launch day, and post-launch | `python scripts/launch_metrics_tracker.py metrics.json --demo` |
+Run from the skill folder. Samples in `assets/` run as written.
+
+| Script | Purpose | Command |
+|--------|---------|---------|
+| `scripts/launch_readiness_checker.py` | Go/no-go from a filled-in checklist (JSON of category -> item -> true/false, Tier 1-3). Unanswered items block a GO. | `python3 scripts/launch_readiness_checker.py assets/flawed_checklist.json --tier 1` |
+| `scripts/launch_timeline_generator.py` | Dated week-by-week task table from a launch date and tier; warns on weekend/Mon/Fri dates and a prep start already in the past. | `python3 scripts/launch_timeline_generator.py --date 2027-04-14 --tier 2` |
+| `scripts/launch_metrics_tracker.py` | Actual vs your own targets per phase. No built-in targets; metrics without a target or actual are listed as skipped. | `python3 scripts/launch_metrics_tracker.py assets/flawed_metrics.json` |
+
+All three take `--format text|json` (`--json` is an alias); the readiness checker and metrics tracker accept `-` for stdin.
+Input shapes: `assets/sample_checklist.json`, `assets/sample_timeline_config.json`, `assets/sample_metrics.json`
+(use `--targets file.json` to keep targets separate from actuals).
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Readiness GO or CONDITIONAL GO; timeline written; every scored metric met its target |
+| 1 | Readiness NO-GO; at least one metric at_risk or missed |
+| 2 | Unusable input: missing or invalid file, bad date or tier, no recognised checklist items, no metric with both target and actual (one-line message on stderr) |
+
+### Example
+
+```
+$ python3 scripts/launch_readiness_checker.py assets/flawed_checklist.json
+NO-GO: 69% weighted, 27/30 items answered; blocked by tracking
+...
+  XX tracking     1/4 done (25%, weight 2)
+Gaps
+  [medium] tracking: UTM parameters created: False -> not done
+      Fix: Create a UTM per channel in one sheet and use only those links in posts.
+```
+
+The score is a weighted share of completed items (internal heuristic: GO at 80% or more, CONDITIONAL GO at 60% or more, and no weight-2+ category below 50%). Status bands in the metrics tracker (exceeded above +10%, at_risk up to 20% short) are also heuristics.

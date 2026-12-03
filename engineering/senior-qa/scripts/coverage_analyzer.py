@@ -395,7 +395,7 @@ class CoverageAnalyzer:
                 lines=coverage.uncovered_lines[:20],
                 severity=severity,
                 description=f"Line coverage at {coverage.line_pct:.1f}% (target: {target_threshold}%)",
-                recommendation=self._get_line_recommendation(coverage)
+                recommendation=self._get_line_recommendation(coverage) + " Targets are internal heuristics (95 critical paths, 85 services, else --threshold)."
             ))
 
         # Check branch coverage
@@ -408,8 +408,11 @@ class CoverageAnalyzer:
                 lines=[],
                 severity=severity,
                 description=f"Branch coverage at {coverage.branch_pct:.1f}%",
-                recommendation="Add tests for conditional logic." + (
-                    f" {len(coverage.uncovered_branches)} uncovered branches." if coverage.uncovered_branches else "")
+                recommendation=(
+                    f"Add tests that take the untaken side of the "
+                    f"{coverage.branches[1] - coverage.branches[0]} unexecuted branch(es) in {file_path} "
+                    f"({coverage.branches[0]}/{coverage.branches[1]} taken): "
+                    "cover both the if and else, and each error path.")
             ))
 
         # Check function coverage
@@ -422,7 +425,10 @@ class CoverageAnalyzer:
                 lines=[],
                 severity=severity,
                 description=f"Function coverage at {coverage.function_pct:.1f}%",
-                recommendation="Add tests for uncovered functions/methods."
+                recommendation=(
+                    f"Add a test that calls each of the {coverage.functions[1] - coverage.functions[0]} "
+                    f"unexecuted function(s) of {file_path} "
+                    f"({coverage.functions[0]}/{coverage.functions[1]} run).")
             ))
 
         return gaps
@@ -439,6 +445,11 @@ class CoverageAnalyzer:
 
     def _get_line_recommendation(self, coverage: FileCoverage) -> str:
         """Generate recommendation for line coverage gaps"""
+        shown = ', '.join(str(n) for n in coverage.uncovered_lines[:10])
+        where = f" Uncovered lines: {shown}." if shown else ""
+        return self._line_advice(coverage) + where
+
+    def _line_advice(self, coverage: FileCoverage) -> str:
         if coverage.line_pct < 30:
             return "This file has very low coverage. Consider adding basic render/unit tests first."
         elif coverage.line_pct < 60:
@@ -697,6 +708,11 @@ class CoverageAnalyzerTool:
         parser = CoverageParser(self.verbose)
         files, summary = parser.parse(self.coverage_path)
 
+        if not files or summary.lines[1] == 0:
+            raise ValueError(
+                f"no coverage records found in {self.coverage_path} "
+                "(0 files or 0 measurable lines; is this an Istanbul JSON or LCOV report?)")
+
         print(f"Found coverage data for {len(files)} files")
 
         # Analyze coverage
@@ -720,7 +736,7 @@ class CoverageAnalyzerTool:
             with open(self.output_path, 'w') as f:
                 f.write(report)
             print(f"Report written to: {self.output_path}")
-        else:
+        elif self.output_format != 'json':
             print(report)
 
         # Return results
@@ -736,11 +752,32 @@ class CoverageAnalyzerTool:
             'files_analyzed': summary.files_analyzed,
             'files_below_threshold': analysis['stats']['files_below_threshold'],
             'total_gaps': analysis['stats']['total_gaps'],
-            'critical_gaps': analysis['stats']['critical_gaps']
+            'critical_gaps': analysis['stats']['critical_gaps'],
+            'files': [
+                {'path': f.path, 'line_pct': round(f.line_pct, 1),
+                 'uncovered_lines': f.uncovered_lines[:50]}
+                for f in files.values()
+            ],
+            'gaps': [
+                {'severity': g.severity, 'file': g.file, 'type': g.gap_type,
+                 'lines': g.lines[:20], 'finding': g.description,
+                 'fix': g.recommendation}
+                for g in gaps
+            ],
         }
-
-        if self.strict and not analysis['stats']['meets_threshold']:
-            print(f"\nFailed: Coverage {analysis['stats']['overall_line_pct']:.1f}% below threshold {self.threshold}%")
+        # at most three next actions, ranked by severity then size
+        results['next_actions'] = [
+            f"{g['file']}: {g['fix']}" for g in results['gaps'][:3]]
+        if results['status'] == 'fail':
+            results['verdict'] = (
+                f"FIX line coverage {analysis['stats']['overall_line_pct']:.1f}% "
+                f"is below the {self.threshold}% threshold")
+        else:
+            results['verdict'] = (
+                f"PASS line coverage {analysis['stats']['overall_line_pct']:.1f}% "
+                f"meets the {self.threshold}% threshold")
+        if self.output_format != 'json':
+            print(f"\n{results['verdict']}")
         return results
 
 
@@ -777,7 +814,7 @@ Examples:
     parser.add_argument(
         '--strict',
         action='store_true',
-        help='Exit with error if coverage is below threshold'
+        help='Kept for compatibility: below-threshold coverage now always exits 1'
     )
     parser.add_argument(
         '--critical-paths',
@@ -802,10 +839,12 @@ Examples:
     parser.add_argument(
         '--json',
         action='store_true',
-        help='Output results as JSON (summary only)'
+        help='Alias for --format json'
     )
 
     args = parser.parse_args()
+    if args.json:
+        args.format = 'json'
 
     if not os.path.exists(args.coverage):
         print(f"error: coverage path not found: {args.coverage}", file=sys.stderr)
@@ -821,7 +860,7 @@ Examples:
             verbose=args.verbose
         )
 
-        with contextlib.redirect_stdout(sys.stderr if args.json else sys.stdout):
+        with contextlib.redirect_stdout(sys.stderr if args.format == 'json' else sys.stdout):
             results = tool.run()
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
@@ -830,10 +869,10 @@ Examples:
             traceback.print_exc()
         sys.exit(2)
 
-    if args.json:
+    if args.format == 'json' and not args.output:
         print(json.dumps(results, indent=2))
-    # --strict turns a below-threshold result into a failing exit code for CI
-    if args.strict and results['status'] == 'fail':
+    # exit 1 whenever coverage is below the threshold (findings), 0 otherwise
+    if results['status'] == 'fail':
         sys.exit(1)
 
 

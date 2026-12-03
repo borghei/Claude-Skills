@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/profile_core.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/data_profiler.py",
+      "args": [
+        "assets/sound_orders.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_profiler.py",
+      "args": [
+        "assets/flawed_orders.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/data_profiler.py",
+      "args": [
+        "assets/malformed_orders.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_profiler.py",
+      "args": [
+        "assets/flawed_orders.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/query_optimizer.py",
+      "args": [
+        "assets/sound_query.sql"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/query_optimizer.py",
+      "args": [
+        "assets/flawed_query.sql"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/query_optimizer.py",
+      "args": [
+        "assets/malformed_query.sql"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/query_optimizer.py",
+      "args": [
+        "assets/flawed_query.sql",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/report_generator.py",
+      "args": [
+        "assets/sound_orders.csv",
+        "--group-by",
+        "plan"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/report_generator.py",
+      "args": [
+        "assets/flawed_orders.csv",
+        "--group-by",
+        "plan"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/report_generator.py",
+      "args": [
+        "assets/malformed_orders.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/report_generator.py",
+      "args": [
+        "assets/flawed_orders.csv",
+        "--group-by",
+        "plan",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/report_generator.py",
+      "args": [
+        "assets/sound_orders.csv",
+        "--group-by",
+        "no_such_column"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/report_generator.py",
+      "args": [
+        "assets/sound_orders.csv",
+        "--group-by",
+        "plan",
+        "--test-json",
+        "plan_test.json",
+        "--test-on",
+        "is_paid",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/report_generator.py",
+      "args": [
+        "assets/sound_orders.csv",
+        "--group-by",
+        "plan",
+        "--test-json",
+        "plan_test.json",
+        "--test-on",
+        "country"
+      ],
+      "exit": 2
+    }
+  ]
+}

@@ -83,3 +83,35 @@ test("resolveTarget: --dir installs without a detected assistant", async () => {
   assert.equal((await resolveTarget({ dir: "./out" }, dir))?.name, "claude");
   assert.equal((await resolveTarget({ to: "cursor" }, dir))?.name, "cursor");
 });
+
+test("rewriteAgent points plugin paths at installed skill folders", async () => {
+  const { rewriteAgent } = await import("../src/agents.js");
+  const text = [
+    "python3 ${CLAUDE_PLUGIN_ROOT}/discovery/plan-grilling/scripts/a.py --file x",
+    "Read ${CLAUDE_PLUGIN_ROOT}/discovery/plan-grilling-extra/references/r.md",
+    "Read ${CLAUDE_PLUGIN_ROOT}/discovery/plan-grilling",
+  ].join("\n");
+  const out = rewriteAgent(text, {
+    "discovery/plan-grilling": ".claude/skills/plan-grilling",
+    "discovery/plan-grilling-extra": ".claude/skills/plan-grilling-extra",
+  });
+  assert.match(out, /python3 \.claude\/skills\/plan-grilling\/scripts\/a\.py/);
+  assert.match(out, /\.claude\/skills\/plan-grilling-extra\/references\/r\.md/);
+  assert.match(out, /Read \.claude\/skills\/plan-grilling$/m);
+  assert.ok(!out.includes("CLAUDE_PLUGIN_ROOT"));
+});
+
+test("rewriteAgent refuses a path to an undeclared skill", async () => {
+  const { rewriteAgent } = await import("../src/agents.js");
+  assert.throws(() => rewriteAgent("${CLAUDE_PLUGIN_ROOT}/other/scripts/x.py", {}), /undeclared|does not declare/);
+});
+
+test("catalog agents are well formed and their skills exist", async () => {
+  const m = await loadManifest();
+  const paths = new Set(m.skills.map((s) => s.path));
+  for (const a of m.agents || []) {
+    assert.match(a.name, /^cs-[a-z0-9-]+$/);
+    assert.ok(a.path.endsWith(`/agents/${a.name}.md`), `${a.name}: odd path ${a.path}`);
+    for (const u of a.uses) assert.ok(paths.has(u.path), `${a.name} uses missing skill ${u.path}`);
+  }
+});

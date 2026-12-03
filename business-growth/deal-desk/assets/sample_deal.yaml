@@ -1,0 +1,22 @@
+deal_id: D-2041
+customer:
+  name: Northwind Logistics
+  industry: logistics
+  size_employees: 1800
+  region: EMEA
+standard_acv: 200000
+requested_acv: 150000
+contract_length_months: 24
+payment_terms: Net 45
+close_by_date: 2026-06-30
+gross_margin_pct: 0.78
+expected_renewal_years: 3
+justification:
+  customer_reason: Budget cycle caps year-one spend; competitor quoted lower
+  our_reason: Logistics vertical foothold and a named reference
+  alternatives: Incumbent vendor renewal at a lower price
+strategic:
+  logo_value: high
+  reference_value: high
+risk:
+  credit_risk: low

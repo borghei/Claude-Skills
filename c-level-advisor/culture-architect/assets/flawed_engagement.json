@@ -1,0 +1,49 @@
+{
+ "organization": "Flawed Co",
+ "periods": [
+  {
+   "period": "2025-Q4",
+   "enps_score": 30,
+   "overall_engagement_score": 72,
+   "participation_rate_pct": 70,
+   "attrition_rate_pct": 9,
+   "dimension_scores": {
+    "clarity": 72,
+    "trust_in_leadership": 70
+   }
+  },
+  {
+   "period": "2026-Q1",
+   "enps_score": 22,
+   "overall_engagement_score": 68,
+   "participation_rate_pct": 60,
+   "attrition_rate_pct": 11,
+   "dimension_scores": {
+    "clarity": 70,
+    "trust_in_leadership": 62
+   }
+  },
+  {
+   "period": "2026-Q2",
+   "enps_score": 12,
+   "overall_engagement_score": 61,
+   "participation_rate_pct": 48,
+   "attrition_rate_pct": 14,
+   "dimension_scores": {
+    "clarity": 66,
+    "trust_in_leadership": 55
+   }
+  },
+  {
+   "period": "2026-Q3",
+   "enps_score": 4,
+   "overall_engagement_score": 54,
+   "participation_rate_pct": 41,
+   "attrition_rate_pct": 18,
+   "dimension_scores": {
+    "clarity": 60,
+    "trust_in_leadership": 44
+   }
+  }
+ ]
+}

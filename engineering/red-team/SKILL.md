@@ -1,9 +1,10 @@
 ---
 name: red-team
 description: >
-  This skill should be used when the user asks to "plan a red team engagement",
-  "scope a penetration test", "design a security assessment methodology",
-  "create rules of engagement", or "plan an adversary simulation".
+  Builds an authorized-engagement plan (scope, rules of engagement, phases with dates,
+  deliverables, compliance mapping) and flags gaps such as missing authorization. Use when
+  the user asks to "plan a red team engagement", "scope a penetration test", "create
+  rules of engagement", or "plan an adversary simulation".
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -37,31 +38,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Plan a red team engagement
-python3 scripts/engagement_planner.py --type red-team --target web-application --duration 2w
-
-# Plan a penetration test
-python3 scripts/engagement_planner.py --type pentest --target "api,network" --duration 1w --compliance pci-dss
-
-# Generate rules of engagement document
-python3 scripts/engagement_planner.py --type red-team --target "full-org" --output "$(mktemp -d)/engagement_plan.json" --format json
+python3 scripts/engagement_planner.py --type pentest --target "api,network" --duration 2w \
+  --start 2027-01-11 --compliance pci-dss \
+  --authorization-ref "<signed ROE id and date>" --emergency-contact "<defender on-call name, phone>"
 ```
+
+Excerpt of the real output:
+
+```
+ENGAGEMENT PLAN: Penetration Test - api, network
+Duration: 10 business days (2027-01-11 to 2027-01-25)
+Methodology: OWASP API Security Top 10, PTES + NIST SP 800-115
+Compliance: PCI-DSS v4.0
+    - 11.4.2: Internal penetration testing at least annually and after significant change
+...
+PASS: plan complete, authorization and contact recorded
+```
+
+A plan without `--authorization-ref` or `--emergency-contact`, shorter than 5 business days, or with more than 3 targets prints a `FINDINGS` block (input quoted, fix given) and ends `FIX n issues before this plan goes to sign-off`. Thresholds are internal heuristics, not published standards.
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `engagement_planner.py` | Plan red team engagements with scope, rules, and methodology | `--type`, `--target`, `--duration`, `--compliance` |
+| `engagement_planner.py` | Plan engagements with scope, ROE, methodology, phases | `--type`, `--target`, `--duration`, `--start`, `--compliance`, `--authorization-ref`, `--emergency-contact`, `--format text\|json`, `--output` |
 
-### engagement_planner.py
+Phases are laid out in business days (weekends skipped). With no `--start`, the plan starts 7 days from today, so pass `--start` for repeatable output.
 
-Generates comprehensive engagement plans including:
-- Scope definition and boundaries
-- Rules of engagement (ROE)
-- Methodology selection (MITRE ATT&CK, OWASP, PTES, etc.)
-- Phase breakdown with timelines
-- Communication and escalation procedures
-- Deliverables checklist
+### Exit codes
+
+- `0`: plan complete, no findings
+- `1`: plan produced but has findings to resolve (missing authorization reference or contact, very short or many-target engagement, short red team)
+- `2`: unusable input, one line on stderr: unknown or empty `--target`, unreadable `--duration` (use `10d`, `2w`, `1m`) or `--start`, unwritable `--output`
+
+Samples: `assets/contract.json` holds one sound (0), one flawed (1) and one malformed (2) run plus JSON runs.
 
 ## Workflows
 
@@ -96,7 +106,7 @@ Generates comprehensive engagement plans including:
 
 **Important Caveats:**
 - The skill is for authorized engagements only. Confirmed authorization comes first, as Clarify First requires, and the generated rules of engagement are not a substitute for written sign-off from the asset owner.
-- Plans are built from fixed templates. Dates, phase lengths, contacts and test lists are defaults that need adjusting to the real engagement.
+- Plans are built from fixed templates. Phase lengths and test lists are generic and need adjusting to the real engagement; the contact and authorization reference come only from your flags.
 - An engagement covers only what was in scope during its time box. Its findings are not a guarantee that no other vulnerabilities exist.
 - Compliance mappings are a starting point. The assessor and the current version of the framework decide what evidence is required.
 

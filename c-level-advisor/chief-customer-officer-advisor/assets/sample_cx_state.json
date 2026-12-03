@@ -1,0 +1,7 @@
+{"org_name":"Northwind SaaS","as_of":"2026-11-30",
+"strategy":{"written_cx_strategy":true,"primary_outcome_defined":true,"owner_clarity_score":9,"renewals_owner_named":true,"expansion_owner_named":true,"board_review_cadence_months":3},
+"segmentation":{"segment_count":4,"segment_coverage_models_defined":true,"csm_ratio_in_band":true,"exec_sponsorship_on_top20":true},
+"journey":{"journey_mapped":true,"stages_count":6,"handoffs_documented":true,"stage_owners_assigned_pct":100,"instrumentation_per_stage":"comprehensive"},
+"voice":{"nps_relationship_running":true,"nps_transactional_running":true,"interview_program_running":true,"behavioral_voc_in_use":true,"closed_loop_pct":92,"quarterly_synthesis_published":true},
+"operations":{"health_score_in_use":true,"renewal_motion_documented":true,"save_room_active":true,"qbr_standard_in_use":true,"trailing_nrr_pct":114,"trailing_grr_pct":93,"logo_churn_pct":8},
+"talent":{"cco_or_head_of_cx_filled":true,"csm_count":9,"support_lead_in_place":true,"renewals_team_in_place":true,"csm_ladder_defined":true,"literacy_program":"all-tiers"}}

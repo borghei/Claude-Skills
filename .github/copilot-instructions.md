@@ -57,7 +57,7 @@ skill-name/
 ## Quick Install
 
 ```bash
-python scripts/skill-installer.py list
-python scripts/skill-installer.py install <skill-name> --agent copilot
-python scripts/skill-installer.py update
+python3 scripts/skill-installer.py list
+python3 scripts/skill-installer.py install <skill-name> --agent copilot
+python3 scripts/skill-installer.py update
 ```

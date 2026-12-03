@@ -6,14 +6,14 @@ Read this when building a detection pipeline, optimizing/deploying a model, prep
 
 ```bash
 # Generate training configuration for YOLO or Faster R-CNN
-python scripts/vision_model_trainer.py models/ --task detection --arch yolo26m
+python3 scripts/vision_model_trainer.py models/ --task detection --arch yolo26m
 
 # Analyze model for optimization opportunities (quantization, pruning)
-python scripts/inference_optimizer.py model.pt --analyze --benchmark --recommend --target gpu
+python3 scripts/inference_optimizer.py model.pt --analyze --benchmark --recommend --target gpu
 
 # Validate a dataset, then generate an augmentation config
-python scripts/dataset_pipeline_builder.py validate --input data/coco/ --format coco
-python scripts/dataset_pipeline_builder.py augment-config --task detection --intensity medium
+python3 scripts/dataset_pipeline_builder.py validate --input data/coco/ --format coco
+python3 scripts/dataset_pipeline_builder.py augment-config --task detection --intensity medium
 ```
 
 ## Workflow 1: Object Detection Pipeline
@@ -51,8 +51,8 @@ Convert annotations to required format:
 
 ```bash
 # Convert to COCO (recommended), then split
-python scripts/dataset_pipeline_builder.py convert --input data/labels/ --output data/coco/ --format coco
-python scripts/dataset_pipeline_builder.py split --input data/coco/ --train 0.8 --val 0.1 --test 0.1 --stratify
+python3 scripts/dataset_pipeline_builder.py convert --input data/labels/ --output data/coco/ --format coco
+python3 scripts/dataset_pipeline_builder.py split --input data/coco/ --train 0.8 --val 0.1 --test 0.1 --stratify
 
 # Verify dataset
 python -c "from pycocotools.coco import COCO; coco = COCO('data/coco/train.json'); print(f'Images: {len(coco.imgs)}, Categories: {len(coco.cats)}')"
@@ -64,7 +64,7 @@ Generate training configuration:
 
 ```bash
 # For Ultralytics YOLO
-python scripts/vision_model_trainer.py data/coco/ \
+python3 scripts/vision_model_trainer.py data/coco/ \
     --task detection \
     --arch yolo26m \
     --epochs 100 \
@@ -73,7 +73,7 @@ python scripts/vision_model_trainer.py data/coco/ \
     --output configs/train.yaml
 
 # For Detectron2
-python scripts/vision_model_trainer.py data/coco/ \
+python3 scripts/vision_model_trainer.py data/coco/ \
     --task detection \
     --arch faster_rcnn_R_50_FPN \
     --framework detectron2 \
@@ -87,7 +87,7 @@ python scripts/vision_model_trainer.py data/coco/ \
 yolo detect train data=data.yaml model=yolo26m.pt epochs=100 imgsz=640
 
 # Detectron2 training
-python train_net.py --config-file configs/faster_rcnn.yaml --num-gpus 1
+python3 train_net.py --config-file configs/faster_rcnn.yaml --num-gpus 1
 
 # Validate on test set
 yolo detect val model=runs/detect/train/weights/best.pt data=data.yaml
@@ -113,7 +113,7 @@ Use this workflow when preparing a trained model for production deployment.
 
 ```bash
 # Measure current model performance
-python scripts/inference_optimizer.py model.pt \
+python3 scripts/inference_optimizer.py model.pt \
     --benchmark \
     --input-size 640 640 \
     --batch-sizes 1 4 8 16 \
@@ -191,8 +191,8 @@ yolo export model=model.pt format=coreml
 trtexec --loadEngine=model.engine --iterations=200
 
 # ONNX vs PyTorch with the bundled tool (needs onnxruntime / torch installed)
-python scripts/inference_optimizer.py model.onnx --benchmark --batch-sizes 1 8
-python scripts/inference_optimizer.py model.pt --benchmark --batch-sizes 1 8
+python3 scripts/inference_optimizer.py model.onnx --benchmark --batch-sizes 1 8
+python3 scripts/inference_optimizer.py model.pt --benchmark --batch-sizes 1 8
 ```
 
 Expected speedup:
@@ -213,7 +213,7 @@ Use this workflow when preparing a computer vision dataset for training.
 
 ```bash
 # Analyze image dataset
-python scripts/dataset_pipeline_builder.py analyze --input data/raw/ --json > analysis.json
+python3 scripts/dataset_pipeline_builder.py analyze --input data/raw/ --json > analysis.json
 ```
 
 An audit should establish (fill gaps the tool does not report by hand):
@@ -239,14 +239,14 @@ Annotation Analysis:
 ```bash
 # Report broken references, bad boxes and unknown categories (exit 1 when any error is found).
 # The tool does not delete files: remove corrupted or duplicate images yourself, then re-run.
-python scripts/dataset_pipeline_builder.py validate --input data/raw/
+python3 scripts/dataset_pipeline_builder.py validate --input data/raw/
 ```
 
 ### Step 3: Convert Annotation Format
 
 ```bash
 # Convert VOC to COCO format
-python scripts/dataset_pipeline_builder.py convert --input data/cleaned/ --output data/coco/ \
+python3 scripts/dataset_pipeline_builder.py convert --input data/cleaned/ --output data/coco/ \
     --format coco --source-format voc
 ```
 
@@ -262,7 +262,7 @@ Supported format conversions:
 
 ```bash
 # Generate augmentation config
-python scripts/dataset_pipeline_builder.py augment-config --task detection --intensity medium \
+python3 scripts/dataset_pipeline_builder.py augment-config --task detection --intensity medium \
     --framework albumentations --output configs/augmentation.json
 ```
 
@@ -294,7 +294,7 @@ augmentations:
 ### Step 5: Create Train/Val/Test Splits
 
 ```bash
-python scripts/dataset_pipeline_builder.py split --input data/coco/ --output data/final/ \
+python3 scripts/dataset_pipeline_builder.py split --input data/coco/ --output data/final/ \
     --train 0.8 --val 0.1 --test 0.1 --stratify --seed 42
 ```
 

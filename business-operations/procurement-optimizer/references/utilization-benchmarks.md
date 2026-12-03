@@ -1,5 +1,7 @@
 # Utilisation Benchmarks and Measurement
 
+> Figures in this file are heuristics from the skill author unless a source and year are given. Verify against your own data before quoting them.
+
 The benchmarks are only as good as the measurement. Most portfolio analyses fail before they
 reach a benchmark, because they measure the wrong thing.
 

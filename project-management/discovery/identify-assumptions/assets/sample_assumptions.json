@@ -10,13 +10,15 @@
       "description": "Our infrastructure can handle real-time processing for 10K concurrent users",
       "category": "feasibility",
       "confidence": "high",
-      "impact": 8
+      "impact": 8,
+      "evidence": "load test at 12K concurrent users, Q2 2026"
     },
     {
       "description": "Users will understand the drag-and-drop interface without a tutorial",
       "category": "usability",
       "confidence": "high",
-      "impact": 7
+      "impact": 7,
+      "evidence": "5 of 5 prototype testers completed the task unaided"
     },
     {
       "description": "The feature will generate enough upgrades to justify the 3-month engineering cost",
@@ -28,7 +30,8 @@
       "description": "Collecting usage data will not create GDPR compliance issues",
       "category": "ethics",
       "confidence": "high",
-      "impact": 9
+      "impact": 9,
+      "evidence": "DPA and data-flow review signed off by legal, ticket LEG-214"
     },
     {
       "description": "Our target segment actively searches for solutions on Google",
@@ -40,7 +43,8 @@
       "description": "This feature aligns with the company's Q3 objectives",
       "category": "strategy",
       "confidence": "high",
-      "impact": 5
+      "impact": 5,
+      "evidence": "Q3 OKR doc lists it under objective 2"
     },
     {
       "description": "The team can learn the required ML skills within the project timeline",

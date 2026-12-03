@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
-"""Positioning Map Generator - Create competitive positioning maps from attribute data.
+"""Positioning Map Generator - place your brand among competitors on two axes.
 
-Plots brands on a 2-axis positioning map, identifies white space opportunities,
-and calculates positioning distance between competitors.
+Input is a JSON file: two labelled axes (0-100 scale, low/high end names), the
+name of your brand, and each brand's x/y score. The tool draws a text map and
+checks the "only-we" test spatially: is anyone positioned on top of you, and
+where is the empty space.
+
+Input shape:
+    {"our_brand": "Us",
+     "x_axis": {"label": "Innovation", "low": "Traditional", "high": "Innovative"},
+     "y_axis": {"label": "Price", "low": "Affordable", "high": "Premium"},
+     "brands": [{"name": "Us", "x": 75, "y": 60}, {"name": "CompA", "x": 30, "y": 80}]}
 
 Usage:
-    python positioning_map_generator.py competitors.json
-    python positioning_map_generator.py competitors.json --json
+    python positioning_map_generator.py map.json [--format text|json]
     python positioning_map_generator.py --demo
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -15,272 +24,214 @@ import json
 import math
 import sys
 
-
-def calculate_distance(brand_a, brand_b):
-    """Calculate Euclidean distance between two brands on the map."""
-    dx = brand_a["x"] - brand_b["x"]
-    dy = brand_a["y"] - brand_b["y"]
-    return math.sqrt(dx * dx + dy * dy)
+# Heuristics on a 0-100 scale, not external benchmarks.
+CROWDED_DISTANCE = 15   # a rival closer than this does not hold a distinct position
+MIN_WHITE_SPACE = 20    # an empty point must be at least this far from every brand
 
 
-def find_clusters(brands, threshold=20):
-    """Find clusters of brands that are positioned closely."""
+class InputError(Exception):
+    pass
+
+
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise InputError(f"file not found: {path}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise InputError(f"invalid JSON in {path}: {e}")
+    except OSError as e:
+        raise InputError(f"cannot read {path}: {e}")
+
+
+def dist(a, b):
+    return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+
+
+def read_axis(data, key):
+    ax = data.get(key)
+    if not isinstance(ax, dict) or not all(isinstance(ax.get(k), str) and ax.get(k).strip() for k in ("label", "low", "high")):
+        raise InputError(f'"{key}" needs non-empty label, low and high strings')
+    return ax
+
+
+def validate(data):
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object")
+    xa, ya = read_axis(data, "x_axis"), read_axis(data, "y_axis")
+    raw = data.get("brands")
+    if not isinstance(raw, list) or len(raw) < 2:
+        raise InputError('"brands" must be a list of at least 2 brands (yours plus one rival)')
+    brands, names = [], set()
+    for i, b in enumerate(raw):
+        if not isinstance(b, dict) or not isinstance(b.get("name"), str) or not b["name"].strip():
+            raise InputError(f"brands[{i}] needs a name")
+        for k in ("x", "y"):
+            v = b.get(k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 100:
+                raise InputError(f"brands[{i}] ({b['name']}).{k} = {v!r} must be a number from 0 to 100")
+        if b["name"] in names:
+            raise InputError(f"duplicate brand name: {b['name']}")
+        names.add(b["name"])
+        brands.append({"name": b["name"], "x": b["x"], "y": b["y"]})
+    us = data.get("our_brand")
+    if us not in names:
+        raise InputError(f'"our_brand" must name one of the brands (got {us!r})')
+    return us, xa, ya, brands
+
+
+def white_space(brands):
+    pts = []
+    for x in range(10, 91, 10):
+        for y in range(10, 91, 10):
+            d = min(math.hypot(x - b["x"], y - b["y"]) for b in brands)
+            if d >= MIN_WHITE_SPACE:
+                pts.append({"x": x, "y": y, "distance_to_nearest": round(d, 1)})
+    pts.sort(key=lambda p: -p["distance_to_nearest"])
+    return pts[:3]
+
+
+def text_map(brands, us, xa, ya, width=60, height=21):
+    grid = [[" "] * width for _ in range(height)]
+    for b in brands:
+        gx = min(width - 1, int(b["x"] / 100 * (width - 1)))
+        gy = min(height - 1, int((100 - b["y"]) / 100 * (height - 1)))
+        label = ("*" if b["name"] == us else "") + b["name"][:7]
+        for i, ch in enumerate(label):
+            if gx + i < width:
+                grid[gy][gx + i] = ch
+    out = [f"  {ya['label']}: {ya['high']} (top)", "  +" + "-" * width + "+"]
+    out += ["  |" + "".join(r) + "|" for r in grid]
+    out.append("  +" + "-" * width + "+")
+    pad = max(1, width - len(xa["low"]) - len(xa["high"]))
+    out.append(f"   {xa['low']}{' ' * pad}{xa['high']}   ({xa['label']}; {ya['low']} at bottom; * = you)")
+    return "\n".join(out)
+
+
+def analyze(data):
+    us_name, xa, ya, brands = validate(data)
+    us = next(b for b in brands if b["name"] == us_name)
+    rivals = [b for b in brands if b["name"] != us_name]
+    near = sorted(((round(dist(us, r), 1), r) for r in rivals), key=lambda t: t[0])
+    ws = white_space(brands)
+    findings = []
+    for d, r in near:
+        if d < CROWDED_DISTANCE:
+            tgt = ws[0] if ws else None
+            fix = (f"Your claim is not 'only-we' against {r['name']}. Pick the axis where you can prove a "
+                   f"difference and move there: nearest open point is ({tgt['x']}, {tgt['y']}), "
+                   f"{tgt['distance_to_nearest']} units from any brand. "
+                   f"Rewrite the positioning statement's 'Unlike {r['name']}, we ...' line around that move."
+                   if tgt else "Choose a different axis pair where you and this rival differ.")
+            findings.append({
+                "rule": "crowded_position",
+                "quote": f"{us_name} ({us['x']:g}, {us['y']:g}) vs {r['name']} ({r['x']:g}, {r['y']:g}): distance {d}",
+                "threshold": f"rival closer than {CROWDED_DISTANCE} units on the 0-100 map (internal heuristic)",
+                "fix": fix})
+    if not ws:
+        findings.append({
+            "rule": "no_white_space", "quote": f"{len(brands)} brands leave no point 20+ units from all of them",
+            "threshold": f"open point at least {MIN_WHITE_SPACE} units from every brand (internal heuristic)",
+            "fix": "Replace one axis with a dimension competitors do not already differ on, then re-score every brand."})
+    if len({(b["x"], b["y"]) for b in brands}) == 1:
+        findings.append({"rule": "no_spread", "quote": "all brands share one coordinate", "threshold": "brands must differ on the axes",
+                         "fix": "Re-score each brand from evidence (reviews, price pages); identical scores mean the axes do not discriminate."})
     clusters = []
-    assigned = set()
-
-    for i, brand_a in enumerate(brands):
-        if i in assigned:
-            continue
-        cluster = [brand_a]
-        assigned.add(i)
-        for j, brand_b in enumerate(brands):
-            if j in assigned:
-                continue
-            if calculate_distance(brand_a, brand_b) < threshold:
-                cluster.append(brand_b)
-                assigned.add(j)
-        if len(cluster) > 1:
-            clusters.append(cluster)
-
-    return clusters
-
-
-def find_white_space(brands, grid_size=10):
-    """Find positioning white space (empty areas on the map)."""
-    # Create a grid and mark occupied cells
-    grid = {}
-    for x in range(0, 101, grid_size):
-        for y in range(0, 101, grid_size):
-            grid[(x, y)] = True  # True = available
-
-    for brand in brands:
-        bx = round(brand["x"] / grid_size) * grid_size
-        by = round(brand["y"] / grid_size) * grid_size
-        # Mark surrounding cells as occupied
-        for dx in range(-grid_size, grid_size * 2, grid_size):
-            for dy in range(-grid_size, grid_size * 2, grid_size):
-                key = (bx + dx, by + dy)
-                if key in grid:
-                    grid[key] = False
-
-    # Find available spaces
-    white_spaces = []
-    for (x, y), available in grid.items():
-        if available and 10 <= x <= 90 and 10 <= y <= 90:
-            # Calculate minimum distance to nearest brand
-            min_dist = min(
-                math.sqrt((x - b["x"]) ** 2 + (y - b["y"]) ** 2)
-                for b in brands
-            ) if brands else 100
-
-            white_spaces.append({
-                "x": x,
-                "y": y,
-                "distance_to_nearest": round(min_dist, 1),
-            })
-
-    # Sort by distance (most open space first)
-    white_spaces.sort(key=lambda w: w["distance_to_nearest"], reverse=True)
-    return white_spaces[:5]  # Top 5 opportunities
-
-
-def generate_text_map(brands, x_axis, y_axis, width=60, height=25):
-    """Generate an ASCII text positioning map."""
-    lines = []
-    lines.append(f"  {y_axis.get('high', 'High')}")
-    lines.append("  " + "-" * width)
-
-    # Create grid
-    grid = [[" " for _ in range(width)] for _ in range(height)]
-
-    # Place brands on grid
-    for brand in brands:
-        gx = int(brand["x"] / 100 * (width - 1))
-        gy = int((100 - brand["y"]) / 100 * (height - 1))  # Invert Y
-        gx = max(0, min(width - 1, gx))
-        gy = max(0, min(height - 1, gy))
-
-        label = brand.get("name", "?")[:6]
-        # Place marker
-        for ci, ch in enumerate(label):
-            if gx + ci < width:
-                grid[gy][gx + ci] = ch
-
-    # Add axis labels and borders
-    for row in grid:
-        lines.append("  |" + "".join(row) + "|")
-
-    lines.append("  " + "-" * width)
-    x_low = x_axis.get("low", "Low")
-    x_high = x_axis.get("high", "High")
-    padding = width - len(x_low) - len(x_high)
-    lines.append(f"  {x_low}{' ' * max(padding, 1)}{x_high}")
-    lines.append(f"  {y_axis.get('low', 'Low')}")
-
-    return "\n".join(lines)
-
-
-def analyze_positioning(data):
-    """Analyze competitive positioning data."""
-    brands = data.get("brands", data.get("competitors", []))
-    x_axis = data.get("x_axis", {"label": "X Axis", "low": "Low", "high": "High"})
-    y_axis = data.get("y_axis", {"label": "Y Axis", "low": "Low", "high": "High"})
-
-    # Calculate distances between all pairs
-    distances = []
+    seen = set()
     for i, a in enumerate(brands):
+        if i in seen:
+            continue
+        grp = [a["name"]]
         for j, b in enumerate(brands):
-            if i < j:
-                dist = calculate_distance(a, b)
-                distances.append({
-                    "brand_a": a.get("name", f"Brand {i}"),
-                    "brand_b": b.get("name", f"Brand {j}"),
-                    "distance": round(dist, 1),
-                })
+            if j != i and j not in seen and dist(a, b) < CROWDED_DISTANCE:
+                grp.append(b["name"])
+                seen.add(j)
+        if len(grp) > 1:
+            seen.add(i)
+            clusters.append(grp)
+    return {
+        "read": {"brands": len(brands), "rivals": len(rivals), "our_brand": us_name},
+        "map": text_map(brands, us_name, xa, ya),
+        "nearest_rivals": [{"name": r["name"], "distance": d} for d, r in near[:3]],
+        "clusters": clusters, "white_space": ws, "findings": findings,
+        "axes": {"x": xa, "y": ya},
+    }
 
-    distances.sort(key=lambda d: d["distance"])
 
-    # Find clusters and white space
-    clusters = find_clusters(brands)
-    white_spaces = find_white_space(brands)
+def next_actions(res):
+    acts = []
+    for f in res["findings"]:
+        if f["fix"] not in acts:
+            acts.append(f["fix"])
+    if not res["findings"] and res["white_space"]:
+        w = res["white_space"][0]
+        acts.append(f"Validate the open area near ({w['x']}, {w['y']}) with 5+ customer interviews before moving there.")
+    return acts[:3]
 
-    # Identify the most differentiated brand
-    avg_distances = {}
-    for brand in brands:
-        name = brand.get("name", "unknown")
-        dists = [d["distance"] for d in distances if name in (d["brand_a"], d["brand_b"])]
-        avg_distances[name] = round(sum(dists) / len(dists), 1) if dists else 0
 
-    most_differentiated = max(avg_distances.items(), key=lambda x: x[1]) if avg_distances else None
-    least_differentiated = min(avg_distances.items(), key=lambda x: x[1]) if avg_distances else None
+def render_text(res):
+    r = res["read"]
+    L = [f"POSITIONING MAP: {r['our_brand']} vs {r['rivals']} rival{'s' if r['rivals'] != 1 else ''}", res["map"], ""]
+    L.append("Nearest rivals: " + "; ".join(f"{n['name']} ({n['distance']})" for n in res["nearest_rivals"]))
+    if res["clusters"]:
+        L.append("Clusters: " + " | ".join(", ".join(c) for c in res["clusters"]))
+    if res["white_space"]:
+        L.append("White space: " + "; ".join(f"({w['x']}, {w['y']}) {w['distance_to_nearest']} from nearest" for w in res["white_space"]))
+    L.append("")
+    for i, f in enumerate(res["findings"], 1):
+        L += [f"{i}. [{f['rule']}] {f['quote']}", f"   rule: {f['threshold']}", f"   fix:  {f['fix']}"]
+    acts = next_actions(res)
+    if acts:
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(acts, 1)]
+    n = len(res["findings"])
+    L += ["", f"FIX {n} issue{'s' if n != 1 else ''}" if n else "PASS: your position is distinct on these axes"]
+    return "\n".join(L)
 
-    # Quadrant analysis
-    quadrants = {"top_right": [], "top_left": [], "bottom_right": [], "bottom_left": []}
-    for brand in brands:
-        name = brand.get("name", "unknown")
-        if brand["x"] >= 50 and brand["y"] >= 50:
-            quadrants["top_right"].append(name)
-        elif brand["x"] < 50 and brand["y"] >= 50:
-            quadrants["top_left"].append(name)
-        elif brand["x"] >= 50 and brand["y"] < 50:
-            quadrants["bottom_right"].append(name)
+
+def demo():
+    return {"our_brand": "Us",
+            "x_axis": {"label": "Innovation", "low": "Traditional", "high": "Innovative"},
+            "y_axis": {"label": "Price", "low": "Affordable", "high": "Premium"},
+            "brands": [{"name": "Us", "x": 75, "y": 60}, {"name": "CompA", "x": 30, "y": 80},
+                       {"name": "CompB", "x": 80, "y": 85}, {"name": "CompC", "x": 25, "y": 30},
+                       {"name": "CompD", "x": 60, "y": 40}]}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Map brands on two axes; flag rivals sitting on your position and list white space.")
+    p.add_argument("input", nargs="?", help="JSON file with axes, our_brand and brands")
+    p.add_argument("--input", dest="input_opt", help="same as the positional file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    p.add_argument("--demo", action="store_true", help="run on built-in DEMO DATA (labelled)")
+    a = p.parse_args(argv)
+    fmt = "json" if a.json_alias else a.format
+    path = a.input_opt or a.input
+    try:
+        if a.demo:
+            data = demo()
+        elif path:
+            data = load(path)
         else:
-            quadrants["bottom_left"].append(name)
-
-    return {
-        "brands": brands,
-        "axes": {"x": x_axis, "y": y_axis},
-        "distances": distances,
-        "clusters": [[b.get("name", "?") for b in c] for c in clusters],
-        "white_space_opportunities": white_spaces,
-        "quadrants": quadrants,
-        "most_differentiated": {"name": most_differentiated[0], "avg_distance": most_differentiated[1]} if most_differentiated else None,
-        "least_differentiated": {"name": least_differentiated[0], "avg_distance": least_differentiated[1]} if least_differentiated else None,
-        "avg_distances": avg_distances,
-    }
-
-
-def get_demo_data():
-    return {
-        "x_axis": {"label": "Innovation", "low": "Traditional", "high": "Innovative"},
-        "y_axis": {"label": "Price", "low": "Affordable", "high": "Premium"},
-        "brands": [
-            {"name": "Us", "x": 75, "y": 60},
-            {"name": "CompA", "x": 30, "y": 80},
-            {"name": "CompB", "x": 80, "y": 85},
-            {"name": "CompC", "x": 25, "y": 30},
-            {"name": "CompD", "x": 60, "y": 40},
-        ],
-    }
-
-
-def format_report(analysis):
-    """Format human-readable positioning analysis."""
-    lines = []
-    lines.append("=" * 65)
-    lines.append("COMPETITIVE POSITIONING MAP ANALYSIS")
-    lines.append("=" * 65)
-
-    # Text map
-    lines.append(generate_text_map(
-        analysis["brands"],
-        analysis["axes"]["x"],
-        analysis["axes"]["y"],
-    ))
-    lines.append("")
-
-    # Quadrant analysis
-    lines.append("--- QUADRANT ANALYSIS ---")
-    x_axis = analysis["axes"]["x"]
-    y_axis = analysis["axes"]["y"]
-    lines.append(f"  {y_axis.get('high','High')} + {x_axis.get('high','High')}: {', '.join(analysis['quadrants']['top_right']) or 'Empty'}")
-    lines.append(f"  {y_axis.get('high','High')} + {x_axis.get('low','Low')}: {', '.join(analysis['quadrants']['top_left']) or 'Empty'}")
-    lines.append(f"  {y_axis.get('low','Low')} + {x_axis.get('high','High')}: {', '.join(analysis['quadrants']['bottom_right']) or 'Empty'}")
-    lines.append(f"  {y_axis.get('low','Low')} + {x_axis.get('low','Low')}: {', '.join(analysis['quadrants']['bottom_left']) or 'Empty'}")
-    lines.append("")
-
-    # Closest competitors
-    if analysis["distances"]:
-        lines.append("--- CLOSEST COMPETITORS ---")
-        for d in analysis["distances"][:3]:
-            lines.append(f"  {d['brand_a']} <-> {d['brand_b']}: distance {d['distance']}")
-        lines.append("")
-
-    # Clusters
-    if analysis["clusters"]:
-        lines.append("--- COMPETITIVE CLUSTERS ---")
-        for i, cluster in enumerate(analysis["clusters"], 1):
-            lines.append(f"  Cluster {i}: {', '.join(cluster)}")
-        lines.append("")
-
-    # Differentiation
-    if analysis["most_differentiated"]:
-        md = analysis["most_differentiated"]
-        lines.append(f"Most differentiated: {md['name']} (avg distance: {md['avg_distance']})")
-    if analysis["least_differentiated"]:
-        ld = analysis["least_differentiated"]
-        lines.append(f"Least differentiated: {ld['name']} (avg distance: {ld['avg_distance']})")
-    lines.append("")
-
-    # White space
-    if analysis["white_space_opportunities"]:
-        lines.append("--- WHITE SPACE OPPORTUNITIES ---")
-        for ws in analysis["white_space_opportunities"][:3]:
-            lines.append(f"  Position ({ws['x']}, {ws['y']}): {ws['distance_to_nearest']:.0f} units from nearest competitor")
-
-    return "\n".join(lines)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Generate competitive positioning maps")
-    parser.add_argument("input", nargs="?", help="JSON file with competitor positioning data")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
-
-    if args.demo:
-        data = get_demo_data()
-    elif args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-        except json.JSONDecodeError as e:
-            print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-            sys.exit(1)
+            raise InputError("no input file given (pass a JSON file or --demo)")
+        res = analyze(data)
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    code = 1 if res["findings"] else 0
+    res["verdict"] = f"FIX {len(res['findings'])} issues" if code else "PASS"
+    res["next_actions"] = next_actions(res)
+    if a.demo:
+        res["demo"] = True
+    if fmt == "json":
+        print(json.dumps(res, indent=2))
     else:
-        parser.print_help()
-        sys.exit(1)
-
-    analysis = analyze_positioning(data)
-
-    if args.json_output:
-        print(json.dumps(analysis, indent=2))
-    else:
-        print(format_report(analysis))
+        if a.demo:
+            print("DEMO DATA (not your market)")
+        print(render_text(res))
+    return code
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,90 @@
+{
+  "organization": "Flawed Corp",
+  "assessment_date": "2026-11-30",
+  "assessor": "Internal security team",
+  "functions": {
+    "GOVERN": {
+      "GV.OC": {
+        "score": 0,
+        "evidence": "Ad hoc, no written process"
+      },
+      "GV.RM": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      },
+      "GV.RR": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      },
+      "GV.PO": {
+        "score": 2,
+        "evidence": "Partially documented"
+      },
+      "GV.OV": {
+        "score": 3,
+        "evidence": "Partially documented"
+      },
+      "GV.SC": {
+        "score": 0,
+        "evidence": "Ad hoc, no written process"
+      }
+    },
+    "IDENTIFY": {
+      "ID.AM": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      },
+      "ID.RA": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      },
+      "ID.IM": {
+        "score": 2,
+        "evidence": "Partially documented"
+      }
+    },
+    "PROTECT": {
+      "PR.AA": {
+        "score": 3,
+        "evidence": "Partially documented"
+      },
+      "PR.AT": {
+        "score": 0,
+        "evidence": "Ad hoc, no written process"
+      },
+      "PR.DS": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      },
+      "PR.PS": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      },
+      "PR.IR": {
+        "score": 2,
+        "evidence": "Partially documented"
+      }
+    },
+    "DETECT": {
+      "DE.CM": {
+        "score": 3,
+        "evidence": "Partially documented"
+      },
+      "DE.AE": {
+        "score": 0,
+        "evidence": "Ad hoc, no written process"
+      }
+    },
+    "RESPOND": {
+      "RS.MA": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      },
+      "RS.AN": {
+        "score": 1,
+        "evidence": "Ad hoc, no written process"
+      }
+    },
+    "RECOVER": {}
+  }
+}

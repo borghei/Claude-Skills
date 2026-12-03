@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/commit_parser.py",
+      "args": [
+        "assets/sound_commit_log.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/commit_parser.py",
+      "args": [
+        "assets/sample_commit_log.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/commit_parser.py",
+      "args": [
+        "assets/malformed_commit_log.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/commit_parser.py",
+      "args": [
+        "assets/sample_commit_log.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/changelog_formatter.py",
+      "args": [
+        "assets/sample_parsed.json",
+        "--version",
+        "1.4.0",
+        "--date",
+        "2026-11-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/changelog_formatter.py",
+      "args": [
+        "assets/malformed_parsed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/changelog_formatter.py",
+      "args": [
+        "assets/sample_parsed.json",
+        "--auto-version",
+        "1.3.2",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/breaking_change_detector.py",
+      "args": [
+        "assets/sound_commit_log.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/breaking_change_detector.py",
+      "args": [
+        "assets/flawed_commit_log.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/breaking_change_detector.py",
+      "args": [
+        "assets/malformed_commit_log.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/breaking_change_detector.py",
+      "args": [
+        "assets/flawed_commit_log.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

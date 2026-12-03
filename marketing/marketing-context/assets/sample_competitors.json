@@ -1,0 +1,10 @@
+{
+  "our_product": {"name": "Fieldnote", "category": "research repository", "target_audience": "product teams",
+    "features": ["theme tagging", "quote links", "weekly digest", "transcription", "slide export"],
+    "starting_price": 29, "currency": "USD", "pricing_model": "per_seat"},
+  "competitors": [
+    {"name": "RepoCo", "tier": "direct", "category": "research repository", "features": ["theme tagging", "transcription"],
+     "starting_price": 49, "currency": "USD", "pricing_model": "per_seat"},
+    {"name": "Spreadsheets", "tier": "status_quo", "features": ["slide export"], "starting_price": 0, "currency": "USD", "pricing_model": "free"}
+  ]
+}

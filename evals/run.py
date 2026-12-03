@@ -71,7 +71,10 @@ def score_one(skill_name: str, rubric_path: Path, artifacts: list[Path]) -> list
     for art in artifacts:
         text = art.read_text(encoding="utf-8")
         result = evaluate_artifact(rubric, text)
-        result["artifact"] = str(art.relative_to(REPO))
+        try:
+            result["artifact"] = str(art.resolve().relative_to(REPO))
+        except ValueError:  # an artifact outside the repo keeps its own path
+            result["artifact"] = str(art)
         results.append(result)
     return results
 
@@ -151,7 +154,11 @@ def main():
 
     for skill_name, rubric_path in skills_to_run:
         if args.artifact:
-            arts = [Path(args.artifact)]
+            art = Path(args.artifact).resolve()
+            if not art.is_file():
+                print(f"ERROR: artifact not found: {args.artifact}", file=sys.stderr)
+                sys.exit(2)
+            arts = [art]
         else:
             arts = find_examples(skill_name)
         if not arts:

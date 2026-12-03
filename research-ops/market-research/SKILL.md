@@ -1,9 +1,10 @@
 ---
 name: market-research
 description: >
-  Market sizing and market structure work — TAM/SAM/SOM built top-down and
-  bottom-up then reconciled, segmentation, demand triangulation, and survey
-  design. Use when sizing a market, writing a sizing memo, or fielding a survey.
+  Market sizing and market structure work: TAM/SAM/SOM built top-down and
+  bottom-up then reconciled, demand-signal triangulation, and survey audits.
+  Use when sizing a market, reconciling an inherited TAM, checking demand
+  evidence, or auditing a survey before it is fielded.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -68,12 +69,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Run the builder. It computes both chains, reconciles them layer by layer, and
    flags implausible ratios and divergence.
 5. Resolve every `fail` before the number leaves your machine. A `warn` needs a
-   sentence in the memo, not a fix.
+   sentence in the memo; the tool still exits 1 while any warn remains, so treat
+   an accepted warn as a documented exception, not a clean run.
 
 ```bash
 python3 research-ops/market-research/scripts/tam_sam_som_builder.py \
-  --input research-ops/market-research/assets/sample_market_model.json \
-  --format text
+  research-ops/market-research/assets/sample_market_model.json
 ```
 
 ### Workflow 2 — Triangulate demand signals
@@ -89,8 +90,7 @@ python3 research-ops/market-research/scripts/tam_sam_som_builder.py \
 
 ```bash
 python3 research-ops/market-research/scripts/demand_signal_triangulator.py \
-  --input research-ops/market-research/assets/sample_demand_signals.json \
-  --format text
+  research-ops/market-research/assets/sample_demand_signals.json
 ```
 
 ### Workflow 3 — Audit a survey instrument before fielding
@@ -105,9 +105,33 @@ python3 research-ops/market-research/scripts/demand_signal_triangulator.py \
 
 ```bash
 python3 research-ops/market-research/scripts/survey_instrument_auditor.py \
-  --input research-ops/market-research/assets/sample_survey.json \
-  --format text
+  research-ops/market-research/assets/sample_survey.json
 ```
+
+## Exit codes and a real run
+
+All three tools: `0` clean (output ends `PASS`), `1` findings to act on (ends
+`FIX n issues`; every finding quotes the input and gives a fix), `2` unusable
+input (missing, empty, invalid JSON, wrong shape, or a required field missing;
+one-line error, no traceback). Input is positional or `--input`;
+`--format text|json` (`--json` is an alias); `--output FILE` writes to a file.
+Nothing is defaulted: ratios, margins, source classes and strengths must be in
+the input.
+
+```bash
+python3 research-ops/market-research/scripts/survey_instrument_auditor.py \
+  research-ops/market-research/assets/flawed_survey.json
+```
+
+```text
+Findings: 2 fail, 4 warn
+  [FAIL] Q3: leading wording 'how valuable' in "How valuable would an automated scheduling and billing feature be to your clinic?" — presupposes value; ask about current behaviour and its cost instead
+         fix: replace the value question with a cost question, e.g. 'In the last full month, how many hours did your team spend on this task?'
+  [FAIL] design: planned sample 300 is below the 381 required for +/-5% — actual precision would be about +/-5.6%
+         fix: raise planned_sample to 381, or relax target_margin_of_error to 0.06
+```
+
+Samples in `assets/`: `sample_*` (exit 0), `flawed_*` (exit 1), `malformed_*` (exit 2).
 
 ## Decision frameworks
 
@@ -207,9 +231,8 @@ is only useful if the segments have measurably different win rates or values.
 | `references/market-sizing-methods.md` | Method selection, filter design, growth bridges, worked reconciliation examples |
 | `references/survey-design-methodology.md` | Question construction, scale design, sampling frames, mode effects, field QA |
 | `assets/market-sizing-memo-template.md` | The memo structure a sizing number ships in |
-| `assets/sample_market_model.json` | Runnable input for the TAM/SAM/SOM builder |
-| `assets/sample_survey.json` | Runnable input for the survey auditor |
-| `assets/sample_demand_signals.json` | Runnable input for the demand triangulator |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs for each tool |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` verifies |
 
 ## Scope & Limitations
 

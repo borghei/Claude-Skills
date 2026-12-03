@@ -26,6 +26,8 @@ def load_spec(spec_path: str) -> dict:
     with open(path, "r", encoding="utf-8") as f:
         spec = json.load(f)
 
+    if not isinstance(spec, dict):
+        raise ValueError(f"Spec must be a JSON object, got {type(spec).__name__}")
     if "openapi" not in spec and "swagger" not in spec:
         raise ValueError("File does not appear to be an OpenAPI 3.x or Swagger 2.0 spec "
                          "(missing 'openapi' or 'swagger' key)")
@@ -277,6 +279,11 @@ def convert_spec(spec: dict, prefix: str | None = None,
     return tools
 
 
+def total_paths_in(spec: dict) -> int:
+    paths = spec.get("paths", {})
+    return len(paths) if isinstance(paths, dict) else 0
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Convert OpenAPI/Swagger specs into MCP tool definitions.",
@@ -304,10 +311,15 @@ def main():
         help="Omit _source metadata from output",
     )
     parser.add_argument(
+        "--format", choices=["text", "json"], default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json", action="store_true",
-        help="Output results as JSON with metadata (default for stdout is human-readable)",
+        help="Alias for --format json",
     )
     args = parser.parse_args()
+    args.json = args.json or args.format == "json"
 
     try:
         spec = load_spec(args.spec)
@@ -324,6 +336,16 @@ def main():
 
     tools = convert_spec(spec, prefix=args.prefix, methods_filter=methods_filter,
                          exclude_patterns=args.exclude or None)
+
+    if not tools:
+        msg = (f"No operations converted from {total_paths_in(spec)} path(s): the spec has no "
+               f"operations, or --filter/--exclude removed all of them")
+        if args.json:
+            json.dump({"error": msg}, sys.stdout, indent=2)
+            print()
+        else:
+            print(f"Error: {msg}", file=sys.stderr)
+        sys.exit(2)
 
     if args.no_source:
         for tool in tools:
@@ -373,6 +395,7 @@ def main():
                     path = src.get("path", "?")
                     props = len(t.get("inputSchema", {}).get("properties", {}))
                     print(f"  {t['name']:40s} {method:6s} {path:30s} ({props} params)")
+            print(f"\nDONE converted {len(tools)} operations to MCP tools; next: run tool_linter.py and tool_schema_linter.py on the output")
     else:
         if args.json:
             json.dump(result, sys.stdout, indent=2)
@@ -398,6 +421,7 @@ def main():
                 else:
                     print(f"   Parameters: none")
                 print()
+            print(f"DONE converted {len(tools)} operations to MCP tools; next: run tool_linter.py and tool_schema_linter.py on the output")
 
 
 if __name__ == "__main__":

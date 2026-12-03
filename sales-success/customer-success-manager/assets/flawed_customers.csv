@@ -1,0 +1,4 @@
+customer_name,arr,renewal_date,login_frequency,feature_adoption,active_users_ratio,support_tickets_inverse,executive_engagement,meeting_attendance,nps_score,response_time,goals_achieved,roi_demonstrated,business_impact
+Acme Corp,120000,2027-03-15,9,8,9,9,8,7,9,8,8,9,8
+Northwind Retail,88000,2027-01-20,3,2,2,2,2,3,3,4,2,3,2
+Cedar Health,40000,2027-02-10,,,,,,,,,5,,

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Seo Specialist - Claude Skills</title>
-  <meta name="description" content="SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzin">
+  <meta name="description" content="Checks an article&#x27;s on-page SEO, a page&#x27;s title/meta/URL snippet and a keyword list&#x27;s intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/marketing/seo-specialist.html">
   <meta property="og:title" content="Seo Specialist - Claude Skills">
-  <meta property="og:description" content="SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzin">
+  <meta property="og:description" content="Checks an article&#x27;s on-page SEO, a page&#x27;s title/meta/URL snippet and a keyword list&#x27;s intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/marketing/seo-specialist.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Seo Specialist", "description": "SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzing organic search performance.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/seo-specialist.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Seo Specialist", "description": "Checks an article's on-page SEO, a page's title/meta/URL snippet and a keyword list's intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or keyword export to review, or when auditing technical SEO and organic performance.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/seo-specialist.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Seo Specialist</h1>
-    <p class="page-subtitle">SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzing organic search performance.</p>
+    <p class="page-subtitle">Checks an article&#x27;s on-page SEO, a page&#x27;s title/meta/URL snippet and a keyword list&#x27;s intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or keyword export to review, or when auditing technical SEO and organic performance.</p>
     <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">seo</span><span class="tag">search</span><span class="tag">keywords</span><span class="tag">technical-seo</span><span class="tag">link-building</span></div>
   </div>
@@ -393,13 +395,17 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Seo Specialist (Marketing domain).
 
-SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzing organic search performance.
+Checks an article&#x27;s on-page SEO, a page&#x27;s title/meta/URL snippet and a keyword list&#x27;s intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or keyword export to review, or when auditing technical SEO and organic performance.
 
 The agent operates as a senior SEO specialist, delivering technical audits, keyword strategies, on-page optimization, link building plans, and performance analysis for organic search growth. Before starting, settle the inputs below. When one is missing or vague and would change the result, ask about
 
 ## Your Key Capabilities
 - Keyword Metrics Guide
 - Search Intent Classification
+- Exit codes
+
+## Frameworks &amp; Templates You Know
+- SEO Performance - &lt;month&gt; &lt;year&gt;   [TEMPLATE: fill from your own exports]
 
 ## How to Help
 When the user asks for help in this domain:
@@ -419,13 +425,17 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Seo Specialist (Marketing domain).
 
-SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzing organic search performance.
+Checks an article&#x27;s on-page SEO, a page&#x27;s title/meta/URL snippet and a keyword list&#x27;s intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or keyword export to review, or when auditing technical SEO and organic performance.
 
 The agent operates as a senior SEO specialist, delivering technical audits, keyword strategies, on-page optimization, link building plans, and performance analysis for organic search growth. Before starting, settle the inputs below. When one is missing or vague and would change the result, ask about
 
 ## Your Key Capabilities
 - Keyword Metrics Guide
 - Search Intent Classification
+- Exit codes
+
+## Frameworks &amp; Templates You Know
+- SEO Performance - &lt;month&gt; &lt;year&gt;   [TEMPLATE: fill from your own exports]
 
 ## How to Help
 When the user asks for help in this domain:
@@ -507,6 +517,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Keyword Metrics Guide
 
+Rules of thumb (heuristic, not a published standard; tool difficulty scales differ):
+
 | Metric | Good | Moderate | Difficult |
 |--------|------|----------|-----------|
 | Volume | 1000+ | 100-1000 | &lt; 100 |
@@ -533,30 +545,30 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Example: Optimized Page Structure
 
 ```html
-&lt;!-- Title: 58 chars, keyword front-loaded --&gt;
-&lt;title&gt;Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%&lt;/title&gt;
+&lt;!-- Title: ~55 chars, keyword front-loaded --&gt;
+&lt;title&gt;Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill&lt;/title&gt;
 
-&lt;!-- Meta: 155 chars, keyword + value prop + CTA --&gt;
+&lt;!-- Meta: ~120 chars; extend to 150-160 with your own proof, keyword + value prop + CTA --&gt;
 &lt;meta name=&quot;description&quot; content=&quot;Learn 7 proven cloud cost optimization
-strategies used by 500+ engineering teams. Reduce AWS spend by 40% without
-sacrificing performance. Free checklist inside.&quot;&gt;
+strategies for lowering AWS spend without sacrificing performance.
+Checklist inside.&quot;&gt;
 
 &lt;!-- Schema markup for article --&gt;
 &lt;script type=&quot;application/ld+json&quot;&gt;
 {
   &quot;@context&quot;: &quot;https://schema.org&quot;,
   &quot;@type&quot;: &quot;Article&quot;,
-  &quot;headline&quot;: &quot;Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%&quot;,
-  &quot;author&quot;: {&quot;@type&quot;: &quot;Person&quot;, &quot;name&quot;: &quot;Jane Chen&quot;},
-  &quot;datePublished&quot;: &quot;2026-02-15&quot;,
+  &quot;headline&quot;: &quot;Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill&quot;,
+  &quot;author&quot;: {&quot;@type&quot;: &quot;Person&quot;, &quot;name&quot;: &quot;&lt;Author Name&gt;&quot;},
+  &quot;datePublished&quot;: &quot;&lt;YYYY-MM-DD&gt;&quot;,
   &quot;publisher&quot;: {
     &quot;@type&quot;: &quot;Organization&quot;,
-    &quot;name&quot;: &quot;CloudOps Weekly&quot;
+    &quot;name&quot;: &quot;&lt;Publisher Name&gt;&quot;
   }
 }
 &lt;/script&gt;
 
-&lt;h1&gt;Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%&lt;/h1&gt;
+&lt;h1&gt;Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill&lt;/h1&gt;
 &lt;p&gt;Cloud cost optimization is the #1 priority for engineering leaders in 2026...&lt;/p&gt;
 
 &lt;h2&gt;1. Right-Size EC2 Instances Using Usage Data&lt;/h2&gt;
@@ -579,19 +591,20 @@ sacrificing performance. Free checklist inside.&quot;&gt;
 
 ## SEO Performance Dashboard
 
+Template only. Every value below is a placeholder to fill from your own Search Console, analytics and rank-tracking exports; none is real data.
+
 ```
-SEO Performance - March 2026
-  Organic Traffic: 125,432 (+12% MoM)
-  Rankings: Top 3: 45 | Top 10: 234
-  Conversions: 542 (+15% MoM)
+SEO Performance - &lt;month&gt; &lt;year&gt;   [TEMPLATE: fill from your own exports]
+  Organic Traffic: &lt;sessions&gt; (&lt;+/-x%&gt; MoM)
+  Rankings: Top 3: &lt;n&gt; | Top 10: &lt;n&gt;
+  Conversions: &lt;n&gt; (&lt;+/-x%&gt; MoM)
 
   Top Growing Keywords
-  1. &quot;cloud cost optimization&quot; - #8 -&gt; #3 (+5)
-  2. &quot;aws billing alerts&quot;     - #15 -&gt; #7 (+8)
-  3. &quot;kubernetes autoscaling&quot;  - New -&gt; #12
+  1. &quot;&lt;keyword&gt;&quot; - #&lt;old&gt; -&gt; #&lt;new&gt;
+  2. &quot;&lt;keyword&gt;&quot; - #&lt;old&gt; -&gt; #&lt;new&gt;
 
   Technical Health
-  Core Web Vitals: Pass | Index: 1,234 pages | Crawl Errors: 3
+  Core Web Vitals: &lt;pass/fail&gt; | Indexed pages: &lt;n&gt; | Crawl errors: &lt;n&gt;
 ```
 
 ---
@@ -604,7 +617,7 @@ SEO Performance - March 2026
 | High impressions but low CTR | Title tags and meta descriptions not compelling enough for the SERP | Rewrite titles with numbers, power words, and clear value props; test meta descriptions with hooks |
 | FID replaced by INP — pages now failing CWV | INP measures all interactions, not just first — JS-heavy pages fail | Break long JS tasks, defer third-party scripts, audit event handlers. INP replaced FID as a Core Web Vital on March 12, 2024 (&quot;good&quot; = 200 ms or less) |
 | Indexed pages declining in Search Console | Google tightening quality bar — deindexing thin or duplicate content | Consolidate thin pages, add unique content, improve E-E-A-T signals on remaining pages |
-| AI Overviews stealing clicks from position 1 | Google AI Overviews now appear in 50%+ of queries, reducing organic CTR by ~42% | Optimize for AI citation (extractable content blocks), add FAQ schema, target queries less likely to trigger AI Overviews |
+| AI Overviews stealing clicks from position 1 | AI Overviews answer the query on the results page, which can lower organic CTR (measure the effect in your own Search Console data) | Optimize for AI citation (extractable content blocks), add FAQ schema, target queries less likely to trigger AI Overviews |
 | Keyword cannibalization across blog and product pages | Multiple pages competing for same keyword with conflicting intent | Map one primary keyword per page, consolidate or redirect competing pages, differentiate intent |
 
 ---
@@ -613,9 +626,9 @@ SEO Performance - March 2026
 
 - **Organic traffic growth**: 10%+ month-over-month organic traffic growth sustained over 6 months
 - **Top 10 rankings**: 50%+ of target keywords ranking in top 10 positions within 6 months
-- **Core Web Vitals**: All three metrics passing (LCP &lt; 2.5s, INP &lt; 200ms, CLS &lt; 0.1) at 75th percentile — only 47-55% of sites achieve this in 2026
-- **CTR performance**: Position 1 achieving 25%+ CTR, position 3 achieving 10%+ CTR (2026 benchmarks)
-- **Conversion from organic**: Organic traffic converting at 2%+ for B2B, 2.5%+ for e-commerce (industry benchmarks)
+- **Core Web Vitals**: All three metrics passing (LCP &lt; 2.5s, INP &lt; 200ms, CLS &lt; 0.1) at 75th percentile
+- **CTR performance**: Set CTR targets per position from your own Search Console baseline (no universal benchmark; vary by query type and SERP features)
+- **Conversion from organic**: Organic conversion rate tracked against your own prior-period baseline (internal target, not an industry benchmark)
 - **Indexation health**: 95%+ of target pages indexed with zero critical crawl errors
 - **E-E-A-T compliance**: Author bylines, credentials, and experience signals on 100% of content pages
 
@@ -641,7 +654,7 @@ SEO Performance - March 2026
 
 **Known limitations:**
 - Keyword difficulty scores vary significantly across tools — no single source of truth
-- Google algorithm changes 500-600 times per year; strategies require continuous adaptation
+- Google changes its ranking systems continually (check its public Search Status Dashboard for current updates); strategies require continuous adaptation
 - AI Overviews are reducing organic CTR — position 1 no longer guarantees high click volume
 - Backlink analysis requires third-party tools (Ahrefs, SEMrush, Moz) for comprehensive data
 - INP optimization often requires developer involvement for JavaScript refactoring
@@ -661,16 +674,43 @@ SEO Performance - March 2026
 
 ## Scripts
 
+All three are standard-library Python, read your files, and print findings that quote the input with a threshold and a fix. Thresholds marked &quot;heuristic&quot; are internal rules of thumb, not Google limits. Add `--format json` for machine output (`--json` still works).
+
 ```bash
-# Analyze keyword list for search intent and difficulty
-python scripts/keyword_analyzer.py --keywords keywords.csv --json
+# On-page checks for an article (markdown or HTML); keyword checks need --keyword
+python3 scripts/content_scorer.py assets/flawed_article.md --keyword &quot;cloud cost optimization&quot;
 
-# Simulate SERP appearance for a page
-python scripts/serp_simulator.py --title &quot;Cloud Cost Optimization Guide&quot; --description &quot;Learn 7 proven strategies...&quot; --url &quot;/guides/cloud-cost&quot; --json
+# Title, meta description and URL checks with rewrites
+python3 scripts/serp_simulator.py --file assets/flawed_page.md --url /guides/cloud_cost --keyword &quot;cloud cost optimization&quot;
 
-# Score content for on-page SEO quality
-python scripts/content_scorer.py article.md --keyword &quot;cloud cost optimization&quot; --json
+# Intent and priority for a keyword export (columns: keyword, volume, difficulty)
+python3 scripts/keyword_analyzer.py --keywords assets/flawed_keywords.csv
 ```
+
+Real output of the first command (excerpt):
+
+```
+Read assets/flawed_article.md: 73 words, 2 H1, 0 H2, 0 links, 1 images
+
+1. single_h1
+   found: 2 H1 headings: [&#x27;Cloud stuff&#x27;, &#x27;Another heading&#x27;]
+   rule:  exactly 1 H1 (convention)
+   fix:   Keep one H1 that names the page topic; demote the others to H2.
+...
+FIX 7 issues
+```
+
+Priority in `keyword_analyzer.py` is assigned only when both volume and difficulty are in the file (High: volume &gt;= 500 and KD &lt;= 40; Low: volume &lt; 100 or KD &gt; 60; heuristic bands). Otherwise the keyword is `unscored`; the tool never guesses missing data. Intent is a word-pattern heuristic; terms with no intent word are `unclassified`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing or empty file, under 50 words, no keyword column, no title or URL (one-line message) |
+
+Samples for every tool are in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); `assets/contract.json` lists the runs.
 
 ---
 
@@ -698,7 +738,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Seo Specialist&quot;**
-   - Description: &quot;SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzing organic search performance.&quot;
+   - Description: &quot;Checks an article&#x27;s on-page SEO, a page&#x27;s title/meta/URL snippet and a keyword list&#x27;s intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or keyword export to review, or when auditing technical SEO and organic performance.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -775,6 +815,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Keyword Metrics Guide
 
+Rules of thumb (heuristic, not a published standard; tool difficulty scales differ):
+
 | Metric | Good | Moderate | Difficult |
 |--------|------|----------|-----------|
 | Volume | 1000+ | 100-1000 | &lt; 100 |
@@ -801,30 +843,30 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Example: Optimized Page Structure
 
 ```html
-&lt;!-- Title: 58 chars, keyword front-loaded --&gt;
-&lt;title&gt;Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%&lt;/title&gt;
+&lt;!-- Title: ~55 chars, keyword front-loaded --&gt;
+&lt;title&gt;Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill&lt;/title&gt;
 
-&lt;!-- Meta: 155 chars, keyword + value prop + CTA --&gt;
+&lt;!-- Meta: ~120 chars; extend to 150-160 with your own proof, keyword + value prop + CTA --&gt;
 &lt;meta name=&quot;description&quot; content=&quot;Learn 7 proven cloud cost optimization
-strategies used by 500+ engineering teams. Reduce AWS spend by 40% without
-sacrificing performance. Free checklist inside.&quot;&gt;
+strategies for lowering AWS spend without sacrificing performance.
+Checklist inside.&quot;&gt;
 
 &lt;!-- Schema markup for article --&gt;
 &lt;script type=&quot;application/ld+json&quot;&gt;
 {
   &quot;@context&quot;: &quot;https://schema.org&quot;,
   &quot;@type&quot;: &quot;Article&quot;,
-  &quot;headline&quot;: &quot;Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%&quot;,
-  &quot;author&quot;: {&quot;@type&quot;: &quot;Person&quot;, &quot;name&quot;: &quot;Jane Chen&quot;},
-  &quot;datePublished&quot;: &quot;2026-02-15&quot;,
+  &quot;headline&quot;: &quot;Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill&quot;,
+  &quot;author&quot;: {&quot;@type&quot;: &quot;Person&quot;, &quot;name&quot;: &quot;&lt;Author Name&gt;&quot;},
+  &quot;datePublished&quot;: &quot;&lt;YYYY-MM-DD&gt;&quot;,
   &quot;publisher&quot;: {
     &quot;@type&quot;: &quot;Organization&quot;,
-    &quot;name&quot;: &quot;CloudOps Weekly&quot;
+    &quot;name&quot;: &quot;&lt;Publisher Name&gt;&quot;
   }
 }
 &lt;/script&gt;
 
-&lt;h1&gt;Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%&lt;/h1&gt;
+&lt;h1&gt;Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill&lt;/h1&gt;
 &lt;p&gt;Cloud cost optimization is the #1 priority for engineering leaders in 2026...&lt;/p&gt;
 
 &lt;h2&gt;1. Right-Size EC2 Instances Using Usage Data&lt;/h2&gt;
@@ -847,19 +889,20 @@ sacrificing performance. Free checklist inside.&quot;&gt;
 
 ## SEO Performance Dashboard
 
+Template only. Every value below is a placeholder to fill from your own Search Console, analytics and rank-tracking exports; none is real data.
+
 ```
-SEO Performance - March 2026
-  Organic Traffic: 125,432 (+12% MoM)
-  Rankings: Top 3: 45 | Top 10: 234
-  Conversions: 542 (+15% MoM)
+SEO Performance - &lt;month&gt; &lt;year&gt;   [TEMPLATE: fill from your own exports]
+  Organic Traffic: &lt;sessions&gt; (&lt;+/-x%&gt; MoM)
+  Rankings: Top 3: &lt;n&gt; | Top 10: &lt;n&gt;
+  Conversions: &lt;n&gt; (&lt;+/-x%&gt; MoM)
 
   Top Growing Keywords
-  1. &quot;cloud cost optimization&quot; - #8 -&gt; #3 (+5)
-  2. &quot;aws billing alerts&quot;     - #15 -&gt; #7 (+8)
-  3. &quot;kubernetes autoscaling&quot;  - New -&gt; #12
+  1. &quot;&lt;keyword&gt;&quot; - #&lt;old&gt; -&gt; #&lt;new&gt;
+  2. &quot;&lt;keyword&gt;&quot; - #&lt;old&gt; -&gt; #&lt;new&gt;
 
   Technical Health
-  Core Web Vitals: Pass | Index: 1,234 pages | Crawl Errors: 3
+  Core Web Vitals: &lt;pass/fail&gt; | Indexed pages: &lt;n&gt; | Crawl errors: &lt;n&gt;
 ```
 
 ---
@@ -872,7 +915,7 @@ SEO Performance - March 2026
 | High impressions but low CTR | Title tags and meta descriptions not compelling enough for the SERP | Rewrite titles with numbers, power words, and clear value props; test meta descriptions with hooks |
 | FID replaced by INP — pages now failing CWV | INP measures all interactions, not just first — JS-heavy pages fail | Break long JS tasks, defer third-party scripts, audit event handlers. INP replaced FID as a Core Web Vital on March 12, 2024 (&quot;good&quot; = 200 ms or less) |
 | Indexed pages declining in Search Console | Google tightening quality bar — deindexing thin or duplicate content | Consolidate thin pages, add unique content, improve E-E-A-T signals on remaining pages |
-| AI Overviews stealing clicks from position 1 | Google AI Overviews now appear in 50%+ of queries, reducing organic CTR by ~42% | Optimize for AI citation (extractable content blocks), add FAQ schema, target queries less likely to trigger AI Overviews |
+| AI Overviews stealing clicks from position 1 | AI Overviews answer the query on the results page, which can lower organic CTR (measure the effect in your own Search Console data) | Optimize for AI citation (extractable content blocks), add FAQ schema, target queries less likely to trigger AI Overviews |
 | Keyword cannibalization across blog and product pages | Multiple pages competing for same keyword with conflicting intent | Map one primary keyword per page, consolidate or redirect competing pages, differentiate intent |
 
 ---
@@ -881,9 +924,9 @@ SEO Performance - March 2026
 
 - **Organic traffic growth**: 10%+ month-over-month organic traffic growth sustained over 6 months
 - **Top 10 rankings**: 50%+ of target keywords ranking in top 10 positions within 6 months
-- **Core Web Vitals**: All three metrics passing (LCP &lt; 2.5s, INP &lt; 200ms, CLS &lt; 0.1) at 75th percentile — only 47-55% of sites achieve this in 2026
-- **CTR performance**: Position 1 achieving 25%+ CTR, position 3 achieving 10%+ CTR (2026 benchmarks)
-- **Conversion from organic**: Organic traffic converting at 2%+ for B2B, 2.5%+ for e-commerce (industry benchmarks)
+- **Core Web Vitals**: All three metrics passing (LCP &lt; 2.5s, INP &lt; 200ms, CLS &lt; 0.1) at 75th percentile
+- **CTR performance**: Set CTR targets per position from your own Search Console baseline (no universal benchmark; vary by query type and SERP features)
+- **Conversion from organic**: Organic conversion rate tracked against your own prior-period baseline (internal target, not an industry benchmark)
 - **Indexation health**: 95%+ of target pages indexed with zero critical crawl errors
 - **E-E-A-T compliance**: Author bylines, credentials, and experience signals on 100% of content pages
 
@@ -909,7 +952,7 @@ SEO Performance - March 2026
 
 **Known limitations:**
 - Keyword difficulty scores vary significantly across tools — no single source of truth
-- Google algorithm changes 500-600 times per year; strategies require continuous adaptation
+- Google changes its ranking systems continually (check its public Search Status Dashboard for current updates); strategies require continuous adaptation
 - AI Overviews are reducing organic CTR — position 1 no longer guarantees high click volume
 - Backlink analysis requires third-party tools (Ahrefs, SEMrush, Moz) for comprehensive data
 - INP optimization often requires developer involvement for JavaScript refactoring
@@ -929,16 +972,43 @@ SEO Performance - March 2026
 
 ## Scripts
 
+All three are standard-library Python, read your files, and print findings that quote the input with a threshold and a fix. Thresholds marked &quot;heuristic&quot; are internal rules of thumb, not Google limits. Add `--format json` for machine output (`--json` still works).
+
 ```bash
-# Analyze keyword list for search intent and difficulty
-python scripts/keyword_analyzer.py --keywords keywords.csv --json
+# On-page checks for an article (markdown or HTML); keyword checks need --keyword
+python3 scripts/content_scorer.py assets/flawed_article.md --keyword &quot;cloud cost optimization&quot;
 
-# Simulate SERP appearance for a page
-python scripts/serp_simulator.py --title &quot;Cloud Cost Optimization Guide&quot; --description &quot;Learn 7 proven strategies...&quot; --url &quot;/guides/cloud-cost&quot; --json
+# Title, meta description and URL checks with rewrites
+python3 scripts/serp_simulator.py --file assets/flawed_page.md --url /guides/cloud_cost --keyword &quot;cloud cost optimization&quot;
 
-# Score content for on-page SEO quality
-python scripts/content_scorer.py article.md --keyword &quot;cloud cost optimization&quot; --json
+# Intent and priority for a keyword export (columns: keyword, volume, difficulty)
+python3 scripts/keyword_analyzer.py --keywords assets/flawed_keywords.csv
 ```
+
+Real output of the first command (excerpt):
+
+```
+Read assets/flawed_article.md: 73 words, 2 H1, 0 H2, 0 links, 1 images
+
+1. single_h1
+   found: 2 H1 headings: [&#x27;Cloud stuff&#x27;, &#x27;Another heading&#x27;]
+   rule:  exactly 1 H1 (convention)
+   fix:   Keep one H1 that names the page topic; demote the others to H2.
+...
+FIX 7 issues
+```
+
+Priority in `keyword_analyzer.py` is assigned only when both volume and difficulty are in the file (High: volume &gt;= 500 and KD &lt;= 40; Low: volume &lt; 100 or KD &gt; 60; heuristic bands). Otherwise the keyword is `unscored`; the tool never guesses missing data. Intent is a word-pattern heuristic; terms with no intent word are `unclassified`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing or empty file, under 50 words, no keyword column, no title or URL (one-line message) |
+
+Samples for every tool are in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); `assets/contract.json` lists the runs.
 
 ---
 
@@ -966,7 +1036,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Seo Specialist&quot;**
-   - Description: &quot;SEO covering technical SEO, content optimization, link building, keyword research, and search analytics. Use when auditing technical SEO, researching keywords, optimizing on-page elements, or analyzing organic search performance.&quot;
+   - Description: &quot;Checks an article&#x27;s on-page SEO, a page&#x27;s title/meta/URL snippet and a keyword list&#x27;s intent and priority, and guides technical audits and link building. Use when you have an article, SERP snippet or keyword export to review, or when auditing technical SEO and organic performance.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1027,7 +1097,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python marketing/seo-specialist/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and analyze A/B tests: sample size, test duration, and statistical significance for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy,...</p></a></div>
+  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/marketing/seo-specialist/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

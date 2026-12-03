@@ -10,7 +10,7 @@
   <meta property="og:description" content="Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/runbook-generator.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Runbook Generator", "description": "Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, or after an incident.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/runbook-generator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Runbook Generator", "description": "Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, after an incident, or when a CI job should flag stale runbooks.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/runbook-generator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Runbook Generator</h1>
-    <p class="page-subtitle">Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, or after an incident.</p>
+    <p class="page-subtitle">Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, after an incident, or when a CI job should flag stale runbooks.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">runbooks</span><span class="tag">incident-response</span><span class="tag">sre</span><span class="tag">operations</span><span class="tag">rollback</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Runbook Generator (Engineering domain).
 
-Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, or after an incident.
+Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, after an incident, or when a CI job should flag stale runbooks.
 
 The agent writes runbooks an on-call engineer can follow at 3 a.m.: numbered steps with copy-paste commands, a VERIFY line after every step, a rollback for every destructive action, an escalation table, and an owner plus a last-verified date so staleness can be measured. - A service has no runbooks 
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Runbook Generator (Engineering domain).
 
-Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, or after an incident.
+Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, after an incident, or when a CI job should flag stale runbooks.
 
 The agent writes runbooks an on-call engineer can follow at 3 a.m.: numbered steps with copy-paste commands, a VERIFY line after every step, a rollback for every destructive action, an escalation table, and an owner plus a last-verified date so staleness can be measured. - A service has no runbooks 
 
@@ -470,7 +472,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 1. **Detect the stack yourself.** The tools do not read the repo. Look for CI files, `docker-compose*.yml`, `k8s/`, `fly.toml`, `vercel.json`, ORM config (`alembic.ini`, `prisma/schema.prisma`, `manage.py`). The detection commands are in [references/runbook-templates.md](references/runbook-templates.md).
 2. **Write the service definition JSON** (shape: `assets/sample_service.json`). Set `stack.migrate_command` when the framework default would be wrong, and list `config_files` so drift can be checked.
-3. **Scaffold** each runbook type you need with `runbook_scaffolder.py`.
+3. **Scaffold** each runbook type you need with `runbook_scaffolder.py`. Give it the real hosting, database and CI; omitted fields are not guessed.
 4. **Replace every FILL IN** with real values and tailor the steps; the scaffold is a draft, not a verified procedure.
 5. **Validate** with `runbook_validator.py --strict`. Fix every finding; `--strict` also fails on leftover FILL IN placeholders in commands.
 6. **Dry-run in staging**, then set Last verified to the dry-run date. Done when the validator passes in strict mode and someone other than the author has run the steps.
@@ -481,24 +483,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # from engineering/runbook-generator/; write output outside the repo
 OUT=$(mktemp -d)
-python3 scripts/runbook_scaffolder.py -i assets/sample_service.json --type deployment -o &quot;$OUT/deploy.md&quot;
+python3 scripts/runbook_scaffolder.py assets/sample_service.json --type deployment -o &quot;$OUT/deploy.md&quot;
 python3 scripts/runbook_validator.py &quot;$OUT/deploy.md&quot; --strict        # exit 0: the draft is structurally complete
-python3 scripts/runbook_validator.py assets/flawed_runbook.md       # exit 1: 7 errors (no rollback, hardcoded DB URL, ...)
+python3 scripts/runbook_validator.py assets/flawed_runbook.md         # exit 1: 7 errors
+python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-12-03   # exit 1
 ```
 
-```bash
-python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-03-01   # exit 1: critical, 415 days
+Real output of the second validator command (excerpt):
+
+```text
+[FAIL] assets/flawed_runbook.md
+  Type: deployment
+  Errors: 7  Warnings: 5
+  [ERROR] Missing required section: &#x27;rollback&#x27;
+         -&gt; Add a &#x27;## Rollback&#x27; section
+  [ERROR] Line 10: Hardcoded database URL (should use env var): &#x27;DATABASE_URL=postgres://deploy:****@db.internal/billing ./deploy.sh&#x27; (password masked here)
+         -&gt; Replace the URL with an env var, e.g. DATABASE_URL=&quot;$PROD_DB_URL&quot;, and rotate the exposed password
+FIX 7 issue(s) across 1 file(s)
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/runbook_scaffolder.py` | Runbook draft from a service JSON; commands derived from hosting, database, CI and framework | `-i FILE\|-`, `--type deployment\|incident\|database\|scaling\|monitoring`, `-o FILE`, `--format markdown\|json` | 0 written; 2 bad input |
-| `scripts/runbook_validator.py` | Required sections per type, VERIFY lines, time estimates, Owner / Last verified, escalation table, hardcoded DB credentials, placeholders in commands | `FILES...`, `--dir DIR`, `--strict`, `--format json` | 0 valid; 1 findings; 2 missing file or no input |
-| `scripts/staleness_checker.py` | Age of each runbook&#x27;s Last verified date, plus config files changed since then (via `git log`) | `PATHS...`, `--threshold 90`, `--warning 60`, `--critical 180`, `--as-of YYYY-MM-DD`, `--repo-root`, `--json` | 0 fresh or warning; 1 stale or critical; 2 bad input |
+| `scripts/runbook_scaffolder.py` | Runbook draft from a service JSON; commands derived from hosting, database, CI and framework. Stack fields you omit stay `unspecified` and become FILL IN lines (listed in the final `DRAFT:` verdict on stderr) | `INPUT` or `-i FILE\|-`, `--type deployment\|incident\|database\|scaling\|monitoring`, `-o FILE`, `--format markdown\|json` (`--json` alias) | 0 written; 2 bad input |
+| `scripts/runbook_validator.py` | Required sections per type, VERIFY lines, time estimates, Owner / Last verified, escalation table, hardcoded DB credentials (password masked in output), placeholders in commands | `FILES...`, `--dir DIR`, `--strict`, `--format text\|json` (`--json` alias) | 0 valid; 1 findings; 2 missing, empty or unreadable file, or no input |
+| `scripts/staleness_checker.py` | Age of each runbook&#x27;s Last verified date, plus config files changed since then (via `git log`) | `PATHS...`, `--threshold 90`, `--warning 60`, `--critical 180`, `--as-of YYYY-MM-DD`, `--repo-root`, `--format text\|json` (`--json` alias) | 0 fresh or warning; 1 stale, critical, drift, or no/future date; 2 bad input |
 
-Pass `--as-of` to the staleness checker when you need a reproducible result; without it, age is measured from today.
+Pass `--as-of` to the staleness checker for a reproducible result; without it, age is measured from today. The 60/90/180-day thresholds are heuristic defaults, not an external standard: set them to your own policy. A runbook with no `Last verified` date is reported as `unknown` (exit 1); the tool does not fall back to the file&#x27;s modified time.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Scaffold written, or runbooks valid / fresh |
+| 1 | Findings to act on: validator errors (or warnings under `--strict`); stale, critical, drifted or undated runbooks |
+| 2 | Unusable input: missing, empty or non-UTF-8 file, invalid JSON, wrong shape, bad `--as-of` |
+
+Text output ends with a verdict line (`PASS ...`, `FIX N ...`, or `DRAFT: ...` for the scaffolder); `--format json` carries the same `verdict` field.
 
 ## Anti-Patterns
 
@@ -528,7 +550,11 @@ Pass `--as-of` to the staleness checker when you need a reproducible result; wit
 | `scripts/runbook_validator.py` | Completeness and quality gate |
 | `scripts/staleness_checker.py` | Freshness and config-drift gate |
 | `assets/sample_service.json` | FastAPI + PostgreSQL + Kubernetes service; all five types pass `--strict` |
-| `assets/flawed_runbook.md` | Deliberately incomplete runbook; validator exits 1 |
+| `assets/flawed_runbook.md` | Deliberately incomplete, hardcoded-credential runbook; validator and staleness checker exit 1 |
+| `assets/sound_runbook.md` | Complete deployment runbook; validator `--strict` and staleness checker exit 0 |
+| `assets/flawed_service.json` | Sparse service definition; scaffold succeeds with FILL IN lines |
+| `assets/malformed_service.json`, `assets/malformed_runbook.md` | Broken JSON / blank file; tools exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -567,7 +593,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Runbook Generator&quot;**
-   - Description: &quot;Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, or after an incident.&quot;
+   - Description: &quot;Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, after an incident, or when a CI job should flag stale runbooks.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -615,7 +641,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 1. **Detect the stack yourself.** The tools do not read the repo. Look for CI files, `docker-compose*.yml`, `k8s/`, `fly.toml`, `vercel.json`, ORM config (`alembic.ini`, `prisma/schema.prisma`, `manage.py`). The detection commands are in [references/runbook-templates.md](references/runbook-templates.md).
 2. **Write the service definition JSON** (shape: `assets/sample_service.json`). Set `stack.migrate_command` when the framework default would be wrong, and list `config_files` so drift can be checked.
-3. **Scaffold** each runbook type you need with `runbook_scaffolder.py`.
+3. **Scaffold** each runbook type you need with `runbook_scaffolder.py`. Give it the real hosting, database and CI; omitted fields are not guessed.
 4. **Replace every FILL IN** with real values and tailor the steps; the scaffold is a draft, not a verified procedure.
 5. **Validate** with `runbook_validator.py --strict`. Fix every finding; `--strict` also fails on leftover FILL IN placeholders in commands.
 6. **Dry-run in staging**, then set Last verified to the dry-run date. Done when the validator passes in strict mode and someone other than the author has run the steps.
@@ -626,24 +652,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # from engineering/runbook-generator/; write output outside the repo
 OUT=$(mktemp -d)
-python3 scripts/runbook_scaffolder.py -i assets/sample_service.json --type deployment -o &quot;$OUT/deploy.md&quot;
+python3 scripts/runbook_scaffolder.py assets/sample_service.json --type deployment -o &quot;$OUT/deploy.md&quot;
 python3 scripts/runbook_validator.py &quot;$OUT/deploy.md&quot; --strict        # exit 0: the draft is structurally complete
-python3 scripts/runbook_validator.py assets/flawed_runbook.md       # exit 1: 7 errors (no rollback, hardcoded DB URL, ...)
+python3 scripts/runbook_validator.py assets/flawed_runbook.md         # exit 1: 7 errors
+python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-12-03   # exit 1
 ```
 
-```bash
-python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-03-01   # exit 1: critical, 415 days
+Real output of the second validator command (excerpt):
+
+```text
+[FAIL] assets/flawed_runbook.md
+  Type: deployment
+  Errors: 7  Warnings: 5
+  [ERROR] Missing required section: &#x27;rollback&#x27;
+         -&gt; Add a &#x27;## Rollback&#x27; section
+  [ERROR] Line 10: Hardcoded database URL (should use env var): &#x27;DATABASE_URL=postgres://deploy:****@db.internal/billing ./deploy.sh&#x27; (password masked here)
+         -&gt; Replace the URL with an env var, e.g. DATABASE_URL=&quot;$PROD_DB_URL&quot;, and rotate the exposed password
+FIX 7 issue(s) across 1 file(s)
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/runbook_scaffolder.py` | Runbook draft from a service JSON; commands derived from hosting, database, CI and framework | `-i FILE\|-`, `--type deployment\|incident\|database\|scaling\|monitoring`, `-o FILE`, `--format markdown\|json` | 0 written; 2 bad input |
-| `scripts/runbook_validator.py` | Required sections per type, VERIFY lines, time estimates, Owner / Last verified, escalation table, hardcoded DB credentials, placeholders in commands | `FILES...`, `--dir DIR`, `--strict`, `--format json` | 0 valid; 1 findings; 2 missing file or no input |
-| `scripts/staleness_checker.py` | Age of each runbook&#x27;s Last verified date, plus config files changed since then (via `git log`) | `PATHS...`, `--threshold 90`, `--warning 60`, `--critical 180`, `--as-of YYYY-MM-DD`, `--repo-root`, `--json` | 0 fresh or warning; 1 stale or critical; 2 bad input |
+| `scripts/runbook_scaffolder.py` | Runbook draft from a service JSON; commands derived from hosting, database, CI and framework. Stack fields you omit stay `unspecified` and become FILL IN lines (listed in the final `DRAFT:` verdict on stderr) | `INPUT` or `-i FILE\|-`, `--type deployment\|incident\|database\|scaling\|monitoring`, `-o FILE`, `--format markdown\|json` (`--json` alias) | 0 written; 2 bad input |
+| `scripts/runbook_validator.py` | Required sections per type, VERIFY lines, time estimates, Owner / Last verified, escalation table, hardcoded DB credentials (password masked in output), placeholders in commands | `FILES...`, `--dir DIR`, `--strict`, `--format text\|json` (`--json` alias) | 0 valid; 1 findings; 2 missing, empty or unreadable file, or no input |
+| `scripts/staleness_checker.py` | Age of each runbook&#x27;s Last verified date, plus config files changed since then (via `git log`) | `PATHS...`, `--threshold 90`, `--warning 60`, `--critical 180`, `--as-of YYYY-MM-DD`, `--repo-root`, `--format text\|json` (`--json` alias) | 0 fresh or warning; 1 stale, critical, drift, or no/future date; 2 bad input |
 
-Pass `--as-of` to the staleness checker when you need a reproducible result; without it, age is measured from today.
+Pass `--as-of` to the staleness checker for a reproducible result; without it, age is measured from today. The 60/90/180-day thresholds are heuristic defaults, not an external standard: set them to your own policy. A runbook with no `Last verified` date is reported as `unknown` (exit 1); the tool does not fall back to the file&#x27;s modified time.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Scaffold written, or runbooks valid / fresh |
+| 1 | Findings to act on: validator errors (or warnings under `--strict`); stale, critical, drifted or undated runbooks |
+| 2 | Unusable input: missing, empty or non-UTF-8 file, invalid JSON, wrong shape, bad `--as-of` |
+
+Text output ends with a verdict line (`PASS ...`, `FIX N ...`, or `DRAFT: ...` for the scaffolder); `--format json` carries the same `verdict` field.
 
 ## Anti-Patterns
 
@@ -673,7 +719,11 @@ Pass `--as-of` to the staleness checker when you need a reproducible result; wit
 | `scripts/runbook_validator.py` | Completeness and quality gate |
 | `scripts/staleness_checker.py` | Freshness and config-drift gate |
 | `assets/sample_service.json` | FastAPI + PostgreSQL + Kubernetes service; all five types pass `--strict` |
-| `assets/flawed_runbook.md` | Deliberately incomplete runbook; validator exits 1 |
+| `assets/flawed_runbook.md` | Deliberately incomplete, hardcoded-credential runbook; validator and staleness checker exit 1 |
+| `assets/sound_runbook.md` | Complete deployment runbook; validator `--strict` and staleness checker exit 0 |
+| `assets/flawed_service.json` | Sparse service definition; scaffold succeeds with FILL IN lines |
+| `assets/malformed_service.json`, `assets/malformed_runbook.md` | Broken JSON / blank file; tools exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -712,7 +762,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Runbook Generator&quot;**
-   - Description: &quot;Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, or after an incident.&quot;
+   - Description: &quot;Drafts, validates and ages operational runbooks (deploy, incident, database, scaling, monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping ops docs, preparing on-call, after an incident, or when a CI job should flag stale runbooks.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -774,14 +824,24 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   
   <h2>Quick Start</h2><pre><code># from engineering/runbook-generator/; write output outside the repo
 OUT=$(mktemp -d)
-python3 scripts/runbook_scaffolder.py -i assets/sample_service.json --type deployment -o &quot;$OUT/deploy.md&quot;
+python3 scripts/runbook_scaffolder.py assets/sample_service.json --type deployment -o &quot;$OUT/deploy.md&quot;
 python3 scripts/runbook_validator.py &quot;$OUT/deploy.md&quot; --strict        # exit 0: the draft is structurally complete
-python3 scripts/runbook_validator.py assets/flawed_runbook.md       # exit 1: 7 errors (no rollback, hardcoded DB URL, ...)
+python3 scripts/runbook_validator.py assets/flawed_runbook.md         # exit 1: 7 errors
+python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-12-03   # exit 1
 </code></pre>
 
-<pre><code>python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-03-01   # exit 1: critical, 415 days
+Real output of the second validator command (excerpt):
+
+<pre><code>[FAIL] assets/flawed_runbook.md
+  Type: deployment
+  Errors: 7  Warnings: 5
+  [ERROR] Missing required section: &#x27;rollback&#x27;
+         -&gt; Add a &#x27;## Rollback&#x27; section
+  [ERROR] Line 10: Hardcoded database URL (should use env var): &#x27;DATABASE_URL=postgres://deploy:****@db.internal/billing ./deploy.sh&#x27; (password masked here)
+         -&gt; Replace the URL with an env var, e.g. DATABASE_URL=&quot;$PROD_DB_URL&quot;, and rotate the exposed password
+FIX 7 issue(s) across 1 file(s)
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/runbook-generator/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

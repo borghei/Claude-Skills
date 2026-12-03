@@ -50,7 +50,7 @@ python3 scripts/question_bank_generator.py --role "Frontend Engineer" \
 2. Run `hiring_calibrator.py` with comprehensive analysis
 3. Review interviewer deviation metrics -- flag anyone >0.5 standard deviations from team mean
 4. Generate coaching recommendations for flagged interviewers
-5. **Validation checkpoint:** Bias detection precision >80%; score distribution follows target (20/40/30/10 split)
+5. **Validation checkpoint:** every flagged interviewer's evidence line checked by hand; score distribution compared with your own reference (the built-in 10/25/45/20 is a heuristic)
 
 ```bash
 python3 scripts/hiring_calibrator.py --input q1_interviews.json \
@@ -97,10 +97,12 @@ python3 scripts/hiring_calibrator.py --input q1_interviews.json \
 
 ### Calibration Benchmarks
 
-- **Target distribution:** 20% (4s), 40% (3s), 30% (2s), 10% (1s)
-- **Interviewer consistency:** <0.5 std dev from team average
-- **Pass rate:** 15-25% for most roles
-- **New hire correlation:** >0.6 between interview scores and 6-month performance
+These are internal heuristics in `hiring_calibrator.py`, not published benchmarks. Set your own from your data.
+
+- **Reference distribution (heuristic):** 10% (1s), 25% (2s), 45% (3s), 20% (4s); only reported at 50+ records
+- **Interviewer consistency (heuristic):** flagged when an interviewer's mean is about 0.5 points from the team mean
+- **Pass rate:** no universal target; compare your own pass rate across groups and levels
+- **Validation:** correlating interview scores with later performance is something you measure in your own data; the tool does not compute it
 
 ## Anti-Patterns
 

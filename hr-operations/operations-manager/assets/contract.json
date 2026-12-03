@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/opscommon.py"],
+  "runs": [
+    {"tool": "scripts/process_mapper.py", "args": ["assets/sample_process_steps.csv"], "exit": 0},
+    {"tool": "scripts/process_mapper.py", "args": ["assets/flawed_process_steps.csv", "--target-cycle", "480"], "exit": 1},
+    {"tool": "scripts/process_mapper.py", "args": ["assets/malformed_process_steps.csv"], "exit": 2},
+    {"tool": "scripts/process_mapper.py", "args": ["assets/flawed_process_steps.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/capacity_planner.py", "args": ["assets/sample_resources.csv", "--forecast", "assets/sample_demand.csv"], "exit": 0},
+    {"tool": "scripts/capacity_planner.py", "args": ["assets/flawed_resources.csv", "--forecast", "assets/flawed_demand.csv"], "exit": 1},
+    {"tool": "scripts/capacity_planner.py", "args": ["assets/malformed_resources.csv", "--forecast", "assets/sample_demand.csv"], "exit": 2},
+    {"tool": "scripts/capacity_planner.py", "args": ["assets/flawed_resources.csv", "--forecast", "assets/flawed_demand.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/sla_tracker.py", "args": ["assets/sample_tickets.csv"], "exit": 0},
+    {"tool": "scripts/sla_tracker.py", "args": ["assets/flawed_tickets.csv"], "exit": 1},
+    {"tool": "scripts/sla_tracker.py", "args": ["assets/malformed_tickets.csv"], "exit": 2},
+    {"tool": "scripts/sla_tracker.py", "args": ["assets/flawed_tickets.csv", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

@@ -3,7 +3,9 @@ name: ciso-advisor
 description: >
   Security leadership for growth-stage companies. Use when building security
   programs, selecting compliance frameworks (SOC 2, ISO 27001, HIPAA, GDPR),
-  managing incidents, or assessing vendor risk.
+  managing incidents, or assessing vendor risk. Use when you have control
+  maturities, a risk list or compliance control counts and need a scored
+  posture, ALE risk register or framework gap report.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -131,7 +133,7 @@ START: New risk identified
 ```
 Phase 1: Foundation (Months 1-3)
   Basic hygiene: MFA, endpoint protection, access controls, backups
-  Cost: $20-50K   Impact: Blocks 80% of common attacks
+  Cost: $20-50K   Impact: removes the most common entry points (heuristic, not a measured rate)
 
 Phase 2: SOC 2 Type I (Months 3-6)
   Policies, procedures, controls documentation
@@ -172,7 +174,7 @@ Phase 4: Specialized (Months 12-18)
 | Business continuity | Yes | Yes | Partial | Partial |
 | Privacy by design | No | Partial | Partial | Yes |
 
-**Key insight**: SOC 2 + ISO 27001 share approximately 70% of controls. Do SOC 2 first, then extend to ISO 27001 with ~30% incremental effort.
+**Key insight**: SOC 2 and ISO 27001 share a large block of controls (access, change management, risk assessment, vendor management). The overlap varies by scope, so map your own controls before estimating the extra effort. Do SOC 2 first, then extend to ISO 27001.
 
 ---
 
@@ -421,59 +423,60 @@ If ROI < 1.0x --> Weak case, re-evaluate or accept the risk
 
 ## Tool Reference
 
+All three tools read a JSON file you supply, support `--format text|json` (`--json` is an alias), and use the same exit codes. Nothing is scored from defaults: controls or domains you do not report are listed as "not assessed" and left out of the score. Run from the skill folder; `assets/` holds a sound, a flawed and a malformed sample for each tool.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no finding (`PASS` line) |
+| 1 | Findings you must act on (`FIX n ...` line, each finding quotes your input and gives a fix) |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape or out-of-range values (one-line message on stderr) |
+
 ### security_posture_scorer.py
 
-Scores security posture across NIST CSF 2.0 functions (Govern, Identify, Protect, Detect, Respond, Recover) and CISA Zero Trust Maturity Model pillars (Identity, Devices, Networks, Applications, Data). Produces board-ready security health reports.
+Self-assessed maturity (0-4) per NIST CSF 2.0 control ID (GV-1 .. RC-4) plus optional Zero Trust pillar checklists. A control below 2 is a finding. Weights and the threshold are internal heuristics; the score only reflects what you reported.
 
 ```bash
-# Run with demo data (realistic Series B company)
-python scripts/security_posture_scorer.py
+python3 scripts/security_posture_scorer.py assets/flawed_posture.json
+python3 scripts/security_posture_scorer.py --input controls.json --format json
+```
 
-# From JSON with control assessments (0-4 maturity per control)
-python scripts/security_posture_scorer.py --input controls.json
+Real output excerpt (`assets/flawed_posture.json`, exit 1):
 
-# JSON output
-python scripts/security_posture_scorer.py --json
+```
+Read: 31/32 controls scored; 2/5 Zero Trust pillars
+Self-assessed score: 61.1/100 (Developing); weights are internal heuristics
+Note: 1 controls not assessed and excluded from the score; the score covers only what you reported.
+- [CRITICAL] DE-1 "Centralized logging" scored 0 (threshold 2, internal heuristic). Fix: Ship identity, cloud audit and endpoint logs to one store with 12 months retention.
 ```
 
 ### risk_register_manager.py
 
-Manages cyber risk register with ALE (SLE x ARO) calculations, mitigation ROI, and board-ready risk reports.
+Risk list (`threat` or `id`, `sle`, `aro`; optional `mitigation_cost`, `mitigation_effectiveness` 0-1, `owner`). Computes ALE = SLE x ARO, residual ALE and ROI. Findings: high ALE with no mitigation, residual ALE still >= $200K, mitigation costing more than it removes, no owner. Entries it cannot parse are listed and skipped.
 
 ```bash
-# Run with demo risk register
-python scripts/risk_register_manager.py
+python3 scripts/risk_register_manager.py assets/flawed_risks.json
+python3 scripts/risk_register_manager.py --input risks.json --sort-by roi
+```
 
-# From JSON risk register
-python scripts/risk_register_manager.py --input risks.json
+Real output excerpt (`assets/flawed_risks.json`, exit 1):
 
-# Sort by ROI (best investments first)
-python scripts/risk_register_manager.py --sort-by roi
-
-# JSON output
-python scripts/risk_register_manager.py --json
+```
+- [mitigation ROI below 1x] R-001 "Customer data breach" ALE $375,000 (SLE $2,500,000 x ARO 0.15), mitigation $120,000 reduces ALE by $112,500 (ROI 0.94x). Fix: Scope the mitigation to at most $112,500/yr or accept and document the risk.
+FIX 6 issue(s)
 ```
 
 ### compliance_tracker.py
 
-Tracks progress across SOC 2 Type I/II, ISO 27001, HIPAA, and GDPR. Calculates gap analysis, framework overlaps, and effort estimates.
+Per framework domain `implemented` and `in_progress` counts (optional `total` overrides the built-in checklist size; ISO 27001:2022 Annex A is 93 controls). A domain under 80% implemented is a finding; months to close assume `--controls-per-month` (default 5, a planning assumption). Frameworks: `--list-frameworks`.
 
 ```bash
-# Track SOC 2 readiness (default)
-python scripts/compliance_tracker.py
-
-# Track multiple frameworks
-python scripts/compliance_tracker.py --frameworks soc2_type1 iso27001 gdpr
-
-# List available frameworks
-python scripts/compliance_tracker.py --list-frameworks
-
-# From JSON
-python scripts/compliance_tracker.py --input compliance.json
-
-# JSON output
-python scripts/compliance_tracker.py --json
+python3 scripts/compliance_tracker.py assets/flawed_compliance.json --frameworks soc2_type1 iso27001
+python3 scripts/compliance_tracker.py --list-frameworks
 ```
+
+Input shape: `{"control_status": {"soc2_type1": {"security": {"implemented": 18, "in_progress": 4}}}}`. Timelines and cost ranges quoted elsewhere in this document are rules of thumb, not quotes.
 
 ---
 

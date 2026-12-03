@@ -3,7 +3,7 @@ name: runbook-generator
 description: >
   Drafts, validates and ages operational runbooks (deploy, incident, database, scaling,
   monitoring) with stack-specific commands, VERIFY steps and rollback. Use when bootstrapping
-  ops docs, preparing on-call, or after an incident.
+  ops docs, preparing on-call, after an incident, or when a CI job should flag stale runbooks.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -45,7 +45,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 1. **Detect the stack yourself.** The tools do not read the repo. Look for CI files, `docker-compose*.yml`, `k8s/`, `fly.toml`, `vercel.json`, ORM config (`alembic.ini`, `prisma/schema.prisma`, `manage.py`). The detection commands are in [references/runbook-templates.md](references/runbook-templates.md).
 2. **Write the service definition JSON** (shape: `assets/sample_service.json`). Set `stack.migrate_command` when the framework default would be wrong, and list `config_files` so drift can be checked.
-3. **Scaffold** each runbook type you need with `runbook_scaffolder.py`.
+3. **Scaffold** each runbook type you need with `runbook_scaffolder.py`. Give it the real hosting, database and CI; omitted fields are not guessed.
 4. **Replace every FILL IN** with real values and tailor the steps; the scaffold is a draft, not a verified procedure.
 5. **Validate** with `runbook_validator.py --strict`. Fix every finding; `--strict` also fails on leftover FILL IN placeholders in commands.
 6. **Dry-run in staging**, then set Last verified to the dry-run date. Done when the validator passes in strict mode and someone other than the author has run the steps.
@@ -56,24 +56,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # from engineering/runbook-generator/; write output outside the repo
 OUT=$(mktemp -d)
-python3 scripts/runbook_scaffolder.py -i assets/sample_service.json --type deployment -o "$OUT/deploy.md"
+python3 scripts/runbook_scaffolder.py assets/sample_service.json --type deployment -o "$OUT/deploy.md"
 python3 scripts/runbook_validator.py "$OUT/deploy.md" --strict        # exit 0: the draft is structurally complete
-python3 scripts/runbook_validator.py assets/flawed_runbook.md       # exit 1: 7 errors (no rollback, hardcoded DB URL, ...)
+python3 scripts/runbook_validator.py assets/flawed_runbook.md         # exit 1: 7 errors
+python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-12-03   # exit 1
 ```
 
-```bash
-python3 scripts/staleness_checker.py assets/flawed_runbook.md --as-of 2026-03-01   # exit 1: critical, 415 days
+Real output of the second validator command (excerpt):
+
+```text
+[FAIL] assets/flawed_runbook.md
+  Type: deployment
+  Errors: 7  Warnings: 5
+  [ERROR] Missing required section: 'rollback'
+         -> Add a '## Rollback' section
+  [ERROR] Line 10: Hardcoded database URL (should use env var): 'DATABASE_URL=postgres://deploy:****@db.internal/billing ./deploy.sh' (password masked here)
+         -> Replace the URL with an env var, e.g. DATABASE_URL="$PROD_DB_URL", and rotate the exposed password
+FIX 7 issue(s) across 1 file(s)
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/runbook_scaffolder.py` | Runbook draft from a service JSON; commands derived from hosting, database, CI and framework | `-i FILE\|-`, `--type deployment\|incident\|database\|scaling\|monitoring`, `-o FILE`, `--format markdown\|json` | 0 written; 2 bad input |
-| `scripts/runbook_validator.py` | Required sections per type, VERIFY lines, time estimates, Owner / Last verified, escalation table, hardcoded DB credentials, placeholders in commands | `FILES...`, `--dir DIR`, `--strict`, `--format json` | 0 valid; 1 findings; 2 missing file or no input |
-| `scripts/staleness_checker.py` | Age of each runbook's Last verified date, plus config files changed since then (via `git log`) | `PATHS...`, `--threshold 90`, `--warning 60`, `--critical 180`, `--as-of YYYY-MM-DD`, `--repo-root`, `--json` | 0 fresh or warning; 1 stale or critical; 2 bad input |
+| `scripts/runbook_scaffolder.py` | Runbook draft from a service JSON; commands derived from hosting, database, CI and framework. Stack fields you omit stay `unspecified` and become FILL IN lines (listed in the final `DRAFT:` verdict on stderr) | `INPUT` or `-i FILE\|-`, `--type deployment\|incident\|database\|scaling\|monitoring`, `-o FILE`, `--format markdown\|json` (`--json` alias) | 0 written; 2 bad input |
+| `scripts/runbook_validator.py` | Required sections per type, VERIFY lines, time estimates, Owner / Last verified, escalation table, hardcoded DB credentials (password masked in output), placeholders in commands | `FILES...`, `--dir DIR`, `--strict`, `--format text\|json` (`--json` alias) | 0 valid; 1 findings; 2 missing, empty or unreadable file, or no input |
+| `scripts/staleness_checker.py` | Age of each runbook's Last verified date, plus config files changed since then (via `git log`) | `PATHS...`, `--threshold 90`, `--warning 60`, `--critical 180`, `--as-of YYYY-MM-DD`, `--repo-root`, `--format text\|json` (`--json` alias) | 0 fresh or warning; 1 stale, critical, drift, or no/future date; 2 bad input |
 
-Pass `--as-of` to the staleness checker when you need a reproducible result; without it, age is measured from today.
+Pass `--as-of` to the staleness checker for a reproducible result; without it, age is measured from today. The 60/90/180-day thresholds are heuristic defaults, not an external standard: set them to your own policy. A runbook with no `Last verified` date is reported as `unknown` (exit 1); the tool does not fall back to the file's modified time.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Scaffold written, or runbooks valid / fresh |
+| 1 | Findings to act on: validator errors (or warnings under `--strict`); stale, critical, drifted or undated runbooks |
+| 2 | Unusable input: missing, empty or non-UTF-8 file, invalid JSON, wrong shape, bad `--as-of` |
+
+Text output ends with a verdict line (`PASS ...`, `FIX N ...`, or `DRAFT: ...` for the scaffolder); `--format json` carries the same `verdict` field.
 
 ## Anti-Patterns
 
@@ -103,7 +123,11 @@ Pass `--as-of` to the staleness checker when you need a reproducible result; wit
 | `scripts/runbook_validator.py` | Completeness and quality gate |
 | `scripts/staleness_checker.py` | Freshness and config-drift gate |
 | `assets/sample_service.json` | FastAPI + PostgreSQL + Kubernetes service; all five types pass `--strict` |
-| `assets/flawed_runbook.md` | Deliberately incomplete runbook; validator exits 1 |
+| `assets/flawed_runbook.md` | Deliberately incomplete, hardcoded-credential runbook; validator and staleness checker exit 1 |
+| `assets/sound_runbook.md` | Complete deployment runbook; validator `--strict` and staleness checker exit 0 |
+| `assets/flawed_service.json` | Sparse service definition; scaffold succeeds with FILL IN lines |
+| `assets/malformed_service.json`, `assets/malformed_runbook.md` | Broken JSON / blank file; tools exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

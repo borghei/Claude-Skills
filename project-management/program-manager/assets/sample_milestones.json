@@ -6,7 +6,7 @@
       "name": "Requirements Complete",
       "project": "API Migration",
       "planned_date": "2026-02-01",
-      "actual_date": "2026-02-03",
+      "actual_date": "2026-02-01",
       "status": "Complete",
       "critical_path": true,
       "dependencies": []
@@ -25,7 +25,7 @@
     {
       "name": "Beta Launch",
       "project": "Frontend Rebuild",
-      "planned_date": "2026-04-01",
+      "planned_date": "2026-05-01",
       "status": "In Progress",
       "critical_path": true,
       "dependencies": [
@@ -35,7 +35,7 @@
     {
       "name": "Data Schema Finalized",
       "project": "Analytics Platform",
-      "planned_date": "2026-03-20",
+      "planned_date": "2026-05-20",
       "status": "In Progress",
       "critical_path": false,
       "dependencies": []
@@ -43,7 +43,7 @@
     {
       "name": "UAT Complete",
       "project": "Frontend Rebuild",
-      "planned_date": "2026-04-15",
+      "planned_date": "2026-06-15",
       "status": "Not Started",
       "critical_path": true,
       "dependencies": [
@@ -53,7 +53,7 @@
     {
       "name": "Go Live",
       "project": "Frontend Rebuild",
-      "planned_date": "2026-05-01",
+      "planned_date": "2026-07-01",
       "status": "Not Started",
       "critical_path": true,
       "dependencies": [

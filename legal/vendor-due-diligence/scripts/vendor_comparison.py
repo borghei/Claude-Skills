@@ -1,358 +1,131 @@
 #!/usr/bin/env python3
-"""
-Vendor Comparison Tool
+"""Vendor Comparison.
 
-Takes multiple vendor risk assessment JSONs and generates a side-by-side
-comparison matrix. Ranks vendors by composite score, highlights strengths
-and weaknesses per dimension, and recommends preferred vendor with rationale.
+Compares two or more vendors side by side. Each input is either a raw
+questionnaire JSON (scored with the same engine as vendor_risk_scorer.py) or a
+JSON whose dimensions already carry a "score" (1-5). Vendors are ranked only on
+dimensions that every vendor has scored, so a missing dimension is never
+silently filled in. Composites closer than 0.25 are reported as a tie (internal
+heuristic) and no preferred vendor is named.
 
 Usage:
-    python vendor_comparison.py vendor_a.json vendor_b.json
-    python vendor_comparison.py vendor_a.json vendor_b.json vendor_c.json --json
-    python vendor_comparison.py vendor_a.json vendor_b.json --critical
-"""
+    python3 vendor_comparison.py a.json b.json [c.json ...] [--critical] [--format text|json]
 
+Exit codes: 0 clear preferred vendor with no blocker/major gap, 1 findings
+(tie, blocker/major gaps, or dimensions excluded), 2 unusable input.
+"""
 import argparse
 import json
+import os
 import sys
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
-# Dimension weights
-STANDARD_WEIGHTS: Dict[str, float] = {
-    "financial": 1.0, "operational": 1.0, "compliance": 1.0,
-    "security": 1.0, "reputational": 0.8, "strategic": 0.8,
-}
-
-CRITICAL_WEIGHTS: Dict[str, float] = {
-    "financial": 1.0, "operational": 1.0, "compliance": 2.0,
-    "security": 2.0, "reputational": 0.8, "strategic": 0.8,
-}
-
-DIMENSIONS = ["financial", "operational", "compliance", "security", "reputational", "strategic"]
-
-RISK_LEVELS: List[Tuple[float, str, str]] = [
-    (1.5, "Low Risk", "Approve"),
-    (2.5, "Moderate Risk", "Approve with Conditions"),
-    (3.5, "High Risk", "Enhanced Due Diligence"),
-    (5.0, "Critical Risk", "Reject or Remediate"),
-]
+import vendor_scoring as vs
 
 
-def load_vendor_data(file_path: str) -> Dict[str, Any]:
-    """Load and validate a vendor assessment JSON file."""
-    try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {file_path}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {file_path}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    # Validate required structure
-    vendor_name = data.get("vendor_name", file_path.split("/")[-1].replace(".json", ""))
-    scores: Dict[str, int] = {}
-
-    for dim in DIMENSIONS:
-        dim_data = data.get(dim, {})
-        if isinstance(dim_data, dict) and "score" in dim_data:
-            # Pre-scored format (output from vendor_risk_scorer.py)
-            scores[dim] = dim_data["score"]
-        elif isinstance(dim_data, dict):
-            # Raw questionnaire format -- apply basic scoring
-            scores[dim] = _quick_score(dim, dim_data)
-        else:
-            scores[dim] = 3  # default moderate if missing
-
-    return {"vendor_name": vendor_name, "scores": scores, "raw_data": data}
-
-
-def _quick_score(dimension: str, data: Dict[str, Any]) -> int:
-    """Quick-score a dimension from raw questionnaire data (simplified)."""
-    score = 3  # baseline
-    positive_keys = [
-        "audited_financials", "disaster_recovery_plan", "business_continuity_tested",
-        "geographic_redundancy", "dedicated_support", "compliance_team_exists",
-        "encryption_at_rest", "encryption_in_transit", "mfa_enforced",
-        "incident_response_plan", "soc2_type2", "vulnerability_management",
-        "client_references_available", "industry_recognition",
-        "exit_strategy_feasible", "innovation_track_record",
-    ]
-    negative_keys = [
-        "key_person_dependency", "breach_history", "litigation_history",
-        "negative_press",
-    ]
-
-    for key in positive_keys:
-        if data.get(key, False) is True:
-            score -= 0.3
-
-    for key in negative_keys:
-        if data.get(key, False) is True:
-            score += 0.5
-
-    certs = data.get("certifications", [])
-    score -= min(1.5, len(certs) * 0.5)
-
-    return max(1, min(5, round(score)))
-
-
-def calculate_composite(scores: Dict[str, int], weights: Dict[str, float]) -> float:
-    """Calculate weighted composite score."""
-    weighted_sum = sum(scores[d] * weights[d] for d in DIMENSIONS)
-    total_weight = sum(weights[d] for d in DIMENSIONS)
-    return round(weighted_sum / total_weight, 2)
-
-
-def get_risk_level(composite: float) -> Tuple[str, str]:
-    """Get risk level and recommendation from composite score."""
-    for threshold, level, rec in RISK_LEVELS:
-        if composite <= threshold:
-            return level, rec
-    return "Critical Risk", "Reject or Remediate"
-
-
-def analyze_strengths_weaknesses(
-    vendors: List[Dict[str, Any]]
-) -> Dict[str, Dict[str, List[str]]]:
-    """Identify per-vendor strengths and weaknesses relative to the group."""
-    analysis: Dict[str, Dict[str, List[str]]] = {}
-
-    for vendor in vendors:
-        name = vendor["vendor_name"]
-        strengths: List[str] = []
-        weaknesses: List[str] = []
-
-        for dim in DIMENSIONS:
-            vendor_score = vendor["scores"][dim]
-            other_scores = [v["scores"][dim] for v in vendors if v["vendor_name"] != name]
-
-            if not other_scores:
-                continue
-
-            avg_other = sum(other_scores) / len(other_scores)
-
-            if vendor_score < avg_other - 0.5:
-                strengths.append(f"{dim.title()} ({vendor_score}/5 vs avg {avg_other:.1f})")
-            elif vendor_score > avg_other + 0.5:
-                weaknesses.append(f"{dim.title()} ({vendor_score}/5 vs avg {avg_other:.1f})")
-
-        analysis[name] = {"strengths": strengths, "weaknesses": weaknesses}
-
-    return analysis
-
-
-def generate_recommendation(
-    vendors: List[Dict[str, Any]], weights: Dict[str, float]
-) -> Dict[str, Any]:
-    """Generate preferred vendor recommendation with rationale."""
-    ranked = sorted(
-        vendors,
-        key=lambda v: calculate_composite(v["scores"], weights),
-    )
-
-    preferred = ranked[0]
-    preferred_composite = calculate_composite(preferred["scores"], weights)
-    risk_level, rec = get_risk_level(preferred_composite)
-
-    rationale_parts: List[str] = []
-    rationale_parts.append(
-        f"Lowest composite risk score ({preferred_composite:.2f})"
-    )
-
-    # Find dimensions where preferred vendor leads
-    for dim in DIMENSIONS:
-        is_best = all(
-            preferred["scores"][dim] <= v["scores"][dim]
-            for v in vendors if v["vendor_name"] != preferred["vendor_name"]
-        )
-        if is_best and preferred["scores"][dim] <= 2:
-            rationale_parts.append(f"Best-in-class {dim} risk ({preferred['scores'][dim]}/5)")
-
-    # Note any concerns
-    concerns: List[str] = []
-    for dim in DIMENSIONS:
-        if preferred["scores"][dim] >= 4:
-            concerns.append(f"{dim.title()} dimension scores {preferred['scores'][dim]}/5 -- requires mitigation")
-
-    return {
-        "preferred_vendor": preferred["vendor_name"],
-        "composite_score": preferred_composite,
-        "risk_level": risk_level,
-        "recommendation": rec,
-        "rationale": rationale_parts,
-        "concerns": concerns,
-    }
-
-
-def build_comparison_matrix(
-    vendors: List[Dict[str, Any]], weights: Dict[str, float]
-) -> Dict[str, Any]:
-    """Build the full comparison result."""
-    # Calculate composites
-    vendor_results: List[Dict[str, Any]] = []
+def compare(files: List[str], critical: bool) -> Dict[str, Any]:
+    vendors = []
+    for f in files:
+        vendors.append(vs.assess(vs.load_json(f), os.path.basename(f).replace(".json", "")))
+    names = [v["vendor_name"] for v in vendors]
+    if len(set(names)) != len(names):
+        raise vs.InputError("duplicate vendor_name values: " + ", ".join(sorted({n for n in names if names.count(n) > 1})))
+    common = [d for d in vs.DIMENSIONS if all(v["dimensions"][d]["score"] is not None for v in vendors)]
+    if not common:
+        raise vs.InputError("no dimension is scored for every vendor, so nothing is comparable")
+    excluded = [d for d in vs.DIMENSIONS if d not in common]
+    rows = []
     for v in vendors:
-        composite = calculate_composite(v["scores"], weights)
-        risk_level, rec = get_risk_level(composite)
-        vendor_results.append({
-            "vendor_name": v["vendor_name"],
-            "scores": v["scores"],
-            "composite_score": composite,
-            "risk_level": risk_level,
-            "recommendation": rec,
-        })
-
-    # Sort by composite (lower is better)
-    vendor_results.sort(key=lambda x: x["composite_score"])
-
-    # Rank
-    for i, vr in enumerate(vendor_results, 1):
-        vr["rank"] = i
-
-    # Analysis
-    sw_analysis = analyze_strengths_weaknesses(vendors)
-    recommendation = generate_recommendation(vendors, weights)
-
-    # Risk deltas
-    if len(vendor_results) >= 2:
-        best = vendor_results[0]["composite_score"]
-        worst = vendor_results[-1]["composite_score"]
-        delta = round(worst - best, 2)
+        comp, _ = vs.composite(v["dimensions"], critical, common)
+        lv, rec = vs.level(comp)
+        rows.append({"vendor_name": v["vendor_name"], "composite_score": comp, "risk_level": lv,
+                     "recommendation": rec, "scores": {d: v["dimensions"][d]["score"] for d in common},
+                     "gaps": vs.ranked_gaps(v["gaps"])})
+    rows.sort(key=lambda r: r["composite_score"])
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+    delta = round(rows[-1]["composite_score"] - rows[0]["composite_score"], 2)
+    sw: Dict[str, Dict[str, List[str]]] = {}
+    for r in rows:
+        s: List[str] = []
+        w: List[str] = []
+        for d in common:
+            others = [x["scores"][d] for x in rows if x is not r]
+            avg = sum(others) / len(others)
+            if r["scores"][d] < avg - 0.5:
+                s.append(f"{d} {r['scores'][d]}/5 vs others' avg {avg:.1f}")
+            elif r["scores"][d] > avg + 0.5:
+                w.append(f"{d} {r['scores'][d]}/5 vs others' avg {avg:.1f}")
+        sw[r["vendor_name"]] = {"strengths": s, "weaknesses": w}
+    tie = delta < vs.TIE_DELTA
+    top = rows[0]
+    serious = [g for g in top["gaps"] if g["severity"] in ("blocker", "major")]
+    if tie:
+        rec: Dict[str, Any] = {"preferred_vendor": None,
+                               "reason": f"Tie: best-to-worst gap {delta:.2f} is under {vs.TIE_DELTA} (heuristic). "
+                                         "Decide on price, evidence quality and gap fixes."}
     else:
-        delta = 0.0
+        rec = {"preferred_vendor": top["vendor_name"], "composite_score": top["composite_score"],
+               "risk_level": top["risk_level"], "decision": top["recommendation"],
+               "reason": f"Lowest composite risk ({top['composite_score']:.2f} vs {rows[1]['composite_score']:.2f} next) "
+                         f"over {len(common)} common dimension(s)"}
+    actions = [f"{r['vendor_name']} {g['field']}: {g['fix']}" for r in rows for g in r["gaps"][:1]][:3]
+    if excluded and len(actions) < 3:
+        actions.append(f"Collect answers for {', '.join(excluded)} from every vendor so they can be compared")
+    exit_code = 1 if (tie or serious or excluded or any(r["gaps"] and r["gaps"][0]["severity"] == "blocker" for r in rows)) else 0
+    n = len(excluded) + sum(len(r["gaps"]) for r in rows) + (1 if tie else 0)
+    return {"verdict": "PASS" if exit_code == 0 else f"FIX {max(n, 1)} issues", "critical": critical,
+            "vendor_count": len(rows), "dimensions_compared": common, "dimensions_excluded": excluded,
+            "ranking": rows, "strengths_weaknesses": sw, "recommendation": rec, "risk_delta": delta,
+            "next_actions": actions[:3], "exit_code": exit_code,
+            "basis": "internal heuristic scoring; 1=low risk, 5=critical risk"}
 
-    return {
-        "vendor_count": len(vendors),
-        "ranking": vendor_results,
-        "strengths_weaknesses": sw_analysis,
-        "recommendation": recommendation,
-        "risk_delta": delta,
-    }
 
-
-def format_text_output(result: Dict[str, Any], critical: bool) -> str:
-    """Format comparison results as human-readable text."""
-    lines: List[str] = []
-    lines.append("=" * 78)
-    lines.append("VENDOR COMPARISON MATRIX")
-    lines.append(f"Vendors Compared: {result['vendor_count']}")
-    lines.append(f"Weighting: {'Critical Service (2x Security & Compliance)' if critical else 'Standard'}")
-    lines.append("=" * 78)
-    lines.append("")
-
-    # Ranking table
-    lines.append("-" * 78)
-    lines.append(f"{'Rank':<6} {'Vendor':<25} {'Composite':>10} {'Risk Level':<18} {'Recommendation'}")
-    lines.append("-" * 78)
-    for vr in result["ranking"]:
-        lines.append(
-            f"  {vr['rank']:<4} {vr['vendor_name']:<25} {vr['composite_score']:>8.2f}   "
-            f"{vr['risk_level']:<18} {vr['recommendation']}"
-        )
-    lines.append("")
-
-    # Dimension comparison
-    lines.append("-" * 78)
-    lines.append("DIMENSION COMPARISON (1=Low Risk, 5=Critical Risk)")
-    lines.append("-" * 78)
-
-    header = f"{'Dimension':<16}"
-    for vr in result["ranking"]:
-        header += f" {vr['vendor_name'][:15]:>15}"
-    lines.append(header)
-    lines.append("-" * 78)
-
-    for dim in DIMENSIONS:
-        row = f"  {dim.title():<14}"
-        scores_for_dim = []
-        for vr in result["ranking"]:
-            score = vr["scores"][dim]
-            scores_for_dim.append(score)
-            bar = "█" * score + "░" * (5 - score)
-            row += f" {bar} {score:<3}"
-        # Mark best
-        best_score = min(scores_for_dim)
-        lines.append(row)
-    lines.append("")
-
-    # Strengths and weaknesses
-    lines.append("-" * 78)
-    lines.append("STRENGTHS & WEAKNESSES")
-    lines.append("-" * 78)
-    for vendor_name, sw in result["strengths_weaknesses"].items():
-        lines.append(f"\n  {vendor_name}:")
-        if sw["strengths"]:
-            lines.append("    Strengths:")
-            for s in sw["strengths"]:
-                lines.append(f"      + {s}")
-        if sw["weaknesses"]:
-            lines.append("    Weaknesses:")
-            for w in sw["weaknesses"]:
-                lines.append(f"      - {w}")
-        if not sw["strengths"] and not sw["weaknesses"]:
-            lines.append("    No significant differentiators vs. other vendors")
-    lines.append("")
-
-    # Recommendation
-    rec = result["recommendation"]
-    lines.append("-" * 78)
-    lines.append("RECOMMENDATION")
-    lines.append("-" * 78)
-    lines.append(f"  Preferred Vendor: {rec['preferred_vendor']}")
-    lines.append(f"  Composite Score:  {rec['composite_score']:.2f}")
-    lines.append(f"  Risk Level:       {rec['risk_level']}")
-    lines.append(f"  Action:           {rec['recommendation']}")
-    lines.append("")
-    lines.append("  Rationale:")
-    for r in rec["rationale"]:
-        lines.append(f"    - {r}")
-    if rec["concerns"]:
-        lines.append("  Concerns:")
-        for c in rec["concerns"]:
-            lines.append(f"    ! {c}")
-
-    lines.append("")
-    lines.append(f"  Risk Delta (best to worst): {result['risk_delta']:.2f}")
-    lines.append("")
-
-    return "\n".join(lines)
+def text(r: Dict[str, Any]) -> str:
+    rec = r["recommendation"]
+    head = rec["preferred_vendor"] or "no preferred vendor (tie)"
+    o = [f"{r['verdict']} -- {r['vendor_count']} vendors compared, preferred: {head}", ""]
+    o.append(f"Read:      {len(r['dimensions_compared'])}/6 dimensions scored for every vendor"
+             + (f"; excluded (not scored for all): {', '.join(r['dimensions_excluded'])}" if r["dimensions_excluded"] else ""))
+    o.append("Weighting: " + ("critical service (2x security, 2x compliance)" if r["critical"] else "standard"))
+    o.append(f"Basis:     {r['basis']}")
+    o += ["", f"{'Rank':<5}{'Vendor':<24}{'Composite':>9}  Risk level"]
+    for x in r["ranking"]:
+        o.append(f"{x['rank']:<5}{x['vendor_name'][:23]:<24}{x['composite_score']:>9.2f}  {x['risk_level']}")
+    o += ["", "SCORES (1=low risk, 5=critical)", f"  {'dimension':<14}" + "".join(f"{x['vendor_name'][:14]:>16}" for x in r["ranking"])]
+    for d in r["dimensions_compared"]:
+        o.append(f"  {d:<14}" + "".join(f"{x['scores'][d]:>16}" for x in r["ranking"]))
+    o += ["", "GAPS PER VENDOR"]
+    for x in r["ranking"]:
+        o.append(f"  {x['vendor_name']}:" + ("" if x["gaps"] else " none"))
+        for g in x["gaps"]:
+            o.append(f"    [{g['severity'].upper()}] {g['field']} = {g['value']}: {g['finding']}")
+            o.append(f"        fix: {g['fix']}")
+    o += ["", "DECISION", f"  {rec['reason']}"]
+    if rec["preferred_vendor"]:
+        o.append(f"  Action for {rec['preferred_vendor']}: {rec['decision']}")
+    o.append(f"  Best-to-worst delta: {r['risk_delta']:.2f}")
+    if r["next_actions"]:
+        o += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    return "\n".join(o)
 
 
 def main() -> None:
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Compare multiple vendors side-by-side and recommend preferred vendor."
-    )
-    parser.add_argument(
-        "input_files", nargs="+",
-        help="Paths to vendor assessment JSON files (minimum 2)"
-    )
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--critical", action="store_true",
-                        help="Apply 2x weight to security and compliance")
-    args = parser.parse_args()
-
-    if len(args.input_files) < 2:
-        print("Error: At least 2 vendor files required for comparison.", file=sys.stderr)
-        sys.exit(1)
-
-    vendors: List[Dict[str, Any]] = []
-    for fp in args.input_files:
-        vendors.append(load_vendor_data(fp))
-
-    # Check for duplicate vendor names
-    names = [v["vendor_name"] for v in vendors]
-    if len(names) != len(set(names)):
-        print("Warning: Duplicate vendor names detected. Results may be ambiguous.", file=sys.stderr)
-
-    weights = CRITICAL_WEIGHTS if args.critical else STANDARD_WEIGHTS
-    result = build_comparison_matrix(vendors, weights)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text_output(result, args.critical))
+    ap = argparse.ArgumentParser(description="Compare vendors side by side from questionnaire or pre-scored JSON.")
+    ap.add_argument("inputs", nargs="+", help="two or more vendor JSON files")
+    ap.add_argument("--critical", action="store_true", help="2x weight on security and compliance")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    try:
+        if len(a.inputs) < 2:
+            raise vs.InputError("at least 2 vendor files are required")
+        r = compare(a.inputs, a.critical)
+    except vs.InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else text(r))
+    sys.exit(r["exit_code"])
 
 
 if __name__ == "__main__":

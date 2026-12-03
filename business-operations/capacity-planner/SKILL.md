@@ -1,10 +1,11 @@
 ---
 name: capacity-planner
 description: >
-  Headcount and delivery-capacity planning — effective capacity from raw
-  headcount, hire/contract/defer scenarios, and capacity-vs-commitment gap
-  reports. Use when planning a quarter, sizing a hiring ask, or testing whether
-  a roadmap fits.
+  Turns a team roster JSON into effective delivery hours, finds the cut line
+  where a prioritised roadmap stops fitting, and compares hire/contract/defer
+  scenarios over several quarters. Use when planning a quarter, sizing a hiring
+  ask, or testing whether a roadmap fits; needs roster, estimate or demand
+  files, not calendars or HR systems.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -54,6 +55,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflows
 
+## Quick start, real output
+
+```bash
+python3 business-operations/capacity-planner/scripts/capacity_model.py \
+  business-operations/capacity-planner/assets/flawed_team.json
+```
+
+```
+Read 7 members in 3 disciplines | 63 working days x 8h | 6.8 FTE
+...
+FINDINGS
+  [still-ramping] C. Ferreira: tenure 1 months, mid, ramp 0.55
+      rule: ramp below 0.95 (curves are internal heuristics)
+      fix: Plan C. Ferreira at 200h, not 363h; commit the difference to nobody.
+  [single-point-of-failure] design: 1 FTE
+      fix: Name a backup for design or cap design commitments at 237h (80% of effective).
+
+FIX 4 findings
+```
+
+## Exit codes
+
+All three scripts: `0` no findings, `1` findings to act on (every finding quotes the input, names
+the rule and gives a fix), `2` unusable input (missing file, invalid JSON, wrong shape, missing or
+out-of-range field; one `BLOCKED:` line on stderr). Each accepts a positional path or `--input`,
+and `--format text|json` (`--json` is a legacy alias). Nothing is defaulted silently: required
+fields that are missing exit 2; optional ones that are missing become findings.
+
 ### Workflow 1 — Model effective capacity
 
 Establishes what the team can actually deliver, computed before anyone looks at
@@ -62,7 +91,7 @@ the roadmap. Run this first, always.
 1. Build the roster: one entry per person, with real FTE and tenure in months. Use a negative `tenure_months` for someone who has not started yet.
 2. Pull **booked** PTO, not average PTO. Q3 and Q4 are not average quarters.
 3. Set `meeting_load_pct` from a calendar audit, not from memory — the gap is usually 5-10 points.
-4. Run the model and check the effective-hours ratio against the sanity band in `references/capacity-benchmarks.md`: below 45% is structurally broken, above 80% is fiction.
+4. Run the model and check the effective-hours ratio against the sanity band in `references/capacity-benchmarks.md`: below 45% is structurally broken, above 80% is fiction (both internal heuristics; the script flags them).
 5. Record the per-discipline effective hours — these are the inputs to Workflow 2.
 
 ```bash
@@ -107,7 +136,7 @@ python3 business-operations/capacity-planner/scripts/scenario_compare.py \
 
 ## Decision frameworks
 
-### Gross-to-effective conversion [PROVEN]
+### Gross-to-effective conversion [heuristic]
 
 Planning figures for one fully-ramped IC over a 63-day quarter:
 
@@ -127,11 +156,11 @@ day one of the quarter delivers 90-110.
 
 | Gap size | Persists beyond 4 quarters? | Lever | Time to relief |
 |----------|----------------------------|-------|----------------|
-| Any | — | **Cut scope** [PROVEN] | Immediate |
-| Under 10% | No | **Reduce overhead** [PROVEN] | 2-4 weeks |
+| Any | — | **Cut scope** [heuristic] | Immediate |
+| Under 10% | No | **Reduce overhead** [heuristic] | 2-4 weeks |
 | 10-30% | No | **Defer**, with a named later slot | Immediate |
 | 10-40% | No, work is separable | **Contract** [RECOMMENDED] | 1-3 weeks |
-| Any | Yes | **Hire** [PROVEN for structural gaps] | 5-8 months |
+| Any | Yes | **Hire** [heuristic, structural gaps] | 5-8 months |
 | Large | Yes, needed within 2 quarters | **Hire + contract bridge** [RECOMMENDED] | 1-3 weeks, handover at Q+2 |
 
 Consider them in this order. Reducing overhead is the highest-ROI lever and is
@@ -155,7 +184,7 @@ quarters. Most teams land between 1.3 and 1.6 for "medium". Never make an
 external commitment at "low" confidence — either de-risk it to medium first, or
 commit the date at the inflated number.
 
-### Utilisation bands [PROVEN]
+### Utilisation bands [heuristic]
 
 | Planned utilisation | Behaviour |
 |--------------------|-----------|
@@ -199,9 +228,11 @@ delivery even when every estimate is correct.
 | `references/capacity-benchmarks.md` | Effective-hours ratios by role, ramp curves, on-call and meeting load, utilisation bands, hire-vs-contract economics |
 | `references/planning-methods.md` | Planning sequence, demand forecasting, gap-closing levers, governance cadence, stakeholder pushback responses |
 | `assets/capacity-plan-template.md` | Quarterly capacity plan with cut line, gap options, risks, and weekly tracking |
-| `assets/sample_team.json` | Seven-person roster covering ramping hires, part-time, and multiple disciplines |
-| `assets/sample_commitments.json` | Nine commitments against the capacity produced by `capacity_model.py` on the sample roster |
-| `assets/sample_scenarios.json` | Four-quarter demand curve with hire, contract, and defer scenarios |
+| `scripts/planning_io.py` | Shared input validation (library, not a command) |
+| `assets/sample_team.json`, `flawed_team.json`, `malformed_team.json` | Sound roster (exit 0), roster with ramping hires and solo disciplines (exit 1), truncated JSON (exit 2) |
+| `assets/sample_commitments.json`, `flawed_commitments.json`, `malformed_commitments.json` | Fitting plan, overloaded plan with committed items below the line, invalid confidence band |
+| `assets/sample_scenarios.json`, `flawed_scenarios.json`, `malformed_scenarios.json` | Scenarios that clear demand, ones that do not, a hire missing its cost |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 
@@ -218,6 +249,7 @@ delivery even when every estimate is correct.
 - Deciding which roadmap items matter most; the skill takes priorities as input (see `project-management/execution/prioritization-frameworks/`)
 
 **Important Caveats:**
+- Hire-vs-contract comparison ranks options that deliver all demand ahead of scope deferral, then by total cost; a defer scenario is a scope cut, not delivered work.
 - All inputs are JSON files you prepare. The scripts do not read calendars, HR systems or issue trackers, so PTO, meeting load and estimates are only as good as what you enter.
 - Ramp curves, confidence multipliers, the 20% default buffer and the effective-hours benchmarks are planning defaults. Recalibrate them against your own actuals after two quarters, as the skill recommends.
 - Scenario costs depend on the salary and contractor rates you supply. The output is a planning comparison, not a budget or an offer.

@@ -55,11 +55,25 @@ python3 engineering/senior-frontend/scripts/frontend_scaffolder.py my-app \
 python3 engineering/senior-frontend/scripts/component_generator.py ProductCard \
   --type client --with-test --with-story --framework next --dir /tmp/web/my-app/components
 
-# Bundle check on the bundled samples: sound passes, flawed fails the gate (exit 1)
+# Bundle check on the bundled samples: sound exits 0, flawed exits 1
 python3 engineering/senior-frontend/scripts/bundle_analyzer.py \
-  engineering/senior-frontend/assets/sample-project-sound --verbose --min-score 80
+  engineering/senior-frontend/assets/sample-project-sound --verbose
 python3 engineering/senior-frontend/scripts/bundle_analyzer.py \
-  engineering/senior-frontend/assets/sample-project-flawed --verbose --min-score 80 --format json
+  engineering/senior-frontend/assets/sample-project-flawed --verbose --format json
+```
+
+Real output (flawed sample, excerpt, exit 1):
+
+```
+Bundle Health Score: 46/100 (F)
+--- HEAVY DEPENDENCIES ---
+  moment (~290KB minified, heuristic) declared in dependencies
+    Fix: replace with date-fns (12KB) or dayjs (2KB)
+--- IMPORT ISSUES ---
+  - src/App.tsx:2: `import moment from 'moment'` -> fix: Consider replacing moment with date-fns or dayjs
+--- RECOMMENDATIONS ---
+  1. Replace heavy dependencies with lighter alternatives
+FIX 9 issues
 ```
 
 ## Tools Overview
@@ -68,10 +82,10 @@ python3 engineering/senior-frontend/scripts/bundle_analyzer.py \
 |------|---------|-----------|
 | `frontend_scaffolder.py` | Scaffold Next.js 16 (App Router) or React + Vite 8 with React 19, TypeScript and Tailwind CSS v4 | `--template`, `--features auth,api,forms,testing,storybook`, `--dir`, `--dry-run`, `--list-templates`, `--list-features` (no name needed) |
 | `component_generator.py` | Component or hook with optional Vitest test and Storybook 10 story | `--type client\|server\|hook`, `--with-test`, `--with-story`, `--framework next\|vite`, `--no-index`, `--flat`, `--force`, `--dry-run` |
-| `bundle_analyzer.py` | Flag heavy or misplaced dependencies from `package.json` and imports, with a health score; detects Next vs Vite and runs `next.config` checks only on Next | `--verbose` (import scan), `--min-score N` (gate) |
+| `bundle_analyzer.py` | Flag heavy or misplaced dependencies from `package.json` and imports (each with file:line, quoted import and a fix), verdict line and a health score; detects Next vs Vite and runs `next.config` checks only on Next. Sizes are rough minified figures (heuristic) | `--verbose` (import scan), `--min-score N` (extra gate on the score) |
 
 - **Output:** all three take `--format text|json`; `--json` still works on the scaffolder and the analyzer.
-- **Exit codes:** `0` ok; `1` bundle score below `--min-score` (only with that flag); `2` bad input: target folder exists, a project name that is not a lowercase npm package name or escapes `--dir`, a component name that does not start with a letter or uses characters other than letters, digits, spaces, `-` and `_`, a malformed `package.json`, a component file that already exists (without `--force`), unknown feature or type, missing project or `package.json`, missing template files.
+- **Exit codes:** scaffolder and generator: `0` written (or dry run), `2` bad input (target folder exists, project name that is not a lowercase npm name or escapes `--dir`, component name not starting with a letter or with characters other than letters, digits, spaces, `-`, `_`, component file already exists without `--force`, unknown feature, type or template, missing template files). Bundle analyzer: `0` clean (optimization tips alone do not fail), `1` findings (heavy dependency, dev package in `dependencies`, redundant `prop-types`, overlapping state libraries, flagged import, missing `next.config` on Next) or score below `--min-score`, `2` unusable input (missing folder, missing or malformed `package.json`, no dependencies declared).
 - **Naming:** hook names drop a leading `use`, so `useCart --type hook` writes `useCart.ts`, not `useUseCart.ts`.
 - **Analyzer limits:** it reads dependency names and import statements, not real bundle sizes, tree-shaking or code splitting. For ground truth, run `@next/bundle-analyzer` or `vite-bundle-visualizer` on a production build.
 - **Versions (November 2026):** Next 16.4, React 19.3, Tailwind 4.3, Vite 8.3. The Next `auth` feature writes `proxy.ts`, which replaced `middleware.ts` in Next 16.
@@ -83,7 +97,7 @@ python3 engineering/senior-frontend/scripts/bundle_analyzer.py \
 1. **Scaffold or open the project [PROVEN].** Run `frontend_scaffolder.py --dry-run --format json` first to see the file list, then scaffold. Read the `Notes` it prints: they list what the scaffold cannot do for you (for `auth`, the login/register route handlers and user store on Next, and a real server behind the Vite guard).
 2. **Generate components with tests next to them [PROVEN].** One `component_generator.py` call per component; keep pages and layouts as Server Components and generate `--type client` only for interactive leaves.
 3. **Build to the accessibility basics [PROVEN]:** semantic elements, labels, keyboard focus, visible focus states. Check each component by keyboard before moving on.
-4. **Check the bundle [RECOMMENDED].** Run `npm run build` and the framework bundle analyzer; use `bundle_analyzer.py --verbose --min-score 80` to spot heavy dependencies worth replacing and to gate CI on the static score.
+4. **Check the bundle [RECOMMENDED].** Run `npm run build` and the framework bundle analyzer; use `bundle_analyzer.py --verbose` (exit 1 on findings) to spot heavy dependencies worth replacing and gate CI.
 5. **Done when** the build passes, tests pass, Lighthouse or Web Vitals meet the agreed budget (for example LCP under 2.5 s on a mid-range phone), and no client bundle carries an avoidable heavy dependency.
 
 To change what the scaffolder writes, edit the files under `assets/templates/scaffold/` (and `manifest.json` for paths, features and dependencies) rather than the script.
@@ -130,8 +144,10 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `assets/templates/scaffold/manifest.json` | Project structures, features, dependencies, and the map from content keys to template files |
 | `assets/templates/scaffold/files/`, `config/` | Bodies of every generated source and config file (`index.html.tmpl` takes the project name) |
 | `assets/templates/component/*.tmpl` | Component, hook, test, story and index templates (`{name}` placeholder) |
-| `assets/sample-project-sound/` | Lean Next.js sample — analyzer scores 100, exits 0 with `--min-score 80` |
-| `assets/sample-project-flawed/` | Heavy dependencies, misplaced dev packages and bad imports — scores 46, exits 1 with `--min-score 80` |
+| `assets/sample-project-sound/` | Lean Next.js sample — analyzer scores 100, exits 0 |
+| `assets/sample-project-flawed/` | Heavy dependencies, misplaced dev packages and bad imports — scores 46, exits 1 |
+| `assets/sample-project-malformed/`, `sample-project-empty/` | Broken JSON and no dependencies — analyzer exits 2 |
+| `assets/contract.json` | Contract runs for all three tools |
 | `references/bundle_rules.json` | Heavy-package, optimisation-tip, dev-only and import-pattern rule tables |
 | `references/*.md` | Code patterns, best practices, Next.js optimisation, React patterns, tooling |
 

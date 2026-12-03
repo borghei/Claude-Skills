@@ -1,309 +1,241 @@
 #!/usr/bin/env python3
-"""
-Decision Tree Builder - Build decision trees with expected value analysis.
+"""Decision Tree Builder - expected value of a decision tree you supply.
 
-Calculates optimal paths through probability-weighted outcomes, identifies
-highest-value decisions, and generates sensitivity analysis on key assumptions.
+Node types: "decision" (options), "chance" (outcomes with probabilities),
+"outcome" (terminal, has a value). Option cost is subtracted at decision nodes.
+Optional "sensitivity_variable" names an outcome node or an outcome label to vary
+by +/-20% (probabilities are re-normalised across siblings).
 
 Usage:
-    python decision_tree_builder.py --input tree_data.json
-    python decision_tree_builder.py --input tree_data.json --json
+    python3 decision_tree_builder.py tree.json
+    python3 decision_tree_builder.py --input tree.json --format json
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
 
 import argparse
+import copy
 import json
 import sys
-from datetime import datetime
+
+PROB_TOL = 0.01
+CLOSE_PCT = 5.0  # best option within this % of runner-up is called close (heuristic)
+TYPES = ("decision", "chance", "outcome")
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+class InputError(Exception):
+    pass
 
 
-def calculate_expected_value(outcomes):
-    """Calculate expected value from probability-weighted outcomes."""
-    ev = 0
-    for outcome in outcomes:
-        probability = outcome.get("probability", 0)
-        value = outcome.get("value", 0)
-        ev += probability * value
-    return round(ev, 2)
+def num(v, where):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"{where}: expected a number, got {v!r}")
+    return v
 
 
-def validate_probabilities(outcomes):
-    """Validate that probabilities sum to approximately 1.0."""
-    total = sum(o.get("probability", 0) for o in outcomes)
-    return abs(total - 1.0) < 0.05  # Allow 5% tolerance
+def build(node, findings, path="", depth=0):
+    if not isinstance(node, dict):
+        raise InputError(f"{path or 'root'}: node must be an object")
+    t = node.get("type")
+    name = node.get("name") or node.get("label") or f"node-{depth}"
+    here = f"{path}/{name}" if path else name
+    if t not in TYPES:
+        raise InputError(f'{here}: "type" must be one of {", ".join(TYPES)}, got {t!r}')
+    r = {"name": name, "type": t, "path": here}
+    if t == "outcome":
+        r["expected_value"] = num(node.get("value"), f"{here}.value")
+        return r
+    if t == "chance":
+        outs = node.get("outcomes")
+        if not isinstance(outs, list) or not outs:
+            raise InputError(f'{here}: chance node needs a non-empty "outcomes" list')
+        kids, ev, total = [], 0.0, 0.0
+        for i, o in enumerate(outs):
+            if not isinstance(o, dict):
+                raise InputError(f"{here}.outcomes[{i}] must be an object")
+            p = num(o.get("probability"), f"{here}.outcomes[{i}].probability")
+            if not 0 <= p <= 1:
+                raise InputError(f"{here}.outcomes[{i}].probability = {p} is outside 0..1")
+            label = o.get("label", f"outcome-{i + 1}")
+            child_src = o.get("node")
+            if child_src is None:
+                child_src = {"type": "outcome", "name": label, "value": o.get("value")}
+            c = build(child_src, findings, here, depth + 1)
+            c["probability"], c["outcome_label"] = p, label
+            c["weighted_value"] = round(p * c["expected_value"], 2)
+            ev += p * c["expected_value"]
+            total += p
+            kids.append(c)
+        if abs(total - 1) > PROB_TOL:
+            findings.append({"rule": "probabilities-not-1", "node": here,
+                             "quote": "probabilities " + " + ".join(str(o.get("probability")) for o in outs) + f" = {round(total, 4)}",
+                             "threshold": f"sum must be 1 +/- {PROB_TOL}",
+                             "fix": "rescale to " + ", ".join(f'{o.get("label", "outcome")}={round(o["probability"] / total, 3)}' for o in outs) if total > 0
+                             else "give at least one outcome a probability above 0"})
+        r.update(children=kids, expected_value=round(ev, 2), probability_sum=round(total, 4))
+        return r
+    opts = node.get("options")
+    if not isinstance(opts, list) or not opts:
+        raise InputError(f'{here}: decision node needs a non-empty "options" list')
+    if len(opts) < 2:
+        findings.append({"rule": "single-option", "node": here, "quote": f"only option: {opts[0].get('name') if isinstance(opts[0], dict) else opts[0]!r}",
+                         "threshold": "a decision compares >= 2 options",
+                         "fix": 'add the alternative you rejected, including "do nothing" with its value'})
+    kids = []
+    for o in opts:
+        c = build(o, findings, here, depth + 1)
+        cost = num(o.get("cost", 0), f"{c['path']}.cost")
+        c["cost"] = cost
+        c["net_expected_value"] = round(c["expected_value"] - cost, 2)
+        kids.append(c)
+    best = max(kids, key=lambda k: k["net_expected_value"])
+    r.update(children=kids, best_option=best["name"], best_expected_value=best["net_expected_value"],
+             expected_value=best["net_expected_value"])
+    return r
 
 
-def build_tree(node, depth=0, path=""):
-    """Recursively build and evaluate a decision tree."""
-    node_type = node.get("type", "decision")
-    name = node.get("name", f"Node-{depth}")
-    current_path = f"{path}/{name}" if path else name
-
-    result = {
-        "name": name,
-        "type": node_type,
-        "depth": depth,
-        "path": current_path,
-    }
-
-    if node_type == "outcome":
-        # Terminal node
-        result["value"] = node.get("value", 0)
-        result["expected_value"] = node.get("value", 0)
-        return result
-
-    if node_type == "chance":
-        # Chance node: calculate expected value from outcomes
-        outcomes = node.get("outcomes", [])
-        prob_valid = validate_probabilities(outcomes)
-        result["probability_valid"] = prob_valid
-
-        children = []
-        ev = 0
-        for outcome in outcomes:
-            child = build_tree(outcome.get("node", {"type": "outcome", "value": outcome.get("value", 0)}),
-                               depth + 1, current_path)
-            child["probability"] = outcome.get("probability", 0)
-            child["outcome_label"] = outcome.get("label", "Unknown")
-            child_ev = outcome.get("probability", 0) * child.get("expected_value", 0)
-            ev += child_ev
-            child["weighted_value"] = round(child_ev, 2)
-            children.append(child)
-
-        result["children"] = children
-        result["expected_value"] = round(ev, 2)
-        return result
-
-    if node_type == "decision":
-        # Decision node: choose option with highest expected value
-        options = node.get("options", [])
-        children = []
-        best_ev = float("-inf")
-        best_option = None
-
-        for option in options:
-            child = build_tree(option, depth + 1, current_path)
-            children.append(child)
-            child_ev = child.get("expected_value", 0)
-            cost = option.get("cost", 0)
-            net_ev = child_ev - cost
-            child["cost"] = cost
-            child["net_expected_value"] = round(net_ev, 2)
-
-            if net_ev > best_ev:
-                best_ev = net_ev
-                best_option = child["name"]
-
-        result["children"] = children
-        result["best_option"] = best_option
-        result["best_expected_value"] = round(best_ev, 2)
-        result["expected_value"] = round(best_ev, 2)
-        return result
-
-    return result
+def paths(tree, cur=()):
+    cur = cur + (tree["name"],)
+    if not tree.get("children"):
+        return [{"path": " > ".join(cur), "value": tree["expected_value"]}]
+    out = []
+    for c in tree["children"]:
+        out += paths(c, cur)
+    return out
 
 
-def sensitivity_analysis(tree_data, variable_name, range_pct=20, steps=5):
-    """Run sensitivity analysis on a key variable."""
-    results = []
-    base_tree = build_tree(tree_data)
-    base_ev = base_tree.get("best_expected_value", base_tree.get("expected_value", 0))
-
-    # Simple sensitivity: vary the first probability we find
-    for step in range(-steps, steps + 1):
-        factor = 1 + (step * range_pct / 100 / steps)
-
-        # Deep copy and modify
-        modified = json.loads(json.dumps(tree_data))
-        _apply_sensitivity(modified, variable_name, factor)
-
-        modified_tree = build_tree(modified)
-        modified_ev = modified_tree.get("best_expected_value", modified_tree.get("expected_value", 0))
-
-        results.append({
-            "factor": round(factor, 3),
-            "adjustment_pct": round((factor - 1) * 100, 1),
-            "expected_value": modified_ev,
-            "change_from_base": round(modified_ev - base_ev, 2),
-            "best_option": modified_tree.get("best_option", "N/A"),
-        })
-
-    return results
-
-
-def _apply_sensitivity(node, variable_name, factor):
-    """Recursively apply sensitivity factor to matching values."""
+def vary(node, var, factor):
+    """Apply factor to outcome values named var / probabilities labelled var. Returns match count."""
+    n = 0
     if isinstance(node, dict):
-        for key, val in node.items():
-            if key == "value" and node.get("name", "").lower() == variable_name.lower():
-                node[key] = round(val * factor, 2)
-            elif key == "probability" and node.get("label", "").lower() == variable_name.lower():
-                node[key] = min(1.0, round(val * factor, 4))
-            elif isinstance(val, (dict, list)):
-                _apply_sensitivity(val, variable_name, factor)
+        if node.get("type") == "outcome" and str(node.get("name", "")).lower() == var.lower():
+            node["value"] = node["value"] * factor
+            n += 1
+        outs = node.get("outcomes")
+        if isinstance(outs, list):
+            hit = [o for o in outs if isinstance(o, dict) and str(o.get("label", "")).lower() == var.lower()]
+            for o in hit:
+                p = min(1.0, o["probability"] * factor)
+                rest = sum(x["probability"] for x in outs if x not in hit)
+                left = 1 - p
+                for x in outs:
+                    if x not in hit and rest > 0:
+                        x["probability"] = x["probability"] * left / rest
+                o["probability"] = p
+                n += 1
+                # value-only outcomes named by label
+        for v in node.values():
+            if isinstance(v, (dict, list)):
+                n += vary(v, var, factor)
     elif isinstance(node, list):
-        for item in node:
-            _apply_sensitivity(item, variable_name, factor)
+        for x in node:
+            n += vary(x, var, factor)
+    return n
 
 
-def flatten_paths(tree, paths=None, current_path=None):
-    """Extract all terminal paths with values."""
-    if paths is None:
-        paths = []
-    if current_path is None:
-        current_path = []
-
-    current_path = current_path + [tree.get("name", "?")]
-
-    if tree.get("type") == "outcome" or not tree.get("children"):
-        paths.append({
-            "path": " > ".join(current_path),
-            "value": tree.get("expected_value", tree.get("value", 0)),
-        })
-        return paths
-
-    for child in tree.get("children", []):
-        flatten_paths(child, paths, current_path)
-
-    return paths
+def sensitivity(src, var, base, pct=20, steps=2):
+    rows, matches = [], 0
+    for s in range(-steps, steps + 1):
+        f = 1 + s * pct / 100 / steps
+        m = copy.deepcopy(src)
+        matches = vary(m, var, f)
+        t = build(m, [])
+        rows.append({"adjustment_pct": round((f - 1) * 100, 1), "expected_value": t["expected_value"],
+                     "change_from_base": round(t["expected_value"] - base, 2), "best_option": t.get("best_option")})
+    return rows, matches
 
 
-def analyze_tree(data):
-    """Run full decision tree analysis."""
-    tree_data = data.get("tree", data)
-    decision_name = data.get("decision_name", "Decision")
-    sensitivity_var = data.get("sensitivity_variable", None)
-
-    tree = build_tree(tree_data)
-    all_paths = flatten_paths(tree)
-    all_paths.sort(key=lambda x: x["value"], reverse=True)
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "decision_name": decision_name,
-        "tree": tree,
-        "optimal_path": all_paths[0] if all_paths else None,
-        "worst_path": all_paths[-1] if all_paths else None,
-        "all_paths": all_paths,
-        "path_count": len(all_paths),
-        "value_range": {
-            "min": all_paths[-1]["value"] if all_paths else 0,
-            "max": all_paths[0]["value"] if all_paths else 0,
-            "spread": round(all_paths[0]["value"] - all_paths[-1]["value"], 2) if all_paths else 0,
-        },
-        "sensitivity": None,
-        "recommendations": [],
-    }
-
-    # Best option from root
+def analyze(data):
+    if not isinstance(data, dict):
+        raise InputError("expected a JSON object")
+    src = data.get("tree", data if "type" in data else None)
+    if src is None:
+        raise InputError('expected a "tree" object (or a node with "type" at the top level)')
+    findings = []
+    tree = build(src, findings)
+    ps = sorted(paths(tree), key=lambda p: p["value"], reverse=True)
+    res = {"read": {"decision_name": data.get("decision_name") or "(unnamed)", "paths": len(ps)},
+           "tree": tree, "all_paths": ps, "sensitivity": None, "findings": findings, "next_actions": []}
     if tree.get("best_option"):
-        results["recommended_option"] = tree["best_option"]
-        results["recommended_ev"] = tree["best_expected_value"]
-
-    # Sensitivity analysis
-    if sensitivity_var:
-        results["sensitivity"] = {
-            "variable": sensitivity_var,
-            "results": sensitivity_analysis(tree_data, sensitivity_var),
-        }
-
-    # Recommendations
-    recs = results["recommendations"]
-    if tree.get("best_option"):
-        recs.append(f"Recommended: {tree['best_option']} (EV: {tree['best_expected_value']:,.0f})")
-
-    spread = results["value_range"]["spread"]
-    if spread > 0:
-        recs.append(f"Outcome range: {results['value_range']['min']:,.0f} to {results['value_range']['max']:,.0f} (spread: {spread:,.0f})")
-
-    if results["sensitivity"]:
-        sens = results["sensitivity"]["results"]
-        option_changes = set(s["best_option"] for s in sens if s["best_option"] != "N/A")
-        if len(option_changes) > 1:
-            recs.append(f"Sensitivity: optimal option changes with {sensitivity_var} variation -- decision is sensitive to this assumption")
+        ranked = sorted(tree["children"], key=lambda c: c["net_expected_value"], reverse=True)
+        res["recommended_option"] = tree["best_option"]
+        res["recommended_net_ev"] = tree["best_expected_value"]
+        res["ranking"] = [{"option": c["name"], "net_expected_value": c["net_expected_value"]} for c in ranked]
+        if len(ranked) > 1:
+            a, b = ranked[0]["net_expected_value"], ranked[1]["net_expected_value"]
+            if abs(a - b) <= abs(a) * CLOSE_PCT / 100:
+                findings.append({"rule": "close-call", "node": tree["path"],
+                                 "quote": f'{ranked[0]["name"]} {a:,.0f} vs {ranked[1]["name"]} {b:,.0f}',
+                                 "threshold": f"top two within {CLOSE_PCT}% (heuristic)",
+                                 "fix": "expected value does not separate these options; decide on risk, reversibility and cost of delay instead"})
+    var = data.get("sensitivity_variable")
+    if var:
+        rows, matches = sensitivity(src, var, tree["expected_value"])
+        if not matches:
+            findings.append({"rule": "sensitivity-variable-not-found", "node": "sensitivity_variable",
+                             "quote": f"sensitivity_variable = {var!r}", "threshold": "must equal an outcome node name or an outcome label",
+                             "fix": "set sensitivity_variable to an existing outcome name or label in the tree"})
         else:
-            recs.append(f"Sensitivity: optimal option stable across {sensitivity_var} variations -- robust decision")
+            res["sensitivity"] = {"variable": var, "range": "+/-20%", "rows": rows}
+            opts = {r["best_option"] for r in rows if r["best_option"]}
+            if len(opts) > 1:
+                findings.append({"rule": "sensitive-assumption", "node": var,
+                                 "quote": "best option changes across " + ", ".join(sorted(opts)),
+                                 "threshold": "recommendation flips within +/-20% of the variable",
+                                 "fix": f"gather evidence on {var} before committing; it decides the answer"})
+    if tree.get("best_option") and any(f["rule"] in ("close-call", "sensitive-assumption") for f in findings):
+        res["next_actions"].append("Do not decide on EV alone; the recommendation is not robust.")
+    if any(f["rule"] == "probabilities-not-1" for f in findings):
+        res["next_actions"].insert(0, "Fix the probabilities so each chance node sums to 1, then rerun.")
+    res["verdict"] = "PASS" if not findings else f"FIX {len(findings)} issue(s)"
+    return res
 
-    return results
 
-
-def format_text(results):
-    lines = [
-        "=" * 60,
-        f"DECISION TREE ANALYSIS: {results['decision_name']}",
-        "=" * 60,
-        f"Analysis Date: {results['timestamp'][:10]}",
-        f"Paths Evaluated: {results['path_count']}",
-    ]
-
-    if results.get("recommended_option"):
-        lines.extend([
-            "",
-            f"RECOMMENDATION: {results['recommended_option']}",
-            f"  Expected Value: {results['recommended_ev']:,.0f}",
-        ])
-
-    lines.extend([
-        "",
-        "VALUE RANGE",
-        f"  Best Outcome: {results['value_range']['max']:,.0f}",
-        f"  Worst Outcome: {results['value_range']['min']:,.0f}",
-        f"  Spread: {results['value_range']['spread']:,.0f}",
-    ])
-
-    if results["optimal_path"]:
-        lines.extend([
-            "",
-            f"OPTIMAL PATH: {results['optimal_path']['path']}",
-            f"  Value: {results['optimal_path']['value']:,.0f}",
-        ])
-
-    lines.append("")
-    lines.append("ALL PATHS (ranked by value)")
-    for p in results["all_paths"][:10]:
-        lines.append(f"  {p['value']:>12,.0f}  {p['path']}")
-
-    if results["sensitivity"]:
-        lines.append("")
-        lines.append(f"SENSITIVITY ANALYSIS: {results['sensitivity']['variable']}")
-        for s in results["sensitivity"]["results"]:
-            lines.append(
-                f"  {s['adjustment_pct']:>+6.1f}%: EV={s['expected_value']:>12,.0f} "
-                f"(change: {s['change_from_base']:>+10,.0f}) option: {s['best_option']}"
-            )
-
-    if results["recommendations"]:
-        lines.append("")
-        lines.append("RECOMMENDATIONS")
-        for rec in results["recommendations"]:
-            lines.append(f"  * {rec}")
-
-    return "\n".join(lines)
+def render(r):
+    out = [f"Read decision '{r['read']['decision_name']}': {r['read']['paths']} paths"]
+    if r.get("recommended_option"):
+        out.append(f"Recommended: {r['recommended_option']} (net EV {r['recommended_net_ev']:,.0f})")
+        for x in r["ranking"]:
+            out.append(f"  {x['net_expected_value']:>14,.0f}  {x['option']}")
+    out.append("\nPaths by value:")
+    out += [f"  {p['value']:>12,.0f}  {p['path']}" for p in r["all_paths"][:10]]
+    if r["sensitivity"]:
+        s = r["sensitivity"]
+        out.append(f"\nSensitivity: {s['variable']} {s['range']}")
+        out += [f"  {x['adjustment_pct']:>+6.1f}%: EV {x['expected_value']:>12,.0f} best={x['best_option']}" for x in s["rows"]]
+    for f in r["findings"]:
+        out += ["", f"[{f['rule']}] {f['node']}", f"  Found: {f['quote']}", f"  Rule: {f['threshold']}", f"  Fix: {f['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"][:3], 1)]
+    out += ["", r["verdict"]]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build decision trees with expected value analysis")
-    parser.add_argument("--input", required=True, help="Path to JSON decision tree data file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Expected-value analysis of a decision tree (JSON)")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="tree JSON file")
+    p.add_argument("--input", help="tree JSON file (same as positional)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input or a.input_pos
     try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_tree(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        if not path:
+            raise InputError("no input file given")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            raise InputError(f"file not found: {path}")
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+            raise InputError(f"cannot read {path} as JSON: {e}")
+        r = analyze(data)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

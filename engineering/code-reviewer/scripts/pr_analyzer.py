@@ -1,494 +1,326 @@
 #!/usr/bin/env python3
-"""
-PR Analyzer
+"""PR Analyzer
 
-Analyzes pull request changes for review complexity, risk assessment,
-and generates review priorities.
+Scans the added lines of a unified diff for risky patterns and ranks the changed files for review.
+The diff comes from a diff file, stdin, or a git repository (base...head).
 
 Usage:
-    python pr_analyzer.py /path/to/repo
-    python pr_analyzer.py . --base main --head feature-branch
-    python pr_analyzer.py /path/to/repo --json
+    python3 pr_analyzer.py change.diff
+    git diff main...HEAD | python3 pr_analyzer.py -
+    python3 pr_analyzer.py . --base main --head HEAD --format json
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input (missing, empty, not a diff, not a git repo).
+Every rule is a regex heuristic scoped to the file types it applies to; it points a reviewer at a
+line, it does not prove a bug.
 """
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+JS_TS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+TS = {".ts", ".tsx"}
+PY = {".py"}
+CODE = JS_TS | PY | {".go", ".java", ".kt", ".kts", ".swift", ".rb", ".php", ".cs", ".rs", ".scala"}
+DOCS = {".md", ".rst", ".txt", ".lock"}
 
-# File categories for review prioritization
-FILE_CATEGORIES = {
-    "critical": {
-        "patterns": [
-            r"auth", r"security", r"password", r"token", r"secret",
-            r"payment", r"billing", r"crypto", r"encrypt"
-        ],
-        "weight": 5,
-        "description": "Security-sensitive files requiring careful review"
-    },
-    "high": {
-        "patterns": [
-            r"api", r"database", r"migration", r"schema", r"model",
-            r"config", r"env", r"middleware"
-        ],
-        "weight": 4,
-        "description": "Core infrastructure files"
-    },
-    "medium": {
-        "patterns": [
-            r"service", r"controller", r"handler", r"util", r"helper"
-        ],
-        "weight": 3,
-        "description": "Business logic files"
-    },
-    "low": {
-        "patterns": [
-            r"test", r"spec", r"mock", r"fixture", r"story",
-            r"readme", r"docs", r"\.md$"
-        ],
-        "weight": 1,
-        "description": "Tests and documentation"
-    }
-}
-
-# Risky patterns to flag
-RISK_PATTERNS = [
-    {
-        "name": "hardcoded_secrets",
-        "pattern": r"(password|secret|api_key|token)\s*[=:]\s*['\"][^'\"]+['\"]",
-        "severity": "critical",
-        "message": "Potential hardcoded secret detected"
-    },
-    {
-        "name": "todo_fixme",
-        "pattern": r"(TODO|FIXME|HACK|XXX):",
-        "severity": "low",
-        "message": "TODO/FIXME comment found"
-    },
-    {
-        "name": "console_log",
-        "pattern": r"console\.(log|debug|info|warn|error)\(",
-        "severity": "medium",
-        "message": "Console statement found (remove for production)"
-    },
-    {
-        "name": "debugger",
-        "pattern": r"\bdebugger\b",
-        "severity": "high",
-        "message": "Debugger statement found"
-    },
-    {
-        "name": "disable_eslint",
-        "pattern": r"eslint-disable",
-        "severity": "medium",
-        "message": "ESLint rule disabled"
-    },
-    {
-        "name": "any_type",
-        "pattern": r":\s*any\b",
-        "severity": "medium",
-        "message": "TypeScript 'any' type used"
-    },
-    {
-        "name": "sql_concatenation",
-        "pattern": r"(SELECT|INSERT|UPDATE|DELETE).*\+.*['\"]",
-        "severity": "critical",
-        "message": "Potential SQL injection (string concatenation in query)"
-    }
+# Rule scope: "exts" limits the rule to those extensions, "skip" excludes extensions.
+RISK_RULES = [
+    {"name": "hardcoded_secret", "severity": "critical", "skip": DOCS,
+     "pattern": r"""(?i)(password|passwd|secret|api[_-]?key|token)["']?\s*[:=]\s*["']([^"']{4,})["']""",
+     "message": "Possible hardcoded credential",
+     "fix": "Read it from the environment or a secrets manager (e.g. os.environ[\"NAME\"] / process.env.NAME) and rotate the exposed value."},
+    {"name": "sql_concatenation", "severity": "critical", "exts": CODE,
+     "pattern": r"(?i)\b(select\b.+\bfrom\b|insert\s+into\b|update\b.+\bset\b|delete\s+from\b)",
+     "also": r"""["']\s*\+|\+\s*["']|\bf["'][^"']*\{|\$\{|\.format\(|["']\s*%\s*[\w(]""",
+     "message": "SQL built by string concatenation or interpolation",
+     "fix": "Use a parameterized query: pass values as bound parameters (e.g. cursor.execute(\"... WHERE id = %s\", (user_id,)))."},
+    {"name": "debugger", "severity": "high", "exts": JS_TS,
+     "pattern": r"\bdebugger\b", "message": "debugger statement",
+     "fix": "Delete the debugger statement."},
+    {"name": "python_breakpoint", "severity": "high", "exts": PY,
+     "pattern": r"\bbreakpoint\(\)|pdb\.set_trace\(\)|^\s*import\s+pdb\b", "message": "Debugger left in Python code",
+     "fix": "Delete the breakpoint()/pdb call."},
+    {"name": "console_log", "severity": "medium", "exts": JS_TS,
+     "pattern": r"\bconsole\.(log|debug|info|warn|error)\(", "message": "console statement",
+     "fix": "Remove it or route it through the project's logger."},
+    {"name": "disable_eslint", "severity": "medium", "exts": JS_TS,
+     "pattern": r"eslint-disable", "message": "ESLint rule disabled",
+     "fix": "Fix the underlying lint error; if the disable is unavoidable, scope it to one rule and one line with a reason."},
+    {"name": "any_type", "severity": "medium", "exts": TS,
+     "pattern": r":\s*any\b|\bas\s+any\b|<any>", "message": "TypeScript 'any' used",
+     "fix": "Replace 'any' with a concrete type or 'unknown' plus a type guard."},
+    {"name": "todo_fixme", "severity": "low", "skip": DOCS,
+     "pattern": r"\b(TODO|FIXME|HACK|XXX)\b:?", "message": "TODO/FIXME marker in added code",
+     "fix": "Resolve it now or link a tracking issue in the comment."},
 ]
+for _r in RISK_RULES:
+    _r["_re"] = re.compile(_r["pattern"], re.MULTILINE)
+    _r["_also"] = re.compile(_r["also"]) if "also" in _r else None
+
+# Review-order categories (internal heuristic): first match wins, "low" last.
+FILE_CATEGORIES = [
+    ("critical", 5, r"(?<![a-z])(auth|security|password|token|secret|payment|billing|crypto|encrypt)"),
+    ("high", 4, r"(?<![a-z])(api|database|db|migration|schema|model|config|env|middleware)(?![a-z]{4,})"),
+    ("low", 1, r"(?<![a-z])(test|spec|mock|fixture|stories|story|readme|docs)|\.md$"),
+    ("medium", 3, r"(?<![a-z])(service|controller|handler|util|helper)"),
+]
+SEVERITIES = ["critical", "high", "medium", "low"]
+RANK = {s: i for i, s in enumerate(SEVERITIES)}
 
 
-def run_git_command(cmd: List[str], cwd: Path) -> Tuple[bool, str]:
-    """Run a git command and return success status and output."""
+def run_git(args: List[str], cwd: Path) -> Tuple[bool, str]:
     try:
-        result = subprocess.run(
-            cmd,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=30
-        )
-        return result.returncode == 0, result.stdout.strip()
-    except subprocess.TimeoutExpired:
-        return False, "Command timed out"
-    except Exception as e:
-        return False, str(e)
+        r = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True, timeout=60)
+        return r.returncode == 0, r.stdout
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, str(exc)
 
 
-def get_changed_files(repo_path: Path, base: str, head: str) -> List[Dict]:
-    """Get list of changed files between two refs."""
-    success, output = run_git_command(
-        ["git", "diff", "--name-status", f"{base}...{head}"],
-        repo_path
-    )
-
-    if not success:
-        # Try without the triple dot (for uncommitted changes)
-        success, output = run_git_command(
-            ["git", "diff", "--name-status", base, head],
-            repo_path
-        )
-
-    if not success or not output:
-        # Fall back to staged changes
-        success, output = run_git_command(
-            ["git", "diff", "--name-status", "--cached"],
-            repo_path
-        )
-
-    files = []
-    for line in output.split("\n"):
-        if not line.strip():
+def parse_diff(text: str) -> List[Dict]:
+    """Parse a unified diff into files with added lines (with new-file line numbers)."""
+    files: List[Dict] = []
+    cur: Optional[Dict] = None
+    old_left = new_left = 0
+    new_no = 0
+    old_path: Optional[str] = None
+    for line in text.splitlines():
+        if old_left > 0 or new_left > 0:  # inside a hunk
+            if line.startswith("+"):
+                cur["added"].append((new_no, line[1:]))
+                new_no += 1
+                new_left -= 1
+            elif line.startswith("-"):
+                cur["deletions"] += 1
+                old_left -= 1
+            elif line.startswith("\\"):
+                pass
+            else:
+                new_no += 1
+                new_left -= 1
+                old_left -= 1
             continue
-        parts = line.split("\t")
-        if len(parts) >= 2:
-            status = parts[0][0]  # First character of status
-            filepath = parts[-1]  # Handle renames (R100\told\tnew)
-            status_map = {
-                "A": "added",
-                "M": "modified",
-                "D": "deleted",
-                "R": "renamed",
-                "C": "copied"
-            }
-            files.append({
-                "path": filepath,
-                "status": status_map.get(status, "modified")
-            })
-
-    return files
-
-
-def get_file_diff(repo_path: Path, filepath: str, base: str, head: str) -> str:
-    """Get diff content for a specific file."""
-    success, output = run_git_command(
-        ["git", "diff", f"{base}...{head}", "--", filepath],
-        repo_path
-    )
-    if not success:
-        success, output = run_git_command(
-            ["git", "diff", "--cached", "--", filepath],
-            repo_path
-        )
-    return output if success else ""
-
-
-def categorize_file(filepath: str) -> Tuple[str, int]:
-    """Categorize a file based on its path and name."""
-    filepath_lower = filepath.lower()
-
-    for category, info in FILE_CATEGORIES.items():
-        for pattern in info["patterns"]:
-            if re.search(pattern, filepath_lower):
-                return category, info["weight"]
-
-    return "medium", 2  # Default category
+        if line.startswith("diff --git "):
+            m = re.match(r"diff --git a/(.*?) b/(.*)$", line)
+            cur = {"path": m.group(2) if m else line[11:], "status": "modified", "added": [], "deletions": 0}
+            files.append(cur)
+            old_path = None
+        elif line.startswith("--- "):
+            old_path = line[4:].split("\t")[0]
+            old_path = old_path[2:] if old_path.startswith("a/") else old_path
+            if cur is None or cur.get("_seen_hunk"):
+                cur = {"path": old_path, "status": "modified", "added": [], "deletions": 0}
+                files.append(cur)
+        elif line.startswith("+++ ") and cur is not None:
+            p = line[4:].split("\t")[0]
+            if p == "/dev/null":
+                cur["status"] = "deleted"
+                if old_path:
+                    cur["path"] = old_path
+            else:
+                cur["path"] = p[2:] if p.startswith("b/") else p
+        elif line.startswith("new file mode") and cur is not None:
+            cur["status"] = "added"
+        elif line.startswith("deleted file mode") and cur is not None:
+            cur["status"] = "deleted"
+        elif line.startswith("rename to ") and cur is not None:
+            cur["status"] = "renamed"
+            cur["path"] = line[10:]
+        elif line.startswith("@@") and cur is not None:
+            m = re.match(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+            if m:
+                old_left = int(m.group(1)) if m.group(1) is not None else 1
+                new_left = int(m.group(3)) if m.group(3) is not None else 1
+                new_no = int(m.group(2))
+                cur["_seen_hunk"] = True
+    for f in files:
+        f.pop("_seen_hunk", None)
+    return [f for f in files if f["added"] or f["deletions"] or f["status"] in ("added", "deleted", "renamed")]
 
 
-def analyze_diff_for_risks(diff_content: str, filepath: str) -> List[Dict]:
-    """Analyze diff content for risky patterns."""
-    risks = []
-
-    # Only analyze added lines (starting with +)
-    added_lines = [
-        line[1:] for line in diff_content.split("\n")
-        if line.startswith("+") and not line.startswith("+++")
-    ]
-
-    content = "\n".join(added_lines)
-
-    for risk in RISK_PATTERNS:
-        matches = re.findall(risk["pattern"], content, re.IGNORECASE)
-        if matches:
-            risks.append({
-                "name": risk["name"],
-                "severity": risk["severity"],
-                "message": risk["message"],
-                "file": filepath,
-                "count": len(matches)
-            })
-
-    return risks
+def mask_secret(line: str, rule: Dict) -> str:
+    return re.sub(r"""(["'])([^"']{4,})\1""", lambda m: m.group(1) + "****" + m.group(1), line.strip(), count=1) \
+        if rule["name"] == "hardcoded_secret" else line.strip()
 
 
-def count_changes(diff_content: str) -> Dict[str, int]:
-    """Count additions and deletions in diff."""
-    additions = 0
-    deletions = 0
-
-    for line in diff_content.split("\n"):
-        if line.startswith("+") and not line.startswith("+++"):
-            additions += 1
-        elif line.startswith("-") and not line.startswith("---"):
-            deletions += 1
-
-    return {"additions": additions, "deletions": deletions}
+PLACEHOLDER = re.compile(r"(?i)^(<.*>|\$\{.*\}|\{\{.*\}\}|%\(.*\)s|x{3,}|\*{3,}|changeme|example|your[_-].*|placeholder)$")
 
 
-def calculate_complexity_score(files: List[Dict], all_risks: List[Dict]) -> int:
-    """Calculate overall PR complexity score (1-10)."""
-    score = 0
+def scan_file(f: Dict) -> List[Dict]:
+    ext = Path(f["path"]).suffix.lower()
+    findings = []
+    for rule in RISK_RULES:
+        if "exts" in rule and ext not in rule["exts"]:
+            continue
+        if ext in rule.get("skip", ()):
+            continue
+        for lineno, text in f["added"]:
+            m = rule["_re"].search(text)
+            if not m:
+                continue
+            if rule["_also"] is not None and not rule["_also"].search(text):
+                continue
+            if rule["name"] == "hardcoded_secret" and PLACEHOLDER.match(m.group(2)):
+                continue
+            findings.append({"rule": rule["name"], "severity": rule["severity"], "file": f["path"], "line": lineno,
+                             "quote": mask_secret(text, rule)[:140], "message": rule["message"], "fix": rule["fix"]})
+    return findings
 
-    # File count contribution (max 3 points)
-    file_count = len(files)
-    if file_count > 20:
-        score += 3
-    elif file_count > 10:
-        score += 2
-    elif file_count > 5:
-        score += 1
 
-    # Total changes contribution (max 3 points)
-    total_changes = sum(f.get("additions", 0) + f.get("deletions", 0) for f in files)
-    if total_changes > 500:
-        score += 3
-    elif total_changes > 200:
-        score += 2
-    elif total_changes > 50:
-        score += 1
+def categorize(path: str) -> Tuple[str, int]:
+    low = path.lower()
+    for name, weight, pat in FILE_CATEGORIES:
+        if re.search(pat, low):
+            return name, weight
+    return "other", 2
 
-    # Risk severity contribution (max 4 points)
-    critical_risks = sum(1 for r in all_risks if r["severity"] == "critical")
-    high_risks = sum(1 for r in all_risks if r["severity"] == "high")
 
-    score += min(2, critical_risks)
-    score += min(2, high_risks)
-
+def complexity(files: List[Dict], findings: List[Dict]) -> int:
+    """Review-effort heuristic 1-10: size (files, changed lines) plus critical/high findings."""
+    n = len(files)
+    lines = sum(len(f["added"]) + f["deletions"] for f in files)
+    score = (3 if n > 20 else 2 if n > 10 else 1 if n > 5 else 0)
+    score += (3 if lines > 500 else 2 if lines > 200 else 1 if lines > 50 else 0)
+    score += min(2, sum(1 for r in findings if r["severity"] == "critical"))
+    score += min(2, sum(1 for r in findings if r["severity"] == "high"))
     return min(10, max(1, score))
 
 
-def analyze_commit_messages(repo_path: Path, base: str, head: str) -> Dict:
-    """Analyze commit messages in the PR."""
-    success, output = run_git_command(
-        ["git", "log", "--oneline", f"{base}...{head}"],
-        repo_path
-    )
+LABELS = [(2, "Simple"), (4, "Moderate"), (6, "Complex"), (8, "Very complex"), (10, "Critical")]
 
-    if not success or not output:
-        return {"commits": 0, "issues": []}
 
-    commits = output.strip().split("\n")
+def commit_issues(repo: Path, base: str, head: str) -> Dict:
+    ok, out = run_git(["log", "--format=%h %s", f"{base}...{head}"], repo)
+    commits = [c for c in out.splitlines() if c.strip()] if ok else []
     issues = []
+    for c in commits:
+        sha, _, msg = c.partition(" ")
+        if not re.match(r"^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?!?:", msg):
+            issues.append({"commit": sha, "quote": msg[:80], "issue": "not a conventional commit",
+                           "fix": "Rewrite as type(scope): summary, e.g. fix(auth): reject expired tokens"})
+        if len(msg) > 72:
+            issues.append({"commit": sha, "quote": msg[:80], "issue": f"subject is {len(msg)} chars (limit 72)",
+                           "fix": "Shorten the subject to 72 characters and move detail to the body"})
+    return {"commits": len(commits), "issues": issues}
 
-    for commit in commits:
-        if len(commit) < 10:
-            continue
 
-        # Check for conventional commit format
-        message = commit[8:] if len(commit) > 8 else commit  # Skip hash
+def load_diff(args) -> Tuple[Optional[str], str, Optional[Path]]:
+    """Return (diff text, source label, repo path) or exit 2."""
+    src = args.input
+    if src == "-":
+        return sys.stdin.read(), "stdin", None
+    p = Path(src)
+    if not p.exists():
+        die(f"input not found: {src}")
+    if p.is_file():
+        try:
+            return p.read_text(encoding="utf-8", errors="replace"), str(src), None
+        except OSError as exc:
+            die(f"cannot read {src}: {exc}")
+    ok, _ = run_git(["rev-parse", "--git-dir"], p)
+    if not ok:
+        die(f"{src} is neither a diff file nor a git repository")
+    ok, out = run_git(["diff", f"{args.base}...{args.head}"], p)
+    if not ok:
+        ok, out = run_git(["diff", args.base, args.head], p)
+    if not ok:
+        die(f"cannot diff {args.base}...{args.head} in {src} (unknown ref?)")
+    return out, f"git {args.base}...{args.head}", p
 
-        if not re.match(r"^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?:", message):
-            issues.append({
-                "commit": commit[:7],
-                "issue": "Does not follow conventional commit format"
-            })
 
-        if len(message) > 72:
-            issues.append({
-                "commit": commit[:7],
-                "issue": "Commit message exceeds 72 characters"
-            })
+def die(msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
+
+def analyze(text: str, source: str, repo: Optional[Path], base: str, head: str) -> Dict:
+    files = parse_diff(text)
+    if not files:
+        return {"status": "no_changes", "source": source,
+                "message": "no changed files found: empty diff or input is not a unified diff"}
+    findings: List[Dict] = []
+    out_files = []
+    for f in files:
+        cat, weight = categorize(f["path"])
+        risks = scan_file(f)
+        findings.extend(risks)
+        out_files.append({"path": f["path"], "status": f["status"], "category": cat, "priority_weight": weight,
+                          "additions": len(f["added"]), "deletions": f["deletions"], "risks": len(risks)})
+    out_files.sort(key=lambda x: (-x["priority_weight"], x["path"]))
+    findings.sort(key=lambda r: (RANK[r["severity"]], r["file"], r["line"]))
+    score = complexity(files, findings)
+    commits = commit_issues(repo, base, head) if repo else {"commits": None, "issues": []}
+    top: List[str] = []
+    for r in findings:
+        if r["rule"] not in [t.split(":")[0] for t in top] and len(top) < 3:
+            top.append(f"{r['rule']}: {r['fix']} ({r['file']}:{r['line']})")
     return {
-        "commits": len(commits),
-        "issues": issues
+        "status": "analyzed", "source": source,
+        "read": {"files": len(files), "added_lines_scanned": sum(len(f["added"]) for f in files)},
+        "summary": {"files_changed": len(out_files), "total_additions": sum(f["additions"] for f in out_files),
+                    "total_deletions": sum(f["deletions"] for f in out_files), "commits": commits["commits"],
+                    "complexity_score": score, "complexity_label": next(l for m, l in LABELS if score <= m),
+                    "complexity_note": "heuristic review-effort estimate from file count, changed lines and critical/high findings; not a defect measure"},
+        "risks": {s: [r for r in findings if r["severity"] == s] for s in SEVERITIES},
+        "files": out_files,
+        "commit_issues": commits["issues"],
+        "review_order": [f["path"] for f in out_files[:10]],
+        "next_actions": top,
+        "finding_count": len(findings),
     }
 
 
-def analyze_pr(
-    repo_path: Path,
-    base: str = "main",
-    head: str = "HEAD"
-) -> Dict:
-    """Perform complete PR analysis."""
-    # Get changed files
-    changed_files = get_changed_files(repo_path, base, head)
-
-    if not changed_files:
-        return {
-            "status": "no_changes",
-            "message": "No changes detected between branches"
-        }
-
-    # Analyze each file
-    all_risks = []
-    file_analyses = []
-
-    for file_info in changed_files:
-        filepath = file_info["path"]
-        category, weight = categorize_file(filepath)
-
-        # Get diff for the file
-        diff = get_file_diff(repo_path, filepath, base, head)
-        changes = count_changes(diff)
-        risks = analyze_diff_for_risks(diff, filepath)
-
-        all_risks.extend(risks)
-
-        file_analyses.append({
-            "path": filepath,
-            "status": file_info["status"],
-            "category": category,
-            "priority_weight": weight,
-            "additions": changes["additions"],
-            "deletions": changes["deletions"],
-            "risks": risks
-        })
-
-    # Sort by priority (highest first)
-    file_analyses.sort(key=lambda x: (-x["priority_weight"], x["path"]))
-
-    # Analyze commits
-    commit_analysis = analyze_commit_messages(repo_path, base, head)
-
-    # Calculate metrics
-    complexity = calculate_complexity_score(file_analyses, all_risks)
-
-    total_additions = sum(f["additions"] for f in file_analyses)
-    total_deletions = sum(f["deletions"] for f in file_analyses)
-
-    return {
-        "status": "analyzed",
-        "summary": {
-            "files_changed": len(file_analyses),
-            "total_additions": total_additions,
-            "total_deletions": total_deletions,
-            "complexity_score": complexity,
-            "complexity_label": get_complexity_label(complexity),
-            "commits": commit_analysis["commits"]
-        },
-        "risks": {
-            "critical": [r for r in all_risks if r["severity"] == "critical"],
-            "high": [r for r in all_risks if r["severity"] == "high"],
-            "medium": [r for r in all_risks if r["severity"] == "medium"],
-            "low": [r for r in all_risks if r["severity"] == "low"]
-        },
-        "files": file_analyses,
-        "commit_issues": commit_analysis["issues"],
-        "review_order": [f["path"] for f in file_analyses[:10]]  # Top 10 priority files
-    }
+def render_text(a: Dict) -> str:
+    if a["status"] != "analyzed":
+        return f"BLOCKED: {a['message']}"
+    s, lines = a["summary"], []
+    counts = ", ".join(f"{len(a['risks'][k])} {k}" for k in SEVERITIES if a["risks"][k])
+    verdict = f"FIX {a['finding_count']} findings ({counts})" if a["finding_count"] else "PASS: no risky patterns in added lines"
+    lines.append(f"PR ANALYSIS  source: {a['source']}")
+    lines.append(f"Read: {a['read']['files']} files, {a['read']['added_lines_scanned']} added lines scanned "
+                 f"(+{s['total_additions']}/-{s['total_deletions']})")
+    lines.append(verdict)
+    for sev in SEVERITIES:
+        for r in a["risks"][sev]:
+            lines += [f"[{sev.upper()}] {r['file']}:{r['line']}  {r['rule']}: {r['message']}",
+                      f"    > {r['quote']}", f"    fix: {r['fix']}"]
+    if a["commit_issues"]:
+        lines.append("Commit messages:")
+        for c in a["commit_issues"][:5]:
+            lines.append(f"  {c['commit']} {c['issue']}: \"{c['quote']}\" -> {c['fix']}")
+    lines.append(f"Review effort (heuristic): {s['complexity_score']}/10 {s['complexity_label']}")
+    lines.append("Review order: " + ", ".join(f"{p}" for p in a["review_order"][:5]))
+    if a["next_actions"]:
+        lines.append("Next actions:")
+        lines += [f"  {i}. {t}" for i, t in enumerate(a["next_actions"], 1)]
+    return "\n".join(lines)
 
 
-def get_complexity_label(score: int) -> str:
-    """Get human-readable complexity label."""
-    if score <= 2:
-        return "Simple"
-    elif score <= 4:
-        return "Moderate"
-    elif score <= 6:
-        return "Complex"
-    elif score <= 8:
-        return "Very Complex"
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Scan the added lines of a diff for review risks and rank files for review")
+    ap.add_argument("input", nargs="?", default=".",
+                    help="unified diff file, '-' for stdin, or a git repository (default: .)")
+    ap.add_argument("--base", "-b", default="main", help="base ref when input is a repository (default: main)")
+    ap.add_argument("--head", "-H", default="HEAD", help="head ref when input is a repository (default: HEAD)")
+    ap.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--output", "-o", help="write the report to this file")
+    args = ap.parse_args()
+    text, source, repo = load_diff(args)
+    a = analyze(text, source, repo, args.base, args.head)
+    out = json.dumps(a, indent=2) if (args.json or args.format == "json") else render_text(a)
+    if args.output:
+        Path(args.output).write_text(out + "\n", encoding="utf-8")
+        print(f"report written to {args.output}")
     else:
-        return "Critical"
-
-
-def print_report(analysis: Dict) -> None:
-    """Print human-readable analysis report."""
-    if analysis["status"] == "no_changes":
-        print("No changes detected.")
-        return
-
-    summary = analysis["summary"]
-    risks = analysis["risks"]
-
-    print("=" * 60)
-    print("PR ANALYSIS REPORT")
-    print("=" * 60)
-
-    print(f"\nComplexity: {summary['complexity_score']}/10 ({summary['complexity_label']})")
-    print(f"Files Changed: {summary['files_changed']}")
-    print(f"Lines: +{summary['total_additions']} / -{summary['total_deletions']}")
-    print(f"Commits: {summary['commits']}")
-
-    # Risk summary
-    print("\n--- RISK SUMMARY ---")
-    print(f"Critical: {len(risks['critical'])}")
-    print(f"High: {len(risks['high'])}")
-    print(f"Medium: {len(risks['medium'])}")
-    print(f"Low: {len(risks['low'])}")
-
-    # Critical and high risks details
-    if risks["critical"]:
-        print("\n--- CRITICAL RISKS ---")
-        for risk in risks["critical"]:
-            print(f"  [{risk['file']}] {risk['message']} (x{risk['count']})")
-
-    if risks["high"]:
-        print("\n--- HIGH RISKS ---")
-        for risk in risks["high"]:
-            print(f"  [{risk['file']}] {risk['message']} (x{risk['count']})")
-
-    # Commit message issues
-    if analysis["commit_issues"]:
-        print("\n--- COMMIT MESSAGE ISSUES ---")
-        for issue in analysis["commit_issues"][:5]:
-            print(f"  {issue['commit']}: {issue['issue']}")
-
-    # Review order
-    print("\n--- SUGGESTED REVIEW ORDER ---")
-    for i, filepath in enumerate(analysis["review_order"], 1):
-        file_info = next(f for f in analysis["files"] if f["path"] == filepath)
-        print(f"  {i}. [{file_info['category'].upper()}] {filepath}")
-
-    print("\n" + "=" * 60)
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze pull request for review complexity and risks"
-    )
-    parser.add_argument(
-        "repo_path",
-        nargs="?",
-        default=".",
-        help="Path to git repository (default: current directory)"
-    )
-    parser.add_argument(
-        "--base", "-b",
-        default="main",
-        help="Base branch for comparison (default: main)"
-    )
-    parser.add_argument(
-        "--head", "-H",
-        default="HEAD",
-        help="Head branch/commit for comparison (default: HEAD)"
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output in JSON format"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Write output to file"
-    )
-
-    args = parser.parse_args()
-
-    repo_path = Path(args.repo_path).resolve()
-
-    if not (repo_path / ".git").exists():
-        print(f"Error: {repo_path} is not a git repository", file=sys.stderr)
+        print(out)
+    if a["status"] != "analyzed":
         sys.exit(2)
-
-    analysis = analyze_pr(repo_path, args.base, args.head)
-
-    if args.json:
-        output = json.dumps(analysis, indent=2)
-        if args.output:
-            with open(args.output, "w") as f:
-                f.write(output)
-            print(f"Results written to {args.output}")
-        else:
-            print(output)
-    else:
-        print_report(analysis)
+    sys.exit(1 if a["finding_count"] else 0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,71 @@
+[
+ {
+  "name": "Alice VP",
+  "title_match": "VP of Marketing",
+  "company_size_fit": 200,
+  "industry_fit": "saas",
+  "pricing_page_visit": true,
+  "demo_requested": true,
+  "converted": true
+ },
+ {
+  "name": "Eve Director",
+  "title_match": "Director of Ops",
+  "company_size_fit": 1000,
+  "industry_fit": "fintech",
+  "pricing_page_visit": true,
+  "webinar_attended": true,
+  "demo_requested": true,
+  "converted": true
+ },
+ {
+  "name": "Gina Head",
+  "title_match": "Head of Growth",
+  "company_size_fit": 300,
+  "industry_fit": "software",
+  "trial_started": true,
+  "demo_requested": true,
+  "converted": true
+ },
+ {
+  "name": "Hank Manager",
+  "title_match": "Product Manager",
+  "company_size_fit": 500,
+  "industry_fit": "technology",
+  "case_study_viewed": true,
+  "content_downloaded": true,
+  "pricing_page_visit": true,
+  "converted": false
+ },
+ {
+  "name": "Carol Dev",
+  "title_match": "Developer",
+  "company_size_fit": 100,
+  "industry_fit": "saas",
+  "trial_started": true,
+  "converted": false
+ },
+ {
+  "name": "Dan Student",
+  "title_match": "Student",
+  "company_size_fit": 5,
+  "student_email": true,
+  "content_downloaded": true,
+  "converted": false
+ },
+ {
+  "name": "Frank Intern",
+  "title_match": "Intern",
+  "company_size_fit": 80,
+  "industry_fit": "retail",
+  "emails_opened_3plus": true,
+  "converted": false
+ },
+ {
+  "name": "Ivy Analyst",
+  "title_match": "Analyst",
+  "company_size_fit": 20,
+  "emails_opened_3plus": true,
+  "converted": false
+ }
+]

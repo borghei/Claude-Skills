@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -49,6 +50,18 @@ def load_spec(path: str) -> Dict[str, Any]:
         )
     if "use when" not in str(spec["description"]).lower():
         raise SystemExit("error: description needs a 'Use when <trigger>, <trigger>' clause")
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", str(spec["name"])):
+        raise SystemExit(f"error: name '{spec['name']}' must be lowercase letters, digits and hyphens (e.g. release-notes-writer)")
+    for field in ("tags", "scripts", "use_when", "inputs"):
+        value = spec.get(field)
+        if value is not None and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            raise SystemExit(f"error: '{field}' must be a list of strings, got {json.dumps(value)[:40]}")
+    for script in spec.get("scripts") or []:
+        if not re.fullmatch(r"[A-Za-z0-9_]+\.py", script):
+            raise SystemExit(f"error: script name '{script}' must be a plain file name ending in .py")
+    for field in ("title", "description", "category", "domain"):
+        if not isinstance(spec[field], str) or "\n" in spec[field]:
+            raise SystemExit(f"error: '{field}' must be a single-line string")
     return spec
 
 
@@ -189,7 +202,7 @@ def output(result: Dict[str, Any], fmt: str) -> None:
         print(json.dumps(result, indent=2))
         return
     verb = "would create" if result["dry_run"] else "created"
-    print(f"{result['skill']}: {verb} {len(result['files'])} files")
+    print(f"OK {result['skill']}: {verb} {len(result['files'])} files")
     for path in result["files"]:
         print(f"  {path}")
     if result["dry_run"]:
@@ -206,6 +219,7 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="print the planned files without writing")
     parser.add_argument("--force", action="store_true", help="overwrite existing files")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     args = parser.parse_args()
     try:
         spec = load_spec(args.input)

@@ -1,0 +1,16 @@
+{
+  "funnel": {
+    "stages": [
+      "Visit",
+      "Signup",
+      "Activation",
+      "Trial",
+      "Paid"
+    ],
+    "counts": [
+      10000,
+      5000,
+      -20
+    ]
+  }
+}

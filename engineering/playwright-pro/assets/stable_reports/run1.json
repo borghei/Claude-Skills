@@ -1,0 +1,15 @@
+{
+  "config": {"version": "1.x"},
+  "suites": [
+    {
+      "title": "login.spec.ts",
+      "file": "login.spec.ts",
+      "specs": [
+        {"title": "signs in with valid email and password", "file": "login.spec.ts",
+         "tests": [{"projectName": "chromium", "status": "expected", "results": [{"status": "passed", "duration": 1800, "retry": 0}]}]},
+        {"title": "shows an error for a wrong password", "file": "login.spec.ts",
+         "tests": [{"projectName": "chromium", "status": "expected", "results": [{"status": "passed", "duration": 900, "retry": 0}]}]}
+      ]
+    }
+  ]
+}

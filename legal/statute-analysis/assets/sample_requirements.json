@@ -1,0 +1,6 @@
+[
+ {"id": "R-001", "text": "The controller shall provide data subjects with a privacy notice at the point of collection."},
+ {"id": "R-002", "text": "The controller must encrypt personal data at rest and implement access control."},
+ {"id": "R-003", "text": "Controllers shall appoint a data protection officer and maintain training records."},
+ {"id": "R-004", "text": "The controller shall notify the supervisory authority of a breach without undue delay."}
+]

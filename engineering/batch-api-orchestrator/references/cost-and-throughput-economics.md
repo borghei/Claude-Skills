@@ -2,7 +2,7 @@
 
 How to reason about the money and time tradeoff when choosing between a realtime/streaming
 LLM path and an asynchronous batch path. This is principle-focused and vendor-neutral —
-plug your own prices into `scripts/batch_cost_estimator.py`; the defaults are placeholders.
+plug your own prices into `scripts/batch_cost_estimator.py`; the tool has no default prices, so you must supply yours.
 
 ## The ~half-cost rule of thumb
 

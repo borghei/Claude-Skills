@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dpia Assessment - Claude Skills</title>
-  <meta name="description" content="GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.">
+  <meta name="description" content="GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation check">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html">
   <meta property="og:title" content="Dpia Assessment - Claude Skills">
-  <meta property="og:description" content="GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.">
+  <meta property="og:description" content="GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation check">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Dpia Assessment", "description": "GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Dpia Assessment", "description": "GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation checks. Use when deciding whether a DPIA is required, or when logging, mitigating and reviewing DPIA risks.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Dpia Assessment</h1>
-    <p class="page-subtitle">GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.</p>
+    <p class="page-subtitle">GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation checks. Use when deciding whether a DPIA is required, or when logging, mitigating and reviewing DPIA risks.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">dpia</span><span class="tag">gdpr</span><span class="tag">data-protection</span><span class="tag">edpb</span><span class="tag">privacy-risk</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Dpia Assessment (Legal domain).
 
-GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.
+GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation checks. Use when deciding whether a DPIA is required, or when logging, mitigating and reviewing DPIA risks.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. GDPR Article 35 Data Protection Impact Assessment 
 
@@ -406,11 +408,11 @@ GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk reg
 - Quick Threshold Assessment
 
 ## Frameworks &amp; Templates You Know
-- Generate blank input template
-- python scripts/dpia_threshold_checker.py --template &gt; processing.json
+- JSON output, blank template
+- python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
 - Complete EDPB 9-criteria assessment framework:
-- → python scripts/dpia_threshold_checker.py --template &gt; processing.json
-- | `--template` | No | Generate blank input template |
+- → python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
+- | `FILE` / `--input FILE` | JSON (see `--template`) or plain-text description |
 
 ## How to Help
 When the user asks for help in this domain:
@@ -430,7 +432,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Dpia Assessment (Legal domain).
 
-GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.
+GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation checks. Use when deciding whether a DPIA is required, or when logging, mitigating and reviewing DPIA risks.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. GDPR Article 35 Data Protection Impact Assessment 
 
@@ -443,11 +445,11 @@ GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk reg
 - Quick Threshold Assessment
 
 ## Frameworks &amp; Templates You Know
-- Generate blank input template
-- python scripts/dpia_threshold_checker.py --template &gt; processing.json
+- JSON output, blank template
+- python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
 - Complete EDPB 9-criteria assessment framework:
-- → python scripts/dpia_threshold_checker.py --template &gt; processing.json
-- | `--template` | No | Generate blank input template |
+- → python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
+- | `FILE` / `--input FILE` | JSON (see `--template`) or plain-text description |
 
 ## How to Help
 When the user asks for help in this domain:
@@ -515,21 +517,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### DPIA Threshold Checker
 
-Evaluates whether a DPIA is required based on processing activity description. Checks Art. 35(3) mandatory triggers and 9 EDPB criteria.
+Screens a processing description against the Art. 35(3) triggers and the 9 EDPB criteria. Matching is a keyword heuristic on word starts; every match is quoted from your input so you can confirm it. Structured JSON input also reads the boolean flags (your own assertions).
 
 ```bash
-# Check a processing activity (interactive prompts)
-python scripts/dpia_threshold_checker.py --activity &quot;AI-based credit scoring using financial and behavioral data of retail banking customers across EU&quot;
+# From the sample JSON (fields: python3 scripts/dpia_threshold_checker.py --template)
+python3 scripts/dpia_threshold_checker.py assets/flawed_processing.json
 
-# Check from JSON description
-python scripts/dpia_threshold_checker.py --input processing.json
+# From free text
+python3 scripts/dpia_threshold_checker.py --activity &quot;Employee monitoring via CCTV in public car parks across the country&quot;
 
-# JSON output
-python scripts/dpia_threshold_checker.py --activity &quot;Employee monitoring via CCTV in workplace&quot; --json
-
-# Generate blank input template
-python scripts/dpia_threshold_checker.py --template &gt; processing.json
+# JSON output, blank template
+python3 scripts/dpia_threshold_checker.py assets/flawed_processing.json --format json
+python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
 ```
+
+Real output of the first command (excerpt):
+
+```
+DPIA REQUIRED
+Read: 59 words; assets/flawed_processing.json (JSON)
+Reasoning: Art. 35(3) mandatory trigger matched: Art. 35(3)(a), Art. 35(3)(b). ...
+Art. 35(3) mandatory triggers:
+  - Art. 35(3)(a) Systematic and extensive evaluation based on automated processing ...
+      input: &quot;AI credit scoring. AI-based credit scor&quot;
+EDPB criteria met: 7 of 9 (heuristic keyword screen, WP 248 rev.01)
+  - [1] Evaluation or scoring, including profiling and predicting
+      fix: In the DPIA, describe the model inputs and output, and add a risk of inaccurate or unfair scoring.
+```
+
+Art. 35(3)(b) fires only when special-category data AND large scale are both present. Input that does not describe personal data (fewer than 5 words, or no mention of data or data subjects) exits 2 instead of passing.
+
+**Exit codes:** 0 DPIA not required on the input; 1 DPIA required or recommended; 2 unusable input (missing/empty file, invalid JSON, wrong shape, too little description).
 
 **Checks performed:**
 - Art. 35(3)(a): Automated decision-making with legal/significant effect
@@ -547,32 +565,33 @@ python scripts/dpia_threshold_checker.py --template &gt; processing.json
 
 ### DPIA Risk Register
 
-Manages a DPIA risk register in JSON format. Add risks, apply mitigations, and calculate residual risk.
+Keeps a JSON register: add risks, record mitigations, recompute residual risk. Scores use an internal 5x5 matrix (heuristic, bands in `references/risk_scoring_methodology.md`); mitigation reductions are the assessor&#x27;s estimates, summed and floored at 1. Out-of-range values are rejected, never clamped.
 
 ```bash
-# Initialize a new risk register
-python scripts/dpia_risk_register.py init --output dpia_risks.json
-
-# Add a risk
-python scripts/dpia_risk_register.py add --register dpia_risks.json \
+python3 scripts/dpia_risk_register.py init --output dpia_risks.json
+python3 scripts/dpia_risk_register.py add --register dpia_risks.json \
   --description &quot;Unauthorized access to profiling data&quot; \
-  --rights-category &quot;right-to-privacy&quot; \
-  --likelihood 4 --severity 3
-
-# Add mitigation to a risk
-python scripts/dpia_risk_register.py mitigate --register dpia_risks.json \
+  --rights-category right-to-privacy --likelihood 4 --severity 3
+python3 scripts/dpia_risk_register.py mitigate --register dpia_risks.json \
   --risk-id 1 --measure &quot;Implement role-based access control&quot; \
   --likelihood-reduction 2 --severity-reduction 1
-
-# View risk register table
-python scripts/dpia_risk_register.py view --register dpia_risks.json
-
-# Generate residual risk summary
-python scripts/dpia_risk_register.py summary --register dpia_risks.json --json
-
-# Check Art. 36 consultation threshold
-python scripts/dpia_risk_register.py art36-check --register dpia_risks.json
+python3 scripts/dpia_risk_register.py view --register dpia_risks.json
+python3 scripts/dpia_risk_register.py summary --register dpia_risks.json --format json
+python3 scripts/dpia_risk_register.py art36-check --register dpia_risks.json
 ```
+
+Real output of `python3 scripts/dpia_risk_register.py summary --register assets/flawed_register.json` (excerpt):
+
+```
+FIX 2 issue(s)
+Read: 3 risk(s) from assets/flawed_register.json; 2 with mitigations (66.7%)
+Residual: Very High 1, High 1, Medium 1, Low 0
+Art. 36 consultation: INDICATED (internal matrix, see references)
+- #1 &quot;Biased scoring rejects loan applicants unfairly&quot; residual 16 (Very High)
+    fix: Add mitigations that bring #1 below 16, or prepare the Art. 36 consultation file before processing starts.
+```
+
+**Exit codes:** `init`, `add`, `mitigate`, `view` return 0 on success. `summary` and `art36-check` return 0 when no risk needs action, 1 when a residual risk is High or Very High (or a High inherent risk has no mitigation, in `summary`). 2 for a missing or corrupt register, an empty register (summary/art36-check), an unknown risk id or rights category, or a value out of range (likelihood/severity 1-5, reductions 0-4). `init` refuses to overwrite without `--force`.
 
 **Rights categories:** right-to-privacy, non-discrimination, freedom-of-expression, right-to-information, right-to-not-be-subject-to-automated-decisions, right-to-physical-safety
 
@@ -610,7 +629,7 @@ DPIA risk scoring from the data subject perspective:
 
 ```
 Step 1: Threshold check — determine if DPIA required
-        → python scripts/dpia_threshold_checker.py --activity &quot;description&quot;
+        → python3 scripts/dpia_threshold_checker.py --activity &quot;description&quot;
 
 Step 2: If Required or Recommended, describe the processing
         → Document purpose, legal basis, data categories, recipients, retention
@@ -620,28 +639,28 @@ Step 3: Assess necessity and proportionality
         → Verify purpose limitation, data minimization, storage limitation
 
 Step 4: Identify risks from data subject perspective
-        → python scripts/dpia_risk_register.py init --output dpia_risks.json
+        → python3 scripts/dpia_risk_register.py init --output dpia_risks.json
         → Add risks using references/risk_scoring_methodology.md catalog
 
 Step 5: Apply mitigations and calculate residual risk
-        → python scripts/dpia_risk_register.py mitigate --register dpia_risks.json ...
+        → python3 scripts/dpia_risk_register.py mitigate --register dpia_risks.json ...
 
 Step 6: Check Art. 36 consultation requirement
-        → python scripts/dpia_risk_register.py art36-check --register dpia_risks.json
+        → python3 scripts/dpia_risk_register.py art36-check --register dpia_risks.json
 
 Step 7: Document and review
-        → python scripts/dpia_risk_register.py summary --register dpia_risks.json
+        → python3 scripts/dpia_risk_register.py summary --register dpia_risks.json
 ```
 
 ### Workflow 2: Quick Threshold Assessment
 
 ```
 Step 1: Describe the processing activity
-        → python scripts/dpia_threshold_checker.py --template &gt; processing.json
+        → python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
         → Fill in processing details
 
 Step 2: Run threshold check
-        → python scripts/dpia_threshold_checker.py --input processing.json --json
+        → python3 scripts/dpia_threshold_checker.py processing.json --format json
 
 Step 3: Review verdict and reasoning
         → Required: proceed to full DPIA (Workflow 1)
@@ -656,7 +675,7 @@ Step 1: Classify AI system (EU AI Act risk level if applicable)
         → Map to DPIA triggers (automated decision-making, profiling, scoring)
 
 Step 2: Run threshold check with AI-specific indicators
-        → python scripts/dpia_threshold_checker.py --activity &quot;AI system description&quot;
+        → python3 scripts/dpia_threshold_checker.py --activity &quot;AI system description&quot;
 
 Step 3: Dual-phase risk analysis (EDPB Opinion 28/2024)
         → Phase 1: Training data risks (collection, bias, consent)
@@ -699,13 +718,14 @@ Step 5: Apply mitigations specific to AI
 ### Threshold Verdict
 
 ```
-VERDICT: DPIA REQUIRED
-Reason: Art. 35(3)(a) trigger matched (automated decision-making with legal effect)
-        + 4 of 9 EDPB criteria met (two-criterion presumption applies)
-Matched triggers: automated_decision_making, evaluation_scoring, sensitive_data, large_scale
+DPIA REQUIRED
+Reasoning: Art. 35(3) mandatory trigger matched: Art. 35(3)(a), Art. 35(3)(b). ...
+EDPB criteria met: 7 of 9 (heuristic keyword screen, WP 248 rev.01)
 ```
 
 ### Risk Register Table
+
+Illustrative rows only (not tool output):
 
 | ID | Description | Rights Category | L | S | Score | Level | Mitigation | Residual L | Residual S | Residual Score | Residual Level |
 |----|-------------|-----------------|---|---|-------|-------|------------|------------|------------|---------------|---------------|
@@ -714,17 +734,17 @@ Matched triggers: automated_decision_making, evaluation_scoring, sensitive_data,
 
 ### Residual Risk Overview
 
-```
-Total risks: 8
-Mitigated: 6 (75%)
-Residual risk distribution:
-  Low:       3 (37.5%)
-  Medium:    3 (37.5%)
-  High:      2 (25.0%)
-  Very High: 0 (0.0%)
+Real output of `python3 scripts/dpia_risk_register.py summary --register assets/sound_register.json` (exit 0):
 
-Art. 36 consultation: NOT TRIGGERED (no Very High residual risks)
 ```
+PASS
+Read: 2 risk(s) from assets/sound_register.json; 1 with mitigations (50.0%)
+Inherent: Very High 0, High 0, Medium 1, Low 1
+Residual: Very High 0, High 0, Medium 0, Low 2
+Art. 36 consultation: not indicated (internal matrix, see references)
+```
+
+Residual High risks make `summary` exit 1 and flag them. Art. 36 treats residual scores of 10-15 as a judgment call and Very High as a consultation trigger. Run `art36-check` on your own register.
 
 ---
 
@@ -785,27 +805,23 @@ Art. 36 consultation: NOT TRIGGERED (no Very High residual risks)
 
 ### dpia_threshold_checker.py
 
-Evaluates whether a DPIA is required based on Art. 35(3) triggers and EDPB criteria.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--activity &lt;text&gt;` | Yes (unless `--input` or `--template`) | Processing activity description |
-| `--input &lt;file&gt;` | Yes (unless `--activity`) | Path to JSON processing description |
-| `--template` | No | Generate blank input template |
-| `--json` | No | Output in JSON format |
+| Flag | Description |
+|------|-------------|
+| `FILE` / `--input FILE` | JSON (see `--template`) or plain-text description |
+| `--activity TEXT` | Description given inline |
+| `--template` | Print a blank JSON input template |
+| `--format text\|json` | Output format (`--json` is an alias) |
 
 ### dpia_risk_register.py
 
-Manages DPIA risk register with mitigation tracking and residual risk calculation.
+| Subcommand | Flags |
+|------------|-------|
+| `init` | `--output` (default `dpia_risks.json`), `--force` |
+| `add` | `--register`, `--description`, `--rights-category`, `--likelihood 1-5`, `--severity 1-5` |
+| `mitigate` | `--register`, `--risk-id`, `--measure`, `--likelihood-reduction 0-4`, `--severity-reduction 0-4` |
+| `view`, `summary`, `art36-check` | `--register` |
 
-| Subcommand | Description |
-|------------|-------------|
-| `init` | Create new empty risk register (`--output` required) |
-| `add` | Add risk (`--register`, `--description`, `--rights-category`, `--likelihood`, `--severity` required) |
-| `mitigate` | Add mitigation (`--register`, `--risk-id`, `--measure`, `--likelihood-reduction`, `--severity-reduction` required) |
-| `view` | Display risk register table (`--register` required) |
-| `summary` | Generate summary with distribution (`--register` required, `--json` optional) |
-| `art36-check` | Check Art. 36 consultation requirement (`--register` required) |
+All subcommands except `init` accept `--format text|json` (`--json` alias).
 
 ---
 
@@ -833,7 +849,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Dpia Assessment&quot;**
-   - Description: &quot;GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.&quot;
+   - Description: &quot;GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation checks. Use when deciding whether a DPIA is required, or when logging, mitigating and reviewing DPIA risks.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -896,21 +912,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### DPIA Threshold Checker
 
-Evaluates whether a DPIA is required based on processing activity description. Checks Art. 35(3) mandatory triggers and 9 EDPB criteria.
+Screens a processing description against the Art. 35(3) triggers and the 9 EDPB criteria. Matching is a keyword heuristic on word starts; every match is quoted from your input so you can confirm it. Structured JSON input also reads the boolean flags (your own assertions).
 
 ```bash
-# Check a processing activity (interactive prompts)
-python scripts/dpia_threshold_checker.py --activity &quot;AI-based credit scoring using financial and behavioral data of retail banking customers across EU&quot;
+# From the sample JSON (fields: python3 scripts/dpia_threshold_checker.py --template)
+python3 scripts/dpia_threshold_checker.py assets/flawed_processing.json
 
-# Check from JSON description
-python scripts/dpia_threshold_checker.py --input processing.json
+# From free text
+python3 scripts/dpia_threshold_checker.py --activity &quot;Employee monitoring via CCTV in public car parks across the country&quot;
 
-# JSON output
-python scripts/dpia_threshold_checker.py --activity &quot;Employee monitoring via CCTV in workplace&quot; --json
-
-# Generate blank input template
-python scripts/dpia_threshold_checker.py --template &gt; processing.json
+# JSON output, blank template
+python3 scripts/dpia_threshold_checker.py assets/flawed_processing.json --format json
+python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
 ```
+
+Real output of the first command (excerpt):
+
+```
+DPIA REQUIRED
+Read: 59 words; assets/flawed_processing.json (JSON)
+Reasoning: Art. 35(3) mandatory trigger matched: Art. 35(3)(a), Art. 35(3)(b). ...
+Art. 35(3) mandatory triggers:
+  - Art. 35(3)(a) Systematic and extensive evaluation based on automated processing ...
+      input: &quot;AI credit scoring. AI-based credit scor&quot;
+EDPB criteria met: 7 of 9 (heuristic keyword screen, WP 248 rev.01)
+  - [1] Evaluation or scoring, including profiling and predicting
+      fix: In the DPIA, describe the model inputs and output, and add a risk of inaccurate or unfair scoring.
+```
+
+Art. 35(3)(b) fires only when special-category data AND large scale are both present. Input that does not describe personal data (fewer than 5 words, or no mention of data or data subjects) exits 2 instead of passing.
+
+**Exit codes:** 0 DPIA not required on the input; 1 DPIA required or recommended; 2 unusable input (missing/empty file, invalid JSON, wrong shape, too little description).
 
 **Checks performed:**
 - Art. 35(3)(a): Automated decision-making with legal/significant effect
@@ -928,32 +960,33 @@ python scripts/dpia_threshold_checker.py --template &gt; processing.json
 
 ### DPIA Risk Register
 
-Manages a DPIA risk register in JSON format. Add risks, apply mitigations, and calculate residual risk.
+Keeps a JSON register: add risks, record mitigations, recompute residual risk. Scores use an internal 5x5 matrix (heuristic, bands in `references/risk_scoring_methodology.md`); mitigation reductions are the assessor&#x27;s estimates, summed and floored at 1. Out-of-range values are rejected, never clamped.
 
 ```bash
-# Initialize a new risk register
-python scripts/dpia_risk_register.py init --output dpia_risks.json
-
-# Add a risk
-python scripts/dpia_risk_register.py add --register dpia_risks.json \
+python3 scripts/dpia_risk_register.py init --output dpia_risks.json
+python3 scripts/dpia_risk_register.py add --register dpia_risks.json \
   --description &quot;Unauthorized access to profiling data&quot; \
-  --rights-category &quot;right-to-privacy&quot; \
-  --likelihood 4 --severity 3
-
-# Add mitigation to a risk
-python scripts/dpia_risk_register.py mitigate --register dpia_risks.json \
+  --rights-category right-to-privacy --likelihood 4 --severity 3
+python3 scripts/dpia_risk_register.py mitigate --register dpia_risks.json \
   --risk-id 1 --measure &quot;Implement role-based access control&quot; \
   --likelihood-reduction 2 --severity-reduction 1
-
-# View risk register table
-python scripts/dpia_risk_register.py view --register dpia_risks.json
-
-# Generate residual risk summary
-python scripts/dpia_risk_register.py summary --register dpia_risks.json --json
-
-# Check Art. 36 consultation threshold
-python scripts/dpia_risk_register.py art36-check --register dpia_risks.json
+python3 scripts/dpia_risk_register.py view --register dpia_risks.json
+python3 scripts/dpia_risk_register.py summary --register dpia_risks.json --format json
+python3 scripts/dpia_risk_register.py art36-check --register dpia_risks.json
 ```
+
+Real output of `python3 scripts/dpia_risk_register.py summary --register assets/flawed_register.json` (excerpt):
+
+```
+FIX 2 issue(s)
+Read: 3 risk(s) from assets/flawed_register.json; 2 with mitigations (66.7%)
+Residual: Very High 1, High 1, Medium 1, Low 0
+Art. 36 consultation: INDICATED (internal matrix, see references)
+- #1 &quot;Biased scoring rejects loan applicants unfairly&quot; residual 16 (Very High)
+    fix: Add mitigations that bring #1 below 16, or prepare the Art. 36 consultation file before processing starts.
+```
+
+**Exit codes:** `init`, `add`, `mitigate`, `view` return 0 on success. `summary` and `art36-check` return 0 when no risk needs action, 1 when a residual risk is High or Very High (or a High inherent risk has no mitigation, in `summary`). 2 for a missing or corrupt register, an empty register (summary/art36-check), an unknown risk id or rights category, or a value out of range (likelihood/severity 1-5, reductions 0-4). `init` refuses to overwrite without `--force`.
 
 **Rights categories:** right-to-privacy, non-discrimination, freedom-of-expression, right-to-information, right-to-not-be-subject-to-automated-decisions, right-to-physical-safety
 
@@ -991,7 +1024,7 @@ DPIA risk scoring from the data subject perspective:
 
 ```
 Step 1: Threshold check — determine if DPIA required
-        → python scripts/dpia_threshold_checker.py --activity &quot;description&quot;
+        → python3 scripts/dpia_threshold_checker.py --activity &quot;description&quot;
 
 Step 2: If Required or Recommended, describe the processing
         → Document purpose, legal basis, data categories, recipients, retention
@@ -1001,28 +1034,28 @@ Step 3: Assess necessity and proportionality
         → Verify purpose limitation, data minimization, storage limitation
 
 Step 4: Identify risks from data subject perspective
-        → python scripts/dpia_risk_register.py init --output dpia_risks.json
+        → python3 scripts/dpia_risk_register.py init --output dpia_risks.json
         → Add risks using references/risk_scoring_methodology.md catalog
 
 Step 5: Apply mitigations and calculate residual risk
-        → python scripts/dpia_risk_register.py mitigate --register dpia_risks.json ...
+        → python3 scripts/dpia_risk_register.py mitigate --register dpia_risks.json ...
 
 Step 6: Check Art. 36 consultation requirement
-        → python scripts/dpia_risk_register.py art36-check --register dpia_risks.json
+        → python3 scripts/dpia_risk_register.py art36-check --register dpia_risks.json
 
 Step 7: Document and review
-        → python scripts/dpia_risk_register.py summary --register dpia_risks.json
+        → python3 scripts/dpia_risk_register.py summary --register dpia_risks.json
 ```
 
 ### Workflow 2: Quick Threshold Assessment
 
 ```
 Step 1: Describe the processing activity
-        → python scripts/dpia_threshold_checker.py --template &gt; processing.json
+        → python3 scripts/dpia_threshold_checker.py --template &gt; processing.json
         → Fill in processing details
 
 Step 2: Run threshold check
-        → python scripts/dpia_threshold_checker.py --input processing.json --json
+        → python3 scripts/dpia_threshold_checker.py processing.json --format json
 
 Step 3: Review verdict and reasoning
         → Required: proceed to full DPIA (Workflow 1)
@@ -1037,7 +1070,7 @@ Step 1: Classify AI system (EU AI Act risk level if applicable)
         → Map to DPIA triggers (automated decision-making, profiling, scoring)
 
 Step 2: Run threshold check with AI-specific indicators
-        → python scripts/dpia_threshold_checker.py --activity &quot;AI system description&quot;
+        → python3 scripts/dpia_threshold_checker.py --activity &quot;AI system description&quot;
 
 Step 3: Dual-phase risk analysis (EDPB Opinion 28/2024)
         → Phase 1: Training data risks (collection, bias, consent)
@@ -1080,13 +1113,14 @@ Step 5: Apply mitigations specific to AI
 ### Threshold Verdict
 
 ```
-VERDICT: DPIA REQUIRED
-Reason: Art. 35(3)(a) trigger matched (automated decision-making with legal effect)
-        + 4 of 9 EDPB criteria met (two-criterion presumption applies)
-Matched triggers: automated_decision_making, evaluation_scoring, sensitive_data, large_scale
+DPIA REQUIRED
+Reasoning: Art. 35(3) mandatory trigger matched: Art. 35(3)(a), Art. 35(3)(b). ...
+EDPB criteria met: 7 of 9 (heuristic keyword screen, WP 248 rev.01)
 ```
 
 ### Risk Register Table
+
+Illustrative rows only (not tool output):
 
 | ID | Description | Rights Category | L | S | Score | Level | Mitigation | Residual L | Residual S | Residual Score | Residual Level |
 |----|-------------|-----------------|---|---|-------|-------|------------|------------|------------|---------------|---------------|
@@ -1095,17 +1129,17 @@ Matched triggers: automated_decision_making, evaluation_scoring, sensitive_data,
 
 ### Residual Risk Overview
 
-```
-Total risks: 8
-Mitigated: 6 (75%)
-Residual risk distribution:
-  Low:       3 (37.5%)
-  Medium:    3 (37.5%)
-  High:      2 (25.0%)
-  Very High: 0 (0.0%)
+Real output of `python3 scripts/dpia_risk_register.py summary --register assets/sound_register.json` (exit 0):
 
-Art. 36 consultation: NOT TRIGGERED (no Very High residual risks)
 ```
+PASS
+Read: 2 risk(s) from assets/sound_register.json; 1 with mitigations (50.0%)
+Inherent: Very High 0, High 0, Medium 1, Low 1
+Residual: Very High 0, High 0, Medium 0, Low 2
+Art. 36 consultation: not indicated (internal matrix, see references)
+```
+
+Residual High risks make `summary` exit 1 and flag them. Art. 36 treats residual scores of 10-15 as a judgment call and Very High as a consultation trigger. Run `art36-check` on your own register.
 
 ---
 
@@ -1166,27 +1200,23 @@ Art. 36 consultation: NOT TRIGGERED (no Very High residual risks)
 
 ### dpia_threshold_checker.py
 
-Evaluates whether a DPIA is required based on Art. 35(3) triggers and EDPB criteria.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--activity &lt;text&gt;` | Yes (unless `--input` or `--template`) | Processing activity description |
-| `--input &lt;file&gt;` | Yes (unless `--activity`) | Path to JSON processing description |
-| `--template` | No | Generate blank input template |
-| `--json` | No | Output in JSON format |
+| Flag | Description |
+|------|-------------|
+| `FILE` / `--input FILE` | JSON (see `--template`) or plain-text description |
+| `--activity TEXT` | Description given inline |
+| `--template` | Print a blank JSON input template |
+| `--format text\|json` | Output format (`--json` is an alias) |
 
 ### dpia_risk_register.py
 
-Manages DPIA risk register with mitigation tracking and residual risk calculation.
+| Subcommand | Flags |
+|------------|-------|
+| `init` | `--output` (default `dpia_risks.json`), `--force` |
+| `add` | `--register`, `--description`, `--rights-category`, `--likelihood 1-5`, `--severity 1-5` |
+| `mitigate` | `--register`, `--risk-id`, `--measure`, `--likelihood-reduction 0-4`, `--severity-reduction 0-4` |
+| `view`, `summary`, `art36-check` | `--register` |
 
-| Subcommand | Description |
-|------------|-------------|
-| `init` | Create new empty risk register (`--output` required) |
-| `add` | Add risk (`--register`, `--description`, `--rights-category`, `--likelihood`, `--severity` required) |
-| `mitigate` | Add mitigation (`--register`, `--risk-id`, `--measure`, `--likelihood-reduction`, `--severity-reduction` required) |
-| `view` | Display risk register table (`--register` required) |
-| `summary` | Generate summary with distribution (`--register` required, `--json` optional) |
-| `art36-check` | Check Art. 36 consultation requirement (`--register` required) |
+All subcommands except `init` accept `--format text|json` (`--json` alias).
 
 ---
 
@@ -1214,7 +1244,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Dpia Assessment&quot;**
-   - Description: &quot;GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB criteria scoring. Use for DPIA evaluations.&quot;
+   - Description: &quot;GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and the nine EDPB criteria, and keeps a DPIA risk register with residual-risk and Art. 36 consultation checks. Use when deciding whether a DPIA is required, or when logging, mitigating and reviewing DPIA risks.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1275,7 +1305,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/dpia-assessment/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/dpia-assessment/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

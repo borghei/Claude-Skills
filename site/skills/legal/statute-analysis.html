@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Statute Analysis - Claude Skills</title>
-  <meta name="description" content="Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations f">
+  <meta name="description" content="Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted &quot;notwithstanding&quot; clauses and undefined standard">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/statute-analysis.html">
   <meta property="og:title" content="Statute Analysis - Claude Skills">
-  <meta property="og:description" content="Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations f">
+  <meta property="og:description" content="Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted &quot;notwithstanding&quot; clauses and undefined standard">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/statute-analysis.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Statute Analysis", "description": "Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations from legislative text.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/statute-analysis.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Statute Analysis", "description": "Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted \"notwithstanding\" clauses and undefined standards, and classifies requirements by type, team and priority. Use when reading a statute, extracting compliance obligations from legislative text, or building an implementation matrix.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/statute-analysis.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Statute Analysis</h1>
-    <p class="page-subtitle">Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations from legislative text.</p>
+    <p class="page-subtitle">Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted &quot;notwithstanding&quot; clauses and undefined standards, and classifies requirements by type, team and priority. Use when reading a statute, extracting compliance obligations from legislative text, or building an implementation matrix.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">statute</span><span class="tag">regulation</span><span class="tag">compliance</span><span class="tag">interpretation</span><span class="tag">legal-analysis</span></div>
   </div>
@@ -393,17 +395,17 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Statute Analysis (Legal domain).
 
-Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations from legislative text.
+Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted &quot;notwithstanding&quot; clauses and undefined standards, and classifies requirements by type, team and priority. Use when reading a statute, extracting compliance obligations from legislative text, or building an implementation matrix.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready framework for reading, interpreti
 
 ## Your Key Capabilities
 - Statute Keyword Analyzer
 - Requirement Classifier
+- Exit codes (both tools)
 - Definitions Analysis
 - Operative Keywords
 - Conjunctive vs Disjunctive Analysis
-- Quick Reference
 
 ## How to Help
 When the user asks for help in this domain:
@@ -423,17 +425,17 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Statute Analysis (Legal domain).
 
-Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations from legislative text.
+Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted &quot;notwithstanding&quot; clauses and undefined standards, and classifies requirements by type, team and priority. Use when reading a statute, extracting compliance obligations from legislative text, or building an implementation matrix.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready framework for reading, interpreti
 
 ## Your Key Capabilities
 - Statute Keyword Analyzer
 - Requirement Classifier
+- Exit codes (both tools)
 - Definitions Analysis
 - Operative Keywords
 - Conjunctive vs Disjunctive Analysis
-- Quick Reference
 
 ## How to Help
 When the user asks for help in this domain:
@@ -533,39 +535,55 @@ Before interpreting any statutory provision, complete these checks:
 
 ### Statute Keyword Analyzer
 
-Scans statute text for operative keywords and classifies obligations, permissions, conditions, and exemptions.
+Scans statute text for operative language and reports findings (each quotes the sentence and gives a fix).
+Rules are drafting heuristics, not case law: `and/or` ambiguity, `notwithstanding` with no named provision,
+and open-textured standards (&quot;appropriate&quot;, &quot;reasonable&quot;, &quot;promptly&quot;) inside obligations.
 
 ```bash
-# Analyze a statute file
-python scripts/statute_keyword_analyzer.py --input statute.txt
+python3 scripts/statute_keyword_analyzer.py assets/flawed_statute.txt
+python3 scripts/statute_keyword_analyzer.py statute.txt --format json
+python3 scripts/statute_keyword_analyzer.py --text &quot;The controller shall keep records and/or logs.&quot;
+python3 scripts/statute_keyword_analyzer.py statute.txt --output analysis.json   # also saves JSON
+```
 
-# Analyze with JSON output
-python scripts/statute_keyword_analyzer.py --input regulation.txt --json
+Real output excerpt (`assets/flawed_statute.txt`, trimmed to the first two findings; the Fix text is shown in full):
 
-# Analyze inline text
-python scripts/statute_keyword_analyzer.py --text &quot;The controller shall implement appropriate technical measures...&quot;
-
-# Save analysis report
-python scripts/statute_keyword_analyzer.py --input statute.txt --output analysis.json
+```
+--- FINDINGS ---
+  [1] ambiguous-conjunction [and/or]
+      Quote: The operator shall take appropriate measures to protect records and/or logs.
+      Fix:   Resolve &#x27;and/or&#x27;: read the whole act and its recitals, then record whether ALL items are required (read &#x27;and&#x27;) or ANY one suffices (read &#x27;or&#x27;); flag for counsel if the text does not settle it.
+  [2] override-without-target [notwithstanding]
+      Quote: Notwithstanding any other provision, the operator may disclose data to a regulator.
+      Fix:   Name the provision this &#x27;notwithstanding&#x27; displaces: search the act for the conflicting provision and record it beside this clause.
+  ...
+FIX 5 issues  (read 271 characters, 3 sentences)
 ```
 
 ### Requirement Classifier
 
-Classifies statutory requirements by type, implementation team, enforcement mechanism, and penalty.
+Classifies each requirement by type, team, enforcement and priority. Requirements with no type keyword or
+no shall/must/should/may are reported as findings, not defaulted. Type confidence is a keyword-hit heuristic
+(hits/3, capped at 1), not a probability.
 
 ```bash
-# Classify requirements from a JSON list
-python scripts/requirement_classifier.py --input requirements.json
-
-# Classify with JSON output
-python scripts/requirement_classifier.py --input requirements.json --json
-
-# Classify inline requirement
-python scripts/requirement_classifier.py --text &quot;Controllers must provide data subjects with a privacy notice at the point of collection&quot;
-
-# Generate implementation matrix
-python scripts/requirement_classifier.py --input requirements.json --output matrix.json
+python3 scripts/requirement_classifier.py assets/sample_requirements.json
+python3 scripts/requirement_classifier.py assets/flawed_requirements.json --format json
+python3 scripts/requirement_classifier.py --text &quot;Controllers must provide data subjects with a privacy notice at the point of collection&quot;
+python3 scripts/requirement_classifier.py requirements.json --output matrix.json
 ```
+
+Input: a JSON list of `{&quot;id&quot;, &quot;text&quot;}` objects, or plain text with one requirement per line.
+
+### Exit codes (both tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to resolve (`FIX n issues`) |
+| 2 | Unusable input: missing or empty file, invalid JSON, or no operative legal language (`BLOCKED: reason`) |
+
+Both support `--format text|json` (`--json` is a legacy alias). Samples live in `assets/`; the runs are declared in `assets/contract.json`.
 
 ---
 
@@ -824,7 +842,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Statute Analysis&quot;**
-   - Description: &quot;Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations from legislative text.&quot;
+   - Description: &quot;Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted &quot;notwithstanding&quot; clauses and undefined standards, and classifies requirements by type, team and priority. Use when reading a statute, extracting compliance obligations from legislative text, or building an implementation matrix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -919,39 +937,55 @@ Before interpreting any statutory provision, complete these checks:
 
 ### Statute Keyword Analyzer
 
-Scans statute text for operative keywords and classifies obligations, permissions, conditions, and exemptions.
+Scans statute text for operative language and reports findings (each quotes the sentence and gives a fix).
+Rules are drafting heuristics, not case law: `and/or` ambiguity, `notwithstanding` with no named provision,
+and open-textured standards (&quot;appropriate&quot;, &quot;reasonable&quot;, &quot;promptly&quot;) inside obligations.
 
 ```bash
-# Analyze a statute file
-python scripts/statute_keyword_analyzer.py --input statute.txt
+python3 scripts/statute_keyword_analyzer.py assets/flawed_statute.txt
+python3 scripts/statute_keyword_analyzer.py statute.txt --format json
+python3 scripts/statute_keyword_analyzer.py --text &quot;The controller shall keep records and/or logs.&quot;
+python3 scripts/statute_keyword_analyzer.py statute.txt --output analysis.json   # also saves JSON
+```
 
-# Analyze with JSON output
-python scripts/statute_keyword_analyzer.py --input regulation.txt --json
+Real output excerpt (`assets/flawed_statute.txt`, trimmed to the first two findings; the Fix text is shown in full):
 
-# Analyze inline text
-python scripts/statute_keyword_analyzer.py --text &quot;The controller shall implement appropriate technical measures...&quot;
-
-# Save analysis report
-python scripts/statute_keyword_analyzer.py --input statute.txt --output analysis.json
+```
+--- FINDINGS ---
+  [1] ambiguous-conjunction [and/or]
+      Quote: The operator shall take appropriate measures to protect records and/or logs.
+      Fix:   Resolve &#x27;and/or&#x27;: read the whole act and its recitals, then record whether ALL items are required (read &#x27;and&#x27;) or ANY one suffices (read &#x27;or&#x27;); flag for counsel if the text does not settle it.
+  [2] override-without-target [notwithstanding]
+      Quote: Notwithstanding any other provision, the operator may disclose data to a regulator.
+      Fix:   Name the provision this &#x27;notwithstanding&#x27; displaces: search the act for the conflicting provision and record it beside this clause.
+  ...
+FIX 5 issues  (read 271 characters, 3 sentences)
 ```
 
 ### Requirement Classifier
 
-Classifies statutory requirements by type, implementation team, enforcement mechanism, and penalty.
+Classifies each requirement by type, team, enforcement and priority. Requirements with no type keyword or
+no shall/must/should/may are reported as findings, not defaulted. Type confidence is a keyword-hit heuristic
+(hits/3, capped at 1), not a probability.
 
 ```bash
-# Classify requirements from a JSON list
-python scripts/requirement_classifier.py --input requirements.json
-
-# Classify with JSON output
-python scripts/requirement_classifier.py --input requirements.json --json
-
-# Classify inline requirement
-python scripts/requirement_classifier.py --text &quot;Controllers must provide data subjects with a privacy notice at the point of collection&quot;
-
-# Generate implementation matrix
-python scripts/requirement_classifier.py --input requirements.json --output matrix.json
+python3 scripts/requirement_classifier.py assets/sample_requirements.json
+python3 scripts/requirement_classifier.py assets/flawed_requirements.json --format json
+python3 scripts/requirement_classifier.py --text &quot;Controllers must provide data subjects with a privacy notice at the point of collection&quot;
+python3 scripts/requirement_classifier.py requirements.json --output matrix.json
 ```
+
+Input: a JSON list of `{&quot;id&quot;, &quot;text&quot;}` objects, or plain text with one requirement per line.
+
+### Exit codes (both tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to resolve (`FIX n issues`) |
+| 2 | Unusable input: missing or empty file, invalid JSON, or no operative legal language (`BLOCKED: reason`) |
+
+Both support `--format text|json` (`--json` is a legacy alias). Samples live in `assets/`; the runs are declared in `assets/contract.json`.
 
 ---
 
@@ -1210,7 +1244,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Statute Analysis&quot;**
-   - Description: &quot;Statute and regulation interpretation framework. Use when reading statutes, classifying requirements, analyzing operative keywords, applying canons of construction, or mapping compliance obligations from legislative text.&quot;
+   - Description: &quot;Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and cross-references, flags and/or ambiguity, untargeted &quot;notwithstanding&quot; clauses and undefined standards, and classifies requirements by type, team and priority. Use when reading a statute, extracting compliance obligations from legislative text, or building an implementation matrix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1271,7 +1305,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/statute-analysis/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/statute-analysis/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

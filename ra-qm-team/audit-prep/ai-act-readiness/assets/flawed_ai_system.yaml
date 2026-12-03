@@ -1,0 +1,53 @@
+system_name: Credit scoring model
+risk_class: limited-risk
+annex_iii_areas: [essential_services]
+articles:
+  Art9_Risk_Management:
+    risk_management_system_documented: true
+    continuous_risk_identification: true
+    mitigation_measures_implemented: true
+    post_market_risk_integration: true
+  Art10_Data_Governance:
+    training_data_documented: true
+    data_quality_metrics: true
+    representativeness_analysis: true
+    bias_examination: false
+    data_preparation_documented: true
+  Art11_Technical_Documentation:
+    annex_iv_documentation: false
+    documentation_current: false
+    system_architecture_documented: true
+  Art12_Record_Keeping:
+  Art13_Transparency_Deployers:
+    instructions_for_use: false
+    performance_characteristics_documented: true
+    limitations_documented: true
+    input_output_specified: false
+  Art14_Human_Oversight:
+    oversight_measures_designed: true
+    oversight_personnel_trained: true
+    intervention_tested: true
+    stop_mechanism_tested: false
+  Art15_Accuracy_Robustness_Cyber:
+    accuracy_metrics_declared: false
+    adversarial_testing_performed: false
+    cybersecurity_documented: true
+    data_poisoning_resilience: false
+  Art17_QMS:
+    qms_documented: true
+    compliance_strategy: false
+    techniques_documented: true
+    testing_strategy: false
+  Art72_Post_Market_Monitoring:
+    monitoring_plan_documented: true
+    active_monitoring: false
+    drift_detection: false
+    periodic_reviews: false
+  Art73_Serious_Incident_Reporting:
+    incident_identification_process: false
+    15_day_reporting_capability: false
+    incident_log_maintained: false
+  Art4_AI_Literacy:
+    training_provided: false
+    role_based_content: false
+    periodic_refresh: false

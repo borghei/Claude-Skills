@@ -1,16 +1,18 @@
 ---
 name: signup-flow-cro
 description: >
-  Signup and registration flow optimization covering SSO strategy, progressive
-  profiling, field reduction, multi-step flow design, authentication UX,
-  post-submit experience, and mobile registration patterns.
+  Audit and improve signup and registration flows: SSO strategy, field reduction,
+  multi-step design, credit-card-required decision, post-submit and mobile patterns.
+  Use when a signup or trial form converts poorly, when deciding which fields to cut,
+  or when deciding whether a trial should ask for a card. Three offline tools check
+  your own JSON description and exit 0/1/2.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
   author: borghei
   category: business-growth
   domain: conversion-optimization
-  updated: 2026-03-31
+  updated: 2026-12-03
   tags: [cro, signup, registration, authentication, conversion-optimization]
 ---
 # Signup Flow CRO
@@ -38,13 +40,15 @@ Production-grade signup and registration optimization framework covering authent
 
 ---
 
+> **About the numbers.** Percentages in the tables below (SSO lift, completion ranges, CC volume loss) are practitioner rules of thumb, not sourced studies. Treat them as hypotheses to test, never as targets or forecasts.
+
 ## Clarify First
 
 Before optimizing the signup flow, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
 - **Flow type:** free trial, freemium, paid, or waitlist (determines friction tolerance and minimum field set).
 - **B2B or B2C:** B2B tolerates more fields; B2C needs minimal friction (sets SSO priority and field count).
-- **Current fields + completion rate + drop-off:** baseline and the friction point to cut (each removed field ~+10%).
+- **Current fields + completion rate + drop-off:** baseline and the friction point to cut (fewer fields usually help; measure your own effect).
 - **Data truly needed before first product use:** separates must-have fields from those to defer or enrich (the "Before First Use" test).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
@@ -70,16 +74,16 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Authentication Methods Ranked by Friction
 
-| Method | Friction Level | Best For | Conversion Impact |
+| Method | Friction Level | Best For | Expected Effect (unsourced heuristics, not measured) |
 |--------|---------------|----------|------------------|
-| Google SSO (one-click) | Very low | B2B SaaS, productivity tools | +15-30% vs email+password |
-| Apple Sign In | Very low | iOS/Mac-heavy audience | +10-20% on Apple devices |
-| Microsoft SSO | Low | Enterprise B2B | +10-15% for enterprise |
-| GitHub SSO | Low | Developer tools | +15-25% for dev audience |
-| Magic link (email) | Low | Security-conscious, B2B | +5-10% vs password |
+| Google SSO (one-click) | Very low | B2B SaaS, productivity tools | Typically lower friction than email+password (unsourced; test) |
+| Apple Sign In | Very low | iOS/Mac-heavy audience | Lower friction on Apple devices (unsourced; test) |
+| Microsoft SSO | Low | Enterprise B2B | Fits enterprise identity (unsourced; test) |
+| GitHub SSO | Low | Developer tools | Fits developer audience (unsourced; test) |
+| Magic link (email) | Low | Security-conscious, B2B | No password to remember (unsourced; test) |
 | Email + password | Medium | Universal fallback | Baseline |
 | Phone + OTP | Medium | Mobile-first, B2C | Varies by market |
-| Email + password + verification | High | When verification is required | -10-20% vs no verification |
+| Email + password + verification | High | When verification is required | Adds a step before first use (unsourced; test) |
 
 ### SSO Strategy Decision
 
@@ -215,9 +219,9 @@ For every field, ask: **Does the product literally not function without this dat
 
 | Approach | Signup Volume | Trial Quality | Trial-to-Paid | Net Revenue |
 |----------|-------------|---------------|---------------|-------------|
-| No CC required | Higher (+40-80%) | Lower (more tire-kickers) | Lower (2-15%) | Often higher net |
-| CC required | Lower | Higher (committed) | Higher (40-70%) | Depends on volume |
-| CC with "$0 charge" | Middle | Middle | Middle (20-40%) | Middle |
+| No CC required | Higher | Lower (more tire-kickers) | Lower | Often higher net |
+| CC required | Lower | Higher (committed) | Higher | Depends on volume |
+| CC with "$0 charge" | Middle | Middle | Middle | Middle |
 
 ### Recommendation Framework
 
@@ -383,7 +387,7 @@ Collect information over multiple sessions instead of one long form.
 
 | Test | Hypothesis | Metric |
 |------|-----------|--------|
-| Add Google SSO | SSO increases completion by 15-30% | Signup completion rate |
+| Add Google SSO | SSO raises completion (size unknown; measure) | Signup completion rate |
 | Remove non-essential fields | Fewer fields = higher completion | Completion rate + activation rate |
 | Single-step vs multi-step | Multi-step feels easier for 5+ field forms | Completion rate |
 | CC required vs not | No CC increases volume enough to offset lower conversion | Net revenue |
@@ -404,12 +408,12 @@ Collect information over multiple sessions instead of one long form.
 
 | Metric | Formula | Benchmark |
 |--------|---------|-----------|
-| Signup page visit-to-completion | Completions / Page views | 30-50% (B2B), 40-60% (B2C) |
-| SSO adoption rate | SSO signups / Total signups | 30-60% when offered |
+| Signup page visit-to-completion | Completions / Page views | Set from your own baseline |
+| SSO adoption rate | SSO signups / Total signups | Set from your own baseline |
 | Field-level drop-off | Abandonment per field | Identify highest-drop field |
 | Time to complete | Median seconds from first interaction to submit | < 45s for simple, < 2min for multi-step |
 | Mobile completion rate | Mobile completions / Mobile page views | Should be within 15% of desktop |
-| Email verification rate | Verified / Total signups | > 70% within 48 hours |
+| Email verification rate | Verified / Total signups | Set from your own baseline |
 
 ---
 
@@ -429,47 +433,57 @@ Collect information over multiple sessions instead of one long form.
 
 ## Tool Reference
 
+Run from the skill folder. All three read a JSON file you write about your own flow, print a verdict line first, quote the value they found, and give a fix. Missing keys are reported as "not provided", never scored or defaulted. `--json` is an alias for `--format json`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No issues (or, for the card analyzer, the recommendation matches your current model) |
+| 1 | Issues found (or the analyzer recommends a change) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, missing required key. One line on stderr, prefixed `BLOCKED:` |
+
 ### 1. signup_field_auditor.py
 
-Audits a signup form configuration for unnecessary fields, missing enrichment opportunities, and friction points. Evaluates each field against the "Before First Use" test and recommends which to keep, defer, or enrich.
+Applies the "Before First Use" test to each form field. Input: `signup_type` (freemium, free_trial, free_trial_sales_assisted, paid, waitlist, enterprise_trial), optional `has_sso`, and `fields` (each needs `name`; optional `required`, `checked_by_default`). Fields in the minimum set for your signup type are never flagged. Outputs a paste-ready recommended field list.
 
 ```bash
-python scripts/signup_field_auditor.py fields.json --format text
-python scripts/signup_field_auditor.py fields.json --format json
+python3 scripts/signup_field_auditor.py assets/flawed_fields.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `fields.json` | positional | Path to JSON file with form field configuration |
-| `--format` | optional | Output format: `text` (default) or `json` |
+```text
+FIX 6 issues
+Read 8 fields for signup_type=free_trial; minimum is email, password.
+
+1. full_name: Personalization only -- defer or get from SSO
+   Found: "full_name"
+   Fix: Remove "full_name" from the signup form and collect it later via: onboarding or SSO auto-fill.
+...
+Recommended form (paste-ready): email, password, consent_marketing
+```
 
 ### 2. signup_flow_scorer.py
 
-Scores a complete signup flow against conversion best practices. Evaluates SSO availability, field count, step count, mobile optimization, error handling, and post-submit experience. Outputs a 0-100 score with itemized improvements.
+Checks a flow description (sections `fields`, `authentication`, `flow_structure`, `mobile`, `error_handling`, `post_submit`, `security_ux`; see `assets/sample_flow.json`). There is no 0-100 score, because a weighted sum of yes/no answers cannot discriminate. The result is pass/fail per check, with unprovided keys listed separately.
 
 ```bash
-python scripts/signup_flow_scorer.py flow.json --format text
-python scripts/signup_flow_scorer.py flow.json --format json
+python3 scripts/signup_flow_scorer.py assets/flawed_flow.json --format json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `flow.json` | positional | Path to JSON file with signup flow configuration |
-| `--format` | optional | Output format: `text` (default) or `json` |
 
 ### 3. cc_requirement_analyzer.py
 
-Analyzes whether to require a credit card for trial signup. Takes business metrics (ACV, trial-to-paid rate, support costs, competitors) and recommends CC-required, CC-free, or "$0 charge" approach with projected volume and revenue impact.
+Weighs six factors (internal heuristic) and compares the result with `current_model`. Break-even trial-to-paid rates are arithmetic on your numbers at three illustrative signup changes (20, 40, 60%); it does not assume how many signups a card removes. Required keys: see `assets/sample_business.json`.
 
 ```bash
-python scripts/cc_requirement_analyzer.py business.json --format text
-python scripts/cc_requirement_analyzer.py business.json --format json
+python3 scripts/cc_requirement_analyzer.py assets/flawed_business.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `business.json` | positional | Path to JSON file with business metrics |
-| `--format` | optional | Output format: `text` (default) or `json` |
+```text
+CHANGE: recommend cc_required (you run cc_free)
+Confidence: high (heuristic score +7)
+...
+  - If a card removes 40% of signups, trial-to-paid must reach 6.7% (from 4%) just to keep the same paying customers.
+```
 
 ---
 
@@ -477,7 +491,7 @@ python scripts/cc_requirement_analyzer.py business.json --format json
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Signup completion rate below 30% (B2B) or 40% (B2C) | Too many fields, no SSO option, or form on a separate page from the CTA | Reduce to email-only or SSO; keep form on the same page as the value proposition; each removed field improves conversion ~10% |
+| Signup completion rate well below your own baseline or target | Too many fields, no SSO option, or form on a separate page from the CTA | Reduce to email-only or SSO; keep form on the same page as the value proposition; test the effect of each removed field |
 | SSO adoption rate below 30% when offered | SSO buttons placed below the email form, or wrong SSO providers for the audience | Move SSO buttons above the email form with "or" divider; match SSO to audience (Google for B2B, Apple for iOS users) |
 | Mobile completion rate >15% below desktop | Form not optimized for touch (small inputs, wrong keyboard types, no auto-fill) | Ensure 44px min touch targets, use type="email"/type="tel", enable browser auto-fill, pin CTA to bottom of viewport |
 | High drop-off on password field | Complex password requirements shown only after submission, or no password visibility toggle | Show requirements as real-time checklist, add show/hide toggle, consider magic link or SSO to eliminate password entirely |
@@ -489,11 +503,11 @@ python scripts/cc_requirement_analyzer.py business.json --format json
 
 ## Success Criteria
 
-- Signup page visit-to-completion rate reaches 30-50% (B2B) or 40-60% (B2C) within 60 days of optimization
-- SSO adoption reaches 30-60% of total signups when SSO is properly offered
+- Signup page visit-to-completion rate rises above your pre-optimization baseline within 60 days
+- SSO adoption is tracked against your own baseline once SSO is offered
 - Median time-to-complete stays below 45 seconds for simple flows and below 2 minutes for multi-step
 - Mobile completion rate falls within 15% of desktop completion rate
-- Email verification rate exceeds 70% within 48 hours of signup
+- Email verification rate is tracked against your own baseline
 - Field-level drop-off analysis shows no single field causing >10% incremental abandonment
 - Post-signup activation rate (first key action) improves alongside signup rate (not a vanity metric tradeoff)
 
@@ -505,7 +519,7 @@ python scripts/cc_requirement_analyzer.py business.json --format json
 
 **Out of scope:** Post-signup onboarding and activation (use onboarding-cro), non-registration forms like lead capture or contact forms (use form-cro), landing page conversion before the signup form (use page-cro), in-app upgrade and paywall flows (use paywall-upgrade-cro). Scripts operate on local data only -- no integrations with authentication providers (Auth0, Clerk, etc.) or analytics platforms.
 
-**Limitations:** Conversion benchmarks are aggregate SaaS/app industry data and vary by vertical, price point, and audience. SSO adoption rates depend heavily on audience composition (developer audiences adopt GitHub SSO at 40%+, while SMB audiences may prefer email). Credit card requirement analysis is modeled on industry averages -- actual impact requires A/B testing in your specific context. Progressive profiling recommendations assume standard SaaS lifecycle stages.
+**Limitations:** Conversion benchmarks are aggregate SaaS/app industry data and vary by vertical, price point, and audience. SSO adoption rates depend heavily on audience composition (developer audiences tend to adopt GitHub SSO more, while SMB audiences may prefer email). Credit card requirement analysis is modeled on industry averages -- actual impact requires A/B testing in your specific context. Progressive profiling recommendations assume standard SaaS lifecycle stages.
 
 ---
 

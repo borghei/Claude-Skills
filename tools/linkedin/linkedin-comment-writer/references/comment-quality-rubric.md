@@ -19,7 +19,7 @@ in their own corner of the network.
 | CW-02 Too long | Warn / block | Words above the target (default 90); characters above the ceiling (default 1000) blocks | Whether the length is earned by a direct question that needs a full answer |
 | CW-03 Compliment only | Block / warn | Praise phrases with fewer than six content words left over; a praise opener followed by substance is a warning | Sincere, specific praise ("the table in your third paragraph changed how I…") — that passes because it carries content |
 | CW-04 Echo | Block | Share of the draft's content vocabulary also found in the post, at or above 60% | Paraphrase with synonyms. A summary in fresh words slips through; the manual check catches it |
-| CW-05 No anchor | Warn | Fewer than two content words shared with the post | A comment that quotes the idea without the vocabulary; read the warning, then judge |
+| CW-05 No anchor | Warn at one shared word, Block at zero | Fewer than two content words shared with the post; zero means the draft would fit any post | A comment that quotes the idea without the vocabulary; read the warning, then judge |
 | CW-06 No specific | Block | Absence of any number, first-hand marker, dated reference, or question of eight words or more | Whether the number is real. This rule rewards specifics and therefore tempts invention — see the manual check |
 | CW-07 Pitch | Block | Links, message asks, bio pointers, referral phrases, any name in `commenter.own_brands` | A pitch phrased as a story ("a tool I happen to have built…") with no listed name |
 | CW-08 Tag-farming | Block | More than one @-mention | Whether the single mention is welcome |

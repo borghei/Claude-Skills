@@ -1,0 +1,7 @@
+control_id,name,risk
+A.5.1,Policies for information security,medium
+A.8.2,Privileged access rights,critical
+A.8.15,Logging,severe
+A.8.15,Logging again,high
+A.9.9,Not a real control,low
+A.7.1,Physical security perimeters,

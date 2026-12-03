@@ -37,14 +37,14 @@ would use, not your product's language.}
 
 > Subject: your Snowflake migration
 >
-> Hi Priya,
+> Hi {first name},
 >
-> Saw your post about migrating the analytics stack to Snowflake last month — congrats on shipping that. We've helped four data teams in similar moves cut warehouse spend 30-40% by tuning warehouse sizing and query routing in the first 90 days post-migration.
+> Saw your post about migrating the analytics stack to Snowflake last month — congrats on shipping that. {One sentence on what you actually did for a comparable team, with a result you can source. Omit it if you have none.}
 >
 > Curious — what's been the biggest unexpected cost line item since you cut over?
 >
-> — Mo
-> previously @ Mode Analytics, now building cost-tuning tooling for Snowflake teams
+> — {Your name}
+> {One true line about your background}
 
 ---
 

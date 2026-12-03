@@ -54,26 +54,47 @@ python3 scripts/diff_scope_check.py --diff assets/sample_focused.diff --allow 's
 python3 scripts/diff_scope_check.py --diff assets/sample_sprawling.diff --allow 'src/auth/*'   # 5 findings (exit 1)
 ```
 
-Or straight from git, as a pre-PR checklist step:
+Real output of the second command (trimmed):
+
+```
+Read 5 file(s). Total: +7 -6; tests touched: 0
+
+FIX 5 issue(s):
+  - 5 non-test files changed (budget 3): src/auth/email.py, ... Fix: keep only the root-cause file(s); ...
+  - src/auth/session.py: 1 whitespace/formatting-only hunk(s). Fix: revert them (git checkout -p src/auth/session.py)
+  - dependency change bundled with code change: requirements.txt. Fix: land the dependency change in its own PR
+```
+
+Straight from git, as a pre-PR checklist step:
 
 ```bash
 git diff main...HEAD | python3 scripts/diff_scope_check.py --diff - --format json
 ```
 
-Optional, when there is no stack trace to start from:
+Optional, when there is no stack trace to start from (a sample codebase ships in `assets/sample_repo`):
 
 ```bash
-python3 scripts/change_scope_analyzer.py --bug "Login fails when email has + character" --path ./src
+python3 scripts/change_scope_analyzer.py --bug "Login fails when email has + character" --path assets/sample_repo
 ```
+
+## Exit Codes
+
+| Code | `diff_scope_check.py` | `change_scope_analyzer.py` |
+|------|-----------------------|----------------------------|
+| 0 | focused: `PASS` | at least one candidate file: `PASS` |
+| 1 | scope findings: `FIX n issue(s)` | no file matched the keywords: `BLOCKED` |
+| 2 | unreadable input, not a unified diff, negative budget | empty `--bug`, missing path, no source files under it |
+
+Both accept `--format text|json` (`--json` is an alias). JSON output carries a `verdict` field.
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `diff_scope_check.py` | Reads a unified diff; flags non-test files over budget, lines over budget, files outside `--allow`, whitespace-only hunks, lockfile/manifest changes bundled with code, and a missing test change | `--diff <file or ->`, `--allow <globs>`, `--max-files`, `--max-lines`, `--no-test-required`, `--format text|json` | 0 focused, 1 findings, 2 unreadable or not a diff |
-| `change_scope_analyzer.py` | Keyword and import heuristics from the bug text to rank candidate files, estimate scope and risk | `--bug`, `--path`, `--extensions`, `--format human|json` | 0, 2 bad arguments |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `diff_scope_check.py` | Reads a unified diff; flags non-test files over budget, lines over budget, files outside `--allow`, whitespace-only hunks, lockfile/manifest changes bundled with code, and a missing test change. Each finding names the files and gives a fix. | `--diff <file or ->`, `--allow <globs>`, `--max-files` (default 3), `--max-lines` (default 60), `--no-test-required` |
+| `change_scope_analyzer.py` | Keyword heuristic: ranks files whose name or content matches words in the bug text. A file is listed only if a keyword matches its name or content. It does not estimate lines or risk. | `--bug`, `--path`, `--extensions` |
 
-`change_scope_analyzer.py` matches words in the bug text against file names and contents. It misses dynamic dispatch, reflection and config-driven paths, and it can rank files on generic words ("fails"). Prefer evidence (traces, tests, git history) over its ranking.
+The budgets (3 files, 60 lines) are team heuristics, not measured thresholds; set them per repo. `change_scope_analyzer.py` misses dynamic dispatch, reflection and config-driven paths. Prefer evidence (traces, tests, git history) over its ranking.
 
 ## Anti-Patterns
 
@@ -100,7 +121,7 @@ python3 scripts/change_scope_analyzer.py --bug "Login fails when email has + cha
 ## Files
 
 - `scripts/diff_scope_check.py`, `scripts/change_scope_analyzer.py` — the tools above.
-- `assets/sample_focused.diff` (one source file plus a test), `assets/sample_sprawling.diff` (five files, formatting noise, a dependency bump, no test).
+- `assets/sample_focused.diff` (one source file plus a test), `assets/sample_sprawling.diff` (five files, formatting noise, a dependency bump, no test), `assets/malformed.diff` (not a diff, exit 2), `assets/sample_repo/` (tiny codebase for the analyzer), `assets/contract.json`.
 - `evals/` — prompt cases and a grader for this skill's behaviour.
 
 ## Reference Documentation

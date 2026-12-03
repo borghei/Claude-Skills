@@ -1,0 +1,4 @@
+{"company": "FlawedCo", "arr": 2000000, "quarterly_expenses": 1100000, "cash_balance": 1500000, "projection_quarters": 8,
+ "scenarios": {
+  "base": {"name": "Base", "probability": 0.6, "quarterly_arr_growth_pct": 5, "quarterly_expense_growth_pct": 4, "gross_margin_pct": 65, "quarterly_churn_pct": 3},
+  "downside": {"name": "Downside", "probability": 0.4, "quarterly_arr_growth_pct": 2, "quarterly_expense_growth_pct": 3, "gross_margin_pct": 60, "quarterly_churn_pct": 4}}}

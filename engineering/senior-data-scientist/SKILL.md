@@ -2,8 +2,8 @@
 name: senior-data-scientist
 description: >
   Experiment sizing, feature profiling with leakage checks, and model evaluation from saved
-  predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features,
-  or scoring a model before release.
+  predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for
+  leaky or redundant features before modeling, or deciding if a model is ready to release.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -54,11 +54,32 @@ Three standard-library Python tools. Each takes `--format text|json`, prints a s
 
 | Script | Purpose | Example |
 |--------|---------|---------|
-| `scripts/experiment_designer.py` | Per-arm sample size, power and test duration for a two-proportion or difference-in-means A/B test, with Bonferroni adjustment for extra arms and warnings for underpowered or very long designs | `python scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000` |
-| `scripts/feature_engineering_pipeline.py` | Profiles a CSV (types, nulls, cardinality, quantiles, skew), flags constant, ID-like and highly correlated columns, scores features against a target, flags leakage suspects, and drafts a keep/transform/drop plan | `python scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned` |
-| `scripts/model_evaluation_suite.py` | Scores saved predictions: classification (confusion matrix, precision, recall, F1, ROC AUC, log loss, Brier) or regression (MAE, RMSE, R², MAPE), side by side, with a fold stability check and pass/fail against thresholds | `python scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json` |
+| `scripts/experiment_designer.py` | Per-arm sample size, power and test duration for a two-proportion or difference-in-means A/B test, with Bonferroni adjustment for extra arms and warnings for underpowered or very long designs | `python3 scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000` |
+| `scripts/feature_engineering_pipeline.py` | Profiles a CSV (types, nulls, cardinality, quantiles, skew), flags constant, ID-like and highly correlated columns, scores features against a target, flags leakage suspects, and drafts a keep/transform/drop plan | `python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned` |
+| `scripts/model_evaluation_suite.py` | Scores saved predictions: classification (confusion matrix, precision, recall, F1, ROC AUC, log loss, Brier) or regression (MAE, RMSE, R², MAPE), side by side, with a fold stability check and pass/fail against thresholds | `python3 scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json` |
 
-Exit codes: `0` the run completed (a NOT READY verdict or an underpowered warning is still exit 0; read the verdict); `2` bad input (missing or malformed file, unknown column, invalid value, existing output without `--force`).
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: design has no warnings other than the Bonferroni and under-7-days notes (both informational); no leakage suspects or correlated pairs; every model meets its thresholds. |
+| `1` | Findings to act on: an underpowered, very long or sub-1%-baseline design (a design that needs under 7 days prints a WARNING to run a full week but still exits 0); leakage suspects or correlated pairs; a model that is NOT READY. A run where no threshold could be evaluated prints `NO VERDICT: no thresholds evaluated` and exits 0; it is not a pass. |
+| `2` | Unusable input: missing or malformed file, unknown column, invalid value, single-class target, existing output without `--force`. One-line message on stderr. |
+
+Text output ends with a verdict line (`PASS: ...` or `FIX n issue(s)`); `--format json` adds `verdict` and the findings list.
+
+Real run (`python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned`, exit 1):
+
+```
+  Leakage suspects: refund_issued
+  refund_issued     drop      leakage suspect: |association| >= 0.9 with target. confirm it is known before the outcome
+  annual_spend      drop      redundant with monthly_spend (r = 1.0)
+FIX 2 issue(s): drop or review the flagged columns above
+```
+
+`assets/customers_sample.csv` exits 1 even without `--target`: `annual_spend` and `monthly_spend` are a correlated pair, which is a finding in its own right.
+
+Samples in `assets/`: `experiment_design.json` / `clean_customers.csv` (exit 0), `flawed_experiment.json` / `customers_sample.csv` (exit 1), `malformed_*` (exit 2). `predictions_sample.csv` exits 0 with `--predictions gbm_v2` and 1 with all columns (rules_flag fails). `assets/contract.json` lists every run.
 
 > For hypothesis testing, causal inference, and regression analysis, use inline scipy/statsmodels — see [references/statistical_methods_advanced.md](references/statistical_methods_advanced.md).
 

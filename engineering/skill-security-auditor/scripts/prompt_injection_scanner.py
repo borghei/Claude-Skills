@@ -396,6 +396,25 @@ def format_human_readable(report: ScanReport) -> str:
     return "\n".join(lines)
 
 
+def unusable_reason(files: List[str], label: str, target: str):
+    """Return a one-line reason when there is nothing real to scan, else None."""
+    if not files:
+        return f"nothing to scan in '{target}' ({label})"
+    has_content = False
+    for fp in files:
+        try:
+            with open(fp, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        if data.strip():
+            has_content = True
+            break
+    if not has_content:
+        return f"'{target}' has no readable content (empty or unreadable {label})"
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Scan markdown and text files for prompt injection patterns. "
@@ -419,23 +438,32 @@ def main() -> None:
         help="Strict mode: any HIGH finding upgrades verdict to FAIL",
     )
     parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         default=False,
         dest="json_output",
-        help="Output results as JSON instead of human-readable text",
+        help="Alias for --format json",
     )
     args = parser.parse_args()
+    if args.format == "json":
+        args.json_output = True
 
     target = os.path.abspath(args.target)
     if not os.path.exists(target):
-        print(f"Error: target '{args.target}' does not exist.", file=sys.stderr)
+        print(f"UNUSABLE: target '{args.target}' does not exist.", file=sys.stderr)
         sys.exit(2)
 
     files = collect_files(target)
-    if not files:
-        print(f"No scannable files found in '{args.target}'.", file=sys.stderr)
-        sys.exit(0)
+    why = unusable_reason(files, "no .md/.txt/.yaml/.yml files", args.target)
+    if why:
+        print(f"UNUSABLE: {why}", file=sys.stderr)
+        sys.exit(2)
 
     all_findings: List[Finding] = []
     for f in files:
@@ -463,7 +491,7 @@ def main() -> None:
     else:
         print(format_human_readable(report))
 
-    sys.exit(1 if verdict == "FAIL" else 0)
+    sys.exit(1 if verdict in ("FAIL", "WARN") else 0)
 
 
 if __name__ == "__main__":

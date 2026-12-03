@@ -309,6 +309,8 @@ Outside counsel provides advice and guidance while in-house handles execution.
 
 ### Cost Benchmarks
 
+> Heuristic planning ranges only, not sourced from a published survey. Replace them with quotes from your own panel counsel before budgeting.
+
 | Matter Type | Typical Range | Key Cost Drivers |
 |-------------|---------------|-----------------|
 | Single-plaintiff employment | $50K - $300K | Discovery scope, depositions, trial vs. settlement |

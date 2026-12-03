@@ -1,0 +1,7 @@
+[{"name":"Globex Health","type":"Monolith lift","compliance":"hipaa",
+"horizontal_scaling":2,"auto_scaling":1,"load_balancing":6,"data_partitioning":3,
+"authentication":6,"authorization":4,"encryption":5,"audit_logging":2,
+"api_design":6,"event_driven":3,"data_consistency":5,"error_handling":4,
+"high_availability":3,"disaster_recovery":2,"monitoring":4,
+"response_time":6,"throughput":5,"caching":4,"optimization":"fast",
+"modularity":3,"documentation":4,"deployment":5,"testing":2}]

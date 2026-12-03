@@ -76,12 +76,12 @@ version: 1.0.0
 Tools accept arguments that adapt their behavior:
 
 ```bash
-# Different output formats
-python scripts/analyzer.py . --format json
-python scripts/analyzer.py . --format text
+# Different output formats (every tool takes --format text|json)
+python3 engineering/code-reviewer/scripts/code_quality_checker.py . --format json
+python3 engineering/code-reviewer/scripts/code_quality_checker.py . --format text
 
 # Filter by severity
-python scripts/scanner.py . --min-severity high
+python3 engineering/senior-security/scripts/secret_scanner.py . --severity high
 ```
 
 To permanently change a tool's defaults, edit the script's `argparse` defaults or wrap it in a shell alias.

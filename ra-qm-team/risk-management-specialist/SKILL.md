@@ -1,9 +1,10 @@
 ---
 name: risk-management-specialist
 description: >
-  Medical device risk management specialist implementing ISO 14971 throughout
-  product lifecycle. Provides risk analysis, risk evaluation, risk control, and
-  post-production information analysis.
+  Medical device risk management per ISO 14971: risk analysis, evaluation,
+  control, residual risk and post-production review. Use when you have a hazard
+  register (CSV/JSON) to check for unacceptable or unreduced risks, need a
+  P x S or FMEA RPN rating, or are planning an ISO 14971 risk file.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -46,16 +47,53 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# ISO 14971 risk level (probability × severity, 1-5 each)
-python scripts/risk_matrix_calculator.py --probability 3 --severity 4
+# Check a hazard register (CSV or JSON): flags High/Unacceptable risk and Medium risk with no ALARP rationale
+python3 scripts/risk_matrix_calculator.py assets/flawed_register.csv
 
-# FMEA Risk Priority Number (severity / occurrence / detection, 1-10 each)
-python scripts/risk_matrix_calculator.py --fmea --severity 8 --occurrence 4 --detection 3
+# Same, machine-readable
+python3 scripts/risk_matrix_calculator.py assets/flawed_register.csv --format json
 
-# Guided interactive assessment, or list the full criteria scales
-python scripts/risk_matrix_calculator.py --interactive
-python scripts/risk_matrix_calculator.py --list-criteria
+# FMEA register (severity, occurrence, detection per row; severity 1-10)
+python3 scripts/risk_matrix_calculator.py assets/fmea_register.json
+
+# One rating: P x S (1-5 each) or FMEA S/O/D (1-10 each)
+python3 scripts/risk_matrix_calculator.py --probability 3 --severity 4
+python3 scripts/risk_matrix_calculator.py --fmea --severity 8 --occurrence 4 --detection 3
+
+# Show the matrix or the scales
+python3 scripts/risk_matrix_calculator.py --show-matrix
+python3 scripts/risk_matrix_calculator.py --list-criteria
 ```
+
+Register columns (case-insensitive): `id`, `hazard`, `probability`, `severity`, optional `residual_probability`,
+`residual_severity`, `controls`; or `severity`, `occurrence`, `detection` for FMEA rows. When residual
+values are given, residual risk is the one evaluated. Missing ratings are reported as unscored, never as zero.
+
+Real output (`assets/flawed_register.csv`):
+
+```
+Read 5 hazard row(s) from assets/flawed_register.csv; scored 5, unscored 0.
+Levels: High 2, Low 1, Medium 1, Unacceptable 1
+- [H1] initial risk Unacceptable: H1 (Infusion over-delivery from unit error): P4 x S5 = Unacceptable
+    fix: Add or strengthen a risk control (inherent safety first), record residual P/S, and re-evaluate; design change is mandatory
+...
+FIX 4 finding(s)
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (single rating: Low/Medium, or RPN of 100 or less) |
+| 1 | Findings: High/Unacceptable risk, Medium risk without controls, RPN over 100, or an invalid rating in a row |
+| 2 | Unusable input: missing/empty file, no recognised columns, bad JSON, rating out of range |
+
+## Limits
+
+The 5x5 matrix, the probability/severity wording and the RPN bands (50/100/200) are an illustrative
+common-practice template, an internal heuristic. ISO 14971 prescribes no matrix: use the acceptability
+criteria in your own Risk Management Plan, and edit the tables at the top of the script to match.
+RPN alone is a weak ranking; do not rely on detection to lower a high-severity risk.
 
 ## References
 

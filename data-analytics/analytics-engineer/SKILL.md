@@ -2,8 +2,10 @@
 name: analytics-engineer
 description: >
   Analytics engineering across data modeling, dbt, transformation, and semantic
-  layers. Use when building dbt models, designing star schemas, writing staging
-  or mart SQL, configuring data tests, or optimizing warehouse queries.
+  layers, with tools that check a dbt manifest/catalog (model quality, downstream
+  impact, schema drift, model docs). Use when building dbt models, designing star
+  schemas, writing staging or mart SQL, configuring data tests, optimizing
+  warehouse queries, or before merging a dbt change that may break dashboards.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -266,21 +268,49 @@ For full CI/CD pipeline configuration, see `REFERENCE.md`.
 
 ## Scripts
 
+Run from this skill folder. The tools read dbt artifacts (`dbt compile` writes `target/manifest.json`, `dbt docs generate` writes `target/catalog.json`) and never query the warehouse.
+
 ```bash
-python scripts/impact_analyzer.py --model dim_customer
-python scripts/schema_diff.py --source prod --target dev
-python scripts/doc_generator.py --format markdown
-python scripts/quality_scorer.py --model fct_orders
+python3 scripts/quality_scorer.py --model stg_orders --manifest assets/manifest_flawed.json
+python3 scripts/impact_analyzer.py --model fct_orders --manifest assets/manifest_flawed.json
+python3 scripts/schema_diff.py --source assets/catalog_prod.json --target assets/catalog_dev_flawed.json
+python3 scripts/doc_generator.py --model stg_orders --manifest assets/manifest_sound.json --catalog assets/catalog_prod.json
 ```
+
+Real output of the first command (exit 1):
+
+```
+Model stg_orders: read 0 tests; score 0/100 (internal heuristic)
+- [staging-no-join] -30: join customers c on c.id=o.cid
+    Fix: move the join into an `int_` model; keep `stg_` one-to-one with its source
+- [staging-no-aggregation] -30: group by 1
+    Fix: move the aggregation into an `int_` or mart model
+...
+FIX 5 issue(s)
+```
+
+### Exit codes
+
+All four tools: `0` clean, `1` findings to act on, `2` unusable input (missing or malformed file, no model nodes, unknown model; one line on stderr, no traceback). `--format json` is supported by all (`doc_generator.py` also takes `--format markdown|text`); `--json` stays as an alias where it existed.
+
+| Tool | Exit 1 when |
+|------|-------------|
+| `quality_scorer.py` | any convention finding (missing descriptions or tests, staging JOIN/GROUP BY, mart reading a source) |
+| `impact_analyzer.py` | the model has a downstream exposure (dashboard/app) |
+| `schema_diff.py` | a model or column is dropped, or a column type changes (added models/columns alone exit 0) |
+| `doc_generator.py` | the page was written but the model or a column lacks a description |
 
 ## Tool Reference
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `impact_analyzer.py` | Trace downstream impact of a dbt model via BFS on the manifest DAG | `--model <name>`, `--manifest <path>`, `--json` |
-| `schema_diff.py` | Compare two dbt catalog.json files to detect column additions, removals, and type changes | `--source <path>`, `--target <path>`, `--json` |
-| `doc_generator.py` | Generate markdown documentation (column dictionary, dependencies, tests) for a dbt model | `--model <name>`, `--manifest <path>`, `--catalog <path>` |
-| `quality_scorer.py` | Score a dbt model 0-100 based on documentation, testing, and layer-convention adherence | `--model <name>`, `--manifest <path>`, `--json` |
+| `impact_analyzer.py` | Trace downstream models, tests and exposures via BFS on the manifest `child_map` | `--model`, `--manifest`, `--format` |
+| `schema_diff.py` | Compare two catalog.json files: dropped/added models and columns, type changes | `--source`, `--target`, `--format` |
+| `doc_generator.py` | Markdown page with dependencies, column dictionary, tests; types come from the catalog when present | `--model`, `--manifest`, `--catalog`, `--format` |
+| `quality_scorer.py` | Findings with evidence and a fix per rule; the 0-100 score is an internal heuristic (penalties shown), not a benchmark | `--model`, `--manifest`, `--format` |
+| `dbt_common.py` | Shared helper module, not a command | n/a |
+
+Samples live in `assets/` (`manifest_sound.json`, `manifest_flawed.json`, `manifest_malformed.json`, `catalog_*.json`) and drive `assets/contract.json`.
 
 ## Troubleshooting
 
@@ -300,7 +330,7 @@ python scripts/quality_scorer.py --model fct_orders
 - Every model has a YAML description and at least one test per primary key (`unique` + `not_null`).
 - Incremental models process new data in under 5 minutes for tables up to 100M rows.
 - Schema drift between prod and dev environments is detected and reviewed before each release.
-- `quality_scorer.py` reports >= 80/100 for every mart model.
+- `quality_scorer.py` exits 0 (no findings) for every mart model.
 - Downstream dashboards refresh within SLA (< 5 s load time) after transformation runs complete.
 - Semantic-layer metrics are the single source of truth -- no ad-hoc metric calculations exist in BI tools.
 

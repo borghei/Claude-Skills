@@ -1,0 +1,84 @@
+{
+  "review_date": "2026-01-20",
+  "review_type": "Semi-annual",
+  "period_start": "2025-07-01",
+  "period_end": "2025-12-31",
+  "inputs": [
+    {
+      "topic": "Audit Results",
+      "responsible": "QA Manager",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Customer Feedback",
+      "responsible": "Customer Quality",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Process Performance",
+      "responsible": "Operations",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Product Conformity",
+      "responsible": "QC Manager",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "CAPA Status",
+      "responsible": "CAPA Officer",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Previous Actions",
+      "responsible": "QMR",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "QMS Changes",
+      "responsible": "RA Manager",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Recommendations",
+      "responsible": "All Managers",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    }
+  ],
+  "actions": [
+    {
+      "action_id": "MR-2025-001",
+      "description": "Roll out CAPA tracking",
+      "owner": "QA Manager",
+      "due_date": "2099-12-31",
+      "priority": "High",
+      "status": "In Progress"
+    },
+    {
+      "action_id": "MR-2025-002",
+      "description": "Supplier requalification",
+      "owner": "Purchasing",
+      "due_date": "2025-11-30",
+      "priority": "Medium",
+      "status": "Verified"
+    }
+  ],
+  "metrics": {
+    "complaint_rate": 0.08,
+    "capa_overdue": 0,
+    "capa_effectiveness": 88.0,
+    "first_pass_yield": 96.5,
+    "customer_satisfaction": 4.2,
+    "training_compliance": 97.0,
+    "audit_findings_major": 0
+  },
+  "targets": {}
+}

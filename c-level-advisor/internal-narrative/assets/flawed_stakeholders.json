@@ -1,0 +1,8 @@
+{
+  "next_id": 4,
+  "stakeholders": [
+    {"id": 1, "name": "Board of Directors", "role": "Governance", "influence": "high", "interest": "high", "frequency": "quarterly", "quadrant": "manage_closely", "quadrant_label": "High Influence / High Interest", "strategy": "Manage closely", "notes": "", "last_communication": "2026-06-01"},
+    {"id": 2, "name": "Lead investor", "role": "", "influence": "high", "interest": "high", "frequency": "monthly", "quadrant": "manage_closely", "quadrant_label": "High Influence / High Interest", "strategy": "Manage closely", "notes": "", "last_communication": null},
+    {"id": 3, "name": "Regulator", "role": "", "influence": "high", "interest": "low", "frequency": "annually", "quadrant": "keep_satisfied", "quadrant_label": "High Influence / Low Interest", "strategy": "Keep satisfied", "notes": "", "last_communication": "2026-11-30"}
+  ]
+}

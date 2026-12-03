@@ -1,0 +1,46 @@
+{
+  "alerts": [
+    {
+      "alert": "HighCPU",
+      "expr": "rate(process_cpu_seconds_total{service=\"checkout\"}[5m]) * 100 > 70",
+      "labels": {
+        "severity": "critical",
+        "service": "checkout"
+      },
+      "annotations": {
+        "summary": "cpu"
+      },
+      "historical_data": {
+        "fires_per_day": 22,
+        "false_positive_rate": 0.7
+      }
+    },
+    {
+      "alert": "HighCPUCopy",
+      "expr": "rate(process_cpu_seconds_total{service=\"checkout\"}[5m]) * 100 > 70",
+      "labels": {
+        "severity": "critical",
+        "service": "checkout"
+      },
+      "annotations": {
+        "summary": "cpu"
+      },
+      "historical_data": {
+        "fires_per_day": 22,
+        "false_positive_rate": 0.7
+      }
+    },
+    {
+      "alert": "DiskFull",
+      "expr": "disk_usage_percent{service=\"checkout\"} > 85",
+      "for": "0s",
+      "labels": {
+        "severity": "critical",
+        "service": "checkout"
+      },
+      "annotations": {
+        "summary": "disk"
+      }
+    }
+  ]
+}

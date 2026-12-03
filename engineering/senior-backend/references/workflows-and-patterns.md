@@ -37,7 +37,7 @@ paths:
 
 **Step 2: Generate route scaffolding**
 ```bash
-python scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/
+python3 scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/
 ```
 
 **Step 3: Implement business logic**
@@ -62,10 +62,8 @@ export const createUser = async (req: Request, res: Response) => {
 # - Path parameter validation
 ```
 
-**Step 5: Generate updated OpenAPI spec**
-```bash
-python scripts/api_scaffolder.py src/routes/ --generate-spec --output openapi.yaml
-```
+**Step 5: Keep the OpenAPI spec as the source of truth**
+Edit the spec, then re-run the scaffolder; the tool reads a spec and does not generate one from routes.
 
 ### Database Optimization Workflow
 
@@ -73,7 +71,7 @@ Use when queries are slow or database performance needs improvement.
 
 **Step 1: Analyze current performance**
 ```bash
-python scripts/database_migration_tool.py --connection $DATABASE_URL --analyze
+python3 scripts/database_migration_tool.py schema.sql --analyze
 ```
 
 **Step 2: Identify slow queries**
@@ -89,24 +87,17 @@ LIMIT 10;
 
 **Step 3: Generate index migrations**
 ```bash
-python scripts/database_migration_tool.py --connection $DATABASE_URL \
+python3 scripts/database_migration_tool.py schema.sql \
   --suggest-indexes --output migrations/
 ```
 
-**Step 4: Test migration (dry-run)**
-```bash
-python scripts/database_migration_tool.py --connection $DATABASE_URL \
-  --migrate migrations/add_indexes.sql --dry-run
-```
+**Step 4: Rehearse the migration**
+Apply the generated SQL to a scratch copy of the database with your own migration runner (the tool only writes files), and run the rollback file to confirm it reverses cleanly.
 
 **Step 5: Apply and verify**
+Apply through your normal migration process, then re-run the analysis on the updated schema file:
 ```bash
-# Apply migration
-python scripts/database_migration_tool.py --connection $DATABASE_URL \
-  --migrate migrations/add_indexes.sql
-
-# Verify improvement
-python scripts/database_migration_tool.py --connection $DATABASE_URL --analyze
+python3 scripts/database_migration_tool.py schema.sql --analyze
 ```
 
 ### Security Hardening Workflow
@@ -154,11 +145,11 @@ const data = CreateUserSchema.parse(req.body);
 **Step 4: Load test with attack patterns**
 ```bash
 # Test rate limiting
-python scripts/api_load_tester.py https://api.example.com/login \
+python3 scripts/api_load_tester.py https://api.example.com/login \
   --concurrency 200 --duration 10 --expect-rate-limit
 
 # Test input validation
-python scripts/api_load_tester.py https://api.example.com/users \
+python3 scripts/api_load_tester.py https://api.example.com/users \
   --method POST \
   --body '{"email": "not-an-email"}' \
   --expect-status 400

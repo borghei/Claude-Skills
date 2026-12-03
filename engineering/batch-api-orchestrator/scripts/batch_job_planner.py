@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Plan a bulk LLM batch job: chunking, idempotency, and partial-failure handling.
+"""Plan a bulk LLM batch job: chunking, idempotency keys, retries, reconciliation.
 
-Standard library only. No network, no LLM calls. Produces a deterministic plan
-the caller can implement against any vendor's batch API.
+Standard library only, no network. Checks the plan against a provider request
+limit that YOU pass (--provider-max-requests); no limit is assumed.
+
+Exit codes: 0 plan is sound, 1 findings about the plan, 2 unusable input.
 """
 
 import argparse
@@ -10,151 +12,130 @@ import json
 import math
 import sys
 
-RETRY_POLICIES = {
-    "none": "Do not retry. Failed items go straight to the dead-letter set.",
-    "fixed": "Retry failed items with a constant backoff between attempts.",
-    "exponential": "Retry failed items with exponentially growing backoff (recommended).",
+RETRY = {
+    "none": "Do not retry; failed items go straight to the dead-letter set.",
+    "fixed": "Retry failed items with a constant backoff.",
+    "exponential": "Retry failed items with exponentially growing backoff.",
 }
+GIANT_CHUNK = 1000  # internal heuristic, not a vendor figure
 
 
-def plan(args):
-    total = args.total_items
-    size = args.max_batch_size
-    num_chunks = math.ceil(total / size) if total else 0
+class InputError(Exception):
+    pass
 
+
+def plan(a):
+    total, size = a.total_items, a.max_batch_size
+    n = math.ceil(total / size)
     chunks = []
-    remaining = total
-    for idx in range(num_chunks):
-        count = min(size, remaining)
+    for idx in range(n):
         start = idx * size
+        count = min(size, total - start)
         chunks.append({
             "chunk_id": "chunk-{:04d}".format(idx),
-            "index_start": start,
-            "index_end": start + count - 1,
-            "item_count": count,
-            "idempotency_key_prefix": "{}::chunk-{:04d}::v{}".format(
-                args.job_id, idx, args.job_version),
+            "index_start": start, "index_end": start + count - 1, "item_count": count,
+            "idempotency_key_prefix": "{}::chunk-{:04d}::v{}".format(a.job_id, idx, a.job_version),
         })
-        remaining -= count
-
-    retry = {
-        "policy": args.retry_policy,
-        "description": RETRY_POLICIES[args.retry_policy],
-        "max_retries": args.max_retries if args.retry_policy != "none" else 0,
-        "scope": "per-item (re-enqueue only failed request ids, never the whole chunk)",
-    }
-
-    idempotency = {
-        "scheme": "Per-item key = hash(job_id, job_version, item_index, input_payload).",
-        "purpose": "Safe re-submission: a resubmitted item with the same key is deduped, never double-billed or double-written.",
-        "key_prefix_example": chunks[0]["idempotency_key_prefix"] if chunks else None,
-    }
-
-    reconciliation = {
-        "match_by": "request_id / custom_id echoed in each output — never output ordering.",
-        "on_unmatched": "Route outputs with no matching request, and requests with no output, to a dead-letter set.",
-        "completion_check": "All chunks reached a terminal state AND matched_count + dead_letter_count == total_items.",
-    }
-
-    completion_signal = {
-        "polling": "Poll each chunk's status on an interval with capped backoff; simplest, vendor-agnostic.",
-        "callback": "Register a webhook to be notified on chunk completion; lower latency, needs a public endpoint.",
-        "recommendation": "polling" if num_chunks <= 50 else "callback",
-    }
-
+    findings = []
+    lim = a.provider_max_requests
+    if lim is not None and size > lim:
+        findings.append({
+            "rule": "batch size exceeds provider request limit",
+            "input": "--max-batch-size {}".format(size),
+            "threshold": "--provider-max-requests {}".format(lim),
+            "fix": "Use --max-batch-size {} or lower ({} chunks of at most {}).".format(
+                lim, math.ceil(total / lim), lim),
+        })
+    if n == 1 and total >= GIANT_CHUNK:
+        findings.append({
+            "rule": "whole job in a single chunk (heuristic: >= {} items)".format(GIANT_CHUNK),
+            "input": "--total-items {} with --max-batch-size {}".format(total, size),
+            "threshold": "one bad prompt or schema error fails the entire run",
+            "fix": "Use --max-batch-size {} to get {} chunks and pilot the first one.".format(
+                max(1, total // 10), math.ceil(total / max(1, total // 10))),
+        })
+    if a.retry_policy == "none":
+        findings.append({
+            "rule": "retry policy 'none'",
+            "input": "--retry-policy none",
+            "threshold": "transient per-item failures are normal in bulk jobs",
+            "fix": "Use --retry-policy exponential --max-retries 3.",
+        })
+    verdict = "FIX" if findings else "PASS"
     return {
-        "inputs": {
-            "total_items": total,
-            "max_batch_size": size,
-            "retry_policy": args.retry_policy,
-            "max_retries": args.max_retries,
-            "job_id": args.job_id,
-            "job_version": args.job_version,
-        },
-        "chunking": {
-            "num_chunks": num_chunks,
-            "items_per_full_chunk": size,
-            "last_chunk_size": chunks[-1]["item_count"] if chunks else 0,
-            "chunks": chunks,
-        },
-        "idempotency": idempotency,
-        "retry": retry,
-        "partial_failure": {
-            "rule": "Retry the item, not the batch.",
-            "detail": "On a chunk with mixed results, extract failed request ids and re-enqueue only those under their original idempotency keys.",
-        },
-        "reconciliation": reconciliation,
-        "completion_signal": completion_signal,
+        "verdict": verdict,
+        "read": {"total_items": total, "max_batch_size": size, "retry_policy": a.retry_policy,
+                 "max_retries": a.max_retries, "job_id": a.job_id, "job_version": a.job_version,
+                 "provider_max_requests": lim},
+        "chunking": {"num_chunks": n, "last_chunk_size": chunks[-1]["item_count"], "chunks": chunks},
+        "idempotency": {
+            "scheme": "per-item key = hash(job_id, job_version, item_index, input_payload)",
+            "key_prefix_example": chunks[0]["idempotency_key_prefix"]},
+        "retry": {"policy": a.retry_policy, "description": RETRY[a.retry_policy],
+                  "max_retries": 0 if a.retry_policy == "none" else a.max_retries,
+                  "scope": "per item: re-enqueue failed request ids only, never the whole chunk"},
+        "reconciliation": {
+            "match_by": "custom_id echoed in each result, never output order",
+            "dead_letter": "results with no request, and requests with no result",
+            "done_when": "all chunks terminal and matched + dead_letter == {}".format(total)},
+        "completion_signal": "polling" if n <= 50 else "callback",
+        "findings": findings,
+        "next_actions": ["Run a pilot chunk of a few hundred items and check reconciliation counts."],
     }
 
 
-def human(result):
-    c = result["chunking"]
-    lines = []
-    lines.append("Batch Job Plan")
-    lines.append("=" * 40)
-    i = result["inputs"]
-    lines.append("Total items:     {:,}".format(i["total_items"]))
-    lines.append("Max batch size:  {:,}".format(i["max_batch_size"]))
-    lines.append("Chunks:          {}".format(c["num_chunks"]))
-    lines.append("Last chunk size: {}".format(c["last_chunk_size"]))
-    lines.append("")
-    lines.append("Idempotency:")
-    lines.append("  " + result["idempotency"]["scheme"])
-    if result["idempotency"]["key_prefix_example"]:
-        lines.append("  example key prefix: " + result["idempotency"]["key_prefix_example"])
-    lines.append("")
-    lines.append("Retry policy: {} (max {})".format(
-        result["retry"]["policy"], result["retry"]["max_retries"]))
-    lines.append("  " + result["retry"]["description"])
-    lines.append("  scope: " + result["retry"]["scope"])
-    lines.append("")
-    lines.append("Partial failure: " + result["partial_failure"]["rule"])
-    lines.append("  " + result["partial_failure"]["detail"])
-    lines.append("")
-    lines.append("Reconciliation:")
-    lines.append("  match by: " + result["reconciliation"]["match_by"])
-    lines.append("  unmatched: " + result["reconciliation"]["on_unmatched"])
-    lines.append("")
-    lines.append("Completion: recommend '{}' for {} chunk(s).".format(
-        result["completion_signal"]["recommendation"], c["num_chunks"]))
-    lines.append("  polling:  " + result["completion_signal"]["polling"])
-    lines.append("  callback: " + result["completion_signal"]["callback"])
-    return "\n".join(lines)
+def text(r):
+    c = r["chunking"]
+    L = ["Batch Job Plan",
+         "Read: {total_items:,} items, max {max_batch_size:,} per chunk, retry {retry_policy}".format(**r["read"]),
+         "Chunks: {} (last chunk {} items)".format(c["num_chunks"], c["last_chunk_size"])]
+    for ch in c["chunks"][:3]:
+        L.append("  {chunk_id}: items {index_start}-{index_end} key {idempotency_key_prefix}".format(**ch))
+    if c["num_chunks"] > 3:
+        L.append("  ... {} more (see --format json)".format(c["num_chunks"] - 3))
+    L.append("Idempotency: " + r["idempotency"]["scheme"])
+    L.append("Retry: {} (max {}), {}".format(r["retry"]["policy"], r["retry"]["max_retries"], r["retry"]["scope"]))
+    L.append("Reconcile: match by {}; done when {}".format(
+        r["reconciliation"]["match_by"], r["reconciliation"]["done_when"]))
+    L.append("Completion: {}".format(r["completion_signal"]))
+    for f in r["findings"]:
+        L.append("FINDING: {} [{}] threshold: {}".format(f["rule"], f["input"], f["threshold"]))
+        L.append("  fix: " + f["fix"])
+    L.append("Next: " + r["next_actions"][0])
+    L.append("PASS" if r["verdict"] == "PASS" else "FIX {} issue(s)".format(len(r["findings"])))
+    return "\n".join(L)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(
-        description="Plan a bulk LLM batch job: chunking, idempotency, partial failures.")
-    p.add_argument("--total-items", type=int, required=True,
-                   help="Total number of items to process.")
+        description="Plan a bulk LLM batch job. Exit 0 sound, 1 findings, 2 bad input.")
+    p.add_argument("--total-items", type=int, required=True)
     p.add_argument("--max-batch-size", type=int, required=True,
-                   help="Maximum items per chunk (your vendor's batch limit and/or blast-radius cap).")
-    p.add_argument("--retry-policy", default="exponential",
-                   choices=sorted(RETRY_POLICIES.keys()),
-                   help="How to retry failed items (default exponential).")
-    p.add_argument("--max-retries", type=int, default=3,
-                   help="Max retry attempts per item (ignored when policy=none; default 3).")
-    p.add_argument("--job-id", default="job",
-                   help="Stable job identifier used in idempotency keys (default 'job').")
-    p.add_argument("--job-version", type=int, default=1,
-                   help="Job/version number used in idempotency keys (default 1).")
-    p.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
-    args = p.parse_args(argv)
-
-    if args.total_items < 0:
-        p.error("--total-items must be non-negative.")
-    if args.max_batch_size <= 0:
-        p.error("--max-batch-size must be positive.")
-    if args.max_retries < 0:
-        p.error("--max-retries must be non-negative.")
-
-    result = plan(args)
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(human(result))
-    return 0
+                   help="Max items per chunk (provider limit and/or blast-radius cap).")
+    p.add_argument("--provider-max-requests", type=int,
+                   help="Your provider's per-batch request limit; checked if given.")
+    p.add_argument("--retry-policy", default="exponential", choices=sorted(RETRY))
+    p.add_argument("--max-retries", type=int, default=3)
+    p.add_argument("--job-id", default="job")
+    p.add_argument("--job-version", type=int, default=1)
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="Alias for --format json.")
+    a = p.parse_args(argv)
+    bad = None
+    if a.total_items <= 0:
+        bad = "--total-items must be positive"
+    elif a.max_batch_size <= 0:
+        bad = "--max-batch-size must be positive"
+    elif a.max_retries < 0:
+        bad = "--max-retries must be non-negative"
+    elif a.provider_max_requests is not None and a.provider_max_requests <= 0:
+        bad = "--provider-max-requests must be positive"
+    if bad:
+        print("error: " + bad, file=sys.stderr)
+        return 2
+    r = plan(a)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else text(r))
+    return 0 if r["verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":

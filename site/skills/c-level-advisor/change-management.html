@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Change Management - Claude Skills</title>
-  <meta name="description" content="Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change">
+  <meta name="description" content="Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when a">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html">
   <meta property="og:title" content="Change Management - Claude Skills">
-  <meta property="og:description" content="Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change">
+  <meta property="og:description" content="Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when a">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Change Management", "description": "Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Change Management", "description": "Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance or change fatigue.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Change Management</h1>
-    <p class="page-subtitle">Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance.</p>
-    <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v2.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
+    <p class="page-subtitle">Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance or change fatigue.</p>
+    <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v2.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">change-management</span><span class="tag">adkar</span><span class="tag">reorg</span><span class="tag">communication</span><span class="tag">startups</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Change Management (C-Level Advisory domain).
 
-Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance.
+Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance or change fatigue.
 
 Most changes fail at implementation, not design. This skill provides the complete framework for rolling out organizational changes -- from process tweaks to full strategic pivots -- with minimal disruption and maximum adoption. change management, ADKAR, organizational change, reorg, process change, 
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Change Management (C-Level Advisory domain).
 
-Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance.
+Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance or change fatigue.
 
 Most changes fail at implementation, not design. This skill provides the complete framework for rolling out organizational changes -- from process tweaks to full strategic pivots -- with minimal disruption and maximum adoption. change management, ADKAR, organizational change, reorg, process change, 
 
@@ -813,56 +815,82 @@ Only reinforcement creates adoption. Compliance is the result of enforcement. Ai
 
 ## Tool Reference
 
+Three stdlib-only tools in `scripts/`. All read a JSON file you supply (`--input FILE`, `-` for
+stdin); there is no built-in demo data. Each prints findings that quote your input and give a
+fix, at most three ranked next actions, and a verdict line (`PASS` or `FIX n issues`). Add
+`--format json` (alias `--json`) for machine output. Weights, bands and the 80/10/60-by-week-8
+targets are internal heuristics, not published benchmarks; adoption targets you supply in the
+file override them and the output says which defaults were used.
+
+**Exit codes:** `0` clean, `1` findings to act on, `2` unusable input (missing, empty, invalid
+JSON, missing ADKAR phase, bad date) with a one-line `ERROR:` message.
+
 ### change_readiness_assessor.py
 
-Assesses organizational readiness using ADKAR model, identifies resistance patterns, measures change fatigue, and generates intervention plans.
+Input: `adkar_scores` (all five phases, 0-100), optional `resistance_patterns`, `active_changes`
+(`name`, `absorption_pct`), `change_type`, `change_description`. Missing phases are rejected,
+never scored as a default. Valid resistance names: vocal_opposition, timing_challenge,
+process_complaint, capacity_excuse, historical_reference, silent_noncompliance, malicious_compliance.
 
 ```bash
-# Run with demo data
-python scripts/change_readiness_assessor.py
+python3 scripts/change_readiness_assessor.py --input assets/flawed_readiness.json
+python3 scripts/change_readiness_assessor.py --input assets/sample_readiness.json --type org --format json
+```
 
-# Specify change type
-python scripts/change_readiness_assessor.py --type org
+Real output (excerpt):
 
-# From JSON assessment data
-python scripts/change_readiness_assessor.py --input assessment.json
-
-# JSON output
-python scripts/change_readiness_assessor.py --json
+```
+CHANGE READINESS: Engineering reorg
+Read: 5 ADKAR phases, 2 resistance patterns, 3 active changes
+Overall 44.2/100 (Not Ready); weakest phase: desire; typical org timeline 12-24 weeks (heuristic)
+...
+  - [change-fatigue] 3 active changes (CRM rollout, Values refresh, Office move), avg absorption 50.0% (...)
+      fix: Finish or pause the lowest-absorbed change before announcing this one
+FIX 7 issues
 ```
 
 ### adoption_tracker.py
 
-Tracks usage rates, reversion rates, satisfaction, and support requests to distinguish real adoption from surface compliance.
+Input: `weekly_data` (per week `usage_rate_pct`, `reversion_rate_pct`, `satisfaction_pct`,
+`support_requests`), optional `targets`, `group_data`. Usage is judged against a linear ramp to the
+target by `target_week`. Classifies True Adoption / Compliance Only / Partial / Failed.
 
 ```bash
-# Run with demo data
-python scripts/adoption_tracker.py
-
-# From JSON with weekly data
-python scripts/adoption_tracker.py --input adoption_data.json
-
-# JSON output
-python scripts/adoption_tracker.py --json
+python3 scripts/adoption_tracker.py --input assets/flawed_adoption.json
 ```
 
 ### communication_planner.py
 
-Generates audience-sequenced communication plans with templates, channel recommendations, and timing.
+Input: `go_live_date` (required, never guessed), `change_type`, `change_name`, `message` with the
+seven sections. Empty message sections, past-due steps, a Friday go-live and a timeline without
+dates are findings. `--today YYYY-MM-DD` fixes the reference date for repeatable runs.
 
 ```bash
-# Generate for process change
-python scripts/communication_planner.py --type process --name &quot;New CRM Rollout&quot; --date 2026-04-15
-
-# Generate for org change
-python scripts/communication_planner.py --type org --name &quot;Engineering Restructure&quot;
-
-# From JSON
-python scripts/communication_planner.py --input comm_plan.json
-
-# JSON output
-python scripts/communication_planner.py --type strategy --json
+python3 scripts/communication_planner.py --input assets/flawed_comms.json --today 2026-02-20
+python3 scripts/communication_planner.py --type process --name &quot;New CRM&quot; --date 2027-04-15 --today 2026-12-03
 ```
+
+Real output (excerpt):
+
+```
+COMMUNICATION PLAN: Engineering reorg (org, go-live 2026-03-13, as of 2026-02-20)
+Read: 7 sequence steps, 2/7 message fields given
+
+T-1 week      2026-03-06  Most affected individuals | 1:1 with manager
+                          Personal impact conversation
+T-0           2026-03-13  All affected employees | Synchronous meeting (in-person preferred)
+...
+      fix: Rewrite with dates, e.g. &#x27;Go-live 2026-03-13; FAQ published 2026-03-20&#x27;
+
+NEXT ACTIONS:
+  1. Move go-live to 2026-03-16 (Monday) or announce Tuesday-Thursday
+  2. Add message.why_changing: the honest business reason with one number or event
+  3. Add message.impact: practical impact on this audience
+
+FIX 7 issues
+```
+
+Samples in `assets/` (`sample_*` exit 0 (`sample_comms.json` needs `--today 2026-02-20`), `flawed_*` exit 1, `malformed_*` exit 2) are listed in `assets/contract.json`.
 
 ---
 
@@ -881,7 +909,7 @@ python scripts/communication_planner.py --type strategy --json
 
 ## Success Criteria
 
-- ADKAR readiness score above 70/100 before go-live (measured via change_readiness_assessor.py)
+- ADKAR readiness score of 75/100 or higher (&quot;Ready&quot;) before go-live (measured via change_readiness_assessor.py)
 - Adoption rate exceeds 80% within 8 weeks of go-live (usage, not just compliance)
 - Reversion rate below 10% by week 8 (measured by system usage data)
 - Satisfaction survey shows 60%+ agreement that &quot;the new way is better&quot; by week 8
@@ -939,7 +967,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Change Management&quot;**
-   - Description: &quot;Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance.&quot;
+   - Description: &quot;Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance or change fatigue.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1304,56 +1332,82 @@ Only reinforcement creates adoption. Compliance is the result of enforcement. Ai
 
 ## Tool Reference
 
+Three stdlib-only tools in `scripts/`. All read a JSON file you supply (`--input FILE`, `-` for
+stdin); there is no built-in demo data. Each prints findings that quote your input and give a
+fix, at most three ranked next actions, and a verdict line (`PASS` or `FIX n issues`). Add
+`--format json` (alias `--json`) for machine output. Weights, bands and the 80/10/60-by-week-8
+targets are internal heuristics, not published benchmarks; adoption targets you supply in the
+file override them and the output says which defaults were used.
+
+**Exit codes:** `0` clean, `1` findings to act on, `2` unusable input (missing, empty, invalid
+JSON, missing ADKAR phase, bad date) with a one-line `ERROR:` message.
+
 ### change_readiness_assessor.py
 
-Assesses organizational readiness using ADKAR model, identifies resistance patterns, measures change fatigue, and generates intervention plans.
+Input: `adkar_scores` (all five phases, 0-100), optional `resistance_patterns`, `active_changes`
+(`name`, `absorption_pct`), `change_type`, `change_description`. Missing phases are rejected,
+never scored as a default. Valid resistance names: vocal_opposition, timing_challenge,
+process_complaint, capacity_excuse, historical_reference, silent_noncompliance, malicious_compliance.
 
 ```bash
-# Run with demo data
-python scripts/change_readiness_assessor.py
+python3 scripts/change_readiness_assessor.py --input assets/flawed_readiness.json
+python3 scripts/change_readiness_assessor.py --input assets/sample_readiness.json --type org --format json
+```
 
-# Specify change type
-python scripts/change_readiness_assessor.py --type org
+Real output (excerpt):
 
-# From JSON assessment data
-python scripts/change_readiness_assessor.py --input assessment.json
-
-# JSON output
-python scripts/change_readiness_assessor.py --json
+```
+CHANGE READINESS: Engineering reorg
+Read: 5 ADKAR phases, 2 resistance patterns, 3 active changes
+Overall 44.2/100 (Not Ready); weakest phase: desire; typical org timeline 12-24 weeks (heuristic)
+...
+  - [change-fatigue] 3 active changes (CRM rollout, Values refresh, Office move), avg absorption 50.0% (...)
+      fix: Finish or pause the lowest-absorbed change before announcing this one
+FIX 7 issues
 ```
 
 ### adoption_tracker.py
 
-Tracks usage rates, reversion rates, satisfaction, and support requests to distinguish real adoption from surface compliance.
+Input: `weekly_data` (per week `usage_rate_pct`, `reversion_rate_pct`, `satisfaction_pct`,
+`support_requests`), optional `targets`, `group_data`. Usage is judged against a linear ramp to the
+target by `target_week`. Classifies True Adoption / Compliance Only / Partial / Failed.
 
 ```bash
-# Run with demo data
-python scripts/adoption_tracker.py
-
-# From JSON with weekly data
-python scripts/adoption_tracker.py --input adoption_data.json
-
-# JSON output
-python scripts/adoption_tracker.py --json
+python3 scripts/adoption_tracker.py --input assets/flawed_adoption.json
 ```
 
 ### communication_planner.py
 
-Generates audience-sequenced communication plans with templates, channel recommendations, and timing.
+Input: `go_live_date` (required, never guessed), `change_type`, `change_name`, `message` with the
+seven sections. Empty message sections, past-due steps, a Friday go-live and a timeline without
+dates are findings. `--today YYYY-MM-DD` fixes the reference date for repeatable runs.
 
 ```bash
-# Generate for process change
-python scripts/communication_planner.py --type process --name &quot;New CRM Rollout&quot; --date 2026-04-15
-
-# Generate for org change
-python scripts/communication_planner.py --type org --name &quot;Engineering Restructure&quot;
-
-# From JSON
-python scripts/communication_planner.py --input comm_plan.json
-
-# JSON output
-python scripts/communication_planner.py --type strategy --json
+python3 scripts/communication_planner.py --input assets/flawed_comms.json --today 2026-02-20
+python3 scripts/communication_planner.py --type process --name &quot;New CRM&quot; --date 2027-04-15 --today 2026-12-03
 ```
+
+Real output (excerpt):
+
+```
+COMMUNICATION PLAN: Engineering reorg (org, go-live 2026-03-13, as of 2026-02-20)
+Read: 7 sequence steps, 2/7 message fields given
+
+T-1 week      2026-03-06  Most affected individuals | 1:1 with manager
+                          Personal impact conversation
+T-0           2026-03-13  All affected employees | Synchronous meeting (in-person preferred)
+...
+      fix: Rewrite with dates, e.g. &#x27;Go-live 2026-03-13; FAQ published 2026-03-20&#x27;
+
+NEXT ACTIONS:
+  1. Move go-live to 2026-03-16 (Monday) or announce Tuesday-Thursday
+  2. Add message.why_changing: the honest business reason with one number or event
+  3. Add message.impact: practical impact on this audience
+
+FIX 7 issues
+```
+
+Samples in `assets/` (`sample_*` exit 0 (`sample_comms.json` needs `--today 2026-02-20`), `flawed_*` exit 1, `malformed_*` exit 2) are listed in `assets/contract.json`.
 
 ---
 
@@ -1372,7 +1426,7 @@ python scripts/communication_planner.py --type strategy --json
 
 ## Success Criteria
 
-- ADKAR readiness score above 70/100 before go-live (measured via change_readiness_assessor.py)
+- ADKAR readiness score of 75/100 or higher (&quot;Ready&quot;) before go-live (measured via change_readiness_assessor.py)
 - Adoption rate exceeds 80% within 8 weeks of go-live (usage, not just compliance)
 - Reversion rate below 10% by week 8 (measured by system usage data)
 - Satisfaction survey shows 60%+ agreement that &quot;the new way is better&quot; by week 8
@@ -1430,7 +1484,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Change Management&quot;**
-   - Description: &quot;Framework for rolling out organizational changes without chaos, using ADKAR adapted for startups. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance.&quot;
+   - Description: &quot;Framework and three offline tools for rolling out organizational changes using ADKAR adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated communication plan. Use when announcing a reorg, switching tools, pivoting strategy, killing a product, or managing change resistance or change fatigue.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1491,7 +1545,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/change-management/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-customer-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Customer Officer Advisor</h3><p>Customer leadership advisor on CX strategy, retention and expansion, and voice-of-customer...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-customer-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Customer Officer Advisor</h3><p>Scores CX maturity, ranks at-risk accounts with matched save actions, and assesses a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/change-management/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

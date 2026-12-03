@@ -1,9 +1,10 @@
 ---
 name: migration-architect
 description: >
-  Plans zero-downtime migrations with compatibility validation, rollback
-  strategies, and phased execution plans. Use when migrating databases, APIs,
-  infrastructure, or services between platforms or versions.
+  Builds a phased migration plan from a JSON spec, diffs two schema versions
+  for breaking changes, and writes a rollback runbook from the plan. Use when
+  planning a database, API, service or infrastructure migration, checking a
+  schema change before cutover, or preparing a rollback runbook.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -51,22 +52,51 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `migration_planner.py` | Phased migration plan with risk assessment from a migration spec | `python3 scripts/migration_planner.py --input spec.json --output plan.json --format both` |
-| `compatibility_checker.py` | Diff schemas or APIs and flag breaking changes | `python3 scripts/compatibility_checker.py --before v1.json --after v2.json --type database` |
-| `rollback_generator.py` | Rollback runbook from the planner's plan JSON (not from the spec) | `python3 scripts/rollback_generator.py --input plan.json --output runbook.json --format both` |
+| `migration_planner.py` | Phased plan from a spec (`type`, `source`, `target`, optional `constraints`) | `python3 scripts/migration_planner.py --input assets/sample_database_migration.json --output plan.json --format json` |
+| `compatibility_checker.py` | Diff two schemas (`tables` for `--type database`, `paths`/`components.schemas` for `--type api`) | `python3 scripts/compatibility_checker.py --before assets/database_schema_before.json --after assets/database_schema_after.json` |
+| `rollback_generator.py` | Rollback runbook from the planner's plan JSON (not the spec); contacts only from `--contacts` | `python3 scripts/rollback_generator.py --input plan.json --contacts assets/sample_contacts.json` |
 
-**Exit codes:** 0 done (compatibility checker: no breaking changes); 1 compatibility checker found potentially breaking changes; 2 unusable input (missing file, invalid JSON, missing required fields). A CI gate can therefore tell a real finding from a typo in a path.
+All three take `--format text|json` (default text; `--json` is an alias).
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Plan/runbook written, or the schemas have no breaking or potentially breaking change |
+| 1 | `compatibility_checker.py` only: breaking or potentially breaking changes found (last line `FIX n issues`) |
+| 2 | Unusable input: missing file, invalid JSON, spec with an unknown `type`, schema with no tables/paths, a runbook input with no `phases` (for example the spec instead of the plan) |
 
 ## Quick Start
 
-The tools chain: spec, then plan, then runbook. Run from `engineering/migration-architect/` and write outputs outside the repo.
+```bash
+python3 scripts/compatibility_checker.py --before assets/database_schema_before.json --after assets/database_schema_after.json
+```
+
+Real output (excerpt):
+
+```
+Breaking Changes: 0
+Potentially Breaking: 4
+...
+• New check constraint 'phone IS NULL OR LENGTH(phone) >= 10' added to table 'users'
+  Impact: New check constraint may reject existing data
+  Migration: Validate existing data complies with new constraint
+...
+FIX 4 issues: 0 breaking, 4 potentially breaking
+```
+
+Chain the tools: spec, then plan, then runbook.
 
 ```bash
-OUT=$(mktemp -d)
-python3 scripts/migration_planner.py --input assets/sample_database_migration.json --output "$OUT/plan.json" --format json
-python3 scripts/rollback_generator.py --input "$OUT/plan.json" --format text
-python3 scripts/compatibility_checker.py --before assets/database_schema_before.json --after assets/database_schema_after.json --type database
+python3 scripts/migration_planner.py --input assets/sample_database_migration.json --output plan.json --format json
+python3 scripts/rollback_generator.py --input plan.json --contacts assets/sample_contacts.json
 ```
+
+## Notes on what the tools do not know
+
+- Durations and complexity in the plan come from built-in multipliers (a heuristic, not a benchmark); adjust `constraints` and sanity-check against a rehearsal.
+- The runbook never invents contacts: roles missing from `--contacts` print `UNASSIGNED`. Fill them before the migration window.
+- Rollback steps are generic per migration type plus a reversal of each plan task; review the SQL/commands against your system before use.
 
 ## Reference Documentation
 
@@ -98,7 +128,10 @@ Load the reference that matches the task — keep this file lean and pull detail
 |------|---------|
 | `scripts/migration_planner.py`, `scripts/compatibility_checker.py`, `scripts/rollback_generator.py` | Stdlib CLIs |
 | `assets/sample_database_migration.json`, `assets/sample_service_migration.json` | Migration specs for the planner |
-| `assets/database_schema_before.json`, `assets/database_schema_after.json` | Schema pair for the compatibility checker (breaking changes, exit 1) |
+| `assets/database_schema_before.json`, `assets/database_schema_after.json` | Schema pair with potentially breaking changes (exit 1) |
+| `assets/database_schema_additive.json` | Additive-only change (exit 0); `malformed_schema.json`, `malformed_migration.json` exit 2 |
+| `assets/sample_database_plan.json`, `assets/sample_contacts.json` | Plan and contacts input for the runbook generator |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `expected_outputs/` | Example outputs |
 
 ## Scope & Limitations

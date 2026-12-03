@@ -2,8 +2,9 @@
 name: culture-architect
 description: >
   Build, measure, and evolve company culture as operational behavior, not wall
-  posters. Use when building company values, assessing culture health, designing
-  rituals, creating culture codes, or handling culture clashes.
+  posters. Use when building company values, scoring a culture survey, comparing
+  stated values with behavior, tracking eNPS and engagement over quarters,
+  designing rituals, writing a culture code, or handling culture clashes.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -380,47 +381,45 @@ START: Culture debt identified
 
 ## Tool Reference
 
-### 1. culture_survey_analyzer.py
+All three tools take a JSON file (positional or `--input`), print findings that quote your input with a fix each, report what they read and skipped, and never invent data. Thresholds are internal heuristics from this document, not external benchmarks. Run from the skill folder. Input must be a file path; stdin (`-`) is not supported. For attrition (lower is better) a rise counts as `declining` and raises a finding.
 
-Analyzes culture health survey results across 8 dimensions (psychological safety, clarity, fairness, growth, trust, recognition, belonging, autonomy). Calculates dimension scores, overall health rating, identifies strengths and risks, and generates action recommendations.
-
-```bash
-python scripts/culture_survey_analyzer.py --input survey_data.json --json
-python scripts/culture_survey_analyzer.py --input survey_data.json
-```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with survey responses (dimension scores per respondent, optional department/tenure metadata) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
-
-### 2. values_alignment_scorer.py
-
-Scores alignment between stated values and observed behaviors using the Competing Values Framework quadrants (Clan, Adhocracy, Market, Hierarchy). Detects gaps between current and desired culture, identifies value-washing risks, and recommends alignment actions.
+| Tool | Input | Checks |
+|------|-------|--------|
+| `culture_survey_analyzer.py` | respondent scores 0-100 per dimension, optional `enps_score` 0-10, `department`, `tenure` | dimension bands, eNPS, participation, segments (groups under 5 suppressed); needs 5+ usable responses |
+| `values_alignment_scorer.py` | `values[]` with `stated_importance` and `behavioral_evidence_score` (1-10), `trade_off`, optional `cvf_assessment` | value-washing, missing trade-offs, more than 5 values, CVF totals. No overall score, by design |
+| `engagement_tracker.py` | `periods[]` oldest first: `enps_score`, `overall_engagement_score`, `participation_rate_pct`, `attrition_rate_pct`, `dimension_scores` | trends (latest vs earlier mean, 5 points), declining dimensions; correlation only with 4+ paired periods |
 
 ```bash
-python scripts/values_alignment_scorer.py --input values_data.json --json
-python scripts/values_alignment_scorer.py --input values_data.json
+python3 scripts/culture_survey_analyzer.py assets/flawed_survey.json
+python3 scripts/culture_survey_analyzer.py assets/flawed_survey.json --format json
+python3 scripts/values_alignment_scorer.py assets/flawed_values.json
+python3 scripts/engagement_tracker.py assets/flawed_engagement.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with stated values, behavioral evidence scores, and optional CVF quadrant assessments |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output of the first command (excerpt):
 
-### 3. engagement_tracker.py
-
-Tracks employee engagement metrics over time including eNPS, survey scores, participation rates, and retention correlation. Detects trends, flags declining dimensions, and generates quarterly engagement reports.
-
-```bash
-python scripts/engagement_tracker.py --input engagement_data.json --json
-python scripts/engagement_tracker.py --input engagement_data.json
+```
+CULTURE SURVEY: Flawed Co (2026-09-30)
+Read: 12 of 12 responses usable, 12 eNPS answers, 0 values skipped
+Overall (mean of 8 scored dimensions): 54.7/100 (Damaged)
+  ...
+  [Crisis] department 'Engineering' = 47.6/100 from 6 respondents  -- rule: department score below 50 (internal heuristic)
+  [Damaged] Belonging = 53/100 from 12 answers  -- rule: dimension below 65 (internal heuristic)
+  ...
+FIX 11 issues
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with periodic engagement data (eNPS scores, survey results, participation rates, optional attrition data) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Flags: `--input PATH` (or positional), `--format text|json` (`--json` is an alias). `culture_common.py` is a shared helper, not a command.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, not JSON, wrong shape, too few responses, values out of range (one-line `UNUSABLE INPUT: ...` on stderr) |
+
+Samples: `assets/sample_*.json` (exit 0), `assets/flawed_*.json` (exit 1), `assets/malformed_*.json` (exit 2). The contract is `assets/contract.json`.
 
 ---
 

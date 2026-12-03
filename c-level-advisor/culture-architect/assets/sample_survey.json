@@ -1,0 +1,187 @@
+{
+ "organization": "Sample Co",
+ "survey_date": "2026-09-30",
+ "participation_rate_pct": 84,
+ "responses": [
+  {
+   "department": "Sales",
+   "tenure": "1-3y",
+   "enps_score": 9,
+   "scores": {
+    "psychological_safety": 80,
+    "clarity": 84,
+    "fairness": 88,
+    "growth": 78,
+    "trust_in_leadership": 79,
+    "recognition": 86,
+    "belonging": 79,
+    "autonomy": 83
+   }
+  },
+  {
+   "department": "Engineering",
+   "tenure": "1-3y",
+   "enps_score": 10,
+   "scores": {
+    "psychological_safety": 78,
+    "clarity": 86,
+    "fairness": 81,
+    "growth": 78,
+    "trust_in_leadership": 79,
+    "recognition": 84,
+    "belonging": 84,
+    "autonomy": 79
+   }
+  },
+  {
+   "department": "Sales",
+   "tenure": "1-3y",
+   "enps_score": 10,
+   "scores": {
+    "psychological_safety": 79,
+    "clarity": 86,
+    "fairness": 84,
+    "growth": 78,
+    "trust_in_leadership": 87,
+    "recognition": 79,
+    "belonging": 81,
+    "autonomy": 88
+   }
+  },
+  {
+   "department": "Engineering",
+   "tenure": "1-3y",
+   "enps_score": 7,
+   "scores": {
+    "psychological_safety": 87,
+    "clarity": 78,
+    "fairness": 87,
+    "growth": 87,
+    "trust_in_leadership": 84,
+    "recognition": 78,
+    "belonging": 81,
+    "autonomy": 78
+   }
+  },
+  {
+   "department": "Sales",
+   "tenure": "1-3y",
+   "enps_score": 10,
+   "scores": {
+    "psychological_safety": 80,
+    "clarity": 82,
+    "fairness": 84,
+    "growth": 80,
+    "trust_in_leadership": 86,
+    "recognition": 79,
+    "belonging": 87,
+    "autonomy": 82
+   }
+  },
+  {
+   "department": "Engineering",
+   "tenure": "1-3y",
+   "enps_score": 10,
+   "scores": {
+    "psychological_safety": 88,
+    "clarity": 80,
+    "fairness": 79,
+    "growth": 87,
+    "trust_in_leadership": 87,
+    "recognition": 88,
+    "belonging": 81,
+    "autonomy": 83
+   }
+  },
+  {
+   "department": "Sales",
+   "tenure": "1-3y",
+   "enps_score": 9,
+   "scores": {
+    "psychological_safety": 86,
+    "clarity": 89,
+    "fairness": 79,
+    "growth": 87,
+    "trust_in_leadership": 78,
+    "recognition": 87,
+    "belonging": 81,
+    "autonomy": 85
+   }
+  },
+  {
+   "department": "Engineering",
+   "tenure": "1-3y",
+   "enps_score": 7,
+   "scores": {
+    "psychological_safety": 86,
+    "clarity": 84,
+    "fairness": 90,
+    "growth": 83,
+    "trust_in_leadership": 85,
+    "recognition": 87,
+    "belonging": 85,
+    "autonomy": 83
+   }
+  },
+  {
+   "department": "Sales",
+   "tenure": "1-3y",
+   "enps_score": 9,
+   "scores": {
+    "psychological_safety": 81,
+    "clarity": 90,
+    "fairness": 80,
+    "growth": 89,
+    "trust_in_leadership": 90,
+    "recognition": 81,
+    "belonging": 79,
+    "autonomy": 87
+   }
+  },
+  {
+   "department": "Engineering",
+   "tenure": "1-3y",
+   "enps_score": 9,
+   "scores": {
+    "psychological_safety": 86,
+    "clarity": 85,
+    "fairness": 83,
+    "growth": 89,
+    "trust_in_leadership": 85,
+    "recognition": 82,
+    "belonging": 87,
+    "autonomy": 79
+   }
+  },
+  {
+   "department": "Sales",
+   "tenure": "1-3y",
+   "enps_score": 9,
+   "scores": {
+    "psychological_safety": 86,
+    "clarity": 84,
+    "fairness": 80,
+    "growth": 90,
+    "trust_in_leadership": 83,
+    "recognition": 80,
+    "belonging": 85,
+    "autonomy": 84
+   }
+  },
+  {
+   "department": "Engineering",
+   "tenure": "1-3y",
+   "enps_score": 9,
+   "scores": {
+    "psychological_safety": 88,
+    "clarity": 79,
+    "fairness": 90,
+    "growth": 86,
+    "trust_in_leadership": 87,
+    "recognition": 90,
+    "belonging": 83,
+    "autonomy": 83
+   }
+  }
+ ]
+}

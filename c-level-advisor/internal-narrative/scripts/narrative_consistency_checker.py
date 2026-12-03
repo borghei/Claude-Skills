@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Narrative Consistency Checker - Check communications for contradictions and tone mismatches.
+"""Narrative Consistency Checker - find contradictions between two or more communications.
 
-Analyzes two or more communication texts (e.g., investor update and all-hands deck)
-for factual inconsistencies, tone mismatches, and narrative contradictions. Uses keyword
-and phrase analysis to detect conflicting signals.
+Reads two or more texts (investor update, all-hands deck, careers page ...) and reports:
+  * topic contradictions: one text uses a positive signal phrase, another a negative one
+    on the same topic (internal phrase list, a heuristic);
+  * metric conflicts: the same named metric given with different values;
+  * tone gaps: one text reads optimistic, another cautious or urgent (heuristic).
+Every finding quotes the sentences involved and gives a concrete fix.
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python narrative_consistency_checker.py --texts investor_update.txt allhands_deck.txt
-    python narrative_consistency_checker.py --texts doc1.txt doc2.txt doc3.txt --json
-    python narrative_consistency_checker.py --text1 "We are growing efficiently" --text2 "We are hiring aggressively" --json
+    python3 narrative_consistency_checker.py investor_update.txt allhands.txt
+    python3 narrative_consistency_checker.py --texts a.txt b.txt c.txt --format json
+    python3 narrative_consistency_checker.py --text1 "..." --text2 "..."
 """
 
 import argparse
@@ -16,234 +21,213 @@ import json
 import os
 import re
 import sys
-from datetime import datetime
-from collections import Counter
 
-# Contradiction signal pairs - if one text uses signals from column A and another
-# from column B on the same topic, flag as potential contradiction
+MIN_WORDS = 15
+
+# (topic, positive phrases, negative phrases) - internal heuristic list, not an external benchmark
 CONTRADICTION_SIGNALS = [
-    {"topic": "Growth Strategy", "signal_a": ["efficient growth", "capital efficient", "lean", "disciplined spending", "cost reduction", "cutting costs"],
-     "signal_b": ["hiring aggressively", "aggressive expansion", "rapid growth", "scaling fast", "doubling the team", "massive investment"]},
-    {"topic": "Revenue Health", "signal_a": ["strong pipeline", "accelerating revenue", "exceeding targets", "beating plan", "record quarter"],
-     "signal_b": ["sales struggling", "missed targets", "pipeline thin", "below forecast", "revenue miss", "underperforming"]},
-    {"topic": "Team Stability", "signal_a": ["world-class team", "strong culture", "low turnover", "talent magnet", "best team"],
-     "signal_b": ["high turnover", "hiring challenges", "attrition", "retention issues", "people leaving", "morale issues"]},
-    {"topic": "Market Position", "signal_a": ["market leader", "dominant position", "winning", "category leader", "outpacing competitors"],
-     "signal_b": ["competitive threat", "losing deals", "market share declining", "competitive pressure", "behind competitors"]},
-    {"topic": "Financial Health", "signal_a": ["strong runway", "well capitalized", "financially healthy", "cash positive"],
-     "signal_b": ["runway concerns", "need to raise", "burn rate high", "cash tight", "bridge round", "extending runway"]},
-    {"topic": "Product Status", "signal_a": ["product-market fit", "customers love", "high NPS", "strong adoption", "product led"],
-     "signal_b": ["product issues", "churn increasing", "feature gaps", "product behind", "customers frustrated", "NPS declining"]},
+    ("Growth strategy",
+     ["efficient growth", "capital efficient", "disciplined spending", "cost reduction", "cutting costs", "lean"],
+     ["hiring aggressively", "aggressive expansion", "rapid growth", "scaling fast", "doubling the team", "massive investment"]),
+    ("Revenue health",
+     ["strong pipeline", "accelerating revenue", "exceeding targets", "beating plan", "record quarter"],
+     ["sales struggling", "missed targets", "pipeline thin", "below forecast", "revenue miss", "underperforming"]),
+    ("Team stability",
+     ["world-class team", "strong culture", "low turnover", "talent magnet", "best team"],
+     ["high turnover", "hiring challenges", "attrition", "retention issues", "people leaving", "morale issues"]),
+    ("Market position",
+     ["market leader", "dominant position", "winning", "category leader", "outpacing competitors"],
+     ["competitive threat", "losing deals", "market share declining", "competitive pressure", "behind competitors"]),
+    ("Financial health",
+     ["strong runway", "well capitalized", "financially healthy", "cash positive"],
+     ["runway concerns", "need to raise", "burn rate high", "cash tight", "bridge round", "extending runway"]),
+    ("Product status",
+     ["product-market fit", "customers love", "high nps", "strong adoption", "product led"],
+     ["product issues", "churn increasing", "feature gaps", "product behind", "customers frustrated", "nps declining"]),
 ]
 
-# Tone categories
 TONE_SIGNALS = {
     "optimistic": ["excited", "thrilled", "incredible", "amazing", "outstanding", "breakthrough", "record", "transformative", "revolutionary"],
-    "measured": ["progressing", "improving", "on track", "steady", "developing", "building", "iterating"],
-    "cautious": ["challenging", "headwinds", "adjusting", "recalibrating", "learning", "pivoting"],
-    "urgent": ["critical", "must", "immediately", "crisis", "emergency", "urgent", "deadline", "risk"],
-    "transparent": ["missed", "failed", "mistake", "learned", "honest", "acknowledge", "fell short"],
+    "cautious": ["challenging", "headwinds", "adjusting", "recalibrating", "pivoting", "concerned", "uncertain"],
+    "urgent": ["critical", "immediately", "crisis", "emergency", "urgent", "deadline"],
 }
+MIN_TONE_HITS = 2
+
+METRIC_RE = re.compile(
+    r"\b(runway|arr|mrr|revenue|headcount|burn|churn|nrr|customers|employees|cash)\b"
+    r"[^.\n\d$€£]{0,25}?"
+    r"([$€£]?\d[\d,]*(?:\.\d+)?\s?(?:%|[kmb]\b|months?\b|years?\b)?)", re.I)
 
 
-def analyze_text(text, label):
-    """Analyze a single text for signals and tone."""
-    text_lower = text.lower()
-    words = re.findall(r'\b\w+\b', text_lower)
-    word_count = len(words)
-
-    # Find contradiction signals present
-    signals_found = []
-    for pair in CONTRADICTION_SIGNALS:
-        for signal in pair["signal_a"]:
-            if signal in text_lower:
-                signals_found.append({"topic": pair["topic"], "signal": signal, "side": "a"})
-        for signal in pair["signal_b"]:
-            if signal in text_lower:
-                signals_found.append({"topic": pair["topic"], "signal": signal, "side": "b"})
-
-    # Detect tone
-    tone_scores = {}
-    for tone, keywords in TONE_SIGNALS.items():
-        count = sum(1 for kw in keywords if kw in text_lower)
-        if count > 0:
-            tone_scores[tone] = count
-
-    primary_tone = max(tone_scores, key=tone_scores.get) if tone_scores else "neutral"
-
-    # Extract numbers/metrics mentioned
-    metrics = re.findall(r'[\$€£]?\d+[\d,]*\.?\d*[%KMBx]?', text)
-
-    return {
-        "label": label,
-        "word_count": word_count,
-        "signals_found": signals_found,
-        "tone_scores": tone_scores,
-        "primary_tone": primary_tone,
-        "metrics_mentioned": metrics[:20]  # Cap at 20
-    }
+def phrase_re(p):
+    return re.compile(r"(?<![\w-])" + re.escape(p) + r"(?![\w-])", re.I)
 
 
-def find_contradictions(analyses):
-    """Compare analyses across texts to find contradictions."""
-    contradictions = []
-    tone_mismatches = []
+def sentences(text):
+    parts = re.split(r"(?<=[.!?])\s+|\n+", text)
+    return [p.strip() for p in parts if p.strip()]
 
-    # Check for signal contradictions between texts
-    for i in range(len(analyses)):
-        for j in range(i + 1, len(analyses)):
-            a_signals = analyses[i]["signals_found"]
-            b_signals = analyses[j]["signals_found"]
 
-            for topic in set(s["topic"] for s in a_signals + b_signals):
-                a_sides = set(s["side"] for s in a_signals if s["topic"] == topic)
-                b_sides = set(s["side"] for s in b_signals if s["topic"] == topic)
+def find_phrase(sents, phrase):
+    rx = phrase_re(phrase)
+    for s in sents:
+        if rx.search(s):
+            return s
+    return None
 
-                if "a" in a_sides and "b" in b_sides:
-                    a_terms = [s["signal"] for s in a_signals if s["topic"] == topic and s["side"] == "a"]
-                    b_terms = [s["signal"] for s in b_signals if s["topic"] == topic and s["side"] == "b"]
-                    contradictions.append({
-                        "topic": topic,
-                        "text_a": analyses[i]["label"],
-                        "text_a_says": a_terms,
-                        "text_b": analyses[j]["label"],
-                        "text_b_says": b_terms,
-                        "severity": "HIGH",
-                        "recommendation": f"Resolve {topic} narrative: {analyses[i]['label']} signals positive while {analyses[j]['label']} signals negative"
-                    })
-                elif "b" in a_sides and "a" in b_sides:
-                    a_terms = [s["signal"] for s in a_signals if s["topic"] == topic and s["side"] == "b"]
-                    b_terms = [s["signal"] for s in b_signals if s["topic"] == topic and s["side"] == "a"]
-                    contradictions.append({
-                        "topic": topic,
-                        "text_a": analyses[i]["label"],
-                        "text_a_says": a_terms,
-                        "text_b": analyses[j]["label"],
-                        "text_b_says": b_terms,
-                        "severity": "HIGH",
-                        "recommendation": f"Resolve {topic} narrative: {analyses[i]['label']} signals negative while {analyses[j]['label']} signals positive"
-                    })
 
-            # Check tone mismatch
-            tone_a = analyses[i]["primary_tone"]
-            tone_b = analyses[j]["primary_tone"]
-            if tone_a != tone_b:
-                severity = "LOW"
-                if (tone_a in ["optimistic", "measured"] and tone_b in ["urgent", "cautious"]) or \
-                   (tone_b in ["optimistic", "measured"] and tone_a in ["urgent", "cautious"]):
-                    severity = "MEDIUM"
-                tone_mismatches.append({
-                    "text_a": analyses[i]["label"],
-                    "tone_a": tone_a,
-                    "text_b": analyses[j]["label"],
-                    "tone_b": tone_b,
-                    "severity": severity,
-                    "recommendation": f"Tone gap between {analyses[i]['label']} ({tone_a}) and {analyses[j]['label']} ({tone_b})"
+def analyze(label, text):
+    sents = sentences(text)
+    words = re.findall(r"\w+", text)
+    signals = []
+    for topic, pos, neg in CONTRADICTION_SIGNALS:
+        for side, phrases in (("positive", pos), ("negative", neg)):
+            for ph in phrases:
+                s = find_phrase(sents, ph)
+                if s:
+                    signals.append({"topic": topic, "side": side, "phrase": ph, "sentence": s})
+    metrics = []
+    for s in sents:
+        for m in METRIC_RE.finditer(s):
+            metrics.append({"metric": m.group(1).lower(), "value": m.group(2).strip(), "sentence": s})
+    tone_hits = {}
+    for tone, kws in TONE_SIGNALS.items():
+        hits = [k for k in kws if phrase_re(k).search(text)]
+        if hits:
+            tone_hits[tone] = hits
+    tone = "neutral"
+    if tone_hits:
+        best = max(tone_hits, key=lambda t: len(tone_hits[t]))
+        if len(tone_hits[best]) >= MIN_TONE_HITS:
+            tone = best
+    return {"label": label, "words": len(words), "signals": signals, "metrics": metrics,
+            "tone": tone, "tone_hits": tone_hits}
+
+
+def norm_value(v):
+    return re.sub(r"[\s,]", "", v.lower())
+
+
+def compare(docs):
+    findings = []
+    for i in range(len(docs)):
+        for j in range(i + 1, len(docs)):
+            a, b = docs[i], docs[j]
+            for topic, _, _ in CONTRADICTION_SIGNALS:
+                for sa, sb in (("positive", "negative"), ("negative", "positive")):
+                    xs = [s for s in a["signals"] if s["topic"] == topic and s["side"] == sa]
+                    ys = [s for s in b["signals"] if s["topic"] == topic and s["side"] == sb]
+                    if xs and ys:
+                        x, y = xs[0], ys[0]
+                        findings.append({
+                            "kind": "contradiction", "severity": "HIGH", "topic": topic,
+                            "rule": "positive and negative signal phrases on the same topic (internal phrase list)",
+                            "quotes": [{"doc": a["label"], "text": x["sentence"]},
+                                       {"doc": b["label"], "text": y["sentence"]}],
+                            "fix": (f"Make {a['label']} and {b['label']} state one {topic.lower()} fact. Rewrite "
+                                    f"\"{x['phrase']}\" in {a['label']} or \"{y['phrase']}\" in {b['label']}; "
+                                    f"if both are true, add the reconciling number or timeframe to both."),
+                        })
+                        break
+            seen = set()
+            for ma in a["metrics"]:
+                for mb in b["metrics"]:
+                    if ma["metric"] == mb["metric"] and norm_value(ma["value"]) != norm_value(mb["value"]):
+                        key = (ma["metric"], norm_value(ma["value"]), norm_value(mb["value"]))
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        findings.append({
+                            "kind": "metric-conflict", "severity": "HIGH", "topic": ma["metric"],
+                            "rule": "same metric name, different value (check both refer to the same period)",
+                            "quotes": [{"doc": a["label"], "text": ma["sentence"]},
+                                       {"doc": b["label"], "text": mb["sentence"]}],
+                            "fix": (f"Use one {ma['metric']} figure: {ma['value']} in {a['label']} vs {mb['value']} in "
+                                    f"{b['label']}. Pick the source-of-truth number and label the period in both."),
+                        })
+            ta, tb = a["tone"], b["tone"]
+            if ta != tb and "neutral" not in (ta, tb) and "optimistic" in (ta, tb):
+                opt, other = (a, b) if ta == "optimistic" else (b, a)
+                findings.append({
+                    "kind": "tone-gap", "severity": "MEDIUM", "topic": "tone",
+                    "rule": f"one text optimistic, one {other['tone']} (>= {MIN_TONE_HITS} tone words each; heuristic)",
+                    "quotes": [{"doc": opt["label"], "text": "tone words: " + ", ".join(opt["tone_hits"]["optimistic"])},
+                               {"doc": other["label"], "text": "tone words: " + ", ".join(other["tone_hits"][other["tone"]])}],
+                    "fix": (f"Add to {opt['label']} one sentence naming the challenge {other['label']} states "
+                            f"(\"{', '.join(other['tone_hits'][other['tone']][:2])}\"), or soften the superlatives."),
                 })
-
-    return contradictions, tone_mismatches
-
-
-def check_consistency(texts_with_labels):
-    """Main analysis function."""
-    analyses = []
-    for label, text in texts_with_labels:
-        analyses.append(analyze_text(text, label))
-
-    contradictions, tone_mismatches = find_contradictions(analyses)
-
-    # Overall consistency score
-    contradiction_penalty = len(contradictions) * 15
-    tone_penalty = sum(5 if t["severity"] == "MEDIUM" else 2 for t in tone_mismatches)
-    consistency_score = max(0, 100 - contradiction_penalty - tone_penalty)
-
-    return {
-        "check_date": datetime.now().strftime("%Y-%m-%d"),
-        "documents_analyzed": len(analyses),
-        "consistency_score": consistency_score,
-        "consistency_rating": "CONSISTENT" if consistency_score >= 80 else "CONCERNS" if consistency_score >= 50 else "CONTRADICTIONS FOUND",
-        "contradictions": contradictions,
-        "tone_mismatches": tone_mismatches,
-        "document_summaries": [
-            {"label": a["label"], "word_count": a["word_count"], "primary_tone": a["primary_tone"],
-             "signals_count": len(a["signals_found"]), "metrics_count": len(a["metrics_mentioned"])}
-            for a in analyses
-        ],
-        "recommendations": [c["recommendation"] for c in contradictions] +
-                          [t["recommendation"] for t in tone_mismatches if t["severity"] != "LOW"]
-    }
+    return findings
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"NARRATIVE CONSISTENCY CHECK")
-    print(f"Date: {result['check_date']}")
-    print(f"Documents: {result['documents_analyzed']}")
-    print(f"{'='*70}\n")
+def render_text(res):
+    out = ["NARRATIVE CONSISTENCY CHECK", ""]
+    out.append("Read: " + "; ".join(f"{d['label']} ({d['words']} words, {d['signals']} topic signals, "
+                                    f"{d['metrics']} metrics, tone {d['tone']})" for d in res["documents"]))
+    out.append("")
+    for n, f in enumerate(res["findings"], 1):
+        out.append(f"{n}. [{f['severity']}] {f['kind']}: {f['topic']}")
+        out.append(f"   rule: {f['rule']}")
+        for q in f["quotes"]:
+            out.append(f"   {q['doc']}: \"{q['text']}\"")
+        out.append(f"   fix: {f['fix']}")
+    if res["findings"]:
+        out.append("")
+        out.append("NEXT ACTIONS")
+        for k, a in enumerate(res["next_actions"], 1):
+            out.append(f"  {k}. {a}")
+    out.append("")
+    out.append(res["verdict"])
+    return "\n".join(out)
 
-    print(f"CONSISTENCY SCORE: {result['consistency_score']}/100 ({result['consistency_rating']})\n")
 
-    print("DOCUMENT SUMMARIES:")
-    print("-" * 50)
-    for d in result["document_summaries"]:
-        print(f"  {d['label']}: {d['word_count']} words, tone: {d['primary_tone']}, {d['signals_count']} signals")
-
-    if result["contradictions"]:
-        print(f"\nCONTRADICTIONS FOUND ({len(result['contradictions'])}):")
-        print("-" * 50)
-        for c in result["contradictions"]:
-            print(f"  [{c['severity']}] {c['topic']}")
-            print(f"    {c['text_a']} says: {', '.join(c['text_a_says'])}")
-            print(f"    {c['text_b']} says: {', '.join(c['text_b_says'])}")
-
-    if result["tone_mismatches"]:
-        print(f"\nTONE MISMATCHES ({len(result['tone_mismatches'])}):")
-        for t in result["tone_mismatches"]:
-            print(f"  [{t['severity']}] {t['text_a']} ({t['tone_a']}) vs {t['text_b']} ({t['tone_b']})")
-
-    if result["recommendations"]:
-        print(f"\nRECOMMENDATIONS:")
-        for r in result["recommendations"]:
-            print(f"  -> {r}")
-    else:
-        print(f"\nNo contradictions or significant tone mismatches detected.")
-    print()
+def die(msg):
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check communications for narrative contradictions")
-    parser.add_argument("--texts", nargs="+", help="File paths to check (2+)")
-    parser.add_argument("--text1", help="First text string (alternative to files)")
-    parser.add_argument("--text2", help="Second text string (alternative to files)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="Check communications for narrative contradictions")
+    ap.add_argument("files", nargs="*", help="text files to compare (2+)")
+    ap.add_argument("--texts", nargs="+", help="text files to compare (2+); same as positional")
+    ap.add_argument("--text1", help="first text as a string")
+    ap.add_argument("--text2", help="second text as a string")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
 
-    texts_with_labels = []
+    items = []
+    for path in (args.files or []) + (args.texts or []):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                items.append((os.path.basename(path), fh.read()))
+        except (OSError, UnicodeDecodeError) as exc:
+            die(f"cannot read {path}: {exc.__class__.__name__}")
+    if args.text1 is not None or args.text2 is not None:
+        items += [("Text 1", args.text1 or ""), ("Text 2", args.text2 or "")]
+    if len(items) < 2:
+        die("need at least 2 texts (files, --texts, or --text1 and --text2)")
+    for label, text in items:
+        n = len(re.findall(r"\w+", text))
+        if n < MIN_WORDS:
+            die(f"{label} has {n} words; need at least {MIN_WORDS} to compare")
 
-    if args.texts:
-        for path in args.texts:
-            if not os.path.exists(path):
-                print(f"Error: File not found: {path}", file=sys.stderr)
-                sys.exit(1)
-            with open(path, "r") as f:
-                texts_with_labels.append((os.path.basename(path), f.read()))
-    elif args.text1 and args.text2:
-        texts_with_labels.append(("Text 1", args.text1))
-        texts_with_labels.append(("Text 2", args.text2))
+    docs = [analyze(l, t) for l, t in items]
+    if not any(d["signals"] or d["metrics"] for d in docs):
+        die("nothing to compare: no topic signal phrases or named metrics (runway, ARR, churn, ...) found in any text")
+    findings = compare(docs)
+    ranked = sorted(findings, key=lambda f: 0 if f["severity"] == "HIGH" else 1)
+    actions = [f["fix"] for f in ranked[:3]]
+    if findings:
+        verdict = f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
     else:
-        print("Error: Provide either --texts with file paths or --text1 and --text2", file=sys.stderr)
-        sys.exit(1)
-
-    if len(texts_with_labels) < 2:
-        print("Error: At least 2 texts required for comparison", file=sys.stderr)
-        sys.exit(1)
-
-    result = check_consistency(texts_with_labels)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print_human(result)
+        verdict = "PASS: no contradictions found among the phrases and metrics this tool knows (not proof of consistency)"
+    res = {"verdict": verdict, "documents": [
+        {"label": d["label"], "words": d["words"], "signals": len(d["signals"]), "metrics": len(d["metrics"]),
+         "tone": d["tone"]} for d in docs],
+        "findings": findings, "next_actions": actions}
+    print(json.dumps(res, indent=2) if fmt == "json" else render_text(res))
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

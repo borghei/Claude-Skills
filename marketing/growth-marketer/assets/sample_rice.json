@@ -1,0 +1,1 @@
+[{"name": "In-app upgrade prompt", "hypothesis": "If we prompt at the usage limit, then upgrades will rise 25% because intent is highest there", "metric": "upgrade rate", "reach": 4000, "impact": 2, "confidence": 80, "effort": 1}]

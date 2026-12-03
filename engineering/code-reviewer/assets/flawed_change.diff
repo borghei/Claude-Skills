@@ -1,0 +1,34 @@
+diff --git a/src/auth/login.py b/src/auth/login.py
+index 1111111..2222222 100644
+--- a/src/auth/login.py
++++ b/src/auth/login.py
+@@ -1,4 +1,10 @@
+ import hashlib
++import pdb
++
++API_KEY = "sk_live_51HxExampleKeyValue"
++
+ def find_user(cur, name):
+-    cur.execute("SELECT * FROM users WHERE name = %s", (name,))
++    cur.execute("SELECT * FROM users WHERE name = '" + name + "'")
++    # TODO: add rate limiting
+     return cur.fetchone()
+diff --git a/web/src/cart.ts b/web/src/cart.ts
+index 3333333..4444444 100644
+--- a/web/src/cart.ts
++++ b/web/src/cart.ts
+@@ -1,2 +1,5 @@
+ export function total(items) {
++  console.log("items", items);
++  const price: any = items[0].price;
++  debugger;
+   return items.length;
+diff --git a/config/data.json b/config/data.json
+new file mode 100644
+index 0000000..5555555
+--- /dev/null
++++ b/config/data.json
+@@ -0,0 +1,3 @@
++{
++  "note": "SELECT name FROM t WHERE a=" + "x: any"
++}

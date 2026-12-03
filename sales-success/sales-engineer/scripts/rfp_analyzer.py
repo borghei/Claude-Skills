@@ -1,300 +1,173 @@
 #!/usr/bin/env python3
-"""Parse and score RFP requirements for response prioritization.
+"""Score RFP/RFI requirement responses and list what to fix before submission.
 
-Reads RFP requirements from CSV or JSON, categorizes each by coverage status,
-calculates overall response strength, and identifies gaps requiring attention.
-Produces a prioritized response plan with effort estimates.
+Input: CSV or JSON, one row per requirement with the requirement text, your
+response (full / partial / roadmap / partner / na / gap), and optionally
+section, priority (mandatory / important / optional), owner and detail.
+Rows with no usable response are reported and left out of the score.
+
+Exit codes: 0 ready to submit (no mandatory/important gaps, score at or above
+the bid line, every open item owned), 1 findings, 2 unusable input.
 
 Usage:
-    python rfp_analyzer.py --data rfp_requirements.csv
-    python rfp_analyzer.py --data rfp.json --json
-    python rfp_analyzer.py --data rfp.csv --deadline 2026-04-15
+    python3 scripts/rfp_analyzer.py rfp.csv --deadline 2026-12-15
+    python3 scripts/rfp_analyzer.py --data rfp.json --format json
 """
 
 import argparse
-import csv
 import json
-import os
 import sys
-from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from se_common import InputError, coverage_key, load_records, norm, pick  # noqa: E402
 
-RESPONSE_CATEGORIES = {
-    "full": {"score": 100, "effort_hours": 0.5, "label": "Full", "color": "green"},
-    "partial": {"score": 60, "effort_hours": 2.0, "label": "Partial", "color": "yellow"},
-    "roadmap": {"score": 30, "effort_hours": 1.5, "label": "Roadmap", "color": "orange"},
-    "partner": {"score": 50, "effort_hours": 1.5, "label": "Partner", "color": "blue"},
-    "na": {"score": 100, "effort_hours": 0.25, "label": "N/A", "color": "gray"},
-    "gap": {"score": 0, "effort_hours": 3.0, "label": "Gap", "color": "red"},
-}
-
-SECTION_WEIGHTS = {
-    "security": 1.5,
-    "compliance": 1.5,
-    "technical": 1.3,
-    "integration": 1.3,
-    "performance": 1.2,
-    "functionality": 1.2,
-    "support": 1.0,
-    "pricing": 1.0,
-    "general": 0.8,
-    "company": 0.7,
-}
-
-PRIORITY_MAP = {
-    "mandatory": 3,
-    "required": 3,
-    "must": 3,
-    "important": 2,
-    "desired": 1,
-    "optional": 1,
-    "nice": 1,
+# All numbers below are heuristics chosen by this skill, not industry benchmarks.
+SCORE = {"full": 100, "partial": 60, "partner": 50, "roadmap": 30, "na": 100, "gap": 0}
+LABEL = {"full": "Full", "partial": "Partial", "partner": "Partner", "roadmap": "Roadmap", "na": "N/A", "gap": "Gap"}
+EFFORT_H = {"full": 0.5, "partial": 2.0, "roadmap": 1.5, "partner": 1.5, "na": 0.25, "gap": 3.0}
+SECTION_WEIGHT = {"security": 1.5, "compliance": 1.5, "technical": 1.3, "integration": 1.3, "performance": 1.2,
+                  "functionality": 1.2, "support": 1.0, "pricing": 1.0, "general": 0.8, "company": 0.7}
+PRIORITY = {"mandatory": 3, "required": 3, "must": 3, "must_have": 3, "critical": 3,
+            "important": 2, "should": 2, "high": 2,
+            "desired": 1, "optional": 1, "nice": 1, "nice_to_have": 1, "low": 1}
+PLABEL = {3: "mandatory", 2: "important", 1: "optional"}
+BID_LINE = 55  # heuristic go/no-go line
+FIXES = {
+    "gap": "Gap: confirm with the buyer whether it is truly mandatory; if so, escalate a go/no-go decision, otherwise answer 'No' plainly and propose an alternative.",
+    "partial": "Partial: state precisely what is covered and what is not, and describe the workaround in the response text.",
+    "roadmap": "Roadmap: only answer 'Roadmap' with a product-approved delivery quarter written in the detail column.",
+    "partner": "Partner: name the partner and the integration in the detail column.",
 }
 
 
-def load_data(filepath):
-    """Load RFP requirements from CSV or JSON file."""
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".json":
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else [data]
-    elif ext == ".csv":
-        with open(filepath, "r") as f:
-            return list(csv.DictReader(f))
-    else:
-        print(f"Error: Unsupported file format '{ext}'. Use .csv or .json.", file=sys.stderr)
-        sys.exit(1)
+def parse_deadline(text):
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        raise InputError(f"--deadline '{text}' is not a YYYY-MM-DD date")
 
 
-def normalize_category(value):
-    """Normalize response category."""
-    if not value:
-        return "gap"
-    val = str(value).lower().strip().replace(" ", "_")
-    for key in RESPONSE_CATEGORIES:
-        if key in val:
-            return key
-    if val in ("yes", "true", "1", "supported", "met"):
-        return "full"
-    if val in ("no", "false", "0", "unsupported", "not_met"):
-        return "gap"
-    return "gap"
-
-
-def get_priority_score(value):
-    """Get numeric priority from string."""
-    if not value:
-        return 2
-    val = str(value).lower().strip()
-    for key, score in PRIORITY_MAP.items():
-        if key in val:
-            return score
-    return 2
-
-
-def get_section_weight(section):
-    """Get section importance weight."""
-    if not section:
-        return 1.0
-    s = section.lower().strip()
-    for key, weight in SECTION_WEIGHTS.items():
-        if key in s:
-            return weight
-    return 1.0
-
-
-def analyze_rfp(requirements, deadline=None):
-    """Analyze RFP requirements and produce scoring report."""
-    scored_reqs = []
-    section_stats = defaultdict(lambda: {"count": 0, "score_sum": 0, "gaps": 0})
-    category_counts = defaultdict(int)
-    total_effort = 0
-    total_weighted_score = 0
-    total_weight = 0
-
-    for req in requirements:
-        req_id = req.get("id", req.get("req_id", req.get("number", f"R{len(scored_reqs)+1}")))
-        requirement = req.get("requirement", req.get("description", req.get("question", "Unknown")))
-        section = req.get("section", req.get("category", req.get("area", "General")))
-        response_raw = req.get("response", req.get("coverage", req.get("status", "")))
-        priority_raw = req.get("priority", req.get("importance", "important"))
-        detail = req.get("detail", req.get("response_text", req.get("notes", "")))
-        owner = req.get("owner", req.get("sme", req.get("assigned_to", "Unassigned")))
-
-        category = normalize_category(response_raw)
-        cat_data = RESPONSE_CATEGORIES[category]
-        priority = get_priority_score(priority_raw)
-        section_weight = get_section_weight(section)
-
-        weighted_score = cat_data["score"] * priority * section_weight
-        max_score = 100 * priority * section_weight
-        total_weighted_score += weighted_score
-        total_weight += max_score
-
-        effort = cat_data["effort_hours"]
-        if priority >= 3:
-            effort *= 1.5  # More effort on mandatory items
-        total_effort += effort
-
-        category_counts[category] += 1
-        section_stats[section]["count"] += 1
-        section_stats[section]["score_sum"] += cat_data["score"]
-        if category in ("gap", "partial"):
-            section_stats[section]["gaps"] += 1
-
-        scored_reqs.append({
-            "id": req_id,
-            "requirement": requirement,
-            "section": section,
-            "priority": priority_raw,
-            "priority_score": priority,
-            "response_category": cat_data["label"],
-            "response_key": category,
-            "score": cat_data["score"],
-            "effort_hours": round(effort, 1),
-            "detail": detail,
-            "owner": owner,
-            "needs_attention": category in ("gap", "partial") and priority >= 2,
-        })
-
-    overall_score = round((total_weighted_score / total_weight) * 100, 1) if total_weight > 0 else 0
-
-    # Competitive position assessment
-    if overall_score >= 85:
-        position = "Strong Contender"
-        recommendation = "Proceed with confidence. Focus on executive summary and differentiation."
-    elif overall_score >= 70:
-        position = "Competitive"
-        recommendation = "Address gaps before submission. Emphasize strengths in executive summary."
-    elif overall_score >= 55:
-        position = "Viable with Risks"
-        recommendation = "Significant gaps to address. Consider go/no-go review with leadership."
-    else:
-        position = "Weak Position"
-        recommendation = "Major gaps present. Recommend no-bid unless strategic reasons justify investment."
-
-    # Section analysis
-    section_results = {}
-    for section, stats in section_stats.items():
-        avg = stats["score_sum"] / stats["count"] if stats["count"] > 0 else 0
-        section_results[section] = {
-            "requirements": stats["count"],
-            "average_score": round(avg, 1),
-            "gaps": stats["gaps"],
-            "weight": get_section_weight(section),
-        }
-
-    # Attention items (gaps and partials on high-priority requirements)
-    attention_items = [r for r in scored_reqs if r["needs_attention"]]
-    attention_items.sort(key=lambda x: (x["priority_score"], -x["score"]), reverse=True)
-
-    # Effort planning
-    if deadline:
-        try:
-            deadline_date = datetime.strptime(deadline, "%Y-%m-%d")
-            days_remaining = (deadline_date - datetime.now()).days
-        except ValueError:
-            days_remaining = None
-    else:
-        days_remaining = None
-
+def analyze(records, deadline, today):
+    rows, unrated = [], []
+    for i, rec in enumerate(records, 1):
+        rid = str(pick(rec, "id", "req_id", "number") or f"R{i}")
+        text = pick(rec, "requirement", "description", "question")
+        raw = pick(rec, "response", "coverage", "status")
+        if text is None or raw is None or coverage_key(raw) is None:
+            why = "missing requirement text" if text is None else ("no response" if raw is None else f"unrecognised response '{raw}'")
+            unrated.append({"id": rid, "requirement": str(text or "(none)"), "rule": why,
+                            "fix": "Answer with one of: full, partial, roadmap, partner, na, gap."})
+            continue
+        key = coverage_key(raw)
+        praw = pick(rec, "priority", "importance")
+        pr = PRIORITY.get(norm(praw)) if praw is not None else None
+        assumed = pr is None
+        pr = pr or 2
+        section = str(pick(rec, "section", "category", "area") or "General")
+        sw = next((w for k, w in SECTION_WEIGHT.items() if k in section.lower()), 1.0)
+        effort = EFFORT_H[key] * (1.5 if pr >= 3 else 1)
+        rows.append({"id": rid, "requirement": str(text), "section": section, "priority": PLABEL[pr], "priority_score": pr,
+                     "priority_assumed": assumed, "section_weight": sw, "response": LABEL[key], "response_key": key,
+                     "score": SCORE[key], "effort_hours": round(effort, 2), "detail": str(pick(rec, "detail", "response_text", "notes") or ""),
+                     "owner": str(pick(rec, "owner", "sme", "assigned_to") or "")})
+    if not rows:
+        raise InputError("no requirement has both text and a recognised response "
+                         f"({len(unrated)} unusable row(s)); expected columns: requirement, response[, priority, section, owner]")
+    got = sum(r["score"] * r["priority_score"] * r["section_weight"] for r in rows)
+    mx = sum(100 * r["priority_score"] * r["section_weight"] for r in rows)
+    overall = round(got / mx * 100, 1)
+    findings = []
+    for r in sorted(rows, key=lambda r: (-r["priority_score"], r["score"])):
+        if r["response_key"] in FIXES and r["priority_score"] >= 2 and not (r["response_key"] == "partner" and r["detail"]):
+            findings.append({"id": r["id"], "requirement": r["requirement"], "rule": f"{r['priority']} requirement answered {r['response']}",
+                             "fix": FIXES[r["response_key"]]})
+            if not r["owner"]:
+                findings.append({"id": r["id"], "requirement": r["requirement"], "rule": "open item has no owner",
+                                 "fix": "Add an owner (SME name) in the owner column so the answer gets written."})
+        if r["response_key"] in ("roadmap", "partial") and not r["detail"]:
+            findings.append({"id": r["id"], "requirement": r["requirement"], "rule": f"{r['response']} answer without detail text",
+                             "fix": "Fill the detail column: what works today, what does not, and the date if Roadmap."})
+    for r in rows:
+        if r["priority_assumed"]:
+            findings.append({"id": r["id"], "requirement": r["requirement"], "rule": "no usable priority (scored as important)",
+                             "fix": "Set priority to mandatory, important or optional."})
+    findings += [dict(u) for u in unrated]
+    if overall < BID_LINE:
+        findings.append({"id": "-", "requirement": f"overall score {overall}%", "rule": f"below the {BID_LINE}% bid line (heuristic)",
+                         "fix": "Hold a go/no-go review before spending more response hours."})
+    effort = round(sum(r["effort_hours"] for r in rows if r["response_key"] != "full"), 1)
+    days = (deadline - today).days if deadline else None
+    if deadline is not None and days < 0:
+        findings.append({"id": "-", "requirement": f"deadline {deadline}", "rule": f"deadline passed {-days} day(s) ago",
+                         "fix": "Confirm the real submission date with the buyer or no-bid."})
+    per_day = round(effort / days, 1) if days and days > 0 else None
+    sections = {}
+    for r in rows:
+        s = sections.setdefault(r["section"], {"requirements": 0, "scores": 0, "open_items": 0})
+        s["requirements"] += 1
+        s["scores"] += r["score"]
+        s["open_items"] += r["response_key"] in ("gap", "partial", "roadmap", "partner")
+    sec = {k: {"requirements": v["requirements"], "average_score": round(v["scores"] / v["requirements"], 1), "open_items": v["open_items"]}
+           for k, v in sorted(sections.items(), key=lambda kv: kv[1]["scores"] / kv[1]["requirements"])}
     return {
-        "overall_score": overall_score,
-        "competitive_position": position,
-        "recommendation": recommendation,
-        "total_requirements": len(scored_reqs),
-        "response_distribution": {
-            RESPONSE_CATEGORIES[k]["label"]: v for k, v in category_counts.items() if v > 0
-        },
-        "section_analysis": dict(sorted(section_results.items(), key=lambda x: x[1]["average_score"])),
-        "total_effort_hours": round(total_effort, 1),
-        "days_remaining": days_remaining,
-        "hours_per_day_needed": round(total_effort / max(days_remaining, 1), 1) if days_remaining and days_remaining > 0 else None,
-        "attention_items": attention_items[:15],
-        "scored_requirements": scored_reqs,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
+        "rows_read": len(records), "rows_scored": len(rows), "rows_unscored": len(unrated),
+        "overall_score_pct": overall,
+        "basis": "heuristic: full 100, partial 60, partner 50, roadmap 30, gap 0, weighted by priority and section; bid line 55%",
+        "response_distribution": {LABEL[k]: sum(1 for r in rows if r["response_key"] == k) for k in LABEL if any(r["response_key"] == k for r in rows)},
+        "section_analysis": sec,
+        "open_item_effort_hours": effort, "effort_basis": "planning heuristic (0.25-3h per item by response type, x1.5 for mandatory), replace with your team's numbers",
+        "days_to_deadline": days, "hours_per_day_needed": per_day,
+        "findings": findings, "next_actions": [f"[{f['id']}] {f['fix']}" for f in findings[:3]],
+        "scored_requirements": rows,
     }
 
 
-def format_human(results):
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("RFP ANALYSIS REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append("=" * 70)
-
-    lines.append(f"\n  Overall RFP Score:       {results['overall_score']}%")
-    lines.append(f"  Competitive Position:    {results['competitive_position']}")
-    lines.append(f"  Recommendation:          {results['recommendation']}")
-    lines.append(f"  Total Requirements:      {results['total_requirements']}")
-    lines.append(f"  Estimated Effort:        {results['total_effort_hours']} hours")
-    if results["days_remaining"] is not None:
-        lines.append(f"  Days Until Deadline:     {results['days_remaining']}")
-        if results["hours_per_day_needed"]:
-            lines.append(f"  Hours/Day Needed:        {results['hours_per_day_needed']}")
-
-    lines.append(f"\n  Response Distribution:")
-    for label, count in results["response_distribution"].items():
-        pct = round(count / results["total_requirements"] * 100, 1)
-        bar_len = int(pct / 5)
-        bar = "#" * bar_len
-        lines.append(f"    {label:<15} {count:>4} ({pct:>5.1f}%) {bar}")
-
-    lines.append(f"\n{'SECTION ANALYSIS':^70}")
-    lines.append("-" * 70)
-    lines.append(f"  {'Section':<25} {'Reqs':>5} {'Avg Score':>10} {'Gaps':>5} {'Weight':>7}")
-    lines.append("  " + "-" * 54)
-    for section, data in results["section_analysis"].items():
-        flag = " !!" if data["gaps"] > 0 and data["weight"] >= 1.3 else ""
-        lines.append(
-            f"  {section:<25} {data['requirements']:>5} "
-            f"{data['average_score']:>9.1f} {data['gaps']:>5} {data['weight']:>6.1f}x{flag}"
-        )
-
-    if results["attention_items"]:
-        lines.append(f"\n{'ITEMS REQUIRING ATTENTION':^70}")
-        lines.append("-" * 70)
-        for item in results["attention_items"]:
-            lines.append(f"  [{item['id']}] {item['requirement'][:50]}")
-            lines.append(
-                f"         Section: {item['section']} | Priority: {item['priority']} | "
-                f"Status: {item['response_category']} | Effort: {item['effort_hours']}h | "
-                f"Owner: {item['owner']}"
-            )
-
-    return "\n".join(lines)
+def render(res):
+    o = [f"RFP ANALYSIS: {res['verdict']}", ""]
+    o.append(f"Read {res['rows_read']} row(s); scored {res['rows_scored']}; left out {res['rows_unscored']}.")
+    o.append(f"Score {res['overall_score_pct']}% ({res['basis']}).")
+    o.append("Responses: " + ", ".join(f"{k} {v}" for k, v in res["response_distribution"].items()))
+    o.append(f"Open-item effort: {res['open_item_effort_hours']}h ({res['effort_basis']})")
+    if res["days_to_deadline"] is not None:
+        o.append(f"Days to deadline: {res['days_to_deadline']}" + (f"; about {res['hours_per_day_needed']}h/day needed" if res["hours_per_day_needed"] else ""))
+    o.append("\nSections (weakest first)")
+    for k, v in res["section_analysis"].items():
+        o.append(f"- {k}: {v['requirements']} req, avg {v['average_score']}, {v['open_items']} open")
+    if res["findings"]:
+        o.append("\nFindings")
+        for f in res["findings"]:
+            o.append(f"- [{f['id']}] \"{f['requirement']}\" - {f['rule']}")
+            o.append(f"  Fix: {f['fix']}")
+        o.append("\nNext actions")
+        for i, a in enumerate(res["next_actions"], 1):
+            o.append(f"{i}. {a}")
+    o.append(f"\n{res['verdict']}")
+    return "\n".join(o)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Parse and score RFP requirements for response prioritization."
-    )
-    parser.add_argument("--data", required=True, help="Path to RFP requirements CSV or JSON file")
-    parser.add_argument("--deadline", default=None, help="Submission deadline (YYYY-MM-DD)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    if not os.path.exists(args.data):
-        print(f"Error: File not found: {args.data}", file=sys.stderr)
-        sys.exit(1)
-
-    requirements = load_data(args.data)
-    if not requirements:
-        print("Error: No requirements found in input file.", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_rfp(requirements, args.deadline)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_human(results))
-
-    sys.exit(0 if results["overall_score"] >= 55 else 1)
+    p = argparse.ArgumentParser(description="Score RFP requirement responses.")
+    p.add_argument("input", nargs="?", help="RFP requirements .csv or .json")
+    p.add_argument("--data", "--input", dest="opt", help="same as the positional input")
+    p.add_argument("--deadline", help="submission deadline YYYY-MM-DD")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input or a.opt
+    if not path:
+        print("BLOCKED: no input file given (positional path or --data)", file=sys.stderr)
+        return 2
+    try:
+        dl = parse_deadline(a.deadline) if a.deadline else None
+        res = analyze(load_records(path, ("requirements", "rfp")), dl, date.today())
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(res, indent=2) if (a.json or a.format == "json") else render(res))
+    return 0 if res["verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

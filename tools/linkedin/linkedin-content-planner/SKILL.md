@@ -116,9 +116,9 @@ python3 tools/linkedin/linkedin-content-planner/scripts/plan_builder.py \
   --fail-on error
 ```
 
-On the sample this exits 0 with four warnings: the bank cannot cover the
-`offer` pillar at all, and the format mix asks for more produced posts than
-one a week allows.
+On the sample this exits 1 with four warnings: the bank cannot cover the
+`offer` pillar at all, and short pillars have slots with no material. With
+`--fail-on error` it exits 0, because warnings are then not gating.
 
 ### Workflow 3 — Plan a founder fortnight
 
@@ -137,9 +137,33 @@ python3 tools/linkedin/linkedin-content-planner/scripts/plan_builder.py \
   --format json
 ```
 
-**Exit-code contract.** `0` plan built; `1` a flag reached the `--fail-on`
-level; `2` the config or bank is missing, not JSON, or invalid (shares not
-summing to 100, unknown weekday, bad date, no slots).
+### Real output
+
+```bash
+python3 tools/linkedin/linkedin-content-planner/scripts/plan_builder.py \
+  --input tools/linkedin/linkedin-content-planner/assets/sample_plan_config.json
+```
+
+```
+Read: 4 pillars, 3 formats, posting tue/thu/fri, conversation mon/wed, 1 skip date(s)
+Flags: 0 error, 1 warn, 2 info
+[WARN ] CP-008  plan: Produced formats do not fit weekly production capacity
+        evidence: mix asks for 5 produced posts, capacity allowed 4
+        do: Lower the produced formats' share or raise max_produced_per_week if the time really exists.
+FIX 1 issue(s)
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Plan built, no `error` or `warn` flag (`info` flags do not count) |
+| `1` | A flag at or above `--fail-on` (default `warn`) exists; the plan is still printed |
+| `2` | Config or bank missing, not JSON, or invalid (shares not summing to 100, unknown weekday or ask, bad date, no slots); one-line message on stderr |
+
+`--fail-on none` always exits 0 after a built plan. `--format json` (alias
+`--json`) adds a `read` block (what was parsed) and a `verdict` field.
+`plan_rules.py --list-rules` exits 0; without `--list-rules` it exits 2.
 
 ## Decision frameworks
 
@@ -231,6 +255,9 @@ Tools overview and reference documentation for this skill:
 | `assets/sample_plan_config.json` | Four-week general plan for a fictional payroll consultant; triggers capacity and skip-date flags |
 | `assets/sample_founder_config.json` | Two-week founder plan for a fictional software founder |
 | `assets/sample_story_bank.json` | Eight-entry bank matching the general sample, deliberately short on two pillars |
+| `assets/sound_plan_config.json` | Clean three-pillar plan (exit 0) |
+| `assets/malformed_plan_config.json` | Truncated JSON, for the exit-2 path |
+| `assets/contract.json` | Contract runs covering both scripts |
 | `assets/plan_config_template.json` | Minimal valid config to copy and edit |
 | `assets/weekly_plan_template.md` | Fill-in sheet for one week: slot, pillar, format, ask, source entry, angle, status |
 

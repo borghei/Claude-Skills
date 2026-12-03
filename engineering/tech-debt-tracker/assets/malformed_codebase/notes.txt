@@ -1,0 +1,1 @@
+This folder holds notes only and no source files, so the scanner cannot judge it.

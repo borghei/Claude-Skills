@@ -1,194 +1,46 @@
 #!/usr/bin/env python3
 """
-channel_margin_calculator.py — Compute per-channel net contribution margin.
+channel_margin_calculator.py - net contribution margin of one deal, per channel.
 
-Reads a deal spec YAML + channel type; emits cost-line breakdown and compares
-across channels (direct / reseller / vAR / marketplace / OEM / MSP).
-
-Stdlib only. Markdown or JSON output.
+Reads a deal YAML (customer_payment or acv, cogs_pct, optional per-channel cost
+overrides, optional min_contribution_pct) and a channel. Cost lines you do not supply
+fall back to HEURISTIC defaults (illustrative, not benchmarks); every such line is
+listed under "assumptions" so you can replace it with your own number.
 
 Usage:
-    python3 channel_margin_calculator.py --deal deal.yaml --channel reseller
-    python3 channel_margin_calculator.py --deal deal.yaml --channel all  # compare all channels
-    python3 channel_margin_calculator.py --deal deal.yaml --channel marketplace --format json
+    python3 channel_margin_calculator.py --deal assets/sample_deal.yaml --channel reseller
+    python3 channel_margin_calculator.py --deal assets/sample_deal.yaml --channel all
+    python3 channel_margin_calculator.py --deal assets/flawed_deal.yaml --channel all --format json
+
+Exit codes: 0 every channel clears the target, 1 a channel is below the target
+(default target: contribution >= 0%; set min_contribution_pct in the deal), 2 unusable input.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from dataclasses import dataclass, asdict, field
-from pathlib import Path
-from typing import Any
+from dataclasses import asdict, dataclass
 
+from channel_common import InputError, add_common_args, emit, fmt_of, num, parse_yaml, read_text
 
-# Default channel cost model (overridable in deal YAML)
+# HEURISTIC starting points (fractions of customer payment). Not sourced benchmarks.
 CHANNEL_DEFAULTS = {
-    "direct": {
-        "partner_margin_pct": 0,
-        "sales_cost_pct": 0.25,
-        "marketing_cost_pct": 0.10,
-        "csm_cost_pct": 0.05,
-        "enablement_cost_pct": 0,
-        "channel_ops_pct": 0,
-        "support_cost_pct": 0.03,
-    },
-    "reseller": {
-        "partner_margin_pct": 0.25,
-        "sales_cost_pct": 0.05,
-        "marketing_cost_pct": 0.05,
-        "csm_cost_pct": 0.02,
-        "enablement_cost_pct": 0.025,
-        "channel_ops_pct": 0.015,
-        "support_cost_pct": 0.015,
-    },
-    "var": {
-        "partner_margin_pct": 0.35,
-        "sales_cost_pct": 0.05,
-        "marketing_cost_pct": 0.05,
-        "csm_cost_pct": 0.015,
-        "enablement_cost_pct": 0.025,
-        "channel_ops_pct": 0.015,
-        "support_cost_pct": 0.015,
-    },
-    "marketplace": {
-        "partner_margin_pct": 0.03,
-        "sales_cost_pct": 0.08,
-        "marketing_cost_pct": 0.05,
-        "csm_cost_pct": 0.03,
-        "enablement_cost_pct": 0.015,
-        "channel_ops_pct": 0.01,
-        "support_cost_pct": 0.02,
-    },
-    "oem": {
-        "partner_margin_pct": 0.45,
-        "sales_cost_pct": 0.05,
-        "marketing_cost_pct": 0.01,
-        "csm_cost_pct": 0.005,
-        "enablement_cost_pct": 0.05,
-        "channel_ops_pct": 0.03,
-        "support_cost_pct": 0.05,
-    },
-    "msp": {
-        "partner_margin_pct": 0.35,
-        "sales_cost_pct": 0.05,
-        "marketing_cost_pct": 0.04,
-        "csm_cost_pct": 0.015,
-        "enablement_cost_pct": 0.03,
-        "channel_ops_pct": 0.02,
-        "support_cost_pct": 0.04,
-    },
+    "direct": {"partner_margin_pct": 0, "sales_cost_pct": 0.25, "marketing_cost_pct": 0.10, "csm_cost_pct": 0.05,
+               "enablement_cost_pct": 0, "channel_ops_pct": 0, "support_cost_pct": 0.03},
+    "reseller": {"partner_margin_pct": 0.25, "sales_cost_pct": 0.05, "marketing_cost_pct": 0.05, "csm_cost_pct": 0.02,
+                 "enablement_cost_pct": 0.025, "channel_ops_pct": 0.015, "support_cost_pct": 0.015},
+    "var": {"partner_margin_pct": 0.35, "sales_cost_pct": 0.05, "marketing_cost_pct": 0.05, "csm_cost_pct": 0.015,
+            "enablement_cost_pct": 0.025, "channel_ops_pct": 0.015, "support_cost_pct": 0.015},
+    "marketplace": {"partner_margin_pct": 0.03, "sales_cost_pct": 0.08, "marketing_cost_pct": 0.05, "csm_cost_pct": 0.03,
+                    "enablement_cost_pct": 0.015, "channel_ops_pct": 0.01, "support_cost_pct": 0.02},
+    "oem": {"partner_margin_pct": 0.45, "sales_cost_pct": 0.05, "marketing_cost_pct": 0.01, "csm_cost_pct": 0.005,
+            "enablement_cost_pct": 0.05, "channel_ops_pct": 0.03, "support_cost_pct": 0.05},
+    "msp": {"partner_margin_pct": 0.35, "sales_cost_pct": 0.05, "marketing_cost_pct": 0.04, "csm_cost_pct": 0.015,
+            "enablement_cost_pct": 0.03, "channel_ops_pct": 0.02, "support_cost_pct": 0.04},
 }
-
-DEFAULT_COGS_PCT = 0.15
-
-
-# Minimal YAML parser
-def parse_yaml(text: str) -> dict[str, Any]:
-    lines: list[tuple[int, str]] = []
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].rstrip()
-        if not line.strip():
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        lines.append((indent, line[indent:]))
-    result, _ = _parse_block(lines, 0, 0)
-    return result if isinstance(result, dict) else {}
-
-
-def _parse_block(lines, idx, indent):
-    if idx >= len(lines):
-        return None, idx
-    first_indent = lines[idx][0]
-    if first_indent < indent:
-        return None, idx
-    first_line = lines[idx][1]
-    if first_line.startswith("- "):
-        return _parse_seq(lines, idx, first_indent)
-    return _parse_map(lines, idx, first_indent)
-
-
-def _parse_map(lines, idx, indent):
-    out: dict[str, Any] = {}
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if cur_indent > indent:
-            idx += 1
-            continue
-        if ":" not in content:
-            idx += 1
-            continue
-        key, _, rest = content.partition(":")
-        key = key.strip().strip('"').strip("'")
-        rest = rest.strip()
-        if rest:
-            out[key] = _scalar(rest)
-            idx += 1
-        else:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out[key] = value if value is not None else {}
-            else:
-                out[key] = {}
-    return out, idx
-
-
-def _parse_seq(lines, idx, indent):
-    out: list[Any] = []
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if not content.startswith("- "):
-            break
-        rest = content[2:].strip()
-        if not rest:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out.append(value if value is not None else {})
-            else:
-                out.append(None)
-        elif ":" in rest:
-            synth = [(indent + 2, rest)]
-            j = idx + 1
-            while j < len(lines) and lines[j][0] > indent:
-                synth.append(lines[j])
-                j += 1
-            value, _ = _parse_map(synth, 0, indent + 2)
-            out.append(value)
-            idx = j
-        else:
-            out.append(_scalar(rest))
-            idx += 1
-    return out, idx
-
-
-def _scalar(s: str):
-    s = s.strip()
-    if s.startswith('"') and s.endswith('"'):
-        return s[1:-1]
-    if s.startswith("'") and s.endswith("'"):
-        return s[1:-1]
-    if s.lower() in ("true", "yes"):
-        return True
-    if s.lower() in ("false", "no"):
-        return False
-    if s.lower() in ("null", "~", ""):
-        return None
-    try:
-        return int(s)
-    except ValueError:
-        pass
-    try:
-        return float(s)
-    except ValueError:
-        pass
-    return s
+COST_KEYS = ["sales_cost_pct", "marketing_cost_pct", "csm_cost_pct", "enablement_cost_pct",
+             "channel_ops_pct", "support_cost_pct"]
 
 
 @dataclass
@@ -208,138 +60,144 @@ class ChannelMargin:
     net_contribution_pct: float
 
 
-def compute(deal: dict[str, Any], channel: str) -> ChannelMargin:
-    if channel not in CHANNEL_DEFAULTS:
-        raise ValueError(f"Unknown channel: {channel}. Available: {list(CHANNEL_DEFAULTS.keys())}")
-    cust_payment = float(deal.get("customer_payment", deal.get("acv", 0)))
-    cogs_pct = float(deal.get("cogs_pct", DEFAULT_COGS_PCT))
-    overrides = deal.get("channel_overrides", {}) or {}
-    cfg = {**CHANNEL_DEFAULTS[channel], **(overrides.get(channel, {}) or {})}
-
-    partner_margin = cust_payment * cfg["partner_margin_pct"]
-    revenue_to_us = cust_payment - partner_margin
-    cogs = revenue_to_us * cogs_pct
-    sales = cust_payment * cfg["sales_cost_pct"]
-    marketing = cust_payment * cfg["marketing_cost_pct"]
-    csm = cust_payment * cfg["csm_cost_pct"]
-    enable = cust_payment * cfg["enablement_cost_pct"]
-    ops = cust_payment * cfg["channel_ops_pct"]
-    support = cust_payment * cfg["support_cost_pct"]
-    net = revenue_to_us - cogs - sales - marketing - csm - enable - ops - support
-    net_pct = round(100 * net / cust_payment, 1) if cust_payment else 0
-
-    return ChannelMargin(
-        channel=channel,
-        customer_payment=round(cust_payment, 2),
-        partner_margin=round(partner_margin, 2),
-        revenue_to_us=round(revenue_to_us, 2),
-        cogs=round(cogs, 2),
-        sales_cost=round(sales, 2),
-        marketing_cost=round(marketing, 2),
-        csm_cost=round(csm, 2),
-        enablement_cost=round(enable, 2),
-        channel_ops_cost=round(ops, 2),
-        support_cost=round(support, 2),
-        net_contribution=round(net, 2),
-        net_contribution_pct=net_pct,
-    )
+def load_deal(path: str) -> dict:
+    deal = parse_yaml(read_text(path, "deal"))
+    if not deal:
+        raise InputError(f"deal file has no YAML mapping: {path}")
+    key = "customer_payment" if "customer_payment" in deal else "acv" if "acv" in deal else None
+    if key is None:
+        raise InputError("deal needs 'customer_payment' (or 'acv'): the price the customer pays")
+    pay = num(deal[key], key, "deal")
+    if pay <= 0:
+        raise InputError(f"deal: '{key}' must be > 0, got {deal[key]!r}")
+    if "cogs_pct" not in deal:
+        raise InputError("deal needs 'cogs_pct' (fraction of our revenue, e.g. 0.15): no default is assumed")
+    deal["_pay"] = pay
+    deal["_cogs"] = num(deal["cogs_pct"], "cogs_pct", "deal", 0, 1)
+    deal["_target"] = num(deal.get("min_contribution_pct", 0), "min_contribution_pct", "deal", -1, 1)
+    ov = deal.get("channel_overrides") or {}
+    if not isinstance(ov, dict):
+        raise InputError("deal: 'channel_overrides' must be a mapping of channel -> cost lines")
+    for ch, lines in ov.items():
+        if ch not in CHANNEL_DEFAULTS:
+            raise InputError(f"deal: channel_overrides names unknown channel {ch!r}; known: {', '.join(CHANNEL_DEFAULTS)}")
+        for k, v in (lines or {}).items():
+            if k not in CHANNEL_DEFAULTS[ch]:
+                raise InputError(f"deal: channel_overrides.{ch} has unknown line {k!r}; known: {', '.join(CHANNEL_DEFAULTS[ch])}")
+            num(v, k, f"channel_overrides.{ch}", 0, 1)
+    deal["_ov"] = ov
+    return deal
 
 
-def render_markdown(margins: list[ChannelMargin], deal: dict[str, Any]) -> str:
-    out: list[str] = []
-    out.append("# Channel Margin Comparison")
-    out.append("")
-    out.append(f"**Deal**: {deal.get('deal_id', '<n/a>')} | Customer payment: ${float(deal.get('customer_payment', deal.get('acv', 0))):,.0f}")
-    out.append("")
-    if len(margins) == 1:
-        m = margins[0]
-        out.append(f"## {m.channel.upper()}")
-        out.append("")
-        out.append("| Line | Amount |")
-        out.append("|------|--------|")
-        out.append(f"| Customer payment | ${m.customer_payment:,.0f} |")
-        out.append(f"| Partner margin / fee | -${m.partner_margin:,.0f} |")
-        out.append(f"| **Revenue to us** | **${m.revenue_to_us:,.0f}** |")
-        out.append(f"| COGS | -${m.cogs:,.0f} |")
-        out.append(f"| Sales cost | -${m.sales_cost:,.0f} |")
-        out.append(f"| Marketing cost | -${m.marketing_cost:,.0f} |")
-        out.append(f"| CSM cost | -${m.csm_cost:,.0f} |")
-        out.append(f"| Enablement (amortized) | -${m.enablement_cost:,.0f} |")
-        out.append(f"| Channel ops (amortized) | -${m.channel_ops_cost:,.0f} |")
-        out.append(f"| Support cost | -${m.support_cost:,.0f} |")
-        out.append(f"| **Net contribution** | **${m.net_contribution:,.0f} ({m.net_contribution_pct}%)** |")
-    else:
-        out.append("| Line | " + " | ".join(m.channel.upper() for m in margins) + " |")
-        out.append("|------|" + "|".join("-------" for _ in margins) + "|")
-        for label, attr in [
-            ("Customer payment", "customer_payment"),
-            ("Partner margin", "partner_margin"),
-            ("Revenue to us", "revenue_to_us"),
-            ("COGS", "cogs"),
-            ("Sales cost", "sales_cost"),
-            ("Marketing cost", "marketing_cost"),
-            ("CSM cost", "csm_cost"),
-            ("Enablement", "enablement_cost"),
-            ("Channel ops", "channel_ops_cost"),
-            ("Support cost", "support_cost"),
-            ("**Net contribution**", "net_contribution"),
-        ]:
-            row = f"| {label} | "
-            for m in margins:
-                v = getattr(m, attr)
-                row += f"${v:,.0f} | "
-            out.append(row.rstrip(" "))
-        out.append("| **Net contribution %** | " + " | ".join(f"**{m.net_contribution_pct}%**" for m in margins) + " |")
+def config_for(deal: dict, channel: str) -> tuple[dict, list[str]]:
+    given = deal["_ov"].get(channel) or {}
+    cfg = {**CHANNEL_DEFAULTS[channel], **given}
+    assumed = [f"{k.replace('_pct', '')} {CHANNEL_DEFAULTS[channel][k]:.1%}" for k in CHANNEL_DEFAULTS[channel] if k not in given]
+    return cfg, assumed
+
+
+def compute(deal: dict, channel: str) -> tuple[ChannelMargin, dict, list[str]]:
+    cfg, assumed = config_for(deal, channel)
+    pay, cogs_pct = deal["_pay"], deal["_cogs"]
+    pm = pay * cfg["partner_margin_pct"]
+    rev = pay - pm
+    cogs = rev * cogs_pct
+    lines = {k: pay * cfg[k] for k in COST_KEYS}
+    net = rev - cogs - sum(lines.values())
+    m = ChannelMargin(channel, round(pay, 2), round(pm, 2), round(rev, 2), round(cogs, 2),
+                      round(lines["sales_cost_pct"], 2), round(lines["marketing_cost_pct"], 2),
+                      round(lines["csm_cost_pct"], 2), round(lines["enablement_cost_pct"], 2),
+                      round(lines["channel_ops_pct"], 2), round(lines["support_cost_pct"], 2),
+                      round(net, 2), round(100 * net / pay, 1))
+    return m, cfg, assumed
+
+
+def findings_for(m: ChannelMargin, cfg: dict, target: float) -> list[dict]:
+    out = []
+    if m.net_contribution_pct / 100 < target - 1e-9:
+        other = sum(cfg[k] for k in COST_KEYS)
+        cogs = 0 if m.revenue_to_us == 0 else m.cogs / m.revenue_to_us
+        # solve (1-pm)(1-cogs) - other = target for pm
+        max_pm = 1 - (target + other) / (1 - cogs) if cogs < 1 else None
+        what = "negative" if m.net_contribution < 0 else "below target"
+        fix = (f"cut partner_margin_pct from {cfg['partner_margin_pct']:.1%} to at most {max_pm:.1%}"
+               if max_pm is not None and 0 <= max_pm < cfg["partner_margin_pct"]
+               else "cut cost lines (the partner margin alone cannot close the gap)")
+        out.append({"channel": m.channel, "rule": "contribution-floor",
+                    "quote": f"{m.channel}: net contribution ${m.net_contribution:,.0f} ({m.net_contribution_pct}%) on ${m.customer_payment:,.0f}",
+                    "threshold": f"target >= {target:.0%} of customer payment ({what})",
+                    "fix": fix + f"; or lower another cost line by {(target - m.net_contribution_pct / 100):.1%} of price"})
+    return out
+
+
+def render(margins, deal, assumed_all, findings) -> str:
+    out = ["# Channel Margin Comparison", "",
+           f"Read: deal {deal.get('deal_id', '(no deal_id)')}, customer payment ${deal['_pay']:,.0f}, "
+           f"COGS {deal['_cogs']:.0%} of our revenue, target contribution >= {deal['_target']:.0%}", ""]
+    out.append("| Line | " + " | ".join(m.channel.upper() for m in margins) + " |")
+    out.append("|------|" + "|".join("---" for _ in margins) + "|")
+    for label, attr in [("Customer payment", "customer_payment"), ("Partner margin", "partner_margin"),
+                        ("Revenue to us", "revenue_to_us"), ("COGS", "cogs"), ("Sales cost", "sales_cost"),
+                        ("Marketing cost", "marketing_cost"), ("CSM cost", "csm_cost"),
+                        ("Enablement", "enablement_cost"), ("Channel ops", "channel_ops_cost"),
+                        ("Support cost", "support_cost"), ("**Net contribution**", "net_contribution")]:
+        out.append(f"| {label} | " + " | ".join(f"${getattr(m, attr):,.0f}" for m in margins) + " |")
+    out.append("| **Net contribution %** | " + " | ".join(f"**{m.net_contribution_pct}%**" for m in margins) + " |")
+    if len(margins) > 1:
         best = max(margins, key=lambda m: m.net_contribution)
-        out.append("")
-        out.append(f"**Best per-deal contribution**: `{best.channel}` at ${best.net_contribution:,.0f} ({best.net_contribution_pct}%)")
-        out.append("")
-        out.append("> Note: per-deal margin is only one factor. Channel volume potential matters too — high per-deal margin × low volume can underperform low per-deal × high volume.")
+        out += ["", f"Best per-deal contribution: {best.channel} at ${best.net_contribution:,.0f}. "
+                "Per-deal margin ignores volume; weigh it against how many deals the channel can deliver."]
+    if assumed_all:
+        out += ["", "Assumptions: heuristic defaults (not benchmarks) used for lines you did not supply; set them in channel_overrides:"]
+        for ch, items in assumed_all.items():
+            out.append(f"- {ch}: " + "; ".join(items))
+    out.append("")
+    for f in findings:
+        out.append(f"- FINDING [{f['rule']}] {f['quote']} (threshold: {f['threshold']}). Fix: {f['fix']}")
+    out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(next_actions(findings), 1)]
+    out.append("")
+    out.append(f"FIX {len(findings)} channel(s) below target" if findings else "PASS: every channel clears the contribution target")
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Compute per-channel net contribution margin",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--deal", required=True, help="Deal spec YAML")
-    p.add_argument("--channel", required=True,
-                   help="Channel: direct / reseller / var / marketplace / oem / msp / all")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
+def next_actions(findings) -> list[str]:
+    if not findings:
+        return ["Replace each heuristic default with your contract and cost numbers, then re-run."]
+    return [f"Renegotiate or restructure {f['channel']}: {f['fix'].split(';')[0]}" for f in findings[:3]]
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Net contribution margin of a deal per channel",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--deal", required=True, help="Deal spec YAML")
+    p.add_argument("--channel", required=True, help="direct / reseller / var / marketplace / oem / msp / all")
+    add_common_args(p)
+    args = p.parse_args()
     try:
-        deal = parse_yaml(Path(args.deal).read_text())
-    except OSError as e:
+        deal = load_deal(args.deal)
+        if args.channel == "all":
+            channels = list(CHANNEL_DEFAULTS)
+        elif args.channel in CHANNEL_DEFAULTS:
+            channels = [args.channel]
+        else:
+            raise InputError(f"unknown channel {args.channel!r}; use one of: {', '.join(CHANNEL_DEFAULTS)}, all")
+    except InputError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if args.channel == "all":
-        channels = list(CHANNEL_DEFAULTS.keys())
-    else:
-        channels = [args.channel]
-    margins: list[ChannelMargin] = []
+    margins, findings, assumed_all = [], [], {}
     for c in channels:
-        try:
-            margins.append(compute(deal, c))
-        except ValueError as e:
-            print(f"error: {e}", file=sys.stderr)
-            return 2
-    if args.format == "json":
-        out = json.dumps({"deal_id": deal.get("deal_id", ""), "margins": [asdict(m) for m in margins]}, indent=2)
-    else:
-        out = render_markdown(margins, deal)
-    if args.output:
-        Path(args.output).write_text(out)
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+        m, cfg, assumed = compute(deal, c)
+        margins.append(m)
+        if assumed:
+            assumed_all[c] = assumed
+        findings += findings_for(m, cfg, deal["_target"])
+    fmt = fmt_of(args)
+    text = render(margins, deal, assumed_all, findings)
+    result = {"verdict": "FIX" if findings else "PASS", "read": {"deal_id": deal.get("deal_id", ""),
+              "customer_payment": deal["_pay"], "cogs_pct": deal["_cogs"], "target": deal["_target"]},
+              "assumptions": assumed_all, "margins": [asdict(m) for m in margins], "findings": findings,
+              "next_actions": next_actions(findings), "markdown": text}
+    return emit(result, text, fmt, args.output)
 
 
 if __name__ == "__main__":

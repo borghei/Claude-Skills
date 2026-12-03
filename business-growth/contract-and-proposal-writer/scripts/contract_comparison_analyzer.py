@@ -1,243 +1,162 @@
 #!/usr/bin/env python3
+"""Contract Comparison Analyzer.
+
+Compare two contract versions (JSON: {"metadata": {"version": ..}, "clauses": {..}}) and flag
+changes to the clauses that shift risk. The risk list is an internal heuristic, not legal advice.
+
+Exit codes: 0 no risk-bearing change, 1 risk flags to review, 2 unusable input.
 """
-Contract Comparison Analyzer
-
-Compare two contract versions and identify differences in key clauses,
-payment terms, and risk areas. Useful for reviewing redlines and
-tracking changes between negotiation rounds.
-
-Usage:
-    python contract_comparison_analyzer.py contract_v1.json contract_v2.json
-    python contract_comparison_analyzer.py contract_v1.json contract_v2.json --json
-"""
-
 import argparse
 import json
 import sys
 
+KEY = {"parties", "scope_of_work", "deliverables", "acceptance_criteria", "payment_terms", "payment_schedule",
+       "ip_assignment", "pre_existing_ip", "confidentiality", "confidentiality_term", "liability_cap",
+       "termination_for_cause", "termination_for_convenience", "notice_period", "governing_law",
+       "dispute_resolution", "force_majeure", "change_order", "warranties", "indemnification", "non_compete",
+       "non_solicitation", "dpa", "insurance"}
 
-KEY_CLAUSES = [
-    "parties", "scope_of_work", "deliverables", "acceptance_criteria",
-    "payment_terms", "payment_schedule", "ip_assignment", "pre_existing_ip",
-    "confidentiality", "confidentiality_term", "liability_cap",
-    "termination_for_cause", "termination_for_convenience", "notice_period",
-    "governing_law", "dispute_resolution", "force_majeure",
-    "change_order", "warranties", "indemnification", "non_compete",
-    "non_solicitation", "dpa", "insurance",
-]
-
-RISK_INDICATORS = {
-    "liability_cap": {"field": "liability_cap", "risk": "Liability cap changed -- review exposure"},
-    "indemnification": {"field": "indemnification", "risk": "Indemnification terms changed -- may shift risk"},
-    "termination_for_convenience": {"field": "termination_for_convenience", "risk": "Termination convenience changed -- check notice and financial terms"},
-    "ip_assignment": {"field": "ip_assignment", "risk": "IP assignment changed -- verify ownership is clear"},
-    "non_compete": {"field": "non_compete", "risk": "Non-compete added or modified -- check scope and duration"},
-    "governing_law": {"field": "governing_law", "risk": "Governing law changed -- may affect enforceability"},
+# clause -> question to settle when it changes
+ASK = {
+    "liability_cap": "Is the new cap still at least the fees at stake? Counter with the old wording or a cap of 1x fees paid.",
+    "indemnification": "Who now carries third-party claims? Restore mutual indemnity or cap it under the liability cap.",
+    "termination_for_convenience": "Check notice length and what is paid on exit; ask for 30 days' notice plus payment for work done.",
+    "ip_assignment": "Confirm who owns the deliverables and when ownership passes; tie transfer to full payment.",
+    "non_compete": "Check scope, duration and geography; limit to the engagement term and named competitors.",
+    "non_solicitation": "Limit to the engagement term plus 12 months and to people you worked with.",
+    "governing_law": "Confirm the new law and forum are acceptable and match where the parties operate.",
+    "payment_terms": "Check amounts, due dates and late-payment terms against the version you agreed.",
+    "payment_schedule": "Recompute cash flow: does money still arrive before the work it pays for?",
+    "acceptance_criteria": "A looser test lets the client reject delivery; keep objective, written criteria.",
+    "scope_of_work": "Compare line by line: added scope needs a price or a change order.",
+    "confidentiality": "Check term and carve-outs did not narrow in the other side's favour.",
+    "warranties": "A longer or broader warranty is extra unpaid liability; price it or limit it.",
+    "insurance": "Confirm you carry the newly required cover before signing.",
+    "dpa": "Have the data-protection owner review the processing terms.",
 }
+ADD_FLAG = {"non_compete", "non_solicitation", "indemnification", "warranties", "insurance"}
+HIGH = {"liability_cap", "indemnification", "termination_for_convenience", "ip_assignment", "non_compete",
+        "governing_law", "payment_terms", "payment_schedule", "acceptance_criteria"}
 
 
-def compare_contracts(v1: dict, v2: dict) -> dict:
-    """Compare two contract versions."""
-    v1_clauses = v1.get("clauses", {})
-    v2_clauses = v2.get("clauses", {})
-    v1_meta = v1.get("metadata", {})
-    v2_meta = v2.get("metadata", {})
-
-    changes = []
-    additions = []
-    removals = []
-    unchanged = []
-
-    all_keys = set(list(v1_clauses.keys()) + list(v2_clauses.keys()))
-
-    for key in sorted(all_keys):
-        v1_val = v1_clauses.get(key)
-        v2_val = v2_clauses.get(key)
-
-        if v1_val is None and v2_val is not None:
-            additions.append({
-                "clause": key,
-                "new_value": _summarize(v2_val),
-                "is_key_clause": key in KEY_CLAUSES,
-            })
-        elif v1_val is not None and v2_val is None:
-            removals.append({
-                "clause": key,
-                "old_value": _summarize(v1_val),
-                "is_key_clause": key in KEY_CLAUSES,
-            })
-        elif v1_val != v2_val:
-            changes.append({
-                "clause": key,
-                "old_value": _summarize(v1_val),
-                "new_value": _summarize(v2_val),
-                "is_key_clause": key in KEY_CLAUSES,
-            })
-        else:
-            unchanged.append(key)
-
-    # Risk assessment
-    risk_flags = []
-    for change in changes:
-        if change["clause"] in RISK_INDICATORS:
-            ri = RISK_INDICATORS[change["clause"]]
-            risk_flags.append({
-                "clause": change["clause"],
-                "risk": ri["risk"],
-                "old_value": change["old_value"],
-                "new_value": change["new_value"],
-                "severity": "HIGH",
-            })
-
-    for removal in removals:
-        if removal["is_key_clause"]:
-            risk_flags.append({
-                "clause": removal["clause"],
-                "risk": f"Key clause '{removal['clause']}' was removed -- this may create exposure",
-                "old_value": removal["old_value"],
-                "new_value": "(removed)",
-                "severity": "HIGH",
-            })
-
-    for addition in additions:
-        if addition["clause"] in ["non_compete", "non_solicitation", "indemnification"]:
-            risk_flags.append({
-                "clause": addition["clause"],
-                "risk": f"New clause '{addition['clause']}' was added -- review carefully",
-                "old_value": "(not present)",
-                "new_value": addition["new_value"],
-                "severity": "MEDIUM",
-            })
-
-    return {
-        "version_1": v1_meta.get("version", "v1"),
-        "version_2": v2_meta.get("version", "v2"),
-        "summary": {
-            "total_clauses_compared": len(all_keys),
-            "changes": len(changes),
-            "additions": len(additions),
-            "removals": len(removals),
-            "unchanged": len(unchanged),
-            "risk_flags": len(risk_flags),
-        },
-        "changes": changes,
-        "additions": additions,
-        "removals": removals,
-        "risk_flags": risk_flags,
-        "recommendations": _generate_recommendations(changes, additions, removals, risk_flags),
-    }
+class OneLineParser(argparse.ArgumentParser):
+    def error(self, message):
+        print("ERROR: %s" % message, file=sys.stderr)
+        sys.exit(2)
 
 
-def _summarize(value) -> str:
-    """Summarize a clause value for display."""
-    if isinstance(value, str):
-        return value[:100] + "..." if len(value) > 100 else value
-    elif isinstance(value, dict):
-        return json.dumps(value)[:100]
-    elif isinstance(value, list):
-        return f"[{len(value)} items]"
-    return str(value)
+class InputError(Exception):
+    pass
 
 
-def _generate_recommendations(changes: list, additions: list,
-                              removals: list, risks: list) -> list:
-    """Generate recommendations."""
-    recs = []
-    if risks:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"{len(risks)} risk flag(s) detected. Review each flagged clause before signing.",
-        })
-    if removals:
-        key_removals = [r for r in removals if r["is_key_clause"]]
-        if key_removals:
-            recs.append({
-                "priority": "HIGH",
-                "recommendation": f"{len(key_removals)} key clause(s) removed: {', '.join(r['clause'] for r in key_removals)}. Ensure this is intentional.",
-            })
-    if not changes and not additions and not removals:
-        recs.append({
-            "priority": "INFO",
-            "recommendation": "No differences found between versions.",
-        })
-    return recs
+def short(v):
+    s = v if isinstance(v, str) else json.dumps(v, sort_keys=True) if isinstance(v, (dict, list)) else str(v)
+    return s if len(s) <= 120 else s[:117] + "..."
 
 
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append(f"CONTRACT COMPARISON: {result['version_1']} vs {result['version_2']}")
-    lines.append("=" * 60)
-
-    s = result["summary"]
-    lines.append(f"\nClauses Compared: {s['total_clauses_compared']}")
-    lines.append(f"Changes: {s['changes']}, Additions: {s['additions']}, Removals: {s['removals']}, Unchanged: {s['unchanged']}")
-    lines.append(f"Risk Flags: {s['risk_flags']}")
-
-    if result["changes"]:
-        lines.append(f"\n--- Changes ---")
-        for c in result["changes"]:
-            key_marker = " [KEY]" if c["is_key_clause"] else ""
-            lines.append(f"  {c['clause']}{key_marker}:")
-            lines.append(f"    OLD: {c['old_value']}")
-            lines.append(f"    NEW: {c['new_value']}")
-
-    if result["additions"]:
-        lines.append(f"\n--- Additions ---")
-        for a in result["additions"]:
-            key_marker = " [KEY]" if a["is_key_clause"] else ""
-            lines.append(f"  + {a['clause']}{key_marker}: {a['new_value']}")
-
-    if result["removals"]:
-        lines.append(f"\n--- Removals ---")
-        for r in result["removals"]:
-            key_marker = " [KEY]" if r["is_key_clause"] else ""
-            lines.append(f"  - {r['clause']}{key_marker}: {r['old_value']}")
-
-    if result["risk_flags"]:
-        lines.append(f"\n--- Risk Flags ---")
-        for rf in result["risk_flags"]:
-            lines.append(f"  [{rf['severity']}] {rf['clause']}: {rf['risk']}")
-
-    if result["recommendations"]:
-        lines.append(f"\n--- Recommendations ---")
-        for r in result["recommendations"]:
-            lines.append(f"[{r['priority']}] {r['recommendation']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def norm(v):
+    return " ".join(v.split()) if isinstance(v, str) else v
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Compare two contract versions and identify differences and risk areas."
-    )
-    parser.add_argument("file_v1", help="JSON file with first contract version")
-    parser.add_argument("file_v2", help="JSON file with second contract version")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
+def load(path):
     try:
-        with open(args.file_v1, "r") as f:
-            v1 = json.load(f)
-        with open(args.file_v2, "r") as f:
-            v2 = json.load(f)
-    except FileNotFoundError as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh)
+    except OSError as e:
+        raise InputError("cannot read %s: %s" % (path, e.strerror))
+    except ValueError as e:
+        raise InputError("invalid JSON in %s: %s" % (path, e))
+    if not isinstance(d, dict) or not isinstance(d.get("clauses"), dict) or not d["clauses"]:
+        raise InputError('%s: expected {"clauses": {...}} with at least one clause' % path)
+    if not set(d["clauses"]) & set(ASK) | set(d["clauses"]) & KEY:
+        raise InputError("%s: none of the clause names are recognised (e.g. parties, payment_terms, liability_cap): %s"
+                         % (path, ", ".join(list(d["clauses"])[:5])))
+    return d
 
-    result = compare_contracts(v1, v2)
 
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+def compare(v1, v2):
+    c1, c2 = v1["clauses"], v2["clauses"]
+    m1 = v1.get("metadata") if isinstance(v1.get("metadata"), dict) else {}
+    m2 = v2.get("metadata") if isinstance(v2.get("metadata"), dict) else {}
+    changes, adds, rems, same = [], [], [], 0
+    for k in sorted(set(c1) | set(c2)):
+        a, b = c1.get(k), c2.get(k)
+        if a is None and b is not None:
+            adds.append({"clause": k, "new": short(b), "key": k in KEY})
+        elif a is not None and b is None:
+            rems.append({"clause": k, "old": short(a), "key": k in KEY})
+        elif norm(a) != norm(b):
+            changes.append({"clause": k, "old": short(a), "new": short(b), "key": k in KEY})
+        else:
+            same += 1
+    flags = []
+    for c in changes:
+        if c["clause"] in ASK:
+            flags.append({"clause": c["clause"], "kind": "changed", "severity": "HIGH" if c["clause"] in HIGH else "MEDIUM",
+                          "old": c["old"], "new": c["new"], "rule": "risk-bearing clause changed (internal list)",
+                          "fix": ASK[c["clause"]]})
+    for r in rems:
+        if r["key"]:
+            flags.append({"clause": r["clause"], "kind": "removed", "severity": "HIGH", "old": r["old"], "new": "(removed)",
+                          "rule": "key clause removed (internal list)",
+                          "fix": "Ask for '%s' to be restored, or confirm in writing why it is not needed." % r["clause"]})
+    for a in adds:
+        if a["clause"] in ADD_FLAG:
+            flags.append({"clause": a["clause"], "kind": "added", "severity": "MEDIUM", "old": "(not present)",
+                          "new": a["new"], "rule": "new risk-bearing clause (internal list)",
+                          "fix": ASK.get(a["clause"], "Review before signing.")})
+    flags.sort(key=lambda f: 0 if f["severity"] == "HIGH" else 1)
+    acts = []
+    if flags:
+        acts.append("Resolve the %d HIGH flag(s) first: %s." % (
+            sum(f["severity"] == "HIGH" for f in flags), ", ".join(f["clause"] for f in flags if f["severity"] == "HIGH") or "none"))
+        if any(f["severity"] == "MEDIUM" for f in flags):
+            acts.append("Then review the MEDIUM flag(s): %s." % ", ".join(f["clause"] for f in flags if f["severity"] == "MEDIUM"))
+    return {"version_1": m1.get("version", "v1"), "version_2": m2.get("version", "v2"),
+            "read": {"clauses_v1": len(c1), "clauses_v2": len(c2)},
+            "summary": {"changed": len(changes), "added": len(adds), "removed": len(rems), "unchanged": same,
+                        "risk_flags": len(flags)},
+            "changes": changes, "additions": adds, "removals": rems, "risk_flags": flags, "next_actions": acts[:3],
+            "verdict": "PASS" if not flags else "FIX %d risk flag%s" % (len(flags), "" if len(flags) == 1 else "s")}
+
+
+def text_out(r):
+    s, rd = r["summary"], r["read"]
+    L = ["Contract comparison: %s vs %s" % (r["version_1"], r["version_2"]),
+         "Read: %d clauses in v1, %d in v2" % (rd["clauses_v1"], rd["clauses_v2"]),
+         "Changed %d, added %d, removed %d, unchanged %d" % (s["changed"], s["added"], s["removed"], s["unchanged"]), ""]
+    for c in r["changes"]:
+        L += ["~ %s%s" % (c["clause"], " [KEY]" if c["key"] else ""), "    old: %s" % c["old"], "    new: %s" % c["new"]]
+    for a in r["additions"]:
+        L.append("+ %s: %s" % (a["clause"], a["new"]))
+    for x in r["removals"]:
+        L.append("- %s: %s" % (x["clause"], x["old"]))
+    if r["risk_flags"]:
+        L.append("\nRisk flags:")
+        for f in r["risk_flags"]:
+            L += ["[%s] %s %s: %s -> %s" % (f["severity"], f["clause"], f["kind"], f["old"], f["new"]), "  Fix: " + f["fix"]]
+    if r["next_actions"]:
+        L.append("\nNext actions:")
+        L += ["  %d. %s" % (i, a) for i, a in enumerate(r["next_actions"], 1)]
+    L.append("\n" + r["verdict"])
+    return "\n".join(L)
+
+
+def main(argv=None):
+    p = OneLineParser(description="Compare two contract versions and flag risk-bearing changes.")
+    p.add_argument("file_v1", help="JSON file, first version")
+    p.add_argument("file_v2", help="JSON file, second version")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args(argv)
+    try:
+        r = compare(load(a.file_v1), load(a.file_v2))
+    except InputError as e:
+        print("ERROR: %s" % e, file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else text_out(r))
+    return 1 if r["risk_flags"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

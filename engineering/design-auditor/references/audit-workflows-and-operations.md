@@ -6,17 +6,17 @@ Read this when running an audit end to end: quick-start commands, the three work
 
 ```bash
 # Score a full design audit (12 categories -> 3 grades)
-python scripts/design_scorer.py --input findings.json --output report.json --verbose
+python3 scripts/design_scorer.py --input findings.json --format json --output report.json --verbose
 
 # Detect AI-generated slop in HTML/CSS
-python scripts/ai_slop_detector.py --input page.html --css styles.css --threshold 0.6
+python3 scripts/ai_slop_detector.py --input page.html --css styles.css --threshold 0.6
 
 # Check color contrast (single pair or batch)
-python scripts/color_contrast_checker.py --fg "#333" --bg "#fff" --level AA
-python scripts/color_contrast_checker.py --input color-pairs.json --level AAA --suggest-fixes
+python3 scripts/color_contrast_checker.py --fg "#333" --bg "#fff" --level AA
+python3 scripts/color_contrast_checker.py --input color-pairs.json --level AAA --suggest-fixes
 
 # Validate design system token compliance
-python scripts/design_system_validator.py --tokens tokens.json --input src/styles/
+python3 scripts/design_system_validator.py --tokens tokens.json --input src/styles/
 ```
 
 ## Tools Overview
@@ -28,7 +28,7 @@ python scripts/design_system_validator.py --tokens tokens.json --input src/style
 | `color_contrast_checker.py` | Color pairs (hex/rgb/hsl/named) | WCAG pass/fail, ratios, compliant color suggestions |
 | `design_system_validator.py` | Design tokens JSON + CSS files | Compliance percentage, violations with token suggestions |
 
-All tools support `--format json|text` and `--output` for file writing. Each entry point has
+All tools support `--format text|json` (text is the default) and `--output` for file writing. Each entry point has
 single-layer helpers for debugging (`score_model.py`, `slop_visual_checks.py`,
 `slop_content_checks.py`, `contrast_pairs.py`, `color_parse.py`, `css_declarations.py`); the
 weights, patterns, WCAG minimums and token categories are JSON files in `references/`.
@@ -44,7 +44,7 @@ The agent evaluates 12 weighted categories in five passes:
 5. **Integrity Pass** -- AI Slop Indicators (8%), Performance as Design (5%), Coherence Bonus (5%)
 
 ```bash
-python scripts/design_scorer.py --input audit_findings.json --baseline last_sprint.json --format text --verbose
+python3 scripts/design_scorer.py --input audit_findings.json --baseline last_sprint.json --format text --verbose
 ```
 
 **Three independent grades:**
@@ -67,7 +67,7 @@ detector's findings and the contrast checker's failures.
 ## Workflow 2: AI Slop Detection
 
 ```bash
-python scripts/ai_slop_detector.py --input index.html --css styles.css --threshold 0.6 --format json
+python3 scripts/ai_slop_detector.py --input index.html --css styles.css --threshold 0.6 --format json
 ```
 
 The detector reports patterns in three categories (patterns in `references/slop-patterns.json`):
@@ -98,7 +98,7 @@ step belongs to `engineering/interface-refinement` (see the hand-off table in SK
 **Color contrast audit:**
 
 ```bash
-python scripts/color_contrast_checker.py --input brand-colors.json --level AA --suggest-fixes --format text
+python3 scripts/color_contrast_checker.py --input brand-colors.json --level AA --suggest-fixes --format text
 ```
 
 Input format:
@@ -114,7 +114,7 @@ The agent checks against WCAG thresholds (4.5:1 normal text, 3:1 large text) and
 **Design system validation:**
 
 ```bash
-python scripts/design_system_validator.py --tokens design-tokens.json --input src/styles/ --glob "*.scss"
+python3 scripts/design_system_validator.py --tokens design-tokens.json --input src/styles/ --glob "*.scss"
 ```
 
 Token file format (keys must match the categories in `references/token-categories.json`;

@@ -1,0 +1,10 @@
+{
+  "system": "Brightline Order Platform",
+  "system_criticality": "high",
+  "team_size": 8,
+  "business_context": {"growth_phase": "rapid", "compliance_required": true},
+  "architecture": {"tight_coupling": 78, "shared_database": 85, "monolith_scaling_limits": 70, "monolithic_design": 90},
+  "code_quality": {"low_test_coverage": 82, "high_complexity": 65, "code_duplication": 55},
+  "infrastructure": {"manual_deployments": 72, "no_ci_cd": 60, "no_monitoring": 45},
+  "security": {"outdated_dependencies": 88, "no_security_scans": 70, "plain_text_secrets": 50}
+}

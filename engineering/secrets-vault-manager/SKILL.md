@@ -37,28 +37,48 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Generate Vault configuration
+# Generate Vault configuration (text to stdout, or --output-dir DIR to write files)
 python3 scripts/vault_config_generator.py --env production --secrets-engines kv,database,transit
 
-# Plan secret rotation schedule (the sample's dates are relative to today, so the plan always mixes states)
-INV="$(mktemp -d)/inventory.json"
-python3 scripts/rotation_planner.py --generate-sample > "$INV"
-python3 scripts/rotation_planner.py --inventory "$INV"          # exit 1: two secrets overdue
+# Plan rotation from your inventory (JSON: {"secrets": [{name, classification, secret_type, owner, last_rotated}]})
+python3 scripts/rotation_planner.py --generate-sample > inventory.json     # starting template
+python3 scripts/rotation_planner.py --inventory assets/sample_inventory_flawed.json --as-of 2026-12-01   # exit 1
 
-# Analyze vault audit logs
-python3 scripts/audit_log_analyzer.py --log-file assets/sample_audit_sound.log    # exit 0: no alerts
-python3 scripts/audit_log_analyzer.py --log-file assets/sample_audit_flawed.log   # exit 1: root token at 03:00, policy change
+# Screen a Vault audit log
+python3 scripts/audit_log_analyzer.py --log-file assets/sample_audit_sound.log    # exit 0
+python3 scripts/audit_log_analyzer.py --log-file assets/sample_audit_flawed.log   # exit 1
 ```
+
+Real output excerpt (`rotation_planner.py --inventory assets/sample_inventory_flawed.json --as-of 2026-12-01`):
+
+```
+!!! stripe-api-key
+     Last rotated: 2025-10-01 | Next: 2025-11-30 | Frequency: 60d
+     Action: OVERDUE by 366 days. Rotate immediately.
+!!! legacy-ftp-password
+     Action: last_rotated '' is missing or not an ISO date. Rotate now, then record the real date (YYYY-MM-DD) in the inventory.
+FIX 2 overdue secret(s): rotate them first
+```
+
+All three tools take `--format text|json` (`human` is a legacy alias for `text`). `--as-of YYYY-MM-DD` pins the planner's "today" so results are reproducible.
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
 | `vault_config_generator.py` | Generate HashiCorp Vault configurations | `--env`, `--secrets-engines`, `--auth-methods` |
-| `rotation_planner.py` | Plan and schedule secret rotation cycles | `--inventory`, `--generate-sample`, `--policy`, `--filter-priority`, `--filter-owner`, `--format` |
+| `rotation_planner.py` | Plan and schedule secret rotation cycles | `--inventory`, `--generate-sample`, `--policy`, `--as-of`, `--filter-priority`, `--filter-owner`, `--format` |
 | `audit_log_analyzer.py` | Analyze vault audit logs for anomalies | `--log-file`, `--bulk-threshold`, `--auth-threshold`, `--format` |
 
-**Exit codes:** `vault_config_generator.py` 0 written, 2 bad option. `rotation_planner.py` 0 nothing overdue, 1 overdue secrets, 2 unreadable or malformed inventory. `audit_log_analyzer.py` 0 no alerts, 1 alerts (critical ones are marked in the report), 2 missing file or no parseable audit entries. A log with nothing parseable is an error, not a clean result; skipped lines are counted on stderr.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `vault_config_generator.py` | files written or printed | not used | unknown engine/auth method, empty list name |
+| `rotation_planner.py` | nothing overdue | overdue secrets, or a missing/non-ISO `last_rotated` (reported as unknown, never guessed) | unreadable inventory, empty list, missing name, classification not critical/high/medium/low, bad `--policy` or `--as-of` |
+| `audit_log_analyzer.py` | no alerts | alerts (critical ones marked in the report) | missing file, or no parseable Vault audit entries |
+
+A log with nothing parseable is an error, not a clean result; skipped lines are counted on stderr. A quiet report is not proof of no misuse.
 
 ## Workflows
 
@@ -125,5 +145,9 @@ python3 scripts/audit_log_analyzer.py --log-file assets/sample_audit_flawed.log 
 | `scripts/vault_config_generator.py` | Vault server, engine, auth and policy HCL per environment |
 | `scripts/rotation_planner.py` | Rotation schedule from a JSON inventory |
 | `scripts/audit_log_analyzer.py` | Rule-based screening of Vault audit logs |
-| `assets/sample_audit_sound.log` | Ten business-hours reads by a service token; no alerts |
+| `assets/sample_audit_sound.log` | Ten business-hours reads by a service token; exits 0 |
 | `assets/sample_audit_flawed.log` | Root-token reads at 03:00, failed logins, a policy change; exits 1 |
+| `assets/malformed_audit.log` | Not an audit log; exits 2 |
+| `assets/sample_inventory_sound.json`, `sample_inventory_flawed.json`, `malformed_inventory.json` | Rotation inventories (use `--as-of 2026-12-01`); exit 0, 1, 2 |
+| `assets/rotation_policy.json` | Example `--policy` override |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |

@@ -1,0 +1,9 @@
+{"items": [
+  {"label": "Name your workspace", "estimated_minutes": 1, "impact": "high", "has_cta": true, "rationale": "Teammates recognise the right workspace when invited."},
+  {"label": "Create your first project", "estimated_minutes": 2, "impact": "high", "has_cta": true, "rationale": "Projects hold every task you add later."},
+  {"label": "Add three tasks", "estimated_minutes": 2, "impact": "medium", "has_cta": true, "rationale": "Tasks are where progress shows up."},
+  {"label": "Invite a teammate", "estimated_minutes": 1, "impact": "medium", "has_cta": true, "rationale": "Shared projects stay current."},
+  {"label": "Connect calendar", "estimated_minutes": 2, "impact": "low", "has_cta": true, "rationale": "Due dates appear next to meetings."}
+ ],
+ "config": {"has_progress_indicator": true, "has_completion_celebration": true, "is_dismissable": true,
+            "pre_checks_completed": true, "persistent_not_blocking": true, "allows_back_navigation": true}}

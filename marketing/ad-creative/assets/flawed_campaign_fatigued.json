@@ -1,0 +1,9 @@
+{"campaign": "Q1 SaaS Demo Campaign", "platform": "meta", "campaign_type": "conversion",
+ "weekly_data": [
+  {"week": "2026-01-06", "impressions": 50000, "clicks": 900, "conversions": 28, "spend": 1400, "frequency": 1.5},
+  {"week": "2026-01-13", "impressions": 52000, "clicks": 870, "conversions": 26, "spend": 1450, "frequency": 1.8},
+  {"week": "2026-01-20", "impressions": 55000, "clicks": 820, "conversions": 24, "spend": 1500, "frequency": 2.1},
+  {"week": "2026-01-27", "impressions": 53000, "clicks": 750, "conversions": 20, "spend": 1480, "frequency": 2.5},
+  {"week": "2026-02-03", "impressions": 51000, "clicks": 680, "conversions": 17, "spend": 1520, "frequency": 2.9},
+  {"week": "2026-02-10", "impressions": 49000, "clicks": 610, "conversions": 14, "spend": 1550, "frequency": 3.3}
+ ]}

@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
-"""
-QSR Compliance Checker
+"""QSR documentation inventory (21 CFR Part 820).
 
-Assesses compliance with 21 CFR Part 820 (Quality System Regulation) by analyzing
-project documentation and identifying gaps.
+Reads a project folder of QMS documents and reports, for each Part 820 subsection,
+whether a document with a matching file name exists, whether only keyword
+mentions exist, or whether nothing was found. It is an evidence inventory, not an
+audit: a file name proves a document exists, not that it is adequate.
+
+Note: FDA's Quality Management System Regulation (QMSR) took effect 2 Feb 2026 and
+incorporates ISO 13485:2016 by reference. This tool still inventories against the
+legacy Part 820 section layout, which maps closely to the ISO 13485 clauses.
 
 Usage:
-    python qsr_compliance_checker.py <project_dir>
-    python qsr_compliance_checker.py <project_dir> --section 820.30
-    python qsr_compliance_checker.py <project_dir> --json
+    python3 qsr_compliance_checker.py <project_dir> [--section 820.30] [--format text|json]
+
+Exit codes: 0 every subsection has a named document, 1 gaps found, 2 unusable input.
 """
 
 import argparse
-import json
-import os
 import re
 import sys
-from datetime import datetime
-from pathlib import Path
-from typing import Dict, List, Optional, Any
 
+from fda_common import (DOC_EXTS, TEXT_DOC_EXTS, InputError, emit, fail, iter_files,
+                        name_matches, read_text, resolve_dir, suggested_name, verdict_line)
 
 # QSR sections and requirements
 QSR_REQUIREMENTS = {
@@ -277,7 +279,7 @@ QSR_REQUIREMENTS = {
             "820.180": {
                 "title": "Records Requirements",
                 "required_evidence": ["records_management_procedure", "retention_schedule"],
-                "doc_patterns": ["record*", "retention*", "archive*"],
+                "doc_patterns": ["records_management*", "record_control*", "retention*", "archive*"],
                 "keywords": ["records", "retention", "archive", "backup"]
             }
         }
@@ -318,301 +320,112 @@ QSR_REQUIREMENTS = {
 }
 
 
-def search_documentation(project_dir: Path, patterns: List[str], keywords: List[str]) -> Dict:
-    """Search for documentation matching patterns and keywords."""
-    result = {
-        "documents_found": [],
-        "keyword_matches": [],
-        "evidence_strength": "none"
-    }
 
-    # Common documentation directories
-    doc_dirs = [
-        project_dir / "qms",
-        project_dir / "quality",
-        project_dir / "docs",
-        project_dir / "documentation",
-        project_dir / "procedures",
-        project_dir / "sops",
-        project_dir / "dhf",
-        project_dir / "dmr",
-        project_dir
-    ]
+MIN_KEYWORDS = 2  # distinct keywords in one file before it counts as a mention
 
-    # Search for document patterns
-    for doc_dir in doc_dirs:
-        if not doc_dir.exists():
-            continue
 
-        for pattern in patterns:
-            for ext in ["*.md", "*.pdf", "*.docx", "*.doc", "*.txt"]:
-                full_pattern = f"**/{pattern}{ext}" if not pattern.endswith("*") else f"**/{pattern[:-1]}{ext}"
-                try:
-                    matches = list(doc_dir.glob(full_pattern))
-                    for match in matches:
-                        rel_path = str(match.relative_to(project_dir))
-                        if rel_path not in result["documents_found"]:
-                            result["documents_found"].append(rel_path)
-                except Exception:
-                    continue
+def load_corpus(project_dir):
+    files = iter_files(project_dir, DOC_EXTS)
+    texts = {}
+    for rel, p in files:
+        if p.suffix.lower() in TEXT_DOC_EXTS:
+            t = read_text(p)
+            if t is not None:
+                texts[rel] = t.lower()
+    return files, texts
 
-    # Search for keywords in markdown and text files
-    for doc_dir in doc_dirs:
-        if not doc_dir.exists():
-            continue
 
-        for ext in ["*.md", "*.txt"]:
-            try:
-                for file_path in doc_dir.glob(f"**/{ext}"):
-                    try:
-                        content = file_path.read_text(encoding='utf-8', errors='ignore').lower()
-                        for keyword in keywords:
-                            if keyword.lower() in content:
-                                rel_path = str(file_path.relative_to(project_dir))
-                                if rel_path not in result["keyword_matches"]:
-                                    result["keyword_matches"].append(rel_path)
-                    except Exception:
-                        continue
-            except Exception:
-                continue
+def assess_subsection(files, texts, sub_id, sub):
+    named = [rel for rel, _ in files if name_matches(rel, sub["doc_patterns"])]
+    mentions = []
+    for rel, text in texts.items():
+        hit = [k for k in sub["keywords"] if re.search(r"\b" + re.escape(k.lower()) + r"\b", text)]
+        if len(hit) >= MIN_KEYWORDS:
+            mentions.append({"file": rel, "keywords": hit})
+    status = "documented" if named else ("mention_only" if mentions else "missing")
+    return {"subsection": sub_id, "title": sub["title"], "status": status,
+            "named_documents": named[:5], "mentions": mentions[:3],
+            "expected_evidence": sub["required_evidence"],
+            "suggested_file": "qms/" + suggested_name(sub["doc_patterns"][0])}
 
-    # Determine evidence strength
-    if result["documents_found"] and result["keyword_matches"]:
-        result["evidence_strength"] = "strong"
-    elif result["documents_found"] or result["keyword_matches"]:
-        result["evidence_strength"] = "partial"
+
+def finding_for(r):
+    if r["status"] == "missing":
+        quote = "no file name matches " + ", ".join(r["expected_evidence"]) + " and no file mentions the topic"
+        fix = (f"Create {r['suggested_file']} covering {r['title']} "
+               f"({' and '.join(r['expected_evidence'])}).")
     else:
-        result["evidence_strength"] = "none"
-
-    return result
-
-
-def assess_section(project_dir: Path, section_id: str, section_data: Dict) -> Dict:
-    """Assess compliance for a QSR section."""
-    result = {
-        "section": section_id,
-        "title": section_data["title"],
-        "subsections": [],
-        "compliance_score": 0,
-        "total_subsections": len(section_data["subsections"]),
-        "compliant_subsections": 0
-    }
-
-    for subsection_id, subsection_data in section_data["subsections"].items():
-        evidence = search_documentation(
-            project_dir,
-            subsection_data["doc_patterns"],
-            subsection_data["keywords"]
-        )
-
-        subsection_result = {
-            "subsection": subsection_id,
-            "title": subsection_data["title"],
-            "required_evidence": subsection_data["required_evidence"],
-            "evidence_found": evidence,
-            "status": "gap" if evidence["evidence_strength"] == "none" else (
-                "partial" if evidence["evidence_strength"] == "partial" else "compliant"
-            )
-        }
-
-        if subsection_result["status"] == "compliant":
-            result["compliant_subsections"] += 1
-        elif subsection_result["status"] == "partial":
-            result["compliant_subsections"] += 0.5
-
-        result["subsections"].append(subsection_result)
-
-    if result["total_subsections"] > 0:
-        result["compliance_score"] = round(
-            (result["compliant_subsections"] / result["total_subsections"]) * 100, 1
-        )
-
-    return result
+        m = r["mentions"][0]
+        quote = f"only keyword mentions: {m['file']} ({', '.join(m['keywords'])})"
+        fix = (f"Move the content of {m['file']} into a controlled document named "
+               f"{r['suggested_file']} so the {r['title']} evidence is findable.")
+    return {"subsection": r["subsection"], "title": r["title"], "status": r["status"],
+            "evidence": quote, "fix": fix}
 
 
-def generate_gap_report(assessment_results: List[Dict]) -> Dict:
-    """Generate gap analysis report."""
-    gaps = []
-    recommendations = []
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Inventory QMS documents against 21 CFR 820 sections.")
+    ap.add_argument("project_dir", help="folder holding QMS documents (md, txt, pdf, docx, doc, rst)")
+    ap.add_argument("--section", help="one section only, e.g. 820.30")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--detailed", action="store_true", help="list documented subsections too")
+    args = ap.parse_args(argv)
+    fmt = "json" if args.json else args.format
 
-    for section in assessment_results:
-        for subsection in section["subsections"]:
-            if subsection["status"] != "compliant":
-                gap = {
-                    "section": subsection["subsection"],
-                    "title": subsection["title"],
-                    "status": subsection["status"],
-                    "missing_evidence": subsection["required_evidence"]
-                }
-                gaps.append(gap)
+    try:
+        root = resolve_dir(args.project_dir)
+        sections = QSR_REQUIREMENTS
+        if args.section:
+            if args.section not in QSR_REQUIREMENTS:
+                raise InputError(f"unknown section {args.section}; choose from {', '.join(QSR_REQUIREMENTS)}")
+            sections = {args.section: QSR_REQUIREMENTS[args.section]}
+        files, texts = load_corpus(root)
+        if not files:
+            raise InputError(f"no documents (md, txt, pdf, docx, doc, rst) found under {args.project_dir}")
+    except InputError as e:
+        return fail(str(e))
 
-                if subsection["status"] == "gap":
-                    recommendations.append(
-                        f"{subsection['subsection']}: Create documentation for {subsection['title']}"
-                    )
-                else:
-                    recommendations.append(
-                        f"{subsection['subsection']}: Enhance documentation for {subsection['title']}"
-                    )
+    rows = []
+    for sid, sdata in sections.items():
+        for subid, sub in sdata["subsections"].items():
+            r = assess_subsection(files, texts, subid, sub)
+            r["section"] = sid
+            rows.append(r)
+    findings = [finding_for(r) for r in rows if r["status"] != "documented"]
+    counts = {s: sum(1 for r in rows if r["status"] == s) for s in ("documented", "mention_only", "missing")}
+    # impact order: missing first, then mention-only; keep document order inside each
+    ranked = sorted(findings, key=lambda f: 0 if f["status"] == "missing" else 1)
+    actions = [f["fix"] for f in ranked[:3]]
 
-    return {
-        "total_gaps": len([g for g in gaps if g["status"] == "gap"]),
-        "total_partial": len([g for g in gaps if g["status"] == "partial"]),
-        "gaps": gaps,
-        "priority_recommendations": recommendations[:10]  # Top 10
-    }
+    result = {"project_dir": str(root), "read": {"documents": len(files), "text_documents_searched": len(texts),
+              "binary_documents_name_only": len(files) - len(texts)},
+              "subsections_checked": len(rows), "counts": counts,
+              "note": "File-name and keyword evidence only; not an adequacy review. QMSR (ISO 13485 based) effective 2 Feb 2026.",
+              "findings": findings, "next_actions": actions,
+              "subsections": rows if args.detailed else None}
+    if not args.detailed:
+        del result["subsections"]
 
-
-def calculate_overall_compliance(assessment_results: List[Dict]) -> Dict:
-    """Calculate overall QSR compliance score."""
-    total_subsections = 0
-    compliant_subsections = 0
-
-    section_scores = {}
-    for section in assessment_results:
-        total_subsections += section["total_subsections"]
-        compliant_subsections += section["compliant_subsections"]
-        section_scores[section["section"]] = section["compliance_score"]
-
-    overall_score = round((compliant_subsections / total_subsections) * 100, 1) if total_subsections > 0 else 0
-
-    # Determine compliance level
-    if overall_score >= 90:
-        level = "HIGH"
-        color = "green"
-    elif overall_score >= 70:
-        level = "MEDIUM"
-        color = "yellow"
-    elif overall_score >= 50:
-        level = "LOW"
-        color = "orange"
-    else:
-        level = "CRITICAL"
-        color = "red"
-
-    return {
-        "overall_score": overall_score,
-        "compliance_level": level,
-        "total_subsections": total_subsections,
-        "compliant_subsections": compliant_subsections,
-        "section_scores": section_scores
-    }
-
-
-def print_text_report(result: Dict) -> None:
-    """Print human-readable compliance report."""
-    print("=" * 70)
-    print("21 CFR PART 820 (QSR) COMPLIANCE ASSESSMENT")
-    print("=" * 70)
-
-    # Overall compliance
-    overall = result["overall_compliance"]
-    print(f"\nOVERALL COMPLIANCE: {overall['overall_score']}% ({overall['compliance_level']})")
-    print(f"Subsections Assessed: {overall['total_subsections']}")
-    print(f"Compliant/Partial: {overall['compliant_subsections']}")
-
-    # Section summary
-    print("\n--- SECTION SCORES ---")
-    for section in result["assessment"]:
-        status = "OK" if section["compliance_score"] >= 70 else "GAP"
-        print(f"  {section['section']} {section['title']}: {section['compliance_score']}% [{status}]")
-
-    # Gap analysis
-    gap_report = result["gap_report"]
-    print(f"\n--- GAP ANALYSIS ---")
-    print(f"Critical Gaps: {gap_report['total_gaps']}")
-    print(f"Partial Compliance: {gap_report['total_partial']}")
-
-    if gap_report["gaps"]:
-        print("\n  Gaps Identified:")
-        for gap in gap_report["gaps"][:15]:  # Show top 15
-            status = "GAP" if gap["status"] == "gap" else "PARTIAL"
-            print(f"    [{status}] {gap['section']}: {gap['title']}")
-
-    # Recommendations
-    if gap_report["priority_recommendations"]:
-        print("\n--- PRIORITY RECOMMENDATIONS ---")
-        for i, rec in enumerate(gap_report["priority_recommendations"], 1):
-            print(f"  {i}. {rec}")
-
-    print("\n" + "=" * 70)
-    print(f"Assessment Date: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    print("=" * 70)
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="QSR Compliance Checker - Assess 21 CFR 820 compliance"
-    )
-    parser.add_argument(
-        "project_dir",
-        nargs="?",
-        default=".",
-        help="Project directory to analyze (default: current directory)"
-    )
-    parser.add_argument(
-        "--section",
-        help="Analyze specific QSR section only (e.g., 820.30)"
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output in JSON format"
-    )
-    parser.add_argument(
-        "--detailed",
-        action="store_true",
-        help="Include detailed evidence in output"
-    )
-
-    args = parser.parse_args()
-    project_dir = Path(args.project_dir).resolve()
-
-    if not project_dir.exists():
-        print(f"Error: Directory not found: {project_dir}", file=sys.stderr)
-        sys.exit(1)
-
-    # Filter sections if specific one requested
-    sections_to_assess = QSR_REQUIREMENTS
-    if args.section:
-        if args.section in QSR_REQUIREMENTS:
-            sections_to_assess = {args.section: QSR_REQUIREMENTS[args.section]}
-        else:
-            print(f"Error: Unknown section: {args.section}", file=sys.stderr)
-            print(f"Available sections: {', '.join(QSR_REQUIREMENTS.keys())}")
-            sys.exit(1)
-
-    # Perform assessment
-    assessment_results = []
-    for section_id, section_data in sections_to_assess.items():
-        section_result = assess_section(project_dir, section_id, section_data)
-        assessment_results.append(section_result)
-
-    # Generate reports
-    overall_compliance = calculate_overall_compliance(assessment_results)
-    gap_report = generate_gap_report(assessment_results)
-
-    result = {
-        "project_dir": str(project_dir),
-        "assessment_date": datetime.now().isoformat(),
-        "overall_compliance": overall_compliance,
-        "assessment": assessment_results if args.detailed else [
-            {
-                "section": s["section"],
-                "title": s["title"],
-                "compliance_score": s["compliance_score"],
-                "status": "compliant" if s["compliance_score"] >= 70 else "gap"
-            }
-            for s in assessment_results
-        ],
-        "gap_report": gap_report
-    }
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print_text_report(result)
+    lines = [f"QSR documentation inventory: {root}",
+             f"Read {len(files)} documents ({len(texts)} searched for keywords, "
+             f"{len(files) - len(texts)} pdf/docx/doc matched by file name only).",
+             f"{len(rows)} subsections: {counts['documented']} documented, "
+             f"{counts['mention_only']} mention-only, {counts['missing']} missing.",
+             "Evidence is file names and keywords, not adequacy. QMSR (ISO 13485 based) applies from 2 Feb 2026."]
+    if args.detailed:
+        for r in rows:
+            if r["status"] == "documented":
+                lines.append(f"  [OK] {r['subsection']} {r['title']}: {', '.join(r['named_documents'])}")
+    for f in ranked:
+        tag = "MISSING" if f["status"] == "missing" else "MENTION-ONLY"
+        lines += [f"  [{tag}] {f['subsection']} {f['title']}", f"      evidence: {f['evidence']}", f"      fix: {f['fix']}"]
+    if actions:
+        lines.append("Next actions:")
+        lines += [f"  {i}. {a}" for i, a in enumerate(actions, 1)]
+    lines.append(verdict_line(len(findings)))
+    return emit(result, fmt, lines, len(findings))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

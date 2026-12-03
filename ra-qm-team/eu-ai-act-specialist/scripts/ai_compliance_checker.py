@@ -851,6 +851,7 @@ def check_section(section_def: Dict, status: Dict) -> Dict[str, Any]:
     met = []
 
     for field_id, field_def in section_def["fields"].items():
+        stated = field_id in status
         value = status.get(field_id, False)
         if value:
             compliant += 1
@@ -862,6 +863,8 @@ def check_section(section_def: Dict, status: Dict) -> Dict[str, Any]:
             gaps.append({
                 "item": field_def["label"],
                 "status": "GAP",
+                "field": field_id,
+                "input": f"{field_id} = {json.dumps(value)}" if stated else f"{field_id} not stated in input",
                 "priority": field_def["priority"],
                 "remediation": field_def["remediation"],
             })
@@ -891,7 +894,8 @@ def calculate_overall_score(section_results: List[Dict]) -> float:
 
 
 def determine_readiness(score: float) -> Dict[str, str]:
-    """Determine compliance readiness level from score."""
+    """Readiness band from the weighted checklist share. Bands (90/70/50/25) and section
+    weights are internal heuristics, not thresholds from the Regulation."""
     if score >= 90:
         return {
             "level": "READY",
@@ -927,9 +931,9 @@ def determine_readiness(score: float) -> Dict[str, str]:
 def run_compliance_check(config: Dict[str, Any]) -> Dict[str, Any]:
     """Run full compliance check against the provided configuration."""
     result = {
-        "system_name": config.get("system_name", "Unknown"),
-        "risk_level": config.get("risk_level", "HIGH"),
-        "role": config.get("role", "provider"),
+        "system_name": config.get("system_name", "(unnamed)"),
+        "risk_level": str(config.get("risk_level")).upper(),
+        "role": str(config.get("role")).lower(),
         "check_date": datetime.now().strftime("%Y-%m-%d"),
         "sections": [],
         "overall_score": 0.0,
@@ -938,8 +942,8 @@ def run_compliance_check(config: Dict[str, Any]) -> Dict[str, Any]:
         "summary": {},
     }
 
-    role = config.get("role", "provider").lower()
-    risk_level = config.get("risk_level", "HIGH").upper()
+    role = str(config.get("role")).lower()
+    risk_level = str(config.get("risk_level")).upper()
 
     # Determine which sections to check
     sections_to_check = {}
@@ -963,9 +967,14 @@ def run_compliance_check(config: Dict[str, Any]) -> Dict[str, Any]:
     # Run checks
     section_results = []
     all_gaps = []
+    not_provided = []
 
     for section_id, section_def in sections_to_check.items():
-        status = config.get(section_id, {})
+        status = config.get(section_id)
+        if status is None:
+            not_provided.append({"section_id": section_id, "title": section_def["title"],
+                                 "article": section_def["article"], "deadline": section_def["deadline"]})
+            continue
         section_result = check_section(section_def, status)
         section_result["section_id"] = section_id
         section_results.append(section_result)
@@ -977,6 +986,8 @@ def run_compliance_check(config: Dict[str, Any]) -> Dict[str, Any]:
             all_gaps.append(gap)
 
     result["sections"] = section_results
+    result["sections_not_provided"] = not_provided
+    result["sections_expected"] = len(sections_to_check)
 
     # Calculate overall score
     result["overall_score"] = calculate_overall_score(section_results)
@@ -998,6 +1009,7 @@ def run_compliance_check(config: Dict[str, Any]) -> Dict[str, Any]:
         "medium_priority_gaps": len([g for g in all_gaps if g["priority"] == "MEDIUM"]),
         "low_priority_gaps": len([g for g in all_gaps if g["priority"] == "LOW"]),
         "sections_checked": len(section_results),
+        "sections_not_provided": len(not_provided),
     }
 
     return result
@@ -1091,51 +1103,128 @@ def format_text_report(result: Dict[str, Any]) -> str:
 # CLI
 # ---------------------------------------------------------------------------
 
+VALID_RISK = ("MINIMAL", "LIMITED", "HIGH", "UNACCEPTABLE")
+
+
+def validate_config(config: Any) -> List[str]:
+    if not isinstance(config, dict):
+        return ["input must be a JSON object"]
+    errors = []
+    if str(config.get("risk_level", "")).upper() not in VALID_RISK:
+        errors.append(f"'risk_level' is required, one of {', '.join(VALID_RISK)} (got {config.get('risk_level')!r}); "
+                      "run ai_risk_classifier.py first if unknown")
+    if str(config.get("role", "")).lower() not in ("provider", "deployer"):
+        errors.append(f"'role' is required: provider or deployer (got {config.get('role')!r})")
+    known = {}
+    known.update(PROVIDER_OBLIGATION_SECTIONS)
+    known.update(DEPLOYER_OBLIGATION_SECTION)
+    known.update(GPAI_OBLIGATION_SECTION)
+    known.update(GPAI_SYSTEMIC_SECTION)
+    for sid, sdef in known.items():
+        if sid in config:
+            sec = config[sid]
+            if not isinstance(sec, dict):
+                errors.append(f"'{sid}' must be an object of true/false answers")
+                continue
+            for k, v in sec.items():
+                if not isinstance(v, bool):
+                    errors.append(f"{sid}.{k} must be true or false, got {v!r}")
+                elif k not in sdef["fields"]:
+                    errors.append(f"{sid}.{k} is not a known field; valid: {', '.join(sdef['fields'])}")
+    for flag in ("is_gpai", "is_systemic_risk"):
+        if flag in config and not isinstance(config[flag], bool):
+            errors.append(f"'{flag}' must be true or false")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="EU AI Act Compliance Checker — Validate compliance against Regulation (EU) 2024/1689",
+        description="EU AI Act Compliance Checker: gap analysis against Regulation (EU) 2024/1689",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Exit codes: 0 no gap in the sections supplied, 1 gaps or missing sections, 2 unusable input.
+
 Examples:
-  %(prog)s --input compliance_status.json
-  %(prog)s --input compliance_status.json --json
+  %(prog)s compliance_status.json
+  %(prog)s --input compliance_status.json --format json
   %(prog)s --input compliance_status.json --role deployer
-  %(prog)s --input compliance_status.json --output report.json
         """,
     )
-    parser.add_argument("--input", "-i", required=True, help="Path to JSON file with compliance status")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to JSON file with compliance status")
+    parser.add_argument("--input", "-i", help="Path to JSON file with compliance status")
     parser.add_argument("--output", "-o", help="Path to write output report (default: stdout)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--role", choices=["provider", "deployer"], help="Override role (default: from input)")
 
     args = parser.parse_args()
-
+    path = args.input or args.input_pos
+    if not path:
+        print("Error: provide an input file (positional or --input)", file=sys.stderr)
+        sys.exit(2)
     try:
-        with open(args.input, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8") as f:
             config = json.load(f)
     except FileNotFoundError:
-        print(f"Error: File not found — {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input} — {e}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Error: file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+        print(f"Error: input is not valid JSON ({e})", file=sys.stderr)
+        sys.exit(2)
 
-    if args.role:
+    if args.role and isinstance(config, dict):
         config["role"] = args.role
+    errors = validate_config(config)
+    if errors:
+        print("Error: " + "; ".join(errors[:5]), file=sys.stderr)
+        sys.exit(2)
 
     result = run_compliance_check(config)
+    if result["sections_expected"] == 0:
+        print(f"Error: no obligation sections apply to role={result['role']} risk_level={result['risk_level']} "
+              "(provider duties under Chapter III apply to HIGH/UNACCEPTABLE; set role to deployer or is_gpai)",
+              file=sys.stderr)
+        sys.exit(2)
+    if not result["sections"]:
+        print("Error: none of the expected sections are present in the input: "
+              + ", ".join(s["section_id"] for s in result["sections_not_provided"]), file=sys.stderr)
+        sys.exit(2)
 
-    if args.json:
+    gaps = result["priority_gaps"]
+    npv = result["sections_not_provided"]
+    result["next_actions"] = [f"[{g['article']}] {g['remediation']}" for g in gaps[:3]]
+    if not result["next_actions"] and npv:
+        result["next_actions"] = [f"Supply the '{npv[0]['section_id']}' section and re-run."]
+    if gaps or npv:
+        verdict = f"FIX {len(gaps)} gaps, {len(npv)} sections not provided ({result['overall_score']}% of items met in the sections supplied)"
+    else:
+        verdict = f"PASS: every item in the {len(result['sections'])} sections supplied is met"
+    result["verdict"] = verdict
+
+    if args.json or args.format == "json":
         output = json.dumps(result, indent=2, ensure_ascii=False)
     else:
-        output = format_text_report(result)
+        output = verdict + "\n\n" + format_text_report(result)
+        if npv:
+            output += "\nSECTIONS NOT PROVIDED (excluded from the score)\n"
+            for n in npv:
+                output += f"  - {n['section_id']} ({n['article']}, {n['deadline']}): add this section to the input\n"
+        if gaps:
+            output += "\nINPUT BEHIND TOP GAPS\n"
+            for g in gaps[:5]:
+                output += f"  - {g['section']}: {g['input']}\n"
+        if result["next_actions"]:
+            output += "\nNEXT ACTIONS\n" + "\n".join(f"  {i}. {a}" for i, a in enumerate(result["next_actions"], 1)) + "\n"
+        output += "\n" + verdict
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
             f.write(output)
         print(f"Report written to {args.output}")
+        print(verdict)
     else:
         print(output)
+    sys.exit(1 if (gaps or npv) else 0)
 
 
 if __name__ == "__main__":

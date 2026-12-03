@@ -1,393 +1,241 @@
 #!/usr/bin/env python3
-"""
-Board Deck Structure Validator - Validates board deck completeness and quality.
+"""Board deck structure validator.
 
-Checks a board deck outline against best-practice section requirements,
-identifies missing sections, flags quality issues, and scores overall readiness.
+Checks a board deck description (JSON written by whoever built the deck) against
+the section list and quality checks in SKILL.md. The flags are self-reported:
+this tool checks that every section and check was confirmed, not that the slides
+are good.
+
+Exit codes: 0 nothing to fix, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
-REQUIRED_SECTIONS = {
-    "executive_summary": {
-        "owner": "CEO",
-        "weight": 15,
-        "checks": ["three_sentence_rule", "forward_looking", "no_vague_language"],
-        "description": "3-sentence executive summary with state, development, priority"
-    },
-    "metrics_dashboard": {
-        "owner": "COO",
-        "weight": 15,
-        "checks": ["has_targets", "has_status_indicators", "max_8_metrics"],
-        "description": "6-8 key metrics with targets and RAG status"
-    },
-    "financial_update": {
-        "owner": "CFO",
-        "weight": 15,
-        "checks": ["pnl_summary", "cash_position", "variance_explanations", "forecast"],
-        "description": "P&L, cash position, burn multiple, variance to plan, forecast"
-    },
-    "revenue_pipeline": {
-        "owner": "CRO",
-        "weight": 10,
-        "checks": ["arr_waterfall", "nrr_trend", "pipeline_by_stage", "forecast_confidence"],
-        "description": "ARR waterfall, NRR, pipeline, forecast with confidence"
-    },
-    "product_update": {
-        "owner": "CPO",
-        "weight": 8,
-        "checks": ["shipped_items", "upcoming_items", "pmf_signals"],
-        "description": "Shipped, shipping next, PMF signals, key learning"
-    },
-    "growth_marketing": {
-        "owner": "CMO",
-        "weight": 7,
-        "checks": ["cac_by_channel", "pipeline_contribution", "experiments"],
-        "description": "CAC by channel, pipeline contribution, what works/cut/testing"
-    },
-    "engineering_technical": {
-        "owner": "CTO",
-        "weight": 5,
-        "checks": ["delivery_velocity", "tech_debt", "infrastructure"],
-        "description": "Delivery velocity, tech debt, infrastructure, security posture"
-    },
-    "team_people": {
-        "owner": "CHRO",
-        "weight": 8,
-        "checks": ["headcount_vs_plan", "hiring_pipeline", "attrition", "engagement"],
-        "description": "Headcount, hiring, attrition, engagement, notable changes"
-    },
-    "risk_security": {
-        "owner": "CISO",
-        "weight": 5,
-        "checks": ["security_posture", "compliance_status", "incidents", "top_risks"],
-        "description": "Security posture, compliance, incidents, top 3 risks"
-    },
-    "strategic_outlook": {
-        "owner": "CEO",
-        "weight": 10,
-        "checks": ["next_quarter_priorities", "board_decisions_needed", "specific_asks"],
-        "description": "Next quarter priorities, decisions needed, specific asks"
-    },
-    "appendix": {
-        "owner": "Multiple",
-        "weight": 2,
-        "checks": ["financial_model", "pipeline_data", "cohort_charts"],
-        "description": "Detailed data (not presented unless asked)"
-    }
+# Weights and per-type section lists are internal heuristics taken from SKILL.md,
+# not an external benchmark.
+SECTIONS = {
+    "executive_summary": ("CEO", 15, {
+        "three_sentence_rule": "Cut the summary to three sentences: state of the business, biggest development, forward priority.",
+        "forward_looking": "Make sentence 3 a dated priority, e.g. 'Q4 priority: close Series A and hit $2.8M ARR'.",
+        "no_vague_language": "Replace phrases like 'good quarter, lots of progress' with a number and a comparison.",
+    }),
+    "metrics_dashboard": ("COO", 15, {
+        "has_targets": "Add a target column; every metric needs one.",
+        "has_status_indicators": "Add a G/Y/R status per metric (run metrics_dashboard_generator.py).",
+        "max_8_metrics": "Cut the dashboard to 6-8 metrics the board actually tracks.",
+    }),
+    "financial_update": ("CFO", 15, {
+        "pnl_summary": "Add a P&L table: revenue, COGS, gross margin, OpEx, net burn, with a variance column.",
+        "cash_position": "State cash balance and runway in months as one bold line.",
+        "variance_explanations": "Give each variance to plan a one-sentence cause.",
+        "forecast": "Add next-quarter forecast as conservative / base / upside.",
+    }),
+    "revenue_pipeline": ("CRO", 10, {
+        "arr_waterfall": "Add the ARR waterfall: opening, new, expansion, contraction, churn, closing.",
+        "nrr_trend": "Show NRR for the last four quarters.",
+        "pipeline_by_stage": "Show pipeline by stage in dollars, not only counts.",
+        "forecast_confidence": "Attach a confidence level to the forecast, e.g. 'high confidence $2.6M, upside $2.9M'.",
+    }),
+    "product_update": ("CPO", 8, {
+        "shipped_items": "List 3-5 shipped items with the user impact of each.",
+        "upcoming_items": "List 3-5 items shipping next quarter with target dates.",
+        "pmf_signals": "Add NPS trend, DAU/MAU or feature adoption.",
+    }),
+    "growth_marketing": ("CMO", 7, {
+        "cac_by_channel": "Add CAC per channel with the trend.",
+        "pipeline_contribution": "Add pipeline dollars by channel.",
+        "experiments": "List what is working, being cut and being tested, with the hypothesis.",
+    }),
+    "engineering_technical": ("CTO", 5, {
+        "delivery_velocity": "Show four-quarter delivery velocity.",
+        "tech_debt": "State the tech-debt ratio and the plan to reduce it.",
+        "infrastructure": "Give uptime, incidents and cost trend in a few lines.",
+    }),
+    "team_people": ("CHRO", 8, {
+        "headcount_vs_plan": "Show actual headcount against plan.",
+        "hiring_pipeline": "Show offers out, pipeline and time-to-fill.",
+        "attrition": "Split attrition into regrettable and non-regrettable.",
+        "engagement": "Add the latest engagement score and trend.",
+    }),
+    "risk_security": ("CISO", 5, {
+        "security_posture": "State the status of critical controls in one line.",
+        "compliance_status": "List certifications in progress with deadlines.",
+        "incidents": "Report incidents with impact, resolution and prevention, or state 'none'.",
+        "top_risks": "List the top 3 risks with mitigation status.",
+    }),
+    "strategic_outlook": ("CEO", 10, {
+        "next_quarter_priorities": "List 3-5 ranked priorities for next quarter.",
+        "board_decisions_needed": "List each vote or approval you need, stated as a motion.",
+        "specific_asks": "Rewrite asks as named, actionable requests, e.g. '3 warm intros to Series B CFOs'.",
+    }),
+    "appendix": ("function leads", 2, {
+        "financial_model": "Attach the current financial model.",
+        "pipeline_data": "Attach the full pipeline data.",
+        "cohort_charts": "Attach cohort retention charts.",
+    }),
 }
 
-DECK_TYPES = {
-    "quarterly": {"max_slides": 30, "min_slides": 20, "advance_send_hours": 48},
-    "monthly": {"max_slides": 12, "min_slides": 8, "advance_send_hours": 24},
-    "fundraising": {"max_slides": 15, "min_slides": 12, "advance_send_hours": 0},
-    "emergency": {"max_slides": 8, "min_slides": 5, "advance_send_hours": 0},
+ALL = list(SECTIONS)
+REQUIRED_BY_TYPE = {
+    "quarterly": ALL,
+    "monthly": ["executive_summary", "metrics_dashboard", "financial_update",
+                "revenue_pipeline", "risk_security", "strategic_outlook"],
+    "fundraising": ["executive_summary", "metrics_dashboard", "financial_update",
+                    "revenue_pipeline", "strategic_outlook"],
+    "emergency": ["executive_summary", "financial_update", "strategic_outlook"],
 }
+SLIDES = {"quarterly": (20, 30), "monthly": (8, 12), "fundraising": (12, 15), "emergency": (5, 8)}
 
-QUALITY_CHECKS = [
-    {"id": "narrative_throughline", "description": "Deck follows 4-act structure (where we said, where we are, why gap, what we do)", "severity": "high"},
-    {"id": "opening_by_slide_3", "description": "Key message clear by slide 3", "severity": "high"},
-    {"id": "no_vague_asks", "description": "Asks section has specific, actionable requests", "severity": "high"},
-    {"id": "numbers_consistent", "description": "Financial numbers consistent across sections", "severity": "critical"},
-    {"id": "bad_news_souf", "description": "Bad news uses SOUF framework (State, Own, Understand, Fix)", "severity": "medium"},
-    {"id": "max_6_lines_per_slide", "description": "No slide exceeds 6 lines of text", "severity": "medium"},
-    {"id": "variance_explained", "description": "Every variance from target has a one-sentence cause", "severity": "high"},
-    {"id": "action_items_from_last", "description": "Follow-up on previous meeting action items included", "severity": "medium"},
-    {"id": "consistent_formatting", "description": "One template, one color scheme, one font throughout", "severity": "low"},
-    {"id": "pre_read_ready", "description": "Deck works as a standalone document for pre-reading", "severity": "medium"},
-]
+QUALITY = {
+    "narrative_throughline": ("high", "Restructure into 4 acts: where we said we'd be, where we are, why the gap, what we do."),
+    "opening_by_slide_3": ("high", "Move the key message (beat / miss / decision needed) to slide 1-3."),
+    "no_vague_asks": ("high", "Rewrite each ask with a named person, action and date."),
+    "numbers_consistent": ("critical", "Have the CFO cross-check every figure against the financial model before sending."),
+    "bad_news_souf": ("medium", "Present each miss as State, Own, Understand, Fix."),
+    "max_6_lines_per_slide": ("medium", "Cut any slide over 6 lines; move detail to speaker notes."),
+    "variance_explained": ("high", "Add a one-sentence cause to every variance from target."),
+    "action_items_from_last": ("medium", "Add a slide closing out last meeting's action items."),
+    "consistent_formatting": ("low", "Apply one template, one color scheme, one font."),
+    "pre_read_ready": ("medium", "Make the deck readable standalone: full-sentence titles, 3-takeaway cover note."),
+}
+SEV_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
-def validate_deck(deck_data: dict) -> dict:
-    """Validate a board deck against best practices."""
-    deck_type = deck_data.get("type", "quarterly")
-    sections = deck_data.get("sections", {})
-    slide_count = deck_data.get("slide_count", 0)
-    quality_flags = deck_data.get("quality_flags", {})
+def fail(msg):
+    print(f"BLOCKED: {msg}")
+    sys.exit(2)
 
-    type_config = DECK_TYPES.get(deck_type, DECK_TYPES["quarterly"])
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "deck_type": deck_type,
-        "overall_score": 0,
-        "max_score": 100,
-        "grade": "",
-        "section_results": [],
-        "missing_sections": [],
-        "quality_issues": [],
-        "slide_count_assessment": {},
-        "recommendations": [],
-    }
 
-    # Section completeness
-    total_weight = 0
-    earned_weight = 0
-    for section_id, config in REQUIRED_SECTIONS.items():
-        section_present = section_id in sections
-        section_data = sections.get(section_id, {})
-        checks_passed = 0
-        checks_total = len(config["checks"])
-        failed_checks = []
-
-        if section_present:
-            for check in config["checks"]:
-                if section_data.get(check, False):
-                    checks_passed += 1
-                else:
-                    failed_checks.append(check)
-
-            completeness = (checks_passed / checks_total) if checks_total > 0 else 0
-            section_score = config["weight"] * completeness
-            earned_weight += section_score
-            results["section_results"].append({
-                "section": section_id,
-                "owner": config["owner"],
-                "present": True,
-                "checks_passed": checks_passed,
-                "checks_total": checks_total,
-                "completeness_pct": round(completeness * 100),
-                "score": round(section_score, 1),
-                "max_score": config["weight"],
-                "failed_checks": failed_checks,
-            })
-        else:
-            results["missing_sections"].append({
-                "section": section_id,
-                "owner": config["owner"],
-                "weight": config["weight"],
-                "description": config["description"],
-            })
-            results["section_results"].append({
-                "section": section_id,
-                "owner": config["owner"],
-                "present": False,
-                "checks_passed": 0,
-                "checks_total": checks_total,
-                "completeness_pct": 0,
-                "score": 0,
-                "max_score": config["weight"],
-                "failed_checks": config["checks"],
-            })
-
-        total_weight += config["weight"]
-
-    # Slide count assessment
-    if slide_count > 0:
-        if slide_count > type_config["max_slides"]:
-            results["slide_count_assessment"] = {
-                "status": "over",
-                "count": slide_count,
-                "max": type_config["max_slides"],
-                "message": f"Too many slides ({slide_count} vs max {type_config['max_slides']}). Cut ruthlessly.",
-            }
-        elif slide_count < type_config["min_slides"]:
-            results["slide_count_assessment"] = {
-                "status": "under",
-                "count": slide_count,
-                "min": type_config["min_slides"],
-                "message": f"Too few slides ({slide_count} vs min {type_config['min_slides']}). May lack depth.",
-            }
-        else:
-            results["slide_count_assessment"] = {
-                "status": "ok",
-                "count": slide_count,
-                "range": f"{type_config['min_slides']}-{type_config['max_slides']}",
-                "message": "Slide count within recommended range.",
-            }
-
-    # Quality checks
-    for check in QUALITY_CHECKS:
-        passed = quality_flags.get(check["id"], False)
-        if not passed:
-            results["quality_issues"].append({
-                "check": check["id"],
-                "description": check["description"],
-                "severity": check["severity"],
-            })
-
-    # Calculate overall score
-    quality_penalty = sum(
-        3 if issue["severity"] == "critical"
-        else 2 if issue["severity"] == "high"
-        else 1
-        for issue in results["quality_issues"]
-    )
-    raw_score = (earned_weight / total_weight * 100) if total_weight > 0 else 0
-    results["overall_score"] = max(0, round(raw_score - quality_penalty))
-
-    # Grade
-    score = results["overall_score"]
-    if score >= 90:
-        results["grade"] = "A"
-    elif score >= 80:
-        results["grade"] = "B"
-    elif score >= 70:
-        results["grade"] = "C"
-    elif score >= 60:
-        results["grade"] = "D"
+def validate(deck, deck_type, slides):
+    sections = deck["sections"]
+    flags = deck.get("quality_flags", {})
+    required = REQUIRED_BY_TYPE[deck_type]
+    findings = []
+    parsed = {"sections_read": len(sections), "quality_flags_read": len(flags)}
+    earned = total = 0.0
+    rows = []
+    for sid in ALL:
+        owner, weight, checks = SECTIONS[sid]
+        present = sid in sections
+        if not present and sid not in required:
+            continue
+        data = sections.get(sid, {}) if present else {}
+        passed = [c for c in checks if data.get(c) is True]
+        failed = [c for c in checks if c not in passed]
+        total += weight
+        earned += weight * len(passed) / len(checks)
+        rows.append({"section": sid, "owner": owner, "present": present,
+                     "checks_passed": len(passed), "checks_total": len(checks)})
+        if not present:
+            findings.append({"severity": "high", "rule": "required section", "section": sid,
+                             "quote": f"sections.{sid} absent",
+                             "detail": f"{deck_type} deck requires it (owner {owner}).",
+                             "fix": f"Ask the {owner} for: " + "; ".join(v.rstrip(".") for v in checks.values()) + "."})
+            continue
+        for c in failed:
+            findings.append({"severity": "medium", "rule": "section check", "section": sid,
+                             "quote": f"{sid}.{c} = {data.get(c, 'missing')}",
+                             "detail": f"Not confirmed for {sid} (owner {owner}).",
+                             "fix": checks[c]})
+    for qid, (sev, fix) in QUALITY.items():
+        if flags.get(qid) is not True:
+            findings.append({"severity": sev, "rule": "quality check", "section": "deck",
+                             "quote": f"quality_flags.{qid} = {flags.get(qid, 'missing')}",
+                             "detail": f"Not confirmed ({sev}).", "fix": fix})
+    sca = {"count": slides}
+    if slides:
+        lo, hi = SLIDES[deck_type]
+        sca["range"] = f"{lo}-{hi}"
+        if slides > hi or slides < lo:
+            findings.append({"severity": "medium", "rule": "slide count", "section": "deck",
+                             "quote": f"slide_count = {slides}",
+                             "detail": f"{deck_type} decks run {lo}-{hi} slides (SKILL.md heuristic).",
+                             "fix": f"{'Cut' if slides > hi else 'Add'} {abs(slides - (hi if slides > hi else lo))} slide(s)."})
     else:
-        results["grade"] = "F"
-
-    # Recommendations
-    if results["missing_sections"]:
-        owners = set(s["owner"] for s in results["missing_sections"])
-        results["recommendations"].append(
-            f"Missing {len(results['missing_sections'])} sections. Contact: {', '.join(sorted(owners))}"
-        )
-    critical_quality = [i for i in results["quality_issues"] if i["severity"] == "critical"]
-    if critical_quality:
-        results["recommendations"].append(
-            f"CRITICAL: {len(critical_quality)} critical quality issue(s) must be fixed before board send."
-        )
-    high_quality = [i for i in results["quality_issues"] if i["severity"] == "high"]
-    if high_quality:
-        results["recommendations"].append(
-            f"HIGH: {len(high_quality)} high-severity quality issue(s) should be addressed."
-        )
-    incomplete = [s for s in results["section_results"] if s["present"] and s["completeness_pct"] < 80]
-    if incomplete:
-        results["recommendations"].append(
-            f"{len(incomplete)} section(s) below 80% completeness: {', '.join(s['section'] for s in incomplete)}"
-        )
-
-    return results
+        sca["note"] = "slide count not given; not assessed"
+    findings.sort(key=lambda f: ({"critical": 0, "high": 1, "medium": 2, "low": 3}[f["severity"]]))
+    top = []
+    for f in findings:
+        if len(top) < 3:
+            top.append(f"[{f['severity']}] {f['section']}: {f['fix']}")
+    return {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issues",
+        "deck_type": deck_type,
+        "read": parsed,
+        "readiness_pct_of_required_checks": round(earned / total * 100) if total else 0,
+        "slide_count": sca,
+        "sections": rows,
+        "findings": findings,
+        "next_actions": top,
+    }
 
 
-def format_text(results: dict) -> str:
-    """Format results as human-readable text."""
-    lines = [
-        "=" * 60,
-        "BOARD DECK STRUCTURE VALIDATION REPORT",
-        "=" * 60,
-        f"Deck Type: {results['deck_type'].upper()}",
-        f"Date: {results['timestamp'][:10]}",
-        f"Overall Score: {results['overall_score']}/100 (Grade: {results['grade']})",
-        "",
-    ]
-
-    # Slide count
-    sca = results.get("slide_count_assessment", {})
-    if sca:
-        status_icon = {"ok": "[OK]", "over": "[!]", "under": "[?]"}.get(sca.get("status", ""), "")
-        lines.append(f"Slide Count: {status_icon} {sca.get('message', '')}")
-        lines.append("")
-
-    # Section results
-    lines.append("SECTION COMPLETENESS:")
-    lines.append("-" * 60)
-    lines.append(f"{'Section':<25} {'Owner':<8} {'Score':>6} {'Complete':>9} {'Status'}")
-    lines.append("-" * 60)
-    for s in results["section_results"]:
-        status = "PRESENT" if s["present"] else "MISSING"
-        icon = "[G]" if s["completeness_pct"] >= 80 else "[Y]" if s["completeness_pct"] >= 50 else "[R]"
-        if not s["present"]:
-            icon = "[R]"
-        lines.append(
-            f"{s['section']:<25} {s['owner']:<8} {s['score']:>5.1f}/{s['max_score']:<2} "
-            f"{s['completeness_pct']:>7}%  {icon} {status}"
-        )
-    lines.append("")
-
-    # Missing sections
-    if results["missing_sections"]:
-        lines.append("MISSING SECTIONS:")
-        for ms in results["missing_sections"]:
-            lines.append(f"  - {ms['section']} ({ms['owner']}): {ms['description']}")
-        lines.append("")
-
-    # Quality issues
-    if results["quality_issues"]:
-        lines.append("QUALITY ISSUES:")
-        for qi in results["quality_issues"]:
-            sev = qi["severity"].upper()
-            lines.append(f"  [{sev}] {qi['description']}")
-        lines.append("")
-
-    # Recommendations
-    if results["recommendations"]:
-        lines.append("RECOMMENDATIONS:")
-        for rec in results["recommendations"]:
-            lines.append(f"  -> {rec}")
-
-    lines.append("")
-    lines.append("=" * 60)
-    return "\n".join(lines)
+def to_text(r):
+    L = [f"Deck type: {r['deck_type']}  |  read {r['read']['sections_read']} sections, "
+         f"{r['read']['quality_flags_read']} quality flags",
+         f"Confirmed checks (weighted, internal heuristic): {r['readiness_pct_of_required_checks']}%",
+         f"Slides: {r['slide_count'].get('count') or 'not given'}"
+         + (f" (expected {r['slide_count']['range']})" if 'range' in r['slide_count'] else ""), ""]
+    for f in r["findings"]:
+        L += [f"[{f['severity'].upper()}] {f['section']}: {f['rule']}",
+              f"  input: {f['quote']}", f"  {f['detail']}", f"  fix: {f['fix']}"]
+    if r["next_actions"]:
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Validate board deck structure against best practices"
-    )
-    parser.add_argument(
-        "--input", "-i",
-        help="JSON file with deck structure data (stdin if omitted)"
-    )
-    parser.add_argument(
-        "--type", "-t",
-        choices=["quarterly", "monthly", "fundraising", "emergency"],
-        default="quarterly",
-        help="Deck type (default: quarterly)"
-    )
-    parser.add_argument(
-        "--slides", "-s",
-        type=int, default=0,
-        help="Number of slides in the deck"
-    )
-    parser.add_argument(
-        "--sections",
-        nargs="*",
-        help="List of section IDs present in the deck"
-    )
-    parser.add_argument(
-        "--json", action="store_true",
-        help="Output as JSON"
-    )
-    args = parser.parse_args()
-
-    # Build deck data
-    if args.input:
-        with open(args.input) as f:
-            deck_data = json.load(f)
-    elif args.sections:
-        deck_data = {
-            "type": args.type,
-            "slide_count": args.slides,
-            "sections": {s: {} for s in args.sections},
-        }
+    p = argparse.ArgumentParser(description="Validate a board deck description (JSON) against SKILL.md's section and quality checks.")
+    p.add_argument("input_pos", nargs="?", metavar="input", help="JSON file ('-' for stdin)")
+    p.add_argument("--input", "-i", dest="input_opt", help="JSON file ('-' for stdin)")
+    p.add_argument("--type", "-t", choices=list(SLIDES), help="deck type (overrides the file's 'type'; default quarterly)")
+    p.add_argument("--slides", "-s", type=int, default=0, help="slide count (overrides the file)")
+    p.add_argument("--sections", nargs="*", help="section ids present (their checks count as unconfirmed)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input_pos
+    if path:
+        try:
+            raw = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError) as e:
+            fail(f"cannot read {path}: {e}")
+        if not raw.strip():
+            fail(f"{path} is empty")
+        try:
+            deck = json.loads(raw)
+        except ValueError as e:
+            fail(f"{path} is not valid JSON: {e}")
+    elif a.sections:
+        deck = {"sections": {s: {} for s in a.sections}}
     else:
-        # Demo mode
-        deck_data = {
-            "type": args.type,
-            "slide_count": args.slides if args.slides else 24,
-            "sections": {
-                "executive_summary": {"three_sentence_rule": True, "forward_looking": True, "no_vague_language": False},
-                "metrics_dashboard": {"has_targets": True, "has_status_indicators": True, "max_8_metrics": True},
-                "financial_update": {"pnl_summary": True, "cash_position": True, "variance_explanations": False, "forecast": True},
-                "revenue_pipeline": {"arr_waterfall": True, "nrr_trend": True, "pipeline_by_stage": True, "forecast_confidence": False},
-                "product_update": {"shipped_items": True, "upcoming_items": True, "pmf_signals": False},
-                "strategic_outlook": {"next_quarter_priorities": True, "board_decisions_needed": True, "specific_asks": False},
-            },
-            "quality_flags": {
-                "narrative_throughline": True,
-                "opening_by_slide_3": True,
-                "numbers_consistent": True,
-                "action_items_from_last": False,
-            },
-        }
-
-    deck_data["type"] = deck_data.get("type", args.type)
-    if args.slides:
-        deck_data["slide_count"] = args.slides
-
-    results = validate_deck(deck_data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        fail("no input: give a JSON file or --sections (see --help)")
+    if not isinstance(deck, dict) or not isinstance(deck.get("sections"), dict) or not deck["sections"]:
+        fail('expected a JSON object with a non-empty "sections" object')
+    unknown = [s for s in deck["sections"] if s not in SECTIONS]
+    if unknown:
+        fail(f"unknown section id(s): {', '.join(unknown)}; valid: {', '.join(ALL)}")
+    for s, v in deck["sections"].items():
+        if not isinstance(v, dict):
+            fail(f'section "{s}" must be an object of check: true/false')
+        bad = [c for c in v if c not in SECTIONS[s][2]]
+        if bad:
+            fail(f'section "{s}" has unknown check(s): {", ".join(bad)}; valid: {", ".join(SECTIONS[s][2])}')
+    qf = deck.get("quality_flags", {})
+    if not isinstance(qf, dict) or [k for k in qf if k not in QUALITY]:
+        fail(f'quality_flags must be an object using: {", ".join(QUALITY)}')
+    deck_type = a.type or deck.get("type", "quarterly")
+    if deck_type not in SLIDES:
+        fail(f"unknown deck type {deck_type!r}; valid: {', '.join(SLIDES)}")
+    slides = a.slides or deck.get("slide_count", 0)
+    if not isinstance(slides, int) or isinstance(slides, bool) or slides < 0:
+        fail("slide_count must be a non-negative integer")
+    r = validate(deck, deck_type, slides)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else to_text(r))
+    sys.exit(0 if not r["findings"] else 1)
 
 
 if __name__ == "__main__":

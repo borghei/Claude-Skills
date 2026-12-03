@@ -1,10 +1,11 @@
 ---
 name: fda-consultant-specialist
 description: >
-  FDA regulatory consultant for medical device companies, covering 510(k)/PMA/De
-  Novo pathways, QSR (21 CFR 820), HIPAA, and device cybersecurity. Use for FDA
-  submissions, predicate and substantial-equivalence analysis, and premarket
-  strategy.
+  FDA regulatory consultant for medical device companies: 510(k)/PMA/De Novo
+  pathway choice, QSR/QMSR (21 CFR 820) documentation gaps, HIPAA safeguards and
+  device cybersecurity. Use when planning an FDA submission, tracking its review
+  clock, inventorying QMS documents against Part 820, or scanning device software
+  for HIPAA gaps and hard-coded secrets.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -62,11 +63,15 @@ Predicate device exists?
 
 | Pathway | When to Use | Timeline | Cost |
 |---------|-------------|----------|------|
-| 510(k) Traditional | Predicate exists, design changes | 90 days | $21,760 |
-| 510(k) Special | Manufacturing changes only | 30 days | $21,760 |
-| 510(k) Abbreviated | Guidance/standard conformance | 30 days | $21,760 |
-| De Novo | Novel, low-moderate risk | 150 days | $134,676 |
-| PMA | Class III, no predicate | 180+ days | $425,000+ |
+| 510(k) Traditional | Predicate exists, design changes | 90 FDA days | $21,760 |
+| 510(k) Special | Design-control-based change to your own cleared device | 30 FDA days | $21,760 |
+| 510(k) Abbreviated | Guidance/standard conformance | 90 FDA days | $21,760 |
+| De Novo | Novel, low-moderate risk | 150 FDA days | $134,676 |
+| PMA | Class III, no predicate | 180 FDA days (goal; real elapsed time is longer) | $483,560 |
+
+Review goals are MDUFA V performance goals (FDA, FY2023-2027); the clock stops while FDA waits for your
+Additional Information response. Fees are the FY2024 standard fees from FDA's user-fee notice and change every
+1 October; small-business fees are lower. Check the current notice before budgeting.
 
 ### Pre-Submission Strategy
 
@@ -300,9 +305,10 @@ Coordinated Public Disclosure
 
 | Script | Purpose |
 |--------|---------|
-| `fda_submission_tracker.py` | Track 510(k)/PMA/De Novo submission milestones and timelines |
-| `qsr_compliance_checker.py` | Assess 21 CFR 820 compliance against project documentation |
-| `hipaa_risk_assessment.py` | Evaluate HIPAA safeguards in medical device software |
+| `fda_submission_tracker.py` | Track 510(k)/PMA/De Novo milestones against FDA review goals; checks core documents exist |
+| `qsr_compliance_checker.py` | Inventory QMS documents against 21 CFR 820 sections, with a fix per gap |
+| `hipaa_risk_assessment.py` | Scan docs and code for HIPAA safeguard evidence, secrets, cleartext HTTP |
+| `fda_common.py` | Shared helper (library, not a command) |
 
 ### references/
 
@@ -314,18 +320,53 @@ Coordinated Public Disclosure
 | `device_cybersecurity_guidance.md` | FDA cybersecurity requirements, SBOM, threat modeling |
 | `fda_capa_requirements.md` | CAPA process, root cause analysis, effectiveness verification |
 
-### Usage Examples
+### Usage
+
+All three tools take a project folder, read what is in it, and quote what they found. `--format text|json`
+(default text; `--json` is an alias). Samples to try them on are in `assets/`.
 
 ```bash
-# Track FDA submission status
-python scripts/fda_submission_tracker.py /path/to/project --type 510k
+# Track a submission: needs fda_submission.json (create an empty one with --init) and a type
+python3 scripts/fda_submission_tracker.py assets/flawed_submission --as-of 2026-04-15
+python3 scripts/fda_submission_tracker.py my_project --init --type 510k_traditional
 
-# Assess QSR compliance
-python scripts/qsr_compliance_checker.py /path/to/project --section 820.30
+# Inventory QMS documents against 21 CFR 820 (optionally one section)
+python3 scripts/qsr_compliance_checker.py assets/flawed_qms --section 820.30
 
-# Run HIPAA risk assessment
-python scripts/hipaa_risk_assessment.py /path/to/project --category technical
+# Scan documents and source for HIPAA Security Rule evidence and secrets
+python3 scripts/hipaa_risk_assessment.py assets/flawed_hipaa --category technical
 ```
+
+Real output (`fda_submission_tracker.py assets/flawed_submission --as-of 2026-04-15`, abridged):
+
+```
+FDA submission tracker (510k_traditional) as of 2026-04-15
+Status: substantive_review; 196 of 90 FDA days used; projected decision 2025-12-30
+Required documents: 1/6 found
+  [TIMELINE] 196 FDA days used against a 90-day goal (sent 2025-10-01)
+      fix: Ask the lead reviewer for a status update through the CDRH Division, quoting the submission number.
+  [DOCUMENTS] no file named like indications, ifu among 2 files read
+      fix: Create regulatory/indications.md for Indications for Use.
+FIX 7 issues
+```
+
+### What the tools do and do not prove
+
+- `qsr_compliance_checker.py`: a document inventory. A subsection is "documented" when a file name matches,
+  "mention-only" when 2+ keywords appear in one text file, otherwise "missing". It does not judge adequacy.
+  FDA's QMSR (ISO 13485:2016 based) took effect 2 Feb 2026; the tool still uses the Part 820 section layout.
+- `hipaa_risk_assessment.py`: a pattern scan (file names, code lines, hard-coded secrets, cleartext HTTP,
+  disabled TLS verification, PHI-like identifiers). It is not the risk analysis 45 CFR 164.308(a)(1) requires.
+- `fda_submission_tracker.py`: uses only the dates you record; no submission type or date is assumed.
+  Elapsed FDA days exclude the time between `ai_request` and `ai_response`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`); each finding quotes the evidence and gives a fix |
+| 2 | Unusable input: missing or non-directory path, no files to read, invalid JSON or date, unknown type or section (one-line `error:` on stderr) |
 
 ---
 
@@ -549,55 +590,13 @@ As of October 1, 2023, FDA requires all 510(k) submissions to use the eSTAR temp
 
 ---
 
-## FDA Regulatory Updates & Cross-Framework Integration
-
-### FDA QMSR — Quality Management System Regulation
-
-The FDA is aligning 21 CFR Part 820 with ISO 13485:2016 through the Quality Management System Regulation (QMSR), effective February 2, 2026:
-
-- **Key Change:** QSR (21 CFR 820) replaced by ISO 13485 as the recognized quality system standard
-- **Impact:** Manufacturers must comply with ISO 13485:2016 instead of QSR-specific requirements
-- **Design Controls:** ISO 13485 Clause 7.3 replaces 820.30
-- **CAPA:** ISO 13485 Clause 8.5 replaces 820.90/820.100
-- **Transition:** FDA accepting both QSR and QMSR during transition period
-
-### AI/ML-Based Software as Medical Device (SaMD)
-
-- **Predetermined Change Control Plan (PCCP):** Required for AI/ML devices that learn and adapt
-- **Good Machine Learning Practice (GMLP):** FDA's 10 guiding principles for AI/ML in medical devices
-- **Transparency:** Clear labeling of AI/ML-based functionality and limitations
-- **Real-World Performance:** Post-market monitoring of AI model performance drift
-- **Cross-reference:** See `eu-ai-act-specialist` for EU AI Act requirements for AI medical devices
-
-### Enhanced Cybersecurity Requirements (PATCH Act)
-
-- **Premarket Submissions:** Cybersecurity documentation required for all connected devices
-- **Software Bill of Materials (SBOM):** Mandatory for all premarket submissions
-- **Coordinated Vulnerability Disclosure:** Required policy for all connected device manufacturers
-- **Postmarket Patches:** Cybersecurity patches exempt from 510(k) requirements
-- **Cross-reference:** See `infrastructure-compliance-auditor` for technical cybersecurity checks
-
-### Cross-Framework Mapping (FDA ↔ MDR ↔ ISO 13485)
-
-| Area | FDA (QSR/QMSR) | EU MDR 2017/745 | ISO 13485:2016 |
-|------|----------------|-----------------|----------------|
-| Design Controls | 820.30 / QMSR | Annex II | Clause 7.3 |
-| Risk Management | 820.30(g) | Annex I GSPR | ISO 14971 |
-| Clinical Evidence | 820.30(f) | Annex XIV | Clause 7.3.7 |
-| CAPA | 820.90/100 | Art. 83, 89 | Clause 8.5 |
-| Post-Market | 822, MDR | Chapter VII | Clause 8.2.1 |
-| Cybersecurity | FDA Guidance | MDCG 2019-16 | IEC 62443 |
-| AI/ML | PCCP Framework | EU AI Act | ISO 42001 |
-
----
-
 ## Troubleshooting
 
 | Problem | Possible Cause | Resolution |
 |---------|---------------|------------|
 | 510(k) submission returned as RTA (Refuse to Accept) | Missing user fee, incomplete Form 3514, no predicate identified, or inadequate SE comparison | Review the RTA checklist per FDA guidance; verify payment, complete all eSTAR fields, confirm K-number in FDA database, and address all technological characteristics in SE comparison |
 | QSR compliance checker shows gaps in design controls (820.30) | Design History File incomplete or not aligned with ISO 13485 Clause 7.3 under QMSR | Map existing DHF to ISO 13485 Clause 7.3 structure; ensure design inputs, outputs, reviews, verification, and validation are documented with traceability |
-| HIPAA risk assessment returns low score for technical safeguards | Missing encryption at rest/transit, no MFA implementation, or audit logging not enabled | Implement AES-256 encryption at rest, TLS 1.2+ in transit, MFA for all users with ePHI access, and comprehensive audit logging; run `hipaa_risk_assessment.py` with `--category technical` to validate |
+| HIPAA scan reports missing technical safeguards | Missing encryption at rest/transit, no MFA implementation, or audit logging not enabled | Implement AES-256 encryption at rest, TLS 1.2+ in transit, MFA for all users with ePHI access, and comprehensive audit logging; run `hipaa_risk_assessment.py` with `--category technical` to validate |
 | FDA AI request (Additional Information) received during 510(k) review | Performance testing insufficient, SE argument incomplete, or software documentation gaps | Respond within 180 days; address each question specifically; supplement with additional test data, clinical evidence, or software documentation per IEC 62304 |
 | QMSR transition gap analysis reveals significant differences | Organization structured QMS around legacy 21 CFR 820 rather than ISO 13485 | Conduct systematic gap analysis mapping 820 subsections to ISO 13485 clauses; prioritize complaint handling (retained FDA requirement), risk-based evidence across all processes, and updated Quality Manual |
 | Cybersecurity documentation rejected in premarket submission | SBOM incomplete, threat model missing, or coordinated vulnerability disclosure policy not published | Generate comprehensive SBOM in CycloneDX or SPDX format; complete STRIDE threat model per AAMI TIR57; publish CVD policy; document patch management lifecycle plan |
@@ -608,7 +607,7 @@ The FDA is aligning 21 CFR Part 820 with ISO 13485:2016 through the Quality Mana
 ## Success Criteria
 
 - **510(k) submission accepted on first attempt** -- zero RTA deficiencies, with all eSTAR sections complete, user fee verified, predicate identified, and SE comparison addressing all technological characteristics
-- **QSR/QMSR compliance score above 85%** -- as measured by `qsr_compliance_checker.py`, with all critical subsections (design controls, CAPA, document control) showing evidence of implementation
+- **No `missing` subsections** -- in `qsr_compliance_checker.py` output, starting with the critical subsections (design controls, CAPA, document control) showing evidence of implementation
 - **HIPAA technical safeguards fully implemented** -- AES-256 encryption at rest, TLS 1.2+ in transit, MFA enforced, audit controls active, and automatic logoff configured for all systems handling ePHI
 - **FDA submission timeline targets met** -- 510(k) traditional within 90 days, De Novo within 150 days, PMA within 180 days, tracked via `fda_submission_tracker.py` milestones
 - **QMSR transition completed** -- Quality Manual references ISO 13485 clause structure, all SOPs mapped, FDA-specific retained requirements addressed, and internal audit conducted against QMSR requirements
@@ -657,38 +656,11 @@ The FDA is aligning 21 CFR Part 820 with ISO 13485:2016 through the Quality Mana
 
 ## Tool Reference
 
-### fda_submission_tracker.py
+Run any tool with `--help` for its flags. Common to all three: positional project folder, `--format text|json`,
+`--json` alias, `--detailed` where noted, exit codes 0/1/2 as above.
 
-Tracks FDA submission milestones and calculates regulatory timelines for 510(k), De Novo, and PMA pathways.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `<project_dir>` | Yes | Path to project directory containing submission documents |
-| `--type <pathway>` | No | Submission type: `510k` (default), `de_novo`, `pma`, `pma_supplement` |
-| `--json` | No | Output results in JSON format |
-
-**Output:** Milestone tracking with completion status, timeline calculations against FDA review goals, phase progress (planning, preparation, submission, review, decision), and overdue milestone alerts.
-
-### qsr_compliance_checker.py
-
-Assesses compliance with 21 CFR Part 820 / QMSR by analyzing project documentation for evidence of implementation.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `<project_dir>` | Yes | Path to project directory containing QMS documentation |
-| `--section <section>` | No | Check specific QSR section (e.g., `820.30` for design controls, `820.100` for CAPA) |
-| `--json` | No | Output results in JSON format |
-
-**Output:** Per-section compliance status, evidence found (document patterns and keyword matches), compliance percentage, gap identification with required evidence descriptions.
-
-### hipaa_risk_assessment.py
-
-Evaluates HIPAA Security Rule safeguards for medical device software and connected devices.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `<project_dir>` | Yes | Path to project directory for assessment |
-| `--category <cat>` | No | Assess specific category: `administrative`, `physical`, `technical`, or all (default) |
-| `--json` | No | Output results in JSON format |
-
-**Output:** Per-safeguard compliance status across administrative (Section 164.308), physical (Section 164.310), and technical (Section 164.312) categories, with weighted scoring, evidence detection, and remediation recommendations.
+| Tool | Extra flags | Notes |
+|------|-------------|-------|
+| `fda_submission_tracker.py` | `--type` (510k, 510k_traditional, 510k_special, 510k_abbreviated, de_novo, pma, pma_supplement; overrides the config), `--as-of YYYY-MM-DD`, `--init` | No default type: without `--type` or `submission_type` in the config it exits 2. `510k` is an alias of `510k_traditional`. |
+| `qsr_compliance_checker.py` | `--section 820.30`, `--detailed` | Counts documented / mention-only / missing subsections; no percentage. |
+| `hipaa_risk_assessment.py` | `--category administrative, physical or technical`, `--detailed` | Findings quote `file:line`; no risk level or score. |

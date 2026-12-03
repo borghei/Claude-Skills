@@ -1,0 +1,79 @@
+{
+ "company": "Acme Sound",
+ "quota": 1000000,
+ "quarter_position": "q_start",
+ "deals": [
+  {
+   "name": "Northwind",
+   "value": 400000,
+   "stage": "negotiation",
+   "age_days": 10
+  },
+  {
+   "name": "Contoso",
+   "value": 250000,
+   "stage": "proposal",
+   "age_days": 15
+  },
+  {
+   "name": "Fabrikam",
+   "value": 220000,
+   "stage": "proposal",
+   "age_days": 12
+  },
+  {
+   "name": "Tailspin",
+   "value": 200000,
+   "stage": "evaluation",
+   "age_days": 20
+  },
+  {
+   "name": "Wingtip",
+   "value": 180000,
+   "stage": "evaluation",
+   "age_days": 25
+  },
+  {
+   "name": "Litware",
+   "value": 200000,
+   "stage": "discovery",
+   "age_days": 9
+  },
+  {
+   "name": "Proseware",
+   "value": 210000,
+   "stage": "discovery",
+   "age_days": 14
+  },
+  {
+   "name": "Adatum",
+   "value": 400000,
+   "stage": "lead",
+   "age_days": 6
+  },
+  {
+   "name": "Lucerne",
+   "value": 300000,
+   "stage": "lead",
+   "age_days": 8
+  },
+  {
+   "name": "Trey",
+   "value": 400000,
+   "stage": "negotiation",
+   "age_days": 9
+  },
+  {
+   "name": "Alpine",
+   "value": 350000,
+   "stage": "negotiation",
+   "age_days": 7
+  },
+  {
+   "name": "Globex",
+   "value": 150000,
+   "stage": "discovery",
+   "age_days": 5
+  }
+ ]
+}

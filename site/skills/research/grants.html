@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grants - Claude Skills</title>
-  <meta name="description" content="Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for compe">
+  <meta name="description" content="Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal&#x27;s s">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/research/grants.html">
   <meta property="og:title" content="Grants - Claude Skills">
-  <meta property="og:description" content="Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for compe">
+  <meta property="og:description" content="Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal&#x27;s s">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/research/grants.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Grants", "description": "Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for competitiveness, or planning a budget.", "applicationCategory": "Research", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/research/grants.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Grants", "description": "Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal's section list and page limits, or auditing a budget for errors before submission.", "applicationCategory": "Research", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/research/grants.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Grants</h1>
-    <p class="page-subtitle">Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for competitiveness, or planning a budget.</p>
+    <p class="page-subtitle">Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal&#x27;s section list and page limits, or auditing a budget for errors before submission.</p>
     <div class="badge-bar"><span class="badge badge-domain">Research</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">grants</span><span class="tag">proposals</span><span class="tag">funding</span><span class="tag">nih</span><span class="tag">nsf</span><span class="tag">foundation</span><span class="tag">research</span><span class="tag">budget</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Grants (Research domain).
 
-Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for competitiveness, or planning a budget.
+Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal&#x27;s section list and page limits, or auditing a budget for errors before submission.
 
 A skill for crafting competitive grant proposals across funder types: government (NIH, NSF, DOE, ARPA), foundation, corporate, philanthropic, and SBIR / STTR. Focuses on the **architecture** of a winning proposal:
 
@@ -427,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Grants (Research domain).
 
-Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for competitiveness, or planning a budget.
+Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal&#x27;s section list and page limits, or auditing a budget for errors before submission.
 
 A skill for crafting competitive grant proposals across funder types: government (NIH, NSF, DOE, ARPA), foundation, corporate, philanthropic, and SBIR / STTR. Focuses on the **architecture** of a winning proposal:
 
@@ -511,12 +513,11 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow 1 — Score funder fit before committing
 
 1. Capture funder, program, project idea, team strengths.
-2. Run `funder_fit_scorer.py` to grade fit on 7 dimensions.
-3. If fit &lt; 65, look for better-aligned funder; don&#x27;t waste 4 weeks.
+2. Run `funder_fit_scorer.py` on a JSON of your fit judgments (fields: see `assets/sample_funder_fit.json`).
+3. If fit &lt; 65% (heuristic cut-off), look for better-aligned funder; don&#x27;t waste 4 weeks.
 
 ```bash
-python3 grants/scripts/funder_fit_scorer.py \
-  --input funder_fit.json --format markdown
+python3 scripts/funder_fit_scorer.py assets/flawed_funder_fit.json
 ```
 
 ### Workflow 2 — Validate proposal structure against funder expectations
@@ -526,8 +527,8 @@ python3 grants/scripts/funder_fit_scorer.py \
 3. Adjust before drafting deep.
 
 ```bash
-python3 grants/scripts/proposal_structure_validator.py \
-  --input proposal_structure.json --funder-type nih --format markdown
+python3 scripts/proposal_structure_validator.py assets/flawed_structure.json \
+  --funder-type nih
 ```
 
 ### Workflow 3 — Audit budget for realism
@@ -537,9 +538,38 @@ python3 grants/scripts/proposal_structure_validator.py \
 3. Adjust before submission.
 
 ```bash
-python3 grants/scripts/budget_realism_checker.py \
-  --input budget.json --format markdown
+python3 scripts/budget_realism_checker.py assets/flawed_budget.json
 ```
+
+## Real output
+
+```
+$ python3 scripts/proposal_structure_validator.py assets/flawed_structure.json --funder-type nih
+# Structure check (nih): Draft R01
+Read: 4 sections, 3 with page counts
+
+- [fail] Bibliography: sections: Specific Aims, Research Strategy, Biosketches, Budget (nih requires this section) -&gt; Add a &quot;Bibliography&quot; section.
+- [fail] Research Strategy: pages: 17 (general limit 12 page(s); check the solicitation) -&gt; Cut 5 page(s) from Research Strategy.
+...
+FIX: fail 4, warn 3, info 1
+```
+
+## Exit codes and options
+
+All three tools take the JSON file as a positional argument or `--input`, plus
+`--format text|json` (`--json` is an alias, `markdown` is accepted as text) and `--output`.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: fit is good/strong; no fail or warn findings |
+| 1 | Findings to act on (marginal/poor fit, or fail/warn issues) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, required field missing |
+
+Required fields are never defaulted: an empty `{}` exits 2 with a one-line message listing what is missing.
+Each finding quotes the input value, names the rule and gives a fix. Thresholds are labelled
+heuristics in the output; section lists and page limits are general patterns, so the current
+solicitation always wins. Samples for every tool live in `assets/` (`sample_*` exit 0,
+`flawed_*` exit 1, `malformed_*` exit 2).
 
 ## Decision frameworks
 
@@ -667,7 +697,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Grants&quot;**
-   - Description: &quot;Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for competitiveness, or planning a budget.&quot;
+   - Description: &quot;Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal&#x27;s section list and page limits, or auditing a budget for errors before submission.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -732,12 +762,11 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow 1 — Score funder fit before committing
 
 1. Capture funder, program, project idea, team strengths.
-2. Run `funder_fit_scorer.py` to grade fit on 7 dimensions.
-3. If fit &lt; 65, look for better-aligned funder; don&#x27;t waste 4 weeks.
+2. Run `funder_fit_scorer.py` on a JSON of your fit judgments (fields: see `assets/sample_funder_fit.json`).
+3. If fit &lt; 65% (heuristic cut-off), look for better-aligned funder; don&#x27;t waste 4 weeks.
 
 ```bash
-python3 grants/scripts/funder_fit_scorer.py \
-  --input funder_fit.json --format markdown
+python3 scripts/funder_fit_scorer.py assets/flawed_funder_fit.json
 ```
 
 ### Workflow 2 — Validate proposal structure against funder expectations
@@ -747,8 +776,8 @@ python3 grants/scripts/funder_fit_scorer.py \
 3. Adjust before drafting deep.
 
 ```bash
-python3 grants/scripts/proposal_structure_validator.py \
-  --input proposal_structure.json --funder-type nih --format markdown
+python3 scripts/proposal_structure_validator.py assets/flawed_structure.json \
+  --funder-type nih
 ```
 
 ### Workflow 3 — Audit budget for realism
@@ -758,9 +787,38 @@ python3 grants/scripts/proposal_structure_validator.py \
 3. Adjust before submission.
 
 ```bash
-python3 grants/scripts/budget_realism_checker.py \
-  --input budget.json --format markdown
+python3 scripts/budget_realism_checker.py assets/flawed_budget.json
 ```
+
+## Real output
+
+```
+$ python3 scripts/proposal_structure_validator.py assets/flawed_structure.json --funder-type nih
+# Structure check (nih): Draft R01
+Read: 4 sections, 3 with page counts
+
+- [fail] Bibliography: sections: Specific Aims, Research Strategy, Biosketches, Budget (nih requires this section) -&gt; Add a &quot;Bibliography&quot; section.
+- [fail] Research Strategy: pages: 17 (general limit 12 page(s); check the solicitation) -&gt; Cut 5 page(s) from Research Strategy.
+...
+FIX: fail 4, warn 3, info 1
+```
+
+## Exit codes and options
+
+All three tools take the JSON file as a positional argument or `--input`, plus
+`--format text|json` (`--json` is an alias, `markdown` is accepted as text) and `--output`.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: fit is good/strong; no fail or warn findings |
+| 1 | Findings to act on (marginal/poor fit, or fail/warn issues) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, required field missing |
+
+Required fields are never defaulted: an empty `{}` exits 2 with a one-line message listing what is missing.
+Each finding quotes the input value, names the rule and gives a fix. Thresholds are labelled
+heuristics in the output; section lists and page limits are general patterns, so the current
+solicitation always wins. Samples for every tool live in `assets/` (`sample_*` exit 0,
+`flawed_*` exit 1, `malformed_*` exit 2).
 
 ## Decision frameworks
 
@@ -888,7 +946,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Grants&quot;**
-   - Description: &quot;Grant writing and proposal architecture: funder fit, proposal structure, budget design, and success-factor scoring. Use when writing a grant proposal, evaluating funder fit, auditing a draft for competitiveness, or planning a budget.&quot;
+   - Description: &quot;Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit scoring from your own judgments. Use when deciding whether to apply to a funder, checking a proposal&#x27;s section list and page limits, or auditing a budget for errors before submission.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -949,7 +1007,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python research/grants/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Research</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/research/dossier.html" class="skill-card" style="text-decoration:none"><h3>Dossier</h3><p>Structured intelligence dossiers on companies, people, markets, or domains, with source...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/litreview.html" class="skill-card" style="text-decoration:none"><h3>Litreview</h3><p>Literature review for academic and R&amp;D research: search strategy, source assessment, synthesis,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/patent.html" class="skill-card" style="text-decoration:none"><h3>Patent</h3><p>Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and...</p></a></div>
+  <h2>Related Skills in Research</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/research/dossier.html" class="skill-card" style="text-decoration:none"><h3>Dossier</h3><p>Builds structured intelligence dossiers on companies, people, markets or domains and checks the...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/litreview.html" class="skill-card" style="text-decoration:none"><h3>Litreview</h3><p>Literature review for academic and R&amp;D research: search strategy, source assessment, synthesis,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/patent.html" class="skill-card" style="text-decoration:none"><h3>Patent</h3><p>Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/research/grants/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

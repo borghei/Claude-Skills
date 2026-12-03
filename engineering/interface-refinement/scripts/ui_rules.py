@@ -249,9 +249,47 @@ def print_findings(findings: List[dict], fmt: str) -> int:
     return 1 if findings else 0
 
 
+STYLE_SUFFIXES = (".css", ".scss", ".less")
+
+
+def unusable(text: str, name: str) -> Optional[str]:
+    """Why a file cannot be judged (empty, no CSS rules, no markup tags), or None when it can."""
+    if not text.strip():
+        return "is empty"
+    if name.lower().endswith(STYLE_SUFFIXES):
+        return None if re.search(r"\{[^{}]*[\w-]+\s*:\s*[^;{}]+", text) else "has no CSS rules (no '{ property: value }')"
+    return None if re.search(r"<[A-Za-z]", text) else "has no markup tags"
+
+
+def add_inputs(p: argparse.ArgumentParser, multi: bool = True, what: str = "file") -> None:
+    """Input is positional or --input, as the output standard asks."""
+    p.add_argument("files", nargs="*", help=f"{what} to read (same as --input)")
+    p.add_argument("--input", nargs="+" if multi else None, default=[], dest="input_flag",
+                   help=f"{what} to read")
+
+
+def inputs(args, p: argparse.ArgumentParser) -> List[str]:
+    flag = args.input_flag if isinstance(args.input_flag, list) else [args.input_flag]
+    found = list(args.files) + [x for x in flag if x]
+    if not found:
+        p.error("give at least one input file (positional or --input)")
+    return found
+
+
+def read_usable(path: str) -> str:
+    """Read one input; raise ValueError (-> exit 2) when it is empty or not the right kind of file."""
+    with open(path, encoding="utf-8-sig") as fh:
+        text = fh.read()
+    why = unusable(text, path)
+    if why:
+        raise ValueError(f"{path} {why}; nothing to check")
+    return text
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="List detector rules or compute a WCAG contrast pair.")
-    p.add_argument("--list", action="store_true", help="List the rule catalog (default action)")
+    p.add_argument("--list", action="store_true",
+                   help="List the rule catalog (default action; cannot be combined with --contrast)")
     p.add_argument("--scope", help="Only list rules in this scope (color, type, motion, ...)")
     p.add_argument("--contrast", nargs=2, metavar=("FG", "BG"), help="Contrast ratio of two colours")
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
@@ -260,6 +298,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.contrast and (args.list or args.scope):
+        print("error: --contrast checks one colour pair; drop --list/--scope, or drop --contrast to list rules",
+              file=sys.stderr)
+        return 2
     if args.contrast:
         fg, bg = (parse_color(c) for c in args.contrast)
         if fg is None or bg is None:

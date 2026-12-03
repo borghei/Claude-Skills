@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "library": ["scripts/procurement_common.py"],
+  "runs": [
+    {"tool": "scripts/license_utilization_analyzer.py", "args": ["assets/sound_spend.json"], "exit": 0},
+    {"tool": "scripts/license_utilization_analyzer.py", "args": ["assets/sample_spend.json"], "exit": 1},
+    {"tool": "scripts/license_utilization_analyzer.py", "args": ["assets/malformed_spend.json"], "exit": 2},
+    {"tool": "scripts/license_utilization_analyzer.py", "args": ["assets/malformed_spend_notjson.json"], "exit": 2},
+    {"tool": "scripts/license_utilization_analyzer.py", "args": ["assets/sample_spend.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/tool_overlap_detector.py", "args": ["assets/sound_spend.json"], "exit": 0},
+    {"tool": "scripts/tool_overlap_detector.py", "args": ["assets/sample_spend.json"], "exit": 1},
+    {"tool": "scripts/tool_overlap_detector.py", "args": ["assets/malformed_spend.json"], "exit": 2},
+    {"tool": "scripts/tool_overlap_detector.py", "args": ["assets/sample_spend.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/savings_opportunity_ranker.py", "args": ["assets/sound_spend.json", "--as-of", "2026-07-21"], "exit": 0},
+    {"tool": "scripts/savings_opportunity_ranker.py", "args": ["assets/sample_spend.json", "--as-of", "2026-07-21"], "exit": 1},
+    {"tool": "scripts/savings_opportunity_ranker.py", "args": ["assets/malformed_spend.json", "--as-of", "2026-07-21"], "exit": 2},
+    {"tool": "scripts/savings_opportunity_ranker.py", "args": ["assets/sample_spend.json", "--as-of", "2026-07-21", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

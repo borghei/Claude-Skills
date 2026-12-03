@@ -1,0 +1,14 @@
+{
+  "market_unit": "Tiny city handyman (flawed)",
+  "active_supply_units": 400,
+  "active_demand_units": 500,
+  "transactions_per_period": 600,
+  "period_days": 30,
+  "fill_rate_pct": 58,
+  "search_to_purchase_pct": 1.5,
+  "buyer_repeat_rate_90d_pct": 22,
+  "supplier_retention_90d_pct": 41,
+  "take_rate_pct": 25,
+  "blended_supplier_margin_pct": 8,
+  "gmv_per_period": 90000
+}

@@ -1,6 +1,6 @@
 # Agents
 
-Claude Skills includes two types of agents: **built-in subagents** (`.claude/agents/`) for autonomous code workflows, and **role-based agents** (`agents/`) that combine multiple skills into specialized personas.
+Claude Skills includes two types of agents: **built-in subagents** (`.claude/agents/`) for autonomous code workflows, and **`cs-*` agents** that ship inside the domain plugins and preload that domain's skills.
 
 ---
 
@@ -19,87 +19,50 @@ Located in `.claude/agents/`. Invoke with `/agents/name` in Claude Code.
 
 ---
 
-## Role-Based Agents (19)
+## Domain Agents (16)
 
-Located in `agents/`. These are specialized AI personas that orchestrate multiple skills with domain-specific behavior. Each agent file defines the persona, tools, and workflows the agent uses.
+Each agent lives in its domain plugin's `agents/` folder, for example `marketing/agents/cs-growth-marketer.md`. Claude delegates to an agent from its description, so a plain request is enough. The full index, install options and the retired-agent migration table are in [agents/README.md](https://github.com/borghei/Claude-Skills/blob/main/agents/README.md).
 
-### Engineering (7)
+| Agent | Plugin | What it does and when Claude delegates | Preloaded skills |
+|---|---|---|---|
+| cs-content-strategist | marketing-skills | Audits and rewrites page copy, article SEO and social content; used when you share a page, article, sitemap or brand voice sample | copywriting, content-creator, seo-audit, social-media-manager |
+| cs-growth-marketer | marketing-skills | Audits landing pages, cold emails and ad copy, computes CAC; used when something is not converting or paying back | landing-page-generator, cold-email, paid-ads, marketing-demand-acquisition |
+| cs-marketing-lead | marketing-skills | Positioning, messaging, launch readiness and funnel reads; used for a launch plan or go/no-go | marketing-strategy-pmm, launch-strategy, marketing-context, campaign-analytics |
+| cs-product-manager | product-skills | Feature ranking, PRDs, roadmaps and interview synthesis; used when you share a backlog, transcripts or a roadmap | product-manager-toolkit, roadmap-communicator |
+| cs-ux-researcher | product-skills | Evidence-cited personas, themes, journey maps and usability findings; used for interview or survey data | ux-researcher-designer, research-summarizer, product-designer |
+| cs-design-lead | product-skills | Heuristic critique, design direction, token contrast and accessibility checks; used for a flow, screen or theme | product-designer, design-direction, ui-design-system |
+| cs-data-analyst | data-analytics-skills | Profiles CSV/JSON/SQL data, tests group differences, writes a summary table; used when you ask what the data says | data-analyst, statistical-analyst, business-intelligence |
+| cs-data-scientist | data-analytics-skills | Experiment design, A/B readouts, feature screening, model evaluation; used for test sizing or "did the variant win" | data-scientist, statistical-analyst |
+| cs-tech-lead | engineering-advanced-skills | Code and architecture review, tech-debt inventory, refactor plans; used for a branch, PR or codebase review | code-reviewer, senior-architect, tech-debt-tracker, senior-qa |
+| cs-security-engineer | engineering-advanced-skills | Source-level security audits with a coverage ledger, cloud and IAM review, threat models; used for vulnerability or secrets hunts | security-audit, senior-secops, senior-security, cloud-security |
+| cs-platform-engineer | engineering-advanced-skills | CI/CD, Terraform, incident review, migration safety; used for workflow YAML, .tf files or schema changes | ci-cd-pipeline-builder, terraform-patterns, incident-commander, migration-architect |
+| cs-ai-engineer | engineering-advanced-skills | Prompts, evals, RAG, agent configs, MCP tools, model drift; used when asking if an AI feature is ready to ship | senior-prompt-engineer, prompt-engineer-toolkit, mcp-server-builder, senior-ml-engineer |
+| cs-ceo-advisor | c-level-skills | Strategy scoring, runway scenarios, board and investor prep, fundraising, M&A; used for cash, raise or hire decisions | ceo-advisor, cfo-advisor, board-deck-builder, ma-playbook |
+| cs-cto-advisor | c-level-skills | Team scaling, tech-debt strategy, build vs buy, AI maturity; used for hiring-plan or capacity questions | cto-advisor, vpe-advisor, chief-ai-officer-advisor |
+| cs-compliance-officer | ra-qm-skills | Gap assessments and audit prep for SOC 2, ISO 27001, GDPR, EU AI Act, citing control IDs; used for audit readiness | compliance-readiness, soc2-compliance-expert, gdpr-dsgvo-expert, eu-ai-act-specialist |
+| cs-revenue-lead | business-growth-skills | Pipeline, forecast, pricing, churn and discount approvals; used for CRM exports, pricing tiers or dunning data | revenue-operations, churn-prevention, pricing-strategy, deal-desk |
+| cs-content-creator, cs-seo-analyst, cs-community-manager | cs-content-strategist |
+| cs-demand-gen-specialist, cs-growth-lead, persona growth-marketer | cs-growth-marketer |
+| cs-cmo-advisor, cs-pr-comms-lead, cs-event-marketing-manager, cs-developer-advocate, persona content-strategist | cs-marketing-lead |
+| cs-product-manager, cs-cpo-advisor, cs-learning-designer, persona product-manager | cs-product-manager |
+| cs-design-lead, cs-accessibility-engineer | cs-design-lead |
+| cs-data-scientist (engineering) | cs-data-scientist (data-analytics) |
+| cs-tech-lead, cs-architecture-reviewer, cs-code-auditor, cs-engineering-director, cs-backend/frontend/fullstack/mobile-engineer, cs-qa-automation-lead, cs-doc-writer | cs-tech-lead |
+| cs-security-auditor, cs-secops-engineer, cs-pen-tester | cs-security-engineer |
+| cs-devops-engineer, cs-sre-engineer, cs-cloud-architect, cs-release-manager, cs-database-engineer, persona devops-engineer | cs-platform-engineer |
+| cs-llm-architect, cs-prompt-engineer, cs-mcp-developer, cs-mlops-engineer, cs-computer-vision-engineer, cs-data-engineer | cs-ai-engineer |
+| cs-cfo/coo/cro/chro-advisor, cs-chief-of-staff, cs-board-secretary, cs-fundraising-advisor, cs-investor-relations, cs-ma-advisor, persona solo-founder, persona finance-lead | cs-ceo-advisor |
+| cs-compliance-auditor, cs-ciso-advisor, cs-privacy-officer | cs-compliance-officer |
+| cs-competitive-intel-analyst, cs-customer-experience-lead, cs-partnership-manager | cs-revenue-lead |
+| cs-people-ops-lead, cs-talent-acquisition | the hr-operations skills directly |
+| cs-fintech/healthtech/edtech/ecommerce/proptech/climate-tech/marketplace advisors | the vertical-advisors skills directly |
 
-| Agent | Role | File |
-|-------|------|------|
-| **cs-tech-lead** | Technical leadership, architecture reviews, team mentoring | `agents/engineering/cs-tech-lead.md` |
-| **cs-engineering-director** | Engineering management, hiring, process optimization | `agents/engineering/cs-engineering-director.md` |
-| **cs-architecture-reviewer** | Architecture review, system design validation | `agents/engineering/cs-architecture-reviewer.md` |
-| **cs-code-auditor** | Deep code audit, quality analysis, refactoring recommendations | `agents/engineering/cs-code-auditor.md` |
-| **cs-doc-writer** | Technical documentation, API docs, architecture guides | `agents/engineering/cs-doc-writer.md` |
-| **cs-security-engineer** | Security engineering, threat modeling, vulnerability assessment | `agents/engineering/cs-security-engineer.md` |
-| **cs-security-auditor** | Multi-phase source security audit with independent verification; breadth tier chosen per run | `agents/engineering/cs-security-auditor.md` |
+Install: `/plugin marketplace add borghei/Claude-Skills`, then `/plugin install <plugin>@claude-code-skills`. Or `npx @borghei/claude-skills add-agent <name>`; list them with `npx @borghei/claude-skills agents`.
 
-### C-Level (3)
+## How Agents Work
 
-| Agent | Role | File |
-|-------|------|------|
-| **cs-ceo-advisor** | Strategic planning, board governance, investor relations | `agents/c-level/cs-ceo-advisor.md` |
-| **cs-cto-advisor** | Technical strategy, architecture decisions, engineering leadership | `agents/c-level/cs-cto-advisor.md` |
-| **cs-cfo-advisor** | Financial planning, fundraising, unit economics | `agents/c-level/cs-cfo-advisor.md` |
+1. Claude matches your request to an agent's description and hands it the whole job.
+2. The agent reads your files and runs the preloaded skills' scripts on them.
+3. It verifies its own output and returns one answer: verdict, findings, next actions, artifact.
 
-### Compliance (2)
-
-| Agent | Role | File |
-|-------|------|------|
-| **cs-compliance-auditor** | Multi-framework compliance audit across 18 standards (SOC 2, ISO 27001, GDPR, HIPAA, PCI-DSS, EU AI Act, NIS2, DORA, NIST CSF 2.0, CCPA) | `agents/compliance/cs-compliance-auditor.md` |
-| **cs-ciso-advisor** | Security strategy, risk quantification, compliance roadmap | `agents/compliance/cs-ciso-advisor.md` |
-
-### Marketing (3)
-
-| Agent | Role | File |
-|-------|------|------|
-| **cs-content-creator** | Content strategy, brand voice, SEO optimization | `agents/marketing/cs-content-creator.md` |
-| **cs-demand-gen-specialist** | Demand generation, paid media, lead nurturing | `agents/marketing/cs-demand-gen-specialist.md` |
-| **cs-seo-analyst** | Technical SEO, keyword research, analytics | `agents/marketing/cs-seo-analyst.md` |
-
-### Product (1)
-
-| Agent | Role | File |
-|-------|------|------|
-| **cs-product-manager** | Product strategy, roadmap planning, user research | `agents/product/cs-product-manager.md` |
-
-### Cross-Functional (4)
-
-| Agent | Role | File |
-|-------|------|------|
-| **cs-cmo-advisor** | Marketing leadership, brand strategy, demand generation | `agents/cs-cmo-advisor.md` |
-| **cs-design-lead** | Design leadership, design systems, UX strategy | `agents/cs-design-lead.md` |
-| **cs-growth-lead** | Growth strategy, experimentation, product-led growth | `agents/cs-growth-lead.md` |
-| **cs-privacy-officer** | Data privacy, GDPR/CCPA compliance, privacy engineering | `agents/cs-privacy-officer.md` |
-
----
-
-## How Agents Orchestrate Skills
-
-Agents combine multiple skills to handle complex, multi-step workflows. When you invoke an agent, it:
-
-1. **Activates its persona** with role-specific expertise and communication style
-2. **Selects relevant skills** from its domain based on the task
-3. **Runs Python tools** from those skills to gather data and produce analysis
-4. **Synthesizes results** into structured, actionable output
-
-### Example Workflow: Engineering Director
-
-When asked to "review our engineering health," the `cs-engineering-director` agent might:
-
-1. Run `code_quality_analyzer.py` across key services (from `senior-fullstack`)
-2. Analyze test coverage patterns (from `senior-qa`)
-3. Check dependency health (from `dependency-auditor`)
-4. Review CI/CD pipeline efficiency (from `devops-workflow-engineer`)
-5. Produce a consolidated engineering health report with recommendations
-
-### Example Workflow: Compliance Auditor
-
-When asked to "audit SOC 2 readiness," the `cs-compliance-auditor` agent might:
-
-1. Run infrastructure security checks (from `infrastructure-compliance-auditor`)
-2. Evaluate access control policies (from `soc2-compliance-expert`)
-3. Check encryption and secrets management (from `information-security-manager-iso27001`)
-4. Cross-reference findings against SOC 2 Trust Services Criteria
-5. Produce a gap analysis with remediation priorities
+Agents never invent numbers; a missing input stops the run with a list of what is missing. To write one, see [agents/CLAUDE.md](https://github.com/borghei/Claude-Skills/blob/main/agents/CLAUDE.md).

@@ -1,0 +1,6 @@
+id,hazard,probability,severity,residual_probability,residual_severity,controls
+H1,Infusion over-delivery from unit error,4,5,,,
+H2,Alarm not heard in noisy ward,3,4,,,
+H3,Battery overheating,3,3,,,
+H4,Software hang during therapy,5,4,4,4,Watchdog added
+H5,Label peels,2,2,,,

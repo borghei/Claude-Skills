@@ -1,0 +1,7 @@
+{
+  "name": "invoices-api",
+  "private": true,
+  "scripts": {"dev": "tsx watch src/index.ts", "test": "vitest run", "lint": "eslint ."},
+  "dependencies": {"express": "^4.19.0", "pg": "^8.11.0"},
+  "devDependencies": {"vitest": "^1.6.0", "eslint": "^9.0.0"}
+}

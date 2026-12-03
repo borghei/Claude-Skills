@@ -1,0 +1,289 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/repo_source.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/malformed_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2025-01-01",
+        "--until",
+        "2025-01-08"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--days",
+        "0"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/contributor_insights.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/contributor_insights.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/contributor_insights.py",
+      "args": [
+        "--repo",
+        "assets/malformed_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/contributor_insights.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2025-01-01",
+        "--until",
+        "2025-01-08"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/contributor_insights.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--days",
+        "0"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/code_churn_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/code_churn_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/code_churn_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/malformed_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/code_churn_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2025-01-01",
+        "--until",
+        "2025-01-08"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/code_churn_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--days",
+        "0"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15",
+        "--compare-previous"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/contributor_insights.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15",
+        "--collaboration"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/code_churn_analyzer.py",
+      "args": [
+        "--repo",
+        "assets/sample_repo.bundle",
+        "--since",
+        "2026-03-01",
+        "--until",
+        "2026-03-15",
+        "--detect-oscillation"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/retro_report_generator.py",
+      "args": [
+        "-v",
+        "assets/sample_velocity.json",
+        "-c",
+        "assets/sample_contributors.json",
+        "-u",
+        "assets/sample_churn.json",
+        "--previous-retro",
+        "assets/sample_previous_retro.md",
+        "-s",
+        "Sprint 23"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/retro_report_generator.py",
+      "args": [
+        "-v",
+        "assets/sample_velocity.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/retro_report_generator.py",
+      "args": [
+        "-v",
+        "assets/sample_velocity.json",
+        "-c",
+        "assets/sample_contributors.json",
+        "-u",
+        "assets/sample_churn.json",
+        "-s",
+        "Sprint 23",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/retro_report_generator.py",
+      "args": [
+        "-v",
+        "assets/malformed_velocity.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/retro_report_generator.py",
+      "args": [
+        "-v",
+        "assets/sample_velocity.json",
+        "-c",
+        "assets/sample_churn.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

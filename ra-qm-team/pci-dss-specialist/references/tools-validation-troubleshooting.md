@@ -14,7 +14,7 @@ Comprehensive PCI DSS v4.0 compliance assessment engine.
 - Checks against all 12 PCI DSS requirements
 - Validates cardholder data environment scope
 - Assesses technical controls (encryption, access, logging)
-- Scores compliance per requirement (0-100)
+- Counts controls met, gapped and not provided per requirement (no percentage score)
 - Identifies gaps with remediation priorities
 - Generates JSON or Markdown output
 
@@ -22,18 +22,18 @@ Comprehensive PCI DSS v4.0 compliance assessment engine.
 
 ```bash
 # Full compliance check
-python scripts/pci_compliance_checker.py \
+python3 scripts/pci_compliance_checker.py \
   --input controls.json \
   --output report.json
 
 # Markdown report for stakeholders
-python scripts/pci_compliance_checker.py \
+python3 scripts/pci_compliance_checker.py \
   --input controls.json \
   --format markdown \
   --output compliance_report.md
 
 # Check specific requirements only
-python scripts/pci_compliance_checker.py \
+python3 scripts/pci_compliance_checker.py \
   --input controls.json \
   --requirements 3,4,7,8 \
   --output data_security_report.json
@@ -85,12 +85,12 @@ CDE scoping and SAQ type determination engine.
 
 ```bash
 # Determine SAQ type and CDE scope
-python scripts/pci_scope_analyzer.py \
+python3 scripts/pci_scope_analyzer.py \
   --input business_model.json \
   --output scope_report.json
 
 # Markdown scoping worksheet
-python scripts/pci_scope_analyzer.py \
+python3 scripts/pci_scope_analyzer.py \
   --input business_model.json \
   --format markdown \
   --output scoping_worksheet.md
@@ -140,12 +140,12 @@ python scripts/pci_scope_analyzer.py \
 
 ### pci_compliance_checker.py
 
-Assesses compliance against all 12 PCI DSS v4.0 requirements with per-requirement scoring.
+Assesses compliance against all 12 PCI DSS v4.0 requirements with per-requirement counts of met, gap and not-provided controls.
 
 | Flag | Required | Description |
 |------|----------|-------------|
 | `--input` | Yes | Path to controls JSON file with per-requirement control status (boolean values) |
-| `--output` | Yes | Path to write the compliance report |
+| `--output` | No | Path to write the report (stdout if omitted) |
 | `--format` | No | Output format: `json` (default) or `markdown` |
 | `--requirements` | No | Comma-separated list of requirement numbers to assess (e.g., `3,4,7,8`). Omit for all 12. |
 
@@ -156,7 +156,7 @@ Determines SAQ type and maps CDE boundaries based on business model.
 | Flag | Required | Description |
 |------|----------|-------------|
 | `--input` | Yes | Path to business model JSON file with payment channel, data handling, and system inventory details |
-| `--output` | Yes | Path to write the scope analysis report |
+| `--output` | No | Path to write the scope analysis (stdout if omitted) |
 | `--format` | No | Output format: `json` (default) or `markdown` |
 
 ---
@@ -217,7 +217,7 @@ Determines SAQ type and maps CDE boundaries based on business model.
 
 - CDE scope clearly defined with network diagrams, data flow documentation, and system inventory covering all in-scope components
 - SAQ type correctly determined and validated against actual business model, payment channels, and data handling practices
-- Compliance score of 80%+ across all 12 requirements on initial assessment, trending to 95%+ before formal audit
+- Zero requirements with unresolved gaps before the formal audit: every control met, or a documented compensating control or approved customized-approach record
 - All future-dated v4.0 requirements (mandatory since March 31, 2025) fully implemented, including payment page script controls (6.4.3, 11.6.1), targeted risk analysis, and enhanced MFA
 - Quarterly ASV scans passing with no exploitable vulnerabilities, and annual penetration testing completed with findings remediated
 - Third-party service providers validated with current AOCs covering the services used, and TPSP monitoring procedures documented

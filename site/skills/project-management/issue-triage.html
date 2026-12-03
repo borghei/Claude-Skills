@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Issue Triage - Claude Skills</title>
-  <meta name="description" content="Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a">
+  <meta name="description" content="Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/issue-triage.html">
   <meta property="og:title" content="Issue Triage - Claude Skills">
-  <meta property="og:description" content="Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a">
+  <meta property="og:description" content="Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/issue-triage.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Issue Triage", "description": "Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a coding agent.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/issue-triage.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Issue Triage", "description": "Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a report is real or wanted, auditing label/state hygiene, or handing an issue to a coding agent.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/issue-triage.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Issue Triage</h1>
-    <p class="page-subtitle">Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a coding agent.</p>
+    <p class="page-subtitle">Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a report is real or wanted, auditing label/state hygiene, or handing an issue to a coding agent.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">triage</span><span class="tag">issue-tracking</span><span class="tag">agent-brief</span><span class="tag">pull-requests</span><span class="tag">labels</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Issue Triage (Project Management domain).
 
-Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a coding agent.
+Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a report is real or wanted, auditing label/state hygiene, or handing an issue to a coding agent.
 
 Triage decides, for each inbound issue or external pull request, what it is, whether it is real, whether the project wants it, and who makes the next move. The agent runs it as a state machine — `new → needs-info → reproduced → accepted / duplicate / out-of-scope → ready-for-agent / ready-for-human`
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Issue Triage (Project Management domain).
 
-Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a coding agent.
+Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a report is real or wanted, auditing label/state hygiene, or handing an issue to a coding agent.
 
 Triage decides, for each inbound issue or external pull request, what it is, whether it is real, whether the project wants it, and who makes the next move. The agent runs it as a state machine — `new → needs-info → reproduced → accepted / duplicate / out-of-scope → ready-for-agent / ready-for-human`
 
@@ -488,22 +490,30 @@ Audit a triage export against the state machine (exit 1 = violations):
 
 ```bash
 python3 project-management/execution/issue-triage/scripts/triage_state_validator.py \
-  --input project-management/execution/issue-triage/assets/sample_triage_history_clean.json --today 2026-11-08
-# assets/sample_triage_history.json is the flawed export: exits 1 with 10 errors
+  project-management/execution/issue-triage/assets/sample_triage_history.json
 ```
+
+Real output (excerpt; the flawed sample exits 1 with 10 errors, each with a fix line):
+
+```text
+Triage state validation: FAIL  (7 items, as of 2026-11-03)
+Queue: accepted=1, already-implemented=1, duplicate=1, needs-info=1, out-of-scope=1, ready-for-agent=1, ready-for-human=1
+Errors: 10  Warnings: 0
+  [error] #231       skipped-repro        bug accepted with no reproduction on record
+               fix: reproduce the bug (or verify the PR diff) and record a &#x27;reproduced&#x27; transition before &#x27;accepted&#x27;
+  [error] #235       stale-needs-info     in needs-info 32 days (close policy 21); close as stale-closed
+```
+
+`assets/sample_triage_history_clean.json` exits 0 and ends with `PASS`. Pass `--today YYYY-MM-DD` to fix the reference date (default: newest transition in the file, never the clock).
 
 Lint briefs before an item moves to `ready-for-*` (exit 1 = not hand-off ready):
 
 ```bash
 python3 project-management/execution/issue-triage/scripts/agent_brief_linter.py \
-  --input project-management/execution/issue-triage/assets/sample_agent_brief_clean.md --format json
+  project-management/execution/issue-triage/assets/sample_agent_briefs.json --format json
 ```
 
-A clean export prints:
-
-```text
-Triage state validation: PASS  (5 items, as of 2026-11-08)
-```
+Input is positional or `--input`; `--format text|json` (`--json` is an alias). Both tools print a `fix:` line per finding.
 
 ## Tools Overview
 
@@ -518,7 +528,7 @@ Triage state validation: PASS  (5 items, as of 2026-11-08)
 |---|---|
 | 0 | No error findings (warnings allowed) |
 | 1 | Gate failed: at least one error finding — the flawed samples exit 1 by design |
-| 2 | Input missing, unreadable, or not the expected shape |
+| 2 | Input missing, unreadable, empty, or not the expected shape (one-line `error:` on stderr, no traceback). Samples: `assets/malformed_*` |
 
 ## Workflow
 
@@ -571,6 +581,8 @@ Triage state validation: PASS  (5 items, as of 2026-11-08)
 | `scripts/*.py` | The two gates above |
 | `assets/sample_triage_history*.json` | Flawed (exit 1) and `_clean` (exit 0) exports |
 | `assets/sample_agent_briefs.json`, `sample_agent_brief_clean.md` | Flawed (exit 1) and clean (exit 0) briefs |
+| `assets/malformed_*` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/*_template.md` | Agent brief, triage notes, register entry, label scheme |
 
 ## Reference Documentation
@@ -616,7 +628,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Issue Triage&quot;**
-   - Description: &quot;Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a coding agent.&quot;
+   - Description: &quot;Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a report is real or wanted, auditing label/state hygiene, or handing an issue to a coding agent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -666,22 +678,30 @@ Audit a triage export against the state machine (exit 1 = violations):
 
 ```bash
 python3 project-management/execution/issue-triage/scripts/triage_state_validator.py \
-  --input project-management/execution/issue-triage/assets/sample_triage_history_clean.json --today 2026-11-08
-# assets/sample_triage_history.json is the flawed export: exits 1 with 10 errors
+  project-management/execution/issue-triage/assets/sample_triage_history.json
 ```
+
+Real output (excerpt; the flawed sample exits 1 with 10 errors, each with a fix line):
+
+```text
+Triage state validation: FAIL  (7 items, as of 2026-11-03)
+Queue: accepted=1, already-implemented=1, duplicate=1, needs-info=1, out-of-scope=1, ready-for-agent=1, ready-for-human=1
+Errors: 10  Warnings: 0
+  [error] #231       skipped-repro        bug accepted with no reproduction on record
+               fix: reproduce the bug (or verify the PR diff) and record a &#x27;reproduced&#x27; transition before &#x27;accepted&#x27;
+  [error] #235       stale-needs-info     in needs-info 32 days (close policy 21); close as stale-closed
+```
+
+`assets/sample_triage_history_clean.json` exits 0 and ends with `PASS`. Pass `--today YYYY-MM-DD` to fix the reference date (default: newest transition in the file, never the clock).
 
 Lint briefs before an item moves to `ready-for-*` (exit 1 = not hand-off ready):
 
 ```bash
 python3 project-management/execution/issue-triage/scripts/agent_brief_linter.py \
-  --input project-management/execution/issue-triage/assets/sample_agent_brief_clean.md --format json
+  project-management/execution/issue-triage/assets/sample_agent_briefs.json --format json
 ```
 
-A clean export prints:
-
-```text
-Triage state validation: PASS  (5 items, as of 2026-11-08)
-```
+Input is positional or `--input`; `--format text|json` (`--json` is an alias). Both tools print a `fix:` line per finding.
 
 ## Tools Overview
 
@@ -696,7 +716,7 @@ Triage state validation: PASS  (5 items, as of 2026-11-08)
 |---|---|
 | 0 | No error findings (warnings allowed) |
 | 1 | Gate failed: at least one error finding — the flawed samples exit 1 by design |
-| 2 | Input missing, unreadable, or not the expected shape |
+| 2 | Input missing, unreadable, empty, or not the expected shape (one-line `error:` on stderr, no traceback). Samples: `assets/malformed_*` |
 
 ## Workflow
 
@@ -749,6 +769,8 @@ Triage state validation: PASS  (5 items, as of 2026-11-08)
 | `scripts/*.py` | The two gates above |
 | `assets/sample_triage_history*.json` | Flawed (exit 1) and `_clean` (exit 0) exports |
 | `assets/sample_agent_briefs.json`, `sample_agent_brief_clean.md` | Flawed (exit 1) and clean (exit 0) briefs |
+| `assets/malformed_*` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/*_template.md` | Agent brief, triage notes, register entry, label scheme |
 
 ## Reference Documentation
@@ -794,7 +816,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Issue Triage&quot;**
-   - Description: &quot;Move engineering issues and external PRs through a triage state machine and write agent-ready briefs. Use when clearing a triage queue, deciding if a report is real or wanted, or handing an issue to a coding agent.&quot;
+   - Description: &quot;Move engineering issues and external PRs through a triage state machine and write agent-ready briefs; two scripts audit a triage export and lint briefs. Use when clearing a triage queue, deciding if a report is real or wanted, auditing label/state hygiene, or handing an issue to a coding agent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -857,20 +879,28 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   <h2>Quick Start</h2>Audit a triage export against the state machine (exit 1 = violations):
 
 <pre><code>python3 project-management/execution/issue-triage/scripts/triage_state_validator.py \
-  --input project-management/execution/issue-triage/assets/sample_triage_history_clean.json --today 2026-11-08
-# assets/sample_triage_history.json is the flawed export: exits 1 with 10 errors
+  project-management/execution/issue-triage/assets/sample_triage_history.json
 </code></pre>
+
+Real output (excerpt; the flawed sample exits 1 with 10 errors, each with a fix line):
+
+<pre><code>Triage state validation: FAIL  (7 items, as of 2026-11-03)
+Queue: accepted=1, already-implemented=1, duplicate=1, needs-info=1, out-of-scope=1, ready-for-agent=1, ready-for-human=1
+Errors: 10  Warnings: 0
+  [error] #231       skipped-repro        bug accepted with no reproduction on record
+               fix: reproduce the bug (or verify the PR diff) and record a &#x27;reproduced&#x27; transition before &#x27;accepted&#x27;
+  [error] #235       stale-needs-info     in needs-info 32 days (close policy 21); close as stale-closed
+</code></pre>
+
+`assets/sample_triage_history_clean.json` exits 0 and ends with `PASS`. Pass `--today YYYY-MM-DD` to fix the reference date (default: newest transition in the file, never the clock).
 
 Lint briefs before an item moves to `ready-for-*` (exit 1 = not hand-off ready):
 
 <pre><code>python3 project-management/execution/issue-triage/scripts/agent_brief_linter.py \
-  --input project-management/execution/issue-triage/assets/sample_agent_brief_clean.md --format json
+  project-management/execution/issue-triage/assets/sample_agent_briefs.json --format json
 </code></pre>
 
-A clean export prints:
-
-<pre><code>Triage state validation: PASS  (5 items, as of 2026-11-08)
-</code></pre>
+Input is positional or `--input`; `--format text|json` (`--json` is an alias). Both tools print a `fix:` line per finding.
   <h2>Related Skills in Project Management</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/project-management/agile-coach.html" class="skill-card" style="text-decoration:none"><h3>Agile Coach</h3><p>Expert agile coaching: framework selection, maturity assessment, retrospective facilitation,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-admin.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Admin</h3><p>Plans and audits Atlassian Cloud or Data Center administration: users, SSO, permissions,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-templates.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Templates</h3><p>Builds, validates and retires reusable Jira issue and Confluence page templates. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-1on1s.html" class="skill-card" style="text-decoration:none"><h3>Pm 1on1s</h3><p>Builds 1:1 agendas and kickoff scripts for a PM&#x27;s manager, EM, designer, reports and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-career-ladder.html" class="skill-card" style="text-decoration:none"><h3>Pm Career Ladder</h3><p>Scores a PM against level rubrics from APM to VP/CPO, then builds a gap analysis, 6-month growth...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-interview-prep.html" class="skill-card" style="text-decoration:none"><h3>Pm Interview Prep</h3><p>Plans PM interview prep across product sense, execution, strategy, behavioral and technical...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/project-management/execution/issue-triage/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>

@@ -1,9 +1,10 @@
 ---
 name: context-engine
 description: >
-  Context management engine for AI coding agents. Use when building agent memory systems,
-  optimizing context windows, allocating token budgets, designing RAG pipelines for code, or
-  managing persistent multi-session agent state.
+  Measures, budgets and trims what goes into an AI agent's context window, and indexes notes for
+  retrieval. Use when a long agent loop is running out of window, when you need to check a token
+  budget before loading files, when pruning code or docs to fit, or when designing agent memory,
+  code RAG or multi-session state.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -57,20 +58,51 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
+python3 scripts/context_analyzer.py assets/flawed_noisy_module.py
+```
+
+Real output (excerpt):
+
+```
+Read 1 file(s), ~229 estimated tokens (0.2% of 128,000); token counts are estimates (4 chars/token).
+
+1. [medium] low_signal_share: assets/flawed_noisy_module.py: 22/61 lines low-signal (comment lines 18, import lines 4)
+   rule: heuristic: > 35% comment/import/brace/pass lines
+   fix:  python3 scripts/context_pruner.py assets/flawed_noisy_module.py --level moderate
+...
+FIX 2 issue(s)
+```
+
+More commands (all run from the skill folder against the bundled samples):
+
+```bash
 python3 scripts/context_analyzer.py references/ --budget 128000
 python3 scripts/context_budget_planner.py --window-size 200000 --system 4000 --history 60000 --tools 90000 --rag 40000 --reserve-output 8000
-python3 scripts/context_pruner.py scripts/memory_indexer.py --aggressive
-python3 scripts/memory_indexer.py references/ --query "compaction high-water mark" --top 3
+python3 scripts/context_pruner.py assets/flawed_noisy_module.py --aggressive
+python3 scripts/memory_indexer.py assets/notes --query "auth middleware token" --top 3
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `context_analyzer.py` | Estimated tokens, relevance and suggestions for files or a prompt | `<path>` or `--prompt`, `--budget`, `--json` | 0 ok, 2 nothing to analyze |
-| `context_budget_planner.py` | Allocate a window across system, memory, history, tools, RAG and reserved output; flag bands and overflow; eviction order | `--window-size` (required), component sizes, `--json` | 0 fits, 1 overflow, 2 bad arguments |
-| `context_pruner.py` | Prune code (comments, docstrings, imports, braces, duplicates) or prose (duplicates, blank runs only) | `<path>` or `--stdin [--prose]`, `--level light|moderate|aggressive`, `--output <dir>`, `--json` | 0 ok, 2 no files / no input |
-| `memory_indexer.py` | TF-IDF index and search over a directory of notes or docs | `<dir>`, `--query`, `--top`, `--index-only`, `--stats` | 0 ok, 2 not a directory / nothing indexable |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `context_analyzer.py` | Estimated tokens per file or `--prompt`; findings for over-budget, above the 80% high-water mark, comment/import-heavy code, repeated blocks, files over 8,000 tokens | `<path>` or `--prompt`, `--budget`, `--format text\|json` |
+| `context_budget_planner.py` | Allocates a window across system, memory, history, tools, RAG and reserved output; flags overflow, the high-water mark and oversized components; lists what to evict first | `--window-size` (required), component sizes, `--format text\|json` |
+| `context_pruner.py` | Prunes code (comments, docstrings, imports, braces, duplicate blocks) or prose (duplicates and blank runs only). Lossy and line-based | `<path>` or `--stdin [--prose]`, `--level light\|moderate\|aggressive`, `--output <dir>`, `--format text\|json` |
+| `memory_indexer.py` | Lexical TF-IDF search over a directory of notes; each hit quotes the best matching line | `<dir>`, `--query`, `--top`, `--index-only`, `--stats`, `--format text\|json` |
+
+`--json` is kept as an alias for `--format json`. Token counts are estimates (about 4 characters per token). The thresholds (80% high-water mark, 35% low-signal share, 8,000-token file, allocation bands) are internal rules of thumb, not published benchmarks; every finding says so.
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `context_analyzer.py` | no findings | findings (over budget, high-water, waste) | missing path, empty/binary input, `--budget` <= 0, empty `--prompt` |
+| `context_budget_planner.py` | fits below the high-water mark | overflow, or above 80% of the window | negative size, no component sizes given |
+| `context_pruner.py` | pruned (report says how much) | not used | missing path, empty or binary input, empty stdin, input with nothing to prune |
+| `memory_indexer.py` | query matched, or `--index-only`/`--stats` ok | query matched nothing | not a directory, nothing indexable, empty query, `--top` < 1 |
+
+A one-line `PASS` / `FIX n issue(s)` verdict ends text output; `BLOCKED: <reason>` goes to stderr on exit 2. With `context_pruner.py --stdin`, pruned text goes to stdout and the verdict to stderr. Without `--prose`, stdin Markdown headings are treated as comments and dropped, so pass `--prose` for notes and docs.
 
 ## Anti-Patterns
 
@@ -88,7 +120,8 @@ python3 scripts/memory_indexer.py references/ --query "compaction high-water mar
 
 ## Files
 
-- `scripts/context_analyzer.py`, `scripts/context_budget_planner.py`, `scripts/context_pruner.py`, `scripts/memory_indexer.py` — the tools above. They run on any files; the Quick Start uses this skill's own `references/` and `scripts/` as input.
+- `scripts/` — the four tools above. They run on any files.
+- `assets/` — `sample_module.py` (clean), `flawed_noisy_module.py` (comment/duplicate heavy), `malformed_empty.py` (empty), `notes/` (two notes to search), `malformed_notes/` (only an empty note), and `contract.json` (every run with its expected exit code; checked by `scripts/skill_contract_check.py`).
 
 ## Reference Documentation
 

@@ -1,0 +1,4 @@
+{"test_name": "Pricing page layout", "metric": "signup_rate", "significance_level": 0.05,
+ "allocation": {"control": 0.5, "treatment": 0.5},
+ "variants": {"control": {"visitors": 12500, "conversions": 563},
+              "treatment": {"visitors": 11200, "conversions": 520}}}

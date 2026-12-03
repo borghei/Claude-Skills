@@ -1,0 +1,11 @@
+SOFTWARE SERVICES TERMS (vendor standard template)
+
+1. Limitation of Liability. Provider's total liability is capped at fees paid in the preceding period. Provider excludes indirect, consequential, special and incidental damages. Client shall indemnify Provider against all third-party claims.
+
+2. Intellectual Property. Provider shall retain all intellectual property in the services and any work product. Client receives a non-exclusive license to use the output.
+
+3. Payment. Invoices are due net 15. Advance payment of the annual fee is required. An annual price increase of 7% applies at renewal, and a late fee of 1.5% per month is charged.
+
+4. Service Levels. Provider targets 99.5% uptime, excluding scheduled maintenance. Service credits are Client's sole remedy for any availability failure.
+
+5. Warranties. The services are provided as-is with no warranty of any kind. Provider disclaims all other warranties, including merchantability and fitness for a particular purpose.

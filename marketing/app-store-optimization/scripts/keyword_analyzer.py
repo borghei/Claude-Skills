@@ -1,6 +1,18 @@
+#!/usr/bin/env python3
 """
-Keyword analysis module for App Store Optimization.
-Analyzes keyword search volume, competition, and relevance for app discovery.
+Keyword analysis for App Store Optimization.
+Ranks the keywords you supply by potential and difficulty and flags the ones not worth targeting.
+
+Usage:
+    python3 keyword_analyzer.py keywords.csv
+    python3 keyword_analyzer.py keywords.json --format json
+
+Input: CSV with columns keyword, search_volume, competing_apps, relevance_score (0-1), or a JSON
+list of objects with those keys (or {"keywords": [...]}). Volumes come from your own research tool;
+this script estimates nothing.
+
+Exit codes: 0 every keyword is usable, 1 findings (low relevance, invalid or missing values,
+duplicates), 2 unusable input.
 """
 
 from typing import Dict, List, Any, Optional, Tuple
@@ -404,3 +416,131 @@ def analyze_keyword_set(keywords_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     analyzer = KeywordAnalyzer()
     return analyzer.compare_keywords(keywords_data)
+
+
+# --------------------------------------------------------------------------- command line
+
+REQUIRED_FIELDS = ('search_volume', 'competing_apps', 'relevance_score')
+
+
+def _rows_from(data: Any) -> List[Dict[str, Any]]:
+    from aso_cli import InputError
+    if isinstance(data, dict) and '__csv_columns__' in data:
+        if 'keyword' not in data['__csv_columns__']:
+            raise InputError(f"CSV needs a 'keyword' column; found {', '.join(data['__csv_columns__']) or 'none'}")
+        return data['rows']
+    if isinstance(data, dict) and isinstance(data.get('keywords'), list):
+        data = data['keywords']
+    if not isinstance(data, list):
+        raise InputError("JSON input must be a list of keyword objects or {\"keywords\": [...]}")
+    if not all(isinstance(r, dict) for r in data):
+        raise InputError("every keyword entry must be an object with a 'keyword' key")
+    return data
+
+
+def main() -> int:
+    from aso_cli import InputError, base_parser, build_report, emit, finding, load_input, number
+
+    parser = base_parser(
+        "Rank the keywords you supply by ASO potential and flag the ones not worth targeting.",
+        "keyword file: .csv (keyword,search_volume,competing_apps,relevance_score) or .json list",
+    )
+    args = parser.parse_args()
+    rows = _rows_from(load_input(args.input, csv_ok=True))
+    if not rows:
+        raise InputError(f"{args.input} contains no keyword rows")
+
+    findings: List[Dict[str, Any]] = []
+    not_read: List[str] = []
+    valid: List[Dict[str, Any]] = []
+    seen: Dict[str, int] = {}
+    for i, row in enumerate(rows, 1):
+        kw = str(row.get('keyword') or '').strip()
+        if not kw:
+            not_read.append(f"row {i}: no keyword")
+            continue
+        key = kw.lower()
+        if key in seen:
+            findings.append(finding(
+                'duplicate-keyword', f"row {i}", kw, f"already listed on row {seen[key]}",
+                f"Delete row {i} ('{kw}'); one entry per keyword.", impact=1))
+            continue
+        seen[key] = i
+        parsed: Dict[str, Any] = {'keyword': kw}
+        problems = []
+        for field, kind, lo, hi in (('search_volume', int, 0, None), ('competing_apps', int, 0, None),
+                                    ('relevance_score', float, 0.0, 1.0)):
+            try:
+                parsed[field] = number(row.get(field), field, kind, lo, hi)
+            except ValueError as exc:
+                problems.append(str(exc))
+        if problems:
+            not_read.append(f"row {i} '{kw}': " + "; ".join(problems))
+            findings.append(finding(
+                'incomplete-row', f"row {i} '{kw}'", "; ".join(problems),
+                "search_volume and competing_apps are whole numbers >= 0, relevance_score is 0-1",
+                f"Fill in or correct {', '.join(p.split(' ')[0] for p in problems)} for '{kw}' from your keyword tool, then re-run.",
+                impact=2))
+            continue
+        valid.append(parsed)
+
+    if not valid:
+        raise InputError(f"no keyword row in {args.input} has all of {', '.join(REQUIRED_FIELDS)}")
+
+    analyzer = KeywordAnalyzer()
+    comparison = analyzer.compare_keywords(valid)
+    ranked = comparison['ranked_keywords']
+    strong = [k for k in ranked if k['relevance_score'] >= 0.8]
+    for k in ranked:
+        if k['relevance_score'] < 0.5:
+            swap = strong[0] if strong else None
+            findings.append(finding(
+                'low-relevance', f"'{k['keyword']}'", f"relevance_score {k['relevance_score']}",
+                "relevance below 0.5 is 'avoid targeting'",
+                f"Drop '{k['keyword']}' from your title, subtitle and keyword field"
+                + (f"; give the space to your top relevant keyword '{swap['keyword']}' "
+                   f"(potential {swap['potential_score']}) if it is not there yet." if swap else "."),
+                impact=3, heuristic=True))
+
+    report = build_report(
+        'keyword_analyzer', args.input,
+        {'rows': len(rows), 'keywords scored': len(valid)},
+        not_read, findings,
+        {
+            'ranked_keywords': [
+                {f: k[f] for f in ('keyword', 'search_volume', 'competing_apps', 'relevance_score',
+                                   'competition_level', 'difficulty_score', 'potential_score',
+                                   'is_long_tail', 'recommendation')}
+                for k in ranked
+            ],
+            'primary_keywords': [k['keyword'] for k in comparison['primary_keywords']],
+            'secondary_keywords': [k['keyword'] for k in comparison['secondary_keywords']],
+            'long_tail_keywords': [k['keyword'] for k in comparison['long_tail_keywords']],
+            'scoring_note': ('potential (0-100) = volume up to 40 + competition up to 30 + relevance up to 30; '
+                             'difficulty = 70% competing apps + 30% volume. Internal heuristic, '
+                             'not a store ranking signal.'),
+        },
+    )
+
+    def render(result: Dict[str, Any]) -> List[str]:
+        out = ['Keyword ranking (paste-ready):', '',
+               '| Keyword | Volume | Competing apps | Relevance | Potential | Difficulty | Recommendation |',
+               '|---|---:|---:|---:|---:|---:|---|']
+        for k in result['ranked_keywords']:
+            out.append(f"| {k['keyword']} | {k['search_volume']:,} | {k['competing_apps']:,} | "
+                       f"{k['relevance_score']} | {k['potential_score']} | {k['difficulty_score']} | "
+                       f"{k['recommendation']} |")
+        out.append('')
+        out.append('Primary (potential >= 70, relevance >= 0.8): '
+                   + (', '.join(result['primary_keywords']) or 'none'))
+        out.append('Secondary (potential 50-69, relevance >= 0.6): '
+                   + (', '.join(result['secondary_keywords']) or 'none'))
+        out.append(result['scoring_note'])
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

@@ -159,20 +159,32 @@ def render_text(path: str, report: Dict[str, Any]) -> str:
     head = (f"{path}: {report['claims']} claims, {report['uncited']} uncited, {report['sources']} sources "
             f"({report['secondary_sources']} secondary) — {report['errors']} errors, {report['warnings']} warnings")
     body = [f"  [{f['level']:5}] {f['message']}" for f in report["findings"]]
-    return "\n".join([head] + (body or ["  clean — every claim traces to a listed source"]))
+    verdict = "PASS" if not report["errors"] else f"FIX {report['errors']} errors"
+    return "\n".join([head] + (body or ["  clean — every claim traces to a listed source"]) + [verdict])
 
 
 def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="Check citations and source quality in a repo research note.")
-    parser.add_argument("--input", required=True, help="markdown research note")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="markdown research note (or use --input)")
+    parser.add_argument("--input", help="markdown research note")
     parser.add_argument("--max-uncited", type=float, default=0.15, help="max share of claims (bullets/paragraphs) without a citation")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    args.input = args.input or args.input_pos
+    if not args.input:
+        print("error: give a markdown research note", file=sys.stderr)
+        sys.exit(2)
     try:
         text = Path(args.input).read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         print(f"error: cannot read {args.input}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if not text.strip() or not re.search(r"^#{1,6}\s", text, re.MULTILINE):
+        print(f"error: {args.input} is empty or has no markdown headings; not a research note", file=sys.stderr)
         sys.exit(2)
     report = check(text, args.max_uncited)
     print(json.dumps(report, indent=2) if args.format == "json" else render_text(args.input, report))

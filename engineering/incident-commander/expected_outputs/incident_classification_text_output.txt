@@ -4,13 +4,13 @@ INCIDENT CLASSIFICATION REPORT
 
 CLASSIFICATION:
   Severity: SEV1
-  Confidence: 100.0%
+  Confidence: 85% (keyword heuristic - confirm with the severity matrix)
   Reasoning: Classified as SEV1 based on: keywords: timeout, 500 error; user impact: 80%
-  Timestamp: 2026-02-16T12:41:46.644096+00:00
+  Timestamp: 2026-12-03T01:15:53.986542+00:00
 
 RECOMMENDED RESPONSE:
-  Primary Team: Analytics Team
-  Supporting Teams: SRE, API Team, Backend Engineering, Finance Engineering, Payments Team, DevOps, Compliance Team, Database Team, Platform Team, Data Engineering
+  Primary Team: Database Team
+  Supporting Teams: SRE, Backend Engineering, Payments Team, Finance Engineering
   Response Time: 5 minutes
 
 INITIAL ACTIONS:
@@ -42,3 +42,5 @@ COMMUNICATION:
   Update Frequency: Every 15 minutes
 
 ============================================================
+Read: description, service, affected_users, business_impact
+VERDICT: SEV1 (keyword heuristic; advisory, confirm against the severity matrix)

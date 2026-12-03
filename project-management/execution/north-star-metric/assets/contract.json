@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/metric_tree_builder.py", "args": ["--input", "assets/sample_nsm_spec.json"], "exit": 0},
+    {"tool": "scripts/metric_tree_builder.py", "args": ["--input", "assets/sample_nsm_spec.json", "--format", "mermaid"], "exit": 0},
+    {"tool": "scripts/metric_tree_builder.py", "args": ["--input", "assets/flawed_nsm_spec.json"], "exit": 1},
+    {"tool": "scripts/metric_tree_builder.py", "args": ["--input", "assets/flawed_nsm_spec.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/metric_tree_builder.py", "args": ["--input", "assets/malformed_nsm_spec.json"], "exit": 2},
+    {"tool": "scripts/metric_tree_builder.py", "args": ["--input", "assets/does_not_exist.json"], "exit": 2},
+    {"tool": "scripts/metric_tree_builder.py", "args": ["--demo"], "exit": 0}
+  ]
+}

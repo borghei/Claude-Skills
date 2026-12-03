@@ -1,0 +1,3 @@
+{"tools": [{"name": "search_docs", "description": "Search internal docs by keyword and return the top matches. Use when the user asks about internal documentation.",
+  "params": [{"name": "query", "type": "string", "required": true, "description": "Search terms"},
+             {"name": "limit", "type": "integer", "required": false, "description": "Max results, 1 to 50"}]}]}

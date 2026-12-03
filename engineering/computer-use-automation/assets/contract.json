@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/action_safety_linter.py", "args": ["--file", "assets/sample_plan_safe.json"], "exit": 0},
+    {"tool": "scripts/action_safety_linter.py", "args": ["--file", "assets/sound_plan.txt"], "exit": 0},
+    {"tool": "scripts/action_safety_linter.py", "args": ["--file", "assets/sample_plan_risky.json"], "exit": 1},
+    {"tool": "scripts/action_safety_linter.py", "args": ["--file", "assets/sample_plan_risky.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/action_safety_linter.py", "args": ["--file", "assets/malformed_plan.txt"], "exit": 2},
+    {"tool": "scripts/action_safety_linter.py", "args": ["--file", "assets/empty_plan.json"], "exit": 2},
+    {"tool": "scripts/tool_choice_advisor.py", "args": ["--api-exists", "no", "--gui-stability", "high", "--volume", "low"], "exit": 0},
+    {"tool": "scripts/tool_choice_advisor.py", "args": ["--api-exists", "yes", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/tool_choice_advisor.py", "args": ["--api-exists", "maybe"], "exit": 2}
+  ]
+}

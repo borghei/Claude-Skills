@@ -1,9 +1,10 @@
 ---
 name: wayfinder
 description: >
-  Chart work too big for one sprint as a map of decision tickets, resolve them in
-  dependency order, then turn answers into tracer-bullet tickets. Use when the route
-  is unclear, open questions block each other, or estimates swing wildly.
+  Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier)
+  and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix.
+  Use when work is too big for one sprint, the route is unclear, open questions block each other,
+  or estimates swing wildly.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -65,12 +66,34 @@ python3 project-management/execution/wayfinder/scripts/tracer_slice_checker.py \
 | `decision_map_validator.py` | Map JSON (`destination`, `fog`, `out_of_scope`, `tickets`) | Errors/warnings, stable topological order, frontier |
 | `tracer_slice_checker.py` | Same file (implementation tickets only) | Horizontal slices, missing demo/criteria, vague criteria, refactor ordering |
 
-### Exit code contract
+### Exit codes
 
-`0` no error findings (warnings allowed) · `1` at least one error (the quality gate) · `2` unreadable input or bad arguments. Both tools exit 1 on the flawed sample by design and 0 on the clean one:
+| Code | Meaning |
+|------|---------|
+| `0` | No error findings (warnings allowed); the last line is `PASS` |
+| `1` | At least one error finding; the last line is `FIX <n> error(s) ...`. Each finding carries a `fix` |
+| `2` | Unusable input: missing file, invalid JSON, empty `tickets`, a list field of the wrong type, no implementation tickets (slice checker), bad arguments. One-line message, no traceback |
+
+A `blocked_by`/`derived_from` entry that is not a ticket id (e.g. a nested list) and a file that is not UTF-8 text also exit 2. `--input` takes a file path only; to pipe from stdin, write it to a file first (`-` is not supported).
+
+Both tools accept `--format text|json` (`--json` is an alias). On the flawed sample they exit 1, on the clean one 0, and on `assets/malformed_decision_map.json` 2.
+
+### Real output
 
 ```bash
-python3 project-management/execution/wayfinder/scripts/decision_map_validator.py   --input project-management/execution/wayfinder/assets/sample_decision_map_flawed.json; echo "exit $?"  # exit 1
+python3 project-management/execution/wayfinder/scripts/decision_map_validator.py \
+  --input project-management/execution/wayfinder/assets/sample_decision_map_flawed.json --today 2026-11-08
+```
+
+```text
+Decision map: Offline mode for the field app (deliberately flawed sample)
+Destination:  (missing)
+Cannot order (in or behind a cycle): D1, D2, D3, T2
+Findings: 9 error(s), 2 warning(s)
+  [error] D1     blocking cycle: D1 -> D3 -> D2 -> D1
+          fix: Break the loop: drop the link whose blocker's answer would not change the ticket's options.
+  [error] D2     decision ticket has no owner — nobody can make the call
+          fix: Name the person or team who can make the call in 'owner'.
 ```
 
 ## Workflow
@@ -118,6 +141,8 @@ Tags on the headings below: **[PROVEN]** means the rule is well established in p
 | `scripts/tracer_slice_checker.py` | Slice gate |
 | `assets/sample_decision_map_clean.json` | Usage-based billing map mid-flight; both tools exit 0 |
 | `assets/sample_decision_map_flawed.json` | Offline-mode map seeded with every failure; both tools exit 1 |
+| `assets/malformed_decision_map.json` | Invalid JSON; both tools exit 2 |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 | `assets/decision_map_template.md` | Map page template |
 | `assets/ticket_templates.md` | Decision, tracer-bullet and refactor-phase tickets |
 

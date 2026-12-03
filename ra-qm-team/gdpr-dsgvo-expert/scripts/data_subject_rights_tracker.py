@@ -5,16 +5,27 @@ Data Subject Rights Tracker
 Tracks and manages data subject rights requests under GDPR Articles 15-22.
 Monitors deadlines, generates response templates, and produces compliance reports.
 
+The ledger is a JSON file (--data-file, default dsr_requests.json in the current
+directory). Deadlines follow Art. 12(3): one calendar month from receipt, extendable
+once by two further months for complex or numerous requests, and the subject must be
+told of the extension (with reasons) within the first month.
+
 Usage:
-    python data_subject_rights_tracker.py list
-    python data_subject_rights_tracker.py add --type access --subject "John Doe"
-    python data_subject_rights_tracker.py status --id REQ-001
-    python data_subject_rights_tracker.py report --output compliance_report.json
+    python3 data_subject_rights_tracker.py add --type access --subject "Jane Roe" --email jane@example.org
+    python3 data_subject_rights_tracker.py list [--overdue]
+    python3 data_subject_rights_tracker.py status --id DSR-202612-0001 [--update extended --note "reason"]
+    python3 data_subject_rights_tracker.py report [--format json]
+    python3 data_subject_rights_tracker.py template --id DSR-202612-0001
+    python3 data_subject_rights_tracker.py types
+
+Exit codes: 0 ok / no overdue requests, 1 report found overdue or late requests,
+2 unusable input (missing or corrupt ledger, unknown request ID, bad arguments).
 """
 
 import argparse
+import calendar
 import json
-import os
+import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -27,7 +38,7 @@ RIGHTS_TYPES = {
     "access": {
         "article": "Art. 15",
         "name": "Right of Access",
-        "deadline_days": 30,
+        "deadline_months": 1,
         "description": "Data subject has the right to obtain confirmation of processing and access to their data",
         "response_includes": [
             "Purposes of processing",
@@ -42,7 +53,7 @@ RIGHTS_TYPES = {
     "rectification": {
         "article": "Art. 16",
         "name": "Right to Rectification",
-        "deadline_days": 30,
+        "deadline_months": 1,
         "description": "Data subject has the right to have inaccurate personal data corrected",
         "response_includes": [
             "Confirmation of correction",
@@ -53,7 +64,7 @@ RIGHTS_TYPES = {
     "erasure": {
         "article": "Art. 17",
         "name": "Right to Erasure (Right to be Forgotten)",
-        "deadline_days": 30,
+        "deadline_months": 1,
         "description": "Data subject has the right to have their personal data erased",
         "grounds": [
             "Data no longer necessary for original purpose",
@@ -74,7 +85,7 @@ RIGHTS_TYPES = {
     "restriction": {
         "article": "Art. 18",
         "name": "Right to Restriction of Processing",
-        "deadline_days": 30,
+        "deadline_months": 1,
         "description": "Data subject has the right to restrict processing of their data",
         "grounds": [
             "Accuracy contested (during verification)",
@@ -86,7 +97,7 @@ RIGHTS_TYPES = {
     "portability": {
         "article": "Art. 20",
         "name": "Right to Data Portability",
-        "deadline_days": 30,
+        "deadline_months": 1,
         "description": "Data subject has the right to receive their data in a portable format",
         "conditions": [
             "Processing based on consent or contract",
@@ -101,7 +112,7 @@ RIGHTS_TYPES = {
     "objection": {
         "article": "Art. 21",
         "name": "Right to Object",
-        "deadline_days": 30,
+        "deadline_months": 1,
         "description": "Data subject has the right to object to processing",
         "applies_to": [
             "Processing based on legitimate interests",
@@ -112,7 +123,7 @@ RIGHTS_TYPES = {
     "automated": {
         "article": "Art. 22",
         "name": "Rights Related to Automated Decision-Making",
-        "deadline_days": 30,
+        "deadline_months": 1,
         "description": "Data subject has the right not to be subject to solely automated decisions",
         "includes": [
             "Right to human intervention",
@@ -135,407 +146,334 @@ STATUSES = {
 }
 
 
+class LedgerError(Exception):
+    """Unusable ledger or arguments (exit 2)."""
+
+
+def add_months(d: datetime, months: int) -> datetime:
+    """Same day N calendar months later, clamped to month end (Art. 12(3) 'one month')."""
+    m = d.month - 1 + months
+    y, m = d.year + m // 12, m % 12 + 1
+    return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1]))
+
+
+def parse_dt(value, field: str, req_id: str) -> datetime:
+    try:
+        return datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        raise LedgerError(f"request {req_id}: cannot read date {field}={value!r}")
+
+
+CLOSED = ("completed", "refused")
+
+
 class RightsTracker:
-    """Manages data subject rights requests."""
+    """Manages data subject rights requests stored in a JSON ledger."""
 
-    def __init__(self, data_file: str = "dsr_requests.json"):
+    def __init__(self, data_file: str, must_exist: bool = True):
         self.data_file = Path(data_file)
-        self.requests = self._load_requests()
+        self.requests = self._load_requests(must_exist)
 
-    def _load_requests(self) -> Dict:
-        """Load requests from file."""
-        if self.data_file.exists():
-            with open(self.data_file, "r") as f:
-                return json.load(f)
-        return {"requests": [], "metadata": {"created": datetime.now().isoformat()}}
+    def _load_requests(self, must_exist: bool) -> Dict:
+        if not self.data_file.exists():
+            if must_exist:
+                raise LedgerError(f"ledger not found: {self.data_file} (create it with the add command)")
+            return {"requests": [], "metadata": {"created": datetime.now().isoformat()}}
+        try:
+            data = json.loads(self.data_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise LedgerError(f"cannot read ledger {self.data_file}: {e}")
+        if not isinstance(data, dict) or not isinstance(data.get("requests"), list):
+            raise LedgerError(f"{self.data_file} is not a ledger: expected an object with a 'requests' list")
+        data.setdefault("metadata", {})
+        for i, r in enumerate(data["requests"]):
+            if not isinstance(r, dict) or not {"id", "type", "status", "dates", "subject"} <= set(r) \
+                    or not isinstance(r["dates"], dict) or "deadline" not in r["dates"] or "received" not in r["dates"]:
+                raise LedgerError(f"{self.data_file}: request #{i + 1} is missing id/type/status/subject/dates(received, deadline)")
+            if r["status"] not in STATUSES:
+                raise LedgerError(f"request {r['id']}: unknown status {r['status']!r}")
+        return data
 
     def _save_requests(self):
-        """Save requests to file."""
         self.requests["metadata"]["updated"] = datetime.now().isoformat()
-        with open(self.data_file, "w") as f:
-            json.dump(self.requests, f, indent=2)
+        self.data_file.write_text(json.dumps(self.requests, indent=2), encoding="utf-8")
 
     def _generate_id(self) -> str:
-        """Generate unique request ID."""
-        count = len(self.requests["requests"]) + 1
-        return f"DSR-{datetime.now().strftime('%Y%m')}-{count:04d}"
+        prefix = f"DSR-{datetime.now().strftime('%Y%m')}-"
+        used = [int(m.group(1)) for r in self.requests["requests"]
+                if (m := re.fullmatch(re.escape(prefix) + r"(\d+)", r["id"]))]
+        return f"{prefix}{(max(used) if used else 0) + 1:04d}"
 
-    def add_request(
-        self,
-        right_type: str,
-        subject_name: str,
-        subject_email: str,
-        details: str = ""
-    ) -> Dict:
-        """Add a new data subject request."""
+    def add_request(self, right_type, subject_name, subject_email, details="") -> Dict:
         if right_type not in RIGHTS_TYPES:
-            raise ValueError(f"Invalid right type. Must be one of: {list(RIGHTS_TYPES.keys())}")
-
-        right_info = RIGHTS_TYPES[right_type]
+            raise LedgerError(f"invalid right type; use one of: {', '.join(RIGHTS_TYPES)}")
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", subject_email):
+            raise LedgerError(f"invalid email address: {subject_email!r}")
+        if not subject_name.strip():
+            raise LedgerError("subject name is empty")
+        info = RIGHTS_TYPES[right_type]
         now = datetime.now()
-        deadline = now + timedelta(days=right_info["deadline_days"])
-
         request = {
-            "id": self._generate_id(),
-            "type": right_type,
-            "article": right_info["article"],
-            "right_name": right_info["name"],
-            "subject": {
-                "name": subject_name,
-                "email": subject_email,
-                "verified": False
-            },
-            "details": details,
-            "status": "received",
-            "status_description": STATUSES["received"],
-            "dates": {
-                "received": now.isoformat(),
-                "deadline": deadline.isoformat(),
-                "verified": None,
-                "completed": None
-            },
-            "notes": [],
-            "response": None
+            "id": self._generate_id(), "type": right_type, "article": info["article"],
+            "right_name": info["name"],
+            "subject": {"name": subject_name, "email": subject_email, "verified": False},
+            "details": details, "status": "received", "status_description": STATUSES["received"],
+            "dates": {"received": now.isoformat(),
+                      "deadline": add_months(now, info["deadline_months"]).isoformat(),
+                      "verified": None, "completed": None},
+            "notes": [], "response": None,
         }
-
         self.requests["requests"].append(request)
         self._save_requests()
         return request
 
-    def update_status(
-        self,
-        request_id: str,
-        new_status: str,
-        note: str = ""
-    ) -> Optional[Dict]:
-        """Update request status."""
+    def update_status(self, request_id, new_status, note="") -> Dict:
+        req = self.get_request(request_id)
+        if req is None:
+            raise LedgerError(f"request not found: {request_id}")
         if new_status not in STATUSES:
-            raise ValueError(f"Invalid status. Must be one of: {list(STATUSES.keys())}")
+            raise LedgerError(f"invalid status; use one of: {', '.join(STATUSES)}")
+        now = datetime.now().isoformat()
+        if new_status == "extended":
+            if req["status"] in CLOSED:
+                raise LedgerError(f"{request_id} is already closed; it cannot be extended")
+            if req["dates"].get("extended"):
+                raise LedgerError(f"{request_id} was already extended once; Art. 12(3) allows one extension of two further months")
+            if not note.strip():
+                raise LedgerError("--note is required when extending: record the complexity/number-of-requests reason that you must give the subject (Art. 12(3))")
+            req["dates"]["deadline"] = add_months(parse_dt(req["dates"]["deadline"], "deadline", request_id), 2).isoformat()
+            req["dates"]["extended"] = now
+        if new_status == "verified":
+            req["subject"]["verified"] = True
+            req["dates"]["verified"] = now
+        if new_status in CLOSED:
+            req["dates"]["completed"] = now
+        req["status"] = new_status
+        req["status_description"] = STATUSES[new_status]
+        if note:
+            req["notes"].append({"timestamp": now, "note": note})
+        self._save_requests()
+        return req
 
-        for req in self.requests["requests"]:
-            if req["id"] == request_id:
-                req["status"] = new_status
-                req["status_description"] = STATUSES[new_status]
+    def get_request(self, request_id) -> Optional[Dict]:
+        return next((r for r in self.requests["requests"] if r["id"] == request_id), None)
 
-                if new_status == "verified":
-                    req["subject"]["verified"] = True
-                    req["dates"]["verified"] = datetime.now().isoformat()
-                elif new_status == "completed":
-                    req["dates"]["completed"] = datetime.now().isoformat()
-                elif new_status == "extended":
-                    # Extend deadline by additional 60 days (max total 90)
-                    original_deadline = datetime.fromisoformat(req["dates"]["deadline"])
-                    req["dates"]["deadline"] = (original_deadline + timedelta(days=60)).isoformat()
-
-                if note:
-                    req["notes"].append({
-                        "timestamp": datetime.now().isoformat(),
-                        "note": note
-                    })
-
-                self._save_requests()
-                return req
-
-        return None
-
-    def get_request(self, request_id: str) -> Optional[Dict]:
-        """Get request by ID."""
-        for req in self.requests["requests"]:
-            if req["id"] == request_id:
-                return req
-        return None
-
-    def list_requests(
-        self,
-        status_filter: Optional[str] = None,
-        overdue_only: bool = False
-    ) -> List[Dict]:
-        """List requests with optional filtering."""
-        results = []
-        now = datetime.now()
-
+    def list_requests(self, status_filter=None, overdue_only=False) -> List[Dict]:
+        results, now = [], datetime.now()
         for req in self.requests["requests"]:
             if status_filter and req["status"] != status_filter:
                 continue
-
-            deadline = datetime.fromisoformat(req["dates"]["deadline"])
-            is_overdue = deadline < now and req["status"] not in ["completed", "refused"]
-
+            deadline = parse_dt(req["dates"]["deadline"], "deadline", req["id"])
+            is_overdue = deadline < now and req["status"] not in CLOSED
             if overdue_only and not is_overdue:
                 continue
-
-            req_summary = {
-                **req,
-                "is_overdue": is_overdue,
-                "days_remaining": (deadline - now).days if not is_overdue else 0
-            }
-            results.append(req_summary)
-
+            results.append({**req, "is_overdue": is_overdue,
+                            "days_remaining": 0 if is_overdue or req["status"] in CLOSED else (deadline - now).days})
         return results
 
     def generate_report(self) -> Dict:
-        """Generate compliance report."""
         now = datetime.now()
-        total = len(self.requests["requests"])
-
-        status_counts = {}
-        for status in STATUSES:
-            status_counts[status] = sum(1 for r in self.requests["requests"] if r["status"] == status)
-
-        type_counts = {}
-        for right_type in RIGHTS_TYPES:
-            type_counts[right_type] = sum(1 for r in self.requests["requests"] if r["type"] == right_type)
-
-        overdue = []
-        completed_on_time = 0
-        completed_late = 0
-
-        for req in self.requests["requests"]:
-            deadline = datetime.fromisoformat(req["dates"]["deadline"])
-
-            if req["status"] in ["completed", "refused"]:
-                completed_date = datetime.fromisoformat(req["dates"]["completed"])
-                if completed_date <= deadline:
-                    completed_on_time += 1
+        reqs = self.requests["requests"]
+        overdue, due_soon, late, on_time, issues = [], [], [], 0, []
+        response_days = []
+        for r in reqs:
+            deadline = parse_dt(r["dates"]["deadline"], "deadline", r["id"])
+            if r["status"] in CLOSED:
+                done = r["dates"].get("completed")
+                if not done:
+                    issues.append({"id": r["id"], "issue": f"status {r['status']} but no completion date recorded",
+                                   "fix": f"python3 data_subject_rights_tracker.py status --id {r['id']} --update {r['status']} --note \"date of reply\""})
+                    continue
+                cd = parse_dt(done, "completed", r["id"])
+                if cd <= deadline:
+                    on_time += 1
                 else:
-                    completed_late += 1
+                    late.append({"id": r["id"], "type": r["type"], "days_late": (cd - deadline).days})
+                response_days.append((cd - parse_dt(r["dates"]["received"], "received", r["id"])).days)
             elif deadline < now:
-                overdue.append({
-                    "id": req["id"],
-                    "type": req["type"],
-                    "subject": req["subject"]["name"],
-                    "days_overdue": (now - deadline).days
-                })
-
-        compliance_rate = (completed_on_time / (completed_on_time + completed_late) * 100) if (completed_on_time + completed_late) > 0 else 100
-
+                overdue.append({"id": r["id"], "type": r["type"], "article": r.get("article"),
+                                "subject": r["subject"]["name"], "deadline": deadline.date().isoformat(),
+                                "days_overdue": (now - deadline).days,
+                                "fix": f"Reply now and record it: status --id {r['id']} --update completed. Overdue replies breach Art. 12(3)."})
+            elif (deadline - now).days <= 7:
+                due_soon.append({"id": r["id"], "type": r["type"], "subject": r["subject"]["name"],
+                                 "deadline": deadline.date().isoformat(), "days_left": (deadline - now).days})
+            if r["status"] == "extended" and not r.get("notes"):
+                issues.append({"id": r["id"], "issue": "extended with no recorded reason (Art. 12(3) requires telling the subject why within one month)",
+                               "fix": f"Add a note: status --id {r['id']} --note \"reason given to subject\""})
+        closed = on_time + len(late)
+        by_status = {k: sum(1 for r in reqs if r["status"] == k) for k in STATUSES}
+        by_type = {k: sum(1 for r in reqs if r["type"] == k) for k in RIGHTS_TYPES}
+        findings = len(overdue) + len(late) + len(issues)
+        actions = [f"{o['id']}: {o['fix']}" for o in overdue][:3]
+        actions += [f"{i['id']}: {i['fix']}" for i in issues][:max(0, 3 - len(actions))]
+        verdict = (f"FIX {findings} issues: {len(overdue)} overdue, {len(late)} answered late, {len(issues)} ledger gaps"
+                   if findings else f"PASS: {len(reqs)} requests, none overdue")
         return {
             "report_date": now.isoformat(),
-            "summary": {
-                "total_requests": total,
-                "open_requests": total - status_counts.get("completed", 0) - status_counts.get("refused", 0),
-                "overdue_requests": len(overdue),
-                "compliance_rate": round(compliance_rate, 1)
-            },
-            "by_status": status_counts,
-            "by_type": type_counts,
-            "overdue_details": overdue,
-            "performance": {
-                "completed_on_time": completed_on_time,
-                "completed_late": completed_late,
-                "average_response_days": self._calculate_avg_response_time()
-            }
+            "verdict": verdict,
+            "requests_read": len(reqs),
+            "summary": {"total_requests": len(reqs), "open_requests": sum(1 for r in reqs if r["status"] not in CLOSED),
+                        "overdue_requests": len(overdue),
+                        "on_time_rate_percent": round(on_time / closed * 100, 1) if closed else None},
+            "by_status": by_status, "by_type": by_type,
+            "overdue": overdue, "due_within_7_days": due_soon, "answered_late": late, "ledger_issues": issues,
+            "performance": {"completed_on_time": on_time, "completed_late": len(late),
+                            "average_response_days": round(sum(response_days) / len(response_days), 1) if response_days else None},
+            "next_actions": actions,
         }
 
-    def _calculate_avg_response_time(self) -> float:
-        """Calculate average response time for completed requests."""
-        response_times = []
-
-        for req in self.requests["requests"]:
-            if req["status"] == "completed" and req["dates"]["completed"]:
-                received = datetime.fromisoformat(req["dates"]["received"])
-                completed = datetime.fromisoformat(req["dates"]["completed"])
-                response_times.append((completed - received).days)
-
-        return round(sum(response_times) / len(response_times), 1) if response_times else 0
-
-    def generate_response_template(self, request_id: str) -> Optional[str]:
-        """Generate response template for a request."""
+    def generate_response_template(self, request_id) -> str:
         req = self.get_request(request_id)
         if not req:
-            return None
-
-        right_info = RIGHTS_TYPES.get(req["type"], {})
-        template = f"""
-Subject: Response to Your {right_info.get('name', 'Data Subject')} Request ({req['id']})
+            raise LedgerError(f"request not found: {request_id}")
+        info = RIGHTS_TYPES.get(req["type"], {})
+        t = f"""Subject: Response to your {info.get('name', 'data subject')} request ({req['id']})
 
 Dear {req['subject']['name']},
 
-Thank you for your request dated {req['dates']['received'][:10]} exercising your {right_info.get('name', 'data protection right')} under {right_info.get('article', 'GDPR')}.
+Thank you for your request of {str(req['dates']['received'])[:10]} under {info.get('article', 'the GDPR')}. We respond as follows.
 
-We have processed your request and respond as follows:
-
-[RESPONSE DETAILS HERE]
-
+[RESPONSE DETAILS]
 """
         if req["type"] == "access":
-            template += """
-As required under Article 15, we provide the following information:
-
-1. Purposes of Processing:
-   [List purposes]
-
-2. Categories of Personal Data:
-   [List categories]
-
-3. Recipients:
-   [List recipients or categories]
-
-4. Retention Period:
-   [Specify period or criteria]
-
-5. Your Rights:
-   - Right to rectification (Art. 16)
-   - Right to erasure (Art. 17)
-   - Right to restriction (Art. 18)
-   - Right to object (Art. 21)
-   - Right to lodge complaint with supervisory authority
-
-6. Source of Data:
-   [Specify if not collected from you directly]
-
-7. Automated Decision-Making:
-   [Confirm if applicable and provide meaningful information]
-
-Enclosed: Copy of your personal data
-"""
+            t += "\nInformation required by Art. 15(1)-(2):\n" + "".join(
+                f"{i}. {x}: [fill in]\n" for i, x in enumerate(info["response_includes"], 1))
+            t += "\nEnclosed: a copy of your personal data (Art. 15(3)).\n"
         elif req["type"] == "erasure":
-            template += """
-We confirm that your personal data has been erased from our systems, except where:
-- We are legally required to retain it
-- It is necessary for legal claims
-- [Other applicable exceptions]
-
-We have also notified the following recipients of the erasure:
-[List recipients]
-"""
+            t += "\nWe have erased your personal data except where an Art. 17(3) exception applies:\n" + "".join(
+                f"- {x}\n" for x in info["exceptions"]) + "[delete the exceptions that do not apply]\nRecipients informed of the erasure (Art. 19): [list]\n"
         elif req["type"] == "portability":
-            template += """
-Please find attached your personal data in [JSON/CSV] format.
-
-This includes all data:
-- Provided by you
-- Processed based on your consent or contract
-- Processed by automated means
-
-You may transmit this data to another controller or request direct transmission where technically feasible.
-"""
-
-        template += f"""
-If you have any questions about this response, please contact our Data Protection Officer at [DPO EMAIL].
-
-If you are not satisfied with our response, you have the right to lodge a complaint with the supervisory authority:
-[SUPERVISORY AUTHORITY DETAILS]
+            t += "\nEnclosed is your data in a structured, commonly used, machine-readable format ([JSON/CSV]). You may transmit it to another controller (Art. 20).\n"
+        else:
+            t += "\n" + info.get("description", "") + "\n"
+        t += f"""
+If you are not satisfied you may lodge a complaint with a supervisory authority: [authority name and address].
+Questions: [DPO or contact e-mail].
 
 Yours sincerely,
 [CONTROLLER NAME]
-Data Protection Team
-
 Reference: {req['id']}
 """
-        return template
+        return t
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Track and manage data subject rights requests"
-    )
-    parser.add_argument(
-        "--data-file",
-        default="dsr_requests.json",
-        help="Path to requests data file (default: dsr_requests.json)"
-    )
+def print_table(rows):
+    if not rows:
+        print("No requests found.")
+        return
+    print(f"{'ID':<20} {'Type':<15} {'Subject':<20} {'Status':<12} {'Deadline':<11} Overdue")
+    for r in rows:
+        print(f"{r['id']:<20} {r['type']:<15} {r['subject']['name'][:20]:<20} {r['status']:<12} {str(r['dates']['deadline'])[:10]:<11} {'YES' if r['is_overdue'] else ''}")
 
-    subparsers = parser.add_subparsers(dest="command", help="Commands")
 
-    # Add command
-    add_parser = subparsers.add_parser("add", help="Add new request")
-    add_parser.add_argument("--type", "-t", required=True, choices=RIGHTS_TYPES.keys())
-    add_parser.add_argument("--subject", "-s", required=True, help="Subject name")
-    add_parser.add_argument("--email", "-e", required=True, help="Subject email")
-    add_parser.add_argument("--details", "-d", default="", help="Request details")
+def print_report(rep):
+    s = rep["summary"]
+    print(f"DSR LEDGER REPORT  (read {rep['requests_read']} requests)")
+    rate = "n/a (no closed requests)" if s["on_time_rate_percent"] is None else f"{s['on_time_rate_percent']}%"
+    print(f"Open: {s['open_requests']}   Overdue: {s['overdue_requests']}   Answered on time: {rate}")
+    for o in rep["overdue"]:
+        print(f"\nOVERDUE {o['id']} {o['type']} ({o['article']}) for {o['subject']}: due {o['deadline']}, {o['days_overdue']} days late\n  fix: {o['fix']}")
+    for d in rep["due_within_7_days"]:
+        print(f"\nDUE SOON {d['id']} {d['type']} for {d['subject']}: due {d['deadline']} ({d['days_left']} days left)")
+    for l in rep["answered_late"]:
+        print(f"\nLATE {l['id']} {l['type']}: answered {l['days_late']} days after the deadline")
+    for i in rep["ledger_issues"]:
+        print(f"\nGAP {i['id']}: {i['issue']}\n  fix: {i['fix']}")
+    if rep["next_actions"]:
+        print("\nNext actions:")
+        for n, a in enumerate(rep["next_actions"], 1):
+            print(f"  {n}. {a}")
+    print("\n" + rep["verdict"])
 
-    # List command
-    list_parser = subparsers.add_parser("list", help="List requests")
-    list_parser.add_argument("--status", choices=STATUSES.keys(), help="Filter by status")
-    list_parser.add_argument("--overdue", action="store_true", help="Show only overdue")
-    list_parser.add_argument("--json", action="store_true", help="JSON output")
 
-    # Status command
-    status_parser = subparsers.add_parser("status", help="Get/update request status")
-    status_parser.add_argument("--id", required=True, help="Request ID")
-    status_parser.add_argument("--update", choices=STATUSES.keys(), help="Update status")
-    status_parser.add_argument("--note", default="", help="Add note")
+def build_parser():
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--data-file", default=argparse.SUPPRESS, help="ledger path (default dsr_requests.json)")
+    common.add_argument("--format", choices=["text", "json"], default=argparse.SUPPRESS)
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="alias for --format json")
+    parser = argparse.ArgumentParser(description="Track data subject rights requests (GDPR Arts. 15-22)", parents=[common])
+    sub = parser.add_subparsers(dest="command")
+    a = sub.add_parser("add", help="add a request", parents=[common])
+    a.add_argument("--type", "-t", required=True, choices=RIGHTS_TYPES.keys())
+    a.add_argument("--subject", "-s", required=True)
+    a.add_argument("--email", "-e", required=True)
+    a.add_argument("--details", "-d", default="")
+    l = sub.add_parser("list", help="list requests", parents=[common])
+    l.add_argument("--status", choices=STATUSES.keys())
+    l.add_argument("--overdue", action="store_true")
+    st = sub.add_parser("status", help="show or update one request", parents=[common])
+    st.add_argument("--id", required=True)
+    st.add_argument("--update", choices=STATUSES.keys())
+    st.add_argument("--note", default="")
+    r = sub.add_parser("report", help="deadline report; exit 1 if overdue or late", parents=[common])
+    r.add_argument("--output", "-o")
+    t = sub.add_parser("template", help="response letter for a request", parents=[common])
+    t.add_argument("--id", required=True)
+    sub.add_parser("types", help="list request types", parents=[common])
+    return parser
 
-    # Report command
-    report_parser = subparsers.add_parser("report", help="Generate compliance report")
-    report_parser.add_argument("--output", "-o", help="Output file")
 
-    # Template command
-    template_parser = subparsers.add_parser("template", help="Generate response template")
-    template_parser.add_argument("--id", required=True, help="Request ID")
-
-    # Types command
-    subparsers.add_parser("types", help="List available request types")
-
-    args = parser.parse_args()
-
-    tracker = RightsTracker(args.data_file)
-
-    if args.command == "add":
-        request = tracker.add_request(
-            args.type, args.subject, args.email, args.details
-        )
-        print(f"Request created: {request['id']}")
-        print(f"Type: {request['right_name']} ({request['article']})")
-        print(f"Deadline: {request['dates']['deadline'][:10]}")
-
-    elif args.command == "list":
-        requests = tracker.list_requests(args.status, args.overdue)
-        if args.json:
-            print(json.dumps(requests, indent=2))
+def run(args) -> int:
+    fmt = "json" if getattr(args, "json", False) else getattr(args, "format", "text")
+    data_file = getattr(args, "data_file", "dsr_requests.json")
+    cmd = args.command
+    if cmd == "types":
+        if fmt == "json":
+            print(json.dumps(RIGHTS_TYPES, indent=2))
         else:
-            if not requests:
-                print("No requests found.")
-                return
-            print(f"{'ID':<20} {'Type':<15} {'Subject':<20} {'Status':<15} {'Deadline':<12} {'Overdue'}")
-            print("-" * 95)
-            for req in requests:
-                overdue_flag = "YES" if req.get("is_overdue") else ""
-                print(f"{req['id']:<20} {req['type']:<15} {req['subject']['name'][:20]:<20} {req['status']:<15} {req['dates']['deadline'][:10]:<12} {overdue_flag}")
-
-    elif args.command == "status":
-        if args.update:
-            req = tracker.update_status(args.id, args.update, args.note)
-            if req:
-                print(f"Updated {args.id} to status: {args.update}")
-            else:
-                print(f"Request not found: {args.id}")
+            for k, i in RIGHTS_TYPES.items():
+                print(f"{k:<14} {i['article']:<8} {i['name']}  (one month, Art. 12(3))")
+        return 0
+    tracker = RightsTracker(data_file, must_exist=(cmd != "add"))
+    if cmd == "add":
+        req = tracker.add_request(args.type, args.subject, args.email, args.details)
+        if fmt == "json":
+            print(json.dumps(req, indent=2))
         else:
-            req = tracker.get_request(args.id)
-            if req:
-                print(json.dumps(req, indent=2))
-            else:
-                print(f"Request not found: {args.id}")
-
-    elif args.command == "report":
-        report = tracker.generate_report()
-        output = json.dumps(report, indent=2)
+            print(f"Request created: {req['id']}\nType: {req['right_name']} ({req['article']})\nDeadline: {req['dates']['deadline'][:10]}\nPASS")
+        return 0
+    if cmd == "list":
+        rows = tracker.list_requests(args.status, args.overdue)
+        print(json.dumps(rows, indent=2)) if fmt == "json" else print_table(rows)
+        return 0
+    if cmd == "status":
+        req = tracker.update_status(args.id, args.update, args.note) if args.update else tracker.get_request(args.id)
+        if req is None:
+            raise LedgerError(f"request not found: {args.id}")
+        print(json.dumps(req, indent=2))
+        return 0
+    if cmd == "report":
+        if not tracker.requests["requests"]:
+            raise LedgerError(f"ledger {data_file} has no requests; nothing to report")
+        rep = tracker.generate_report()
+        text = json.dumps(rep, indent=2)
         if args.output:
-            with open(args.output, "w") as f:
-                f.write(output)
-            print(f"Report written to {args.output}")
+            Path(args.output).write_text(text, encoding="utf-8")
+            print(f"Report written to {args.output}\n{rep['verdict']}")
+        elif fmt == "json":
+            print(text)
         else:
-            print(output)
+            print_report(rep)
+        return 1 if (rep["overdue"] or rep["answered_late"] or rep["ledger_issues"]) else 0
+    if cmd == "template":
+        print(tracker.generate_response_template(args.id))
+        return 0
+    return 2
 
-    elif args.command == "template":
-        template = tracker.generate_response_template(args.id)
-        if template:
-            print(template)
-        else:
-            print(f"Request not found: {args.id}")
 
-    elif args.command == "types":
-        print("Available Request Types:")
-        print("-" * 60)
-        for key, info in RIGHTS_TYPES.items():
-            print(f"\n{key} ({info['article']})")
-            print(f"  {info['name']}")
-            print(f"  Deadline: {info['deadline_days']} days")
-
-    else:
+def main(argv=None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not args.command:
         parser.print_help()
+        return 0
+    try:
+        return run(args)
+    except LedgerError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

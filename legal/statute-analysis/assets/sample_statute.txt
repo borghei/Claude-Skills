@@ -1,0 +1,6 @@
+Section 1. 'Controller' means the person that determines the purposes of processing. 'Personal data' means any information relating to an identified person.
+Section 2. The controller shall provide each data subject with a privacy notice at the point of collection.
+Section 3. The controller shall notify the supervisory authority of a breach within 72 hours, unless the breach is unlikely to result in a risk to individuals.
+Section 4. The controller shall not process personal data of a child under 16 years without parental consent as set out in Section 7.
+Section 5. A data subject may request a copy of the personal data held about them.
+Section 6. Notwithstanding Section 4, a controller may process such data where a court order requires it.

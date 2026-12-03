@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Whistleblower Compliance - Claude Skills</title>
-  <meta name="description" content="Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.">
+  <meta name="description" content="Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Us">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/whistleblower-compliance.html">
   <meta property="og:title" content="Whistleblower Compliance - Claude Skills">
-  <meta property="og:description" content="Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.">
+  <meta property="og:description" content="Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Us">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/whistleblower-compliance.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Whistleblower Compliance", "description": "Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/whistleblower-compliance.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Whistleblower Compliance", "description": "Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Use when auditing an existing whistleblower channel, preparing for the EU 50-worker deadline, or drafting a whistleblower policy.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/whistleblower-compliance.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Whistleblower Compliance</h1>
-    <p class="page-subtitle">Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.</p>
+    <p class="page-subtitle">Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Use when auditing an existing whistleblower channel, preparing for the EU 50-worker deadline, or drafting a whistleblower policy.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">whistleblower</span><span class="tag">compliance</span><span class="tag">eu-directive-2019-1937</span><span class="tag">sox</span><span class="tag">dodd-frank</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Whistleblower Compliance (Legal domain).
 
-Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.
+Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Use when auditing an existing whistleblower channel, preparing for the EU 50-worker deadline, or drafting a whistleblower policy.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready whistleblower compliance toolkit 
 
@@ -402,12 +404,11 @@ Audit whistleblower systems and draft compliant reporting policies. Use when ass
 - 2. Policy Scaffolder (`scripts/whistleblower_policy_scaffolder.py`)
 - Mode A: Assessment Workflow
 - Mode B: Drafting Workflow
-- 8-Phase Assessment Framework
+- Manual Assessment Framework (see `references/assessment_checklist.md`)
 - Three Reporting Channels
 
 ## Frameworks &amp; Templates You Know
-- 8-Phase Assessment Framework
-- --org-name            Organization name (used in policy template)
+- Manual Assessment Framework (see `references/assessment_checklist.md`)
 
 ## How to Help
 When the user asks for help in this domain:
@@ -427,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Whistleblower Compliance (Legal domain).
 
-Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.
+Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Use when auditing an existing whistleblower channel, preparing for the EU 50-worker deadline, or drafting a whistleblower policy.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready whistleblower compliance toolkit 
 
@@ -436,12 +437,11 @@ Audit whistleblower systems and draft compliant reporting policies. Use when ass
 - 2. Policy Scaffolder (`scripts/whistleblower_policy_scaffolder.py`)
 - Mode A: Assessment Workflow
 - Mode B: Drafting Workflow
-- 8-Phase Assessment Framework
+- Manual Assessment Framework (see `references/assessment_checklist.md`)
 - Three Reporting Channels
 
 ## Frameworks &amp; Templates You Know
-- 8-Phase Assessment Framework
-- --org-name            Organization name (used in policy template)
+- Manual Assessment Framework (see `references/assessment_checklist.md`)
 
 ## How to Help
 When the user asks for help in this domain:
@@ -475,7 +475,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 ## Overview
 
-Production-ready whistleblower compliance toolkit for auditing existing reporting systems and drafting compliant policies. Covers EU Directive 2019/1937, US SOX Section 806, US Dodd-Frank, and UK Public Interest Disclosure Act 1998. Operates in two modes: Mode A (Assessment) runs an 8-phase, 56-checkpoint audit of existing systems; Mode B (Drafting) generates jurisdiction-specific reporting policies.
+Production-ready whistleblower compliance toolkit for auditing existing reporting systems and drafting compliant policies. Covers EU Directive 2019/1937, US SOX Section 806, US Dodd-Frank, and UK Public Interest Disclosure Act 1998. Operates in two modes: Mode A (Assessment) checks the facts you declare about an existing system and reports gaps with a fix each (no invented score); Mode B (Drafting) generates jurisdiction-specific reporting policies.
 
 ## Table of Contents
 
@@ -492,7 +492,7 @@ Production-ready whistleblower compliance toolkit for auditing existing reportin
 
 Before generating output, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
-- **Mode: assess an existing system or draft a policy:** Mode A runs a 56-checkpoint audit with gap scoring; Mode B produces a policy skeleton — completely different artifacts.
+- **Mode: assess an existing system or draft a policy:** Mode A reports gaps from the facts you declare; Mode B produces a policy skeleton — completely different artifacts.
 - **Jurisdiction:** EU, US, or UK — sets which regulation&#x27;s requirements, thresholds, and timelines apply (EU 7-day ack / 3-month feedback vs SOX 180-day filing).
 - **Headcount + org type:** EU thresholds differ (private 50+, public sector all); determines applicability and which sections are mandatory.
 - **Sector:** financial, healthcare, defense, nuclear, transport — triggers the Phase 8 sector-specific requirements.
@@ -503,40 +503,58 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### 1. Compliance Checker (`scripts/whistleblower_compliance_checker.py`)
 
-Assess an existing whistleblower system against regulatory requirements. Takes organizational parameters and outputs a compliance score with priority-classified gaps.
+Checks what you declare about the system. Anything you do not confirm is reported as a gap (never assumed to pass). No percentage score is shown: the tool reads declared yes/no facts and cannot judge quality. Input is flags or a JSON file (`assets/sample_system.json` shows every field).
 
 ```bash
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction EU --headcount 300 --sector financial \
-  --channels internal,external --has-designated-person \
-  --has-confidentiality --has-gdpr-measures --has-dissemination
+python3 scripts/whistleblower_compliance_checker.py assets/flawed_system.json
 
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction US --headcount 5000 --sector healthcare \
-  --channels internal --json
+python3 scripts/whistleblower_compliance_checker.py \
+  --jurisdiction EU --headcount 300 --sector financial --channels internal,external \
+  --has-designated-person --has-confidentiality --has-gdpr-measures --has-dissemination \
+  --has-acknowledgment-timeline --has-feedback-timeline \
+  --sector-measure aml-integration --sector-measure regulator-notification \
+  --sector-measure market-abuse-separation
 
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction UK --headcount 50 --sector technology \
-  --channels none
+python3 scripts/whistleblower_compliance_checker.py assets/flawed_system.json --format json
 ```
+
+Real output (excerpt of `assets/flawed_system.json`):
+
+```
+Read: EU Directive 2019/1937, headcount 300, sector financial, channels internal; confirmed: confidentiality
+
+[CRITICAL] Designated persons / Person appointed
+  input: has-designated-person not stated
+  rule:  EU Art. 9(1)(c): an impartial person or department competent to follow up on reports
+  fix:   Appoint a named primary and alternate (not in the reporter&#x27;s management line) and record the mandate in writing
+...
+FIX 10 issues
+```
+
+Sector items (`aml-integration`, `patient-safety-integration`, ...) are an internal best-practice list, labelled heuristic in the output, not statute. EU size rules (Art. 8(3)-(4)) downgrade gaps to IMPROVEMENT for private entities under 50 workers outside financial services. US channel gaps are CRITICAL only with `--listed`.
 
 ### 2. Policy Scaffolder (`scripts/whistleblower_policy_scaffolder.py`)
 
-Generate a whistleblower policy skeleton pre-populated with required sections per regulatory framework.
+Generates a policy skeleton with the mandatory sections for the jurisdiction. Placeholders are marked `[CUSTOMIZE]` / `[INSERT ...]`. Headcount drives an applicability note (EU under 50 workers); `--sector` adds sector sections.
 
 ```bash
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction EU --org-type private --headcount 500 \
-  --org-name &quot;Acme Corp&quot;
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction EU --org-type private --headcount 500 --org-name &quot;Acme Corp&quot; --sector financial
 
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction US --org-type public --headcount 10000 \
-  --org-name &quot;MegaCorp Inc&quot; --json
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction US --org-type public --headcount 10000 --org-name &quot;MegaCorp Inc&quot; --format json
 
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction UK --org-type nonprofit --headcount 100 \
-  --org-name &quot;CharityOrg&quot; --output policy-draft.md
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction UK --org-type nonprofit --headcount 100 --org-name &quot;CharityOrg&quot; --output policy-draft.md
 ```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Checker: no CRITICAL or IMPORTANT gap (verdict `PASS`). Scaffolder: policy generated. |
+| 1 | Checker only: gaps to act on (verdict `FIX n issues`). |
+| 2 | Unusable input: missing/unknown jurisdiction, headcount below 1, unknown channel, empty or malformed JSON. One-line `error:` message on stderr. |
 
 ## Reference Guides
 
@@ -563,7 +581,7 @@ python scripts/whistleblower_policy_scaffolder.py \
 4. **Legal Review** -- Route draft through legal counsel for jurisdiction-specific validation
 5. **Approval &amp; Publication** -- Obtain board/management approval and disseminate to all personnel
 
-### 8-Phase Assessment Framework
+### Manual Assessment Framework (see `references/assessment_checklist.md`)
 
 | Phase | Focus | Checkpoints |
 |-------|-------|-------------|
@@ -576,6 +594,8 @@ python scripts/whistleblower_policy_scaffolder.py \
 | 7. Data Protection/GDPR | Privacy compliance | 12 |
 | 8. Sector-Specific | Industry requirements | 6 |
 | **Total** | | **60** |
+
+The checker automates only the declared-fact items; the rest of the checklist is manual.
 
 ### Three Reporting Channels
 
@@ -608,7 +628,7 @@ python scripts/whistleblower_policy_scaffolder.py \
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Checker reports all CRITICAL | No system parameters provided | Provide accurate `--channels`, `--has-designated-person`, and other flags |
+| Checker reports many CRITICAL gaps | Flags not passed are treated as not in place | Pass every `--has-*` flag that is true, or use a JSON file |
 | Wrong jurisdiction requirements | Multi-jurisdiction entity using single jurisdiction | Run checker separately per jurisdiction; use strictest requirements |
 | Policy scaffold missing sections | Jurisdiction flag incorrect | Verify `--jurisdiction` matches EU, US, or UK |
 | Headcount threshold confusion | EU directive has different thresholds by entity type | Private sector: 50+ employees; public sector: all municipalities |
@@ -652,59 +672,12 @@ python scripts/whistleblower_policy_scaffolder.py \
 
 ## Tool Reference
 
-### `scripts/whistleblower_compliance_checker.py`
+Run `python3 scripts/&lt;tool&gt;.py --help` for the full flag list.
 
-Assess whistleblower system compliance against regulatory requirements.
+- `whistleblower_compliance_checker.py [input.json] [--jurisdiction EU|US|UK] [--headcount N] [--sector S] [--channels internal,external,none] [--has-designated-person] [--has-confidentiality] [--has-gdpr-measures] [--has-dissemination] [--has-acknowledgment-timeline] [--has-feedback-timeline] [--public-sector] [--listed] [--sector-measure ITEM] [--format text|json]`
+- `whistleblower_policy_scaffolder.py --jurisdiction EU|US|UK --org-type public|private|nonprofit --headcount N [--org-name NAME] [--sector S] [--output FILE] [--format text|json]`
 
-```
-usage: whistleblower_compliance_checker.py [-h] [--json]
-                                           --jurisdiction {EU,US,UK}
-                                           --headcount HEADCOUNT
-                                           --sector SECTOR
-                                           [--channels CHANNELS]
-                                           [--has-designated-person]
-                                           [--has-confidentiality]
-                                           [--has-gdpr-measures]
-                                           [--has-dissemination]
-                                           [--has-acknowledgment-timeline]
-                                           [--has-feedback-timeline]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --jurisdiction        Regulatory jurisdiction: EU, US, or UK
-  --headcount           Number of employees in the organization
-  --sector              Industry sector (financial, healthcare, technology, etc.)
-  --channels            Comma-separated channel types: internal, external, none
-  --has-designated-person  Designated person(s) appointed for handling reports
-  --has-confidentiality    Confidentiality measures in place
-  --has-gdpr-measures      GDPR/data protection measures implemented
-  --has-dissemination      Policy disseminated to all personnel
-  --has-acknowledgment-timeline  7-day acknowledgment timeline met
-  --has-feedback-timeline  3-month feedback timeline met
-```
-
-### `scripts/whistleblower_policy_scaffolder.py`
-
-Generate jurisdiction-specific whistleblower policy skeleton.
-
-```
-usage: whistleblower_policy_scaffolder.py [-h] [--json]
-                                          --jurisdiction {EU,US,UK}
-                                          --org-type {public,private,nonprofit}
-                                          --headcount HEADCOUNT
-                                          [--org-name ORG_NAME]
-                                          [--output OUTPUT]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --jurisdiction        Regulatory jurisdiction: EU, US, or UK
-  --org-type            Organization type
-  --headcount           Number of employees
-  --org-name            Organization name (used in policy template)
-  --output              Write policy to file instead of stdout
-```
+`--json` remains an alias for `--format json` on both tools.
 
 ---
 
@@ -732,7 +705,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Whistleblower Compliance&quot;**
-   - Description: &quot;Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.&quot;
+   - Description: &quot;Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Use when auditing an existing whistleblower channel, preparing for the EU 50-worker deadline, or drafting a whistleblower policy.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -761,7 +734,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 ## Overview
 
-Production-ready whistleblower compliance toolkit for auditing existing reporting systems and drafting compliant policies. Covers EU Directive 2019/1937, US SOX Section 806, US Dodd-Frank, and UK Public Interest Disclosure Act 1998. Operates in two modes: Mode A (Assessment) runs an 8-phase, 56-checkpoint audit of existing systems; Mode B (Drafting) generates jurisdiction-specific reporting policies.
+Production-ready whistleblower compliance toolkit for auditing existing reporting systems and drafting compliant policies. Covers EU Directive 2019/1937, US SOX Section 806, US Dodd-Frank, and UK Public Interest Disclosure Act 1998. Operates in two modes: Mode A (Assessment) checks the facts you declare about an existing system and reports gaps with a fix each (no invented score); Mode B (Drafting) generates jurisdiction-specific reporting policies.
 
 ## Table of Contents
 
@@ -778,7 +751,7 @@ Production-ready whistleblower compliance toolkit for auditing existing reportin
 
 Before generating output, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
-- **Mode: assess an existing system or draft a policy:** Mode A runs a 56-checkpoint audit with gap scoring; Mode B produces a policy skeleton — completely different artifacts.
+- **Mode: assess an existing system or draft a policy:** Mode A reports gaps from the facts you declare; Mode B produces a policy skeleton — completely different artifacts.
 - **Jurisdiction:** EU, US, or UK — sets which regulation&#x27;s requirements, thresholds, and timelines apply (EU 7-day ack / 3-month feedback vs SOX 180-day filing).
 - **Headcount + org type:** EU thresholds differ (private 50+, public sector all); determines applicability and which sections are mandatory.
 - **Sector:** financial, healthcare, defense, nuclear, transport — triggers the Phase 8 sector-specific requirements.
@@ -789,40 +762,58 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### 1. Compliance Checker (`scripts/whistleblower_compliance_checker.py`)
 
-Assess an existing whistleblower system against regulatory requirements. Takes organizational parameters and outputs a compliance score with priority-classified gaps.
+Checks what you declare about the system. Anything you do not confirm is reported as a gap (never assumed to pass). No percentage score is shown: the tool reads declared yes/no facts and cannot judge quality. Input is flags or a JSON file (`assets/sample_system.json` shows every field).
 
 ```bash
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction EU --headcount 300 --sector financial \
-  --channels internal,external --has-designated-person \
-  --has-confidentiality --has-gdpr-measures --has-dissemination
+python3 scripts/whistleblower_compliance_checker.py assets/flawed_system.json
 
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction US --headcount 5000 --sector healthcare \
-  --channels internal --json
+python3 scripts/whistleblower_compliance_checker.py \
+  --jurisdiction EU --headcount 300 --sector financial --channels internal,external \
+  --has-designated-person --has-confidentiality --has-gdpr-measures --has-dissemination \
+  --has-acknowledgment-timeline --has-feedback-timeline \
+  --sector-measure aml-integration --sector-measure regulator-notification \
+  --sector-measure market-abuse-separation
 
-python scripts/whistleblower_compliance_checker.py \
-  --jurisdiction UK --headcount 50 --sector technology \
-  --channels none
+python3 scripts/whistleblower_compliance_checker.py assets/flawed_system.json --format json
 ```
+
+Real output (excerpt of `assets/flawed_system.json`):
+
+```
+Read: EU Directive 2019/1937, headcount 300, sector financial, channels internal; confirmed: confidentiality
+
+[CRITICAL] Designated persons / Person appointed
+  input: has-designated-person not stated
+  rule:  EU Art. 9(1)(c): an impartial person or department competent to follow up on reports
+  fix:   Appoint a named primary and alternate (not in the reporter&#x27;s management line) and record the mandate in writing
+...
+FIX 10 issues
+```
+
+Sector items (`aml-integration`, `patient-safety-integration`, ...) are an internal best-practice list, labelled heuristic in the output, not statute. EU size rules (Art. 8(3)-(4)) downgrade gaps to IMPROVEMENT for private entities under 50 workers outside financial services. US channel gaps are CRITICAL only with `--listed`.
 
 ### 2. Policy Scaffolder (`scripts/whistleblower_policy_scaffolder.py`)
 
-Generate a whistleblower policy skeleton pre-populated with required sections per regulatory framework.
+Generates a policy skeleton with the mandatory sections for the jurisdiction. Placeholders are marked `[CUSTOMIZE]` / `[INSERT ...]`. Headcount drives an applicability note (EU under 50 workers); `--sector` adds sector sections.
 
 ```bash
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction EU --org-type private --headcount 500 \
-  --org-name &quot;Acme Corp&quot;
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction EU --org-type private --headcount 500 --org-name &quot;Acme Corp&quot; --sector financial
 
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction US --org-type public --headcount 10000 \
-  --org-name &quot;MegaCorp Inc&quot; --json
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction US --org-type public --headcount 10000 --org-name &quot;MegaCorp Inc&quot; --format json
 
-python scripts/whistleblower_policy_scaffolder.py \
-  --jurisdiction UK --org-type nonprofit --headcount 100 \
-  --org-name &quot;CharityOrg&quot; --output policy-draft.md
+python3 scripts/whistleblower_policy_scaffolder.py \
+  --jurisdiction UK --org-type nonprofit --headcount 100 --org-name &quot;CharityOrg&quot; --output policy-draft.md
 ```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Checker: no CRITICAL or IMPORTANT gap (verdict `PASS`). Scaffolder: policy generated. |
+| 1 | Checker only: gaps to act on (verdict `FIX n issues`). |
+| 2 | Unusable input: missing/unknown jurisdiction, headcount below 1, unknown channel, empty or malformed JSON. One-line `error:` message on stderr. |
 
 ## Reference Guides
 
@@ -849,7 +840,7 @@ python scripts/whistleblower_policy_scaffolder.py \
 4. **Legal Review** -- Route draft through legal counsel for jurisdiction-specific validation
 5. **Approval &amp; Publication** -- Obtain board/management approval and disseminate to all personnel
 
-### 8-Phase Assessment Framework
+### Manual Assessment Framework (see `references/assessment_checklist.md`)
 
 | Phase | Focus | Checkpoints |
 |-------|-------|-------------|
@@ -862,6 +853,8 @@ python scripts/whistleblower_policy_scaffolder.py \
 | 7. Data Protection/GDPR | Privacy compliance | 12 |
 | 8. Sector-Specific | Industry requirements | 6 |
 | **Total** | | **60** |
+
+The checker automates only the declared-fact items; the rest of the checklist is manual.
 
 ### Three Reporting Channels
 
@@ -894,7 +887,7 @@ python scripts/whistleblower_policy_scaffolder.py \
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Checker reports all CRITICAL | No system parameters provided | Provide accurate `--channels`, `--has-designated-person`, and other flags |
+| Checker reports many CRITICAL gaps | Flags not passed are treated as not in place | Pass every `--has-*` flag that is true, or use a JSON file |
 | Wrong jurisdiction requirements | Multi-jurisdiction entity using single jurisdiction | Run checker separately per jurisdiction; use strictest requirements |
 | Policy scaffold missing sections | Jurisdiction flag incorrect | Verify `--jurisdiction` matches EU, US, or UK |
 | Headcount threshold confusion | EU directive has different thresholds by entity type | Private sector: 50+ employees; public sector: all municipalities |
@@ -938,59 +931,12 @@ python scripts/whistleblower_policy_scaffolder.py \
 
 ## Tool Reference
 
-### `scripts/whistleblower_compliance_checker.py`
+Run `python3 scripts/&lt;tool&gt;.py --help` for the full flag list.
 
-Assess whistleblower system compliance against regulatory requirements.
+- `whistleblower_compliance_checker.py [input.json] [--jurisdiction EU|US|UK] [--headcount N] [--sector S] [--channels internal,external,none] [--has-designated-person] [--has-confidentiality] [--has-gdpr-measures] [--has-dissemination] [--has-acknowledgment-timeline] [--has-feedback-timeline] [--public-sector] [--listed] [--sector-measure ITEM] [--format text|json]`
+- `whistleblower_policy_scaffolder.py --jurisdiction EU|US|UK --org-type public|private|nonprofit --headcount N [--org-name NAME] [--sector S] [--output FILE] [--format text|json]`
 
-```
-usage: whistleblower_compliance_checker.py [-h] [--json]
-                                           --jurisdiction {EU,US,UK}
-                                           --headcount HEADCOUNT
-                                           --sector SECTOR
-                                           [--channels CHANNELS]
-                                           [--has-designated-person]
-                                           [--has-confidentiality]
-                                           [--has-gdpr-measures]
-                                           [--has-dissemination]
-                                           [--has-acknowledgment-timeline]
-                                           [--has-feedback-timeline]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --jurisdiction        Regulatory jurisdiction: EU, US, or UK
-  --headcount           Number of employees in the organization
-  --sector              Industry sector (financial, healthcare, technology, etc.)
-  --channels            Comma-separated channel types: internal, external, none
-  --has-designated-person  Designated person(s) appointed for handling reports
-  --has-confidentiality    Confidentiality measures in place
-  --has-gdpr-measures      GDPR/data protection measures implemented
-  --has-dissemination      Policy disseminated to all personnel
-  --has-acknowledgment-timeline  7-day acknowledgment timeline met
-  --has-feedback-timeline  3-month feedback timeline met
-```
-
-### `scripts/whistleblower_policy_scaffolder.py`
-
-Generate jurisdiction-specific whistleblower policy skeleton.
-
-```
-usage: whistleblower_policy_scaffolder.py [-h] [--json]
-                                          --jurisdiction {EU,US,UK}
-                                          --org-type {public,private,nonprofit}
-                                          --headcount HEADCOUNT
-                                          [--org-name ORG_NAME]
-                                          [--output OUTPUT]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --jurisdiction        Regulatory jurisdiction: EU, US, or UK
-  --org-type            Organization type
-  --headcount           Number of employees
-  --org-name            Organization name (used in policy template)
-  --output              Write policy to file instead of stdout
-```
+`--json` remains an alias for `--format json` on both tools.
 
 ---
 
@@ -1018,7 +964,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Whistleblower Compliance&quot;**
-   - Description: &quot;Audit whistleblower systems and draft compliant reporting policies. Use when assessing or building whistleblower programs.&quot;
+   - Description: &quot;Checks the facts you declare about a whistleblower reporting system against EU Directive 2019/1937, US SOX s.806/s.301 and UK PIDA, with a fix per gap, and scaffolds a jurisdiction-specific policy. Use when auditing an existing whistleblower channel, preparing for the EU 50-worker deadline, or drafting a whistleblower policy.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1079,7 +1025,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/whistleblower-compliance/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/whistleblower-compliance/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

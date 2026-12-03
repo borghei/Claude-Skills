@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Proptech Advisor - Claude Skills</title>
-  <meta name="description" content="Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, broker">
+  <meta name="description" content="Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when s">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/proptech-advisor.html">
   <meta property="og:title" content="Proptech Advisor - Claude Skills">
-  <meta property="og:description" content="Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, broker">
+  <meta property="og:description" content="Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when s">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/proptech-advisor.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Proptech Advisor", "description": "Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.", "applicationCategory": "Vertical Advisors", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/vertical-advisors/proptech-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Proptech Advisor", "description": "Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when scoping a proptech idea, choosing a segment, or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.", "applicationCategory": "Vertical Advisors", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/vertical-advisors/proptech-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Proptech Advisor</h1>
-    <p class="page-subtitle">Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.</p>
+    <p class="page-subtitle">Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when scoping a proptech idea, choosing a segment, or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.</p>
     <div class="badge-bar"><span class="badge badge-domain">Vertical Advisors</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">proptech</span><span class="tag">real-estate</span><span class="tag">mls</span><span class="tag">brokerage</span><span class="tag">licensing</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Proptech Advisor (Vertical Advisors domain).
 
-Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.
+Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when scoping a proptech idea, choosing a segment, or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.
 
 Strategic frameworks for property-technology founders, operators, and product leaders. &gt; **Disclaimer:** Frameworks only. Real estate is heavily regulated state-by-state — engage real-estate-licensed counsel for binding decisions. proptech, real estate, real-estate, MLS, brokerage, broker, agent, iB
 
@@ -425,7 +427,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Proptech Advisor (Vertical Advisors domain).
 
-Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.
+Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when scoping a proptech idea, choosing a segment, or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.
 
 Strategic frameworks for property-technology founders, operators, and product leaders. &gt; **Disclaimer:** Frameworks only. Real estate is heavily regulated state-by-state — engage real-estate-licensed counsel for binding decisions. proptech, real estate, real-estate, MLS, brokerage, broker, agent, iB
 
@@ -495,12 +497,21 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/market_segment_classifier.py description.txt
+python3 scripts/market_segment_classifier.py assets/sample_description.txt
 ```
 
-Classifies a proptech idea by segment (transaction / listings / financing / management / services / data) and surfaces the regulatory and business considerations for that segment.
+Real output (excerpt):
 
----
+```
+Read 40 words; 2 segment(s) matched.
+
+1. Property Management  (4 hits, 80%)
+   Matched terms: apartment, lease, multifamily, tenant
+...
+Next actions:
+  1. State the states you operate in and whether each requires a property-management license.
+PASS: primary segment Property Management
+```
 
 ## Core Workflows
 
@@ -510,7 +521,6 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 3. Identify regulatory exposure: state real-estate licensing, RESPA, fair housing, MLS access
 4. Decide go/no-go before deeper investment
 
-**Time Estimate:** 4-6 weeks for first scope.
 
 ### Workflow 2: Brokerage / MLS Strategy
 1. Read `references/mls_and_brokerage.md`
@@ -518,13 +528,11 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 3. Plan MLS access strategy (RESO Web API, IDX, VOW, broker reciprocity)
 4. Engage real-estate counsel before customer-facing launch
 
-**Time Estimate:** 4-12 weeks depending on path.
 
 ### Workflow 3: Residential vs Commercial Decision
 1. Each is a different industry. Commercial has different buyers, deal sizes, sales cycles, regulations.
 2. Pick one for first $1M-$5M ARR; expand only after that motion is repeatable.
 
-**Time Estimate:** 4-8 weeks.
 
 ---
 
@@ -532,20 +540,23 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 
 ### market_segment_classifier.py
 
-Classifies a proptech business description into one or more proptech segments and surfaces the regulatory considerations for each.
+Classifies a business description (file path, or `-` for stdin) into proptech segments by keyword, with regulatory and business-model notes per segment. A primary segment needs at least 50% of keyword hits (internal heuristic). It exits 1 when no segment is found (nonsense input does not pass) or no segment dominates.
 
 ```bash
-python scripts/market_segment_classifier.py description.txt
-python scripts/market_segment_classifier.py description.txt --json
+python3 scripts/market_segment_classifier.py description.txt
+python3 scripts/market_segment_classifier.py description.txt --format json   # --json also works
 ```
+
+**Exit codes:** `0` one clear primary segment; `1` findings (no segment detected, or no dominant segment; each finding quotes the input and gives a fix); `2` unusable input (missing or unreadable file, fewer than 8 words). Samples: `assets/sample_description.txt` (0), `flawed_description.txt` and `nonsense_description.txt` (1), `malformed_description.txt` (2).
 
 **Segments detected:**
 - Transaction (iBuyer, marketplace, brokerage tech)
-- Listings (search, valuation, comparable analysis)
+- Listings &amp; Search (search, valuation, comparable analysis)
 - Financing (mortgage tech, alt financing, rent-to-own)
-- Management (property management, multifamily ops, tenant experience)
+- Property Management (property management, multifamily ops, tenant experience)
 - Services (insurance, title, escrow, inspection, moving)
 - Data and infrastructure (PropTech B2B SaaS for industry players)
+- Commercial real estate (CRE, REITs, net lease)
 
 ---
 
@@ -618,7 +629,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Proptech Advisor&quot;**
-   - Description: &quot;Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.&quot;
+   - Description: &quot;Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when scoping a proptech idea, choosing a segment, or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -671,12 +682,21 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/market_segment_classifier.py description.txt
+python3 scripts/market_segment_classifier.py assets/sample_description.txt
 ```
 
-Classifies a proptech idea by segment (transaction / listings / financing / management / services / data) and surfaces the regulatory and business considerations for that segment.
+Real output (excerpt):
 
----
+```
+Read 40 words; 2 segment(s) matched.
+
+1. Property Management  (4 hits, 80%)
+   Matched terms: apartment, lease, multifamily, tenant
+...
+Next actions:
+  1. State the states you operate in and whether each requires a property-management license.
+PASS: primary segment Property Management
+```
 
 ## Core Workflows
 
@@ -686,7 +706,6 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 3. Identify regulatory exposure: state real-estate licensing, RESPA, fair housing, MLS access
 4. Decide go/no-go before deeper investment
 
-**Time Estimate:** 4-6 weeks for first scope.
 
 ### Workflow 2: Brokerage / MLS Strategy
 1. Read `references/mls_and_brokerage.md`
@@ -694,13 +713,11 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 3. Plan MLS access strategy (RESO Web API, IDX, VOW, broker reciprocity)
 4. Engage real-estate counsel before customer-facing launch
 
-**Time Estimate:** 4-12 weeks depending on path.
 
 ### Workflow 3: Residential vs Commercial Decision
 1. Each is a different industry. Commercial has different buyers, deal sizes, sales cycles, regulations.
 2. Pick one for first $1M-$5M ARR; expand only after that motion is repeatable.
 
-**Time Estimate:** 4-8 weeks.
 
 ---
 
@@ -708,20 +725,23 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 
 ### market_segment_classifier.py
 
-Classifies a proptech business description into one or more proptech segments and surfaces the regulatory considerations for each.
+Classifies a business description (file path, or `-` for stdin) into proptech segments by keyword, with regulatory and business-model notes per segment. A primary segment needs at least 50% of keyword hits (internal heuristic). It exits 1 when no segment is found (nonsense input does not pass) or no segment dominates.
 
 ```bash
-python scripts/market_segment_classifier.py description.txt
-python scripts/market_segment_classifier.py description.txt --json
+python3 scripts/market_segment_classifier.py description.txt
+python3 scripts/market_segment_classifier.py description.txt --format json   # --json also works
 ```
+
+**Exit codes:** `0` one clear primary segment; `1` findings (no segment detected, or no dominant segment; each finding quotes the input and gives a fix); `2` unusable input (missing or unreadable file, fewer than 8 words). Samples: `assets/sample_description.txt` (0), `flawed_description.txt` and `nonsense_description.txt` (1), `malformed_description.txt` (2).
 
 **Segments detected:**
 - Transaction (iBuyer, marketplace, brokerage tech)
-- Listings (search, valuation, comparable analysis)
+- Listings &amp; Search (search, valuation, comparable analysis)
 - Financing (mortgage tech, alt financing, rent-to-own)
-- Management (property management, multifamily ops, tenant experience)
+- Property Management (property management, multifamily ops, tenant experience)
 - Services (insurance, title, escrow, inspection, moving)
 - Data and infrastructure (PropTech B2B SaaS for industry players)
+- Commercial real estate (CRE, REITs, net lease)
 
 ---
 
@@ -794,7 +814,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Proptech Advisor&quot;**
-   - Description: &quot;Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Use when scoping a proptech idea or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.&quot;
+   - Description: &quot;Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models, licensing, and business models. Classifies a product description into segments with regulatory notes. Use when scoping a proptech idea, choosing a segment, or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -854,12 +874,20 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python vertical-advisors/proptech-advisor/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python scripts/market_segment_classifier.py description.txt
+  <h2>Quick Start</h2><pre><code>python3 scripts/market_segment_classifier.py assets/sample_description.txt
 </code></pre>
 
-Classifies a proptech idea by segment (transaction / listings / financing / management / services / data) and surfaces the regulatory and business considerations for that segment.
+Real output (excerpt):
 
----
+<pre><code>Read 40 words; 2 segment(s) matched.
+
+1. Property Management  (4 hits, 80%)
+   Matched terms: apartment, lease, multifamily, tenant
+...
+Next actions:
+  1. State the states you operate in and whether each requires a property-management license.
+PASS: primary segment Property Management
+</code></pre>
   <h2>Related Skills in Vertical Advisors</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/climate-tech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Climate Tech Advisor</h3><p>Strategic advisory for climate-tech founders on carbon markets, GHG accounting, climate...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/ecommerce-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ecommerce Advisor</h3><p>Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Edtech Advisor</h3><p>Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/fintech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Fintech Advisor</h3><p>Strategic advisory for fintech founders on US/EU regulatory triggers, license-vs-partner,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/healthtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Healthtech Advisor</h3><p>Strategic advisory for digital health founders on HIPAA scope, FDA SaMD classification, EHR...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/marketplace-advisor.html" class="skill-card" style="text-decoration:none"><h3>Marketplace Advisor</h3><p>Strategic advisory for two-sided marketplace founders on chicken-and-egg, take rates, liquidity,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/vertical-advisors/proptech-advisor/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>

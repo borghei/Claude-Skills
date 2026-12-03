@@ -101,24 +101,43 @@ Each metric needs:
 - **Refresh cadence:** real-time / hourly / daily / weekly / monthly
 - **Owner:** named team
 
-### Step 6 — Audit the spec with `dashboard_designer.py`
-Write the spec as JSON (shape in the script's `--help`; a sound and a flawed sample ship in
-`assets/`) and run the audit. Done when it exits 0 and the remaining warnings are either fixed
-or accepted with a reason.
+### Step 6 - Audit the spec with `dashboard_designer.py`
+Write the spec as JSON (shape in the script's `--help`) and run the audit from the repo root. Done
+when it prints `PASS`, or the remaining warnings are fixed or accepted with a reason.
 
 ```bash
 python3 project-management/discovery/metrics-dashboard/scripts/dashboard_designer.py \
-  --input project-management/discovery/metrics-dashboard/assets/sample_dashboard_spec.json --format markdown   # exit 0
-python3 project-management/discovery/metrics-dashboard/scripts/dashboard_designer.py \
-  --input project-management/discovery/metrics-dashboard/assets/sample_dashboard_spec_flawed.json --format markdown   # exit 1
+  project-management/discovery/metrics-dashboard/assets/sample_dashboard_spec_flawed.json
+```
+
+Real output (excerpt):
+
+```text
+# Dashboard audit: Company KPIs
+audience: exec | as of: 2026-05-27
+read: North Star 1, inputs 2, guardrails 0, operational 0
+severity: fail 1, warn 9, info 3
+
+- [fail] guardrails: no guardrails: optimising the North Star with no counter-metric
+  fix: add 3-5 counter-metrics, one per way the North Star could be gamed (e.g. spam rate if the North Star is message volume)
+- [warn] north_star: North Star 'Total users' has no owner
+  fix: set "owner" to one named role or team
+...
+FIX 10 issues
 ```
 
 Findings: **fail** for no North Star, no input metrics or no guardrails; **warn** for vanity terms
 (page views, total signups, total users, session count, time on site), missing owners,
 definitions or comparisons, guardrails without threshold alerts, over 6 inputs, more than 3
-real-time metrics, too many top-level or per-team metrics; **info** for missing targets, under 3
-inputs or guardrails, unconfirmed actionability. Exit codes: 0 no fail, 1 at least one fail,
-2 bad input (missing file, invalid JSON).
+real-time metrics, too many top-level or per-team metrics; **info** (notes, never change the exit
+code) for missing targets, under 3 inputs or guardrails, unconfirmed actionability. Every finding
+quotes the metric and gives a fix; at most three ranked next actions are listed. The count limits
+(3-5 inputs, 3-5 guardrails, per-audience caps, 3 real-time) are this skill's own heuristics, not
+published benchmarks. Options: `--format text|json` (`markdown` and `--json` are aliases), `--input`
+or a positional path, `-` for stdin, `--output FILE`.
+
+**Exit codes:** 0 no fail or warn findings; 1 at least one fail or warn finding; 2 unusable input
+(missing file, invalid JSON, empty file or `{}`, wrong shape).
 
 ### Step 7 — Sunset stale metrics
 Quarterly: remove metrics no team looked at; a dashboard nobody prunes stops being read.
@@ -187,6 +206,6 @@ Top-level limits per `audience` (`exec`/`board` 8, `team` 12 plus 8 operational 
 | File | Purpose |
 |------|---------|
 | `scripts/dashboard_designer.py` | Audits a dashboard spec for layering, owners, comparisons and vanity terms |
-| `assets/sample_dashboard_spec.json`, `assets/sample_dashboard_spec_flawed.json` | Runnable specs: sound (exit 0) and flawed (exit 1) |
+| `assets/sample_dashboard_spec.json`, `assets/sample_dashboard_spec_flawed.json`, `assets/malformed_dashboard_spec.json` | Runnable specs: sound (exit 0), flawed (exit 1), malformed (exit 2); `assets/contract.json` declares the runs |
 | `assets/dashboard_spec_template.md` | Spec worksheet to fill in |
 | `references/dashboard-architecture.md`, `references/dashboard-anti-patterns.md` | Layers, cadence, visualization; failures and fixes |

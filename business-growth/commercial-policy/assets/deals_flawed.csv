@@ -1,0 +1,11 @@
+deal_id,segment,acv,discount_pct,payment_terms_days,contract_length_months,liability_cap_multiplier,mfn_requested,custom_legal_terms,custom_sla,approval_recorded,approver
+F-201,smb,18000,28,30,12,1,no,no,no,no,
+F-202,mid-market,60000,35,60,36,2,yes,yes,no,no,
+F-203,mid-market,85000,30,90,24,1,no,yes,yes,no,
+F-204,enterprise,320000,45,45,36,3,yes,yes,no,no,
+F-205,enterprise,900000,55,60,24,2,yes,no,yes,yes,CRO
+F-206,smb,12000,25,30,12,1,no,no,no,no,
+F-207,mid-market,45000,32,60,24,1,no,yes,no,no,
+F-208,smb,9000,0,30,12,1,no,no,no,no,
+F-209,enterprise,150000,40,75,36,2,yes,yes,yes,no,
+F-210,mid-market,70000,30,30,24,1,no,no,no,no,

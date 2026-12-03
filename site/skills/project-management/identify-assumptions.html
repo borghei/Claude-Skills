@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Identify Assumptions - Claude Skills</title>
-  <meta name="description" content="Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before des">
+  <meta name="description" content="Scores a JSON list of product assumptions by impact against confidence, flags unevidenced &quot;high confidence&quot; claims and picks the few to test first. Use when an idea feels right but is unproven, the te">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/identify-assumptions.html">
   <meta property="og:title" content="Identify Assumptions - Claude Skills">
-  <meta property="og:description" content="Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before des">
+  <meta property="og:description" content="Scores a JSON list of product assumptions by impact against confidence, flags unevidenced &quot;high confidence&quot; claims and picks the few to test first. Use when an idea feels right but is unproven, the te">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/identify-assumptions.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Identify Assumptions", "description": "Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/identify-assumptions.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Identify Assumptions", "description": "Scores a JSON list of product assumptions by impact against confidence, flags unevidenced \"high confidence\" claims and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/identify-assumptions.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Identify Assumptions</h1>
-    <p class="page-subtitle">Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.</p>
+    <p class="page-subtitle">Scores a JSON list of product assumptions by impact against confidence, flags unevidenced &quot;high confidence&quot; claims and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.1</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">assumption-mapping</span><span class="tag">risk</span><span class="tag">devils-advocate</span><span class="tag">discovery</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Identify Assumptions (Project Management domain).
 
-Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.
+Scores a JSON list of product assumptions by impact against confidence, flags unevidenced &quot;high confidence&quot; claims and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.
 
 Systematically identify, categorize, and prioritize the assumptions underlying your product decisions. This skill extends Teresa Torres&#x27; four risk categories with four additional categories for new products, and uses a devil&#x27;s advocate approach from PM, Designer, and Engineer perspectives to surface
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Identify Assumptions (Project Management domain).
 
-Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.
+Scores a JSON list of product assumptions by impact against confidence, flags unevidenced &quot;high confidence&quot; claims and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.
 
 Systematically identify, categorize, and prioritize the assumptions underlying your product decisions. This skill extends Teresa Torres&#x27; four risk categories with four additional categories for new products, and uses a devil&#x27;s advocate approach from PM, Designer, and Engineer perspectives to surface
 
@@ -500,12 +502,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when Test Now holds about 20% of the map, each Test Now item has an owner, a date and a test, and the tool exits 0.
 
 ```bash
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py project-management/discovery/identify-assumptions/assets/sample_assumptions.json             # exit 0
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py project-management/discovery/identify-assumptions/assets/sample_assumptions_overloaded.json  # exit 1
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py --demo --format json
+cd project-management/discovery/identify-assumptions
+python3 scripts/assumption_tracker.py assets/sample_assumptions.json             # exit 0
+python3 scripts/assumption_tracker.py assets/sample_assumptions_overloaded.json  # exit 1
+python3 scripts/assumption_tracker.py assets/flawed_assumptions.json             # exit 1
+python3 scripts/assumption_tracker.py assets/sample_assumptions.json --format json   # --json also works
+python3 scripts/assumption_tracker.py --demo     # built-in sample, labelled DEMO DATA
 ```
 
-Each assumption needs `description`, `category` (`value`/`usability`/`viability`/`feasibility`/`ethics`/`gtm`/`strategy`/`team`), `confidence` (`high`/`medium`/`low`), and `impact` (1-10). Confidence maps to fixed values (high 0.8, medium 0.5, low 0.2) and drives every ranking; impact 7+ counts as high. Quadrants: Test Now (high impact, low or medium confidence), Proceed (high impact, high confidence), Investigate (lower impact, low confidence), Defer (the rest). Exit codes: 0 sound map, 1 Test Now holds more than about 20% (round(0.2 x n), minimum 1), 2 bad input. Document with `assets/assumption_map_template.md`.
+Real output (excerpt) of `assets/flawed_assumptions.json`, which rates &quot;faster checkout&quot; high confidence with no evidence:
+
+```
+Read 2 assumptions
+FINDINGS
+  - high confidence needs cited evidence: &quot;Users want a faster checkout&quot;
+    Fix: add an &quot;evidence&quot; field (interview count, test result, dated metric) or set &quot;confidence&quot;: &quot;low&quot; (changes risk score 1.6 -&gt; 6.4, and moves it to Test Now)
+FIX 1 issue
+```
+
+Input: `{&quot;assumptions&quot;: [...]}`. Each assumption needs `description`, `category` (`value`/`usability`/`viability`/`feasibility`/`ethics`/`gtm`/`strategy`/`team`), `confidence` (`high`/`medium`/`low`) and `impact` (1-10); add `evidence` (text) for every `high`. Confidence maps to fixed values (high 0.8, medium 0.5, low 0.2) and impact 7+ counts as high; both are heuristics of this skill, not external benchmarks. Quadrants: Test Now (high impact, low or medium confidence), Proceed (high impact, high confidence), Investigate (lower impact, low confidence), Defer (the rest). Output: findings with a fix each, at most three next actions, and a paste-ready assumption map table (`assumption_map_markdown` under `--format json`). Document with `assets/assumption_map_template.md`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Sound map: Test Now within about 20% (round(0.2 x n), minimum 1) and every `high` has evidence |
+| 1 | Findings: Test Now overloaded, or `high` confidence whose `evidence` is missing or not citable (an assertion such as &quot;we know&quot;, under three words, or with no number, date or id); each printed with its fix |
+| 2 | Unusable input: missing file, bad JSON, no `assumptions` list, non-object entries, invalid category/confidence/impact, directory input; `-` reads stdin. Validation failures print one line (first error plus a count) |
 
 ## Anti-Patterns
 
@@ -546,8 +569,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/assumption_tracker.py` | Risk score, quadrant, suggested test per assumption; Test Now overload gate |
-| `assets/sample_assumptions.json`, `assets/sample_assumptions_overloaded.json` | Runnable inputs: balanced map (exit 0) and overloaded map (exit 1) |
+| `scripts/assumption_tracker.py` | Risk score, quadrant, suggested test per assumption; Test Now overload and unevidenced-confidence gates |
+| `assets/sample_assumptions.json`, `assets/sample_assumptions_overloaded.json`, `assets/flawed_assumptions.json`, `assets/malformed_assumptions.json`, `assets/contract.json` | Runnable inputs: sound (exit 0), overloaded and unevidenced (exit 1), malformed (exit 2), and the contract |
 | `assets/assumption_map_template.md` | Assumption map to fill in |
 | `examples/shared-dashboards-assumption-mapping.md` | Worked example |
 | `references/*.md` | See References |
@@ -578,7 +601,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Identify Assumptions&quot;**
-   - Description: &quot;Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.&quot;
+   - Description: &quot;Scores a JSON list of product assumptions by impact against confidence, flags unevidenced &quot;high confidence&quot; claims and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -640,12 +663,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when Test Now holds about 20% of the map, each Test Now item has an owner, a date and a test, and the tool exits 0.
 
 ```bash
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py project-management/discovery/identify-assumptions/assets/sample_assumptions.json             # exit 0
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py project-management/discovery/identify-assumptions/assets/sample_assumptions_overloaded.json  # exit 1
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py --demo --format json
+cd project-management/discovery/identify-assumptions
+python3 scripts/assumption_tracker.py assets/sample_assumptions.json             # exit 0
+python3 scripts/assumption_tracker.py assets/sample_assumptions_overloaded.json  # exit 1
+python3 scripts/assumption_tracker.py assets/flawed_assumptions.json             # exit 1
+python3 scripts/assumption_tracker.py assets/sample_assumptions.json --format json   # --json also works
+python3 scripts/assumption_tracker.py --demo     # built-in sample, labelled DEMO DATA
 ```
 
-Each assumption needs `description`, `category` (`value`/`usability`/`viability`/`feasibility`/`ethics`/`gtm`/`strategy`/`team`), `confidence` (`high`/`medium`/`low`), and `impact` (1-10). Confidence maps to fixed values (high 0.8, medium 0.5, low 0.2) and drives every ranking; impact 7+ counts as high. Quadrants: Test Now (high impact, low or medium confidence), Proceed (high impact, high confidence), Investigate (lower impact, low confidence), Defer (the rest). Exit codes: 0 sound map, 1 Test Now holds more than about 20% (round(0.2 x n), minimum 1), 2 bad input. Document with `assets/assumption_map_template.md`.
+Real output (excerpt) of `assets/flawed_assumptions.json`, which rates &quot;faster checkout&quot; high confidence with no evidence:
+
+```
+Read 2 assumptions
+FINDINGS
+  - high confidence needs cited evidence: &quot;Users want a faster checkout&quot;
+    Fix: add an &quot;evidence&quot; field (interview count, test result, dated metric) or set &quot;confidence&quot;: &quot;low&quot; (changes risk score 1.6 -&gt; 6.4, and moves it to Test Now)
+FIX 1 issue
+```
+
+Input: `{&quot;assumptions&quot;: [...]}`. Each assumption needs `description`, `category` (`value`/`usability`/`viability`/`feasibility`/`ethics`/`gtm`/`strategy`/`team`), `confidence` (`high`/`medium`/`low`) and `impact` (1-10); add `evidence` (text) for every `high`. Confidence maps to fixed values (high 0.8, medium 0.5, low 0.2) and impact 7+ counts as high; both are heuristics of this skill, not external benchmarks. Quadrants: Test Now (high impact, low or medium confidence), Proceed (high impact, high confidence), Investigate (lower impact, low confidence), Defer (the rest). Output: findings with a fix each, at most three next actions, and a paste-ready assumption map table (`assumption_map_markdown` under `--format json`). Document with `assets/assumption_map_template.md`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Sound map: Test Now within about 20% (round(0.2 x n), minimum 1) and every `high` has evidence |
+| 1 | Findings: Test Now overloaded, or `high` confidence whose `evidence` is missing or not citable (an assertion such as &quot;we know&quot;, under three words, or with no number, date or id); each printed with its fix |
+| 2 | Unusable input: missing file, bad JSON, no `assumptions` list, non-object entries, invalid category/confidence/impact, directory input; `-` reads stdin. Validation failures print one line (first error plus a count) |
 
 ## Anti-Patterns
 
@@ -686,8 +730,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/assumption_tracker.py` | Risk score, quadrant, suggested test per assumption; Test Now overload gate |
-| `assets/sample_assumptions.json`, `assets/sample_assumptions_overloaded.json` | Runnable inputs: balanced map (exit 0) and overloaded map (exit 1) |
+| `scripts/assumption_tracker.py` | Risk score, quadrant, suggested test per assumption; Test Now overload and unevidenced-confidence gates |
+| `assets/sample_assumptions.json`, `assets/sample_assumptions_overloaded.json`, `assets/flawed_assumptions.json`, `assets/malformed_assumptions.json`, `assets/contract.json` | Runnable inputs: sound (exit 0), overloaded and unevidenced (exit 1), malformed (exit 2), and the contract |
 | `assets/assumption_map_template.md` | Assumption map to fill in |
 | `examples/shared-dashboards-assumption-mapping.md` | Worked example |
 | `references/*.md` | See References |
@@ -718,7 +762,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Identify Assumptions&quot;**
-   - Description: &quot;Surfaces the assumptions behind a product bet, scores impact against confidence and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.&quot;
+   - Description: &quot;Scores a JSON list of product assumptions by impact against confidence, flags unevidenced &quot;high confidence&quot; claims and picks the few to test first. Use when an idea feels right but is unproven, the team disagrees on risk, or before designing experiments.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

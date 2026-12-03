@@ -1,0 +1,40 @@
+# Sound spec: every rule the validator and scorer check is answered and satisfied.
+name: orders-api
+tier: 1
+compute:
+  type: cloud-run
+  multi_zone: true
+  regional: true
+  multi_region: true
+  autoscale: true
+data:
+  - service: cloud-sql
+    vcpus: 4
+    memory_gb: 16
+    storage_gb: 200
+    ha: true
+    backup_tested: true
+    public_ip: false
+observability:
+  cloud_logging: true
+  alerts: true
+  ingest_gb_per_day: 20
+  slo_alerts: true
+network:
+  vpc: custom
+  egress_gb_per_month: 500
+  private_service_connect: true
+  default_vpc_in_use: false
+identity:
+  service_account_keys: false
+  uses_basic_roles: false
+  workload_identity: true
+security:
+  mfa_enforced: true
+  secret_manager: true
+  scc_enabled: true
+operations:
+  iac: true
+  ci_cd: true
+  staging_env: true
+  org_policies: true

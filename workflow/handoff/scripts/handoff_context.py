@@ -12,7 +12,8 @@ Usage:
   python3 handoff_context.py --repo . --format markdown
   python3 handoff_context.py --check handoff.md --name "Finish export flag"
 
-Exit codes: 0 = ok / ready, 1 = handoff not ready (--check only), 2 = file unreadable.
+Exit codes: 0 = ok / ready, 1 = handoff not ready (--check only),
+2 = unusable input (missing/empty/non-text file, not a git repo).
 Standard library only; no network or LLM calls; never launches anything itself.
 """
 from __future__ import annotations
@@ -32,13 +33,13 @@ def _git(repo: str, *args: str) -> str:
             ["git", "-C", repo, *args],
             capture_output=True, text=True, check=True,
         )
-        return out.stdout.strip()
+        return out.stdout.rstrip("\n")
     except (subprocess.CalledProcessError, FileNotFoundError):
         return ""
 
 
 def collect(repo: str, commits: int) -> dict:
-    branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD") or "(unknown)"
+    branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip() or "(unknown)"
     log = _git(repo, "log", f"-{commits}", "--pretty=format:%h %s")
     status = _git(repo, "status", "--porcelain")
 
@@ -85,27 +86,60 @@ SECRET_PATTERNS = {
 }
 
 
+SECTION_FIX = {
+    "goal": "add a '## Goal & done-state' section: 2-3 sentences saying what finished looks like",
+    "current state": "add a '## Current state' checklist: done / in progress / untouched",
+    "next steps": "add a '## Next steps (in order)' list; each item a verb, a file and an expected outcome",
+    "start here": "add a line '**Start here:** step 1 - <the first action>'",
+    "stop and report": "add a '## Stop and report when' list: the conditions where the agent must stop and ask",
+    "suggested skills": "add a '## Suggested skills' list: skill - the step it covers",
+}
+
+
+def _finding(rule: str, quote: str, fix: str, line: int | None = None) -> dict:
+    return {"rule": rule, "line": line, "quote": quote, "fix": fix}
+
+
 def check_handoff(path: str, max_chars: int) -> dict:
-    """Check a handoff doc is fit to be a background agent's whole prompt."""
+    """Check a handoff doc is fit to be a background agent's whole prompt.
+
+    Raises OSError / UnicodeDecodeError / ValueError (empty file) for unusable input.
+    """
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
+    if not text.strip():
+        raise ValueError("file is empty")
     lowered = text.lower()
-    problems: list[str] = []
-    headings = " ".join(line.lower() for line in text.splitlines() if line.startswith("#") or "**" in line)
+    lines = text.splitlines()
+    findings: list[dict] = []
+    # A section counts only when it is a markdown heading or a line that starts with bold text.
+    headings = " ".join(l.lower() for l in lines if l.lstrip().startswith(("#", "**")))
     for section in REQUIRED_SECTIONS:
         if section not in headings:
-            problems.append(f"missing section: {section}")
-    placeholders = sorted(set(re.findall(r"<[a-z][^<>\n]{1,60}>", text)))
-    if placeholders:
-        problems.append(f"{len(placeholders)} unfilled placeholder(s), e.g. {placeholders[0]}")
-    for label, pattern in SECRET_PATTERNS.items():
-        if re.search(pattern, text):
-            problems.append(f"possible secret: {label} — redact before using as a prompt")
+            findings.append(_finding(f"missing section: {section}", "(not found in any heading)",
+                                     SECTION_FIX[section]))
+    seen = set()
+    for no, line in enumerate(lines, 1):
+        for ph in re.findall(r"<[a-z][^<>\n]{1,60}>", line):
+            if ph not in seen:
+                seen.add(ph)
+                findings.append(_finding("unfilled placeholder", ph,
+                                         f"replace {ph} with the real value, or delete the line", no))
+    for no, line in enumerate(lines, 1):
+        for label, pattern in SECRET_PATTERNS.items():
+            m = re.search(pattern, line)
+            if m:
+                shown = m.group(0)[:6] + "..."
+                findings.append(_finding(f"possible secret: {label}", shown,
+                                         "delete it and name where the secret lives (for example 'read DB_URL from .env')", no))
     if len(text) > max_chars:
-        problems.append(f"{len(text)} chars (limit {max_chars}); point at files instead of pasting them")
+        findings.append(_finding("too long", f"{len(text)} chars (limit {max_chars})",
+                                 "cut pasted content; point at files, branches and commits instead"))
     if "```diff" in lowered or lowered.count("\n+") > 40:
-        problems.append("looks like it pastes a diff; reference the branch or commit instead")
-    return {"file": path, "chars": len(text), "ready": not problems, "problems": problems}
+        findings.append(_finding("pasted diff", "```diff block or 40+ added lines",
+                                 "replace the diff with the branch name and commit hashes"))
+    return {"file": path, "chars": len(text), "ready": not findings,
+            "problems": [f"{f['rule']}: {f['quote']}" for f in findings], "findings": findings}
 
 
 def launch_hint(path: str, name: str) -> list[str]:
@@ -132,24 +166,29 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         try:
             result = check_handoff(args.check, args.max_chars)
-        except OSError as exc:
-            print(f"error: cannot read {args.check}: {exc}", file=sys.stderr)
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            print(f"error: cannot use {args.check}: {exc}", file=sys.stderr)
             return 2
         result["launch"] = launch_hint(args.check, args.name) if result["ready"] else []
         if args.format == "json":
             print(json.dumps(result, indent=2))
         else:
-            print(f"{args.check}: {'READY' if result['ready'] else 'NOT READY'} ({result['chars']} chars)")
-            for problem in result["problems"]:
-                print(f"  - {problem}")
             if result["ready"]:
+                print(f"READY: {args.check} ({result['chars']} chars, all required sections, no placeholders or secrets)")
                 print("Launch one of (check `--help` on your CLI first):")
                 print("\n".join(f"  {cmd}" for cmd in result["launch"]))
+            else:
+                print(f"NOT READY: {args.check} - {len(result['findings'])} problem(s), {result['chars']} chars")
+                for f in result["findings"]:
+                    where = f" (line {f['line']})" if f["line"] else ""
+                    print(f"  - {f['rule']}{where}: {f['quote']}")
+                    print(f"      fix: {f['fix']}")
         return 0 if result["ready"] else 1
 
     ctx = collect(args.repo, args.commits)
     if ctx["branch"] == "(unknown)" and not ctx["recent_commits"]:
-        print(f"warning: '{args.repo}' is not a git repo or git is unavailable.", file=sys.stderr)
+        print(f"error: '{args.repo}' is not a git repository (or git is unavailable).", file=sys.stderr)
+        return 2
 
     if args.format == "json":
         print(json.dumps(ctx, indent=2))

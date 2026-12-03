@@ -1000,6 +1000,34 @@ class BreakingChangeDetector:
         lines.append("")
 
 
+def spec_problem(spec, label="specification"):
+    """Return a one-line reason when `spec` is not an analysable OpenAPI/Swagger document, else None."""
+    if not isinstance(spec, dict):
+        return f"{label} must be a JSON object, got {type(spec).__name__}"
+    if not (isinstance(spec.get("openapi"), str) or isinstance(spec.get("swagger"), str)):
+        return f"{label} has no 'openapi' or 'swagger' version field, so it is not an OpenAPI/Swagger document"
+    paths = spec.get("paths")
+    if not isinstance(paths, dict) or not paths:
+        return f"{label} has no 'paths' to analyse"
+    methods = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+    ops = 0
+    for p, item in paths.items():
+        if not isinstance(item, dict):
+            return f"{label} path '{p}' must be an object, got {type(item).__name__}"
+        for m in methods:
+            if m not in item:
+                continue
+            op = item[m]
+            if not isinstance(op, dict):
+                return f"{label} operation '{m.upper()} {p}' must be an object, got {type(op).__name__}"
+            if "responses" in op and not isinstance(op["responses"], dict):
+                return f"{label} 'responses' of '{m.upper()} {p}' must be an object, got {type(op['responses']).__name__}"
+            ops += 1
+    if not ops:
+        return f"{label} has no operations (get/post/put/patch/delete) under 'paths'"
+    return None
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -1038,7 +1066,7 @@ Examples:
     parser.add_argument(
         '--exit-on-breaking',
         action='store_true',
-        help='Exit with code 1 if breaking changes are detected'
+        help='Kept for compatibility: breaking changes now always exit 1'
     )
     
     args = parser.parse_args()
@@ -1064,6 +1092,12 @@ Examples:
         print(f"Error: Invalid JSON in '{args.new_spec}': {e}", file=sys.stderr)
         return 2
     
+    for spec, name in ((old_spec, args.old_spec), (new_spec, args.new_spec)):
+        problem = spec_problem(spec, f"'{name}'")
+        if problem:
+            print(f"Error: {problem}.", file=sys.stderr)
+            return 2
+
     # Initialize detector and compare specifications
     detector = BreakingChangeDetector()
     
@@ -1079,6 +1113,10 @@ Examples:
     else:
         output = detector.generate_text_report()
     
+    if args.format == 'text':
+        output += ("\nFIX: breaking changes found, a major version bump or a compatibility shim is required\n"
+                   if report.has_breaking_changes() else "\nPASS: no breaking changes\n")
+
     # Write output
     if args.output:
         try:
@@ -1091,8 +1129,8 @@ Examples:
     else:
         print(output)
     
-    # Exit with appropriate code
-    if args.exit_on_breaking and report.has_breaking_changes():
+    # Breaking changes always exit 1; --exit-on-breaking is kept as a no-op alias for older CI configs
+    if report.has_breaking_changes() or (args.exit_on_breaking and report.has_breaking_changes()):
         return 1
     
     return 0

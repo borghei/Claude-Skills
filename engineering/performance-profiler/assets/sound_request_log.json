@@ -1,0 +1,632 @@
+[
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 85,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 34.0
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 49,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 19.6
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 74,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 29.6
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 106,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 42.400000000000006
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 47,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 18.8
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 72,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 28.8
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 104,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 41.6
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 45,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 18.0
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 70,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 28.0
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 102,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 40.800000000000004
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 43,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 17.2
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 68,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 27.200000000000003
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 100,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 40.0
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 64,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 25.6
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 66,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 26.400000000000002
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 98,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 39.2
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 62,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 24.8
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 64,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 25.6
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 96,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 38.400000000000006
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 60,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 24.0
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 62,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 24.8
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 94,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 37.6
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 58,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 23.200000000000003
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 60,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 24.0
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 92,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 36.800000000000004
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 56,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 22.400000000000002
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 81,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 32.4
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /orders",
+    "duration_ms": 90,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 36.0
+      }
+    ]
+  },
+  {
+    "endpoint": "POST /login",
+    "duration_ms": 54,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 21.6
+      }
+    ]
+  },
+  {
+    "endpoint": "GET /items",
+    "duration_ms": 79,
+    "queries": [
+      {
+        "template": "SELECT * FROM orders WHERE user_id = ?",
+        "duration_ms": 4
+      },
+      {
+        "template": "SELECT * FROM users WHERE id = ?",
+        "duration_ms": 3
+      }
+    ],
+    "spans": [
+      {
+        "name": "orders-db",
+        "type": "db",
+        "duration_ms": 31.6
+      }
+    ]
+  }
+]

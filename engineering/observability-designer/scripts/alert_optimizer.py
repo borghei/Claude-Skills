@@ -12,7 +12,7 @@ This script analyzes existing alert configurations and identifies optimization o
 
 Usage:
     python alert_optimizer.py --input alert_config.json --output optimized_config.json
-    python alert_optimizer.py --input alerts.json --analyze-only --report report.html
+    python alert_optimizer.py --input alerts.json --report report.html
 """
 
 import json
@@ -21,7 +21,7 @@ import sys
 import re
 import math
 from typing import Dict, List, Any, Tuple, Set
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from collections import defaultdict, Counter
 
 
@@ -50,16 +50,16 @@ class AlertOptimizer:
         'availability',
         'latency', 
         'error_rate',
-        'resource_utilization',
-        'security',
-        'business_metrics'
+        'resource_utilization'
     ]
+    # Optional categories are reported as info only, never as a finding.
+    OPTIONAL_CATEGORIES = ['security', 'business_metrics']
     
     # Golden signals that should always be monitored
+    # (traffic is a golden signal but is rarely alerted on, so it is not required here)
     GOLDEN_SIGNALS = [
         'latency',
-        'traffic',
-        'errors', 
+        'errors',
         'saturation'
     ]
 
@@ -73,11 +73,24 @@ class AlertOptimizer:
         """Load alert configuration from JSON file."""
         try:
             with open(file_path, 'r') as f:
-                return json.load(f)
+                data = json.load(f)
         except FileNotFoundError:
             raise ValueError(f"Alert configuration file not found: {file_path}")
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             raise ValueError(f"Invalid JSON in alert configuration: {e}")
+        if isinstance(data, list):
+            data = {'alerts': data}
+        if not isinstance(data, dict):
+            raise ValueError("alert configuration must be a JSON object with an 'alerts' list")
+        alerts = data.get('alerts', data.get('rules'))
+        if not isinstance(alerts, list) or not alerts:
+            raise ValueError("no alerts found: expected a non-empty 'alerts' (or 'rules') list")
+        for i, a in enumerate(alerts):
+            if not isinstance(a, dict):
+                raise ValueError(f"alert #{i + 1} is not an object")
+            if not str(a.get('expr', a.get('condition', ''))).strip():
+                raise ValueError(f"alert #{i + 1} ({a.get('alert', a.get('name', 'unnamed'))}) has no 'expr' or 'condition'")
+        return data
 
     def analyze_alert_noise(self, alerts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Identify potentially noisy alerts."""
@@ -94,18 +107,16 @@ class AlertOptimizer:
             for pattern in self.NOISY_PATTERNS:
                 if re.search(pattern, alert_rule, re.IGNORECASE):
                     noise_score += 3
-                    noise_reasons.append(f"Matches noisy pattern: {pattern}")
+                    noise_reasons.append(f"Matches noisy pattern (heuristic): {pattern}")
             
             # Check for very frequent evaluation intervals
             evaluation_interval = alert.get('for', '0s')
-            if self._parse_duration(evaluation_interval) < 60:  # Less than 1 minute
-                noise_score += 2
-                noise_reasons.append("Very short evaluation interval")
-            
-            # Check for lack of 'for' clause
-            if not alert.get('for') or alert.get('for') == '0s':
+            if not alert.get('for') or self._parse_duration(str(alert.get('for'))) == 0:
                 noise_score += 2
                 noise_reasons.append("No 'for' clause - may cause alert flapping")
+            elif self._parse_duration(str(evaluation_interval)) < 60:  # Less than 1 minute
+                noise_score += 2
+                noise_reasons.append(f"Very short evaluation interval (for: {evaluation_interval})")
             
             # Check for overly sensitive thresholds
             if self._has_sensitive_threshold(alert_rule):
@@ -170,22 +181,22 @@ class AlertOptimizer:
         recommendations = []
         
         if "No 'for' clause" in str(reasons):
-            recommendations.append("Add 'for: 5m' clause to prevent flapping")
+            recommendations.append("Set `for: 5m` on this alert to prevent flapping")
         
         if "Very short evaluation interval" in str(reasons):
-            recommendations.append("Increase evaluation interval to at least 1 minute")
+            recommendations.append("Raise `for:` to at least 1m (5m is a common starting point)")
         
-        if "sensitive threshold" in str(reasons):
-            recommendations.append("Review and increase threshold based on historical data")
+        if "sensitive threshold" in str(reasons).lower():
+            recommendations.append("Raise the threshold above the level seen in normal operation (check the last 30 days of the metric)")
         
         if "High firing rate" in str(reasons):
-            recommendations.append("Analyze historical firing patterns and adjust thresholds")
+            recommendations.append("Alert on SLO burn rate or add `for:` so it fires less than 10 times a day")
         
         if "High false positive rate" in str(reasons):
-            recommendations.append("Implement more specific conditions to reduce false positives")
+            recommendations.append("Tighten the expression (add label matchers or a longer `for:`) until the false positive rate is under 30%")
         
         if "noisy pattern" in str(reasons):
-            recommendations.append("Consider using percentile-based thresholds instead of absolute values")
+            recommendations.append("Replace the absolute threshold with a percentile or SLO burn-rate condition")
         
         return recommendations
 
@@ -215,18 +226,19 @@ class AlertOptimizer:
         
         # Check for missing essential categories
         missing_categories = set(self.COVERAGE_CATEGORIES) - covered_categories
-        coverage_analysis['missing_categories'] = list(missing_categories)
+        coverage_analysis['missing_categories'] = sorted(missing_categories)
+        coverage_analysis['optional_categories_not_covered'] = sorted(set(self.OPTIONAL_CATEGORIES) - covered_categories)
         
         # Check for missing golden signals
         covered_signals = set()
         for alert in alerts:
             alert_rule = alert.get('expr', alert.get('condition', ''))
-            signal = self._identify_golden_signal(alert_rule)
+            signal = self._identify_golden_signal(alert_rule, alert.get('alert', alert.get('name', '')))
             if signal:
                 covered_signals.add(signal)
         
         missing_signals = set(self.GOLDEN_SIGNALS) - covered_signals
-        coverage_analysis['missing_golden_signals'] = list(missing_signals)
+        coverage_analysis['missing_golden_signals'] = sorted(missing_signals)
         
         # Analyze service-specific coverage if service list provided
         if services:
@@ -239,8 +251,6 @@ class AlertOptimizer:
             critical_gaps.append("Missing availability monitoring")
         if 'error_rate' in missing_categories:
             critical_gaps.append("Missing error rate monitoring")
-        if 'errors' in missing_signals:
-            critical_gaps.append("Missing error signal monitoring")
         
         coverage_analysis['critical_gaps'] = critical_gaps
         
@@ -255,8 +265,7 @@ class AlertOptimizer:
         rule_lower = rule.lower()
         name_lower = alert_name.lower()
         
-        if any(keyword in rule_lower or keyword in name_lower 
-               for keyword in ['up', 'down', 'available', 'reachable']):
+        if re.search(r'\bup\b|down|available|reachable', rule_lower + ' ' + name_lower):
             return 'availability'
         
         if any(keyword in rule_lower or keyword in name_lower 
@@ -281,18 +290,18 @@ class AlertOptimizer:
         
         return 'other'
 
-    def _identify_golden_signal(self, rule: str) -> str:
+    def _identify_golden_signal(self, rule: str, name: str = '') -> str:
         """Identify which golden signal an alert covers."""
-        rule_lower = rule.lower()
+        rule_lower = (rule + ' ' + name).lower()
         
         if any(keyword in rule_lower for keyword in ['latency', 'response_time', 'duration']):
             return 'latency'
         
-        if any(keyword in rule_lower for keyword in ['rate', 'rps', 'qps', 'throughput']):
-            return 'traffic'
-        
-        if any(keyword in rule_lower for keyword in ['error', 'fail', '5xx']):
+        if any(keyword in rule_lower for keyword in ['error', 'fail', '5xx', 'code=~"5']):
             return 'errors'
+        
+        if any(keyword in rule_lower for keyword in ['rps', 'qps', 'throughput', 'requests_total']):
+            return 'traffic'
         
         if any(keyword in rule_lower for keyword in ['cpu', 'memory', 'disk', 'utilization']):
             return 'saturation'
@@ -307,12 +316,12 @@ class AlertOptimizer:
         for service in services:
             service_name = service.get('name', '')
             service_alerts = [alert for alert in alerts 
-                            if service_name in alert.get('expr', '') or 
-                               service_name in alert.get('labels', {}).get('service', '')]
+                            if service_name and (service_name in alert.get('expr', '') or 
+                               service_name in alert.get('labels', {}).get('service', ''))]
             
             covered_signals = set()
             for alert in service_alerts:
-                signal = self._identify_golden_signal(alert.get('expr', ''))
+                signal = self._identify_golden_signal(alert.get('expr', ''), alert.get('alert', alert.get('name', '')))
                 if signal:
                     covered_signals.add(signal)
             
@@ -389,7 +398,9 @@ class AlertOptimizer:
         
         # Find semantic duplicates (similar but not identical)
         semantic_duplicates = self._find_semantic_duplicates(alerts)
-        duplicates.extend(semantic_duplicates)
+        exact_sets = [frozenset(a['index'] for a in d['alerts']) for d in duplicates]
+        duplicates.extend(d for d in semantic_duplicates
+                          if frozenset(a['index'] for a in d['alerts']) not in exact_sets)
         
         return duplicates
 
@@ -448,7 +459,7 @@ class AlertOptimizer:
         expr = alert.get('expr', alert.get('condition', ''))
         
         # Common metric patterns
-        if 'up' in expr.lower():
+        if re.search(r'\bup\b', expr.lower()):
             return 'availability'
         elif any(keyword in expr.lower() for keyword in ['latency', 'duration', 'response_time']):
             return 'latency'
@@ -521,11 +532,6 @@ class AlertOptimizer:
                 'recommendations': []
             }
             
-            # Check for hard-coded thresholds
-            if re.search(r'[><=]\s*[0-9.]+', expr):
-                analysis['threshold_issues'].append('Hard-coded threshold value')
-                analysis['recommendations'].append('Consider parameterizing thresholds')
-            
             # Check for percentage-based thresholds that might be too strict
             percentage_match = re.search(r'([><=])\s*0?\.\d+', expr)
             if percentage_match:
@@ -535,7 +541,7 @@ class AlertOptimizer:
                     analysis['recommendations'].append('Consider increasing error rate threshold based on SLO')
             
             # Check for missing hysteresis
-            if '>' in expr and 'for:' not in str(alert):
+            if '>' in expr and not alert.get('for'):
                 analysis['threshold_issues'].append('No hysteresis (for clause)')
                 analysis['recommendations'].append('Add "for" clause to prevent alert flapping')
             
@@ -598,10 +604,12 @@ class AlertOptimizer:
         
         # Estimate daily alert volume
         daily_estimate = self._estimate_daily_alert_volume(alerts)
-        fatigue_assessment['metrics']['estimated_daily_alerts'] = daily_estimate
+        fatigue_assessment['metrics']['measured_daily_alerts'] = daily_estimate
+        fatigue_assessment['metrics']['alerts_without_history'] = sum(
+            1 for a in alerts if not isinstance((a.get('historical_data') or {}).get('fires_per_day'), (int, float)))
         
         if daily_estimate > 100:
-            fatigue_assessment['risk_factors'].append('High estimated daily alert volume')
+            fatigue_assessment['risk_factors'].append('Measured volume above 100 alerts/day (heuristic)')
             fatigue_assessment['recommendations'].append('Implement alert grouping and suppression rules')
         
         # Check for missing runbooks
@@ -623,39 +631,13 @@ class AlertOptimizer:
         return fatigue_assessment
 
     def _estimate_daily_alert_volume(self, alerts: List[Dict[str, Any]]) -> int:
-        """Estimate daily alert volume."""
-        total_estimated = 0
-        
+        """Sum measured fires_per_day. Alerts without historical_data are not guessed."""
+        total = 0
         for alert in alerts:
-            # Use historical data if available
-            historical_data = alert.get('historical_data', {})
-            if historical_data and 'fires_per_day' in historical_data:
-                total_estimated += historical_data['fires_per_day']
-                continue
-            
-            # Otherwise estimate based on alert characteristics
-            expr = alert.get('expr', alert.get('condition', ''))
-            severity = alert.get('labels', {}).get('severity', 'warning')
-            
-            # Base estimate by severity
-            base_estimates = {
-                'critical': 0.1,  # Critical should rarely fire
-                'high': 0.5,
-                'warning': 2,
-                'info': 5
-            }
-            
-            estimate = base_estimates.get(severity, 1)
-            
-            # Adjust based on alert type
-            if 'error_rate' in expr.lower():
-                estimate *= 1.5  # Error rate alerts tend to be more frequent
-            elif 'availability' in expr.lower() or 'up' in expr.lower():
-                estimate *= 0.5  # Availability alerts should be rare
-            
-            total_estimated += estimate
-        
-        return int(total_estimated)
+            hist = alert.get('historical_data') or {}
+            if isinstance(hist.get('fires_per_day'), (int, float)):
+                total += hist['fires_per_day']
+        return int(total)
 
     def generate_optimized_config(self, alerts: List[Dict[str, Any]], 
                                 analysis_results: Dict[str, Any]) -> Dict[str, Any]:
@@ -680,9 +662,6 @@ class AlertOptimizer:
                     optimized_alert = self._apply_threshold_optimization(optimized_alert, threshold_issue)
                     break
             
-            # Ensure proper alert metadata
-            optimized_alert = self._ensure_alert_metadata(optimized_alert)
-            
             optimized_alerts.append(optimized_alert)
         
         # Remove duplicates based on analysis
@@ -698,10 +677,10 @@ class AlertOptimizer:
         optimized_config = {
             'alerts': optimized_alerts,
             'optimization_metadata': {
-                'optimized_at': datetime.utcnow().isoformat() + 'Z',
+                'optimized_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'original_count': len(alerts),
                 'optimized_count': len(optimized_alerts),
-                'changes_applied': analysis_results.get('optimizations_applied', [])
+                'note': 'Added alerts are templates: review metric names and thresholds before use'
             }
         }
         
@@ -797,7 +776,7 @@ class AlertOptimizer:
                     'annotations': {
                         'summary': 'High request latency detected',
                         'description': 'The 95th percentile latency is above 500ms for 5 minutes.',
-                        'generated': 'true'
+                        'generated': 'template: set metric name and threshold from your SLO'
                     }
                 }
                 new_alerts.append(new_alert)
@@ -813,7 +792,7 @@ class AlertOptimizer:
                     'annotations': {
                         'summary': 'High error rate detected',
                         'description': 'Error rate is above 1% for 5 minutes.',
-                        'generated': 'true'
+                        'generated': 'template: set metric name and threshold from your SLO'
                     }
                 }
                 new_alerts.append(new_alert)
@@ -828,7 +807,8 @@ class AlertOptimizer:
         analysis_results = {
             'summary': {
                 'total_alerts': len(alerts),
-                'analysis_timestamp': datetime.utcnow().isoformat() + 'Z'
+                'services_listed': len(services),
+                'analysis_timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             },
             'noisy_alerts': self.analyze_alert_noise(alerts),
             'coverage_gaps': self.identify_coverage_gaps(alerts, services),
@@ -836,6 +816,7 @@ class AlertOptimizer:
             'threshold_analysis': self.analyze_thresholds(alerts),
             'alert_fatigue_assessment': self.assess_alert_fatigue_risk(alerts)
         }
+        analysis_results['findings'] = self.build_findings(alerts, analysis_results)
         
         # Generate overall recommendations
         analysis_results['overall_recommendations'] = self._generate_overall_recommendations(analysis_results)
@@ -843,29 +824,81 @@ class AlertOptimizer:
         return analysis_results
 
     def _generate_overall_recommendations(self, analysis_results: Dict[str, Any]) -> List[str]:
-        """Generate overall recommendations based on complete analysis."""
-        recommendations = []
-        
-        # High-priority recommendations
-        if analysis_results['alert_fatigue_assessment']['risk_level'] == 'high':
-            recommendations.append("HIGH PRIORITY: Address alert fatigue risk by reducing alert volume")
-        
-        if len(analysis_results['coverage_gaps']['critical_gaps']) > 0:
-            recommendations.append("HIGH PRIORITY: Address critical monitoring gaps")
-        
-        # Medium-priority recommendations
-        if len(analysis_results['noisy_alerts']) > 0:
-            recommendations.append(f"Optimize {len(analysis_results['noisy_alerts'])} noisy alerts to reduce false positives")
-        
-        if len(analysis_results['duplicate_alerts']) > 0:
-            recommendations.append(f"Remove or consolidate {len(analysis_results['duplicate_alerts'])} duplicate alert groups")
-        
-        # General recommendations
-        recommendations.append("Implement proper alert routing and escalation policies")
-        recommendations.append("Create runbooks for all production alerts")
-        recommendations.append("Set up alert effectiveness monitoring and regular reviews")
-        
-        return recommendations
+        """Ranked next actions (at most three), only for problems that were found."""
+        findings = analysis_results.get('findings', [])
+        ranked = sorted(findings, key=lambda f: f['rank'])
+        actions = []
+        for f in ranked:
+            if f['fix'] not in actions:
+                actions.append(f['fix'])
+        return actions[:3]
+
+    def build_findings(self, alerts: List[Dict[str, Any]], results: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Turn the analysis into findings: quoted input, rule, threshold, fix."""
+        findings = []
+        for n in results['noisy_alerts']:
+            findings.append({
+                'rank': 3 if n['noise_score'] < 6 else 2, 'kind': 'noisy-alert', 'alert': n['alert_name'],
+                'quote': n['current_rule'], 'rule': '; '.join(n['reasons']),
+                'threshold': 'noise score >= 3 (internal heuristic)',
+                'fix': '; '.join(n['recommendations']) or 'Review this alert',
+            })
+        for g in results['duplicate_alerts']:
+            names = ', '.join(a['name'] for a in g['alerts'])
+            findings.append({
+                'rank': 3, 'kind': 'duplicate-alerts', 'alert': names,
+                'quote': g.get('signature', g.get('similarity_key', '')),
+                'rule': g['type'], 'threshold': 'same expression/labels, or same service, metric type, threshold and severity',
+                'fix': f"Keep one of [{names}] and delete or merge the others",
+            })
+        gaps = results['coverage_gaps']
+        for sig in gaps['missing_golden_signals']:
+            findings.append({
+                'rank': 1 if sig == 'errors' else 2, 'kind': 'coverage-gap', 'alert': '(none)',
+                'quote': f"no alert expression matches the {sig} signal", 'rule': 'golden signals (Google SRE book, 2016): latency, errors, saturation',
+                'threshold': 'at least one alert per required signal',
+                'fix': self.COVERAGE_FIXES[sig],
+            })
+        for cat in gaps['missing_categories']:
+            if cat == 'availability':
+                findings.append({
+                    'rank': 1, 'kind': 'coverage-gap', 'alert': '(none)',
+                    'quote': 'no alert matches up/down/available/reachable', 'rule': 'availability alert required (internal heuristic)',
+                    'threshold': 'at least one availability alert', 'fix': self.COVERAGE_FIXES['availability'],
+                })
+        for sg in gaps['service_coverage_gaps']:
+            if sg['alert_count'] == 0:
+                findings.append({
+                    'rank': 1, 'kind': 'service-without-alerts', 'alert': sg['service'], 'quote': f"service {sg['service']}: 0 alerts",
+                    'rule': 'every listed service needs alerts', 'threshold': '>= 1 alert',
+                    'fix': f"Add an availability alert, e.g. `up{{service=\"{sg['service']}\"}} == 0` for 1m",
+                })
+        missing_rb = [a.get('alert', a.get('name', 'Unknown')) for a in alerts
+                      if not (a.get('annotations') or {}).get('runbook_url')]
+        if missing_rb and len(missing_rb) / len(alerts) > 0.5:
+            findings.append({
+                'rank': 2, 'kind': 'missing-runbooks', 'alert': ', '.join(missing_rb[:5]) + (' ...' if len(missing_rb) > 5 else ''),
+                'quote': f"{len(missing_rb)} of {len(alerts)} alerts have no annotations.runbook_url",
+                'rule': 'runbook per alert', 'threshold': 'more than 50% without runbook (internal heuristic)',
+                'fix': 'Add annotations.runbook_url to each listed alert, starting with the critical ones',
+            })
+        for f in results['alert_fatigue_assessment']['risk_factors']:
+            if 'runbooks' in f:
+                continue
+            findings.append({
+                'rank': 2, 'kind': 'alert-fatigue', 'alert': '(whole configuration)',
+                'quote': json.dumps(results['alert_fatigue_assessment']['metrics']['severity_distribution']),
+                'rule': f, 'threshold': 'internal heuristic: >30% critical, >50 critical+warning, >100 fires/day',
+                'fix': '; '.join(results['alert_fatigue_assessment']['recommendations'][:1]) or 'Reduce alert volume',
+            })
+        return findings
+
+    COVERAGE_FIXES = {
+        'latency': 'Add `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > <your latency SLO>` for 5m (template: use your own metric name)',
+        'errors': 'Add `sum(rate(http_requests_total{code=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > <your error budget rate>` for 5m (template: use your own metric name)',
+        'saturation': 'Add a saturation alert, e.g. `node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1` for 10m (template)',
+        'availability': 'Add `up{job="<your job>"} == 0` for 1m',
+    }
 
     def export_analysis(self, analysis_results: Dict[str, Any], output_file: str, 
                        format_type: str = 'json'):
@@ -945,114 +978,85 @@ class AlertOptimizer:
         return html
 
     def print_summary(self, analysis_results: Dict[str, Any]):
-        """Print human-readable summary of analysis."""
-        print(f"\n{'='*60}")
-        print(f"ALERT CONFIGURATION ANALYSIS SUMMARY")
-        print(f"{'='*60}")
-        
+        """Print findings and a verdict."""
         summary = analysis_results['summary']
-        print(f"\nOverall Statistics:")
-        print(f"  Total Alerts: {summary['total_alerts']}")
-        print(f"  Analysis Date: {summary['analysis_timestamp']}")
-        
-        # Alert fatigue assessment
-        fatigue = analysis_results['alert_fatigue_assessment']
-        print(f"\nAlert Fatigue Risk: {fatigue['risk_level'].upper()}")
-        if fatigue['risk_factors']:
-            print(f"  Risk Factors:")
-            for factor in fatigue['risk_factors']:
-                print(f"    • {factor}")
-        
-        # Noisy alerts
-        noisy = analysis_results['noisy_alerts']
-        print(f"\nNoisy Alerts: {len(noisy)}")
-        if noisy:
-            print(f"  Top 3 Noisiest:")
-            for alert in noisy[:3]:
-                print(f"    • {alert['alert_name']} (Score: {alert['noise_score']})")
-        
-        # Coverage gaps
-        gaps = analysis_results['coverage_gaps']
-        print(f"\nMonitoring Coverage:")
-        print(f"  Missing Categories: {len(gaps['missing_categories'])}")
-        print(f"  Missing Golden Signals: {len(gaps['missing_golden_signals'])}")
-        print(f"  Critical Gaps: {len(gaps['critical_gaps'])}")
-        
-        # Duplicates
-        duplicates = analysis_results['duplicate_alerts']
-        print(f"\nDuplicate Alerts: {len(duplicates)} groups")
-        
-        # Overall recommendations
-        recommendations = analysis_results['overall_recommendations']
-        print(f"\nTop Recommendations:")
-        for i, rec in enumerate(recommendations[:5], 1):
-            print(f"  {i}. {rec}")
-        
-        print(f"\n{'='*60}\n")
+        findings = sorted(analysis_results['findings'], key=lambda f: f['rank'])
+        fat = analysis_results['alert_fatigue_assessment']['metrics']
+        print(f"Read {summary['total_alerts']} alerts; {fat['alerts_without_history']} have no historical_data "
+              f"(fire rate not measured, not guessed)")
+        for n, f in enumerate(findings, 1):
+            print(f"\n{n}. [{f['kind']}] {f['alert']}")
+            print(f"   input:     {f['quote']}")
+            print(f"   rule:      {f['rule']} (threshold: {f['threshold']})")
+            print(f"   fix:       {f['fix']}")
+        actions = analysis_results['overall_recommendations']
+        if actions:
+            print("\nNext actions:")
+            for i, a in enumerate(actions, 1):
+                print(f"  {i}. {a}")
+        print()
+        print(f"FIX {len(findings)} issues" if findings else "PASS: no noisy, duplicate or missing alerts found")
 
 
 def main():
     """Main function for CLI usage."""
     parser = argparse.ArgumentParser(
-        description='Analyze and optimize alert configurations',
+        description='Analyze alert rules for noise, duplicates, coverage gaps and missing runbooks. '
+                    'Exit 0 clean, 1 findings, 2 unusable input.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-    # Analyze alert configuration
-    python alert_optimizer.py --input alerts.json --analyze-only
-    
-    # Generate optimized configuration
-    python alert_optimizer.py --input alerts.json --output optimized_alerts.json
-    
-    # Generate HTML report
-    python alert_optimizer.py --input alerts.json --report report.html --format html
+    python alert_optimizer.py assets/sample_alerts.json
+    python alert_optimizer.py --input alerts.json --format json
+    python alert_optimizer.py alerts.json --output optimized_alerts.json
+    python alert_optimizer.py alerts.json --report report.html --report-format html
         """
     )
-    
-    parser.add_argument('--input', '-i', required=True,
-                       help='Input alert configuration JSON file')
-    parser.add_argument('--output', '-o',
-                       help='Output optimized configuration JSON file')
-    parser.add_argument('--report', '-r',
-                       help='Generate analysis report file')
-    parser.add_argument('--format', choices=['json', 'html'], default='json',
-                       help='Report format (json or html)')
-    parser.add_argument('--analyze-only', action='store_true',
-                       help='Only perform analysis, do not generate optimized config')
-    
+    parser.add_argument('input_pos', nargs='?', metavar='INPUT', help='Alert rules JSON file (or use --input)')
+    parser.add_argument('--input', '-i', help='Alert rules JSON file')
+    parser.add_argument('--output', '-o', help='Write an optimized alert configuration to this file')
+    parser.add_argument('--report', '-r', help='Write the full analysis report to this file')
+    parser.add_argument('--report-format', choices=['json', 'html'], default='json',
+                        help='Format of --report (default json)')
+    parser.add_argument('--format', choices=['text', 'json'], default='text', help='stdout format')
+    parser.add_argument('--json', action='store_true', help='Alias for --format json')
     args = parser.parse_args()
-    
+    fmt = 'json' if args.json else args.format
+    path = args.input or args.input_pos
+    if not path:
+        print("Error: provide an alert rules JSON file", file=sys.stderr)
+        sys.exit(2)
+
     optimizer = AlertOptimizer()
-    
     try:
-        # Load alert configuration
-        alert_config = optimizer.load_alert_config(args.input)
-        
-        # Perform analysis
+        alert_config = optimizer.load_alert_config(path)
         analysis_results = optimizer.analyze_configuration(alert_config)
-        
-        # Generate optimized configuration if requested
-        if not args.analyze_only:
-            optimized_config = optimizer.generate_optimized_config(
-                alert_config.get('alerts', alert_config.get('rules', [])),
-                analysis_results
-            )
-            
-            output_file = args.output or 'optimized_alerts.json'
-            optimizer.export_analysis(optimized_config, output_file, 'json')
-            print(f"Optimized configuration saved to: {output_file}")
-        
-        # Generate report if requested
+        alerts = alert_config.get('alerts', alert_config.get('rules', []))
+        optimized = optimizer.generate_optimized_config(alerts, analysis_results)
+        if args.output:
+            optimizer.export_analysis(optimized, args.output, 'json')
         if args.report:
-            optimizer.export_analysis(analysis_results, args.report, args.format)
-            print(f"Analysis report saved to: {args.report}")
-        
-        # Always show summary
-        optimizer.print_summary(analysis_results)
-        
-    except Exception as e:
+            optimizer.export_analysis(analysis_results, args.report, args.report_format)
+    except (ValueError, OSError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
+    except Exception as e:
+        print(f"Error: unusable input ({type(e).__name__}: {e})", file=sys.stderr)
+        sys.exit(2)
+
+    findings = analysis_results['findings']
+    if fmt == 'json':
+        out = dict(analysis_results)
+        out['verdict'] = f"FIX {len(findings)} issues" if findings else "PASS"
+        out['optimized_config'] = optimized
+        print(json.dumps(out, indent=2))
+    else:
+        optimizer.print_summary(analysis_results)
+        if args.output:
+            print(f"Optimized configuration written to {args.output}")
+        if args.report:
+            print(f"Report written to {args.report}")
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

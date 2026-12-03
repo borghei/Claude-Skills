@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/sample_page.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/flawed_page.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/malformed_page.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/flawed_page.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/sample_keywords.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/flawed_keywords.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/malformed_keywords.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/flawed_keywords.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--content",
+        "assets/sample_page.md",
+        "--query",
+        "what is rightsizing"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--content",
+        "assets/sample_page.md",
+        "--query",
+        "kubernetes pod autoscaling"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--content",
+        "assets/malformed_page.md",
+        "--query",
+        "what is rightsizing"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--content",
+        "assets/sample_page.md",
+        "--query",
+        "what is rightsizing",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

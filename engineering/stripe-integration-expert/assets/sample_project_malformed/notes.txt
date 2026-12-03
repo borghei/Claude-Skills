@@ -1,0 +1,2 @@
+These are meeting notes, not source code.
+Nothing here calls Stripe.

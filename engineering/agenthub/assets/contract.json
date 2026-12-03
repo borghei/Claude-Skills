@@ -1,0 +1,267 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/dag_analyzer.py",
+      "args": [
+        "--workflow",
+        "assets/sample_workflow.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dag_analyzer.py",
+      "args": [
+        "--workflow",
+        "assets/flawed_workflow.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dag_analyzer.py",
+      "args": [
+        "--workflow",
+        "assets/malformed_workflow.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dag_analyzer.py",
+      "args": [
+        "--workflow",
+        "assets/sample_workflow.json",
+        "--format",
+        "json",
+        "--visualize"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/board_manager.py",
+      "args": [
+        "--session",
+        "assets/complete_session.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/board_manager.py",
+      "args": [
+        "--session",
+        "assets/sample_session.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/board_manager.py",
+      "args": [
+        "--session",
+        "assets/malformed_session.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/board_manager.py",
+      "args": [
+        "--session",
+        "assets/complete_session.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/complete_session.json",
+        "--rank"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/empty_outputs_session.json",
+        "--rank"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/malformed_session.json",
+        "--rank"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/complete_session.json",
+        "--merge",
+        "chain",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/sample_session.json",
+        "--merge",
+        "chain"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/sample_session.json",
+        "--merge",
+        "rank-select"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/sample_session.json",
+        "--merge",
+        "synthesize"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/result_ranker.py",
+      "args": [
+        "--session",
+        "assets/sample_session.json",
+        "--list-outputs"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "status",
+        "--session",
+        "assets/complete_session.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "status",
+        "--session",
+        "assets/sample_session.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "status",
+        "--session",
+        "assets/malformed_session.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "--format",
+        "json",
+        "status",
+        "--session",
+        "assets/complete_session.json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "create",
+        "--workflow",
+        "assets/sample_workflow.json",
+        "--output",
+        "created_session.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "create",
+        "--workflow",
+        "assets/malformed_workflow.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "update",
+        "--session",
+        "assets/session_for_update.json",
+        "--agent",
+        "writer",
+        "--state",
+        "RUNNING"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "update",
+        "--session",
+        "assets/session_for_update.json",
+        "--agent",
+        "nobody",
+        "--state",
+        "RUNNING"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "history",
+        "--session",
+        "assets/complete_session.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "list",
+        "--dir",
+        "assets/sessions"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_manager.py",
+      "args": [
+        "list",
+        "--dir",
+        "assets/missing_dir"
+      ],
+      "exit": 2
+    }
+  ]
+}

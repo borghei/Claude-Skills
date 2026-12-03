@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Agile Maturity Scorer - Score organizational agile maturity across 6 dimensions.
 
-Reads an assessment file and produces a scored report with level classification,
-gap analysis, and prioritized improvement recommendations aligned with the
-Kanban Maturity Model and standard agile maturity frameworks.
+Reads an assessment file (a 1-5 score per dimension, ideally with an evidence statement)
+and reports findings with fixes. The scores are the assessor's own; the tool does not
+measure anything, it checks the assessment for missing evidence, uneven dimensions and
+weak dimensions, and maps each to an action. Levels follow a generic 5-level maturity
+ladder (internal model, not a certified framework).
 
 Usage:
-    python agile_maturity_scorer.py --assessment assessment.json
-    python agile_maturity_scorer.py --assessment assessment.json --json
-    python agile_maturity_scorer.py --example
+    python3 agile_maturity_scorer.py assessment.json [--format text|json]
+    python3 agile_maturity_scorer.py --assessment assessment.json    (legacy flag)
+    python3 agile_maturity_scorer.py --example                       (prints the input shape)
+
+Exit: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -96,205 +100,158 @@ IMPROVEMENT_ACTIONS = {
 }
 
 
-def load_assessment(path: str) -> dict:
-    """Load assessment data from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+WEAK = 2          # a dimension at or below this is a finding (internal heuristic)
+UNEVEN = 2        # max - min >= this means uneven practice (internal heuristic)
 
 
-def normalize_dimensions(data: dict) -> dict:
-    """Accept {dim: score} or {dim: {"score": n, "evidence": "..."}}; return {dim: evidence}."""
-    dims = data.get("dimensions") if isinstance(data, dict) else None
-    evidence = {}
-    if isinstance(dims, dict):
-        for dim, value in list(dims.items()):
-            if isinstance(value, dict):
-                evidence[dim] = str(value.get("evidence", "")).strip()
-                dims[dim] = value.get("score")
-    return evidence
+class InputError(Exception):
+    pass
 
 
-def validate_assessment(data: dict) -> list:
-    """Validate assessment structure."""
-    errors = []
-    if "organization" not in data:
-        errors.append("Missing 'organization' field")
-    if "dimensions" not in data or not isinstance(data.get("dimensions"), dict):
-        errors.append("Missing or invalid 'dimensions' object")
-        return errors
-    for dim in DIMENSIONS:
-        score = data["dimensions"].get(dim)
-        if score is None:
-            errors.append(f"Missing dimension: '{dim}'")
-        elif not isinstance(score, (int, float)) or score < 1 or score > 5:
-            errors.append(f"'{dim}' must be 1-5, got {score}")
-    return errors
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except OSError as e:
+        raise InputError(f"cannot read {path}: {e.strerror}")
+    except ValueError as e:
+        raise InputError(f"{path} is not valid JSON: {e}")
 
 
-def score_maturity(data: dict) -> dict:
-    """Calculate maturity scores and generate recommendations."""
-    org = data.get("organization", "Unknown")
-    dims = data["dimensions"]
-    teams_assessed = data.get("teams_assessed", "N/A")
+def parse(data):
+    """Return (org, teams, {dim: (score, evidence)}); raise InputError on bad shape."""
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object")
+    dims = data.get("dimensions")
+    if not isinstance(dims, dict) or not dims:
+        raise InputError("'dimensions' must be an object with the 6 dimension keys")
+    missing = [d for d in DIMENSIONS if d not in dims]
+    if missing:
+        raise InputError("missing dimension(s): " + ", ".join(missing))
+    out = {}
+    for d in DIMENSIONS:
+        v = dims[d]
+        ev = ""
+        if isinstance(v, dict):
+            ev = str(v.get("evidence") or "").strip()
+            v = v.get("score")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 1 <= v <= 5:
+            raise InputError(f"'{d}' must be a score from 1 to 5, got {v!r}")
+        out[d] = (v, ev)
+    org = str(data.get("organization") or "").strip() or "unnamed organization"
+    return org, data.get("teams_assessed"), out
 
-    # Calculate overall score
-    scores = [dims[d] for d in DIMENSIONS]
-    overall = round(sum(scores) / len(scores), 2)
-    level = max(1, min(5, round(overall)))
 
-    # Dimension detail
-    dim_detail = {}
-    for dim in DIMENSIONS:
-        s = dims[dim]
-        dim_level = max(1, min(5, round(s)))
-        dim_detail[dim] = {
-            "label": DIMENSION_LABELS[dim],
-            "score": s,
-            "level": dim_level,
-            "level_name": LEVEL_NAMES[dim_level],
-        }
+def level_of(score):
+    return max(1, min(5, int(score + 0.5)))
 
-    # Gap analysis: identify dimensions furthest from target
-    target_level = min(level + 1, 5)
-    gaps = []
-    for dim in DIMENSIONS:
-        gap = target_level - dims[dim]
-        if gap > 0:
-            gaps.append({
-                "dimension": DIMENSION_LABELS[dim],
-                "current_score": dims[dim],
-                "target": target_level,
-                "gap": round(gap, 1),
-                "priority": "High" if gap >= 2 else "Medium" if gap >= 1 else "Low",
-            })
-    gaps.sort(key=lambda x: x["gap"], reverse=True)
 
-    # Improvement recommendations
-    recommendations = []
-    for dim in DIMENSIONS:
-        current_level = max(1, min(5, round(dims[dim])))
-        if current_level < 5:
-            action = IMPROVEMENT_ACTIONS[dim].get(current_level, "Continue optimizing practices.")
-            recommendations.append({
-                "dimension": DIMENSION_LABELS[dim],
-                "current_level": current_level,
-                "action": action,
-            })
+def analyze(org, teams, dims):
+    scores = {d: dims[d][0] for d in DIMENSIONS}
+    overall = round(sum(scores.values()) / len(scores), 2)
+    level = level_of(overall)
+    findings = []
 
-    # Framework recommendation
+    hi = max(DIMENSIONS, key=lambda d: scores[d])
+    lo = min(DIMENSIONS, key=lambda d: scores[d])
+    if scores[hi] - scores[lo] >= UNEVEN:
+        findings.append({
+            "rule": f"dimensions differ by {UNEVEN}+ levels (heuristic): the weakest one caps the rest",
+            "evidence": f"{DIMENSION_LABELS[hi]} = {scores[hi]} but {DIMENSION_LABELS[lo]} = {scores[lo]}",
+            "fix": f"Hold {DIMENSION_LABELS[hi]} where it is and work on {DIMENSION_LABELS[lo]} first: "
+                   f"{IMPROVEMENT_ACTIONS[lo][level_of(scores[lo])]}"})
+    for d in sorted(DIMENSIONS, key=lambda d: scores[d]):
+        if scores[d] <= WEAK and not (d == lo and scores[hi] - scores[lo] >= UNEVEN):
+            findings.append({
+                "rule": f"dimension at level {WEAK} or below (heuristic)",
+                "evidence": f"{DIMENSION_LABELS[d]} = {scores[d]}",
+                "fix": IMPROVEMENT_ACTIONS[d][level_of(scores[d])]})
+
+    noev = [d for d in DIMENSIONS if not dims[d][1]]
+    if noev:
+        findings.append({
+            "rule": "score without evidence (assessment standard of this skill)",
+            "evidence": "; ".join(f"{DIMENSION_LABELS[d]} = {dims[d][0]}" for d in noev) + " have no evidence statement",
+            "fix": "Replace each bare score with {\"score\": n, \"evidence\": \"<what you saw, where, how often>\"} "
+                   "for: " + ", ".join(noev) + "; until then treat those scores as unverified."})
+
     if overall < 2:
-        framework_rec = "Start with Kanban (minimal process overhead); focus on making work visible before adding ceremonies."
+        fw = "Kanban first (minimal process overhead); make work visible before adding ceremonies."
     elif overall < 3:
-        framework_rec = "Scrum is recommended for product teams; Kanban for operations. Do not attempt scaling frameworks yet."
+        fw = "Scrum for product teams, Kanban for operations; do not attempt a scaling framework yet."
     elif overall < 4:
-        framework_rec = "Teams are ready for lightweight scaling (LeSS, Nexus). Consider SAFe Essential only if >8 teams need coordination."
+        fw = "Ready for lightweight scaling (LeSS, Nexus); consider SAFe only when many teams need coordination."
     else:
-        framework_rec = "Organization is mature enough for portfolio-level agility (SAFe Portfolio, Enterprise Kanban, or custom hybrid)."
+        fw = "Mature enough for portfolio-level agility; choose the framework from the coordination problem, not the score."
+    fw += " (internal heuristic from the average score)"
 
     return {
-        "organization": org,
-        "teams_assessed": teams_assessed,
-        "overall_score": overall,
-        "overall_level": level,
-        "overall_level_name": LEVEL_NAMES[level],
+        "organization": org, "teams_assessed": teams,
+        "verdict": "FIX" if findings else "PASS",
+        "read": {"dimensions": len(DIMENSIONS), "with_evidence": sum(1 for d in DIMENSIONS if dims[d][1])},
+        "average_score": overall, "level": level, "level_name": LEVEL_NAMES[level],
         "level_description": LEVEL_DESCRIPTIONS[level],
-        "dimensions": dim_detail,
-        "target_level": target_level,
-        "gap_analysis": gaps,
-        "recommendations": recommendations,
-        "framework_recommendation": framework_rec,
+        "dimensions": {d: {"label": DIMENSION_LABELS[d], "score": dims[d][0], "evidence": dims[d][1] or None}
+                       for d in DIMENSIONS},
+        "framework_recommendation": fw,
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
     }
 
 
-def print_report(result: dict) -> None:
-    """Print human-readable maturity report."""
-    print(f"\nAgile Maturity Assessment: {result['organization']}")
-    print(f"Teams Assessed: {result['teams_assessed']}")
-    print("=" * 60)
-    print(f"Overall Score: {result['overall_score']:.1f} / 5.0 (Level {result['overall_level']}: {result['overall_level_name']})")
-    print(f"  {result['level_description']}")
-    print()
-
-    print("Dimension Scores:")
-    for dim in DIMENSIONS:
-        info = result["dimensions"][dim]
-        bar = "#" * (info["score"] * 4) + "-" * (20 - info["score"] * 4)
-        print(f"  {info['label']:<25} {info['score']}/5  [{bar}]  Level {info['level']}: {info['level_name']}")
-
-    if result["gap_analysis"]:
-        print(f"\nGap Analysis (target: Level {result['target_level']}):")
-        for g in result["gap_analysis"]:
-            print(f"  [{g['priority']}] {g['dimension']}: {g['current_score']:.0f} -> {g['target']} (gap: {g['gap']:.1f})")
-
-    print(f"\nFramework Recommendation:")
-    print(f"  {result['framework_recommendation']}")
-
-    print(f"\nImprovement Actions:")
-    for r in result["recommendations"][:3]:
-        print(f"  [{r['dimension']}]")
-        print(f"    {r['action']}")
-
-    for w in result.get("warnings", []):
-        print(f"  WARNING: {w}")
-    print()
+def render(r):
+    out = [f"Agile maturity: {r['organization']}"
+           + (f" ({r['teams_assessed']} teams assessed)" if r["teams_assessed"] is not None else ""),
+           f"Read: {r['read']['dimensions']} dimensions, {r['read']['with_evidence']} with an evidence statement", "",
+           f"Average of your scores: {r['average_score']} -> level {r['level']} ({r['level_name']}): {r['level_description']}",
+           "", "| Dimension | Score | Evidence |", "|---|---|---|"]
+    for d in DIMENSIONS:
+        x = r["dimensions"][d]
+        out.append(f"| {x['label']} | {x['score']} | {x['evidence'] or 'none given'} |")
+    out += ["", f"Framework: {r['framework_recommendation']}", ""]
+    for i, f in enumerate(r["findings"], 1):
+        out += [f"FINDING {i}: {f['rule']}", f"  Input: {f['evidence']}", f"  Fix: {f['fix']}"]
+    if r["findings"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out += ["", f"FIX {len(r['findings'])} issue(s)" if r["findings"] else "PASS: no maturity findings"]
+    return "\n".join(out)
 
 
-def print_example() -> None:
-    """Print example assessment JSON."""
-    example = {
-        "organization": "Acme Corp",
-        "teams_assessed": 5,
-        "dimensions": {
-            "values_and_mindset": {"score": 2, "evidence": "Retro actions rarely change how work is planned"},
-            "team_practices": {"score": 3, "evidence": "All 5 teams run sprint planning, review and retro"},
-            "technical_excellence": 2,
-            "product_ownership": 2,
-            "leadership_support": 3,
-            "continuous_improvement": 2,
-        },
-    }
-    print(json.dumps(example, indent=2))
+EXAMPLE = {
+    "organization": "Acme Corp", "teams_assessed": 5,
+    "dimensions": {
+        "values_and_mindset": {"score": 3, "evidence": "Teams drop work when the sprint goal changes"},
+        "team_practices": {"score": 3, "evidence": "All 5 teams run planning, review and retro"},
+        "technical_excellence": {"score": 3, "evidence": "CI runs on every merge, 2 of 5 teams deploy weekly"},
+        "product_ownership": {"score": 3, "evidence": "Each team has a named PO with a ranked backlog"},
+        "leadership_support": {"score": 3, "evidence": "Blockers escalated in standup are cleared within 2 days"},
+        "continuous_improvement": {"score": 3, "evidence": "Retro actions reviewed at the next retro"}}}
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score organizational agile maturity across 6 dimensions."
-    )
-    parser.add_argument("--assessment", type=str, help="Path to assessment JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example assessment JSON and exit")
-    args = parser.parse_args()
-
-    if args.example:
-        print_example()
-        return
-
-    if not args.assessment:
-        parser.error("--assessment is required (use --example to see the expected format)")
-
-    data = load_assessment(args.assessment)
-    evidence = normalize_dimensions(data)
-    errors = validate_assessment(data)
-    if errors:
-        print("Validation errors:", file=sys.stderr)
-        for e in errors:
-            print(f"  - {e}", file=sys.stderr)
-        sys.exit(2)
-
-    result = score_maturity(data)
-    result["evidence"] = evidence
-    result["warnings"] = [f"no evidence statement for '{d}' - treat its score as unverified"
-                          for d in DIMENSIONS if not evidence.get(d)]
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print_report(result)
+    p = argparse.ArgumentParser(description="Check an agile maturity assessment for missing evidence, uneven or weak dimensions. Exit 0 clean, 1 findings, 2 bad input.")
+    p.add_argument("input", nargs="?", help="assessment JSON file")
+    p.add_argument("--assessment", dest="legacy", help="same as the positional file (legacy)")
+    p.add_argument("--input", dest="opt_input", help="same as the positional file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--example", action="store_true", help="print the input shape and exit")
+    a = p.parse_args()
+    if a.example:
+        print(json.dumps(EXAMPLE, indent=2))
+        return 0
+    path = a.input or a.opt_input or a.legacy
+    try:
+        if not path:
+            raise InputError("no input file given (see --help, --example shows the shape)")
+        org, teams, dims = parse(load(path))
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    res = analyze(org, teams, dims)
+    print(json.dumps(res, indent=2) if (a.json or a.format == "json") else render(res))
+    return 1 if res["findings"] else 0
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
-        sys.exit(2)
+    sys.exit(main())

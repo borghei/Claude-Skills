@@ -36,8 +36,8 @@ This guide covers the 21 production-ready business and growth skills, organized 
 
 **Usage:**
 ```bash
-python customer-success-manager/scripts/health_score_calculator.py customer_data.json
-python customer-success-manager/scripts/health_score_calculator.py customer_data.json --format json
+python3 customer-success-manager/scripts/health_score_calculator.py customer-success-manager/assets/sample_customer_data.json
+python3 customer-success-manager/scripts/health_score_calculator.py customer-success-manager/assets/sample_customer_data.json --format json
 ```
 
 #### 2. Churn Risk Analyzer (`customer-success-manager/scripts/churn_risk_analyzer.py`)
@@ -52,8 +52,8 @@ python customer-success-manager/scripts/health_score_calculator.py customer_data
 
 **Usage:**
 ```bash
-python customer-success-manager/scripts/churn_risk_analyzer.py customer_data.json
-python customer-success-manager/scripts/churn_risk_analyzer.py customer_data.json --format json
+python3 customer-success-manager/scripts/churn_risk_analyzer.py customer-success-manager/assets/sample_customer_data.json
+python3 customer-success-manager/scripts/churn_risk_analyzer.py customer-success-manager/assets/sample_customer_data.json --format json
 ```
 
 #### 3. Expansion Opportunity Scorer (`customer-success-manager/scripts/expansion_opportunity_scorer.py`)
@@ -68,8 +68,8 @@ python customer-success-manager/scripts/churn_risk_analyzer.py customer_data.jso
 
 **Usage:**
 ```bash
-python customer-success-manager/scripts/expansion_opportunity_scorer.py customer_data.json
-python customer-success-manager/scripts/expansion_opportunity_scorer.py customer_data.json --format json
+python3 customer-success-manager/scripts/expansion_opportunity_scorer.py customer-success-manager/assets/sample_customer_data.json
+python3 customer-success-manager/scripts/expansion_opportunity_scorer.py customer-success-manager/assets/sample_customer_data.json --format json
 ```
 
 ### Sales Engineer Tools
@@ -86,8 +86,8 @@ python customer-success-manager/scripts/expansion_opportunity_scorer.py customer
 
 **Usage:**
 ```bash
-python sales-engineer/scripts/rfp_response_analyzer.py rfp_data.json
-python sales-engineer/scripts/rfp_response_analyzer.py rfp_data.json --format json
+python3 sales-engineer/scripts/rfp_response_analyzer.py sales-engineer/assets/sample_rfp_data.json
+python3 sales-engineer/scripts/rfp_response_analyzer.py sales-engineer/assets/sample_rfp_data.json --format json
 ```
 
 #### 5. Competitive Matrix Builder (`sales-engineer/scripts/competitive_matrix_builder.py`)
@@ -102,8 +102,8 @@ python sales-engineer/scripts/rfp_response_analyzer.py rfp_data.json --format js
 
 **Usage:**
 ```bash
-python sales-engineer/scripts/competitive_matrix_builder.py competitive_data.json
-python sales-engineer/scripts/competitive_matrix_builder.py competitive_data.json --format json
+python3 sales-engineer/scripts/competitive_matrix_builder.py sales-engineer/assets/sample_competitive_data.json
+python3 sales-engineer/scripts/competitive_matrix_builder.py sales-engineer/assets/sample_competitive_data.json --format json
 ```
 
 #### 6. POC Planner (`sales-engineer/scripts/poc_planner.py`)
@@ -118,8 +118,8 @@ python sales-engineer/scripts/competitive_matrix_builder.py competitive_data.jso
 
 **Usage:**
 ```bash
-python sales-engineer/scripts/poc_planner.py poc_data.json
-python sales-engineer/scripts/poc_planner.py poc_data.json --format json
+python3 sales-engineer/scripts/poc_planner.py sales-engineer/assets/sample_poc_brief.json
+python3 sales-engineer/scripts/poc_planner.py sales-engineer/assets/sample_poc_brief.json --format json
 ```
 
 ### Revenue Operations Tools
@@ -136,8 +136,8 @@ python sales-engineer/scripts/poc_planner.py poc_data.json --format json
 
 **Usage:**
 ```bash
-python revenue-operations/scripts/pipeline_analyzer.py pipeline_data.json
-python revenue-operations/scripts/pipeline_analyzer.py pipeline_data.json --format json
+python3 revenue-operations/scripts/pipeline_analyzer.py revenue-operations/assets/sample_pipeline_data.json
+python3 revenue-operations/scripts/pipeline_analyzer.py revenue-operations/assets/sample_pipeline_data.json --format json
 ```
 
 #### 8. Forecast Accuracy Tracker (`revenue-operations/scripts/forecast_accuracy_tracker.py`)
@@ -152,8 +152,8 @@ python revenue-operations/scripts/pipeline_analyzer.py pipeline_data.json --form
 
 **Usage:**
 ```bash
-python revenue-operations/scripts/forecast_accuracy_tracker.py forecast_data.json
-python revenue-operations/scripts/forecast_accuracy_tracker.py forecast_data.json --format json
+python3 revenue-operations/scripts/forecast_accuracy_tracker.py revenue-operations/assets/sample_forecast_data.json
+python3 revenue-operations/scripts/forecast_accuracy_tracker.py revenue-operations/assets/sample_forecast_data.json --format json
 ```
 
 #### 9. GTM Efficiency Calculator (`revenue-operations/scripts/gtm_efficiency_calculator.py`)
@@ -169,8 +169,8 @@ python revenue-operations/scripts/forecast_accuracy_tracker.py forecast_data.jso
 
 **Usage:**
 ```bash
-python revenue-operations/scripts/gtm_efficiency_calculator.py gtm_data.json
-python revenue-operations/scripts/gtm_efficiency_calculator.py gtm_data.json --format json
+python3 revenue-operations/scripts/gtm_efficiency_calculator.py revenue-operations/assets/sample_gtm_data.json
+python3 revenue-operations/scripts/gtm_efficiency_calculator.py revenue-operations/assets/sample_gtm_data.json --format json
 ```
 
 ## Quality Standards
@@ -179,7 +179,7 @@ python revenue-operations/scripts/gtm_efficiency_calculator.py gtm_data.json --f
 - Use standard library only (no external dependencies)
 - Support both JSON and human-readable output via `--format` flag
 - Provide clear error messages for invalid input
-- Return appropriate exit codes
+- Exit 0 clean, 1 findings, 2 bad input
 - Process files locally (no API calls)
 - Include argparse CLI with `--help` support
 

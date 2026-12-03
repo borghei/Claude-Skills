@@ -2,8 +2,10 @@
 name: ideal-customer-profile
 description: >
   Defines which accounts to sell to across eight dimensions with explicit
-  exclusions, then scores real accounts against that profile. Use when defining or refining
-  an ICP, building a qualification rubric, or diagnosing poor pipeline.
+  exclusions, audits the definition for gaps, and scores real accounts 0-3 per
+  criterion into strong / workable / marginal / disqualify bands. Use when defining
+  or refining an ICP, building a qualification rubric, ranking an account list, or
+  diagnosing poor pipeline.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -56,13 +58,19 @@ python3 project-management/gtm/ideal-customer-profile/scripts/icp_scorer.py \
 ```bash
 # Thin ICP (4 of 8 dimensions, no exclusions): exit 1
 python3 project-management/gtm/ideal-customer-profile/scripts/icp_scorer.py \
-  --input project-management/gtm/ideal-customer-profile/assets/sample_icp_flawed.json --mode validate --format markdown
+  --input project-management/gtm/ideal-customer-profile/assets/flawed_icp.json --mode validate --format markdown
 ```
 
 ```bash
-# Rank four accounts: Northwind 95 strong, Contoso 68 workable, Fabrikam 45 marginal, Tailspin 20 disqualify
+# Rank four accounts (sample bands: strong, workable, marginal, disqualify)
 python3 project-management/gtm/ideal-customer-profile/scripts/icp_scorer.py \
-  --input project-management/gtm/ideal-customer-profile/assets/sample_accounts.json --mode score --format markdown
+  --input project-management/gtm/ideal-customer-profile/assets/sample_accounts.json --mode score --format text
+```
+
+```bash
+# Accounts with missing or out-of-range ratings: exit 1, accounts left unscored, never zero
+python3 project-management/gtm/ideal-customer-profile/scripts/icp_scorer.py \
+  --input project-management/gtm/ideal-customer-profile/assets/flawed_accounts.json --mode score
 ```
 
 ```bash
@@ -70,11 +78,32 @@ python3 project-management/gtm/ideal-customer-profile/scripts/icp_scorer.py \
 python3 project-management/gtm/ideal-customer-profile/scripts/icp_scorer.py --help
 ```
 
+Real output of the thin-ICP command (excerpt):
+
+```
+# ICP validation: Companies that need HR analytics
+Read 4 dimension(s); 3/8 defined with content.
+
+## Findings
+- [fail] tech_stack: (missing) -> all eight dimensions are required. Fix: Add "tech_stack". List the tools a target already runs, e.g. "Workday", "BambooHR".
+- [warn] buyer_persona: HR -> fewer than 3 words is too thin to qualify on (heuristic). Fix: Name the title and reporting line, ...
+
+FIX 11 issues
+```
+
 ## Tools Overview
 
-`icp_scorer.py` is the quality gate for this skill. **What the scorer checks:** validate mode counts the eight dimensions marked defined (fail under six), warns when firmographics are not specific, triggers are not listed, the addressable list is missing or under 200, or there are no disqualification criteria. Score mode normalises the weights to 100, converts each 0-3 rating to a share of its weight, and bands at 80 / 60 / 40. The `defined` and `specific` flags are self-reported: read the definitions too.
+`icp_scorer.py` is the quality gate. **Validate mode** (input has `dimensions`) requires all eight dimensions, each marked `defined` and carrying content; it fails when fewer than six have content, and warns on vague terms, thin text, non-specific firmographics, a missing or under-200 `list_size` (heuristic) and absent disqualification criteria. `list_size` is read from `dimensions.reachability.list_size`, or from a top-level `list_size` as a fallback; a non-numeric value in either place exits 2. **Score mode** (input has `accounts`) normalises weights to 100, converts each 0-3 rating to a share of its weight, and bands at 80 / 60 / 40 (heuristic cut-offs). `scoring_weights` keys must be among the eight default criteria (`industry_fit`, `size_fit`, `geography`, `tech_stack_fit`, `buyer_role_match`, `trigger_event_present`, `budget_authority`, `timeline`); unknown keys, booleans, strings and negative or all-zero weights exit 2. The `defined` and `specific` flags and all ratings are self-reported: read the definitions too.
 
-**Exit codes:** `0` no fail findings · `1` validate: fewer than six dimensions defined; score: no accounts · `2` unreadable file, invalid JSON or a top level that is not an object. `--mode` is required. JSON by default, `--format markdown`, `--output FILE`.
+Flags: input as positional file or `--input`; `--mode validate|score` (optional, inferred from the input); `--format text|json` (`markdown` and `--json` are aliases); `--output FILE`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings: validate gaps or warnings; score missing or out-of-range ratings (account left unscored) |
+| 2 | Unusable input: unreadable file, invalid JSON, top level not an object, no `dimensions`/`accounts`, bad `scoring_weights` (unknown key, boolean, non-number, negative), non-numeric `list_size`. One-line message on stderr |
 
 ## Workflow
 
@@ -131,8 +160,11 @@ More: `references/icp-refinement-from-data.md`.
 |------|---------|
 | `scripts/icp_scorer.py` | ICP validation and account scoring |
 | `assets/sample_icp.json` | Complete eight-dimension ICP; validate exits 0 |
-| `assets/sample_icp_flawed.json` | Thin ICP; validate exits 1 |
-| `assets/sample_accounts.json` | Four accounts across all four bands |
+| `assets/flawed_icp.json` | Thin ICP; validate exits 1 |
+| `assets/malformed_icp.json` | Unusable input; exits 2 |
+| `assets/flawed_accounts.json` | Accounts with bad ratings; score exits 1 |
+| `assets/contract.json` | Contract-check runs for every command |
+| `assets/sample_accounts.json` | Four accounts across all four bands; score exits 0 |
 | `assets/icp_template.md` | Fill-in template |
 
 ## Reference Documentation

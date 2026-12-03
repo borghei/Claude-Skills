@@ -1,0 +1,4 @@
+[
+  {"id": "q1", "question": "How long do refunds take?", "answer": "Refunds are issued to the original payment method within 5 business days of approval."},
+  {"id": "q2", "question": "What is the API rate limit?", "answer": "The API rate limit is 100 requests per minute per workspace token."}
+]

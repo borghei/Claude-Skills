@@ -10,6 +10,7 @@ Usage:
     python e2e_test_scaffolder.py pages/ --include-pom --routes "/login,/dashboard"
 """
 
+import contextlib
 import os
 import sys
 import json
@@ -640,6 +641,8 @@ class E2ETestScaffolder:
         routes = scanner.scan(self.routes_filter)
 
         print(f"Found {len(routes)} routes")
+        if not routes:
+            raise ValueError(f"no routes found under {self.source_path}")
 
         # Create output directories
         self.output_path.mkdir(parents=True, exist_ok=True)
@@ -721,6 +724,7 @@ class E2ETestScaffolder:
 
         print('')
         print(f"Summary: {len(routes)} routes, {len(self.results['generated_files'])} files generated")
+        print(f"PASS scaffolded {len(routes)} routes under {self.output_path}")
 
         return self.results
 
@@ -790,12 +794,19 @@ Examples:
         help='Enable verbose output'
     )
     parser.add_argument(
+        '--format', '-f',
+        choices=['text', 'json'],
+        default='text',
+        help='Output format (default: text)'
+    )
+    parser.add_argument(
         '--json',
         action='store_true',
-        help='Output results as JSON'
+        help='Alias for --format json'
     )
 
     args = parser.parse_args()
+    as_json = args.json or args.format == 'json'
 
     try:
         scaffolder = E2ETestScaffolder(
@@ -806,9 +817,10 @@ Examples:
             verbose=args.verbose
         )
 
-        results = scaffolder.run()
+        with contextlib.redirect_stdout(sys.stderr if as_json else sys.stdout):
+            results = scaffolder.run()
 
-        if args.json:
+        if as_json:
             print(json.dumps(results, indent=2))
 
     except Exception as e:

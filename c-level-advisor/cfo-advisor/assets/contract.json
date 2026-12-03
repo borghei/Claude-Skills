@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/cfo_common.py"],
+  "runs": [
+    {"tool": "scripts/burn_rate_calculator.py", "args": ["assets/sample_burn.json"], "exit": 0},
+    {"tool": "scripts/burn_rate_calculator.py", "args": ["assets/flawed_burn.json"], "exit": 1},
+    {"tool": "scripts/burn_rate_calculator.py", "args": ["assets/malformed_burn.json"], "exit": 2},
+    {"tool": "scripts/burn_rate_calculator.py", "args": ["assets/flawed_burn.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/financial_health_scorer.py", "args": ["assets/sample_health.json"], "exit": 0},
+    {"tool": "scripts/financial_health_scorer.py", "args": ["assets/flawed_health.json"], "exit": 1},
+    {"tool": "scripts/financial_health_scorer.py", "args": ["assets/malformed_health.json"], "exit": 2},
+    {"tool": "scripts/financial_health_scorer.py", "args": ["assets/flawed_health.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/scenario_modeler.py", "args": ["assets/sample_scenarios.json"], "exit": 0},
+    {"tool": "scripts/scenario_modeler.py", "args": ["assets/flawed_scenarios.json"], "exit": 1},
+    {"tool": "scripts/scenario_modeler.py", "args": ["assets/malformed_scenarios.json"], "exit": 2},
+    {"tool": "scripts/scenario_modeler.py", "args": ["assets/flawed_scenarios.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

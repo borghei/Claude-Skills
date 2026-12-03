@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/engager_segmenter.py",
+      "args": [
+        "--input",
+        "assets/sample_engagers.csv",
+        "--target",
+        "assets/sample_target_audience.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/engager_segmenter.py",
+      "args": [
+        "--input",
+        "assets/flawed_engagers.csv",
+        "--target",
+        "assets/sample_target_audience.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/engager_segmenter.py",
+      "args": [
+        "--input",
+        "assets/malformed_engagers.csv",
+        "--target",
+        "assets/sample_target_audience.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/engager_segmenter.py",
+      "args": [
+        "--input",
+        "assets/malformed_nonsense_headlines.csv",
+        "--target",
+        "assets/sample_target_audience.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/engager_segmenter.py",
+      "args": [
+        "--input",
+        "assets/sample_engagers_earlier_post.json",
+        "assets/sample_engagers.csv",
+        "--target",
+        "assets/sample_target_audience.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/segment_rules.py",
+      "args": [
+        "--list-rules"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/segment_rules.py",
+      "args": [
+        "--classify",
+        "Director of Site Reliability Engineering at Example Bank",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/segment_rules.py",
+      "args": [
+        "--classify",
+        "asdf qwer"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/segment_rules.py",
+      "args": [
+        "--classify",
+        ""
+      ],
+      "exit": 2
+    }
+  ]
+}

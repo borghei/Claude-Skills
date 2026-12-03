@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/leadership_assessment.py", "args": ["--input", "assets/sample_ratings.json"], "exit": 0},
+    {"tool": "scripts/leadership_assessment.py", "args": ["--input", "assets/flawed_ratings.json"], "exit": 1},
+    {"tool": "scripts/leadership_assessment.py", "args": ["--input", "assets/malformed_ratings.json"], "exit": 2},
+    {"tool": "scripts/leadership_assessment.py", "args": ["--input", "assets/flawed_ratings.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/leadership_assessment.py", "args": ["--name", "X", "--role", "CEO"], "exit": 2},
+    {"tool": "scripts/coaching_plan_generator.py", "args": ["--gaps", "delegation,self_awareness", "--start-date", "2027-01-11"], "exit": 0},
+    {"tool": "scripts/coaching_plan_generator.py", "args": ["--gaps", "delegation", "--start-date", "2027-01-11", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/coaching_plan_generator.py", "args": ["--gaps", "nonsense"], "exit": 2},
+    {"tool": "scripts/coaching_plan_generator.py", "args": ["--gaps", "delegation", "--start-date", "soon"], "exit": 2},
+    {"tool": "scripts/goal_tracker.py", "args": ["report", "--store", "assets/sample_goals.json"], "exit": 0},
+    {"tool": "scripts/goal_tracker.py", "args": ["report", "--store", "assets/flawed_goals.json"], "exit": 1},
+    {"tool": "scripts/goal_tracker.py", "args": ["report", "--store", "assets/malformed_goals.json"], "exit": 2},
+    {"tool": "scripts/goal_tracker.py", "args": ["report", "--store", "assets/flawed_goals.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/goal_tracker.py", "args": ["list", "--store", "assets/sample_goals.json"], "exit": 0},
+    {"tool": "scripts/goal_tracker.py", "args": ["update", "--store", "assets/sample_goals.json", "--id", "1", "--progress", "60"], "exit": 0},
+    {"tool": "scripts/goal_tracker.py", "args": ["add", "--store", "assets/sample_goals.json", "--goal", "Weekly review", "--deadline", "soon"], "exit": 2}
+  ]
+}

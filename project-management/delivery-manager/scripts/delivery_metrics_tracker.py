@@ -78,10 +78,30 @@ NO_DATA = "Insufficient data"
 MIN_DEPLOYS, MIN_INCIDENTS, MIN_FREQ_WINDOW_DAYS = 5, 2, 28
 
 
+class InputError(Exception):
+    """Unusable input: reported as one line, exit code 2."""
+
+
 def load_data(path: str) -> dict:
-    """Load delivery data from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+    """Load delivery data from a JSON file ('-' reads stdin)."""
+    try:
+        if path == "-":
+            data = json.load(sys.stdin)
+        else:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}")
+    except ValueError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object with 'deployments' and 'incidents'")
+    for key in ("deployments", "incidents"):
+        if key in data and not (isinstance(data[key], list) and all(isinstance(r, dict) for r in data[key])):
+            raise InputError(f"'{key}' must be a list of objects")
+    if not data.get("deployments"):
+        raise InputError("no deployments in the file; nothing to measure (run with --example to see the shape)")
+    return data
 
 
 def parse_dt(s: str) -> datetime:
@@ -117,7 +137,7 @@ def classify(metric_name: str, value: float) -> str:
 
 def analyze_delivery(data: dict, period_days: int = 30) -> dict:
     """Calculate DORA metrics from delivery data."""
-    service = data.get("service", "Unknown")
+    service = data.get("service") or "(unnamed service)"
     deployments = data.get("deployments", [])
     incidents = data.get("incidents", [])
 
@@ -159,6 +179,8 @@ def analyze_delivery(data: dict, period_days: int = 30) -> dict:
 
     # 2. Lead Time for Changes
     lead_times = []
+    lead_detail = []  # (hours, date)
+    skipped_lead = 0
     for d in period_deployments:
         if "commit_time" in d and "deploy_time" in d:
             try:
@@ -167,10 +189,15 @@ def analyze_delivery(data: dict, period_days: int = 30) -> dict:
                 lt_hours = (deploy_dt - commit_dt).total_seconds() / 3600
                 if lt_hours >= 0:
                     lead_times.append(round(lt_hours, 1))
+                    lead_detail.append((round(lt_hours, 1), d["date"]))
+                else:
+                    skipped_lead += 1
             except ValueError:
-                pass
-    avg_lead_time = round(sum(lead_times) / len(lead_times), 1) if lead_times else 0
-    median_lead_time = sorted(lead_times)[len(lead_times) // 2] if lead_times else 0
+                skipped_lead += 1
+        else:
+            skipped_lead += 1
+    avg_lead_time = round(sum(lead_times) / len(lead_times), 1) if lead_times else None
+    median_lead_time = sorted(lead_times)[len(lead_times) // 2] if lead_times else None
 
     # 3. Change Failure Rate
     failed = sum(1 for d in period_deployments if d.get("failed", False) or d.get("rolled_back", False))
@@ -178,6 +205,8 @@ def analyze_delivery(data: dict, period_days: int = 30) -> dict:
 
     # 4. Failed Deployment Recovery Time (formerly MTTR)
     recovery_times = []
+    recovery_detail = []  # (hours, id)
+    unresolved = []
     for inc in period_incidents:
         if "detected" in inc and "resolved" in inc:
             try:
@@ -186,9 +215,12 @@ def analyze_delivery(data: dict, period_days: int = 30) -> dict:
                 rt_hours = (resolved - detected).total_seconds() / 3600
                 if rt_hours >= 0:
                     recovery_times.append(round(rt_hours, 1))
+                    recovery_detail.append((round(rt_hours, 1), inc.get("id", inc["detected"])))
             except ValueError:
                 pass
-    avg_mttr = round(sum(recovery_times) / len(recovery_times), 1) if recovery_times else 0
+        elif "detected" in inc:
+            unresolved.append(inc.get("id", inc["detected"]))
+    avg_mttr = round(sum(recovery_times) / len(recovery_times), 1) if recovery_times else None
 
     # 5. Deployment Rework Rate (optional) - only when the data marks rework
     rework_rate = None
@@ -216,7 +248,7 @@ def analyze_delivery(data: dict, period_days: int = 30) -> dict:
             "median": median_lead_time,
             "unit": "hours",
             "sample_size": len(lead_times),
-            "classification": classify("lead_time_hours", avg_lead_time) if len(lead_times) >= MIN_DEPLOYS else NO_DATA,
+            "classification": classify("lead_time_hours", avg_lead_time) if avg_lead_time is not None and len(lead_times) >= MIN_DEPLOYS else NO_DATA,
         },
         "change_failure_rate": {
             "value": cfr,
@@ -230,7 +262,7 @@ def analyze_delivery(data: dict, period_days: int = 30) -> dict:
             "unit": "hours",
             "incidents_in_period": len(period_incidents),
             "sample_size": len(recovery_times),
-            "classification": classify("failed_deployment_recovery_hours", avg_mttr) if len(recovery_times) >= MIN_INCIDENTS else NO_DATA,
+            "classification": classify("failed_deployment_recovery_hours", avg_mttr) if avg_mttr is not None and len(recovery_times) >= MIN_INCIDENTS else NO_DATA,
         },
     }
     # Legacy alias: same object under the old key for existing consumers.
@@ -256,73 +288,148 @@ def analyze_delivery(data: dict, period_days: int = 30) -> dict:
     else:
         overall = "Low"
 
-    # Recommendations
-    recs = []
-    for name in classified:
-        m = metrics[name]
-        if m["classification"] in ("Low", "Medium"):
-            if name == "deployment_frequency":
-                recs.append("Increase deployment frequency by reducing batch size and automating the release pipeline.")
-            elif name == "lead_time":
-                recs.append("Reduce lead time by improving CI/CD pipeline speed, automating testing, and reducing approval gates.")
-            elif name == "change_failure_rate":
-                recs.append("Lower change failure rate by improving test coverage, adding canary deployments, and enhancing code review practices.")
-            elif name == "failed_deployment_recovery_time":
-                recs.append("Improve failed deployment recovery time (formerly MTTR) by investing in observability (logging, tracing, alerting) and pre-defined runbooks.")
+    # Deploys with no failed/rolled_back key are counted as succeeded; say so.
+    no_outcome = sum(1 for d in period_deployments if "failed" not in d and "rolled_back" not in d)
+    parsed = {
+        "deployments_in_window": deploy_count,
+        "deployments_outside_window_or_unparseable": len(deployments) - deploy_count,
+        "deployments_without_failed_flag_counted_as_ok": no_outcome,
+        "lead_time_samples": len(lead_times),
+        "lead_time_skipped_missing_or_negative": skipped_lead,
+        "incidents_in_window": len(period_incidents),
+        "incidents_unresolved": len(unresolved),
+    }
+
+    # Findings: every one quotes the input, names the rule and gives a concrete fix.
+    findings = []
+    weeks_in_window = period_days / 7
+
+    def tier_edge(name, cls):
+        order = ["Low", "Medium", "High", "Elite"]
+        nxt = order[order.index(cls) + 1]
+        b = DORA_BENCHMARKS[name][nxt.lower()]
+        return nxt, b
+
+    m = metrics["deployment_frequency"]
+    if m["classification"] in ("Low", "Medium"):
+        nxt, b = tier_edge("deployment_frequency", m["classification"])
+        need = int(-(-b["threshold_per_week"] * weeks_in_window // 1))
+        findings.append({
+            "metric": "deployment_frequency",
+            "input": f"{deploy_count} deploys in {period_days} days = {deploys_per_week}/week",
+            "rule": f"{m['classification']} in the 2024 DORA performance levels; {nxt} starts at {b['threshold_per_week']}/week (tool band edge)",
+            "fix": f"Ship at least {need} deploys in a {period_days}-day window ({max(0, need - deploy_count)} more than now): split the largest change set into releases that go out on their own.",
+        })
+    m = metrics["lead_time"]
+    if m["classification"] in ("Low", "Medium"):
+        nxt, b = tier_edge("lead_time_hours", m["classification"])
+        slow = sorted(lead_detail, reverse=True)[:2]
+        findings.append({
+            "metric": "lead_time",
+            "input": f"average {m['value']}h commit to deploy over {len(lead_times)} deploys; slowest: " + ", ".join(f"{d} ({h}h)" for h, d in slow),
+            "rule": f"{m['classification']} in the 2024 DORA performance levels; {nxt} needs <= {b['threshold']}h",
+            "fix": f"Take the deploy of {slow[0][1]} ({slow[0][0]}h) and time each stage (review wait, CI, approval, release window); remove the longest wait first. Target average <= {b['threshold']}h.",
+        })
+    m = metrics["change_failure_rate"]
+    if m["classification"] in ("Low", "Medium"):
+        nxt, b = tier_edge("change_failure_rate_pct", m["classification"])
+        fdates = [d["date"] for d in period_deployments if d.get("failed") or d.get("rolled_back")]
+        allowed = int(deploy_count * b["threshold"] // 100)
+        findings.append({
+            "metric": "change_failure_rate",
+            "input": f"{failed} of {deploy_count} deploys failed or rolled back ({m['value']}%): " + ", ".join(fdates),
+            "rule": f"{m['classification']} (tool bands 5/10/20%, derived from the 2024 DORA performance levels); {nxt} needs <= {b['threshold']}%",
+            "fix": f"At this volume {nxt} allows {allowed} failed deploys, you had {failed}. For each failed deploy above, add the check that would have caught it (test, canary stage or feature flag) before the next release.",
+        })
+    m = metrics["failed_deployment_recovery_time"]
+    if m["classification"] in ("Low", "Medium"):
+        nxt, b = tier_edge("failed_deployment_recovery_hours", m["classification"])
+        worst = sorted(recovery_detail, reverse=True)[:2]
+        findings.append({
+            "metric": "failed_deployment_recovery_time",
+            "input": f"average {m['value']}h detected to resolved over {len(recovery_times)} incidents; slowest: " + ", ".join(f"{i} ({h}h)" for h, i in worst),
+            "rule": f"{m['classification']} in the 2024 DORA performance levels; {nxt} needs < {b['threshold']}h",
+            "fix": f"Write the post-mortem for {worst[0][1]} and split its {worst[0][0]}h into detect, decide and fix; automate the rollback step if 'decide' dominates.",
+        })
+    if unresolved:
+        findings.append({
+            "metric": "incidents",
+            "input": "incidents without a 'resolved' time: " + ", ".join(str(u) for u in unresolved),
+            "rule": "recovery time cannot be computed for an open incident",
+            "fix": "Add 'resolved' to each (or confirm it is still open); until then recovery time ignores it.",
+        })
 
     warnings = [f"{k}: below the minimum sample ({MIN_DEPLOYS} deploys, {MIN_INCIDENTS} incidents), not classified" for k in classified
                 if metrics[k]["classification"] == NO_DATA]
+    if no_outcome:
+        warnings.append(f"{no_outcome} deploy(s) have no 'failed' or 'rolled_back' key and were counted as succeeded")
     if deploy_count == 0:
         warnings.append(f"no deployments between {cutoff:%Y-%m-%d} and {now:%Y-%m-%d}; widen --period or set as_of")
+    next_actions = [f["fix"] for f in findings[:3]]
+    if overall == NO_DATA:
+        verdict = f"BLOCKED: too few records to classify any metric ({deploy_count} deploys, {len(recovery_times)} resolved incidents in the window)"
+    elif findings:
+        verdict = f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}: overall {overall}"
+    else:
+        verdict = f"PASS: overall {overall}, no Medium or Low metric"
     return {
+        "verdict": verdict,
         "service": service,
         "period_days": period_days,
         "window": [cutoff.strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d")],
+        "read": parsed,
         "warnings": warnings,
         "overall_classification": overall,
         "metrics": metrics,
-        "recommendations": recs,
+        "findings": findings,
+        "next_actions": next_actions,
     }
+
+
+def exit_code(result: dict) -> int:
+    if result["overall_classification"] == NO_DATA:
+        return 2
+    return 1 if result["findings"] else 0
 
 
 def print_report(result: dict) -> None:
     """Print human-readable DORA metrics report."""
-    print(f"\nDORA Metrics Report: {result['service']}")
+    print(f"DORA Metrics Report: {result['service']}")
     print(f"Period: {result['period_days']} days ({result['window'][0]} to {result['window'][1]})")
+    r = result["read"]
+    print(f"Read: {r['deployments_in_window']} deploys in window ({r['deployments_outside_window_or_unparseable']} outside or unparseable), "
+          f"{r['lead_time_samples']} lead-time samples ({r['lead_time_skipped_missing_or_negative']} skipped), "
+          f"{r['incidents_in_window']} incidents ({r['incidents_unresolved']} unresolved)")
     print("=" * 60)
-    print(f"Overall Classification: {result['overall_classification']}")
-    print()
+    print(f"Overall: {result['overall_classification']}\n")
 
     m = result["metrics"]
-
     df = m["deployment_frequency"]
-    print(f"Deployment Frequency:   {df['value']} {df['unit']} ({df['total_in_period']} total)")
-    print(f"  Classification: {df['classification']}")
-
+    print(f"Deployment Frequency:   {df['value']} {df['unit']} ({df['total_in_period']} total)  -> {df['classification']}")
     lt = m["lead_time"]
-    print(f"Lead Time for Changes:  {lt['value']}h avg, {lt['median']}h median (n={lt['sample_size']})")
-    print(f"  Classification: {lt['classification']}")
-
+    lt_txt = f"{lt['value']}h avg, {lt['median']}h median (n={lt['sample_size']})" if lt["value"] is not None else "no commit_time/deploy_time pairs"
+    print(f"Lead Time for Changes:  {lt_txt}  -> {lt['classification']}")
     cfr = m["change_failure_rate"]
-    print(f"Change Failure Rate:    {cfr['value']}% ({cfr['failed_deploys']}/{cfr['total_deploys']} failed)")
-    print(f"  Classification: {cfr['classification']}")
-
-    mttr = m["failed_deployment_recovery_time"]
-    print(f"Failed Deploy Recovery: {mttr['value']}h avg ({mttr['incidents_in_period']} incidents) [formerly MTTR]")
-    print(f"  Classification: {mttr['classification']}")
-
+    print(f"Change Failure Rate:    {cfr['value']}% ({cfr['failed_deploys']}/{cfr['total_deploys']} failed)  -> {cfr['classification']}")
+    mt = m["failed_deployment_recovery_time"]
+    mt_txt = f"{mt['value']}h avg (n={mt['sample_size']})" if mt["value"] is not None else "no resolved incidents"
+    print(f"Failed Deploy Recovery: {mt_txt}  -> {mt['classification']}")
     rw = m.get("deployment_rework_rate")
     if rw is not None:
-        print(f"Deployment Rework Rate: {rw['value']}% ({rw['rework_deploys']}/{rw['total_deploys']} unplanned fix deploys)")
-        print(f"  Classification: {rw['classification']}")
+        print(f"Deployment Rework Rate: {rw['value']}% ({rw['rework_deploys']}/{rw['total_deploys']} unplanned fix deploys), not classified (no published DORA benchmark)")
 
     for w in result["warnings"]:
         print(f"WARNING: {w}")
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
-    print()
+    if result["findings"]:
+        print("\nFindings:")
+        for i, f in enumerate(result["findings"], 1):
+            print(f"  {i}. [{f['metric']}] {f['input']}")
+            print(f"     Rule: {f['rule']}")
+            print(f"     Fix:  {f['fix']}")
+        print("\nNext actions (ranked):")
+        for i, a in enumerate(result["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{result['verdict']}")
 
 
 def print_example() -> None:
@@ -344,35 +451,47 @@ def print_example() -> None:
     print(json.dumps(example, indent=2))
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Track DORA metrics and delivery health."
+        description="Track DORA metrics and delivery health from a deploy/incident export. "
+                    "Exit 0 clean, 1 findings, 2 unusable input."
     )
-    parser.add_argument("--data", type=str, help="Path to delivery data JSON file")
-    parser.add_argument("--period", type=int, default=30, help="Analysis period in days (default: 30)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example data JSON and exit")
+    parser.add_argument("input", nargs="?", help="Delivery data JSON file ('-' for stdin); same as --data")
+    parser.add_argument("--data", "--input", dest="data", help="Delivery data JSON file")
+    parser.add_argument("--period", type=int, default=30, help="Analysis period in days ending at as_of (default: 30)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--example", action="store_true", help="Print the input shape (not analysed) and exit")
     args = parser.parse_args()
 
     if args.example:
         print_example()
-        return
+        return 0
+    path = args.data or args.input
+    if not path:
+        print("error: give a delivery JSON file (use --example to see the shape)", file=sys.stderr)
+        return 2
+    if args.period < 1:
+        print("error: --period must be at least 1 day", file=sys.stderr)
+        return 2
 
-    if not args.data:
-        parser.error("--data is required (use --example to see the expected format)")
-
-    data = load_data(args.data)
-    result = analyze_delivery(data, args.period)
-
-    if args.json:
+    result = analyze_delivery(load_data(path), args.period)
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
-    else:
+    elif exit_code(result) != 2:
         print_report(result)
+    code = exit_code(result)
+    if code == 2:
+        print(f"error: {result['verdict']}", file=sys.stderr)
+    return code
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
         sys.exit(2)

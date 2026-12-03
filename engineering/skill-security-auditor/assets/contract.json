@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/code_scanner.py",
+      "args": [
+        "assets/sound_formatter.py"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/code_scanner.py",
+      "args": [
+        "assets/flawed_helper.py"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/code_scanner.py",
+      "args": [
+        "assets/malformed/empty.py"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/code_scanner.py",
+      "args": [
+        "assets/flawed_helper.py",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prompt_injection_scanner.py",
+      "args": [
+        "assets/sound_instructions.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prompt_injection_scanner.py",
+      "args": [
+        "assets/flawed_instructions.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prompt_injection_scanner.py",
+      "args": [
+        "assets/malformed/empty.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prompt_injection_scanner.py",
+      "args": [
+        "assets/flawed_instructions.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/supply_chain_checker.py",
+      "args": [
+        "assets/sound_requirements/requirements.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/supply_chain_checker.py",
+      "args": [
+        "assets/flawed_requirements/requirements.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/supply_chain_checker.py",
+      "args": [
+        "assets/malformed/package.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/supply_chain_checker.py",
+      "args": [
+        "assets/flawed_requirements/requirements.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -30,7 +30,7 @@ class ArchitectureDesigner:
         self.app_type = requirements.get('application_type', 'web_application')
         self.expected_users = requirements.get('expected_users', 1000)
         self.requests_per_second = requirements.get('requests_per_second', 10)
-        self.budget_monthly = requirements.get('budget_monthly_usd', 500)
+        self.budget_monthly = requirements.get('budget_monthly_usd')
         self.team_size = requirements.get('team_size', 3)
         self.aws_experience = requirements.get('aws_experience', 'beginner')
         self.compliance_needs = requirements.get('compliance', [])
@@ -65,7 +65,7 @@ class ArchitectureDesigner:
             return self._iot_architecture()
 
         else:
-            return self._serverless_web_architecture()  # Default
+            raise ValueError(f"unknown application_type {self.app_type!r}")
 
     def _serverless_web_architecture(self) -> Dict[str, Any]:
         """Serverless web application pattern."""
@@ -317,7 +317,7 @@ class ArchitectureDesigner:
                 }
             },
             'estimated_cost': {
-                'monthly_usd': 50 + (self.expected_users * 0.005),
+                'monthly_usd': round(50 + (self.expected_users * 0.005), 2),
                 'breakdown': {
                     'AppSync': '5-40 USD',
                     'DynamoDB': '10-50 USD',
@@ -413,7 +413,7 @@ class ArchitectureDesigner:
                 }
             },
             'estimated_cost': {
-                'monthly_usd': 100 + (self.expected_users * 0.01),
+                'monthly_usd': round(100 + (self.expected_users * 0.01), 2),
                 'breakdown': {
                     'EventBridge': '5-20 USD',
                     'Lambda': '20-100 USD',
@@ -594,7 +594,7 @@ class ArchitectureDesigner:
                 }
             },
             'estimated_cost': {
-                'monthly_usd': 50 + (self.expected_users * 0.1),  # Expected_users = device count
+                'monthly_usd': round(50 + (self.expected_users * 0.1), 2),  # Expected_users = device count
                 'breakdown': {
                     'IoT Core': '10-100 USD (per million messages)',
                     'IoT Analytics': '5-50 USD',
@@ -678,7 +678,7 @@ class ArchitectureDesigner:
                 }
             },
             'estimated_cost': {
-                'monthly_usd': self._calculate_three_tier_cost() * 1.8,
+                'monthly_usd': round(self._calculate_three_tier_cost() * 1.8, 2),
                 'breakdown': {
                     'Route 53': '10-30 USD',
                     'CloudFront': '20-100 USD',
@@ -717,7 +717,7 @@ class ArchitectureDesigner:
         cloudfront_cost = max(10, self.expected_users * 0.01)
 
         total = lambda_cost + api_gateway_cost + dynamodb_cost + cloudfront_cost
-        return min(total, self.budget_monthly)  # Cap at budget
+        return round(total, 2)
 
     def _calculate_three_tier_cost(self) -> float:
         """Estimate three-tier architecture cost."""
@@ -728,7 +728,7 @@ class ArchitectureDesigner:
         alb_cost = 25
 
         total = fargate_cost + rds_cost + elasticache_cost + alb_cost
-        return min(total, self.budget_monthly)
+        return round(total, 2)
 
     def _calculate_data_pipeline_cost(self) -> float:
         """Estimate data pipeline cost."""
@@ -739,7 +739,7 @@ class ArchitectureDesigner:
         athena_cost = 15  # Queries
 
         total = kinesis_cost + s3_cost + lambda_cost + athena_cost
-        return min(total, self.budget_monthly)
+        return round(total, 2)
 
     def generate_service_checklist(self) -> List[Dict[str, Any]]:
         """Generate implementation checklist for recommended architecture."""
@@ -820,66 +820,142 @@ EXAMPLE_REQUIREMENTS = {
 }
 
 
+REQUIRED = ("application_type", "expected_users")
+OPTIONAL_DEFAULTS = {"requests_per_second": 10, "data_size_gb": 10, "team_size": 3, "aws_experience": "beginner"}
+HEAVY = ("Modern Three-Tier Application", "Multi-Region High Availability")
+
+
+def _fail(msg):
+    import sys
+    print(f"Error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def validate(req):
+    known = sorted(t.value for t in ApplicationType)
+    missing = [k for k in REQUIRED if k not in req]
+    if missing:
+        _fail(f"missing required field(s): {', '.join(missing)} (run --example for the shape)")
+    if req["application_type"] not in known:
+        _fail(f"application_type {req['application_type']!r} is not one of: {', '.join(known)}")
+    for k in ("expected_users", "requests_per_second", "budget_monthly_usd", "data_size_gb", "team_size"):
+        if k in req and (isinstance(req[k], bool) or not isinstance(req[k], (int, float)) or req[k] <= 0):
+            _fail(f"{k} must be a positive number, got {req[k]!r}")
+    if "compliance" in req and not isinstance(req["compliance"], list):
+        _fail("compliance must be a list of framework names")
+
+
+def find_issues(req, pattern):
+    """Checks of the recommendation against the user's own constraints."""
+    issues = []
+    name = pattern.get("pattern_name", "")
+    est = (pattern.get("estimated_cost") or {}).get("monthly_usd")
+    budget = req.get("budget_monthly_usd")
+    if budget is not None and est is not None and est > budget:
+        alt = "Serverless Web Application" if name in HEAVY else "a smaller tier or a staged rollout"
+        issues.append({
+            "rule": "budget", "input": f"budget_monthly_usd={budget}",
+            "finding": f"{name} is estimated at ${est:,.0f}/month, above the ${budget:,.0f} budget "
+                       f"(heuristic list-price estimate, not a quote).",
+            "fix": f"Raise budget_monthly_usd to at least {int(est) + 1}, or start with {alt}; re-run with the changed input.",
+        })
+    exp = req.get("aws_experience", "beginner")
+    team = req.get("team_size", 3)
+    if name in HEAVY and exp == "beginner":
+        issues.append({
+            "rule": "team-fit (heuristic)", "input": f"aws_experience={exp}, team_size={team}",
+            "finding": f"{name} needs container, database and network operations skills a beginner team lacks.",
+            "fix": "Set the first release on API Gateway + Lambda + DynamoDB (rerun with expected_users below 10000) "
+                   "and plan the move once load measurements justify it.",
+        })
+    if name == "Event-Driven Microservices" and team < 5:
+        issues.append({
+            "rule": "team-fit (heuristic)", "input": f"team_size={team}",
+            "finding": "Event-driven microservices for fewer than 5 engineers means more services than owners.",
+            "fix": "Use application_type=web_application with one Lambda-backed API and split services only when a team owns each.",
+        })
+    return issues
+
+
 def main():
     import argparse
     import json
+    import sys
 
-    parser = argparse.ArgumentParser(description="Recommend an AWS architecture pattern from application requirements.")
-    parser.add_argument("--input", help="Requirements JSON (see --example for the fields)")
+    parser = argparse.ArgumentParser(
+        description="Recommend an AWS architecture pattern from application requirements. "
+                    "Exit 0 = recommendation fits your constraints, 1 = it conflicts with them, 2 = unusable input.")
+    parser.add_argument("input", nargs="?", help="Requirements JSON (same as --input)")
+    parser.add_argument("--input", dest="input_opt", help="Requirements JSON (see --example for the fields)")
     parser.add_argument("--example", action="store_true", help="Print an example requirements file and exit")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
 
     if args.example:
         print(json.dumps(EXAMPLE_REQUIREMENTS, indent=2))
         return
-    if not args.input:
-        parser.error("--input is required (or use --example to see the expected fields)")
+    path = args.input_opt or args.input
+    if not path:
+        _fail("an input file is required: architecture_designer.py REQUIREMENTS.json (or --example for the shape)")
     try:
-        with open(args.input) as f:
-            requirements = json.load(f)
+        with open(path) as f:
+            req = json.load(f)
     except (OSError, ValueError) as e:
-        parser.error(f"cannot read {args.input}: {e}")
-    if not isinstance(requirements, dict):
-        parser.error(f"{args.input} must contain a JSON object (see --example)")
-    known = {t.value for t in ApplicationType}
-    if requirements.get("application_type", "web_application") not in known:
-        import sys
-        print(f"Note: unknown application_type '{requirements.get('application_type')}'; "
-              f"known types: {', '.join(sorted(known))}. Falling back to the default pattern.", file=sys.stderr)
+        _fail(f"cannot read {path}: {e}")
+    if not isinstance(req, dict):
+        _fail(f"{path} must contain a JSON object (see --example)")
+    validate(req)
 
-    designer = ArchitectureDesigner(requirements)
+    designer = ArchitectureDesigner(req)
     pattern = designer.recommend_architecture_pattern()
     checklist = designer.generate_service_checklist()
-    if args.format == "json":
-        print(json.dumps({"pattern": pattern, "checklist": checklist}, indent=2, default=str))
-        return
-    print(f"Recommended pattern: {pattern.get('pattern_name')}")
+    issues = find_issues(req, pattern)
+    assumed = {k: v for k, v in OPTIONAL_DEFAULTS.items() if k not in req}
+    verdict = f"FIX {len(issues)} issue{'s' if len(issues) != 1 else ''}" if issues else "PASS"
+    next_actions = [i["fix"] for i in issues][:3] or [
+        "Price the design in the AWS Pricing Calculator with your real traffic.",
+        "Generate the IaC skeleton: serverless_stack.py --app-name <name>.",
+        "Deploy to a sandbox account and review IAM before production.",
+    ]
+    code = 1 if issues else 0
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "read": {k: req[k] for k in req}, "assumed_defaults": assumed,
+                          "issues": issues, "pattern": pattern, "checklist": checklist,
+                          "next_actions": next_actions}, indent=2, default=str))
+        sys.exit(code)
+    print(f"{verdict}: {pattern.get('pattern_name')} for {req['application_type']}, {req['expected_users']:,.0f} users")
+    print(f"Read: {len(req)} field(s) from {path}" + (f"; assumed defaults: {json.dumps(assumed)}" if assumed else ""))
     print(f"  {pattern.get('description', '')}")
-    print(f"  Use case: {pattern.get('use_case', '')}")
-    cost = pattern.get("estimated_cost")
+    cost = pattern.get("estimated_cost") or {}
     if cost:
-        print(f"  Estimated cost: {cost if not isinstance(cost, dict) else json.dumps(cost)}")
+        print(f"  Estimated cost (heuristic list-price estimate, not a quote): ${cost.get('monthly_usd', 0):,.0f}/month")
+        for svc, rng in (cost.get("breakdown") or {}).items():
+            print(f"    {svc}: {rng}")
     print("Services:")
     for layer, svc in (pattern.get("services") or {}).items():
-        name = svc.get("service") if isinstance(svc, dict) else svc
+        sname = svc.get("service") if isinstance(svc, dict) else svc
         purpose = svc.get("purpose", "") if isinstance(svc, dict) else ""
-        print(f"  - {layer}: {name}" + (f" ({purpose})" if purpose else ""))
+        print(f"  - {layer}: {sname}" + (f" ({purpose})" if purpose else ""))
     for label in ("pros", "cons"):
-        items = pattern.get(label) or []
-        if items:
+        if pattern.get(label):
             print(f"{label.capitalize()}:")
-            for item in items:
+            for item in pattern[label]:
                 print(f"  - {item}")
-    if checklist:
-        print("Checklist:")
-        for item in checklist:
-            if isinstance(item, dict) and "tasks" in item:
-                print(f"  {item.get('phase', '')}:")
-                for task in item["tasks"]:
-                    print(f"    [ ] {task}")
-            else:
-                print(f"  [ ] {item}")
+    if issues:
+        print("Issues:")
+        for i in issues:
+            print(f"  [{i['rule']}] {i['input']}: {i['finding']}\n    Fix: {i['fix']}")
+    print("Checklist:")
+    for item in checklist:
+        print(f"  {item.get('phase', '')}:")
+        for task in item["tasks"]:
+            print(f"    [ ] {task}")
+    print("Next actions:")
+    for n, a in enumerate(next_actions, 1):
+        print(f"  {n}. {a}")
+    sys.exit(code)
 
 
 if __name__ == "__main__":

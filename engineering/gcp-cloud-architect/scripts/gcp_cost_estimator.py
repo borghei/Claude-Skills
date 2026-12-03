@@ -427,6 +427,7 @@ def render_human(lines: list[CostLine], suggestions: list[str]) -> str:
         for s in suggestions:
             out.append(f"  {s}")
     out.append("")
+    out.append(f"ESTIMATE ${total:,.0f}/month across {len(lines)} priced lines (approximate list prices, not a quote)")
     out.append("NOTE: Estimates are approximations using list prices (no SUDs/CUDs).")
     out.append("Always validate with Google Cloud Pricing Calculator for procurement.")
     return "\n".join(out)
@@ -439,20 +440,41 @@ def parse_args() -> argparse.Namespace:
         epilog=__doc__,
     )
     p.add_argument("--workload-config", required=True, help="Path to workload YAML spec")
-    p.add_argument("--format", choices=["human", "json"], default="human")
+    p.add_argument("--format", choices=["text", "human", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
+
+SHAPE_SECTIONS = ("compute", "observability", "network", "identity", "security", "operations")
+
+
+def shape_error(spec: Any) -> str | None:
+    """Return a one-line reason when the spec is not a mapping of correctly typed sections."""
+    if not isinstance(spec, dict) or not spec:
+        return "workload spec is empty or not a mapping (see assets/sample_workload.yaml)"
+    for sec in SHAPE_SECTIONS:
+        if sec in spec and spec[sec] is not None and not isinstance(spec[sec], dict):
+            return f"section '{sec}' must be a mapping of keys, got {type(spec[sec]).__name__}"
+    data = spec.get("data")
+    if data is not None and (not isinstance(data, list) or not all(isinstance(d, dict) for d in data)):
+        return "section 'data' must be a list of service entries (- service: ...)"
+    return None
+
+
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
     try:
         spec = parse_yaml(Path(args.workload_config).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"error: cannot read {args.workload_config}: {e}", file=sys.stderr)
         return 2
-    if not isinstance(spec, dict) or not spec:
-        print("error: workload spec is empty or not a mapping (see assets/sample_workload.yaml)", file=sys.stderr)
+    err = shape_error(spec)
+    if err:
+        print(f"error: {err}", file=sys.stderr)
         return 2
     warnings = spec_warnings(spec)
     for w in warnings:
@@ -466,6 +488,7 @@ def main() -> int:
             {
                 "lines": [asdict(l) for l in lines],
                 "total_monthly_usd": sum(l.monthly_usd for l in lines),
+                "verdict": "ESTIMATE",
                 "suggestions": suggestions,
                 "warnings": warnings,
             },

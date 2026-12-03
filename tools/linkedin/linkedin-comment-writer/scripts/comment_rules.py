@@ -108,8 +108,8 @@ RULES: List[Dict[str, str]] = [
      "fix": "Delete the praise and say what you would add, question or dispute."},
     {"id": "CW-04", "level": "block", "title": "Echoes the post back to its author",
      "fix": "Stop summarising. Start from the sentence where your view departs."},
-    {"id": "CW-05", "level": "warn", "title": "Not anchored to this post",
-     "fix": "Name the specific claim you are responding to."},
+    {"id": "CW-05", "level": "warn", "title": "Not anchored to this post (blocks at zero shared words)",
+     "fix": "Name the specific claim you are responding to, using the author's own term for it."},
     {"id": "CW-06", "level": "block", "title": "No checkable specific",
      "fix": "Add a number, a named case, a dated event, or a real question."},
     {"id": "CW-07", "level": "block", "title": "Pitches from someone else's thread",
@@ -223,9 +223,17 @@ def output(data: Dict[str, Any], fmt: str) -> None:
           f"{vocab['injection_patterns']} injection patterns")
 
 
+class _OneLineParser(argparse.ArgumentParser):
+    """Argparse that reports bad arguments in one line and exits 2."""
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        print("ERROR: " + message.splitlines()[0], file=sys.stderr)
+        sys.exit(2)
+
+
 def main() -> None:
     """Parse arguments and print the rule catalogue."""
-    parser = argparse.ArgumentParser(
+    parser = _OneLineParser(
         description="Print the rule catalogue used by comment_linter.py. "
                     "Offline; reads nothing and writes nothing.",
         epilog="Exit codes: 0 catalogue printed, 2 bad arguments.")

@@ -1,0 +1,4 @@
+{"company": "SoundCo", "stage": "Series B", "arr": 12000000, "prev_quarter_arr": 10500000, "revenue_growth_pct": 70,
+ "profit_margin_pct": -10, "net_burn_monthly": 250000, "net_new_arr_quarterly": 1500000,
+ "sales_marketing_spend_quarterly": 1400000, "new_customers_quarterly": 60, "arpu_monthly": 2800,
+ "gross_margin_pct": 82, "customer_lifetime_months": 60, "nrr_pct": 122, "headcount": 55, "cash_balance": 9000000}

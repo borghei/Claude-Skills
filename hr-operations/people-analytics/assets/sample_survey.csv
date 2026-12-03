@@ -1,0 +1,401 @@
+respondent_id,department,category,question,score
+R001,Sales,manager,My manager supports my development,5
+R001,Sales,manager,My manager gives useful feedback,5
+R001,Sales,growth,I see a career path here,4
+R001,Sales,growth,I learn new skills in my role,4
+R001,Sales,culture,People here treat each other with respect,5
+R001,Sales,culture,I feel I belong,4
+R001,Sales,compensation,I am paid fairly for my work,4
+R001,Sales,compensation,My benefits meet my needs,5
+R001,Sales,workload,My workload is manageable,5
+R001,Sales,workload,I can switch off after work,5
+R002,Engineering,manager,My manager supports my development,4
+R002,Engineering,manager,My manager gives useful feedback,4
+R002,Engineering,growth,I see a career path here,3
+R002,Engineering,growth,I learn new skills in my role,4
+R002,Engineering,culture,People here treat each other with respect,4
+R002,Engineering,culture,I feel I belong,5
+R002,Engineering,compensation,I am paid fairly for my work,4
+R002,Engineering,compensation,My benefits meet my needs,4
+R002,Engineering,workload,My workload is manageable,4
+R002,Engineering,workload,I can switch off after work,4
+R003,Support,manager,My manager supports my development,4
+R003,Support,manager,My manager gives useful feedback,4
+R003,Support,growth,I see a career path here,5
+R003,Support,growth,I learn new skills in my role,5
+R003,Support,culture,People here treat each other with respect,4
+R003,Support,culture,I feel I belong,4
+R003,Support,compensation,I am paid fairly for my work,5
+R003,Support,compensation,My benefits meet my needs,4
+R003,Support,workload,My workload is manageable,5
+R003,Support,workload,I can switch off after work,4
+R004,Finance,manager,My manager supports my development,4
+R004,Finance,manager,My manager gives useful feedback,5
+R004,Finance,growth,I see a career path here,5
+R004,Finance,growth,I learn new skills in my role,4
+R004,Finance,culture,People here treat each other with respect,4
+R004,Finance,culture,I feel I belong,4
+R004,Finance,compensation,I am paid fairly for my work,5
+R004,Finance,compensation,My benefits meet my needs,4
+R004,Finance,workload,My workload is manageable,5
+R004,Finance,workload,I can switch off after work,5
+R005,Sales,manager,My manager supports my development,3
+R005,Sales,manager,My manager gives useful feedback,4
+R005,Sales,growth,I see a career path here,4
+R005,Sales,growth,I learn new skills in my role,4
+R005,Sales,culture,People here treat each other with respect,3
+R005,Sales,culture,I feel I belong,4
+R005,Sales,compensation,I am paid fairly for my work,5
+R005,Sales,compensation,My benefits meet my needs,5
+R005,Sales,workload,My workload is manageable,3
+R005,Sales,workload,I can switch off after work,3
+R006,Engineering,manager,My manager supports my development,4
+R006,Engineering,manager,My manager gives useful feedback,4
+R006,Engineering,growth,I see a career path here,4
+R006,Engineering,growth,I learn new skills in my role,3
+R006,Engineering,culture,People here treat each other with respect,4
+R006,Engineering,culture,I feel I belong,5
+R006,Engineering,compensation,I am paid fairly for my work,4
+R006,Engineering,compensation,My benefits meet my needs,3
+R006,Engineering,workload,My workload is manageable,4
+R006,Engineering,workload,I can switch off after work,4
+R007,Support,manager,My manager supports my development,3
+R007,Support,manager,My manager gives useful feedback,3
+R007,Support,growth,I see a career path here,3
+R007,Support,growth,I learn new skills in my role,3
+R007,Support,culture,People here treat each other with respect,3
+R007,Support,culture,I feel I belong,4
+R007,Support,compensation,I am paid fairly for my work,4
+R007,Support,compensation,My benefits meet my needs,4
+R007,Support,workload,My workload is manageable,3
+R007,Support,workload,I can switch off after work,3
+R008,Finance,manager,My manager supports my development,2
+R008,Finance,manager,My manager gives useful feedback,4
+R008,Finance,growth,I see a career path here,4
+R008,Finance,growth,I learn new skills in my role,3
+R008,Finance,culture,People here treat each other with respect,4
+R008,Finance,culture,I feel I belong,4
+R008,Finance,compensation,I am paid fairly for my work,3
+R008,Finance,compensation,My benefits meet my needs,4
+R008,Finance,workload,My workload is manageable,4
+R008,Finance,workload,I can switch off after work,4
+R009,Sales,manager,My manager supports my development,5
+R009,Sales,manager,My manager gives useful feedback,4
+R009,Sales,growth,I see a career path here,4
+R009,Sales,growth,I learn new skills in my role,4
+R009,Sales,culture,People here treat each other with respect,3
+R009,Sales,culture,I feel I belong,5
+R009,Sales,compensation,I am paid fairly for my work,3
+R009,Sales,compensation,My benefits meet my needs,4
+R009,Sales,workload,My workload is manageable,3
+R009,Sales,workload,I can switch off after work,3
+R010,Engineering,manager,My manager supports my development,5
+R010,Engineering,manager,My manager gives useful feedback,4
+R010,Engineering,growth,I see a career path here,3
+R010,Engineering,growth,I learn new skills in my role,4
+R010,Engineering,culture,People here treat each other with respect,3
+R010,Engineering,culture,I feel I belong,4
+R010,Engineering,compensation,I am paid fairly for my work,3
+R010,Engineering,compensation,My benefits meet my needs,4
+R010,Engineering,workload,My workload is manageable,3
+R010,Engineering,workload,I can switch off after work,4
+R011,Support,manager,My manager supports my development,3
+R011,Support,manager,My manager gives useful feedback,4
+R011,Support,growth,I see a career path here,4
+R011,Support,growth,I learn new skills in my role,4
+R011,Support,culture,People here treat each other with respect,4
+R011,Support,culture,I feel I belong,4
+R011,Support,compensation,I am paid fairly for my work,3
+R011,Support,compensation,My benefits meet my needs,4
+R011,Support,workload,My workload is manageable,3
+R011,Support,workload,I can switch off after work,4
+R012,Finance,manager,My manager supports my development,5
+R012,Finance,manager,My manager gives useful feedback,5
+R012,Finance,growth,I see a career path here,5
+R012,Finance,growth,I learn new skills in my role,5
+R012,Finance,culture,People here treat each other with respect,5
+R012,Finance,culture,I feel I belong,4
+R012,Finance,compensation,I am paid fairly for my work,5
+R012,Finance,compensation,My benefits meet my needs,5
+R012,Finance,workload,My workload is manageable,5
+R012,Finance,workload,I can switch off after work,5
+R013,Sales,manager,My manager supports my development,5
+R013,Sales,manager,My manager gives useful feedback,4
+R013,Sales,growth,I see a career path here,5
+R013,Sales,growth,I learn new skills in my role,4
+R013,Sales,culture,People here treat each other with respect,4
+R013,Sales,culture,I feel I belong,4
+R013,Sales,compensation,I am paid fairly for my work,5
+R013,Sales,compensation,My benefits meet my needs,5
+R013,Sales,workload,My workload is manageable,4
+R013,Sales,workload,I can switch off after work,4
+R014,Engineering,manager,My manager supports my development,5
+R014,Engineering,manager,My manager gives useful feedback,5
+R014,Engineering,growth,I see a career path here,4
+R014,Engineering,growth,I learn new skills in my role,4
+R014,Engineering,culture,People here treat each other with respect,3
+R014,Engineering,culture,I feel I belong,3
+R014,Engineering,compensation,I am paid fairly for my work,4
+R014,Engineering,compensation,My benefits meet my needs,4
+R014,Engineering,workload,My workload is manageable,5
+R014,Engineering,workload,I can switch off after work,5
+R015,Support,manager,My manager supports my development,5
+R015,Support,manager,My manager gives useful feedback,4
+R015,Support,growth,I see a career path here,4
+R015,Support,growth,I learn new skills in my role,5
+R015,Support,culture,People here treat each other with respect,5
+R015,Support,culture,I feel I belong,5
+R015,Support,compensation,I am paid fairly for my work,4
+R015,Support,compensation,My benefits meet my needs,4
+R015,Support,workload,My workload is manageable,5
+R015,Support,workload,I can switch off after work,4
+R016,Finance,manager,My manager supports my development,4
+R016,Finance,manager,My manager gives useful feedback,5
+R016,Finance,growth,I see a career path here,5
+R016,Finance,growth,I learn new skills in my role,5
+R016,Finance,culture,People here treat each other with respect,5
+R016,Finance,culture,I feel I belong,4
+R016,Finance,compensation,I am paid fairly for my work,4
+R016,Finance,compensation,My benefits meet my needs,5
+R016,Finance,workload,My workload is manageable,4
+R016,Finance,workload,I can switch off after work,5
+R017,Sales,manager,My manager supports my development,3
+R017,Sales,manager,My manager gives useful feedback,4
+R017,Sales,growth,I see a career path here,4
+R017,Sales,growth,I learn new skills in my role,4
+R017,Sales,culture,People here treat each other with respect,4
+R017,Sales,culture,I feel I belong,5
+R017,Sales,compensation,I am paid fairly for my work,3
+R017,Sales,compensation,My benefits meet my needs,4
+R017,Sales,workload,My workload is manageable,4
+R017,Sales,workload,I can switch off after work,5
+R018,Engineering,manager,My manager supports my development,3
+R018,Engineering,manager,My manager gives useful feedback,3
+R018,Engineering,growth,I see a career path here,3
+R018,Engineering,growth,I learn new skills in my role,4
+R018,Engineering,culture,People here treat each other with respect,3
+R018,Engineering,culture,I feel I belong,4
+R018,Engineering,compensation,I am paid fairly for my work,3
+R018,Engineering,compensation,My benefits meet my needs,3
+R018,Engineering,workload,My workload is manageable,4
+R018,Engineering,workload,I can switch off after work,4
+R019,Support,manager,My manager supports my development,5
+R019,Support,manager,My manager gives useful feedback,3
+R019,Support,growth,I see a career path here,5
+R019,Support,growth,I learn new skills in my role,4
+R019,Support,culture,People here treat each other with respect,4
+R019,Support,culture,I feel I belong,4
+R019,Support,compensation,I am paid fairly for my work,4
+R019,Support,compensation,My benefits meet my needs,5
+R019,Support,workload,My workload is manageable,4
+R019,Support,workload,I can switch off after work,4
+R020,Finance,manager,My manager supports my development,4
+R020,Finance,manager,My manager gives useful feedback,3
+R020,Finance,growth,I see a career path here,5
+R020,Finance,growth,I learn new skills in my role,4
+R020,Finance,culture,People here treat each other with respect,5
+R020,Finance,culture,I feel I belong,4
+R020,Finance,compensation,I am paid fairly for my work,2
+R020,Finance,compensation,My benefits meet my needs,4
+R020,Finance,workload,My workload is manageable,4
+R020,Finance,workload,I can switch off after work,5
+R021,Sales,manager,My manager supports my development,4
+R021,Sales,manager,My manager gives useful feedback,5
+R021,Sales,growth,I see a career path here,4
+R021,Sales,growth,I learn new skills in my role,4
+R021,Sales,culture,People here treat each other with respect,3
+R021,Sales,culture,I feel I belong,5
+R021,Sales,compensation,I am paid fairly for my work,4
+R021,Sales,compensation,My benefits meet my needs,4
+R021,Sales,workload,My workload is manageable,5
+R021,Sales,workload,I can switch off after work,5
+R022,Engineering,manager,My manager supports my development,5
+R022,Engineering,manager,My manager gives useful feedback,3
+R022,Engineering,growth,I see a career path here,4
+R022,Engineering,growth,I learn new skills in my role,4
+R022,Engineering,culture,People here treat each other with respect,4
+R022,Engineering,culture,I feel I belong,4
+R022,Engineering,compensation,I am paid fairly for my work,5
+R022,Engineering,compensation,My benefits meet my needs,4
+R022,Engineering,workload,My workload is manageable,4
+R022,Engineering,workload,I can switch off after work,3
+R023,Support,manager,My manager supports my development,4
+R023,Support,manager,My manager gives useful feedback,4
+R023,Support,growth,I see a career path here,3
+R023,Support,growth,I learn new skills in my role,3
+R023,Support,culture,People here treat each other with respect,4
+R023,Support,culture,I feel I belong,4
+R023,Support,compensation,I am paid fairly for my work,4
+R023,Support,compensation,My benefits meet my needs,4
+R023,Support,workload,My workload is manageable,3
+R023,Support,workload,I can switch off after work,4
+R024,Finance,manager,My manager supports my development,4
+R024,Finance,manager,My manager gives useful feedback,5
+R024,Finance,growth,I see a career path here,4
+R024,Finance,growth,I learn new skills in my role,4
+R024,Finance,culture,People here treat each other with respect,4
+R024,Finance,culture,I feel I belong,4
+R024,Finance,compensation,I am paid fairly for my work,5
+R024,Finance,compensation,My benefits meet my needs,5
+R024,Finance,workload,My workload is manageable,4
+R024,Finance,workload,I can switch off after work,4
+R025,Sales,manager,My manager supports my development,4
+R025,Sales,manager,My manager gives useful feedback,5
+R025,Sales,growth,I see a career path here,5
+R025,Sales,growth,I learn new skills in my role,4
+R025,Sales,culture,People here treat each other with respect,5
+R025,Sales,culture,I feel I belong,5
+R025,Sales,compensation,I am paid fairly for my work,5
+R025,Sales,compensation,My benefits meet my needs,3
+R025,Sales,workload,My workload is manageable,5
+R025,Sales,workload,I can switch off after work,5
+R026,Engineering,manager,My manager supports my development,4
+R026,Engineering,manager,My manager gives useful feedback,5
+R026,Engineering,growth,I see a career path here,5
+R026,Engineering,growth,I learn new skills in my role,4
+R026,Engineering,culture,People here treat each other with respect,4
+R026,Engineering,culture,I feel I belong,4
+R026,Engineering,compensation,I am paid fairly for my work,4
+R026,Engineering,compensation,My benefits meet my needs,4
+R026,Engineering,workload,My workload is manageable,3
+R026,Engineering,workload,I can switch off after work,3
+R027,Support,manager,My manager supports my development,4
+R027,Support,manager,My manager gives useful feedback,5
+R027,Support,growth,I see a career path here,3
+R027,Support,growth,I learn new skills in my role,4
+R027,Support,culture,People here treat each other with respect,4
+R027,Support,culture,I feel I belong,4
+R027,Support,compensation,I am paid fairly for my work,5
+R027,Support,compensation,My benefits meet my needs,5
+R027,Support,workload,My workload is manageable,4
+R027,Support,workload,I can switch off after work,4
+R028,Finance,manager,My manager supports my development,3
+R028,Finance,manager,My manager gives useful feedback,4
+R028,Finance,growth,I see a career path here,3
+R028,Finance,growth,I learn new skills in my role,4
+R028,Finance,culture,People here treat each other with respect,4
+R028,Finance,culture,I feel I belong,4
+R028,Finance,compensation,I am paid fairly for my work,4
+R028,Finance,compensation,My benefits meet my needs,3
+R028,Finance,workload,My workload is manageable,3
+R028,Finance,workload,I can switch off after work,3
+R029,Sales,manager,My manager supports my development,4
+R029,Sales,manager,My manager gives useful feedback,4
+R029,Sales,growth,I see a career path here,5
+R029,Sales,growth,I learn new skills in my role,4
+R029,Sales,culture,People here treat each other with respect,5
+R029,Sales,culture,I feel I belong,5
+R029,Sales,compensation,I am paid fairly for my work,4
+R029,Sales,compensation,My benefits meet my needs,4
+R029,Sales,workload,My workload is manageable,5
+R029,Sales,workload,I can switch off after work,4
+R030,Engineering,manager,My manager supports my development,4
+R030,Engineering,manager,My manager gives useful feedback,4
+R030,Engineering,growth,I see a career path here,4
+R030,Engineering,growth,I learn new skills in my role,4
+R030,Engineering,culture,People here treat each other with respect,4
+R030,Engineering,culture,I feel I belong,4
+R030,Engineering,compensation,I am paid fairly for my work,5
+R030,Engineering,compensation,My benefits meet my needs,4
+R030,Engineering,workload,My workload is manageable,3
+R030,Engineering,workload,I can switch off after work,5
+R031,Support,manager,My manager supports my development,3
+R031,Support,manager,My manager gives useful feedback,4
+R031,Support,growth,I see a career path here,4
+R031,Support,growth,I learn new skills in my role,3
+R031,Support,culture,People here treat each other with respect,3
+R031,Support,culture,I feel I belong,4
+R031,Support,compensation,I am paid fairly for my work,3
+R031,Support,compensation,My benefits meet my needs,3
+R031,Support,workload,My workload is manageable,1
+R031,Support,workload,I can switch off after work,3
+R032,Finance,manager,My manager supports my development,4
+R032,Finance,manager,My manager gives useful feedback,4
+R032,Finance,growth,I see a career path here,4
+R032,Finance,growth,I learn new skills in my role,3
+R032,Finance,culture,People here treat each other with respect,4
+R032,Finance,culture,I feel I belong,3
+R032,Finance,compensation,I am paid fairly for my work,4
+R032,Finance,compensation,My benefits meet my needs,4
+R032,Finance,workload,My workload is manageable,3
+R032,Finance,workload,I can switch off after work,5
+R033,Sales,manager,My manager supports my development,3
+R033,Sales,manager,My manager gives useful feedback,5
+R033,Sales,growth,I see a career path here,3
+R033,Sales,growth,I learn new skills in my role,4
+R033,Sales,culture,People here treat each other with respect,4
+R033,Sales,culture,I feel I belong,4
+R033,Sales,compensation,I am paid fairly for my work,4
+R033,Sales,compensation,My benefits meet my needs,4
+R033,Sales,workload,My workload is manageable,3
+R033,Sales,workload,I can switch off after work,4
+R034,Engineering,manager,My manager supports my development,5
+R034,Engineering,manager,My manager gives useful feedback,4
+R034,Engineering,growth,I see a career path here,3
+R034,Engineering,growth,I learn new skills in my role,4
+R034,Engineering,culture,People here treat each other with respect,5
+R034,Engineering,culture,I feel I belong,4
+R034,Engineering,compensation,I am paid fairly for my work,4
+R034,Engineering,compensation,My benefits meet my needs,4
+R034,Engineering,workload,My workload is manageable,4
+R034,Engineering,workload,I can switch off after work,4
+R035,Support,manager,My manager supports my development,3
+R035,Support,manager,My manager gives useful feedback,4
+R035,Support,growth,I see a career path here,4
+R035,Support,growth,I learn new skills in my role,4
+R035,Support,culture,People here treat each other with respect,4
+R035,Support,culture,I feel I belong,4
+R035,Support,compensation,I am paid fairly for my work,4
+R035,Support,compensation,My benefits meet my needs,4
+R035,Support,workload,My workload is manageable,3
+R035,Support,workload,I can switch off after work,3
+R036,Finance,manager,My manager supports my development,4
+R036,Finance,manager,My manager gives useful feedback,4
+R036,Finance,growth,I see a career path here,4
+R036,Finance,growth,I learn new skills in my role,4
+R036,Finance,culture,People here treat each other with respect,4
+R036,Finance,culture,I feel I belong,4
+R036,Finance,compensation,I am paid fairly for my work,4
+R036,Finance,compensation,My benefits meet my needs,3
+R036,Finance,workload,My workload is manageable,4
+R036,Finance,workload,I can switch off after work,5
+R037,Sales,manager,My manager supports my development,4
+R037,Sales,manager,My manager gives useful feedback,3
+R037,Sales,growth,I see a career path here,4
+R037,Sales,growth,I learn new skills in my role,5
+R037,Sales,culture,People here treat each other with respect,3
+R037,Sales,culture,I feel I belong,4
+R037,Sales,compensation,I am paid fairly for my work,5
+R037,Sales,compensation,My benefits meet my needs,4
+R037,Sales,workload,My workload is manageable,4
+R037,Sales,workload,I can switch off after work,2
+R038,Engineering,manager,My manager supports my development,4
+R038,Engineering,manager,My manager gives useful feedback,5
+R038,Engineering,growth,I see a career path here,4
+R038,Engineering,growth,I learn new skills in my role,4
+R038,Engineering,culture,People here treat each other with respect,4
+R038,Engineering,culture,I feel I belong,3
+R038,Engineering,compensation,I am paid fairly for my work,3
+R038,Engineering,compensation,My benefits meet my needs,5
+R038,Engineering,workload,My workload is manageable,4
+R038,Engineering,workload,I can switch off after work,3
+R039,Support,manager,My manager supports my development,4
+R039,Support,manager,My manager gives useful feedback,5
+R039,Support,growth,I see a career path here,4
+R039,Support,growth,I learn new skills in my role,5
+R039,Support,culture,People here treat each other with respect,5
+R039,Support,culture,I feel I belong,5
+R039,Support,compensation,I am paid fairly for my work,5
+R039,Support,compensation,My benefits meet my needs,5
+R039,Support,workload,My workload is manageable,4
+R039,Support,workload,I can switch off after work,4
+R040,Finance,manager,My manager supports my development,3
+R040,Finance,manager,My manager gives useful feedback,4
+R040,Finance,growth,I see a career path here,4
+R040,Finance,growth,I learn new skills in my role,4
+R040,Finance,culture,People here treat each other with respect,5
+R040,Finance,culture,I feel I belong,4
+R040,Finance,compensation,I am paid fairly for my work,4
+R040,Finance,compensation,My benefits meet my needs,3
+R040,Finance,workload,My workload is manageable,3
+R040,Finance,workload,I can switch off after work,5

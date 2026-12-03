@@ -1,8 +1,10 @@
 {
   "role": "Senior Software Engineer",
   "level": "senior",
-  "team": "platform",
-  "generated_at": "2026-02-16T13:27:37.925680",
+  "matched_template": "software_engineer",
+  "matched_level": "senior",
+  "team": null,
+  "generated_at": "2026-12-03T02:23:50.199635",
   "total_duration_minutes": 300,
   "total_rounds": 5,
   "rounds": {

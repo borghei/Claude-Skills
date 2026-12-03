@@ -1,0 +1,26 @@
+{
+  "goal": "Process invoices end to end",
+  "description": "Parallel extraction of invoices followed by approval",
+  "tasks": [
+    "extract fields",
+    "validate totals",
+    "match purchase orders",
+    "route approvals",
+    "post to ledger",
+    "notify finance",
+    "archive",
+    "report exceptions",
+    "reconcile weekly",
+    "audit trail"
+  ],
+  "constraints": {
+    "budget_per_task": 0.5
+  },
+  "team_size": 2,
+  "performance_requirements": {
+    "high_throughput": true
+  },
+  "safety_requirements": [],
+  "integration_requirements": [],
+  "scale_requirements": {}
+}

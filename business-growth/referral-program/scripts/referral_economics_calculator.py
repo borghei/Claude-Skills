@@ -1,284 +1,160 @@
 #!/usr/bin/env python3
-"""Referral Economics Calculator - Model referral program economics and ROI.
+"""Referral Economics Calculator - K-factor, reward sizing and ROI from your own numbers.
 
-Calculates reward sizing, K-factor, referral CAC, ROI projections, and break-even
-analysis. Compares double-sided vs single-sided reward structures.
+Reads a JSON file with `business` and `program` sections. Every figure is computed from the
+input; fields you leave out are reported as not assessed (no defaults are filled in).
+Assumption stated in the output: referral CAC equals the reward paid per converted referral.
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python referral_economics_calculator.py program.json
-    python referral_economics_calculator.py program.json --format json
+    python3 referral_economics_calculator.py program.json
+    python3 referral_economics_calculator.py program.json --format json
 """
 
 import argparse
-import json
+import os
 import sys
-from typing import Any
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import refcommon as rc  # noqa: E402
+
+MAX_REWARD_PCT_LTV = 15      # internal heuristic: total reward <= 15% of customer LTV
+MAX_REWARD_PCT_FIRST = 30    # internal heuristic: total reward <= 30% of the first payment
+K_WEAK = 0.1                 # internal heuristic rating bands for K
 
 
-def safe_divide(num: float, den: float, default: float = 0.0) -> float:
-    """Safely divide."""
-    return num / den if den != 0 else default
-
-
-def calculate_k_factor(avg_invitations: float, invitation_conversion_rate: float) -> float:
-    """Calculate viral coefficient (K-factor)."""
-    return avg_invitations * invitation_conversion_rate
-
-
-def rate_k_factor(k: float) -> str:
-    """Rate K-factor against benchmarks."""
+def k_rating(k: float) -> str:
     if k >= 1.0:
-        return "Viral (exponential growth)"
-    elif k >= 0.7:
-        return "Strong referral contribution"
-    elif k >= 0.3:
-        return "Moderate referral contribution"
-    elif k >= 0.1:
-        return "Weak -- program needs optimization"
+        return "viral (K >= 1)"
+    if k >= 0.7:
+        return "strong contribution"
+    if k >= 0.3:
+        return "moderate contribution"
+    if k >= K_WEAK:
+        return "weak"
+    return "negligible"
+
+
+def analyze(data: dict) -> dict:
+    biz, prog = rc.section(data, "business"), rc.section(data, "program")
+    if not biz and not prog:
+        raise rc.BadInput("need 'business' and 'program' objects (see assets/sample_program.json)")
+    m = []
+    ltv = rc.number(biz, "avg_customer_ltv", "business.avg_customer_ltv", 0, None, True, m)
+    first = rc.number(biz, "avg_first_payment", "business.avg_first_payment", 0, None, False)
+    other_cac = rc.number(biz, "other_channel_cac", "business.other_channel_cac", 0, None, False)
+    users = rc.number(biz, "active_users", "business.active_users", 0, None, False)
+    mrr = rc.number(biz, "avg_monthly_revenue_per_customer", "business.avg_monthly_revenue_per_customer", 0, None, False)
+    r_ref = rc.number(prog, "referrer_reward", "program.referrer_reward", 0, None, True, m)
+    r_new = rc.number(prog, "referred_reward", "program.referred_reward", 0, None, False) or 0.0
+    inv = rc.number(prog, "avg_invitations_per_user", "program.avg_invitations_per_user", 0, None, True, m)
+    conv = rc.number(prog, "invitation_conversion_rate", "program.invitation_conversion_rate (0-1)", 0, 1, True, m)
+    pct = rc.number(prog, "active_referrer_pct", "program.active_referrer_pct", 0, 100, False)
+    if m:
+        raise rc.BadInput("missing required field(s): " + ", ".join(m))
+
+    findings, missing = [], []
+    k = inv * conv
+    total = r_ref + r_new
+    max_reward = ltv * MAX_REWARD_PCT_LTV / 100
+    ltv_cac = None if total == 0 else ltv / total
+    unit = {"referral_cac": round(total, 2), "cac_basis": "assumed equal to total reward paid per converted referral",
+            "ltv_cac_ratio": round(ltv_cac, 1) if ltv_cac else None, "max_total_reward_15pct_ltv": round(max_reward, 2)}
+
+    if total > max_reward:
+        findings.append(rc.finding("reward too large vs LTV",
+            f"referrer ${r_ref:g} + referred ${r_new:g} = ${total:g} per referral, LTV ${ltv:g}",
+            f"total reward <= {MAX_REWARD_PCT_LTV}% of LTV = ${max_reward:.2f}",
+            f"Cut the total reward to ${max_reward:.2f} or less (e.g. referrer ${max_reward*0.6:.2f}, referred ${max_reward*0.4:.2f})."))
+    if first:
+        cap = first * MAX_REWARD_PCT_FIRST / 100
+        if total > cap:
+            findings.append(rc.finding("reward too large vs first payment",
+                f"total reward ${total:g}, first payment ${first:g}", f"total reward <= {MAX_REWARD_PCT_FIRST}% of first payment = ${cap:.2f}",
+                f"Lower the total reward to ${cap:.2f} or pay it as credit released after the second payment."))
     else:
-        return "Negligible -- fundamental redesign needed"
-
-
-def model_economics(data: dict) -> dict:
-    """Model referral program economics."""
-    program = data.get("program", {})
-    business = data.get("business", {})
-
-    # Business metrics
-    avg_ltv = business.get("avg_customer_ltv", 0)
-    avg_first_payment = business.get("avg_first_payment", 0)
-    other_cac = business.get("other_channel_cac", 0)
-    active_users = business.get("active_users", 0)
-    avg_monthly_revenue = business.get("avg_monthly_revenue_per_customer", 0)
-
-    # Program metrics
-    referrer_reward = program.get("referrer_reward", 0)
-    referred_reward = program.get("referred_reward", 0)
-    is_double_sided = referred_reward > 0
-    reward_type = program.get("reward_type", "credit")  # credit, cash, discount, feature
-
-    avg_invitations = program.get("avg_invitations_per_user", 0)
-    invitation_conversion = program.get("invitation_conversion_rate", 0)
-    active_referrer_pct = program.get("active_referrer_pct", 5) / 100
-
-    # K-factor
-    k_factor = calculate_k_factor(avg_invitations, invitation_conversion)
-    k_rating = rate_k_factor(k_factor)
-
-    # Cost per referral
-    total_reward_per_referral = referrer_reward + referred_reward
-    referral_cac = total_reward_per_referral  # Assuming 1:1 reward to acquisition
-
-    # CAC comparison
-    cac_savings_pct = safe_divide(other_cac - referral_cac, other_cac) * 100
-
-    # LTV:CAC for referrals
-    ltv_cac_ratio = safe_divide(avg_ltv, referral_cac) if referral_cac > 0 else float('inf')
-
-    # Maximum sustainable reward
-    target_referral_cac_pct = 15  # 15% of LTV
-    max_reward = avg_ltv * (target_referral_cac_pct / 100)
-    if is_double_sided:
-        max_per_side = max_reward / 2
+        missing.append("business.avg_first_payment (first-payment cap check)")
+    if other_cac is not None:
+        unit["other_channel_cac"] = other_cac
+        if other_cac > 0:
+            unit["cac_savings_pct"] = round((other_cac - total) / other_cac * 100, 1)
+        if total >= other_cac > 0:
+            findings.append(rc.finding("referral costs more than other channels",
+                f"referral CAC ${total:g} vs other channels ${other_cac:g}", "referral CAC < other-channel CAC",
+                f"Reduce the total reward below ${other_cac:g} or stop the program until it beats paid acquisition."))
     else:
-        max_per_side = max_reward
+        missing.append("business.other_channel_cac (channel comparison)")
+    if k < K_WEAK:
+        findings.append(rc.finding("K-factor negligible",
+            f"K = {inv:g} invitations x {conv*100:g}% conversion = {k:.3f}", f"K >= {K_WEAK} (internal heuristic band)",
+            "Raise invitations per user first (earlier trigger, one-click share); a larger reward alone rarely moves K."))
 
-    # Revenue projections
-    active_referrers = int(active_users * active_referrer_pct)
-    monthly_referrals_sent = active_referrers * avg_invitations
-    monthly_new_customers = int(monthly_referrals_sent * invitation_conversion)
-    monthly_referral_revenue = monthly_new_customers * avg_monthly_revenue
-    annual_referral_revenue = monthly_referral_revenue * 12
-    monthly_reward_cost = monthly_new_customers * total_reward_per_referral
-    annual_reward_cost = monthly_reward_cost * 12
+    proj = None
+    if users is not None and mrr is not None and pct is not None:
+        referrers = users * pct / 100
+        new = referrers * inv * conv
+        rev, cost = new * mrr * 12, new * total * 12
+        proj = {"active_referrers": round(referrers), "new_customers_per_month": round(new, 1),
+                "annual_referral_revenue_first_year_only": round(rev, 2), "annual_reward_cost": round(cost, 2),
+                "annual_net": round(rev - cost, 2), "roi_pct": round((rev - cost) / cost * 100, 1) if cost else None,
+                "basis": "each monthly cohort billed for 12 months; no churn, margin or ramp modelled"}
+        if cost and rev < cost:
+            findings.append(rc.finding("program loses money",
+                f"annual revenue ${rev:,.0f} < annual reward cost ${cost:,.0f}", "revenue >= reward cost",
+                "Lower the reward or raise avg_invitations_per_user / invitation_conversion_rate until revenue exceeds cost."))
+    else:
+        missing.append("projection (needs business.active_users, avg_monthly_revenue_per_customer, program.active_referrer_pct)")
 
-    # ROI
-    annual_profit = annual_referral_revenue - annual_reward_cost
-    roi_pct = safe_divide(annual_profit, annual_reward_cost) * 100
-
-    # Referral revenue share
-    total_monthly_revenue = active_users * avg_monthly_revenue if avg_monthly_revenue > 0 else 1
-    referral_revenue_share = safe_divide(monthly_referral_revenue, total_monthly_revenue) * 100
-
-    # Double-sided vs single-sided comparison
-    comparison = None
-    if is_double_sided:
-        # Model what single-sided would look like (assume 40% lower conversion)
-        single_conversion = invitation_conversion * 0.6
-        single_new_customers = int(monthly_referrals_sent * single_conversion)
-        single_cost = single_new_customers * referrer_reward
-        single_revenue = single_new_customers * avg_monthly_revenue * 12
-
-        comparison = {
-            "double_sided": {
-                "annual_customers": monthly_new_customers * 12,
-                "annual_revenue": round(annual_referral_revenue, 2),
-                "annual_cost": round(annual_reward_cost, 2),
-                "annual_profit": round(annual_profit, 2),
-            },
-            "single_sided_estimate": {
-                "annual_customers": single_new_customers * 12,
-                "annual_revenue": round(single_revenue, 2),
-                "annual_cost": round(single_cost * 12, 2),
-                "annual_profit": round(single_revenue - single_cost * 12, 2),
-                "note": "Estimated at 40% lower conversion rate without referred reward",
-            },
-        }
+    single = rc.number(prog, "single_sided_conversion_rate", "program.single_sided_conversion_rate", 0, 1, False)
+    cmp_ = None
+    if r_new > 0 and single is not None and users is not None and pct is not None:
+        sent = users * pct / 100 * inv
+        cmp_ = {"double_sided_customers_per_month": round(sent * conv, 1), "single_sided_customers_per_month": round(sent * single, 1),
+                "single_sided_cost_per_month": round(sent * single * r_ref, 2), "double_sided_cost_per_month": round(sent * conv * total, 2),
+                "basis": "single-sided conversion rate supplied by you"}
 
     return {
-        "k_factor": {
-            "value": round(k_factor, 3),
-            "rating": k_rating,
-            "avg_invitations": avg_invitations,
-            "invitation_conversion_rate": invitation_conversion,
-        },
-        "unit_economics": {
-            "referral_cac": round(referral_cac, 2),
-            "other_channel_cac": other_cac,
-            "cac_savings_pct": round(cac_savings_pct, 1),
-            "ltv_cac_ratio": round(ltv_cac_ratio, 1) if ltv_cac_ratio != float('inf') else "Infinite",
-            "max_sustainable_reward": round(max_reward, 2),
-            "max_per_side": round(max_per_side, 2),
-            "current_reward_sustainable": total_reward_per_referral <= max_reward,
-        },
-        "projections": {
-            "active_referrers": active_referrers,
-            "monthly_referrals_sent": int(monthly_referrals_sent),
-            "monthly_new_customers": monthly_new_customers,
-            "monthly_referral_revenue": round(monthly_referral_revenue, 2),
-            "annual_referral_revenue": round(annual_referral_revenue, 2),
-            "monthly_reward_cost": round(monthly_reward_cost, 2),
-            "annual_reward_cost": round(annual_reward_cost, 2),
-            "annual_profit": round(annual_profit, 2),
-            "roi_pct": round(roi_pct, 1),
-            "referral_revenue_share_pct": round(referral_revenue_share, 1),
-        },
-        "reward_structure": {
-            "type": "double_sided" if is_double_sided else "single_sided",
-            "referrer_reward": referrer_reward,
-            "referred_reward": referred_reward,
-            "total_per_referral": total_reward_per_referral,
-            "reward_type": reward_type,
-        },
-        "comparison": comparison,
+        "verdict": rc.verdict_for(findings, []),
+        "read": {"fields_read": sorted(set(list(biz) + list(prog)))},
+        "k_factor": {"value": round(k, 3), "rating": k_rating(k), "formula": "invitations per user x invitation conversion"},
+        "unit_economics": unit, "projections": proj, "reward_structure": {
+            "type": "double_sided" if r_new > 0 else "single_sided", "referrer": r_ref, "referred": r_new, "total": total},
+        "double_vs_single": cmp_, "findings": findings,
+        "next_actions": [f"{f['rule']}: {f['fix']}" for f in findings[:3]], "missing": missing,
     }
 
 
-def format_text(result: dict) -> str:
-    """Format as human-readable text."""
-    lines = []
-
-    lines.append("=" * 60)
-    lines.append("REFERRAL PROGRAM ECONOMICS")
-    lines.append("=" * 60)
-    lines.append("")
-
-    # K-factor
-    kf = result["k_factor"]
-    lines.append("-" * 40)
-    lines.append("VIRAL COEFFICIENT (K-FACTOR)")
-    lines.append("-" * 40)
-    lines.append(f"  K-factor: {kf['value']}")
-    lines.append(f"  Rating: {kf['rating']}")
-    lines.append(f"  Avg invitations/user: {kf['avg_invitations']}")
-    lines.append(f"  Invitation conversion: {kf['invitation_conversion_rate']*100:.1f}%")
-    lines.append("")
-
-    # Unit economics
-    ue = result["unit_economics"]
-    lines.append("-" * 40)
-    lines.append("UNIT ECONOMICS")
-    lines.append("-" * 40)
-    lines.append(f"  Referral CAC:          ${ue['referral_cac']:>10,.2f}")
-    lines.append(f"  Other Channel CAC:     ${ue['other_channel_cac']:>10,.2f}")
-    lines.append(f"  CAC Savings:           {ue['cac_savings_pct']:>10.1f}%")
-    ltv_cac = ue['ltv_cac_ratio']
-    lines.append(f"  LTV:CAC Ratio:         {ltv_cac}:1" if isinstance(ltv_cac, (int, float)) else f"  LTV:CAC Ratio:         {ltv_cac}")
-    lines.append(f"  Max Sustainable Reward: ${ue['max_sustainable_reward']:>9,.2f}")
-    sustainable = "Yes" if ue["current_reward_sustainable"] else "NO -- reward exceeds 15% of LTV"
-    lines.append(f"  Current Reward OK:     {sustainable}")
-    lines.append("")
-
-    # Projections
-    pr = result["projections"]
-    lines.append("-" * 40)
-    lines.append("REVENUE PROJECTIONS")
-    lines.append("-" * 40)
-    lines.append(f"  Active Referrers:      {pr['active_referrers']:>10,}")
-    lines.append(f"  Monthly Referrals:     {pr['monthly_referrals_sent']:>10,}")
-    lines.append(f"  Monthly New Customers: {pr['monthly_new_customers']:>10,}")
-    lines.append(f"  Monthly Revenue:       ${pr['monthly_referral_revenue']:>10,.2f}")
-    lines.append(f"  Annual Revenue:        ${pr['annual_referral_revenue']:>10,.2f}")
-    lines.append(f"  Annual Reward Cost:    ${pr['annual_reward_cost']:>10,.2f}")
-    lines.append(f"  Annual Profit:         ${pr['annual_profit']:>10,.2f}")
-    lines.append(f"  ROI:                   {pr['roi_pct']:>10.1f}%")
-    lines.append(f"  Revenue Share:         {pr['referral_revenue_share_pct']:>10.1f}% of total")
-    lines.append("")
-
-    # Reward structure
-    rs = result["reward_structure"]
-    lines.append("-" * 40)
-    lines.append("REWARD STRUCTURE")
-    lines.append("-" * 40)
-    lines.append(f"  Type: {rs['type'].replace('_', ' ').title()}")
-    lines.append(f"  Referrer: ${rs['referrer_reward']:,.2f} ({rs['reward_type']})")
-    if rs["referred_reward"] > 0:
-        lines.append(f"  Referred: ${rs['referred_reward']:,.2f} ({rs['reward_type']})")
-    lines.append(f"  Total/Referral: ${rs['total_per_referral']:,.2f}")
-    lines.append("")
-
-    # Comparison
-    if result.get("comparison"):
-        comp = result["comparison"]
-        lines.append("-" * 40)
-        lines.append("DOUBLE vs SINGLE-SIDED COMPARISON")
-        lines.append("-" * 40)
-        ds = comp["double_sided"]
-        ss = comp["single_sided_estimate"]
-        lines.append(f"  {'':20} {'Double':>12} {'Single (est)':>12}")
-        lines.append(f"  {'Customers/yr':20} {ds['annual_customers']:>12,} {ss['annual_customers']:>12,}")
-        lines.append(f"  {'Revenue/yr':20} ${ds['annual_revenue']:>10,.0f} ${ss['annual_revenue']:>10,.0f}")
-        lines.append(f"  {'Cost/yr':20} ${ds['annual_cost']:>10,.0f} ${ss['annual_cost']:>10,.0f}")
-        lines.append(f"  {'Profit/yr':20} ${ds['annual_profit']:>10,.0f} ${ss['annual_profit']:>10,.0f}")
-
-    lines.append("")
-    return "\n".join(lines)
+def format_text(r: dict) -> str:
+    k, u = r["k_factor"], r["unit_economics"]
+    out = [r["verdict"], "", f"K-factor: {k['value']} ({k['rating']}) = {k['formula']}",
+           f"Referral CAC: ${u['referral_cac']:,.2f} ({u['cac_basis']})"]
+    if u.get("other_channel_cac") is not None and "cac_savings_pct" in u:
+        out.append(f"Other-channel CAC: ${u['other_channel_cac']:,.2f}  savings: {u['cac_savings_pct']}%")
+    if u["ltv_cac_ratio"]:
+        out.append(f"LTV:CAC: {u['ltv_cac_ratio']}:1   max total reward (15% of LTV): ${u['max_total_reward_15pct_ltv']:,.2f}")
+    p = r["projections"]
+    if p:
+        out += ["", f"Projection ({p['basis']}):", f"  referrers {p['active_referrers']:,}, new customers/month {p['new_customers_per_month']}",
+                f"  revenue ${p['annual_referral_revenue_first_year_only']:,.0f}  reward cost ${p['annual_reward_cost']:,.0f}  net ${p['annual_net']:,.0f}  ROI {p['roi_pct']}%"]
+    c = r["double_vs_single"]
+    if c:
+        out += ["", f"Double vs single-sided ({c['basis']}): {c['double_sided_customers_per_month']} vs {c['single_sided_customers_per_month']} customers/month; "
+                f"cost ${c['double_sided_cost_per_month']:,.0f} vs ${c['single_sided_cost_per_month']:,.0f}"]
+    out.append("")
+    return "\n".join(out + rc.render_findings(r))
 
 
-def main() -> None:
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Calculate referral program economics and ROI."
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file with program economics data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    args = parser.parse_args()
-
-    try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    result = model_economics(data)
-
-    if args.format == "json":
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+def main() -> int:
+    p = argparse.ArgumentParser(description="Model referral program economics from your own numbers.", epilog="Exit codes: 0 clean, 1 findings, 2 unusable input.")
+    p.add_argument("input_file", nargs="?", help="JSON file ('-' reads stdin)")
+    p.add_argument("--input", dest="input_opt", help="JSON file (same as the positional argument)")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    args = p.parse_args()
+    fmt = "json" if args.json else args.format
+    return rc.run(args.input_opt or args.input_file, fmt, analyze, format_text)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

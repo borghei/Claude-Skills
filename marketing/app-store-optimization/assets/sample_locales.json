@@ -1,0 +1,22 @@
+{
+  "platform": "apple",
+  "source_language": "en-US",
+  "source": {
+    "title": "TaskFlow: Team Tasks",
+    "subtitle": "Shared lists & reminders",
+    "keywords": "todo,planner,checklist,reminder,project,calendar"
+  },
+  "locales": {
+    "de-DE": {
+      "title": "TaskFlow: Teamaufgaben",
+      "subtitle": "Geteilte Listen, Erinnerungen",
+      "keywords": "aufgaben,planer,checkliste,erinnerung,projekt,kalender"
+    },
+    "es-ES": {
+      "title": "TaskFlow: Tareas en equipo",
+      "subtitle": "Listas y recordatorios",
+      "keywords": "tareas,planificador,lista,recordatorio,proyecto,agenda"
+    }
+  },
+  "planned_locales": ["fr-FR", "ja-JP"]
+}

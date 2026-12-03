@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/risk_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_register.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_register.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_register.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_register.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_report_generator.py",
+      "args": [
+        "--input",
+        "assets/sample_register.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_report_generator.py",
+      "args": [
+        "--input",
+        "assets/flawed_register.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_report_generator.py",
+      "args": [
+        "--input",
+        "assets/malformed_register.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_report_generator.py",
+      "args": [
+        "--input",
+        "assets/flawed_register.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_scorer.py",
+      "args": [
+        "--severity",
+        "4",
+        "--likelihood",
+        "3",
+        "--category",
+        "Contract",
+        "--description",
+        "Vendor SLA breach"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_scorer.py",
+      "args": [
+        "--severity",
+        "1",
+        "--likelihood",
+        "2",
+        "--category",
+        "IP",
+        "--description",
+        "Unregistered tool name"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_scorer.py",
+      "args": [],
+      "exit": 2
+    }
+  ]
+}

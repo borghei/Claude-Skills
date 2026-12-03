@@ -2,9 +2,9 @@
 name: grants
 description: >
   Grant writing and proposal architecture: funder fit, proposal structure,
-  budget design, and success-factor scoring. Use when writing a grant proposal,
-  evaluating funder fit, auditing a draft for competitiveness, or planning a
-  budget.
+  budget design, and fit scoring from your own judgments. Use when deciding
+  whether to apply to a funder, checking a proposal's section list and page
+  limits, or auditing a budget for errors before submission.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -57,12 +57,11 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow 1 — Score funder fit before committing
 
 1. Capture funder, program, project idea, team strengths.
-2. Run `funder_fit_scorer.py` to grade fit on 7 dimensions.
-3. If fit < 65, look for better-aligned funder; don't waste 4 weeks.
+2. Run `funder_fit_scorer.py` on a JSON of your fit judgments (fields: see `assets/sample_funder_fit.json`).
+3. If fit < 65% (heuristic cut-off), look for better-aligned funder; don't waste 4 weeks.
 
 ```bash
-python3 grants/scripts/funder_fit_scorer.py \
-  --input funder_fit.json --format markdown
+python3 scripts/funder_fit_scorer.py assets/flawed_funder_fit.json
 ```
 
 ### Workflow 2 — Validate proposal structure against funder expectations
@@ -72,8 +71,8 @@ python3 grants/scripts/funder_fit_scorer.py \
 3. Adjust before drafting deep.
 
 ```bash
-python3 grants/scripts/proposal_structure_validator.py \
-  --input proposal_structure.json --funder-type nih --format markdown
+python3 scripts/proposal_structure_validator.py assets/flawed_structure.json \
+  --funder-type nih
 ```
 
 ### Workflow 3 — Audit budget for realism
@@ -83,9 +82,38 @@ python3 grants/scripts/proposal_structure_validator.py \
 3. Adjust before submission.
 
 ```bash
-python3 grants/scripts/budget_realism_checker.py \
-  --input budget.json --format markdown
+python3 scripts/budget_realism_checker.py assets/flawed_budget.json
 ```
+
+## Real output
+
+```
+$ python3 scripts/proposal_structure_validator.py assets/flawed_structure.json --funder-type nih
+# Structure check (nih): Draft R01
+Read: 4 sections, 3 with page counts
+
+- [fail] Bibliography: sections: Specific Aims, Research Strategy, Biosketches, Budget (nih requires this section) -> Add a "Bibliography" section.
+- [fail] Research Strategy: pages: 17 (general limit 12 page(s); check the solicitation) -> Cut 5 page(s) from Research Strategy.
+...
+FIX: fail 4, warn 3, info 1
+```
+
+## Exit codes and options
+
+All three tools take the JSON file as a positional argument or `--input`, plus
+`--format text|json` (`--json` is an alias, `markdown` is accepted as text) and `--output`.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: fit is good/strong; no fail or warn findings |
+| 1 | Findings to act on (marginal/poor fit, or fail/warn issues) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, required field missing |
+
+Required fields are never defaulted: an empty `{}` exits 2 with a one-line message listing what is missing.
+Each finding quotes the input value, names the rule and gives a fix. Thresholds are labelled
+heuristics in the output; section lists and page limits are general patterns, so the current
+solicitation always wins. Samples for every tool live in `assets/` (`sample_*` exit 0,
+`flawed_*` exit 1, `malformed_*` exit 2).
 
 ## Decision frameworks
 

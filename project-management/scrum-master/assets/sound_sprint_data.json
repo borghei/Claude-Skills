@@ -1,0 +1,644 @@
+{
+  "team_info": {
+    "name": "Sound Team",
+    "size": 5
+  },
+  "sprints": [
+    {
+      "sprint_number": 1,
+      "start_date": "2024-02-02",
+      "end_date": "2024-02-02",
+      "planned_points": 22,
+      "completed_points": 21,
+      "added_points": 1,
+      "removed_points": 1,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-10",
+          "title": "Story 1.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-11",
+          "title": "Story 1.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-12",
+          "title": "Story 1.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-13",
+          "title": "Story 1.3",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-14",
+          "title": "Story 1.4",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-15",
+          "title": "Story 1.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-10",
+          "description": "Blocker",
+          "resolution_days": 1
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "retrospective": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        }
+      }
+    },
+    {
+      "sprint_number": 2,
+      "start_date": "2024-02-16",
+      "end_date": "2024-02-16",
+      "planned_points": 22,
+      "completed_points": 22,
+      "added_points": 1,
+      "removed_points": 1,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-20",
+          "title": "Story 2.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-21",
+          "title": "Story 2.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-22",
+          "title": "Story 2.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-23",
+          "title": "Story 2.3",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-24",
+          "title": "Story 2.4",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-25",
+          "title": "Story 2.5",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "retrospective": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        }
+      }
+    },
+    {
+      "sprint_number": 3,
+      "start_date": "2024-03-01",
+      "end_date": "2024-03-01",
+      "planned_points": 23,
+      "completed_points": 22,
+      "added_points": 1,
+      "removed_points": 1,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-30",
+          "title": "Story 3.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-31",
+          "title": "Story 3.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-32",
+          "title": "Story 3.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-33",
+          "title": "Story 3.3",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-34",
+          "title": "Story 3.4",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-35",
+          "title": "Story 3.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-30",
+          "description": "Blocker",
+          "resolution_days": 1
+        },
+        {
+          "id": "B-31",
+          "description": "Blocker",
+          "resolution_days": 2
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "retrospective": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        }
+      }
+    },
+    {
+      "sprint_number": 4,
+      "start_date": "2024-03-15",
+      "end_date": "2024-03-15",
+      "planned_points": 22,
+      "completed_points": 21,
+      "added_points": 1,
+      "removed_points": 1,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-40",
+          "title": "Story 4.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-41",
+          "title": "Story 4.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-42",
+          "title": "Story 4.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-43",
+          "title": "Story 4.3",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-44",
+          "title": "Story 4.4",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-45",
+          "title": "Story 4.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "retrospective": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        }
+      }
+    },
+    {
+      "sprint_number": 5,
+      "start_date": "2024-03-29",
+      "end_date": "2024-03-29",
+      "planned_points": 23,
+      "completed_points": 23,
+      "added_points": 1,
+      "removed_points": 1,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-50",
+          "title": "Story 5.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-51",
+          "title": "Story 5.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-52",
+          "title": "Story 5.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-53",
+          "title": "Story 5.3",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-54",
+          "title": "Story 5.4",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-55",
+          "title": "Story 5.5",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-50",
+          "description": "Blocker",
+          "resolution_days": 1
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "retrospective": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        }
+      }
+    },
+    {
+      "sprint_number": 6,
+      "start_date": "2024-04-12",
+      "end_date": "2024-04-12",
+      "planned_points": 22,
+      "completed_points": 22,
+      "added_points": 1,
+      "removed_points": 1,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-60",
+          "title": "Story 6.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-61",
+          "title": "Story 6.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-62",
+          "title": "Story 6.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-63",
+          "title": "Story 6.3",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-64",
+          "title": "Story 6.4",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-65",
+          "title": "Story 6.5",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        },
+        "retrospective": {
+          "attendance_rate": 0.96,
+          "engagement_score": 0.96
+        }
+      }
+    }
+  ],
+  "retrospectives": [
+    {
+      "sprint_number": 1,
+      "date": "2024-02-02",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Pairing helped"
+      ],
+      "to_improve": [
+        "Deploy pipeline is slow"
+      ],
+      "action_items": [
+        {
+          "id": "A1",
+          "description": "Cache dependencies in CI",
+          "owner": "Dev A",
+          "due_date": "2024-02-16",
+          "status": "done",
+          "completed_sprint": 2
+        },
+        {
+          "id": "A2",
+          "description": "Add release checklist",
+          "owner": "Dev B",
+          "due_date": "2024-02-16",
+          "status": "done",
+          "completed_sprint": 2
+        }
+      ]
+    },
+    {
+      "sprint_number": 2,
+      "date": "2024-02-16",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "CI faster"
+      ],
+      "to_improve": [
+        "Story definitions vague"
+      ],
+      "action_items": [
+        {
+          "id": "A3",
+          "description": "Write acceptance criteria template",
+          "owner": "PO",
+          "due_date": "2024-03-01",
+          "status": "done",
+          "completed_sprint": 3
+        }
+      ]
+    },
+    {
+      "sprint_number": 3,
+      "date": "2024-03-01",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Good standups"
+      ],
+      "to_improve": [
+        "Flaky test suite"
+      ],
+      "action_items": [
+        {
+          "id": "A4",
+          "description": "Quarantine flaky tests",
+          "owner": "Dev C",
+          "due_date": "2024-03-15",
+          "status": "done",
+          "completed_sprint": 4
+        },
+        {
+          "id": "A5",
+          "description": "Weekly flake review",
+          "owner": "Dev A",
+          "due_date": "2024-03-15",
+          "status": "done",
+          "completed_sprint": 4
+        }
+      ]
+    },
+    {
+      "sprint_number": 4,
+      "date": "2024-03-15",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Release went smoothly"
+      ],
+      "to_improve": [
+        "Staging data stale"
+      ],
+      "action_items": [
+        {
+          "id": "A6",
+          "description": "Refresh staging nightly",
+          "owner": "Dev B",
+          "due_date": "2024-03-29",
+          "status": "done",
+          "completed_sprint": 5
+        }
+      ]
+    },
+    {
+      "sprint_number": 5,
+      "date": "2024-03-29",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Fewer escaped bugs"
+      ],
+      "to_improve": [
+        "Onboarding doc outdated"
+      ],
+      "action_items": [
+        {
+          "id": "A7",
+          "description": "Update onboarding doc",
+          "owner": "Dev C",
+          "due_date": "2024-04-12",
+          "status": "done",
+          "completed_sprint": 6
+        },
+        {
+          "id": "A8",
+          "description": "Pair new joiner for a week",
+          "owner": "Dev A",
+          "due_date": "2024-04-12",
+          "status": "done",
+          "completed_sprint": 6
+        }
+      ]
+    },
+    {
+      "sprint_number": 6,
+      "date": "2024-04-12",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Steady delivery"
+      ],
+      "to_improve": [
+        "Review turnaround uneven"
+      ],
+      "action_items": [
+        {
+          "id": "A9",
+          "description": "Agree a 1-day review target",
+          "owner": "Dev B",
+          "due_date": "2024-04-26",
+          "status": "not started"
+        }
+      ]
+    }
+  ]
+}

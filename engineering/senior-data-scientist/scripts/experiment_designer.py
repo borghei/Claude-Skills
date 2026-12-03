@@ -169,6 +169,7 @@ def design_experiment(raw: Dict[str, Any]) -> Dict[str, Any]:
 def output(r: Dict[str, Any], fmt: str) -> None:
     """Print the design as JSON or as a readable report."""
     if fmt == "json":
+        r = {**r, "verdict": verdict_line(r), "issues": issues(r)}
         print(json.dumps(r, indent=2))
         return
     unit = "rate" if r["metric"] == "proportion" else "mean"
@@ -195,9 +196,20 @@ def output(r: Dict[str, Any], fmt: str) -> None:
             print(f"  {label + ':':<19} {value}")
     for w in r["warnings"]:
         print(f"  WARNING: {w}")
+    print(verdict_line(r))
 
 
-def main() -> None:
+def issues(r: Dict[str, Any]) -> List[str]:
+    """Warnings that need action (the Bonferroni and under-7-days notes are informational)."""
+    return [w for w in r["warnings"] if not w.startswith(("Bonferroni", "Only "))]
+
+
+def verdict_line(r: Dict[str, Any]) -> str:
+    n = len(issues(r))
+    return "PASS: design is sound" if not n else f"FIX {n} issue{'s' if n != 1 else ''}: see WARNING lines"
+
+
+def main() -> int:
     """Parse arguments, merge the design file with flags, and report."""
     p = argparse.ArgumentParser(description="Size an A/B test: per-arm sample size, power and "
                                 "duration for a two-proportion or difference-in-means test.")
@@ -222,7 +234,7 @@ def main() -> None:
     args = p.parse_args()
     if args.example:
         print(json.dumps(EXAMPLE, indent=2))
-        return
+        return 0
     design: Dict[str, Any] = {}
     if args.input:
         try:
@@ -253,11 +265,12 @@ def main() -> None:
         except OSError as exc:
             sys.exit(f"ERROR: cannot write {target}: {exc}")
         print(f"Wrote {target}", file=sys.stderr)
+    return 1 if issues(result) else 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except SystemExit as exc:
         if isinstance(exc.code, str):  # input errors are raised as sys.exit("ERROR: ...")
             print(exc.code, file=sys.stderr)

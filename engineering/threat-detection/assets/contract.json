@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/threat_signal_analyzer.py",
+      "args": [
+        "--file",
+        "assets/sample_clean_log.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/threat_signal_analyzer.py",
+      "args": [
+        "--file",
+        "assets/sample_access_log.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/threat_signal_analyzer.py",
+      "args": [
+        "--file",
+        "assets/malformed_log.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/threat_signal_analyzer.py",
+      "args": [
+        "--file",
+        "assets/sample_access_log.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/threat_signal_analyzer.py",
+      "args": [
+        "--file",
+        "assets/sample_access_log.txt",
+        "--category",
+        "auth",
+        "--min-severity",
+        "high"
+      ],
+      "exit": 1
+    }
+  ]
+}

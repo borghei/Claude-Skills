@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ecommerce Advisor - Claude Skills</title>
-  <meta name="description" content="Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, S">
+  <meta name="description" content="Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding.">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/ecommerce-advisor.html">
   <meta property="og:title" content="Ecommerce Advisor - Claude Skills">
-  <meta property="og:description" content="Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, S">
+  <meta property="og:description" content="Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding.">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/ecommerce-advisor.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ecommerce Advisor", "description": "Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, Shopify, Amazon, 3PL, or CAC.", "applicationCategory": "Vertical Advisors", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/vertical-advisors/ecommerce-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ecommerce Advisor", "description": "Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding. Use when evaluating an ecommerce idea, modeling unit economics from real order costs, or when DTC, Shopify, Amazon, 3PL, or CAC come up.", "applicationCategory": "Vertical Advisors", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/vertical-advisors/ecommerce-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Ecommerce Advisor</h1>
-    <p class="page-subtitle">Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, Shopify, Amazon, 3PL, or CAC.</p>
+    <p class="page-subtitle">Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding. Use when evaluating an ecommerce idea, modeling unit economics from real order costs, or when DTC, Shopify, Amazon, 3PL, or CAC come up.</p>
     <div class="badge-bar"><span class="badge badge-domain">Vertical Advisors</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">ecommerce</span><span class="tag">unit-economics</span><span class="tag">fulfillment</span><span class="tag">payments</span><span class="tag">dtc</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Ecommerce Advisor (Vertical Advisors domain).
 
-Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, Shopify, Amazon, 3PL, or CAC.
+Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding. Use when evaluating an ecommerce idea, modeling unit economics from real order costs, or when DTC, Shopify, Amazon, 3PL, or CAC come up.
 
 Strategic frameworks for e-commerce founders, operators, and brand builders. Most ecommerce decisions are unit-economics decisions — knowing the math is the difference between a brand that compounds and one that subsidizes itself out of existence. ecommerce, e-commerce, DTC, direct-to-consumer, Shop
 
@@ -424,7 +426,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Ecommerce Advisor (Vertical Advisors domain).
 
-Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, Shopify, Amazon, 3PL, or CAC.
+Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding. Use when evaluating an ecommerce idea, modeling unit economics from real order costs, or when DTC, Shopify, Amazon, 3PL, or CAC come up.
 
 Strategic frameworks for e-commerce founders, operators, and brand builders. Most ecommerce decisions are unit-economics decisions — knowing the math is the difference between a brand that compounds and one that subsidizes itself out of existence. ecommerce, e-commerce, DTC, direct-to-consumer, Shop
 
@@ -489,10 +491,22 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/ecom_unit_economics_calculator.py model.json
+python3 scripts/ecom_unit_economics_calculator.py assets/flawed_model.json
 ```
 
-Calculates gross margin, contribution margin, CAC payback, and per-order profit from a structured input file.
+Real output (excerpt):
+
+```
+Unit economics: Amazon FBA (flawed)
+  contribution_per_order_pre_cac             -4.46
+  profit_per_customer_year_one               -50.35
+1. contribution margin must be positive (before CAC)
+   input: average_order_value=40.0, contribution per order=-$4.46
+   fix: Raise average_order_value to at least $44.60 (all other inputs unchanged), ...
+FIX 1 issue(s)
+```
+
+Copy `assets/sample_model.json`, edit it with your own figures for one channel, and run it.
 
 ---
 
@@ -500,7 +514,7 @@ Calculates gross margin, contribution margin, CAC payback, and per-order profit 
 
 ### Workflow 1: Unit Economics Model
 1. Build a JSON config: COGS, fulfillment cost, payment processing %, returns %, ad spend %, AOV
-2. Run calculator: `python scripts/ecom_unit_economics_calculator.py model.json`
+2. Run calculator: `python3 scripts/ecom_unit_economics_calculator.py model.json`
 3. Identify the marginal cost line items eating most of the margin
 4. Decide: cut costs, raise price, change channel mix, or kill the SKU
 
@@ -527,20 +541,21 @@ Calculates gross margin, contribution margin, CAC payback, and per-order profit 
 
 ### ecom_unit_economics_calculator.py
 
-Models per-order, per-month, and CAC-payback economics from a structured input.
+Per-order and first-year customer economics for one channel.
 
 ```bash
-python scripts/ecom_unit_economics_calculator.py model.json
-python scripts/ecom_unit_economics_calculator.py model.json --json
+python3 scripts/ecom_unit_economics_calculator.py model.json
+python3 scripts/ecom_unit_economics_calculator.py model.json --format json   # --json also works
+cat model.json | python3 scripts/ecom_unit_economics_calculator.py -
 ```
 
-**Input model schema** in the script&#x27;s docstring; example in `assets/unit_economics_template.json`.
+**Input:** JSON object with 11 required numeric fields (see the script docstring and `assets/sample_model.json`); `channel` and `units_per_order` (default 1, stated in output) are optional. Missing fields are reported, never defaulted: there is no assumed payment fee.
 
-**Outputs:**
-- Gross margin (% and absolute)
-- Contribution margin (after marginal CAC)
-- CAC payback period (months)
-- Break-even repeat rate
+**Outputs:** gross margin, contribution margin before CAC, year-one profit per customer, CAC payback (orders, months), break-even extra repeat orders. Findings quote the input and give a concrete fix (price floor, CAC ceiling, repeat orders needed).
+
+**Assumptions:** returned goods are written off (COGS plus reverse logistics); repeat orders are evenly spaced over 12 months; the 6-month payback bar is this skill&#x27;s heuristic, not an external benchmark.
+
+**Exit codes:** `0` clean (contribution positive, payback within 6 months); `1` findings (negative contribution, payback over 6 or over 12 months); `2` unusable input (missing file, empty, invalid JSON, missing or negative field), with a one-line `BLOCKED:` message.
 
 ---
 
@@ -574,7 +589,8 @@ python scripts/ecom_unit_economics_calculator.py model.json --json
 
 ## Templates
 
-- **`assets/unit_economics_template.json`** — Input file for the calculator with example values
+- **`assets/sample_model.json`** (sound), `flawed_model.json`, `slow_payback_model.json`, `malformed_model.json` — calculator inputs; `unit_economics_template.json` is the annotated original
+- **`assets/contract.json`** — runs checked by `scripts/skill_contract_check.py`
 
 ---
 
@@ -612,7 +628,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Ecommerce Advisor&quot;**
-   - Description: &quot;Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, Shopify, Amazon, 3PL, or CAC.&quot;
+   - Description: &quot;Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding. Use when evaluating an ecommerce idea, modeling unit economics from real order costs, or when DTC, Shopify, Amazon, 3PL, or CAC come up.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -661,10 +677,22 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/ecom_unit_economics_calculator.py model.json
+python3 scripts/ecom_unit_economics_calculator.py assets/flawed_model.json
 ```
 
-Calculates gross margin, contribution margin, CAC payback, and per-order profit from a structured input file.
+Real output (excerpt):
+
+```
+Unit economics: Amazon FBA (flawed)
+  contribution_per_order_pre_cac             -4.46
+  profit_per_customer_year_one               -50.35
+1. contribution margin must be positive (before CAC)
+   input: average_order_value=40.0, contribution per order=-$4.46
+   fix: Raise average_order_value to at least $44.60 (all other inputs unchanged), ...
+FIX 1 issue(s)
+```
+
+Copy `assets/sample_model.json`, edit it with your own figures for one channel, and run it.
 
 ---
 
@@ -672,7 +700,7 @@ Calculates gross margin, contribution margin, CAC payback, and per-order profit 
 
 ### Workflow 1: Unit Economics Model
 1. Build a JSON config: COGS, fulfillment cost, payment processing %, returns %, ad spend %, AOV
-2. Run calculator: `python scripts/ecom_unit_economics_calculator.py model.json`
+2. Run calculator: `python3 scripts/ecom_unit_economics_calculator.py model.json`
 3. Identify the marginal cost line items eating most of the margin
 4. Decide: cut costs, raise price, change channel mix, or kill the SKU
 
@@ -699,20 +727,21 @@ Calculates gross margin, contribution margin, CAC payback, and per-order profit 
 
 ### ecom_unit_economics_calculator.py
 
-Models per-order, per-month, and CAC-payback economics from a structured input.
+Per-order and first-year customer economics for one channel.
 
 ```bash
-python scripts/ecom_unit_economics_calculator.py model.json
-python scripts/ecom_unit_economics_calculator.py model.json --json
+python3 scripts/ecom_unit_economics_calculator.py model.json
+python3 scripts/ecom_unit_economics_calculator.py model.json --format json   # --json also works
+cat model.json | python3 scripts/ecom_unit_economics_calculator.py -
 ```
 
-**Input model schema** in the script&#x27;s docstring; example in `assets/unit_economics_template.json`.
+**Input:** JSON object with 11 required numeric fields (see the script docstring and `assets/sample_model.json`); `channel` and `units_per_order` (default 1, stated in output) are optional. Missing fields are reported, never defaulted: there is no assumed payment fee.
 
-**Outputs:**
-- Gross margin (% and absolute)
-- Contribution margin (after marginal CAC)
-- CAC payback period (months)
-- Break-even repeat rate
+**Outputs:** gross margin, contribution margin before CAC, year-one profit per customer, CAC payback (orders, months), break-even extra repeat orders. Findings quote the input and give a concrete fix (price floor, CAC ceiling, repeat orders needed).
+
+**Assumptions:** returned goods are written off (COGS plus reverse logistics); repeat orders are evenly spaced over 12 months; the 6-month payback bar is this skill&#x27;s heuristic, not an external benchmark.
+
+**Exit codes:** `0` clean (contribution positive, payback within 6 months); `1` findings (negative contribution, payback over 6 or over 12 months); `2` unusable input (missing file, empty, invalid JSON, missing or negative field), with a one-line `BLOCKED:` message.
 
 ---
 
@@ -746,7 +775,8 @@ python scripts/ecom_unit_economics_calculator.py model.json --json
 
 ## Templates
 
-- **`assets/unit_economics_template.json`** — Input file for the calculator with example values
+- **`assets/sample_model.json`** (sound), `flawed_model.json`, `slow_payback_model.json`, `malformed_model.json` — calculator inputs; `unit_economics_template.json` is the annotated original
+- **`assets/contract.json`** — runs checked by `scripts/skill_contract_check.py`
 
 ---
 
@@ -784,7 +814,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Ecommerce Advisor&quot;**
-   - Description: &quot;Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy. Use when evaluating an ecommerce idea or modeling unit economics, or mentioning DTC, Shopify, Amazon, 3PL, or CAC.&quot;
+   - Description: &quot;Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and channel strategy, with a calculator that returns contribution margin, CAC payback and a fix per finding. Use when evaluating an ecommerce idea, modeling unit economics from real order costs, or when DTC, Shopify, Amazon, 3PL, or CAC come up.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -844,10 +874,21 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python vertical-advisors/ecommerce-advisor/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python scripts/ecom_unit_economics_calculator.py model.json
+  <h2>Quick Start</h2><pre><code>python3 scripts/ecom_unit_economics_calculator.py assets/flawed_model.json
 </code></pre>
 
-Calculates gross margin, contribution margin, CAC payback, and per-order profit from a structured input file.
+Real output (excerpt):
+
+<pre><code>Unit economics: Amazon FBA (flawed)
+  contribution_per_order_pre_cac             -4.46
+  profit_per_customer_year_one               -50.35
+1. contribution margin must be positive (before CAC)
+   input: average_order_value=40.0, contribution per order=-$4.46
+   fix: Raise average_order_value to at least $44.60 (all other inputs unchanged), ...
+FIX 1 issue(s)
+</code></pre>
+
+Copy `assets/sample_model.json`, edit it with your own figures for one channel, and run it.
 
 ---
   <h2>Related Skills in Vertical Advisors</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/climate-tech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Climate Tech Advisor</h3><p>Strategic advisory for climate-tech founders on carbon markets, GHG accounting, climate...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Edtech Advisor</h3><p>Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/fintech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Fintech Advisor</h3><p>Strategic advisory for fintech founders on US/EU regulatory triggers, license-vs-partner,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/healthtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Healthtech Advisor</h3><p>Strategic advisory for digital health founders on HIPAA scope, FDA SaMD classification, EHR...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/marketplace-advisor.html" class="skill-card" style="text-decoration:none"><h3>Marketplace Advisor</h3><p>Strategic advisory for two-sided marketplace founders on chicken-and-egg, take rates, liquidity,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/proptech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Proptech Advisor</h3><p>Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models,...</p></a></div>

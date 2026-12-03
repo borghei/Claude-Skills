@@ -1,0 +1,21 @@
+{
+  "period": "Week of 2026-06-01",
+  "project": "Orbit Billing Migration",
+  "author": "Sam Lee (PM)",
+  "status": "green",
+  "status_rationale": "",
+  "highlights": [
+    {"title": "Started vendor integration spec", "detail": "Held kickoff call."},
+    {"title": "Discussed rollout options", "detail": "Team met with finance."}
+  ],
+  "blockers": [
+    {"what": "Payment gateway sandbox access", "blocked_by": "", "need": ""}
+  ],
+  "risks": [
+    {"risk": "Vendor SDK might change", "likelihood": "maybe", "impact": "M"}
+  ],
+  "asks": [
+    {"what": "Budget approval"}
+  ],
+  "next": []
+}

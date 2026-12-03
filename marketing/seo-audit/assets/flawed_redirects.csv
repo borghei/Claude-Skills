@@ -1,0 +1,9 @@
+source,status,target
+https://ledgerline.com/blog/stripe-payouts,301,https://ledgerline.com/blog/stripe-payouts-2025
+https://ledgerline.com/blog/stripe-payouts-2025,302,https://ledgerline.com/guides/Reconcile-Stripe-Payouts
+https://ledgerline.com/guides/Reconcile-Stripe-Payouts,301,http://ledgerline.com/guides/reconcile-stripe-payouts
+https://ledgerline.com/a,301,https://ledgerline.com/b
+https://ledgerline.com/b,301,https://ledgerline.com/a
+https://ledgerline.com/old-pricing,301,https://ledgerline.com/plans
+https://ledgerline.com/plans,404,
+https://ledgerline.com/x,30I,https://ledgerline.com/y

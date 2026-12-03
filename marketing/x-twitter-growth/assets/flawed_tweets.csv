@@ -1,0 +1,25 @@
+tweet_id,text,created_at,impressions,engagements,likes,retweets,replies,type,has_media
+F00,Pricing pages that list 3 plans convert better than 5 plans in our tests. https://example.com/p/0,2026-03-02 10:00:00,6573,35,24,7,4,link,no
+F01,We cut onboarding from 9 steps to 4. Activation rose.,2026-03-03 10:00:00,7712,273,191,54,28,text,no
+F02,What is the one metric you check every Monday?,2026-03-04 10:00:00,6035,252,176,50,26,text,no
+F03,Teardown: how a 2-person team priced their first paid plan. https://example.com/p/3,2026-03-05 10:00:00,5999,20,14,4,2,link,no
+F04,"Churn is usually a week-2 problem, not a month-6 problem.",2026-03-06 10:00:00,6459,244,170,48,26,text,no
+F05,Short thread on why we dropped annual discounts.,2026-03-07 10:00:00,6813,278,194,55,29,text,no
+F06,Our support inbox taught us more than any survey. https://example.com/p/6,2026-03-08 10:00:00,6358,38,26,7,5,link,no
+F07,Which pricing mistake cost you the most?,2026-03-09 10:00:00,4599,146,102,29,15,text,no
+F08,"Case study: 40 trial users, 6 calls, one clear pattern.",2026-03-10 10:00:00,7425,241,168,48,25,text,no
+F09,Ship the boring fix first. It usually pays back fastest. https://example.com/p/9,2026-03-11 10:00:00,6802,25,17,5,3,link,no
+F10,Annual plans hide churn for 12 months. Track cohorts monthly.,2026-03-12 10:00:00,8005,290,203,58,29,text,no
+F11,Here is the dashboard we open before every roadmap meeting.,2026-03-13 10:00:00,4635,192,134,38,20,text,no
+F12,Pricing pages that list 3 plans convert better than 5 plans in our tests. https://example.com/p/12,2026-03-14 10:00:00,8694,60,42,12,6,link,no
+F13,We cut onboarding from 9 steps to 4. Activation rose.,2026-03-15 10:00:00,6570,230,161,46,23,text,no
+F14,What is the one metric you check every Monday?,2026-03-16 10:00:00,6868,267,186,53,28,text,no
+F15,Teardown: how a 2-person team priced their first paid plan. https://example.com/p/15,2026-03-17 10:00:00,8750,61,42,12,7,link,no
+F16,"Churn is usually a week-2 problem, not a month-6 problem.",2026-03-18 10:00:00,4563,194,135,38,21,text,no
+F17,Short thread on why we dropped annual discounts.,2026-03-19 10:00:00,6211,230,161,46,23,text,no
+F18,Our support inbox taught us more than any survey. https://example.com/p/18,2026-03-20 10:00:00,4532,14,9,2,3,link,no
+F19,Which pricing mistake cost you the most?,2026-03-21 10:00:00,6536,259,181,51,27,text,no
+F20,"Case study: 40 trial users, 6 calls, one clear pattern.",2026-03-22 10:00:00,7650,262,183,52,27,text,no
+F21,Ship the boring fix first. It usually pays back fastest. https://example.com/p/21,2026-03-23 10:00:00,7160,53,37,10,6,link,no
+F22,Annual plans hide churn for 12 months. Track cohorts monthly.,2026-03-24 10:00:00,6842,207,144,41,22,text,no
+F23,Here is the dashboard we open before every roadmap meeting.,2026-03-25 10:00:00,7782,274,191,54,29,text,no

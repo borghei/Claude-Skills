@@ -10,10 +10,10 @@ Reference for measuring AEO performance: citation rate, brand mention rate, sent
 
 | Metric | Definition | Target |
 |--------|-----------|--------|
-| **Citation rate** | % of target queries where your brand is cited | 30%+ for category leaders; 10%+ for emerging |
-| **Brand mention rate** | % of target queries where your brand is mentioned (cited or not) | 50%+ for category leaders |
+| **Citation rate** | % of target queries where your brand is cited | Set your own baseline first (no published benchmark); track the trend |
+| **Brand mention rate** | % of target queries where your brand is mentioned (cited or not) | Set your own baseline; track the trend |
 | **Source quality** | Are you cited as primary source or supporting? | Aim for primary on category-defining queries |
-| **Citation sentiment** | Positive / neutral / negative characterization in cited context | > 80% positive/neutral |
+| **Citation sentiment** | Positive / neutral / negative characterization in cited context | Track the negative share and investigate each case |
 | **Share of voice (SOV) in citations** | Your citations / total citations across competitors | Aim for top-3 in category |
 | **Click-through from citations** | Traffic attributable to LLM citations (if measurable) | Variable; growing |
 
@@ -134,18 +134,7 @@ Aim for 50-200 queries per category.
 
 ### LLM sampling
 
-Sample across LLMs in proportion to your audience's usage:
-
-| LLM | Approximate market share (2026) | Recommended sampling weight |
-|-----|--------------------------------|------------------------------|
-| ChatGPT | 60-65% | 60% of queries |
-| Gemini | 15-20% | 20% of queries |
-| Claude | 8-12% | 10% of queries |
-| Perplexity | 5-8% | 5% of queries |
-| Copilot | 3-5% | 3% of queries |
-| Other | 1-3% | 2% of queries |
-
-Adjust per actual audience usage (verify via survey).
+Sample across LLMs in proportion to your audience's usage. No market-share figures are quoted here because none are stable enough to cite. Weight sampling by where your own audience actually asks questions (survey customers, check referral logs), and keep a few queries on every major assistant.
 
 ---
 
@@ -162,11 +151,7 @@ For each target query:
 - Calculate share for each
 - Aggregate across queries
 
-Healthy SOV by stage:
-- Category leader: 25-40% SOV
-- Top 3: 10-25%
-- Growing: 5-15%
-- Emerging: < 5%
+There is no published benchmark for a healthy SOV. Treat your first measured SOV as the baseline, compare against the named competitors in your own query set, and aim to rank in the top three and rise month over month.
 
 ### Competitor citation analysis
 

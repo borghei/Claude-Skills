@@ -1,0 +1,7 @@
+{"as_of":"2026-05-27",
+ "events":[
+  {"name":"UserSignedUp","category":"lifecycle","fired_from":["client"],"properties":[{"name":"email","type":"string","pii_tier":"public"},{"name":"password_hash","type":"string"}]},
+  {"name":"message-sent","owner":"Messaging","documented":true,"properties":[{"name":"channel","type":"string","pii_tier":"public"}]},
+  {"name":"message_sent","owner":"Messaging","documented":false,"properties":[]},
+  {"name":"messageSent","owner":"Messaging","documented":true}],
+ "expected_events":["subscription_started"]}

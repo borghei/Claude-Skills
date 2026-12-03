@@ -2,6 +2,9 @@
 """
 Launch Checklist Generator
 
+Exit codes: 0 checklist produced; 2 unknown tool type or channel, or no channels.
+With --launch-date YYYY-MM-DD each task gets a calendar date.
+
 Generate a phased launch checklist (pre-launch, launch week, post-launch)
 customized to the tool type and distribution channels.
 
@@ -24,7 +27,7 @@ BASE_CHECKLIST = {
         {"task": "Finalize tool functionality and test all inputs/outputs", "priority": "HIGH", "days_before": 14},
         {"task": "Create SEO landing page with target keyword in H1, title tag, and meta description", "priority": "HIGH", "days_before": 10},
         {"task": "Add SoftwareApplication schema markup to landing page", "priority": "MEDIUM", "days_before": 10},
-        {"task": "Add FAQ section with FAQPage schema (5-7 questions)", "priority": "MEDIUM", "days_before": 10},
+        {"task": "Add a visible FAQ section (5-7 real user questions); FAQPage markup is optional and no longer earns a Google rich result", "priority": "MEDIUM", "days_before": 10},
         {"task": "Set up analytics tracking (form views, interactions, completions, submissions)", "priority": "HIGH", "days_before": 7},
         {"task": "Configure lead capture form (email-only, positioned after results)", "priority": "HIGH", "days_before": 7},
         {"task": "Test on mobile devices (touch targets, keyboard types, responsive layout)", "priority": "HIGH", "days_before": 5},
@@ -56,7 +59,7 @@ CHANNEL_TASKS = {
             {"task": "Line up 5+ early supporters for launch day upvotes", "priority": "MEDIUM", "days_before": 3},
         ],
         "launch_week": [
-            {"task": "Submit to Product Hunt (aim for Tuesday-Thursday)", "priority": "HIGH", "day": 1},
+            {"task": "Submit to Product Hunt (Tuesday-Thursday is a common rule of thumb, not a measured result)", "priority": "HIGH", "day": 1},
             {"task": "Engage with every Product Hunt comment within 2 hours", "priority": "HIGH", "day": 1},
         ],
     },
@@ -172,63 +175,83 @@ def generate_checklist(tool_type: str, channels: list) -> dict:
     }
 
 
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append(f"LAUNCH CHECKLIST: {result['tool_type'].upper()} TOOL")
-    lines.append("=" * 60)
+def due(t, launch):
+    from datetime import timedelta
+    if "days_before" in t:
+        return launch - timedelta(days=t["days_before"])
+    if "day" in t:
+        d = str(t["day"]).split("-")[0]
+        return launch + timedelta(days=int(d) - 1)
+    return launch + timedelta(weeks=t["week"])
 
-    lines.append(f"\nTool Type: {result['tool_type']}")
-    lines.append(f"Channels: {', '.join(result['channels'])}")
-    s = result["summary"]
-    lines.append(f"Total Tasks: {s['total_tasks']} ({s['high_priority_tasks']} high priority)")
 
-    for phase_name, phase_label in [("pre_launch", "PRE-LAUNCH (1-2 weeks before)"),
-                                      ("launch_week", "LAUNCH WEEK"),
-                                      ("post_launch", "POST-LAUNCH (weeks 2-8)")]:
-        tasks = result["checklist"][phase_name]
-        lines.append(f"\n--- {phase_label} ---")
+def with_dates(result, launch):
+    for tasks in result["checklist"].values():
         for t in tasks:
-            priority_marker = "*" if t["priority"] == "HIGH" else " "
-            timing = ""
-            if "days_before" in t:
-                timing = f" [D-{t['days_before']}]"
-            elif "day" in t:
-                timing = f" [Day {t['day']}]"
-            elif "week" in t:
-                timing = f" [Week {t['week']}]"
-            lines.append(f"  {priority_marker} [ ] {t['task']}{timing}")
+            t["date"] = due(t, launch).isoformat()
+    result["launch_date"] = launch.isoformat()
 
-    lines.append("")
+
+def format_text(result: dict) -> str:
+    lines = [f"Read: tool type '{result['tool_type']}', channels {', '.join(result['channels']) or '(none)'}"
+             + (f", launch {result['launch_date']}" if "launch_date" in result else "") + "."]
+    s = result["summary"]
+    lines.append(f"{s['total_tasks']} tasks ({s['high_priority_tasks']} high priority). Task timing is a heuristic plan, not a benchmark.")
+    for phase_name, phase_label in [("pre_launch", "PRE-LAUNCH"), ("launch_week", "LAUNCH WEEK"),
+                                    ("post_launch", "POST-LAUNCH")]:
+        lines.append(f"\n## {phase_label}")
+        for t in result["checklist"][phase_name]:
+            if "date" in t:
+                timing = f" ({t['date']})"
+            elif "days_before" in t:
+                timing = f" (D-{t['days_before']})"
+            elif "day" in t:
+                timing = f" (Day {t['day']})"
+            else:
+                timing = f" (Week {t['week']})"
+            lines.append(f"- [ ] {'**' if t['priority'] == 'HIGH' else ''}{t['task']}{'**' if t['priority'] == 'HIGH' else ''}{timing}")
+    top = [t["task"] for t in result["checklist"]["pre_launch"] if t["priority"] == "HIGH"][:3]
+    lines.append("\nNext actions (first three high-priority pre-launch tasks):")
+    lines += [f"  {n}. {t}" for n, t in enumerate(top, 1)]
+    lines.append("PASS: checklist generated")
     return "\n".join(lines)
 
 
-def main():
+def main(argv=None):
+    from datetime import date
     parser = argparse.ArgumentParser(
-        description="Generate a phased launch checklist for a free tool."
-    )
-    parser.add_argument("--tool-type", required=True, choices=TOOL_TYPES,
-                        help="Type of free tool")
-    parser.add_argument("--channels", default="seo,social,email",
-                        help="Comma-separated launch channels (default: seo,social,email)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+        description="Generate a phased launch checklist for a free tool. Exit 0 ok, 2 bad input.")
+    parser.add_argument("--tool-type", required=True, help="one of: " + ", ".join(TOOL_TYPES))
+    parser.add_argument("--channels", required=True,
+                        help="comma-separated launch channels from: " + ", ".join(CHANNELS))
+    parser.add_argument("--launch-date", help="YYYY-MM-DD; adds calendar dates to every task")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    args = parser.parse_args(argv)
 
-    args = parser.parse_args()
-
+    if args.tool_type not in TOOL_TYPES:
+        print(f"ERROR: unknown tool type '{args.tool_type}'. Choose one of: {', '.join(TOOL_TYPES)}", file=sys.stderr)
+        return 2
     channels = [c.strip().lower() for c in args.channels.split(",") if c.strip()]
     invalid = [c for c in channels if c not in CHANNELS]
-    if invalid:
-        print(f"Warning: Unknown channels ignored: {', '.join(invalid)}", file=sys.stderr)
-        channels = [c for c in channels if c in CHANNELS]
-
+    if invalid or not channels:
+        print(f"ERROR: unknown or missing channels {invalid or ''}. Choose from: {', '.join(CHANNELS)}", file=sys.stderr)
+        return 2
+    launch = None
+    if args.launch_date:
+        try:
+            launch = date.fromisoformat(args.launch_date)
+        except ValueError:
+            print(f"ERROR: --launch-date must be YYYY-MM-DD, got '{args.launch_date}'", file=sys.stderr)
+            return 2
+    channels = list(dict.fromkeys(channels))
     result = generate_checklist(args.tool_type, channels)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+    if launch:
+        with_dates(result, launch)
+    result["verdict"] = "PASS: checklist generated"
+    print(json.dumps(result, indent=2) if (args.json or args.format == "json") else format_text(result))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

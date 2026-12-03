@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/copy_common.py"],
+  "runs": [
+    {"tool": "scripts/readability_scorer.py", "args": ["assets/sample_copy.md"], "exit": 0},
+    {"tool": "scripts/readability_scorer.py", "args": ["assets/flawed_copy.md"], "exit": 1},
+    {"tool": "scripts/readability_scorer.py", "args": ["assets/malformed_copy.md"], "exit": 2},
+    {"tool": "scripts/readability_scorer.py", "args": ["assets/flawed_copy.md", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/ai_pattern_detector.py", "args": ["assets/sample_copy.md"], "exit": 0},
+    {"tool": "scripts/ai_pattern_detector.py", "args": ["assets/flawed_copy.md"], "exit": 1},
+    {"tool": "scripts/ai_pattern_detector.py", "args": ["assets/malformed_copy.md"], "exit": 2},
+    {"tool": "scripts/ai_pattern_detector.py", "args": ["assets/flawed_copy.md", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/style_checker.py", "args": ["assets/sample_copy.md"], "exit": 0},
+    {"tool": "scripts/style_checker.py", "args": ["assets/flawed_copy.md"], "exit": 1},
+    {"tool": "scripts/style_checker.py", "args": ["assets/malformed_copy.md"], "exit": 2},
+    {"tool": "scripts/style_checker.py", "args": ["assets/sample_copy.md", "assets/flawed_copy.md", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

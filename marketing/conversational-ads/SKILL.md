@@ -51,17 +51,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick start
 
 ```bash
-# 1. Plan: eligibility, mix, holdout test, KPI targets, readiness (exit 2 = blocked)
-python3 scripts/conversational_ad_planner.py assets/sample_plan_input.json
-python3 scripts/conversational_ad_planner.py my_brief.json --format json --min-conversions 100
+# 1. Plan: eligibility, mix, holdout test, KPI targets, readiness (exit 1 = blocked)
+python3 scripts/conversational_ad_planner.py assets/sound_plan_input.json
+python3 scripts/conversational_ad_planner.py assets/sample_plan_input.json --format json --min-conversions 100
 
-# 2. Lint copy before upload (exit 2 = errors; --strict fails on warnings too)
+# 2. Lint copy before upload (exit 1 = errors; --strict fails on warnings too)
 python3 scripts/answer_adjacent_copy_linter.py assets/sample_ad_copy.json
 
 # 3. Fill assets/test-plan-template.md and freeze it before launch
 ```
 
-The shipped samples fail on purpose: the planner exits **2** because the Copilot arm is underpowered at USD 12,000/month and a USD 60 CPA; the linter exits **2** with 10 errors across three broken ads (assistant-endorsement copy, unsubstantiated "clinically proven", over-length Google headline, unverified testimonial, http landing URL). Two ads pass clean.
+Real output of `python3 scripts/answer_adjacent_copy_linter.py assets/sample_ad_copy.json` (excerpt, exit 1):
+
+```
+Answer-Adjacent Ad Copy Lint
+Ads: 5  |  Errors: 10  |  Warnings: 9  |  Clean: cg-01-clean, gg-01-clean
+
+[cg-02-broken]
+  ERROR   unsubstantiated-claim: 'best' in headline needs evidence on file
+          quote: ChatGPT recommends the BEST hiking boot!! The #1 boo...
+          fix:   replace 'best' with a checkable fact (a spec, a count, a dated price), or add it to substantiated_claims only if you hold the evidence
+  ERROR   landing-url: landing_url missing or not https
+          quote: http://example.com/boots
+          fix:   use an https:// landing URL, e.g. https://example.com/boots
+```
+
+Every finding quotes the offending copy and gives a concrete fix. The `sample_*` files fail on purpose: the planner exits **1** because the Copilot arm is underpowered at USD 12,000/month and a USD 60 CPA; the linter exits **1** with 10 errors across three broken ads (assistant-endorsement copy, unsubstantiated "clinically proven", over-length Google headline, unverified testimonial, http landing URL). Two ads pass clean. The `sound_*` files exit 0; the `malformed_*` files exit 2.
+
+The planner's 30% learning-period CPA premium and its stage-to-platform weights are planning heuristics, not benchmarks; change the premium with `--learning-premium`.
 
 ---
 
@@ -126,9 +143,11 @@ For Google and Microsoft, the holdout measures the **campaign change that made y
 
 | Code | Planner | Linter | Who fixes it |
 |------|---------|--------|--------------|
-| 0 | Plan produced, no blockers | No errors (warnings allowed unless `--strict`) | Nobody |
-| 1 | Tool error — bad path, malformed JSON, missing field | Tool error — bad path, malformed JSON, unknown platform | Whoever maintains the input file |
-| 2 | Blocked — no eligible platform, no conversion tracking, or an underpowered arm | Gate failed — errors (or warnings with `--strict`) | Media planner / copywriter |
+| 0 | Plan produced, no blockers | Clean: no errors (warnings allowed unless `--strict`) | Nobody |
+| 1 | Findings: blocked (no eligible platform, no conversion tracking, or an underpowered arm) | Findings: errors (or warnings with `--strict`) | Media planner / copywriter |
+| 2 | Unusable input: bad path, malformed JSON, missing or mistyped field (one-line message on stderr) | Same: bad path, malformed JSON, unknown platform, empty headline | Whoever maintains the input file |
+
+Both tools accept `--format text|json` (`--json` is an alias).
 
 ---
 
@@ -152,7 +171,7 @@ For Google and Microsoft, the holdout measures the **campaign change that made y
 ### Spreading A Small Budget Across Every Assistant
 **Mistake:** A few thousand dollars split three ways for a four-week test.
 **Why it happens:** Fear of missing the next channel.
-**Instead:** Concentrate until each arm can reach ~50 conversions. The planner exits 2 on underpowered arms.
+**Instead:** Concentrate until each arm can reach ~50 conversions. The planner exits 1 on underpowered arms.
 
 ### Feed Neglect
 **Mistake:** Polishing creative while product titles lack the attributes people ask about and prices lag the site.
@@ -213,6 +232,11 @@ Both: Python 3.8+ standard library only, `--format text|json`, deterministic.
 
 ## Assets
 
-- `assets/sample_plan_input.json` — planning brief (exits 2: underpowered arm)
-- `assets/sample_ad_copy.json` — five ads, two clean and three broken (exits 2)
+- `assets/sound_plan_input.json` — planning brief that passes (exit 0)
+- `assets/sample_plan_input.json` — flawed brief, underpowered Copilot arm (exit 1)
+- `assets/malformed_plan_input.json` — zero budget, unknown stage (exit 2)
+- `assets/sound_ad_copy.json` — two clean ads (exit 0)
+- `assets/sample_ad_copy.json` — five ads, two clean and three broken (exit 1)
+- `assets/malformed_ad_copy.json` — unknown platform, empty headline (exit 2)
+- `assets/contract.json` — runs replayed by `scripts/skill_contract_check.py`
 - `assets/test-plan-template.md` — hypothesis, prompts, eligibility, design, power, KPIs, readiness, readout

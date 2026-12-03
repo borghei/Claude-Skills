@@ -1,234 +1,214 @@
 #!/usr/bin/env python3
 """
-search_strategy_builder.py — Build a literature search strategy from a
-framed research question.
+search_strategy_builder.py - build Boolean search queries per database from a framed question.
 
-Reads a JSON describing the research question (PICO-style), suggested
-synonyms per term, and target databases; produces Boolean query strings
-per database, applicable filters, and a PRISMA-style log template.
-
-Stdlib only. JSON or markdown output.
+Reads a JSON question (PICO / PEO / SPIDER concepts with synonyms), writes one query per database
+with that database's field syntax, the filters to set by hand, and a PRISMA log template. It
+checks the strategy and reports findings, each with a fix.
 
 Usage:
-    python3 search_strategy_builder.py --input question.json
-    python3 search_strategy_builder.py --input question.json --format markdown
+    python3 search_strategy_builder.py question.json
+    python3 search_strategy_builder.py --input question.json --format json
 
 Input schema:
 {
   "research_question": "Does X reduce Y in population Z?",
-  "frame": "pico",                              # pico|peo|spider
-  "terms": {
-      "population": ["adults with diabetes","T2DM patients"],
-      "intervention": ["intermittent fasting","time-restricted eating"],
-      "comparator": ["caloric restriction","standard diet"],
-      "outcome": ["HbA1c","glycemic control"]
-  },
-  "filters": {
-      "year_min": 2018,
-      "year_max": 2026,
-      "languages": ["English"],
-      "study_types": ["RCT","systematic review"]
-  },
-  "databases": ["PubMed","Web of Science","Scopus","Embase"]
+  "frame": "pico",                                   # pico | peo | spider
+  "terms": {"population": ["adults with type 2 diabetes", "T2DM"],
+            "intervention": ["intermittent fasting", "time-restricted eating"],
+            "outcome": ["HbA1c", "glycemic control"]},
+  "filters": {"year_min": 2018, "year_max": 2026, "languages": ["English"],
+              "study_types": ["RCT"]},
+  "databases": ["PubMed", "Scopus", "Web of Science"]
 }
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
+Query syntax is a heuristic starting point: test each query in its database before use.
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import sys
-from pathlib import Path
+from datetime import date
 from typing import Any
 
+from pathlib import Path
 
-DATABASE_SYNTAX = {
-    "PubMed": {
-        "and": "AND", "or": "OR", "field_title": "[Title]",
-        "field_tiab": "[Title/Abstract]", "trunc": "*",
-    },
-    "Web of Science": {
-        "and": "AND", "or": "OR", "field_title": "TI=",
-        "field_tiab": "TS=", "trunc": "*",
-    },
-    "Scopus": {
-        "and": "AND", "or": "OR", "field_title": "TITLE",
-        "field_tiab": "TITLE-ABS-KEY", "trunc": "*",
-    },
-    "Embase": {
-        "and": "AND", "or": "OR", "field_title": ":ti",
-        "field_tiab": ":ab,ti,kw", "trunc": "*",
-    },
-    "Google Scholar": {
-        "and": "AND", "or": "OR", "field_title": "intitle:",
-        "field_tiab": "", "trunc": "",
-    },
-    "IEEE Xplore": {
-        "and": "AND", "or": "OR", "field_title": "\"Document Title\":",
-        "field_tiab": "\"Abstract\":", "trunc": "*",
-    },
-    "ACM Digital Library": {
-        "and": "AND", "or": "OR", "field_title": "Title:",
-        "field_tiab": "Abstract:", "trunc": "*",
-    },
-    "JSTOR": {
-        "and": "AND", "or": "OR", "field_title": "ti:",
-        "field_tiab": "ab:", "trunc": "*",
-    },
-    "PsycInfo": {
-        "and": "AND", "or": "OR", "field_title": ".ti",
-        "field_tiab": ".ti,ab,id", "trunc": "*",
-    },
-    "arXiv": {
-        "and": "AND", "or": "OR", "field_title": "ti:",
-        "field_tiab": "abs:", "trunc": "",
-    },
-    "SSRN": {
-        "and": "AND", "or": "OR", "field_title": "",
-        "field_tiab": "", "trunc": "",
-    },
+from litreview_io import BadInput, emit, input_path, make_parser, parse_object, read_failed, run
+
+# wrapper(group) puts a parenthesised OR-group into the database's title/abstract field syntax.
+def _suffix(tag):
+    return lambda g: f"{g}{tag}"
+def _prefix(tag):
+    return lambda g: f"{tag}{g}"
+
+DATABASES = {
+    "PubMed": _suffix("[Title/Abstract]"),
+    "Web of Science": _prefix("TS="),
+    "Scopus": lambda g: f"TITLE-ABS-KEY{g}",
+    "Embase": _suffix(":ab,ti,kw"),
+    "Google Scholar": lambda g: g,
+    "IEEE Xplore": lambda g: g,
+    "ACM Digital Library": _prefix("Abstract:"),
+    "JSTOR": _prefix("ab:"),
+    "PsycInfo": _suffix(".ti,ab,id"),
+    "arXiv": _prefix("abs:"),
+    "SSRN": lambda g: g,
+}
+FRAMES = {
+    "pico": ["population", "intervention", "comparator", "outcome"],
+    "peo": ["population", "exposure", "outcome"],
+    "spider": ["sample", "phenomenon", "design", "evaluation", "research_type"],
 }
 
 
-def build_term_group(terms: list[str], syntax: dict[str, str]) -> str:
-    if not terms:
-        return ""
-    quoted = [f'"{t}"' if " " in t else t for t in terms]
-    return "(" + f" {syntax['or']} ".join(quoted) + ")"
+def quote(t: str) -> str:
+    t = t.strip()
+    return f'"{t}"' if " " in t else t
 
 
-def build_query(terms_by_concept: dict[str, list[str]],
-                database: str) -> str:
-    syntax = DATABASE_SYNTAX.get(database, DATABASE_SYNTAX["PubMed"])
-    parts = []
-    for concept, term_list in terms_by_concept.items():
-        if not term_list:
-            continue
-        parts.append(build_term_group(term_list, syntax))
-    if not parts:
-        return ""
-    return f" {syntax['and']} ".join(parts)
-
-
-def build_filters(filters: dict[str, Any]) -> dict[str, str]:
-    out: dict[str, str] = {}
-    yr_min = filters.get("year_min")
-    yr_max = filters.get("year_max")
-    if yr_min and yr_max:
-        out["date_range"] = f"{yr_min}-{yr_max}"
-    elif yr_min:
-        out["date_range"] = f"≥{yr_min}"
-    elif yr_max:
-        out["date_range"] = f"≤{yr_max}"
-    langs = filters.get("languages") or []
-    if langs:
-        out["languages"] = ", ".join(langs)
-    types = filters.get("study_types") or []
-    if types:
-        out["study_types"] = ", ".join(types)
-    return out
-
-
-def prisma_log_template(databases: list[str]) -> dict[str, Any]:
-    return {
-        "records_per_database": {db: 0 for db in databases},
-        "additional_sources_added": 0,
-        "after_deduplication": 0,
-        "title_abstract_screened": 0,
-        "title_abstract_excluded": 0,
-        "full_text_assessed": 0,
-        "full_text_excluded": 0,
-        "included_in_synthesis": 0,
-    }
+def group(terms: list[str]) -> str:
+    return "(" + " OR ".join(quote(t) for t in terms) + ")"
 
 
 def build(spec: dict[str, Any]) -> dict[str, Any]:
-    terms = spec.get("terms", {}) or {}
-    databases = spec.get("databases", []) or ["PubMed"]
-    queries = {}
-    for db in databases:
-        queries[db] = build_query(terms, db)
+    question = spec.get("research_question")
+    terms_raw = spec.get("terms")
+    if not isinstance(terms_raw, dict) or not terms_raw:
+        raise BadInput("'terms' is missing or empty: give at least one concept with search terms")
+    terms: dict[str, list[str]] = {}
+    findings: list[dict[str, str]] = []
+
+    def add(rule, quoted, fix):
+        findings.append({"rule": rule, "input": quoted, "fix": fix})
+
+    for concept, lst in terms_raw.items():
+        if not isinstance(lst, list) or not all(isinstance(t, str) for t in lst):
+            raise BadInput(f"terms.{concept} must be a list of strings")
+        clean = [t.strip() for t in lst if t.strip()]
+        if not clean:
+            add("empty-concept", f"terms.{concept} = {lst!r}",
+                f"add synonyms for '{concept}' or delete the concept")
+            continue
+        terms[concept] = clean
+    if not terms:
+        raise BadInput("every concept in 'terms' is empty: nothing to search for")
+
+    frame = str(spec.get("frame") or "pico").lower()
+    if frame not in FRAMES:
+        add("unknown-frame", f"frame = {frame!r}", "use one of: pico, peo, spider")
+    else:
+        for c in terms:
+            if c not in FRAMES[frame]:
+                add("concept-not-in-frame", f"terms.{c}",
+                    f"{frame} concepts are {', '.join(FRAMES[frame])}; rename '{c}' or change frame")
+    if not question or not isinstance(question, str):
+        add("no-question", "research_question missing", "state the question in one sentence")
+    if len(terms) < 2:
+        only = next(iter(terms))
+        add("single-concept", f"terms has only '{only}'",
+            "add a second concept (e.g. outcome) so the AND narrows the result set (heuristic)")
+    for c, lst in terms.items():
+        if len(lst) == 1:
+            add("single-synonym", f"terms.{c} = {lst}",
+                f"add synonyms, spelling variants or acronyms for '{lst[0]}' (recall heuristic: >= 2 per concept)")
+        dup = {t.lower() for t in lst if [x.lower() for x in lst].count(t.lower()) > 1}
+        if dup:
+            add("duplicate-term", f"terms.{c} repeats {sorted(dup)}", "remove the duplicate")
+
+    dbs = spec.get("databases")
+    if not isinstance(dbs, list) or not dbs or not all(isinstance(d, str) for d in dbs):
+        add("no-databases", f"databases = {dbs!r}",
+            "list at least two databases, e.g. [\"PubMed\", \"Scopus\"]")
+        dbs = []
+    elif len(dbs) < 2:
+        add("one-database", f"databases = {dbs}",
+            "search at least two databases to limit coverage bias (heuristic)")
+    queries: dict[str, str] = {}
+    for db in dbs:
+        wrap = DATABASES.get(db)
+        if wrap is None:
+            add("unknown-database", f"databases includes {db!r}",
+                f"no syntax known for it; use one of: {', '.join(DATABASES)} or write its query by hand")
+            continue
+        queries[db] = " AND ".join(wrap(group(t)) for t in terms.values())
+
+    filters_raw = spec.get("filters") or {}
+    if not isinstance(filters_raw, dict):
+        raise BadInput("'filters' must be an object")
+    filters: dict[str, str] = {}
+    ymin, ymax = filters_raw.get("year_min"), filters_raw.get("year_max")
+    for k, v in (("year_min", ymin), ("year_max", ymax)):
+        if v is not None and (not isinstance(v, int) or isinstance(v, bool)):
+            raise BadInput(f"filters.{k} must be an integer year, got {v!r}")
+    if ymin and ymax and ymin > ymax:
+        add("year-range", f"year_min {ymin} > year_max {ymax}", "swap the two years")
+    elif ymin or ymax:
+        filters["date_range"] = f"{ymin or ''}-{ymax or ''}"
+    if ymax and ymax > date.today().year:
+        add("year-future", f"year_max = {ymax}", f"use {date.today().year} or earlier")
+    for k in ("languages", "study_types"):
+        v = filters_raw.get(k)
+        if v:
+            filters[k] = ", ".join(map(str, v))
+    if not filters:
+        add("no-filters", "filters empty",
+            "record inclusion limits (years, language, study type) before searching, not after")
 
     return {
-        "research_question": spec.get("research_question", ""),
-        "frame": spec.get("frame", "pico"),
+        "research_question": question or "",
+        "frame": frame,
+        "concepts": {c: len(t) for c, t in terms.items()},
         "queries": queries,
-        "filters": build_filters(spec.get("filters", {}) or {}),
-        "databases": databases,
-        "prisma_log_template": prisma_log_template(databases),
-        "notes": [
-            "Run searches on same date across all databases; record date.",
-            "Deduplicate using DOI; manually verify ambiguous matches.",
-            "Document any database that has unusual syntax requirements.",
-            "Capture screening decisions per record (include/exclude + reason).",
-        ],
+        "filters_to_set_in_each_database": filters,
+        "prisma_log_template": ["records per database", "additional sources", "after deduplication",
+                                "title/abstract screened", "excluded", "full text assessed",
+                                "excluded with reasons", "included in synthesis"],
+        "read": {"concepts": len(terms), "terms": sum(map(len, terms.values())),
+                 "databases": len(dbs)},
+        "findings": findings,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
+        "next_actions": ["Run each query on the same day and record the date and hit count.",
+                         "Deduplicate by DOI, then screen titles/abstracts against written criteria.",
+                         "Fill the PRISMA log as you go."],
     }
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append("# Literature Search Strategy\n")
-    lines.append(f"**Question:** {report['research_question']}")
-    lines.append(f"**Frame:** {report['frame']}")
-    lines.append(f"**Databases:** {', '.join(report['databases'])}\n")
-    lines.append("## Filters")
-    for k, v in report["filters"].items():
-        lines.append(f"- {k}: {v}")
-    lines.append("\n## Search queries per database")
-    for db, q in report["queries"].items():
-        lines.append(f"\n### {db}")
-        lines.append(f"```\n{q}\n```")
-    lines.append("\n## PRISMA log template")
-    log = report["prisma_log_template"]
-    lines.append("### Records per database")
-    for db, count in log["records_per_database"].items():
-        lines.append(f"- {db}: ___")
-    lines.append(f"\n- Additional sources added (snowballing, gray lit): ___")
-    lines.append(f"- After deduplication: ___")
-    lines.append(f"- Title/abstract screened: ___")
-    lines.append(f"  - Excluded: ___")
-    lines.append(f"- Full-text assessed: ___")
-    lines.append(f"  - Excluded (with reasons): ___")
-    lines.append(f"- Included in synthesis: ___")
-    lines.append("\n## Notes")
-    for n in report["notes"]:
-        lines.append(f"- {n}")
-    return "\n".join(lines)
+def render(r: dict[str, Any]) -> str:
+    L = [f"Search strategy: {r['research_question'] or '(no question)'}",
+         f"Read: {r['read']['concepts']} concepts, {r['read']['terms']} terms, "
+         f"{r['read']['databases']} databases (frame {r['frame']})", ""]
+    for db, q in r["queries"].items():
+        L += [f"[{db}]", f"  {q}"]
+    if r["filters_to_set_in_each_database"]:
+        L += ["", "Filters to set by hand (not encoded in the queries):"]
+        L += [f"  {k}: {v}" for k, v in r["filters_to_set_in_each_database"].items()]
+    L += ["", "PRISMA log fields: " + "; ".join(r["prisma_log_template"])]
+    if r["findings"]:
+        L += ["", "Findings:"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"  {i}. [{f['rule']}] {f['input']}", f"     Fix: {f['fix']}"]
+    L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Build a literature search strategy",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of question + terms")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def read_json(args) -> dict[str, Any]:
+    path = input_path(args)
+    try:
+        raw = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise read_failed(path, e)
+    return parse_object(raw, path)
 
 
 def main() -> int:
-    args = parse_args()
-    try:
-        spec = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
-        return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    report = build(spec)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+    p = make_parser(__doc__, "Build a literature search strategy")
+    args = p.parse_args()
+    report = build(read_json(args))
+    emit(args, report, render(report))
+    return 1 if report["findings"] else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(main))

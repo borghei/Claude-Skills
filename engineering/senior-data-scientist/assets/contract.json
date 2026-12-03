@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/experiment_designer.py",
+      "args": [
+        "--input",
+        "assets/experiment_design.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_designer.py",
+      "args": [
+        "--input",
+        "assets/flawed_experiment.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/experiment_designer.py",
+      "args": [
+        "--input",
+        "assets/malformed_experiment.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/experiment_designer.py",
+      "args": [
+        "--input",
+        "assets/flawed_experiment.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/feature_engineering_pipeline.py",
+      "args": [
+        "--input",
+        "assets/clean_customers.csv",
+        "--target",
+        "churned"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feature_engineering_pipeline.py",
+      "args": [
+        "--input",
+        "assets/customers_sample.csv",
+        "--target",
+        "churned"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/feature_engineering_pipeline.py",
+      "args": [
+        "--input",
+        "assets/malformed_features.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/feature_engineering_pipeline.py",
+      "args": [
+        "--input",
+        "assets/customers_sample.csv",
+        "--target",
+        "churned",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/model_evaluation_suite.py",
+      "args": [
+        "--input",
+        "assets/predictions_sample.csv",
+        "--predictions",
+        "gbm_v2",
+        "--folds",
+        "5",
+        "--config",
+        "assets/eval_thresholds.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/model_evaluation_suite.py",
+      "args": [
+        "--input",
+        "assets/predictions_sample.csv",
+        "--folds",
+        "5",
+        "--config",
+        "assets/eval_thresholds.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/model_evaluation_suite.py",
+      "args": [
+        "--input",
+        "assets/malformed_predictions.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/model_evaluation_suite.py",
+      "args": [
+        "--input",
+        "assets/predictions_sample.csv",
+        "--config",
+        "assets/eval_thresholds.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

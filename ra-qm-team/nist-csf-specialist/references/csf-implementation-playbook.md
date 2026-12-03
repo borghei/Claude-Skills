@@ -232,14 +232,14 @@ Prioritize gaps using a weighted scoring model:
 
 ```bash
 # Generate gap analysis
-python scripts/csf_maturity_assessor.py \
+python3 scripts/csf_maturity_assessor.py \
   --input current_assessment.json \
   --target-tier 3 \
   --format markdown \
   --output gap_analysis.md
 
 # Map gaps to other framework requirements
-python scripts/csf_control_mapper.py \
+python3 scripts/csf_control_mapper.py \
   --source-framework nist-csf \
   --target-framework all \
   --format markdown \

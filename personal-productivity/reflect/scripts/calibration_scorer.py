@@ -9,6 +9,8 @@ Deterministic: no clock reads, no network, no randomness.
 
 Scoring internals live in the sibling module calibration_core.py.
 
+Exit codes: 0 no findings, 1 findings (miscalibration, too few resolved, no skill), 2 unusable input.
+
 Usage:
     python3 calibration_scorer.py --input assets/sample_predictions.json
     python3 calibration_scorer.py --input preds.json --buckets 5 --format json
@@ -20,15 +22,58 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from calibration_core import (calibration_table, domain_breakdown, interpret,
-                              load_predictions, murphy_decomposition, normalise)
+from calibration_core import (MEANINGFUL_GAP, MIN_BUCKET_N, MIN_TOTAL_N, calibration_table,
+                              domain_breakdown, load_predictions, murphy_decomposition, normalise)
+
+
+def build_findings(resolved: List[Dict[str, Any]], rows: List[Dict[str, Any]],
+                   by_domain: List[Dict[str, Any]], skill: float, total: int) -> List[Dict[str, str]]:
+    """Findings that quote the log and give a concrete corrected confidence.
+
+    Thresholds (0.10 gap, 5 per bucket, 20 resolved) are this skill's own heuristics,
+    not published constants.
+    """
+    out: List[Dict[str, str]] = []
+    if total < MIN_TOTAL_N:
+        out.append({
+            "rule": "too-few-resolved",
+            "evidence": f"{total} resolved predictions (heuristic minimum {MIN_TOTAL_N})",
+            "fix": f"Keep logging until {MIN_TOTAL_N} predictions are resolved ({MIN_TOTAL_N - total} more); "
+                   "do not change behaviour on this score yet."})
+    for row in rows:
+        if row["verdict"] in ("overconfident", "underconfident"):
+            out.append({
+                "rule": f"bucket-{row['verdict']}",
+                "evidence": f"stated {row['range']} (mean {row['mean_confidence']:.0%}, n={row['n']}) "
+                            f"but {row['observed_rate']:.0%} came true (gap {row['gap']:+.0%}, "
+                            f"threshold +/-{MEANINGFUL_GAP:.0%} with n>={MIN_BUCKET_N})",
+                "fix": f"Next time you would write {row['mean_confidence']:.0%} in this range, write "
+                       f"{row['observed_rate']:.0%}."})
+    for dom in by_domain:
+        if dom["n"] >= MIN_BUCKET_N and abs(dom["gap"]) > MEANINGFUL_GAP:
+            word = "overconfident" if dom["gap"] > 0 else "underconfident"
+            out.append({
+                "rule": f"domain-{word}",
+                "evidence": f"domain '{dom['domain']}': n={dom['n']}, Brier {dom['brier']:.3f}, gap {dom['gap']:+.0%}",
+                "fix": f"Shift every '{dom['domain']}' confidence by {-dom['gap']:+.0%} "
+                       "(toward the observed hit rate) for one quarter, then re-score."})
+    if total >= MIN_TOTAL_N and skill <= 0:
+        worst = max(resolved, key=lambda p: p["brier"])
+        out.append({
+            "rule": "no-skill",
+            "evidence": f"skill score {skill:+.2f} (at or below the always-say-the-base-rate baseline); "
+                        f"worst call [{worst['id']}] {worst['confidence']:.0%} -> "
+                        f"{'yes' if worst['outcome'] else 'no'}: {worst['statement']!r}",
+            "fix": "Log predictions you could be wrong about, with a concrete date; "
+                   "if it stays at or below zero next quarter, drop the confidence numbers toward the base rate."})
+    return out
 
 
 def analyse(raw: List[Dict[str, Any]], buckets: int) -> Dict[str, Any]:
     """Score the prediction log end to end."""
     resolved = [p for p in (normalise(r) for r in raw) if p is not None]
     if not resolved:
-        raise ValueError("no resolved predictions found — every entry is still pending")
+        raise ValueError("no resolved predictions found - every entry is still pending")
     total = len(resolved)
     brier = sum(p["brier"] for p in resolved) / total
     rows = calibration_table(resolved, buckets)
@@ -37,8 +82,14 @@ def analyse(raw: List[Dict[str, Any]], buckets: int) -> Dict[str, Any]:
     baseline = base_rate * (1 - base_rate)
     skill = (baseline - brier) / baseline if baseline else 0.0
     gap = sum(p["confidence"] for p in resolved) / total - base_rate
+    by_domain = domain_breakdown(resolved)
+    findings = build_findings(resolved, rows, by_domain, skill, total)
 
     return {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "read": {"entries": len(raw), "resolved": total, "pending": len(raw) - total},
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
         "resolved": total,
         "unresolved": len(raw) - total,
         # The four identity participants keep full precision so that
@@ -53,9 +104,8 @@ def analyse(raw: List[Dict[str, Any]], buckets: int) -> Dict[str, Any]:
         "overall_gap": round(gap, 3),
         "skill_score": round(skill, 3),
         "calibration": rows,
-        "by_domain": domain_breakdown(resolved),
+        "by_domain": by_domain,
         "worst_calls": sorted(resolved, key=lambda p: -p["brier"])[:5],
-        "interpretation": interpret(brier, gap, total, skill),
     }
 
 
@@ -64,8 +114,9 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    print(f"Calibration — {report['resolved']} resolved, {report['unresolved']} pending")
-    print(f"Brier {report['brier_score']:.3f} (lower is better; 0.25 = coin flip) | "
+    read = report["read"]
+    print(f"Read {read['entries']} predictions: {read['resolved']} resolved, {read['pending']} pending (pending are not scored)")
+    print(f"Brier {report['brier_score']:.3f} (lower is better; 0.25 = always saying 50%) | "
           f"skill vs base rate {report['skill_score']:+.2f}")
     print(f"Mean confidence {report['mean_confidence']:.0%} vs actual hit rate "
           f"{report['base_rate']:.0%} — gap {report['overall_gap']:+.0%}")
@@ -84,9 +135,14 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         said = "yes" if pred["confidence"] >= 0.5 else "no"
         happened = "yes" if pred["outcome"] else "no"
         print(f"  [{pred['id']}] {pred['confidence']:.0%} ({said}) -> {happened}: {pred['statement']}")
-    print("\nInterpretation:")
-    for note in report["interpretation"]:
-        print(f"  - {note}")
+    if report["findings"]:
+        print("\nFindings:")
+        for n, f in enumerate(report["findings"], start=1):
+            print(f"  {n}. [{f['rule']}] {f['evidence']}\n     Fix: {f['fix']}")
+        print("\nNext actions:")
+        for n, act in enumerate(report["next_actions"], start=1):
+            print(f"  {n}. {act}")
+    print(f"\n{report['verdict']}")
 
 
 def residual_of(report: Dict[str, Any]) -> float:
@@ -96,7 +152,7 @@ def residual_of(report: Dict[str, Any]) -> float:
 
 
 def selftest(sample: Path) -> int:
-    """Verify scoring invariants against the shipped sample. Returns an exit code."""
+    """Verify scoring invariants against the shipped flawed log. Returns an exit code."""
     r = analyse(load_predictions(sample), 5)
     bs, rel, res, unc = (r["brier_score"], r["reliability"], r["resolution"], r["uncertainty"])
     at10 = analyse(load_predictions(sample), 10)
@@ -150,22 +206,24 @@ def main() -> None:
     )
     parser.add_argument("--input", help="Path to the JSON prediction log (required unless --selftest)")
     parser.add_argument("--selftest", action="store_true",
-                        help="Verify scoring invariants against the shipped sample and exit")
+                        help="Verify scoring invariants against the shipped flawed log and exit")
     parser.add_argument("--buckets", type=int, default=10, help="Number of confidence buckets (default: 10)")
     parser.add_argument("--domain", help="Score only predictions in this domain")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = parser.parse_args()
+    code = 0
 
     try:
         if args.selftest:
-            sample = Path(__file__).resolve().parent.parent / "assets" / "sample_predictions.json"
+            sample = Path(__file__).resolve().parent.parent / "assets" / "flawed_predictions.json"
             if not sample.exists():
                 raise FileNotFoundError(f"shipped sample missing: {sample}")
             sys.exit(selftest(sample))
         if not args.input:
             raise ValueError("--input is required (or pass --selftest)")
         path = Path(args.input)
-        if not path.exists():
+        if not path.is_file():
             raise FileNotFoundError(f"prediction log not found: {path}")
         if not 2 <= args.buckets <= 20:
             raise ValueError("--buckets must be between 2 and 20")
@@ -174,10 +232,13 @@ def main() -> None:
             preds = [p for p in preds if str(p.get("domain", "general")) == args.domain]
             if not preds:
                 raise ValueError(f"no predictions found in domain {args.domain!r}")
-        output(analyse(preds, args.buckets), args.format)
-    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError, json.JSONDecodeError) as exc:
+        report = analyse(preds, args.buckets)
+        output(report, args.format)
+        code = 1 if report["findings"] else 0
+    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

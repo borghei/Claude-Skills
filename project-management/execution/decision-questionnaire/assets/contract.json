@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/questionnaire_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_questionnaire_clean.json",
+        "--today",
+        "2026-11-08"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/questionnaire_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_questionnaire_flawed.json",
+        "--today",
+        "2026-11-08"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/questionnaire_linter.py",
+      "args": [
+        "--input",
+        "assets/malformed_questionnaire.json",
+        "--today",
+        "2026-11-08"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/questionnaire_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_questionnaire_flawed.json",
+        "--today",
+        "2026-11-08",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/answer_consolidator.py",
+      "args": [
+        "--input",
+        "assets/sample_questionnaire_clean.json",
+        "--answers",
+        "assets/sample_answers.json",
+        "--today",
+        "2026-11-19"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/answer_consolidator.py",
+      "args": [
+        "--input",
+        "assets/sample_questionnaire_clean.json",
+        "--answers",
+        "assets/sample_answers_conflict.json",
+        "--today",
+        "2026-11-19"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/answer_consolidator.py",
+      "args": [
+        "--input",
+        "assets/sample_questionnaire_clean.json",
+        "--answers",
+        "assets/malformed_answers.json",
+        "--today",
+        "2026-11-19"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/answer_consolidator.py",
+      "args": [
+        "--input",
+        "assets/sample_questionnaire_clean.json",
+        "--answers",
+        "assets/sample_answers_conflict.json",
+        "--today",
+        "2026-11-19",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

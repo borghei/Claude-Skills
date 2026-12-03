@@ -3,14 +3,16 @@
 dhf_completeness_checker.py — Validate Design History File (DHF) completeness
 per 21 CFR 820.30.
 
-Reads a DHF YAML; emits per-section completeness check, missing components,
-warnings for incomplete or stale items.
+Reads a DHF YAML (sections -> item: true/false); reports per-section completeness,
+missing components with a fix each, and stale or invalid dates.
 
-Stdlib only. Markdown or JSON.
+Stdlib only. Text or JSON.
 
 Usage:
-    python3 dhf_completeness_checker.py --dhf device-dhf.yaml
+    python3 dhf_completeness_checker.py device-dhf.yaml
     python3 dhf_completeness_checker.py --dhf device-dhf.yaml --format json
+
+Exit codes: 0 complete, 1 gaps found, 2 unusable input.
 """
 
 from __future__ import annotations
@@ -18,7 +20,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -171,142 +172,136 @@ DHF_SECTIONS = {
 }
 
 
-@dataclass
-class SectionCheck:
-    section: str
-    score: int
-    missing_items: list[str]
-    warnings: list[str]
+
+STALE_DAYS = 365  # internal heuristic, not a regulatory limit
 
 
-@dataclass
-class DHFReport:
-    device_name: str
-    overall_completeness: int
-    section_checks: list[SectionCheck]
-    qmsr_ready: bool
-    qmsr_gaps: list[str]
+class InputError(Exception):
+    pass
 
 
-def check_section(section_name: str, section_data: dict[str, Any]) -> SectionCheck:
-    spec = DHF_SECTIONS.get(section_name, {})
-    required = spec.get("required", [])
-    weight = spec.get("weight", 1)
-    missing = [r for r in required if not section_data.get(r, False)]
-    warnings = []
-    earned = (len(required) - len(missing)) * weight / len(required) if required else 0
-    if section_data.get("last_updated"):
-        try:
-            d = datetime.fromisoformat(str(section_data["last_updated"]).replace("Z", "+00:00"))
-            age = (datetime.now(timezone.utc) - d).days
-            if age > 365 and section_name in ("design_inputs", "design_outputs"):
-                warnings.append(f"Section last updated {age} days ago (>365); may be stale")
-        except ValueError:
-            warnings.append(f"Invalid last_updated date: {section_data['last_updated']}")
-    return SectionCheck(
-        section=section_name,
-        score=int(earned),
-        missing_items=missing,
-        warnings=warnings,
-    )
+def _age_days(raw: Any) -> int:
+    d = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - d).days
 
 
-def check_dhf(dhf: dict[str, Any]) -> DHFReport:
-    device_name = dhf.get("device_name", "<unnamed device>")
-    sections_data = dhf.get("sections", {}) or {}
-    checks: list[SectionCheck] = []
-    total_possible = 0
-    earned = 0
-    for section_name, spec in DHF_SECTIONS.items():
-        section_data = sections_data.get(section_name, {}) or {}
-        check = check_section(section_name, section_data)
-        checks.append(check)
-        total_possible += spec.get("weight", 1)
-        earned += check.score
-    completeness = int(100 * earned / total_possible) if total_possible else 0
+def assess(dhf: Any) -> dict[str, Any]:
+    if not isinstance(dhf, dict) or not isinstance(dhf.get("sections"), dict):
+        raise InputError("no 'sections:' mapping found; expected sections -> <design_section> -> item: true/false")
+    data = dhf["sections"]
+    if not any(k in DHF_SECTIONS for k in data):
+        raise InputError("none of the section names are recognised (" + ", ".join(list(DHF_SECTIONS)[:3]) + ", ...)")
+    rows, gaps, notes = [], [], []
+    for name, spec in DHF_SECTIONS.items():
+        sd = data.get(name)
+        if not isinstance(sd, dict) or not sd:
+            rows.append({"section": name, "reported": False, "score": None, "weight": spec["weight"], "missing_items": []})
+            continue
+        missing, unreported = [], []
+        for item in spec["required"]:
+            v = sd.get(item)
+            if v is True:
+                continue
+            if v is False:
+                missing.append(item)
+                gaps.append({"section": name, "item": item, "weight": spec["weight"], "input": f"{item}: false",
+                             "fix": f"Add the {item.replace('_', ' ')} record to the DHF ({name}, 21 CFR 820.30) and set `{item}: true`."})
+            else:
+                unreported.append(item)
+                notes.append(f"{name}.{item}: " + ("not given" if v is None and item not in sd else f"value {v!r} is not true/false") + "; counted as missing")
+                missing.append(item)
+                gaps.append({"section": name, "item": item, "weight": spec["weight"], "input": f"{item}: {v!r}" if item in sd else f"{item}: (absent)",
+                             "fix": f"State whether the {item.replace('_', ' ')} record exists: `{item}: true` or `false`."})
+        if sd.get("last_updated") is not None:
+            try:
+                age = _age_days(sd["last_updated"])
+                if age > STALE_DAYS and name in ("design_inputs", "design_outputs"):
+                    notes.append(f"{name}: last_updated {sd['last_updated']} is {age} days old (> {STALE_DAYS}, internal heuristic); confirm it still reflects the design")
+            except ValueError:
+                notes.append(f"{name}: last_updated '{sd['last_updated']}' is not an ISO date (use YYYY-MM-DD)")
+        score = round(spec["weight"] * (len(spec["required"]) - len(missing)) / len(spec["required"]), 1)
+        rows.append({"section": name, "reported": True, "score": score, "weight": spec["weight"], "missing_items": missing})
+    reported = [r for r in rows if r["reported"]]
+    possible = sum(r["weight"] for r in reported)
+    if not possible:
+        raise InputError("no recognised section is a non-empty mapping of item: true/false; nothing to score")
+    completeness = round(100 * sum(r["score"] for r in reported) / possible)
+    qmsr = []
+    rm = data.get("risk_management")
+    if not (isinstance(rm, dict) and rm.get("iso_14971_risk_analysis") is True):
+        qmsr.append({"input": "risk_management.iso_14971_risk_analysis", "gap": "ISO 14971 risk analysis not confirmed",
+                     "fix": "Add the ISO 14971 risk analysis to the DHF and set `iso_14971_risk_analysis: true`."})
+    if dhf.get("contains_software") is True:
+        sw = data.get("software_lifecycle")
+        if not (isinstance(sw, dict) and sw.get("iec_62304_compliance") is True):
+            qmsr.append({"input": "software_lifecycle.iec_62304_compliance", "gap": "IEC 62304 lifecycle not confirmed for a software device",
+                         "fix": "Add a software_lifecycle section with `iec_62304_compliance: true` once the IEC 62304 records exist."})
+    us = data.get("usability_engineering")
+    if not (isinstance(us, dict) and us.get("iec_62366_usability") is True):
+        qmsr.append({"input": "usability_engineering.iec_62366_usability", "gap": "IEC 62366 usability engineering not confirmed (recommended)",
+                     "fix": "Add the IEC 62366 usability file and set `iec_62366_usability: true`."})
+    gaps.sort(key=lambda g: (-g["weight"], g["item"]))
+    n = len(gaps) + len(qmsr)
+    name = dhf.get("device_name") if isinstance(dhf.get("device_name"), str) else None
+    return {"device_name": name, "rows": rows, "gaps": gaps, "qmsr_gaps": qmsr, "completeness": completeness,
+            "not_reported": [r["section"] for r in rows if not r["reported"]], "notes": notes,
+            "finding_count": n, "next_actions": [g["fix"] + f" [{g['section']}]" for g in gaps[:3]] or [q["fix"] for q in qmsr[:3]]}
 
-    qmsr_gaps = []
-    rm = sections_data.get("risk_management", {}) or {}
-    if not rm.get("iso_14971_risk_analysis"):
-        qmsr_gaps.append("ISO 14971 risk analysis required for QMSR")
-    sw = sections_data.get("software_lifecycle", {}) or {}
-    if dhf.get("contains_software", False) and not sw.get("iec_62304_compliance"):
-        qmsr_gaps.append("IEC 62304 software lifecycle required for QMSR (software device)")
-    us = sections_data.get("usability_engineering", {}) or {}
-    if not us.get("iec_62366_usability"):
-        qmsr_gaps.append("IEC 62366 usability engineering recommended for QMSR")
 
-    return DHFReport(
-        device_name=device_name,
-        overall_completeness=completeness,
-        section_checks=checks,
-        qmsr_ready=not qmsr_gaps,
-        qmsr_gaps=qmsr_gaps,
-    )
+def verdict(r: dict[str, Any]) -> str:
+    if r["finding_count"]:
+        return f"FIX {r['finding_count']} gaps (completeness {r['completeness']}/100 over reported sections)"
+    return f"PASS: DHF complete for {len(r['rows']) - len(r['not_reported'])} reported sections" + (
+        f"; {len(r['not_reported'])} sections not reported" if r["not_reported"] else "")
 
 
-def render_markdown(r: DHFReport) -> str:
-    out = [f"# DHF Completeness: {r.device_name}", ""]
-    out.append(f"## Overall completeness: {r.overall_completeness}/100")
-    out.append("")
-    out.append(f"## QMSR readiness: {'✓ Ready' if r.qmsr_ready else '⚠️ Gaps exist'}")
-    if r.qmsr_gaps:
-        out.append("")
-        for g in r.qmsr_gaps:
-            out.append(f"- [ ] {g}")
-    out.append("")
-    out.append("## Per-Section Completeness")
-    out.append("")
-    out.append("| Section | Score | Missing |")
-    out.append("|---------|-------|---------|")
-    for c in r.section_checks:
-        spec = DHF_SECTIONS.get(c.section, {})
-        max_weight = spec.get("weight", 1)
-        out.append(f"| {c.section} | {c.score}/{max_weight} | {len(c.missing_items)} items |")
-    out.append("")
-    out.append("## Detailed Gaps")
-    out.append("")
-    for c in r.section_checks:
-        if c.missing_items or c.warnings:
-            out.append(f"### {c.section}")
-            for m in c.missing_items:
-                out.append(f"- [ ] Missing: {m}")
-            for w in c.warnings:
-                out.append(f"- ⚠️ {w}")
-            out.append("")
+def render_text(r: dict[str, Any]) -> str:
+    out = [f"# DHF Completeness: {r['device_name'] or '(device_name not given)'}", "", verdict(r), "",
+           "| Section | Score | Missing |", "|---|---|---|"]
+    for x in r["rows"]:
+        out.append(f"| {x['section']} | " + (f"{x['score']}/{x['weight']} | {len(x['missing_items'])}" if x["reported"] else "not reported | -") + " |")
+    if r["notes"]:
+        out += ["", "Notes:"] + [f"- {n}" for n in r["notes"]]
+    if r["gaps"]:
+        out += ["", "## Missing DHF items (largest weight first)"]
+        out += [f"- [ ] {g['section']} / `{g['input']}` (weight {g['weight']}). Fix: {g['fix']}" for g in r["gaps"]]
+    if r["qmsr_gaps"]:
+        out += ["", "## QMSR gaps"] + [f"- [ ] `{q['input']}`: {q['gap']}. Fix: {q['fix']}" for q in r["qmsr_gaps"]]
+    if r["finding_count"]:
+        out += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Check DHF completeness per 21 CFR 820.30",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--dhf", required=True, help="DHF YAML")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
-
-
 def main() -> int:
-    args = parse_args()
-    try:
-        doc = parse_yaml(Path(args.dhf).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
+    p = argparse.ArgumentParser(description="Check DHF completeness per 21 CFR 820.30 from a DHF YAML",
+                                epilog="Exit codes: 0 complete, 1 gaps, 2 unusable input.")
+    p.add_argument("input", nargs="?", help="DHF YAML")
+    p.add_argument("--dhf", help="same as the positional input")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file")
+    args = p.parse_args()
+    path = args.dhf or args.input
+    if not path:
+        print("error: give a DHF YAML file", file=sys.stderr)
         return 2
-    r = check_dhf(doc)
-    if args.format == "json":
-        out = json.dumps(asdict(r), indent=2, default=str)
-    else:
-        out = render_markdown(r)
+    try:
+        r = assess(parse_yaml(Path(path).read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"error: cannot read {path}: {e}", file=sys.stderr)
+        return 2
+    except InputError as e:
+        print(f"error: {path}: {e}", file=sys.stderr)
+        return 2
+    out = json.dumps({"verdict": verdict(r), **r}, indent=2) if (args.json or args.format == "json") else render_text(r)
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out + "\n", encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if r["finding_count"] else 0
 
 
 if __name__ == "__main__":

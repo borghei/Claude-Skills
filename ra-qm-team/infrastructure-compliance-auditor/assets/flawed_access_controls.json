@@ -1,0 +1,87 @@
+{
+  "idp": {
+    "all_apps_integrated": true,
+    "admin_hardware_mfa": true,
+    "audit_logs_to_siem": false
+  },
+  "sso": {
+    "protocol_saml_oidc": true,
+    "local_auth_disabled": false,
+    "scim_enabled": true,
+    "deprovision_revokes_sessions": true
+  },
+  "mfa": {
+    "enforced_all_accounts": false,
+    "sms_prohibited": true,
+    "totp_accepted": false,
+    "hardware_keys_all_admins": true,
+    "recovery_process_documented": true,
+    "total_users": 120,
+    "enrolled_users": 97,
+    "hardware_key_users": 12,
+    "admin_count": 6,
+    "admins_with_hardware_keys": 2
+  },
+  "hardware_keys": {
+    "issued_to_admins": true,
+    "backup_keys_issued": true,
+    "pin_configured": false,
+    "inventory_maintained": true,
+    "required_high_value": false
+  },
+  "pam": {
+    "jit_access_enabled": true,
+    "approval_required": true,
+    "session_time_limited": false,
+    "break_glass_documented": true,
+    "inventory_quarterly_review": false,
+    "no_permanent_admins": true
+  },
+  "rbac": {
+    "model_documented": true,
+    "separation_of_duties": true,
+    "default_deny": true,
+    "changes_logged": false
+  },
+  "service_accounts": {
+    "no_shared_credentials": true,
+    "rotation_90_days": false,
+    "inventory_with_owner": true,
+    "unused_disabled": true,
+    "accounts": [
+      {
+        "name": "legacy-etl",
+        "owner": "",
+        "shared_credentials": true,
+        "rotation_overdue": true,
+        "excessive_permissions": false
+      },
+      {
+        "name": "ci-deploy",
+        "owner": "platform-team",
+        "shared_credentials": false,
+        "rotation_overdue": false,
+        "excessive_permissions": true
+      }
+    ]
+  },
+  "api_keys": {
+    "scoped_minimum": false,
+    "usage_monitored": true,
+    "inventory_maintained": false
+  },
+  "ssh": {
+    "strong_key_algorithms": true,
+    "certificate_based": true,
+    "key_inventory": true,
+    "annual_rotation": true,
+    "root_login_disabled": false,
+    "password_auth_disabled": true
+  },
+  "zero_trust": {
+    "device_posture_check": false,
+    "no_network_trust": true,
+    "continuous_verification": true,
+    "microsegmentation": false
+  }
+}

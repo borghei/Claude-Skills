@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/journey_mapper.py",
+      "args": [
+        "--stages",
+        "assets/sample_journey.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/journey_mapper.py",
+      "args": [
+        "--stages",
+        "assets/sample_journey_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/journey_mapper.py",
+      "args": [
+        "--stages",
+        "assets/malformed_journey.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/journey_mapper.py",
+      "args": [
+        "--stages",
+        "assets/sample_journey_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/journey_mapper.py",
+      "args": [
+        "--template",
+        "saas"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/usability_scorer.py",
+      "args": [
+        "--sus-responses",
+        "assets/sample_sus.csv",
+        "--task-data",
+        "assets/sample_tasks.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/usability_scorer.py",
+      "args": [
+        "--sus-responses",
+        "assets/sample_sus_flawed.csv",
+        "--task-data",
+        "assets/sample_tasks_flawed.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/usability_scorer.py",
+      "args": [
+        "--sus-responses",
+        "assets/sample_sus_borderline.csv",
+        "--task-data",
+        "assets/sample_tasks_borderline.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/usability_scorer.py",
+      "args": [
+        "--sus-responses",
+        "assets/malformed_sus.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/usability_scorer.py",
+      "args": [
+        "--task-data",
+        "assets/malformed_tasks.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/usability_scorer.py",
+      "args": [
+        "--sus-responses",
+        "assets/sample_sus_flawed.csv",
+        "--task-data",
+        "assets/sample_tasks_flawed.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/usability_scorer.py",
+      "args": [
+        "sample",
+        "--out-dir",
+        "."
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_critique.py",
+      "args": [
+        "--checklist"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_critique.py",
+      "args": [
+        "--answers",
+        "assets/sample_critique_answers.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_critique.py",
+      "args": [
+        "--answers",
+        "assets/sample_critique_answers_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/design_critique.py",
+      "args": [
+        "--answers",
+        "assets/malformed_critique_answers.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/design_critique.py",
+      "args": [
+        "--answers",
+        "assets/sample_critique_answers_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

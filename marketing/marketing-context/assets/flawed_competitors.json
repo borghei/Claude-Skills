@@ -1,0 +1,7 @@
+{
+  "our_product": {"name": "Fieldnote", "features": ["theme tagging", "quote links"], "starting_price": 29, "currency": "USD"},
+  "competitors": [
+    {"name": "RepoCo", "tier": "direct", "features": ["theme tagging", "sentiment analysis", "slide export"], "starting_price": 49, "currency": "EUR"},
+    {"name": "TranscribeIt", "tier": "adjacent", "features": []}
+  ]
+}

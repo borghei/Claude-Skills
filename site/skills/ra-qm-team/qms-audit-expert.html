@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Qms Audit Expert - Claude Skills</title>
-  <meta name="description" content="ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program managemen">
+  <meta name="description" content="ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. U">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/qms-audit-expert.html">
   <meta property="og:title" content="Qms Audit Expert - Claude Skills">
-  <meta property="og:description" content="ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program managemen">
+  <meta property="og:description" content="ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. U">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/qms-audit-expert.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Qms Audit Expert", "description": "ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program management.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/qms-audit-expert.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Qms Audit Expert", "description": "ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. Use when planning an internal audit program, classifying nonconformities, verifying CAPA closure, or preparing for an external audit.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/qms-audit-expert.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Qms Audit Expert</h1>
-    <p class="page-subtitle">ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program management.</p>
+    <p class="page-subtitle">ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. Use when planning an internal audit program, classifying nonconformities, verifying CAPA closure, or preparing for an external audit.</p>
     <div class="badge-bar"><span class="badge badge-domain">Compliance</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">iso-13485</span><span class="tag">audit</span><span class="tag">nonconformity</span><span class="tag">quality-audit</span><span class="tag">certification</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Qms Audit Expert (Compliance domain).
 
-ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program management.
+ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. Use when planning an internal audit program, classifying nonconformities, verifying CAPA closure, or preparing for an external audit.
 
 ISO 13485 internal audit methodology for medical device quality management systems. - [Audit Planning Workflow](#audit-planning-workflow) - [Audit Execution](#audit-execution)
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Qms Audit Expert (Compliance domain).
 
-ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program management.
+ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. Use when planning an internal audit program, classifying nonconformities, verifying CAPA closure, or preparing for an external audit.
 
 ISO 13485 internal audit methodology for medical device quality management systems. - [Audit Planning Workflow](#audit-planning-workflow) - [Audit Execution](#audit-execution)
 
@@ -726,50 +728,64 @@ Prepare for certification body or regulatory audit:
 ### Audit Schedule Optimizer
 
 ```bash
-# Generate optimized audit schedule
-python scripts/audit_schedule_optimizer.py --processes processes.json
-
-# Interactive mode
-python scripts/audit_schedule_optimizer.py --interactive
-
-# JSON output for integration
-python scripts/audit_schedule_optimizer.py --processes processes.json --output json
+python3 scripts/audit_schedule_optimizer.py assets/flawed_processes.json --today 2026-12-03
+python3 scripts/audit_schedule_optimizer.py processes.json --format json
+cat processes.json | python3 scripts/audit_schedule_optimizer.py -
 ```
 
-Generates risk-based audit schedule considering:
-- Process risk level
-- Previous findings
-- Days since last audit
-- Criticality scores
+Reads your process list, reports findings (each quotes the input value and gives a fix), and
+builds a dated schedule. Intervals come from risk level: HIGH 90, MEDIUM 180, LOW 365 days
+(internal heuristic, per the table above; ISO 13485 only requires planned intervals). Audits
+are capped per calendar month (`--audits-per-month`, default 4). It never invents processes:
+no input means exit 2. Pass `--today YYYY-MM-DD` for a reproducible plan.
 
-**Output includes:**
-- Prioritized audit schedule
-- Quarterly distribution
-- Overdue audit alerts
-- Resource recommendations
+Real output (excerpt):
 
-### Sample Process Input
+```
+Read 9 processes (as of 2026-12-03, horizon 12 months, max 4 audits/month)
+
+- [overdue] Document Control: last_audit_date 2025-10-01, MEDIUM risk -- 248 days past due; MEDIUM-risk interval is 180 days (internal heuristic), due 2026-03-30.
+  Fix: Audit Document Control now (first slots in the schedule), before any routine audit.
+- [never-audited] Training and Competency: last_audit_date missing -- No audit date recorded for Training and Competency.
+  Fix: Schedule Training and Competency in the first slot below and record the date in the input.
+- [overdue] Design Control: last_audit_date 2026-03-15, HIGH risk -- 173 days past due; HIGH-risk interval is 90 days (internal heuristic), due 2026-06-13.
+  Fix: Audit Design Control now (first slots in the schedule), before any routine audit.
+- [repeat-findings] Design Control: previous_findings: 4 -- 3 or more prior findings (internal heuristic) suggests a systemic cause.
+...
+Audits per month: 2026-12=3, 2027-02=2, 2027-03=2, 2027-05=2, 2027-06=4, 2027-07=2, 2027-08=3, 2027-09=1, 2027-11=4, 2027-12=1
+
+Next actions:
+1. Audit Document Control now (first slots in the schedule), before any routine audit.
+2. Schedule Training and Competency in the first slot below and record the date in the input.
+3. Make the next Design Control audit a focused audit of the closed CAPAs&#x27; effectiveness.
+
+FIX 6 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings the program owner must act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, invalid JSON, bad `risk_level` or date (`BLOCKED: ...`, on stderr) |
+
+### Process input
 
 ```json
 {
   &quot;processes&quot;: [
-    {
-      &quot;name&quot;: &quot;Design Control&quot;,
-      &quot;iso_clause&quot;: &quot;7.3&quot;,
-      &quot;risk_level&quot;: &quot;HIGH&quot;,
-      &quot;last_audit_date&quot;: &quot;2024-06-15&quot;,
-      &quot;previous_findings&quot;: 2
-    },
-    {
-      &quot;name&quot;: &quot;Document Control&quot;,
-      &quot;iso_clause&quot;: &quot;4.2&quot;,
-      &quot;risk_level&quot;: &quot;MEDIUM&quot;,
-      &quot;last_audit_date&quot;: &quot;2024-09-01&quot;,
-      &quot;previous_findings&quot;: 0
-    }
+    {&quot;name&quot;: &quot;Design Control&quot;, &quot;iso_clause&quot;: &quot;7.3&quot;, &quot;risk_level&quot;: &quot;HIGH&quot;,
+     &quot;last_audit_date&quot;: &quot;2024-06-15&quot;, &quot;previous_findings&quot;: 2}
   ]
 }
 ```
+
+`name` and `risk_level` (HIGH/MEDIUM/LOW) are required. `last_audit_date` is `YYYY-MM-DD`; leave it
+out for a never-audited process (reported as a finding, scheduled first). `iso_clause` is used for
+the coverage check against the eleven clauses in the scope table plus 8.2.1.
+Samples: `assets/sample_processes.json` (exit 0), `assets/flawed_processes.json` (exit 1),
+`assets/malformed_processes.json` (exit 2).
 
 ---
 
@@ -791,10 +807,10 @@ Track audit program effectiveness:
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Schedule optimizer produces no audits for a process | `last_audit_date` is recent and risk level is Low | Low-risk processes are scheduled annually. If the last audit was within 365 days, no new audit is generated. Increase `risk_level` or `criticality_score` to trigger earlier scheduling. |
-| Optimizer flags all processes as overdue | Date format in `processes.json` is incorrect | Use ISO 8601 format (`YYYY-MM-DD`) for `last_audit_date`. Invalid dates cause the tool to treat the last audit as missing. |
-| Interactive mode does not accept input | Terminal does not support stdin prompts | Use file-based input with `--processes processes.json` instead of `--interactive`. |
-| Audit schedule does not cover all ISO 13485 clauses | Input process list is incomplete | The optimizer schedules only the processes provided. Ensure all required clauses (4.2, 5.6, 6.2, 7.3, 7.4, 7.5, 7.6, 8.2.2, 8.3, 8.5) are represented in the input. |
+| A process appears several times in the schedule | The horizon is longer than its interval | Each process repeats every interval inside `--months`. Shorten `--months` or accept the repeats. |
+| Exit 2 with `last_audit_date ... is not YYYY-MM-DD` | Date not in ISO 8601 | Use `YYYY-MM-DD`; the tool refuses other formats instead of guessing. |
+| Audits pushed past their due date | More audits due than `--audits-per-month` allows | Raise `--audits-per-month` or add auditors; overdue items still go first. |
+| `uncovered-clause` finding | Input process list is incomplete | Add the process named in the finding&#x27;s fix line. |
 | Finding classified as Minor but should be Major | Classification was applied inconsistently | Apply the decision tree: systematic failure or absent element = Major; isolated lapse = Minor. Consider whether the finding could affect product safety (auto-escalate to Major). |
 | External auditor raises finding already closed internally | CAPA effectiveness verification not completed before external audit | Ensure all internal audit findings have completed CAPA with documented effectiveness verification before the external audit date. Close the loop, do not just complete the action. |
 | Audit report rejected by process owner | Findings not supported by objective evidence | Every finding must reference specific evidence (document number, record ID, observation details). Rework findings using the Requirement-Evidence-Gap format documented in this skill. |
@@ -849,13 +865,13 @@ Track audit program effectiveness:
 
 ### audit_schedule_optimizer.py
 
-Generates risk-based audit schedules optimized by process risk, findings history, and time since last audit.
-
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--processes` | Yes (or `--interactive`) | Path to JSON file containing process definitions with `name`, `iso_clause`, `risk_level` (HIGH/MEDIUM/LOW), `last_audit_date`, `previous_findings`, and `criticality_score` |
-| `--interactive` | No | Launch interactive mode for guided process entry (alternative to file input) |
-| `--output` | No | Output format: `json` for structured output, omit for human-readable text |
+| `input` or `--processes` | Yes | JSON file with a `processes` list (or `-` for stdin) |
+| `--format` | No | `text` (default) or `json`; `--output` and `--json` are legacy aliases |
+| `--months` | No | Planning horizon in months (default 12) |
+| `--audits-per-month` | No | Max audits per calendar month (default 4) |
+| `--today` | No | Override today, `YYYY-MM-DD` |
 
 ---
 
@@ -883,7 +899,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Qms Audit Expert&quot;**
-   - Description: &quot;ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program management.&quot;
+   - Description: &quot;ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. Use when planning an internal audit program, classifying nonconformities, verifying CAPA closure, or preparing for an external audit.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1165,50 +1181,64 @@ Prepare for certification body or regulatory audit:
 ### Audit Schedule Optimizer
 
 ```bash
-# Generate optimized audit schedule
-python scripts/audit_schedule_optimizer.py --processes processes.json
-
-# Interactive mode
-python scripts/audit_schedule_optimizer.py --interactive
-
-# JSON output for integration
-python scripts/audit_schedule_optimizer.py --processes processes.json --output json
+python3 scripts/audit_schedule_optimizer.py assets/flawed_processes.json --today 2026-12-03
+python3 scripts/audit_schedule_optimizer.py processes.json --format json
+cat processes.json | python3 scripts/audit_schedule_optimizer.py -
 ```
 
-Generates risk-based audit schedule considering:
-- Process risk level
-- Previous findings
-- Days since last audit
-- Criticality scores
+Reads your process list, reports findings (each quotes the input value and gives a fix), and
+builds a dated schedule. Intervals come from risk level: HIGH 90, MEDIUM 180, LOW 365 days
+(internal heuristic, per the table above; ISO 13485 only requires planned intervals). Audits
+are capped per calendar month (`--audits-per-month`, default 4). It never invents processes:
+no input means exit 2. Pass `--today YYYY-MM-DD` for a reproducible plan.
 
-**Output includes:**
-- Prioritized audit schedule
-- Quarterly distribution
-- Overdue audit alerts
-- Resource recommendations
+Real output (excerpt):
 
-### Sample Process Input
+```
+Read 9 processes (as of 2026-12-03, horizon 12 months, max 4 audits/month)
+
+- [overdue] Document Control: last_audit_date 2025-10-01, MEDIUM risk -- 248 days past due; MEDIUM-risk interval is 180 days (internal heuristic), due 2026-03-30.
+  Fix: Audit Document Control now (first slots in the schedule), before any routine audit.
+- [never-audited] Training and Competency: last_audit_date missing -- No audit date recorded for Training and Competency.
+  Fix: Schedule Training and Competency in the first slot below and record the date in the input.
+- [overdue] Design Control: last_audit_date 2026-03-15, HIGH risk -- 173 days past due; HIGH-risk interval is 90 days (internal heuristic), due 2026-06-13.
+  Fix: Audit Design Control now (first slots in the schedule), before any routine audit.
+- [repeat-findings] Design Control: previous_findings: 4 -- 3 or more prior findings (internal heuristic) suggests a systemic cause.
+...
+Audits per month: 2026-12=3, 2027-02=2, 2027-03=2, 2027-05=2, 2027-06=4, 2027-07=2, 2027-08=3, 2027-09=1, 2027-11=4, 2027-12=1
+
+Next actions:
+1. Audit Document Control now (first slots in the schedule), before any routine audit.
+2. Schedule Training and Competency in the first slot below and record the date in the input.
+3. Make the next Design Control audit a focused audit of the closed CAPAs&#x27; effectiveness.
+
+FIX 6 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings the program owner must act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, invalid JSON, bad `risk_level` or date (`BLOCKED: ...`, on stderr) |
+
+### Process input
 
 ```json
 {
   &quot;processes&quot;: [
-    {
-      &quot;name&quot;: &quot;Design Control&quot;,
-      &quot;iso_clause&quot;: &quot;7.3&quot;,
-      &quot;risk_level&quot;: &quot;HIGH&quot;,
-      &quot;last_audit_date&quot;: &quot;2024-06-15&quot;,
-      &quot;previous_findings&quot;: 2
-    },
-    {
-      &quot;name&quot;: &quot;Document Control&quot;,
-      &quot;iso_clause&quot;: &quot;4.2&quot;,
-      &quot;risk_level&quot;: &quot;MEDIUM&quot;,
-      &quot;last_audit_date&quot;: &quot;2024-09-01&quot;,
-      &quot;previous_findings&quot;: 0
-    }
+    {&quot;name&quot;: &quot;Design Control&quot;, &quot;iso_clause&quot;: &quot;7.3&quot;, &quot;risk_level&quot;: &quot;HIGH&quot;,
+     &quot;last_audit_date&quot;: &quot;2024-06-15&quot;, &quot;previous_findings&quot;: 2}
   ]
 }
 ```
+
+`name` and `risk_level` (HIGH/MEDIUM/LOW) are required. `last_audit_date` is `YYYY-MM-DD`; leave it
+out for a never-audited process (reported as a finding, scheduled first). `iso_clause` is used for
+the coverage check against the eleven clauses in the scope table plus 8.2.1.
+Samples: `assets/sample_processes.json` (exit 0), `assets/flawed_processes.json` (exit 1),
+`assets/malformed_processes.json` (exit 2).
 
 ---
 
@@ -1230,10 +1260,10 @@ Track audit program effectiveness:
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Schedule optimizer produces no audits for a process | `last_audit_date` is recent and risk level is Low | Low-risk processes are scheduled annually. If the last audit was within 365 days, no new audit is generated. Increase `risk_level` or `criticality_score` to trigger earlier scheduling. |
-| Optimizer flags all processes as overdue | Date format in `processes.json` is incorrect | Use ISO 8601 format (`YYYY-MM-DD`) for `last_audit_date`. Invalid dates cause the tool to treat the last audit as missing. |
-| Interactive mode does not accept input | Terminal does not support stdin prompts | Use file-based input with `--processes processes.json` instead of `--interactive`. |
-| Audit schedule does not cover all ISO 13485 clauses | Input process list is incomplete | The optimizer schedules only the processes provided. Ensure all required clauses (4.2, 5.6, 6.2, 7.3, 7.4, 7.5, 7.6, 8.2.2, 8.3, 8.5) are represented in the input. |
+| A process appears several times in the schedule | The horizon is longer than its interval | Each process repeats every interval inside `--months`. Shorten `--months` or accept the repeats. |
+| Exit 2 with `last_audit_date ... is not YYYY-MM-DD` | Date not in ISO 8601 | Use `YYYY-MM-DD`; the tool refuses other formats instead of guessing. |
+| Audits pushed past their due date | More audits due than `--audits-per-month` allows | Raise `--audits-per-month` or add auditors; overdue items still go first. |
+| `uncovered-clause` finding | Input process list is incomplete | Add the process named in the finding&#x27;s fix line. |
 | Finding classified as Minor but should be Major | Classification was applied inconsistently | Apply the decision tree: systematic failure or absent element = Major; isolated lapse = Minor. Consider whether the finding could affect product safety (auto-escalate to Major). |
 | External auditor raises finding already closed internally | CAPA effectiveness verification not completed before external audit | Ensure all internal audit findings have completed CAPA with documented effectiveness verification before the external audit date. Close the loop, do not just complete the action. |
 | Audit report rejected by process owner | Findings not supported by objective evidence | Every finding must reference specific evidence (document number, record ID, observation details). Rework findings using the Requirement-Evidence-Gap format documented in this skill. |
@@ -1288,13 +1318,13 @@ Track audit program effectiveness:
 
 ### audit_schedule_optimizer.py
 
-Generates risk-based audit schedules optimized by process risk, findings history, and time since last audit.
-
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--processes` | Yes (or `--interactive`) | Path to JSON file containing process definitions with `name`, `iso_clause`, `risk_level` (HIGH/MEDIUM/LOW), `last_audit_date`, `previous_findings`, and `criticality_score` |
-| `--interactive` | No | Launch interactive mode for guided process entry (alternative to file input) |
-| `--output` | No | Output format: `json` for structured output, omit for human-readable text |
+| `input` or `--processes` | Yes | JSON file with a `processes` list (or `-` for stdin) |
+| `--format` | No | `text` (default) or `json`; `--output` and `--json` are legacy aliases |
+| `--months` | No | Planning horizon in months (default 12) |
+| `--audits-per-month` | No | Max audits per calendar month (default 4) |
+| `--today` | No | Override today, `YYYY-MM-DD` |
 
 ---
 
@@ -1322,7 +1352,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Qms Audit Expert&quot;**
-   - Description: &quot;ISO 13485 internal audit expertise for medical device QMS. Use for audit planning and execution, nonconformity classification, CAPA verification, external audit preparation, or audit program management.&quot;
+   - Description: &quot;ISO 13485 internal audit expertise for medical device QMS, with a script that checks an audit program (overdue, never-audited, repeat-finding and uncovered clauses) and builds a risk-based schedule. Use when planning an internal audit program, classifying nonconformities, verifying CAPA closure, or preparing for an external audit.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1383,7 +1413,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python ra-qm-team/qms-audit-expert/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>EU AI Act readiness assessment and sprint playbook. Use when preparing for the high-risk AI...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook. Use when an ISO 42001 certification...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness orchestrator. Use when preparing for multi-framework...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Fda Qsr Audit Prep</h3><p>FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Gdpr Audit Prep</h3><p>GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook: the 4/8/12-week sprint to audit-ready for a Type I or Type II...</p></a></div>
+  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>Checks a declared EU AI Act readiness file article by article (high-risk Arts. 4, 9-17, 72-73)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook with two checkers: a controls-YAML...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness: scores readiness from a controls YAML you fill in, finds...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Fda Qsr Audit Prep</h3><p>FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Gdpr Audit Prep</h3><p>Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook plus two checkers: score a controls file per Trust Services Criterion...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/ra-qm-team/qms-audit-expert/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,0 +1,10 @@
+{
+  "company": "Northwind Logistics",
+  "use_cases": [
+    {"use_case": "Automated audit-log export", "priority": "critical"},
+    {"use_case": "Dispatch workflow automation", "pain_point": "Dispatchers re-key orders", "priority": "critical"},
+    {"use_case": "Executive dashboard", "pain_point": "KPI deck built by hand", "priority": "whenever"}
+  ],
+  "objections": [{"objection": "Migration will disrupt peak season"}],
+  "competitors": ["RouteCo"]
+}

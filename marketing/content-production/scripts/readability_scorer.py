@@ -2,14 +2,12 @@
 """
 Content Readability Scorer
 
-Comprehensive readability analysis including Flesch Reading Ease,
-Flesch-Kincaid Grade Level, sentence length analysis, paragraph
-analysis, passive voice detection, and web readability scoring.
+Readability check: Flesch Reading Ease (Flesch 1948), Flesch-Kincaid grade (Kincaid 1975),
+long sentences, passive voice, long paragraphs. Exit 0 clean, 1 findings, 2 unusable input.
 
 Usage:
-    python readability_scorer.py article.md
-    python readability_scorer.py article.md --json
-    python readability_scorer.py article.md --verbose
+    python3 scripts/readability_scorer.py article.md
+    python3 scripts/readability_scorer.py article.md --format json
 """
 
 import argparse
@@ -22,11 +20,11 @@ from pathlib import Path
 
 def strip_markdown(text):
     """Remove markdown formatting for analysis."""
-    text = re.sub(r'^#{1,6}\s+', '', text, flags=re.MULTILINE)
+    text = re.sub(r'^#{1,6}\s+.*$', '', text, flags=re.MULTILINE)
     text = re.sub(r'\*\*([^*]+)\*\*', r'\1', text)
     text = re.sub(r'\*([^*]+)\*', r'\1', text)
-    text = re.sub(r'`[^`]+`', '', text)
     text = re.sub(r'```.*?```', '', text, flags=re.DOTALL)
+    text = re.sub(r'`[^`]+`', '', text)
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
     text = re.sub(r'^\s*[\-\*]\s+', '', text, flags=re.MULTILINE)
     text = re.sub(r'^\s*\d+\.\s+', '', text, flags=re.MULTILINE)
@@ -132,159 +130,108 @@ def analyze_sentence_variety(sentences):
     }
 
 
-def score_web_readability(flesch, avg_sentence, passive_rate, para_analysis):
-    """Calculate web-specific readability score 0-100."""
-    score = 0
-
-    # Flesch Reading Ease (target 60-70 for web)
-    if 55 <= flesch <= 75:
-        score += 30
-    elif 45 <= flesch <= 80:
-        score += 20
+def split_fix(sent):
+    """Propose a split of a long sentence at a conjunction near its middle."""
+    words = sent.split()
+    mid = len(words) // 2
+    best = None
+    for i, w in enumerate(words):
+        if 4 <= i <= len(words) - 4 and re.fullmatch(r'(and|but|which|so|because|while|although)[,]?', w.lower()):
+            if best is None or abs(i - mid) < abs(best - mid):
+                best = i
+    if best is None:
+        for i, w in enumerate(words):
+            if 4 <= i <= len(words) - 4 and w.endswith((',', ';')):
+                if best is None or abs(i - mid) < abs(best - mid):
+                    best = i + 1
+        if best is None:
+            return "Split into two sentences at the main idea break"
+        a, b = words[:best], words[best:]
     else:
-        score += 10
-
-    # Sentence length (target 15-20 avg)
-    if 12 <= avg_sentence <= 22:
-        score += 25
-    elif 10 <= avg_sentence <= 25:
-        score += 15
-    else:
-        score += 5
-
-    # Passive voice (target < 10%)
-    if passive_rate < 10:
-        score += 20
-    elif passive_rate < 20:
-        score += 10
-    else:
-        score += 5
-
-    # Paragraph length
-    if para_analysis.get("avg_sentences", 0) <= 4:
-        score += 25
-    elif para_analysis.get("avg_sentences", 0) <= 6:
-        score += 15
-    else:
-        score += 5
-
-    return min(score, 100)
+        a, b = words[:best], words[best:]
+        if re.fullmatch(r'(and|but|so)[,]?', b[0].lower()):
+            b = b[1:]
+    first = " ".join(a).rstrip(",;") + "."
+    second = " ".join(b)
+    return f'"{first}" "{second[0].upper() + second[1:]}"'
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score content readability")
+    parser = argparse.ArgumentParser(description="Readability check (exit 0 clean, 1 findings, 2 bad input)")
     parser.add_argument("file", help="Content file to analyze")
-    parser.add_argument("--json", action="store_true")
-    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
 
     fp = Path(args.file)
-    if not fp.exists():
-        print(f"Error: {fp} not found", file=sys.stderr)
-        sys.exit(1)
-
-    raw_text = fp.read_text(encoding="utf-8", errors="replace")
+    try:
+        raw_text = fp.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"ERROR: cannot read {fp}: {e.__class__.__name__}", file=sys.stderr)
+        sys.exit(2)
     text = strip_markdown(raw_text)
-
-    words_list = text.split()
+    words_list = re.findall(r"[A-Za-z][A-Za-z'\-]*", text)
     word_count = len(words_list)
     sentences = get_sentences(text)
     sentence_count = len(sentences)
+    if word_count < 50 or sentence_count < 3:
+        print(f"ERROR: {fp} has {word_count} words and {sentence_count} sentences; need at least 50 words and 3 sentences", file=sys.stderr)
+        sys.exit(2)
     syllable_count = sum(count_syllables(w) for w in words_list)
     paragraphs = get_paragraphs(text)
-
-    # Core scores
     fre = flesch_reading_ease(word_count, sentence_count, syllable_count)
     fkg = flesch_kincaid_grade(word_count, sentence_count, syllable_count)
-
-    # Sentence analysis
     variety = analyze_sentence_variety(sentences)
-    avg_sentence_len = variety.get("average_length", 0)
-
-    # Passive voice
+    avg_len = variety["average_length"]
     passive_count, passive_examples = detect_passive_voice(text)
-    passive_rate = round(passive_count / max(sentence_count, 1) * 100, 1)
+    passive_rate = round(passive_count / sentence_count * 100, 1)
+    para_counts = [(p, len(get_sentences(p))) for p in paragraphs]
+    long_paras = [(p, c) for p, c in para_counts if c > 4]
 
-    # Paragraph analysis
-    para_sentence_counts = [len(get_sentences(p)) for p in paragraphs]
-    para_analysis = {
-        "count": len(paragraphs),
-        "avg_sentences": round(sum(para_sentence_counts) / max(len(para_sentence_counts), 1), 1),
-        "long_paragraphs": sum(1 for c in para_sentence_counts if c > 5),
-    }
-
-    # Web readability score
-    web_score = score_web_readability(fre, avg_sentence_len, passive_rate, para_analysis)
-
-    # Reading level label
-    if fre >= 80:
-        level = "Easy (6th grade)"
-    elif fre >= 60:
-        level = "Standard (8th-9th grade)"
-    elif fre >= 40:
-        level = "Difficult (College level)"
-    else:
-        level = "Very Difficult (Graduate level)"
-
+    findings = []
+    if fre < 50:
+        findings.append({"rule": "Flesch Reading Ease", "quote": f"score {fre}",
+                         "detail": "below 50 (Flesch 1948 scale: 50-60 fairly difficult; web target 60-70 is a heuristic)",
+                         "fix": "Replace long words and cut sentences over 20 words; see the long sentences listed"})
+    for s in sentences:
+        n = len(s.split())
+        if n > 30:
+            findings.append({"rule": "long sentence", "quote": s[:160], "detail": f"{n} words, over 30 (heuristic)", "fix": split_fix(s)})
+    if passive_rate > 15:
+        for ex in passive_examples:
+            findings.append({"rule": "passive voice", "quote": ex, "detail": f"{passive_rate}% of sentences are passive, over 15% (heuristic)",
+                             "fix": "Put the doer first: rewrite so the subject performs the verb"})
+    for p, c in long_paras:
+        findings.append({"rule": "long paragraph", "quote": p[:120], "detail": f"{c} sentences, over 4 (heuristic)",
+                         "fix": f"Break after sentence {c // 2} into two paragraphs"})
+    if len(sentences) >= 8 and variety["std_deviation"] < 3:
+        findings.append({"rule": "sentence variety", "quote": f"std dev {variety['std_deviation']} words",
+                         "detail": "sentence lengths nearly identical (heuristic: std dev under 3)",
+                         "fix": "Turn one in three sentences into a short one under 8 words"})
+    level = ("Easy" if fre >= 80 else "Standard" if fre >= 60 else "Fairly difficult" if fre >= 50
+             else "Difficult" if fre >= 30 else "Very difficult")
     result = {
-        "file": str(fp),
-        "word_count": word_count,
-        "sentence_count": sentence_count,
-        "paragraph_count": len(paragraphs),
-        "flesch_reading_ease": fre,
-        "flesch_kincaid_grade": fkg,
-        "reading_level": level,
-        "web_readability_score": web_score,
+        "file": str(fp), "words_read": word_count, "sentences_read": sentence_count,
+        "paragraphs_read": len(paragraphs),
+        "flesch_reading_ease": fre, "flesch_kincaid_grade": fkg, "reading_level": level,
         "sentence_variety": variety,
-        "passive_voice": {
-            "count": passive_count,
-            "rate": passive_rate,
-            "examples": passive_examples,
-        },
-        "paragraph_analysis": para_analysis,
+        "passive_voice": {"count": passive_count, "rate_percent": passive_rate, "examples": passive_examples},
+        "long_paragraphs": len(long_paras),
+        "findings": findings,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issues",
+        "next_actions": [f["fix"] for f in findings][:3],
     }
-
-    if args.json:
+    if fmt == "json":
         print(json.dumps(result, indent=2))
     else:
-        grade = "A" if web_score >= 80 else "B" if web_score >= 65 else "C" if web_score >= 50 else "D"
-        print(f"\n{'='*55}")
-        print(f"  READABILITY SCORE: {web_score}/100 (Grade: {grade})")
-        print(f"{'='*55}")
-        print(f"  File: {fp}")
-        print(f"  Words: {word_count} | Sentences: {sentence_count} | Paragraphs: {len(paragraphs)}")
-        print(f"\n  Flesch Reading Ease: {fre} ({level})")
-        print(f"  Flesch-Kincaid Grade: {fkg}")
-        print(f"  Avg sentence length: {avg_sentence_len} words")
-        print(f"  Sentence variety: {variety.get('variety_rating', 'N/A')} (std dev: {variety.get('std_deviation', 0)})")
-        print(f"  Passive voice: {passive_count} instances ({passive_rate}%)")
-        print(f"  Avg paragraph: {para_analysis['avg_sentences']} sentences")
-        print(f"  Long paragraphs (>5 sentences): {para_analysis['long_paragraphs']}")
-
-        if args.verbose and passive_examples:
-            print(f"\n  Passive voice examples:")
-            for ex in passive_examples:
-                print(f"    - {ex}")
-
-        # Recommendations
-        recs = []
-        if fre < 50:
-            recs.append("Simplify language — target Flesch 60-70 for web content")
-        if avg_sentence_len > 22:
-            recs.append("Shorten sentences — target 15-20 words average")
-        if passive_rate > 15:
-            recs.append(f"Reduce passive voice from {passive_rate}% to under 10%")
-        if para_analysis["long_paragraphs"] > 0:
-            recs.append(f"Break up {para_analysis['long_paragraphs']} long paragraphs (max 4 sentences)")
-        if variety.get("std_deviation", 0) < 4:
-            recs.append("Vary sentence length more — mix short and long for rhythm")
-
-        if recs:
-            print(f"\n  Recommendations:")
-            for r in recs:
-                print(f"    - {r}")
-
-        print()
+        print(f"Read {word_count} words, {sentence_count} sentences, {len(paragraphs)} paragraphs from {fp}")
+        print(f"Flesch Reading Ease {fre} ({level}), Flesch-Kincaid grade {fkg}")
+        print(f"Avg sentence {avg_len} words (std dev {variety['std_deviation']}), passive {passive_count} ({passive_rate}%)")
+        for f in findings:
+            print(f"\n- {f['rule']}: {f['detail']}\n  quote: \"{f['quote']}\"\n  fix:   {f['fix']}")
+        print(f"\n{result['verdict']}")
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/docx_auditor.py",
+      "args": [
+        "assets/sample_clean.docx"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/docx_auditor.py",
+      "args": [
+        "assets/flawed_redline.docx"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/docx_auditor.py",
+      "args": [
+        "assets/malformed.docx"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/docx_auditor.py",
+      "args": [
+        "assets/empty.docx"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/docx_auditor.py",
+      "args": [
+        "assets/sample_clean.docx",
+        "--allowed-styles",
+        "Normal,Heading1"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/docx_auditor.py",
+      "args": [
+        "assets/flawed_redline.docx",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

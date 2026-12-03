@@ -1,329 +1,194 @@
 #!/usr/bin/env python3
-"""
-A/B Test Plan Designer
-
-Designs comprehensive A/B test plans with hypothesis documentation, metric
-definitions, sample size calculations, duration estimates, and risk assessment.
-
-Expected JSON config with: test_name, hypothesis, metric_primary, baseline_rate,
-  minimum_detectable_effect, daily_traffic, variants
+"""A/B test plan designer: turns a JSON config into a reviewable test plan.
 
 Usage:
-    python test_designer.py test_config.json
-    python test_designer.py test_config.json --format json
-    python test_designer.py test_config.json --template minimal
-"""
+    python3 test_designer.py assets/sample_config.json
+    python3 test_designer.py assets/sample_config.json --format json
 
+Required config fields: test_name, hypothesis, metric_primary, baseline_rate,
+minimum_detectable_effect, variants (list of {name, description}).
+Optional: daily_traffic, allocation, significance_level, power, metric_secondary,
+guardrail_metrics, concurrent_tests, segments.
+
+Exit codes: 0 plan is launch-ready, 1 plan has gaps (listed with fixes),
+2 unusable config (not JSON, required field missing or invalid).
+"""
 import argparse
 import json
 import math
 import sys
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+
+from abstats import OneLineParser, InputError, adjusted_alpha, load_json, num, sample_per_variant
+
+MIN_DAYS = 14        # heuristic: two weekly cycles
+LONG_DAYS = 30       # heuristic: external events start to contaminate
+MAX_SECONDARY = 3    # heuristic: more secondaries inflate false positives
 
 
-def norm_ppf(p: float) -> float:
-    """Inverse normal CDF using rational approximation."""
-    if p <= 0 or p >= 1:
-        raise ValueError("p must be between 0 and 1")
-    if p < 0.5:
-        return -norm_ppf(1 - p)
-    t = math.sqrt(-2 * math.log(1 - p))
-    c0, c1, c2 = 2.515517, 0.802853, 0.010328
-    d1, d2, d3 = 1.432788, 0.189269, 0.001308
-    return t - (c0 + c1 * t + c2 * t**2) / (1 + d1 * t + d2 * t**2 + d3 * t**3)
+def validate(cfg):
+    if not isinstance(cfg, dict):
+        raise InputError("config must be a JSON object")
+    for k in ("test_name", "metric_primary"):
+        if not isinstance(cfg.get(k), str) or not cfg[k].strip():
+            raise InputError("missing required field '%s'" % k)
+    if not isinstance(cfg.get("hypothesis"), str):
+        raise InputError("missing required field 'hypothesis' (string, may be empty only to be flagged)")
+    base = num(cfg, "baseline_rate", 0, 1)
+    mde = num(cfg, "minimum_detectable_effect", 0)
+    alpha = num(cfg, "significance_level", 0, 1, required=False) or 0.05
+    power = num(cfg, "power", 0, 1, required=False) or 0.80
+    traffic = num(cfg, "daily_traffic", 0, required=False)
+    vs = cfg.get("variants")
+    if not isinstance(vs, list) or len(vs) < 2 or not all(isinstance(v, dict) and v.get("name") for v in vs):
+        raise InputError("'variants' must be a list of at least 2 objects with a 'name'")
+    names = [v["name"] for v in vs]
+    if len(set(names)) != len(names):
+        raise InputError("variant names must be unique")
+    sec = cfg.get("metric_secondary", [])
+    if not isinstance(sec, list):
+        raise InputError("'metric_secondary' must be a list")
+    return base, mde, alpha, power, traffic, vs, names, sec
 
 
-def calculate_sample_size(baseline: float, mde_relative: float,
-                          alpha: float, power: float) -> int:
-    """Calculate required sample size per variant."""
-    treatment = baseline * (1 + mde_relative)
-    if treatment <= 0 or treatment >= 1:
-        return 0
-    z_alpha = norm_ppf(1 - alpha / 2)
-    z_beta = norm_ppf(power)
-    p_bar = (baseline + treatment) / 2
-    numerator = (z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)) +
-                 z_beta * math.sqrt(baseline * (1 - baseline) + treatment * (1 - treatment))) ** 2
-    denominator = (baseline - treatment) ** 2
-    return math.ceil(numerator / denominator)
+def build(cfg):
+    base, mde, alpha, power, traffic, vs, names, sec = validate(cfg)
+    findings = []
+    alpha_used = adjusted_alpha(alpha, len(vs))
+    n, p2, _, _ = sample_per_variant(base, mde, alpha_used, power)
+    total = n * len(vs)
 
+    alloc = cfg.get("allocation")
+    if alloc is None:
+        alloc = {nm: 1.0 / len(vs) for nm in names}
+        alloc_src = "equal split (not given in config)"
+    else:
+        alloc_src = "from config"
+        if not isinstance(alloc, dict) or set(alloc) != set(names) or not all(isinstance(x, (int, float)) and x > 0 for x in alloc.values()):
+            raise InputError("'allocation' must give a positive share for every variant name: %s" % names)
+        if abs(sum(alloc.values()) - 1) > 0.01:
+            findings.append({"rule": "allocation must sum to 1", "input": "allocation sums to %.2f" % sum(alloc.values()),
+                             "fix": "Set shares that add to 1.0, e.g. %s" % json.dumps({nm: round(1 / len(vs), 2) for nm in names})})
 
-def assess_risks(config: Dict[str, Any], duration_days: int) -> List[Dict[str, str]]:
-    """Assess test risks and generate mitigations."""
-    risks = []
+    hyp = cfg["hypothesis"].strip()
+    if not hyp:
+        findings.append({"rule": "hypothesis is required", "input": "hypothesis: \"\"",
+                         "fix": "Write: 'Changing <X> to <Y> will %s <metric_primary> because <reason>.'" % "raise"})
+    elif cfg["metric_primary"].lower().replace("_", " ") not in hyp.lower().replace("_", " ") and not any(
+            w in hyp.lower() for w in ("increase", "reduce", "raise", "lift", "decrease", "improve")):
+        findings.append({"rule": "hypothesis names no direction of change (internal heuristic)", "input": "hypothesis: %r" % hyp,
+                         "fix": "State the direction: '... will increase %s because ...'" % cfg["metric_primary"]})
 
-    # Duration risk
-    if duration_days > 30:
-        risks.append({
-            "risk": "Long test duration",
-            "severity": "medium",
-            "detail": f"Test requires {duration_days} days. External factors may contaminate results.",
-            "mitigation": "Consider increasing MDE or traffic allocation to shorten duration.",
-        })
-    if duration_days > 60:
-        risks[-1]["severity"] = "high"
+    duration = None
+    per_day = None
+    if traffic:
+        per_day = traffic * min(alloc.values())
+        duration = max(math.ceil(n / per_day), MIN_DAYS)
+        if duration > LONG_DAYS:
+            findings.append({"rule": "test longer than %d days (internal heuristic)" % LONG_DAYS,
+                             "input": "needs %d days at %d visitors/day" % (duration, traffic),
+                             "fix": "Raise minimum_detectable_effect above %s or add traffic; each doubling of MDE cuts the sample ~4x" % mde})
+    else:
+        findings.append({"rule": "duration cannot be estimated", "input": "daily_traffic missing",
+                         "fix": "Add \"daily_traffic\": <eligible visitors per day, all arms combined>"})
 
-    # Sample size risk
-    baseline = config.get("baseline_rate", 0)
-    if baseline < 0.01:
-        risks.append({
-            "risk": "Low baseline rate",
-            "severity": "high",
-            "detail": f"Baseline rate of {baseline*100:.2f}% requires very large samples.",
-            "mitigation": "Consider using a broader metric or accepting larger MDE.",
-        })
+    if base < 0.01:
+        findings.append({"rule": "baseline under 1% needs very large samples (internal heuristic)",
+                         "input": "baseline_rate=%s -> %s per variant" % (base, format(n, ",")),
+                         "fix": "Test an upstream metric with a higher rate, or accept a larger minimum_detectable_effect"})
+    if len(sec) > MAX_SECONDARY:
+        findings.append({"rule": "more than %d secondary metrics inflate false positives (internal heuristic)" % MAX_SECONDARY,
+                         "input": "secondary: %s" % ", ".join(map(str, sec)),
+                         "fix": "Keep the top %d or evaluate each at alpha/%d = %.4f" % (MAX_SECONDARY, len(sec), alpha / len(sec))})
+    guards = cfg.get("guardrail_metrics")
+    if not guards:
+        findings.append({"rule": "no guardrail metrics defined", "input": "guardrail_metrics missing",
+                         "fix": "Add e.g. \"guardrail_metrics\": [{\"metric\": \"error_rate\", \"threshold\": \"<your limit>\"}]"})
+    conc = cfg.get("concurrent_tests") or []
+    if conc:
+        findings.append({"rule": "overlapping tests can interact", "input": "concurrent: %s" % ", ".join(map(str, conc)),
+                         "fix": "Split audiences so no visitor is in both tests, or confirm they share no metric"})
 
-    # Novelty effect risk
-    risks.append({
-        "risk": "Novelty/primacy effects",
-        "severity": "low",
-        "detail": "Users may react differently to new experiences initially.",
-        "mitigation": "Run test for minimum 14 days. Consider excluding first 3 days from analysis.",
-    })
-
-    # Multiple metrics risk
-    secondary = config.get("metric_secondary", [])
-    if len(secondary) > 3:
-        risks.append({
-            "risk": "Multiple comparison inflation",
-            "severity": "medium",
-            "detail": f"Testing {len(secondary)} secondary metrics increases false positive risk.",
-            "mitigation": "Apply Bonferroni correction. Only primary metric determines ship decision.",
-        })
-
-    # Interaction risk
-    concurrent = config.get("concurrent_tests", [])
-    if concurrent:
-        risks.append({
-            "risk": "Test interaction effects",
-            "severity": "medium",
-            "detail": f"Running concurrently with: {', '.join(concurrent)}",
-            "mitigation": "Ensure non-overlapping audiences or verify no shared metrics.",
-        })
-
-    return risks
-
-
-def generate_test_plan(config: Dict[str, Any]) -> Dict[str, Any]:
-    """Generate a complete test plan from configuration."""
-    # Extract config values with defaults
-    test_name = config.get("test_name", "Untitled Test")
-    hypothesis = config.get("hypothesis", "")
-    metric_primary = config.get("metric_primary", "conversion_rate")
-    metric_secondary = config.get("metric_secondary", [])
-    baseline = config.get("baseline_rate", 0.05)
-    mde = config.get("minimum_detectable_effect", 0.10)
-    alpha = config.get("significance_level", 0.05)
-    power = config.get("power", 0.80)
-    variants = config.get("variants", [
-        {"name": "control", "description": "Current experience"},
-        {"name": "treatment", "description": "New experience"},
-    ])
-    daily_traffic = config.get("daily_traffic", 0)
-    allocation = config.get("allocation", {})
-
-    # Default equal allocation
-    if not allocation:
-        n_variants = len(variants)
-        allocation = {v["name"]: round(1.0 / n_variants, 2) for v in variants}
-
-    # Calculate sample size
-    n_per_variant = calculate_sample_size(baseline, mde, alpha, power)
-    n_total = n_per_variant * len(variants)
-
-    # Duration estimation
-    duration_days = 0
-    traffic_per_variant = 0
-    if daily_traffic > 0:
-        min_allocation = min(allocation.values())
-        traffic_per_variant = int(daily_traffic * min_allocation)
-        if traffic_per_variant > 0:
-            duration_days = math.ceil(n_per_variant / traffic_per_variant)
-            duration_days = max(duration_days, 14)  # Minimum 2 weeks
-
-    # Start date (next Monday)
     today = datetime.now()
-    days_to_monday = (7 - today.weekday()) % 7
-    if days_to_monday == 0:
-        days_to_monday = 7
-    start_date = today + timedelta(days=days_to_monday)
-    end_date = start_date + timedelta(days=duration_days) if duration_days > 0 else None
-    analysis_date = end_date + timedelta(days=1) if end_date else None
-
-    # Risk assessment
-    risks = assess_risks(config, duration_days)
-
-    # Guardrail metrics
-    guardrails = config.get("guardrail_metrics", [])
-    if not guardrails:
-        guardrails = [
-            {"metric": "error_rate", "threshold": "No more than 5% increase"},
-            {"metric": "page_load_time", "threshold": "No more than 200ms increase"},
-            {"metric": "bounce_rate", "threshold": "No more than 10% relative increase"},
-        ]
-
-    # Build plan
+    start = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
+    end = start + timedelta(days=duration) if duration else None
     plan = {
-        "test_name": test_name,
-        "created_date": today.strftime("%Y-%m-%d"),
-        "status": "draft",
-        "hypothesis": {
-            "statement": hypothesis,
-            "null_hypothesis": f"There is no difference in {metric_primary} between variants",
-            "alternative_hypothesis": f"The treatment variant has a different {metric_primary} than control",
-        },
-        "metrics": {
-            "primary": metric_primary,
-            "secondary": metric_secondary,
-            "guardrails": guardrails,
-        },
-        "statistical_design": {
-            "test_type": "Two-proportion z-test (two-sided)",
-            "baseline_rate": baseline,
-            "minimum_detectable_effect": f"{mde*100:.1f}% relative",
-            "absolute_effect": f"{baseline*mde*100:.3f}pp",
-            "expected_treatment_rate": round(baseline * (1 + mde), 6),
-            "significance_level": alpha,
-            "power": power,
-            "sample_per_variant": n_per_variant,
-            "total_sample_required": n_total,
-        },
-        "variants": [
-            {**v, "allocation_pct": round(allocation.get(v["name"], 1/len(variants)) * 100, 1)}
-            for v in variants
-        ],
-        "timeline": {
-            "daily_traffic": daily_traffic,
-            "traffic_per_variant": traffic_per_variant,
-            "estimated_duration_days": duration_days,
-            "start_date": start_date.strftime("%Y-%m-%d") if start_date else None,
-            "end_date": end_date.strftime("%Y-%m-%d") if end_date else None,
-            "analysis_date": analysis_date.strftime("%Y-%m-%d") if analysis_date else None,
-        },
-        "risks": risks,
+        "test_name": cfg["test_name"], "created_date": today.strftime("%Y-%m-%d"),
+        "read": {"fields_parsed": sorted(cfg.keys()), "allocation_source": alloc_src},
+        "hypothesis": hyp,
+        "metrics": {"primary": cfg["metric_primary"], "secondary": sec, "guardrails": guards or []},
+        "statistical_design": {"test": "two-proportion z-test, two-sided", "baseline_rate": base,
+                               "mde_relative": mde, "expected_treatment_rate": round(p2, 6),
+                               "alpha": alpha, "alpha_used": round(alpha_used, 6),
+                               "power": power, "sample_per_variant": n, "total_sample": total},
+        "variants": [{**v, "allocation_pct": round(alloc[v["name"]] * 100, 1)} for v in vs],
+        "timeline": {"daily_traffic": traffic, "days": duration,
+                     "start": start.strftime("%Y-%m-%d") if duration else None,
+                     "end": end.strftime("%Y-%m-%d") if end else None,
+                     "analysis_date": (end + timedelta(days=1)).strftime("%Y-%m-%d") if end else None},
+        "decision_rule": {
+            "ship": "primary metric p < %s in the positive direction and no guardrail breached" % alpha_used,
+            "revert": "primary metric significantly negative or any guardrail breached",
+            "extend_or_stop": "neither: report the confidence interval; do not extend past the planned date without a new plan"},
         "pre_launch_checklist": [
-            {"item": "Hypothesis documented and reviewed by team", "complete": False},
-            {"item": "Primary metric instrumented and validated", "complete": False},
-            {"item": "Secondary metrics instrumented", "complete": False},
-            {"item": "Guardrail metrics monitoring set up", "complete": False},
-            {"item": "Variant implementation QA'd in staging", "complete": False},
-            {"item": "Random assignment mechanism verified", "complete": False},
-            {"item": "Stakeholders aligned on success criteria", "complete": False},
-            {"item": "Analysis date committed (no peeking)", "complete": False},
-            {"item": "Rollback plan documented", "complete": False},
-        ],
-        "analysis_plan": {
-            "primary_analysis": f"Two-proportion z-test on {metric_primary} at alpha={alpha}",
-            "secondary_analysis": f"Report point estimates and CIs for: {', '.join(metric_secondary)}" if metric_secondary else "N/A",
-            "subgroup_analysis": config.get("segments", ["device_type", "new_vs_returning"]),
-            "decision_framework": {
-                "ship": f"Primary metric statistically significant (p < {alpha}) AND positive direction AND no guardrail violations",
-                "iterate": "Primary metric trending positive but not significant. Consider extending test or larger MDE.",
-                "revert": "Primary metric negative OR guardrail violation",
-            },
-        },
+            "Hypothesis reviewed", "Primary metric instrumented and validated",
+            "Guardrail monitoring live", "Variants QA'd in staging",
+            "Random assignment verified (check visitor split after day 1)",
+            "Analysis date committed; no peeking before it", "Rollback plan written"],
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
     }
-
     return plan
 
 
-def print_human(plan: Dict[str, Any]) -> None:
-    """Print test plan in human-readable format."""
-    print("=" * 70)
-    print(f"  A/B TEST PLAN: {plan['test_name']}")
-    print("=" * 70)
-    print(f"  Created: {plan['created_date']}  |  Status: {plan['status']}")
-
-    # Hypothesis
-    h = plan["hypothesis"]
-    print(f"\n  --- Hypothesis ---")
-    print(f"  H1: {h['statement']}")
-    print(f"  H0: {h['null_hypothesis']}")
-
-    # Metrics
-    m = plan["metrics"]
-    print(f"\n  --- Metrics ---")
-    print(f"  Primary:    {m['primary']}")
-    if m["secondary"]:
-        print(f"  Secondary:  {', '.join(m['secondary'])}")
-    print(f"  Guardrails:")
-    for g in m["guardrails"]:
-        print(f"    - {g['metric']}: {g['threshold']}")
-
-    # Statistical design
-    s = plan["statistical_design"]
-    print(f"\n  --- Statistical Design ---")
-    print(f"  Test Type:       {s['test_type']}")
-    print(f"  Baseline Rate:   {s['baseline_rate']*100:.2f}%")
-    print(f"  MDE:             {s['minimum_detectable_effect']}")
-    print(f"  Expected Rate:   {s['expected_treatment_rate']*100:.2f}%")
-    print(f"  Alpha:           {s['significance_level']}")
-    print(f"  Power:           {s['power']*100:.0f}%")
-    print(f"  Sample/Variant:  {s['sample_per_variant']:,}")
-    print(f"  Total Sample:    {s['total_sample_required']:,}")
-
-    # Variants
-    print(f"\n  --- Variants ---")
-    for v in plan["variants"]:
-        print(f"  [{v['allocation_pct']:.0f}%] {v['name']}: {v['description']}")
-
-    # Timeline
-    t = plan["timeline"]
-    print(f"\n  --- Timeline ---")
-    if t["daily_traffic"] > 0:
-        print(f"  Daily Traffic:    {t['daily_traffic']:,}")
-        print(f"  Per Variant:      {t['traffic_per_variant']:,}/day")
-        print(f"  Duration:         {t['estimated_duration_days']} days")
-        print(f"  Start Date:       {t['start_date']}")
-        print(f"  End Date:         {t['end_date']}")
-        print(f"  Analysis Date:    {t['analysis_date']}")
+def render(p):
+    s, t = p["statistical_design"], p["timeline"]
+    L = ["# A/B test plan: %s" % p["test_name"], "",
+         "Read: %d config fields; allocation %s." % (len(p["read"]["fields_parsed"]), p["read"]["allocation_source"]), "",
+         "## Hypothesis", p["hypothesis"] or "(none)", "",
+         "## Metrics", "- Primary: %s" % p["metrics"]["primary"]]
+    if p["metrics"]["secondary"]:
+        L.append("- Secondary: %s" % ", ".join(p["metrics"]["secondary"]))
+    for g in p["metrics"]["guardrails"]:
+        L.append("- Guardrail: %s (%s)" % (g.get("metric"), g.get("threshold")))
+    L += ["", "## Design",
+          "- Baseline %.2f%%, MDE +%.1f%% relative -> expected %.2f%%" % (s["baseline_rate"] * 100, s["mde_relative"] * 100, s["expected_treatment_rate"] * 100),
+          "- alpha %s (used %s), power %.0f%%" % (s["alpha"], s["alpha_used"], s["power"] * 100),
+          "- Sample: %s per variant, %s total" % (format(s["sample_per_variant"], ","), format(s["total_sample"], ","))]
+    for v in p["variants"]:
+        L.append("- [%g%%] %s: %s" % (v["allocation_pct"], v["name"], v.get("description", "")))
+    L += ["", "## Timeline"]
+    L.append("- %s to %s (%d days), analyse on %s" % (t["start"], t["end"], t["days"], t["analysis_date"]) if t["days"] else "- unknown: daily_traffic missing")
+    L += ["", "## Decision rule"] + ["- %s: %s" % (k, v) for k, v in p["decision_rule"].items()]
+    L += ["", "## Pre-launch checklist"] + ["- [ ] %s" % c for c in p["pre_launch_checklist"]]
+    if p["findings"]:
+        L += ["", "## Gaps"]
+        for f in p["findings"]:
+            L.append("- %s: `%s`. Fix: %s" % (f["rule"], f["input"], f["fix"]))
+        L += ["", "FIX %d issue(s)" % len(p["findings"])]
     else:
-        print(f"  Duration:         Provide daily_traffic to estimate")
-
-    # Risks
-    risks = plan["risks"]
-    if risks:
-        print(f"\n  --- Risks ({len(risks)}) ---")
-        for r in risks:
-            severity_icon = {"high": "!!!", "medium": " ! ", "low": "   "}.get(r["severity"], "   ")
-            print(f"  [{severity_icon}] {r['risk']}: {r['detail']}")
-            print(f"         Mitigation: {r['mitigation']}")
-
-    # Decision framework
-    d = plan["analysis_plan"]["decision_framework"]
-    print(f"\n  --- Decision Framework ---")
-    print(f"  SHIP:    {d['ship']}")
-    print(f"  ITERATE: {d['iterate']}")
-    print(f"  REVERT:  {d['revert']}")
-
-    # Pre-launch checklist
-    print(f"\n  --- Pre-Launch Checklist ---")
-    for item in plan["pre_launch_checklist"]:
-        status = "[x]" if item["complete"] else "[ ]"
-        print(f"  {status} {item['item']}")
-
-    print()
+        L += ["", "PASS"]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Design comprehensive A/B test plans with hypothesis, metrics, and duration"
-    )
-    parser.add_argument("file", help="JSON file with test configuration")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    args = parser.parse_args()
-
-    with open(args.file, "r", encoding="utf-8") as f:
-        config = json.load(f)
-
-    plan = generate_test_plan(config)
-
-    if args.format == "json":
-        print(json.dumps(plan, indent=2, default=str))
-    else:
-        print_human(plan)
+    ap = OneLineParser(description="Design an A/B test plan from a JSON config")
+    ap.add_argument("file", nargs="?")
+    ap.add_argument("--input", dest="input")
+    ap.add_argument("--format", choices=["text", "human", "json"], default="text")
+    ap.add_argument("--json", dest="format", action="store_const", const="json")
+    a = ap.parse_args()
+    path = a.input or a.file
+    try:
+        if not path:
+            raise InputError("no config file given")
+        plan = build(load_json(path))
+    except InputError as exc:
+        print("BLOCKED: %s" % exc)
+        return 2
+    print(json.dumps(plan, indent=2) if a.format == "json" else render(plan))
+    return 1 if plan["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

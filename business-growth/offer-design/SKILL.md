@@ -79,13 +79,32 @@ python3 business-growth/offer-design/scripts/offer_scorer.py \
   --input business-growth/offer-design/assets/sample_offer_flawed.json --format json
 ```
 
+Real output of the flawed sample (excerpt):
+
+```text
+Offer scorecard — Inbox Zero Mastery, an online productivity course (deliberately flawed example)
+Value score: 25.3/100   best lever: cut effort or time to first result
+Findings: 3 fail, 10 warn
+  [FAIL] only 25% of buyer obstacles are answered (1 of 4). Fix: add a component for each obstacle below
+  [FAIL] each sale loses 1.65 after delivery and expected guarantee claims. Fix: raise the price to at least 100.00 or cut delivery cost
+  [FAIL] deadline urgency "Price goes up at midnight!" is not verifiable. Fix: tie it to a published date or seat cap, or remove it
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No FAIL finding (warnings may remain) |
+| 1 | At least one FAIL finding |
+| 2 | Unusable input: unreadable file, invalid JSON, missing or malformed fields; one-line message on stderr |
+
 ## Tools Overview
 
 | Tool | Input | Output | Exit codes |
 |------|-------|--------|------------|
-| `offer_scorer.py` | Offer JSON | Value score 0-100, best lever, stack ratio, obstacle coverage, component efficiency, contribution after guarantee, findings | 0 no fail, 1 fail finding, 2 bad input |
+| `offer_scorer.py` | Offer JSON (`guarantee` and `urgency` blocks required, `{"type": "none"}` if absent) | Value score 0-100, best lever, stack ratio, obstacle coverage, component efficiency, contribution after guarantee, findings with a concrete fix each | 0 no fail, 1 fail finding, 2 unusable input |
 
-Stdlib-only and deterministic, with `--format text|json`. The scoring formula is
+Stdlib-only and deterministic, with `--format text|json` (`--json` is an alias). Belief above 7 is counted as 7 until the offer lists two proof items, so unproven confidence cannot raise the value score. The scoring formula is
 printed in `--help` so every number can be checked by hand.
 
 ## Workflows
@@ -175,7 +194,8 @@ Use this checklist; each item must pass:
 | Component value / cost | Under 3x | — |
 | Contribution after guarantee | Under 20% of price | Zero or below |
 | Urgency | — | No reason, or not verifiable |
-| Belief without proof | 8+ with fewer than 2 proof items | — |
+| Guarantee | — | No written terms, or no claim-rate estimate |
+| Belief without proof | Above 7 with fewer than 2 proof items | — |
 
 ## Anti-Patterns
 
@@ -225,6 +245,8 @@ proof. The scorer warns when the score is not earned.
 | `references/offer-construction.md` | The method behind the scorer |
 | `assets/sample_offer.json` | Sound example: beginner bouldering course (exit 0) |
 | `assets/sample_offer_flawed.json` | Deliberately flawed example: online course with fake urgency (exit 1) |
+| `assets/malformed_offer.json` | Unusable input (exit 2) |
+| `assets/contract.json` | Sample runs and expected exit codes, checked by `scripts/skill_contract_check.py` |
 | `assets/offer-sheet-template.md` | One-page offer sheet to fill after scoring |
 
 ## Scope & Limitations

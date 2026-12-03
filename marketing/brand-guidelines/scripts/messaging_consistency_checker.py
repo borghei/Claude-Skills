@@ -4,10 +4,17 @@
 Analyzes text for voice attribute adherence, tone drift, vocabulary violations,
 and cross-channel consistency.
 
+Samples file: a JSON list (or {"samples": [...]}) of {"name": "homepage", "text": "..."}.
+The built-in voice config is a starter list of common corporate buzzwords, not your brand's rules:
+pass --config with your own preferred_terms, banned_words, voice_attributes and style_rules.
+Formality and energy scores are word-list heuristics on a 0-100 scale; they need 20+ words to be shown.
+
 Usage:
-    python messaging_consistency_checker.py samples.json
-    python messaging_consistency_checker.py samples.json --config brand_voice.json --json
-    python messaging_consistency_checker.py --text "Your marketing copy here"
+    python3 messaging_consistency_checker.py samples.json
+    python3 messaging_consistency_checker.py samples.json --config brand_voice.json --format json
+    python3 messaging_consistency_checker.py --text "Your marketing copy here"
+
+Exit codes: 0 no errors or warnings, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -117,37 +124,40 @@ def analyze_energy(text):
     return max(0, min(100, score))
 
 
+def _sentence_around(text, start, end):
+    """The sentence of `text` containing the span [start, end)."""
+    lo = max(text.rfind(c, 0, start) for c in ".!?\n") + 1
+    hi_candidates = [i for i in (text.find(c, end) for c in ".!?\n") if i != -1]
+    hi = min(hi_candidates) + 1 if hi_candidates else len(text)
+    return text[lo:hi].strip()
+
+
 def check_vocabulary(text, config):
-    """Check for preferred terms and banned words."""
+    """Check for preferred terms and banned words. Each finding quotes the sentence and gives a rewrite."""
     issues = []
-    text_lower = text.lower()
 
-    # Check for terms that should be replaced
+    def scan(term, severity, fix_for):
+        pattern = re.compile(r"\b" + re.escape(term) + r"\b", re.IGNORECASE)
+        found = list(pattern.finditer(text))
+        if not found:
+            return
+        m = found[0]
+        sentence = _sentence_around(text, m.start(), m.end())
+        issues.append({
+            "type": "vocabulary",
+            "severity": severity,
+            "found": term,
+            "count": len(found),
+            "quote": sentence,
+            "suggestion": fix_for(sentence, pattern),
+        })
+
     for bad_term, good_term in config.get("preferred_terms", {}).items():
-        pattern = r"\b" + re.escape(bad_term) + r"\b"
-        matches = re.findall(pattern, text_lower)
-        if matches:
-            issues.append({
-                "type": "vocabulary",
-                "severity": "warning",
-                "found": bad_term,
-                "count": len(matches),
-                "suggestion": f"Replace '{bad_term}' with '{good_term}'",
-            })
-
-    # Check for banned words
+        scan(bad_term, "warning", lambda sent, pat, b=bad_term, g=good_term:
+             f"Replace '{b}' with '{g}': \"{pat.sub(g, sent, count=1)}\"")
     for word in config.get("banned_words", []):
-        pattern = r"\b" + re.escape(word) + r"\b"
-        matches = re.findall(pattern, text_lower)
-        if matches:
-            issues.append({
-                "type": "vocabulary",
-                "severity": "error",
-                "found": word,
-                "count": len(matches),
-                "suggestion": f"Remove banned word: '{word}'",
-            })
-
+        scan(word, "error", lambda sent, pat, w=word:
+             f"Remove banned word '{w}': \"{re.sub(r' {2,}', ' ', pat.sub('', sent, count=1)).strip()}\"")
     return issues
 
 
@@ -160,17 +170,20 @@ def check_style_rules(text, config):
     max_len = rules.get("max_sentence_length", 25)
     sentences = re.split(r"[.!?]+", text)
     long_sentences = []
+    long_text = []
     for sent in sentences:
         words = sent.split()
         if len(words) > max_len:
             long_sentences.append(len(words))
+            long_text.append(sent.strip())
     if long_sentences:
         issues.append({
             "type": "style",
             "severity": "warning",
             "rule": "sentence_length",
+            "quote": " ".join(long_text[0].split()[:max_len]) + " ...",
             "message": f"{len(long_sentences)} sentence(s) exceed {max_len} words "
-            f"(longest: {max(long_sentences)} words)",
+            f"(longest: {max(long_sentences)} words). Split at a conjunction; first one: \"{' '.join(long_text[0].split()[:max_len])} ...\"",
         })
 
     # Passive voice detection (simple heuristic)
@@ -180,15 +193,18 @@ def check_style_rules(text, config):
             r"\b(?:is|are|was|were|been|being)\s+(?:\w+en)\b",
         ]
         passive_count = 0
+        passive_hits = []
         for pattern in passive_patterns:
-            passive_count += len(re.findall(pattern, text.lower()))
+            hits = re.findall(pattern, text.lower())
+            passive_count += len(hits)
+            passive_hits += hits
         if passive_count > 2:
             issues.append({
                 "type": "style",
                 "severity": "info",
                 "rule": "passive_voice",
-                "message": f"Detected {passive_count} potential passive voice constructions. "
-                f"Consider rewriting in active voice.",
+                "message": f"Detected {passive_count} potential passive voice constructions "
+                f"({', '.join(repr(h) for h in passive_hits[:3])}). Name the actor and use an active verb.",
             })
 
     # Excessive exclamation marks
@@ -198,7 +214,7 @@ def check_style_rules(text, config):
             "type": "style",
             "severity": "warning",
             "rule": "exclamation_marks",
-            "message": f"Found {excl_count} exclamation marks. Excessive punctuation can feel unprofessional.",
+            "message": f"Found {excl_count} exclamation marks (limit 3). Keep at most one and end the others with a period.",
         })
 
     # ALL CAPS detection
@@ -218,10 +234,17 @@ def check_style_rules(text, config):
     return issues
 
 
+MIN_TONE_WORDS = 20
+
+
 def analyze_text(text, config=None):
     """Run full analysis on a text sample."""
     if config is None:
         config = DEFAULT_VOICE_CONFIG
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("text is empty")
+    if len(text.split()) < 5:
+        raise ValueError("text is too short to judge (needs 5+ words)")
 
     formality = analyze_formality(text)
     energy = analyze_energy(text)
@@ -237,6 +260,9 @@ def analyze_text(text, config=None):
     formality_map = {"low": 25, "medium": 50, "high": 75}
     energy_map = {"low": 25, "medium": 50, "high": 75}
 
+    enough_text = len(text.split()) >= MIN_TONE_WORDS
+    if not enough_text:
+        target_voice = {}
     if "formality" in target_voice:
         target = formality_map.get(target_voice["formality"], 50)
         drift = abs(formality - target)
@@ -257,6 +283,15 @@ def analyze_text(text, config=None):
             "aligned": drift < 20,
         }
 
+    for attr, d in voice_alignment.items():
+        if not d["aligned"]:
+            direction = "lower" if d["actual"] > d["target"] else "raise"
+            all_issues.append({
+                "type": "voice", "severity": "warning", "rule": f"{attr}_drift",
+                "message": f"{attr.title()} is {d['actual']:.0f}/100 against a target of {d['target']} "
+                f"(drift {d['drift']:.0f}); {direction} it by editing the tone words in the copy.",
+            })
+
     # Word count and readability
     words = text.split()
     word_count = len(words)
@@ -268,8 +303,9 @@ def analyze_text(text, config=None):
             "word_count": word_count,
             "sentence_count": len(sentences),
             "avg_sentence_length": round(avg_sentence_length, 1),
-            "formality_score": round(formality, 1),
-            "energy_score": round(energy, 1),
+            "formality_score": round(formality, 1) if enough_text else None,
+            "energy_score": round(energy, 1) if enough_text else None,
+            "tone_scored": enough_text,
         },
         "voice_alignment": voice_alignment,
         "issues": all_issues,
@@ -278,7 +314,13 @@ def analyze_text(text, config=None):
             "warnings": len([i for i in all_issues if i["severity"] == "warning"]),
             "info": len([i for i in all_issues if i["severity"] == "info"]),
         },
+        "consistency_score": None,
     }
+
+
+def consistency_score(summary):
+    """Heuristic: 100 minus 15 per error, 5 per warning, 1 per info."""
+    return max(0, 100 - summary["errors"] * 15 - summary["warnings"] * 5 - summary["info"])
 
 
 def format_report(results, sample_name=None):
@@ -294,8 +336,11 @@ def format_report(results, sample_name=None):
     lines.append(f"Words:              {metrics['word_count']}")
     lines.append(f"Sentences:          {metrics['sentence_count']}")
     lines.append(f"Avg sentence len:   {metrics['avg_sentence_length']}")
-    lines.append(f"Formality:          {metrics['formality_score']}/100")
-    lines.append(f"Energy:             {metrics['energy_score']}/100")
+    if metrics["tone_scored"]:
+        lines.append(f"Formality:          {metrics['formality_score']}/100")
+        lines.append(f"Energy:             {metrics['energy_score']}/100")
+    else:
+        lines.append(f"Tone:               not scored (needs {MIN_TONE_WORDS}+ words)")
     lines.append("")
 
     # Voice alignment
@@ -320,85 +365,98 @@ def format_report(results, sample_name=None):
 
     summary = results["issue_summary"]
     total = summary["errors"] + summary["warnings"] + summary["info"]
-    score = max(0, 100 - (summary["errors"] * 15) - (summary["warnings"] * 5) - (summary["info"] * 1))
+    score = results["consistency_score"]
     lines.append(f"Issues: {total} (Errors: {summary['errors']}, Warnings: {summary['warnings']}, Info: {summary['info']})")
-    lines.append(f"Consistency Score: {score}/100")
+    lines.append(f"Consistency Score: {score}/100 (heuristic: 100 - 15/error - 5/warning - 1/info)")
 
     return "\n".join(lines)
 
 
+def load_config(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            config = json.load(f)
+    except OSError as e:
+        raise ValueError(f"cannot read config {path}: {e.strerror}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise ValueError(f"config {path} is not valid JSON: {e}")
+    if not isinstance(config, dict):
+        raise ValueError("config must be a JSON object")
+    known = {"preferred_terms", "banned_words", "voice_attributes", "style_rules"}
+    if not known & set(config):
+        raise ValueError("config has none of: " + ", ".join(sorted(known)))
+    if not isinstance(config.get("preferred_terms", {}), dict) or not isinstance(config.get("banned_words", []), list):
+        raise ValueError("preferred_terms must be an object and banned_words a list")
+    for attr, level in config.get("voice_attributes", {}).items():
+        if level not in ("low", "medium", "high"):
+            raise ValueError(f"voice_attributes.{attr} must be low, medium or high, got {level!r}")
+    return config
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Check text samples against brand voice standards"
+        description="Check text samples against brand voice standards. Exit 0 clean, 1 findings, 2 unusable input."
     )
-    parser.add_argument(
-        "input",
-        nargs="?",
-        help="JSON file with text samples",
-    )
-    parser.add_argument(
-        "--text",
-        help="Single text string to analyze",
-    )
-    parser.add_argument(
-        "--config",
-        help="Brand voice config JSON file",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results in JSON format",
-    )
+    parser.add_argument("input", nargs="?", help="JSON file with text samples")
+    parser.add_argument("--text", help="Single text string to analyze")
+    parser.add_argument("--config", help="Brand voice config JSON file (replaces the starter config)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="alias for --format json")
     args = parser.parse_args()
+    as_json = args.json_output or args.format == "json"
 
-    if not args.input and not args.text:
+    def fail(msg):
+        print(f"Error: {msg}", file=sys.stderr)
+        sys.exit(2)
+
+    if not args.input and args.text is None:
         parser.print_help()
-        sys.exit(1)
+        sys.exit(2)
 
-    # Load config
     config = DEFAULT_VOICE_CONFIG
     if args.config:
         try:
-            with open(args.config, "r", encoding="utf-8") as f:
-                config = json.load(f)
-        except Exception as e:
-            print(f"Error loading config: {e}", file=sys.stderr)
-            sys.exit(1)
+            config = load_config(args.config)
+        except ValueError as e:
+            fail(str(e))
 
-    if args.text:
-        results = analyze_text(args.text, config)
-        if args.json_output:
-            print(json.dumps(results, indent=2))
-        else:
-            print(format_report(results))
-    elif args.input:
+    samples = []
+    if args.text is not None:
+        samples = [{"name": "text", "text": args.text}]
+    else:
         try:
             with open(args.input, "r", encoding="utf-8") as f:
                 data = json.load(f)
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-        except json.JSONDecodeError as e:
-            print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-            sys.exit(1)
+        except OSError as e:
+            fail(f"cannot read {args.input}: {e.strerror}")
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            fail(f"{args.input} is not valid JSON: {e}")
+        samples = data if isinstance(data, list) else (data.get("samples") if isinstance(data, dict) else None)
+        if not isinstance(samples, list) or not samples:
+            fail("no samples found (expected a non-empty list of {name, text})")
 
-        samples = data if isinstance(data, list) else data.get("samples", [])
-        all_results = []
-
-        for sample in samples:
-            text = sample.get("text", sample.get("content", ""))
-            name = sample.get("name", sample.get("channel", "unnamed"))
+    all_results = []
+    for n, sample in enumerate(samples, 1):
+        if not isinstance(sample, dict):
+            fail(f"sample {n} is not an object")
+        text = sample.get("text", sample.get("content"))
+        name = sample.get("name", sample.get("channel", f"sample {n}"))
+        try:
             result = analyze_text(text, config)
-            result["sample_name"] = name
-            all_results.append(result)
+        except ValueError as e:
+            fail(f"sample {n} ({name}): {e}")
+        result["consistency_score"] = consistency_score(result["issue_summary"])
+        result["sample_name"] = name
+        all_results.append(result)
 
-        if args.json_output:
-            print(json.dumps(all_results, indent=2))
-        else:
-            for result in all_results:
-                print(format_report(result, result.get("sample_name")))
-                print()
+    if as_json:
+        print(json.dumps(all_results if args.input else all_results[0], indent=2))
+    else:
+        for result in all_results:
+            print(format_report(result, result.get("sample_name")))
+            print()
+    found = any(r["issue_summary"]["errors"] or r["issue_summary"]["warnings"] for r in all_results)
+    sys.exit(1 if found else 0)
 
 
 if __name__ == "__main__":

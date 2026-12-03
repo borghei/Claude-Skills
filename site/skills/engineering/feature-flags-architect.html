@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Feature Flags Architect - Claude Skills</title>
-  <meta name="description" content="Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive d">
+  <meta name="description" content="Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/feature-flags-architect.html">
   <meta property="og:title" content="Feature Flags Architect - Claude Skills">
-  <meta property="og:description" content="Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive d">
+  <meta property="og:description" content="Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/feature-flags-architect.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Feature Flags Architect", "description": "Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive delivery, or rolling back via flags.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/feature-flags-architect.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Feature Flags Architect", "description": "Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing stale or orphaned flags, defining flag governance, or rolling back via flags.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/feature-flags-architect.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Feature Flags Architect</h1>
-    <p class="page-subtitle">Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive delivery, or rolling back via flags.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing stale or orphaned flags, defining flag governance, or rolling back via flags.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">feature-flags</span><span class="tag">progressive-delivery</span><span class="tag">rollouts</span><span class="tag">kill-switches</span><span class="tag">release-engineering</span><span class="tag">experimentation</span><span class="tag">flag-governance</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,9 +395,13 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Feature Flags Architect (Engineering domain).
 
-Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive delivery, or rolling back via flags.
+Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing stale or orphaned flags, defining flag governance, or rolling back via flags.
 
 End-to-end feature flag design, rollout, and lifecycle management. Covers flag taxonomy (release vs ops vs experiment vs permission), gradual rollout patterns with blast-radius math, kill-switch runbooks, governance (who can flip what), and the flag-debt cleanup loop that keeps a codebase from drown
+
+## Your Key Capabilities
+- Exit codes
+- What the tools will not invent
 
 ## How to Help
 When the user asks for help in this domain:
@@ -415,9 +421,13 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Feature Flags Architect (Engineering domain).
 
-Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive delivery, or rolling back via flags.
+Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing stale or orphaned flags, defining flag governance, or rolling back via flags.
 
 End-to-end feature flag design, rollout, and lifecycle management. Covers flag taxonomy (release vs ops vs experiment vs permission), gradual rollout patterns with blast-radius math, kill-switch runbooks, governance (who can flip what), and the flag-debt cleanup loop that keeps a codebase from drown
+
+## Your Key Capabilities
+- Exit codes
+- What the tools will not invent
 
 ## How to Help
 When the user asks for help in this domain:
@@ -503,22 +513,64 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the skill folder; the sample files are in `assets/`.
+
 ```bash
-python3 scripts/flag_audit.py --path assets --flag-export assets/sample_flag_export.json --as-of 2026-06-01   # 1 dead, 1 orphan, 1 stranded at 100%
+python3 scripts/flag_audit.py --path assets/flawed_checkout.ts --flag-export assets/flawed_flag_export.json --as-of 2026-06-01
 python3 scripts/rollout_simulator.py --users 500000 --profile standard
 python3 scripts/kill_switch_runbook.py --flag ops.recs.kill_switch --feature Recommendations --dependency recs-svc \
   --owner-team recs-team --oncall recs-oncall --flag-console-url https://flags.example.com/flags/ops.recs.kill_switch
 ```
 
+Real output of the first command (excerpt, exit code 1):
+
+```text
+Read: 1 source file(s) scanned, 4 flag read(s) found; 4 export entries read
+By category:
+  active_healthy                      2
+  stranded_at_100                     1
+  orphan_reference                    1
+  dead_unreferenced                   1
+
+[dead_unreferenced] release.holiday_theme
+  Type: release   Owner: web-team   Value(prod): off   Days at value: 154
+  Fix:  Delete `release.holiday_theme` in the flag console: no code reads it.
+
+[stranded_at_100] release.old_banner
+  Type: release   Owner: growth-team   Value(prod): 100%   Days at value: 210
+  Fix:  Release flag `release.old_banner` at 100% for 210 days (&gt; 30, heuristic). Delete the flag and keep the enabled branch at the reads listed below.
+    @ assets/flawed_checkout.ts:7  const banner = getFlag(&quot;release.old_banner&quot;); // shipped to 100% long ago
+
+FIX 3 flags with debt
+```
+
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `flag_audit.py` | Find flag reads in code, join with a control-plane export, classify each flag (dead, orphan, stranded at 0/100%, should-be-config, ghost owner, healthy) with an action | `--path`, `--flag-export`, `--as-of`, `--pattern &lt;regex&gt;` (repeatable), `--owner-team`, `--include-active`, `--format json|markdown|human` | 0 report, 2 bad path, export or pattern |
-| `rollout_simulator.py` | Per-step blast radius, time to detect, recommended schedule | `--users`, `--profile`, `--format` | 0, 2 bad arguments |
-| `kill_switch_runbook.py` | Runbook: default state, fail mode, flip procedure, validation, escalation | `--flag`, `--feature`, `--dependency`, `--owner-team`, `--oncall`, `--flag-console-url`, `--fail-mode open|closed`, thresholds | 0, 2 bad arguments |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `flag_audit.py` | Find flag reads in code (file or directory), join with a control-plane export, classify each flag (dead, orphan, stranded at 0/100%, should-be-config, no owner, healthy) with a fix and up to three ranked next actions | `--path`, `--flag-export`, `--as-of`, `--pattern &lt;regex&gt;` (repeatable, group 1 = key), `--owner-team`, `--include-active`, `--format text\|json\|markdown`, `--output` |
+| `rollout_simulator.py` | Per-step exposure, schedule, stop thresholds; blast radius when you give session and detection numbers; lints custom ramps (descending, jumps over 10x, no canary, never reaching 100%) | `--users`, `--profile`, `--custom-steps`, `--sessions-per-user-per-day`, `--time-to-detect`, `--time-to-mitigate`, `--baseline-error-rate`, `--baseline-latency-p99-ms`, `--severity`, `--format text\|json` |
+| `kill_switch_runbook.py` | Runbook: default state, fail mode, flip procedure, validation, flip-back, escalation, test schedule | `--flag`, `--feature`, `--dependency`, `--owner-team`, `--oncall`, `--flag-console-url` (all required), `--fail-mode open\|closed`, `--error-threshold-pct`, `--latency-threshold-ms`, `--error-window-min`, `--format text\|json` |
 
-`flag_audit.py` recognises LaunchDarkly (`variation`, `boolVariation`), OpenFeature (`getBooleanValue`, `useBooleanFlagValue`), Statsig (`checkGate`), Unleash (`isEnabled`), generic `flags.isEnabled/evaluate/getVariant`, homegrown helpers (`getFlag`, `useFlag`, `isFeatureEnabled`, `get_feature_flag`) and flag decorators. For other SDKs pass `--pattern` with a regex whose first group is the flag key. Flags read through variables built at runtime are not found; grep for those by hand. The runbook defaults (`unknown-team`, a placeholder console URL) are there to be overridden.
+Always pass `--flag-export` to `flag_audit.py`: without it only code reads are found, dead, stranded and orphan checks are skipped, and the run reports no debt (exit 0). An empty `--path` and bad argument values exit 2 with a one-line message.
+
+All three accept `--output &lt;file&gt;` and a legacy `--json` alias for `--format json`.
+
+### Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `flag_audit.py` | no flag debt | debt found (report still printed) | path missing, no source files and no export, no flag reads and no export, unreadable/empty/wrong-shape export, owner not in export, bad `--pattern` or `--as-of` |
+| `rollout_simulator.py` | plan produced | custom ramp has problems (plan still printed) | `--users` not above 0, bad or out-of-range `--custom-steps`, bad date, negative inputs |
+| `kill_switch_runbook.py` | runbook generated | not used | empty value, spaces in the flag key, console URL that is not a real http(s) URL (placeholders like `&lt;...&gt;` are rejected), out-of-range threshold |
+
+Every text run ends with a verdict line (`PASS ...` or `FIX n ...`); JSON carries it under `verdict`.
+
+### What the tools will not invent
+
+- `flag_audit.py` reports files scanned, flag reads found and export entries read. A flag with no `lastModified` is reported as age unknown and skipped by the stale checks, not treated as new. The 30-day (stranded) and 180-day (should be config) limits are heuristics and say so in each finding. Recognised SDKs: LaunchDarkly (`variation`, `boolVariation`), OpenFeature (`getBooleanValue`, `useBooleanFlagValue`), Statsig (`checkGate`), Unleash (`isEnabled`), generic `flags.isEnabled/evaluate/getVariant`, homegrown helpers (`getFlag`, `useFlag`, `isFeatureEnabled`, `get_feature_flag`) and flag decorators; for others pass `--pattern`. Flags read through variables built at runtime are not found.
+- `rollout_simulator.py`: the ramp profiles and stop multipliers are heuristic templates, not benchmarks. Blast radius (`AT_RISK`) and absolute stop thresholds print only when you pass the inputs; otherwise they read `n/a` / `not computed`.
+- `kill_switch_runbook.py`: flip triggers with numbers appear only if you pass them; unset ones are written into the runbook as `NOT SET`. The 30-minute flip-back and post-mortem figures are labelled suggestions.
 
 ## Anti-Patterns
 
@@ -537,7 +589,7 @@ python3 scripts/kill_switch_runbook.py --flag ops.recs.kill_switch --feature Rec
 ## Files
 
 - `scripts/flag_audit.py`, `scripts/rollout_simulator.py`, `scripts/kill_switch_runbook.py` — the tools above.
-- `assets/sample_checkout.ts` (flag reads through three SDK shapes), `assets/sample_flag_export.json` (control-plane export).
+- `assets/sample_checkout.ts` + `assets/sample_flag_export.json` (sound, exit 0); `assets/flawed_checkout.ts` + `assets/flawed_flag_export.json` (stranded, dead and orphan flags, exit 1); `assets/malformed_flag_export.json` (exit 2); `assets/contract.json` (the runs `scripts/skill_contract_check.py` replays).
 
 ## Reference Documentation
 
@@ -587,7 +639,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Feature Flags Architect&quot;**
-   - Description: &quot;Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive delivery, or rolling back via flags.&quot;
+   - Description: &quot;Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing stale or orphaned flags, defining flag governance, or rolling back via flags.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -668,22 +720,64 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the skill folder; the sample files are in `assets/`.
+
 ```bash
-python3 scripts/flag_audit.py --path assets --flag-export assets/sample_flag_export.json --as-of 2026-06-01   # 1 dead, 1 orphan, 1 stranded at 100%
+python3 scripts/flag_audit.py --path assets/flawed_checkout.ts --flag-export assets/flawed_flag_export.json --as-of 2026-06-01
 python3 scripts/rollout_simulator.py --users 500000 --profile standard
 python3 scripts/kill_switch_runbook.py --flag ops.recs.kill_switch --feature Recommendations --dependency recs-svc \
   --owner-team recs-team --oncall recs-oncall --flag-console-url https://flags.example.com/flags/ops.recs.kill_switch
 ```
 
+Real output of the first command (excerpt, exit code 1):
+
+```text
+Read: 1 source file(s) scanned, 4 flag read(s) found; 4 export entries read
+By category:
+  active_healthy                      2
+  stranded_at_100                     1
+  orphan_reference                    1
+  dead_unreferenced                   1
+
+[dead_unreferenced] release.holiday_theme
+  Type: release   Owner: web-team   Value(prod): off   Days at value: 154
+  Fix:  Delete `release.holiday_theme` in the flag console: no code reads it.
+
+[stranded_at_100] release.old_banner
+  Type: release   Owner: growth-team   Value(prod): 100%   Days at value: 210
+  Fix:  Release flag `release.old_banner` at 100% for 210 days (&gt; 30, heuristic). Delete the flag and keep the enabled branch at the reads listed below.
+    @ assets/flawed_checkout.ts:7  const banner = getFlag(&quot;release.old_banner&quot;); // shipped to 100% long ago
+
+FIX 3 flags with debt
+```
+
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `flag_audit.py` | Find flag reads in code, join with a control-plane export, classify each flag (dead, orphan, stranded at 0/100%, should-be-config, ghost owner, healthy) with an action | `--path`, `--flag-export`, `--as-of`, `--pattern &lt;regex&gt;` (repeatable), `--owner-team`, `--include-active`, `--format json|markdown|human` | 0 report, 2 bad path, export or pattern |
-| `rollout_simulator.py` | Per-step blast radius, time to detect, recommended schedule | `--users`, `--profile`, `--format` | 0, 2 bad arguments |
-| `kill_switch_runbook.py` | Runbook: default state, fail mode, flip procedure, validation, escalation | `--flag`, `--feature`, `--dependency`, `--owner-team`, `--oncall`, `--flag-console-url`, `--fail-mode open|closed`, thresholds | 0, 2 bad arguments |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `flag_audit.py` | Find flag reads in code (file or directory), join with a control-plane export, classify each flag (dead, orphan, stranded at 0/100%, should-be-config, no owner, healthy) with a fix and up to three ranked next actions | `--path`, `--flag-export`, `--as-of`, `--pattern &lt;regex&gt;` (repeatable, group 1 = key), `--owner-team`, `--include-active`, `--format text\|json\|markdown`, `--output` |
+| `rollout_simulator.py` | Per-step exposure, schedule, stop thresholds; blast radius when you give session and detection numbers; lints custom ramps (descending, jumps over 10x, no canary, never reaching 100%) | `--users`, `--profile`, `--custom-steps`, `--sessions-per-user-per-day`, `--time-to-detect`, `--time-to-mitigate`, `--baseline-error-rate`, `--baseline-latency-p99-ms`, `--severity`, `--format text\|json` |
+| `kill_switch_runbook.py` | Runbook: default state, fail mode, flip procedure, validation, flip-back, escalation, test schedule | `--flag`, `--feature`, `--dependency`, `--owner-team`, `--oncall`, `--flag-console-url` (all required), `--fail-mode open\|closed`, `--error-threshold-pct`, `--latency-threshold-ms`, `--error-window-min`, `--format text\|json` |
 
-`flag_audit.py` recognises LaunchDarkly (`variation`, `boolVariation`), OpenFeature (`getBooleanValue`, `useBooleanFlagValue`), Statsig (`checkGate`), Unleash (`isEnabled`), generic `flags.isEnabled/evaluate/getVariant`, homegrown helpers (`getFlag`, `useFlag`, `isFeatureEnabled`, `get_feature_flag`) and flag decorators. For other SDKs pass `--pattern` with a regex whose first group is the flag key. Flags read through variables built at runtime are not found; grep for those by hand. The runbook defaults (`unknown-team`, a placeholder console URL) are there to be overridden.
+Always pass `--flag-export` to `flag_audit.py`: without it only code reads are found, dead, stranded and orphan checks are skipped, and the run reports no debt (exit 0). An empty `--path` and bad argument values exit 2 with a one-line message.
+
+All three accept `--output &lt;file&gt;` and a legacy `--json` alias for `--format json`.
+
+### Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `flag_audit.py` | no flag debt | debt found (report still printed) | path missing, no source files and no export, no flag reads and no export, unreadable/empty/wrong-shape export, owner not in export, bad `--pattern` or `--as-of` |
+| `rollout_simulator.py` | plan produced | custom ramp has problems (plan still printed) | `--users` not above 0, bad or out-of-range `--custom-steps`, bad date, negative inputs |
+| `kill_switch_runbook.py` | runbook generated | not used | empty value, spaces in the flag key, console URL that is not a real http(s) URL (placeholders like `&lt;...&gt;` are rejected), out-of-range threshold |
+
+Every text run ends with a verdict line (`PASS ...` or `FIX n ...`); JSON carries it under `verdict`.
+
+### What the tools will not invent
+
+- `flag_audit.py` reports files scanned, flag reads found and export entries read. A flag with no `lastModified` is reported as age unknown and skipped by the stale checks, not treated as new. The 30-day (stranded) and 180-day (should be config) limits are heuristics and say so in each finding. Recognised SDKs: LaunchDarkly (`variation`, `boolVariation`), OpenFeature (`getBooleanValue`, `useBooleanFlagValue`), Statsig (`checkGate`), Unleash (`isEnabled`), generic `flags.isEnabled/evaluate/getVariant`, homegrown helpers (`getFlag`, `useFlag`, `isFeatureEnabled`, `get_feature_flag`) and flag decorators; for others pass `--pattern`. Flags read through variables built at runtime are not found.
+- `rollout_simulator.py`: the ramp profiles and stop multipliers are heuristic templates, not benchmarks. Blast radius (`AT_RISK`) and absolute stop thresholds print only when you pass the inputs; otherwise they read `n/a` / `not computed`.
+- `kill_switch_runbook.py`: flip triggers with numbers appear only if you pass them; unset ones are written into the runbook as `NOT SET`. The 30-minute flip-back and post-mortem figures are labelled suggestions.
 
 ## Anti-Patterns
 
@@ -702,7 +796,7 @@ python3 scripts/kill_switch_runbook.py --flag ops.recs.kill_switch --feature Rec
 ## Files
 
 - `scripts/flag_audit.py`, `scripts/rollout_simulator.py`, `scripts/kill_switch_runbook.py` — the tools above.
-- `assets/sample_checkout.ts` (flag reads through three SDK shapes), `assets/sample_flag_export.json` (control-plane export).
+- `assets/sample_checkout.ts` + `assets/sample_flag_export.json` (sound, exit 0); `assets/flawed_checkout.ts` + `assets/flawed_flag_export.json` (stranded, dead and orphan flags, exit 1); `assets/malformed_flag_export.json` (exit 2); `assets/contract.json` (the runs `scripts/skill_contract_check.py` replays).
 
 ## Reference Documentation
 
@@ -752,7 +846,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Feature Flags Architect&quot;**
-   - Description: &quot;Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing flag debt, defining governance, running progressive delivery, or rolling back via flags.&quot;
+   - Description: &quot;Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing a flag taxonomy, planning a gradual rollout, building kill switches, auditing stale or orphaned flags, defining flag governance, or rolling back via flags.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -811,13 +905,36 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 </div>
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/feature-flags-architect/scripts/tool_name.py --help</code></pre>
-  
-  <h2>Quick Start</h2><pre><code>python3 scripts/flag_audit.py --path assets --flag-export assets/sample_flag_export.json --as-of 2026-06-01   # 1 dead, 1 orphan, 1 stranded at 100%
+  <h2>Python Tools</h2><div class="tool-item"><h4>Exit codes</h4><p>| Tool | 0 | 1 | 2 |</p></div><div class="tool-item"><h4>What the tools will not invent</h4><p>`flag_audit.py` reports files scanned, flag reads found and export entries read. A flag with no `lastModified` is reported as age unknown and skipped by the stale checks, not treated as new. The 30-day (stranded) and 180-day (should be config) limits are heuristics and say so in each finding. Recognised SDKs: LaunchDarkly (`variation`, `boolVariation`), OpenFeature (`getBooleanValue`, `useBooleanFlagValue`), Statsig (`checkGate`), Unleash (`isEnabled`), generic `flags.isEnabled/evaluate/getVariant`, homegrown helpers (`getFlag`, `useFlag`, `isFeatureEnabled`, `get_feature_flag`) and flag decorators; for others pass `--pattern`. Flags read through variables built at runtime are not found.</p></div>
+  <h2>Quick Start</h2>Run from the skill folder; the sample files are in `assets/`.
+
+<pre><code>python3 scripts/flag_audit.py --path assets/flawed_checkout.ts --flag-export assets/flawed_flag_export.json --as-of 2026-06-01
 python3 scripts/rollout_simulator.py --users 500000 --profile standard
 python3 scripts/kill_switch_runbook.py --flag ops.recs.kill_switch --feature Recommendations --dependency recs-svc \
   --owner-team recs-team --oncall recs-oncall --flag-console-url https://flags.example.com/flags/ops.recs.kill_switch
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the first command (excerpt, exit code 1):
+
+<pre><code>Read: 1 source file(s) scanned, 4 flag read(s) found; 4 export entries read
+By category:
+  active_healthy                      2
+  stranded_at_100                     1
+  orphan_reference                    1
+  dead_unreferenced                   1
+
+[dead_unreferenced] release.holiday_theme
+  Type: release   Owner: web-team   Value(prod): off   Days at value: 154
+  Fix:  Delete `release.holiday_theme` in the flag console: no code reads it.
+
+[stranded_at_100] release.old_banner
+  Type: release   Owner: growth-team   Value(prod): 100%   Days at value: 210
+  Fix:  Release flag `release.old_banner` at 100% for 210 days (&gt; 30, heuristic). Delete the flag and keep the enabled branch at the reads listed below.
+    @ assets/flawed_checkout.ts:7  const banner = getFlag(&quot;release.old_banner&quot;); // shipped to 100% long ago
+
+FIX 3 flags with debt
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/feature-flags-architect/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

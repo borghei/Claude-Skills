@@ -1,0 +1,5 @@
+[
+  {"market": "Japan", "market_size": 5, "competition": 2, "regulatory": 1, "cultural_distance": 1, "traction": 1, "operational": 2,
+   "evidence": {"traction": "none, board suggestion"}},
+  {"market": "Germany", "market_size": 4, "competition": 3, "regulatory": 2, "cultural_distance": 3, "traction": 4, "operational": 3}
+]

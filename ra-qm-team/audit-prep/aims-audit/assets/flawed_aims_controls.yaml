@@ -1,0 +1,53 @@
+# Flawed sample: half the controls false, two areas not assessed
+areas:
+  Clause_4_Context:
+    scope_documented: true
+    interested_parties_identified: false
+    context_factors_documented: true
+    aims_structure_defined: false
+  Clause_5_Leadership:
+    leadership_commitment_evident: true
+    ai_policy_signed_recent: false
+    roles_responsibilities_defined: true
+    communication_internal_external: false
+  Clause_6_Planning:
+    ai_risk_register_current: true
+    risk_treatment_plans: false
+    aiia_per_system: true
+    ai_objectives_measurable: false
+  Clause_7_Support:
+    resources_allocated: true
+    competence_records: false
+    awareness_training: true
+    communication_procedures: false
+    documented_information_controlled: true
+  Clause_8_Operation:
+    lifecycle_process_documented: true
+    lifecycle_records_per_system: false
+    supplier_relationships_managed: true
+    aiia_applied_to_changes: false
+  Clause_9_Performance:
+    monitoring_per_system: true
+    internal_audit_completed: false
+    management_review_held: true
+  Clause_10_Improvement:
+    nc_log_current: true
+    corrective_actions_with_effectiveness: false
+    continual_improvement_evidence: true
+  AnnexA_2_Policies:
+    ai_policy_in_place: true
+    policy_aligns_with_org_policies: false
+    policy_reviewed_annually: true
+  AnnexA_5_Impact_Assessment:
+    aiia_process_documented: true
+    aiia_per_in_scope_system: false
+    societal_impact_assessed: true
+  AnnexA_6_Lifecycle:
+    objectives_for_responsible_dev: true
+    design_dev_process_documented: false
+    system_requirements_per_system: true
+    design_dev_documented: false
+    vv_per_system: true
+    deployment_controlled: false
+    monitoring_per_system: true
+    tech_documentation_per_system: false

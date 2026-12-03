@@ -1,0 +1,7 @@
+{"decisions": [
+ {"id": "D-001", "topic": "Series B fundraising", "status": "active", "owner": "CEO", "decision_date": "2026-10-15", "review_date": "2027-03-01",
+  "action_items": [{"action": "Engage 3 investment banks", "owner": "CFO", "due_date": "2027-01-15", "status": "in_progress"}]},
+ {"id": "D-002", "topic": "Engineering reorg", "status": "completed", "owner": "CTO", "decision_date": "2026-09-01", "review_date": "2026-12-01", "action_items": []},
+ {"id": "D-003", "topic": "EU market expansion", "status": "active", "owner": "CMO", "decision_date": "2026-11-01", "review_date": "2027-02-01",
+  "action_items": [{"action": "Complete GDPR assessment", "owner": "CISO", "due_date": "2027-01-10", "status": "in_progress"}]}
+]}

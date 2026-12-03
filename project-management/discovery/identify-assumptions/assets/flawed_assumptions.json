@@ -1,0 +1,16 @@
+{
+  "assumptions": [
+    {
+      "description": "Users want a faster checkout",
+      "category": "value",
+      "confidence": "high",
+      "impact": 8
+    },
+    {
+      "description": "Payments API can handle launch volume",
+      "category": "feasibility",
+      "confidence": "low",
+      "impact": 6
+    }
+  ]
+}

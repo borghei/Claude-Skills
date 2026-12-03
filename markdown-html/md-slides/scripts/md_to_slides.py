@@ -46,8 +46,8 @@ def load_asset(path: Optional[str], default: Path, kind: str) -> str:
     try:
         return target.read_text(encoding="utf-8")
     except FileNotFoundError:
-        raise SystemExit(f"error: {kind} not found: {target}\n"
-                         f"       pass an explicit path, or restore assets/{default.name}")
+        print(f"error: {kind} not found: {target}", file=sys.stderr)
+        sys.exit(2)
 
 
 def summarize(slides: List[Dict[str, Any]], title: str) -> Dict[str, Any]:
@@ -76,13 +76,21 @@ def output(summary: Dict[str, Any], out_path: Optional[Path], fmt: str) -> None:
         print("  UNKNOWN layouts (rendered as default): "
               f"{', '.join(summary['unknown_layouts'])}")
     print(f"  written to  : {out_path}" if out_path else "  (no --out given; nothing written)")
+    print(f"PASS: {summary['slides']} slides read from source")
+
+
+def _die(msg: str) -> None:
+    """Report unusable input on one line and exit 2."""
+    print(msg, file=sys.stderr)
+    sys.exit(2)
 
 
 def main() -> None:
     """Parse arguments, build the deck, and report."""
     parser = argparse.ArgumentParser(
         description="Convert markdown into a self-contained HTML slide deck.")
-    parser.add_argument("--input", required=True, help="path to the markdown deck source")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="markdown deck source (or use --input)")
+    parser.add_argument("--input", help="path to the markdown deck source")
     parser.add_argument("--out", help="path to write the generated HTML deck")
     parser.add_argument("--css", help="stylesheet to inline (default: bundled deck theme)")
     parser.add_argument("--js", help="navigation script to inline (default: bundled deck_nav.js)")
@@ -92,14 +100,23 @@ def main() -> None:
                         help="split slides on '---' only (default) or also on every h2")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="report format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    args.input = args.input or args.input_pos
+    if not args.input:
+        print("error: no input given (pass a markdown file)", file=sys.stderr)
+        sys.exit(2)
+    if args.json:
+        args.format = "json"
 
     try:
         lines = strip_frontmatter(
             Path(args.input).read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"))
+        if not any(HEADING_RE.match(l.strip()) for l in lines):
+            _die("error: not a slide deck - no markdown heading (# Title) found")
         slides = split_slides(lines, args.split_on)
         if not slides:
-            raise SystemExit("error: no slides found - separate slides with a '---' line")
+            _die("error: no slides found - separate slides with a '---' line")
         assets = Path(__file__).resolve().parent.parent / "assets"
         css = load_asset(args.css, assets / "deck_theme.css", "stylesheet")
         js = load_asset(args.js, assets / "deck_nav.js", "navigation script")
@@ -113,12 +130,12 @@ def main() -> None:
         output(summarize(slides, title), out_path, args.format)
     except FileNotFoundError:
         print(f"error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except SystemExit:
         raise
     except Exception as exc:  # noqa: BLE001 - surface an actionable message
         print(f"error: deck build failed ({type(exc).__name__}: {exc})", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

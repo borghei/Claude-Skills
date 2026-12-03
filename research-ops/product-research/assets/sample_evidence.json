@@ -38,36 +38,6 @@
       ]
     },
     {
-      "id": "I2",
-      "claim": "Team leads distrust the auto-triage confidence score and ignore it entirely.",
-      "evidence": [
-        {
-          "participant": "P3",
-          "source": "interview",
-          "kind": "reported",
-          "note": "Said the score 'has been wrong enough times that I stopped looking'"
-        },
-        {
-          "participant": "P5",
-          "source": "interview",
-          "kind": "reported",
-          "note": "Could not recall what the score meant"
-        }
-      ]
-    },
-    {
-      "id": "I3",
-      "claim": "Agents would prefer a bulk re-assignment action over a smarter routing rule.",
-      "evidence": [
-        {
-          "participant": "P1",
-          "source": "interview",
-          "kind": "reported",
-          "note": "Asked for a multi-select and 'move all' button"
-        }
-      ]
-    },
-    {
       "id": "I4",
       "claim": "Ticket volume spikes on Monday mornings overwhelm the triage step.",
       "evidence": [
@@ -88,6 +58,18 @@
           "source": "support_tickets",
           "kind": "artefact",
           "note": "Monday tickets show the longest untriaged dwell time"
+        },
+        {
+          "participant": "P1",
+          "source": "interview",
+          "kind": "observed",
+          "note": "Monday session: queue had 40 untriaged tickets at 9:30"
+        },
+        {
+          "participant": "P5",
+          "source": "interview",
+          "kind": "observed",
+          "note": "Skipped triage entirely on Monday while on a customer call"
         }
       ]
     }

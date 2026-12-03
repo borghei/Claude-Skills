@@ -1,314 +1,188 @@
 #!/usr/bin/env python3
-"""
-Financial Scenario Modeler - Three-scenario financial projection engine.
+"""Scenario Modeler - multi-scenario ARR/cash projection with probability weights and sensitivity.
 
-Models base, upside, and downside scenarios with probability weighting.
-Produces board-ready projections with sensitivity analysis and decision triggers.
+Input is JSON (positional or --input, '-' for stdin): arr, quarterly_expenses, cash_balance and a
+"scenarios" object. Every scenario states its own assumptions; none are invented by the tool.
+Quick mode (--arr --expenses --cash --growth --expense-growth --gross-margin --churn) builds one
+base scenario from flags.
+Model: operating income = gross profit - expenses; cash moves by operating income (no working
+capital or capex adjustment). Exit codes: 0 every scenario keeps cash >= 0 and >= 9 months of
+runway in the first 4 quarters, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
-import math
+import os
 import sys
-from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cfo_common import InputError, load_object, money, num, run  # noqa: E402
+
+FIELDS = ("quarterly_arr_growth_pct", "quarterly_expense_growth_pct", "gross_margin_pct", "quarterly_churn_pct")
+DEMO = {"company": "SaaSCo", "arr": 3000000, "quarterly_expenses": 900000, "cash_balance": 5200000,
+        "projection_quarters": 8, "scenarios": {
+            "base": {"name": "Base", "probability": 0.5, "quarterly_arr_growth_pct": 10, "quarterly_expense_growth_pct": 5, "gross_margin_pct": 75, "quarterly_churn_pct": 2},
+            "upside": {"name": "Upside", "probability": 0.25, "quarterly_arr_growth_pct": 15, "quarterly_expense_growth_pct": 7, "gross_margin_pct": 78, "quarterly_churn_pct": 1.5},
+            "downside": {"name": "Downside", "probability": 0.25, "quarterly_arr_growth_pct": 5, "quarterly_expense_growth_pct": 3, "gross_margin_pct": 72, "quarterly_churn_pct": 3}}}
 
 
-def project_scenario(base: dict, scenario: dict, quarters: int = 8) -> list:
-    """Project financials for a scenario over N quarters."""
-    projections = []
-    arr = base.get("arr", 0)
-    expenses = base.get("quarterly_expenses", 0)
-    cash = base.get("cash_balance", 0)
-
-    growth_rate = scenario.get("quarterly_arr_growth_pct", 10) / 100
-    expense_growth = scenario.get("quarterly_expense_growth_pct", 5) / 100
-    gross_margin = scenario.get("gross_margin_pct", 75) / 100
-    churn_rate = scenario.get("quarterly_churn_pct", 2) / 100
-
+def project(arr, expenses, cash, sc, quarters):
+    g, eg, gm, ch = (sc[k] / 100 for k in FIELDS)
+    out = []
     for q in range(1, quarters + 1):
-        # Revenue dynamics
-        new_arr = arr * growth_rate
-        churned_arr = arr * churn_rate
-        net_new_arr = new_arr - churned_arr
-        arr += net_new_arr
-        quarterly_revenue = arr / 4
-
-        # Cost dynamics
-        expenses *= (1 + expense_growth)
-        gross_profit = quarterly_revenue * gross_margin
-        operating_income = gross_profit - expenses
-        free_cash_flow = operating_income * 0.85  # simplified for WC and capex
-
-        cash += free_cash_flow
-
-        # Derived metrics
-        burn_multiple = (-operating_income / net_new_arr) if net_new_arr > 0 and operating_income < 0 else 0
-        rule_of_40 = (growth_rate * 4 * 100) + (operating_income / quarterly_revenue * 100) if quarterly_revenue > 0 else 0
-        runway = (cash / (-operating_income)) if operating_income < 0 else 999
-
-        projections.append({
-            "quarter": q,
-            "arr": round(arr),
-            "quarterly_revenue": round(quarterly_revenue),
-            "net_new_arr": round(net_new_arr),
-            "gross_profit": round(gross_profit),
-            "gross_margin_pct": round(gross_margin * 100, 1),
-            "quarterly_expenses": round(expenses),
-            "operating_income": round(operating_income),
-            "operating_margin_pct": round(operating_income / quarterly_revenue * 100, 1) if quarterly_revenue > 0 else 0,
-            "free_cash_flow": round(free_cash_flow),
-            "cash_balance": round(cash),
-            "burn_multiple": round(burn_multiple, 2),
-            "rule_of_40": round(rule_of_40, 1),
-            "runway_months": round(runway * 3, 1) if runway < 999 else 999,
-            "arr_growth_yoy_pct": round((1 + growth_rate) ** 4 * 100 - 100, 1),
+        net_new = arr * (g - ch)
+        arr += net_new
+        rev = arr / 4
+        expenses *= 1 + eg
+        op = rev * gm - expenses
+        cash += op
+        out.append({
+            "quarter": q, "arr": round(arr), "quarterly_revenue": round(rev), "net_new_arr": round(net_new),
+            "quarterly_expenses": round(expenses), "operating_income": round(op),
+            "operating_margin_pct": round(op / rev * 100, 1) if rev > 0 else None, "cash_balance": round(cash),
+            "burn_multiple": round(-op / net_new, 2) if op < 0 and net_new > 0 else None,
+            "rule_of_40": round((g - ch) * 400 + op / rev * 100, 1) if rev > 0 else None,
+            "runway_months": round(cash / -op * 3, 1) if op < 0 and cash > 0 else None,
         })
+    return out
 
-    return projections
+
+def validate_scenarios(raw):
+    if not isinstance(raw, dict) or not raw:
+        raise InputError("'scenarios' must be an object with at least one scenario")
+    sc = {}
+    for key, cfg in raw.items():
+        if not isinstance(cfg, dict):
+            raise InputError(f"scenario '{key}' must be an object")
+        s = {"name": str(cfg.get("name", key)), "probability": num(cfg, "probability", required=True, minimum=0, maximum=1)}
+        for f in FIELDS:
+            s[f] = num(cfg, f, required=True, minimum=-100, maximum=1000)
+        sc[key] = s
+    tot = sum(s["probability"] for s in sc.values())
+    if abs(tot - 1) > 0.01:
+        raise InputError(f"scenario probabilities sum to {tot:.2f}, must sum to 1.0")
+    return sc
 
 
-def model_scenarios(data: dict) -> dict:
-    """Run full scenario analysis."""
-    base_financials = {
-        "arr": data.get("arr", 0),
-        "quarterly_expenses": data.get("quarterly_expenses", 0),
-        "cash_balance": data.get("cash_balance", 0),
-    }
-
-    scenarios_config = data.get("scenarios", {
-        "base": {
-            "name": "Base Case",
-            "probability": 0.50,
-            "quarterly_arr_growth_pct": 10,
-            "quarterly_expense_growth_pct": 5,
-            "gross_margin_pct": 75,
-            "quarterly_churn_pct": 2,
-        },
-        "upside": {
-            "name": "Upside",
-            "probability": 0.25,
-            "quarterly_arr_growth_pct": 15,
-            "quarterly_expense_growth_pct": 7,
-            "gross_margin_pct": 78,
-            "quarterly_churn_pct": 1.5,
-        },
-        "downside": {
-            "name": "Downside",
-            "probability": 0.25,
-            "quarterly_arr_growth_pct": 5,
-            "quarterly_expense_growth_pct": 3,
-            "gross_margin_pct": 72,
-            "quarterly_churn_pct": 3,
-        },
-    })
-
-    quarters = data.get("projection_quarters", 8)
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "company": data.get("company", "Company"),
-        "starting_arr": base_financials["arr"],
-        "starting_cash": base_financials["cash_balance"],
-        "projection_quarters": quarters,
-        "scenarios": {},
-        "probability_weighted": {},
-        "sensitivity": {},
-        "decision_triggers": [],
-        "board_summary": {},
-    }
-
-    # Project each scenario
-    for key, config in scenarios_config.items():
-        projections = project_scenario(base_financials, config, quarters)
-        final = projections[-1] if projections else {}
-        results["scenarios"][key] = {
-            "name": config["name"],
-            "probability": config["probability"],
-            "assumptions": {
-                "quarterly_arr_growth": f"{config['quarterly_arr_growth_pct']}%",
-                "quarterly_expense_growth": f"{config['quarterly_expense_growth_pct']}%",
-                "gross_margin": f"{config['gross_margin_pct']}%",
-                "quarterly_churn": f"{config['quarterly_churn_pct']}%",
-            },
-            "projections": projections,
-            "year_2_arr": final.get("arr", 0),
-            "year_2_operating_margin": final.get("operating_margin_pct", 0),
-            "year_2_cash": final.get("cash_balance", 0),
-            "year_2_rule_of_40": final.get("rule_of_40", 0),
-            "profitability_quarter": next(
-                (p["quarter"] for p in projections if p["operating_income"] > 0), None
-            ),
+def model(data):
+    arr = num(data, "arr", required=True, minimum=0.01)
+    exp = num(data, "quarterly_expenses", required=True, minimum=0)
+    cash = num(data, "cash_balance", required=True, minimum=0)
+    quarters = int(num(data, "projection_quarters", minimum=1, maximum=40) or 8)
+    scs = validate_scenarios(data.get("scenarios"))
+    res = {"company": data.get("company", "unnamed"), "starting_arr": arr, "starting_cash": cash,
+           "quarterly_expenses": exp, "projection_quarters": quarters, "scenarios": {}, "findings": []}
+    for key, s in scs.items():
+        pr = project(arr, exp, cash, s, quarters)
+        last = pr[-1]
+        res["scenarios"][key] = {
+            "name": s["name"], "probability": s["probability"],
+            "assumptions": {f: s[f] for f in FIELDS}, "projections": pr,
+            "final_arr": last["arr"], "final_cash": last["cash_balance"], "final_operating_margin_pct": last["operating_margin_pct"],
+            "final_rule_of_40": last["rule_of_40"],
+            "profitability_quarter": next((p["quarter"] for p in pr if p["operating_income"] > 0), None),
+            "min_cash": min(p["cash_balance"] for p in pr),
         }
-
-    # Probability-weighted outcomes
-    pw_arr = sum(
-        s["year_2_arr"] * s["probability"]
-        for s in results["scenarios"].values()
-    )
-    pw_cash = sum(
-        s["year_2_cash"] * s["probability"]
-        for s in results["scenarios"].values()
-    )
-    pw_margin = sum(
-        s["year_2_operating_margin"] * s["probability"]
-        for s in results["scenarios"].values()
-    )
-    results["probability_weighted"] = {
-        "expected_arr": round(pw_arr),
-        "expected_cash": round(pw_cash),
-        "expected_operating_margin": round(pw_margin, 1),
-        "arr_range": f"${min(s['year_2_arr'] for s in results['scenarios'].values()):,.0f} - ${max(s['year_2_arr'] for s in results['scenarios'].values()):,.0f}",
-    }
-
-    # Sensitivity analysis
-    base_arr = results["scenarios"].get("base", {}).get("year_2_arr", 0)
-    for var_name, var_range in [("growth", [-5, -2, 0, 2, 5]), ("churn", [-1, -0.5, 0, 0.5, 1]), ("margin", [-5, -2, 0, 2, 5])]:
-        sensitivity = []
-        for delta in var_range:
-            adj_config = dict(scenarios_config.get("base", {}))
-            if var_name == "growth":
-                adj_config["quarterly_arr_growth_pct"] += delta
-            elif var_name == "churn":
-                adj_config["quarterly_churn_pct"] += delta
-            elif var_name == "margin":
-                adj_config["gross_margin_pct"] += delta
-            proj = project_scenario(base_financials, adj_config, quarters)
-            final_arr = proj[-1]["arr"] if proj else 0
-            sensitivity.append({
-                "delta": f"{delta:+.1f}%",
-                "year_2_arr": round(final_arr),
-                "impact_pct": round((final_arr - base_arr) / base_arr * 100, 1) if base_arr > 0 else 0,
-            })
-        results["sensitivity"][var_name] = sensitivity
-
-    # Decision triggers
-    downside = results["scenarios"].get("downside", {})
-    downside_projs = downside.get("projections", [])
-    for p in downside_projs:
-        if p.get("runway_months", 999) < 9 and p["quarter"] <= 4:
-            results["decision_triggers"].append({
-                "quarter": p["quarter"],
-                "trigger": f"Downside runway drops to {p['runway_months']:.0f} months",
-                "action": "Initiate fundraising or cost reduction",
-                "severity": "critical",
-            })
-            break
-
-    if downside.get("profitability_quarter") is None:
-        results["decision_triggers"].append({
-            "quarter": "N/A",
-            "trigger": "Downside never reaches profitability in projection window",
-            "action": "Ensure fundraising plan covers downside scenario",
-            "severity": "high",
-        })
-
-    # Board summary
-    base_sc = results["scenarios"].get("base", {})
-    results["board_summary"] = {
-        "headline": f"Projected ARR: ${pw_arr:,.0f} (probability-weighted, {quarters}Q horizon)",
-        "base_case_arr": f"${base_sc.get('year_2_arr', 0):,.0f}",
-        "upside_arr": f"${results['scenarios'].get('upside', {}).get('year_2_arr', 0):,.0f}",
-        "downside_arr": f"${results['scenarios'].get('downside', {}).get('year_2_arr', 0):,.0f}",
-        "key_assumption": f"Base case: {scenarios_config.get('base', {}).get('quarterly_arr_growth_pct', 0)}% quarterly growth, {scenarios_config.get('base', {}).get('quarterly_churn_pct', 0)}% churn",
-        "key_risk": "Downside churn or slower growth depletes runway" if any(t["severity"] == "critical" for t in results["decision_triggers"]) else "No critical triggers in projection window",
-    }
-
-    return results
+        neg = next((p for p in pr if p["cash_balance"] < 0), None)
+        if neg:
+            short = -res["scenarios"][key]["min_cash"]
+            minq = min(pr, key=lambda p: p["cash_balance"])["quarter"]
+            res["findings"].append({
+                "scenario": s["name"], "rule": "cash runs out inside the projection window",
+                "quote": f"{s['name']}: cash {money(neg['cash_balance'])} in Q{neg['quarter']} (opening cash {money(cash)}, burn ~{money(-neg['operating_income'])}/quarter)",
+                "threshold": "cash >= 0 in every quarter",
+                "fix": f"raise at least {money(short)} before Q{neg['quarter']}, or cut quarterly expenses by about {money(short / minq)} in every quarter from Q1 (ignores growth effects)"})
+        else:
+            early = next((p for p in pr if p["quarter"] <= 4 and p["runway_months"] is not None and p["runway_months"] < 9), None)
+            if early:
+                res["findings"].append({
+                    "scenario": s["name"], "rule": "runway under 9 months within 4 quarters (internal heuristic)",
+                    "quote": f"{s['name']}: runway {early['runway_months']:.1f} months in Q{early['quarter']} (cash {money(early['cash_balance'])})",
+                    "threshold": "9 months", "fix": f"start fundraising or cost action before Q{early['quarter']}; target cash >= {money(-early['operating_income'] / 3 * 12)} (12 months at that quarter's burn)"})
+    res["probability_weighted"] = {
+        "expected_arr": round(sum(s["final_arr"] * s["probability"] for s in res["scenarios"].values())),
+        "expected_cash": round(sum(s["final_cash"] * s["probability"] for s in res["scenarios"].values())),
+        "arr_range": [min(s["final_arr"] for s in res["scenarios"].values()), max(s["final_arr"] for s in res["scenarios"].values())]}
+    base_key = "base" if "base" in scs else next(iter(scs))
+    base_final = res["scenarios"][base_key]["final_arr"]
+    sens = {}
+    for var, deltas in (("quarterly_arr_growth_pct", (-5, -2, 0, 2, 5)), ("quarterly_churn_pct", (-1, -.5, 0, .5, 1)), ("gross_margin_pct", (-5, -2, 0, 2, 5))):
+        rows = []
+        for d in deltas:
+            adj = dict(scs[base_key]); adj[var] += d
+            last = project(arr, exp, cash, adj, quarters)[-1]
+            fa = last["arr"]
+            rows.append({"delta_points": d, "final_arr": fa, "impact_pct": round((fa - base_final) / base_final * 100, 1) if base_final else None,
+                         "final_cash": last["cash_balance"], "cash_impact": last["cash_balance"] - res["scenarios"][base_key]["final_cash"]})
+        sens[var] = rows
+    res["sensitivity"] = {"around": res["scenarios"][base_key]["name"], "rows": sens}
+    res["next_actions"] = [f["fix"] for f in res["findings"]][:3]
+    res["verdict"] = "PASS" if not res["findings"] else f"FIX {len(res['findings'])} issue{'s' if len(res['findings']) != 1 else ''}"
+    return res
 
 
-def format_text(results: dict) -> str:
-    """Format as board-ready text."""
-    lines = [
-        "=" * 70,
-        "FINANCIAL SCENARIO MODEL",
-        "=" * 70,
-        f"Company: {results['company']}",
-        f"Starting ARR: ${results['starting_arr']:,.0f}  |  Cash: ${results['starting_cash']:,.0f}",
-        f"Horizon: {results['projection_quarters']} quarters",
-        "",
-        "SCENARIO COMPARISON (End of Projection):",
-        f"{'Scenario':<18} {'Prob':>5} {'ARR':>12} {'Op Margin':>10} {'Cash':>12} {'Ro40':>6} {'Profit Q':>9}",
-        "-" * 70,
-    ]
-
-    for key, sc in results["scenarios"].items():
-        profit_q = f"Q{sc['profitability_quarter']}" if sc["profitability_quarter"] else "N/A"
-        lines.append(
-            f"{sc['name']:<18} {sc['probability']:>4.0%} ${sc['year_2_arr']:>10,.0f} "
-            f"{sc['year_2_operating_margin']:>9.1f}% ${sc['year_2_cash']:>10,.0f} "
-            f"{sc.get('year_2_rule_of_40', 0):>5.0f} {profit_q:>9}"
-        )
-
-    pw = results["probability_weighted"]
-    lines.extend([
-        "",
-        f"PROBABILITY-WEIGHTED: ARR ${pw['expected_arr']:,.0f}  |  "
-        f"Margin {pw['expected_operating_margin']:.1f}%  |  Cash ${pw['expected_cash']:,.0f}",
-        f"ARR Range: {pw['arr_range']}",
-    ])
-
-    # Sensitivity
-    lines.extend(["", "SENSITIVITY ANALYSIS (impact on Year 2 ARR):"])
-    for var, data in results["sensitivity"].items():
-        impacts = "  ".join(f"{d['delta']}:{d['impact_pct']:+.1f}%" for d in data)
-        lines.append(f"  {var.title()}: {impacts}")
-
-    # Triggers
-    if results["decision_triggers"]:
-        lines.extend(["", "DECISION TRIGGERS:"])
-        for t in results["decision_triggers"]:
-            lines.append(f"  [{t['severity'].upper()}] {t['trigger']} -> {t['action']}")
-
-    # Board summary
-    bs = results["board_summary"]
-    lines.extend([
-        "",
-        "BOARD SUMMARY:",
-        f"  {bs['headline']}",
-        f"  Key Assumption: {bs['key_assumption']}",
-        f"  Key Risk: {bs['key_risk']}",
-    ])
-
-    lines.extend(["", "=" * 70])
-    return "\n".join(lines)
+def format_text(r, demo=False):
+    L = ["SCENARIO MODEL" + ("  [DEMO DATA]" if demo else ""), "=" * 74,
+         f"Company: {r['company']}  Starting ARR {money(r['starting_arr'])}  Cash {money(r['starting_cash'])}  Horizon {r['projection_quarters']}Q",
+         "", f"{'Scenario':<14}{'Prob':>6}{'Final ARR':>13}{'Op margin':>11}{'Final cash':>14}{'Ro40':>7}{'Profit Q':>9}", "-" * 74]
+    for s in r["scenarios"].values():
+        pq = f"Q{s['profitability_quarter']}" if s["profitability_quarter"] else "none"
+        om = f"{s['final_operating_margin_pct']:.1f}%" if s["final_operating_margin_pct"] is not None else "n/a"
+        L.append(f"{s['name']:<14}{s['probability']:>6.0%}{money(s['final_arr']):>13}{om:>11}{money(s['final_cash']):>14}{(s['final_rule_of_40'] or 0):>7.0f}{pq:>9}")
+    pw = r["probability_weighted"]
+    L += ["", f"Probability-weighted: ARR {money(pw['expected_arr'])}, cash {money(pw['expected_cash'])}; ARR range {money(pw['arr_range'][0])} - {money(pw['arr_range'][1])}",
+          "", f"SENSITIVITY around {r['sensitivity']['around']}: change in final ARR % / final cash $ (input moved by points)"]
+    for var, rows in r["sensitivity"]["rows"].items():
+        L.append(f"  {var:<30}" + " ".join(f"{x['delta_points']:+g}:{x['impact_pct']:+.0f}%/{x['cash_impact']/1000:+,.0f}k" for x in rows))
+    L.append("Cash moves by operating income (no working-capital or capex adjustment).")
+    if r["findings"]:
+        L += ["", "FINDINGS"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"  {i}. {f['quote']} [{f['rule']}]", f"     Fix: {f['fix']}"]
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Model financial scenarios with probability weighting")
-    parser.add_argument("--input", "-i", help="JSON file with scenario data")
-    parser.add_argument("--arr", type=float, help="Current ARR")
-    parser.add_argument("--expenses", type=float, help="Quarterly expenses")
-    parser.add_argument("--cash", type=float, help="Cash balance")
-    parser.add_argument("--quarters", type=int, default=8, help="Projection quarters (default: 8)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    elif args.arr:
-        data = {
-            "company": "Company",
-            "arr": args.arr,
-            "quarterly_expenses": args.expenses or args.arr * 0.35,
-            "cash_balance": args.cash or 5000000,
-            "projection_quarters": args.quarters,
-        }
+    p = argparse.ArgumentParser(description="Multi-scenario projection with probability weighting and sensitivity")
+    p.add_argument("input", nargs="?", help="JSON file ('-' for stdin)")
+    p.add_argument("--input", "-i", dest="input_opt", help="JSON file (same as positional)")
+    for f, h in (("arr", "current ARR"), ("expenses", "quarterly expenses"), ("cash", "cash balance"),
+                 ("growth", "base quarterly ARR growth %%"), ("expense-growth", "base quarterly expense growth %%"),
+                 ("gross-margin", "base gross margin %%"), ("churn", "base quarterly churn %%")):
+        p.add_argument("--" + f, type=float, help=h)
+    p.add_argument("--quarters", type=int, help="projection quarters (default 8)")
+    p.add_argument("--demo", action="store_true", help="built-in sample (labelled DEMO DATA)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    quick = {"arr": a.arr, "quarterly_expenses": a.expenses, "cash_balance": a.cash}
+    base = {"quarterly_arr_growth_pct": a.growth, "quarterly_expense_growth_pct": a.expense_growth,
+            "gross_margin_pct": a.gross_margin, "quarterly_churn_pct": a.churn}
+    if a.demo:
+        data = json.loads(json.dumps(DEMO))
+    elif path:
+        data = load_object(path)
+    elif any(v is not None for v in list(quick.values()) + list(base.values())):
+        miss = [k for k, v in {**quick, **base}.items() if v is None]
+        if miss:
+            raise InputError("quick mode needs all of: arr, expenses, cash, growth, expense-growth, gross-margin, churn (missing: " + ", ".join(miss) + ")")
+        data = dict(quick, scenarios={"base": dict(base, name="Base", probability=1.0)})
     else:
-        data = {
-            "company": "SaaSCo",
-            "arr": 3000000,
-            "quarterly_expenses": 900000,
-            "cash_balance": 5200000,
-            "projection_quarters": args.quarters,
-        }
-
-    results = model_scenarios(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
+        raise InputError("no input: give a JSON file, quick-mode flags, or --demo")
+    if a.quarters:
+        data["projection_quarters"] = a.quarters
+    r = model(data)
+    if a.json or a.format == "json":
+        if a.demo:
+            r["demo"] = True
+        print(json.dumps(r, indent=2))
     else:
-        print(format_text(results))
+        print(format_text(r, a.demo))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

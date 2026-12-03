@@ -112,22 +112,24 @@ def check(files: list[FileChange], allow: list[str], max_files: int, max_lines: 
 
     if len(source) > max_files:
         rep.findings.append(f"{len(source)} non-test files changed (budget {max_files}): "
-                            + ", ".join(f.path for f in source))
+                            + ", ".join(f.path for f in source)
+                            + ". Fix: keep only the root-cause file(s); move the rest to a separate PR, or raise --max-files and justify it in the PR")
     changed = sum(f.added + f.removed for f in source)
     if changed > max_lines:
-        rep.findings.append(f"{changed} non-test lines changed (budget {max_lines})")
+        rep.findings.append(f"{changed} non-test lines changed (budget {max_lines}). Fix: revert unrelated hunks or split the change; the budget is a team heuristic, not a law")
     if allow:
         outside = [f.path for f in source if not any(fnmatch.fnmatch(f.path, g) for g in allow)]
         if outside:
-            rep.findings.append("outside the expected scope: " + ", ".join(outside))
+            rep.findings.append("outside the expected scope (" + " ".join(allow) + "): " + ", ".join(outside)
+                            + ". Fix: revert those files, or widen --allow if they are part of the root cause")
     for f in files:
         if f.whitespace_only_hunks:
-            rep.findings.append(f"{f.path}: {f.whitespace_only_hunks} whitespace/formatting-only hunk(s)")
+            rep.findings.append(f"{f.path}: {f.whitespace_only_hunks} whitespace/formatting-only hunk(s). Fix: revert them (git checkout -p " + f.path + ")")
     deps = [f.path for f in files if Path(f.path).name in DEPENDENCY_FILES]
     if deps and any(Path(f.path).name not in DEPENDENCY_FILES for f in source):
-        rep.findings.append("dependency change bundled with code change: " + ", ".join(deps))
+        rep.findings.append("dependency change bundled with code change: " + ", ".join(deps) + ". Fix: land the dependency change in its own PR")
     if require_test and not rep.test_files:
-        rep.findings.append("no test file changed: add a regression test that fails before the fix")
+        rep.findings.append("no test file changed: Fix: add a regression test that fails before the fix, or pass --no-test-required for a non-testable change and say why in the PR")
     return rep
 
 
@@ -135,13 +137,13 @@ def render_text(rep: Report) -> str:
     out = ["DIFF SCOPE CHECK", "=" * 40]
     for f in rep.files:
         out.append(f"  {f['path']}: +{f['added']} -{f['removed']}")
-    out.append(f"Total: +{rep.total_added} -{rep.total_removed}; tests touched: {len(rep.test_files)}")
+    out.append(f"Read {len(rep.files)} file(s). Total: +{rep.total_added} -{rep.total_removed}; tests touched: {len(rep.test_files)}")
     if rep.findings:
         out.append("")
-        out.append(f"FINDINGS ({len(rep.findings)}):")
+        out.append(f"FIX {len(rep.findings)} issue(s):")
         out += [f"  - {x}" for x in rep.findings]
     else:
-        out.append("Focused: within budget, in scope, with a test, no formatting noise.")
+        out.append("PASS: within budget, in scope, with a test, no formatting noise.")
     return "\n".join(out)
 
 
@@ -149,11 +151,12 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Check that a bugfix diff stayed focused.",
                                 epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--diff", required=True, help="Unified diff file, or '-' for stdin")
-    p.add_argument("--allow", nargs="*", default=[], help="Glob(s) of files the fix is expected to touch")
+    p.add_argument("--allow", nargs="+", default=[], help="Glob(s) of files the fix is expected to touch")
     p.add_argument("--max-files", type=int, default=3, help="Non-test file budget (default 3)")
     p.add_argument("--max-lines", type=int, default=60, help="Non-test changed-line budget (default 60)")
     p.add_argument("--no-test-required", action="store_true", help="Do not require a test file change")
     p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = p.parse_args()
 
     try:
@@ -166,10 +169,17 @@ def main() -> int:
         print("error: no file changes found; pass a unified diff (git diff output)", file=sys.stderr)
         return 2
 
+    if args.max_files < 0 or args.max_lines < 0:
+        print("error: budgets must be non-negative", file=sys.stderr)
+        return 2
     rep = check(files, args.allow, args.max_files, args.max_lines, not args.no_test_required)
-    print(json.dumps(asdict(rep), indent=2) if args.format == "json" else render_text(rep))
+    print(json.dumps({**asdict(rep), "verdict": "FIX" if rep.findings else "PASS"}, indent=2) if args.format == "json" else render_text(rep))
     return 1 if rep.findings else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        import os
+        os._exit(0)

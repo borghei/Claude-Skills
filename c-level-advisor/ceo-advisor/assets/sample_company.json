@@ -1,0 +1,19 @@
+{
+  "company": "Northwind Analytics",
+  "market_position": {"market_share": 62, "brand_strength": 70, "competitive_advantage": 78, "customer_loyalty": 81},
+  "financial_health": {"revenue_growth": 72, "profitability": 58, "cash_flow": 66, "unit_economics": 74},
+  "operational_excellence": {"efficiency": 64, "quality": 77, "scalability": 69, "innovation": 71},
+  "organizational_capability": {"talent": 73, "culture": 76, "leadership": 79, "agility": 67},
+  "growth_potential": {"market_size": 82, "expansion_opportunities": 74, "product_pipeline": 68, "partnerships": 61},
+  "competitive_forces": {"rivalry": 58, "suppliers": 30, "buyers": 52, "substitutes": 40, "new_entrants": 45},
+  "products": [
+    {"name": "Insights Cloud", "market_growth_pct": 18, "relative_market_share": 1.4},
+    {"name": "Reporting Classic", "market_growth_pct": 4, "relative_market_share": 1.8}
+  ],
+  "swot": {
+    "strengths": ["Fastest time-to-dashboard in the segment", "81% gross revenue retention in mid-market"],
+    "weaknesses": ["Thin partner channel"],
+    "opportunities": ["EU data-residency requirement favours local hosting"],
+    "threats": ["Suite vendors bundling basic analytics"]
+  }
+}

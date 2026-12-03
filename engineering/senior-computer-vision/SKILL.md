@@ -2,8 +2,9 @@
 name: senior-computer-vision
 description: >
   Computer vision engineering for object detection, segmentation, and visual AI, covering CNN
-  and Vision Transformer architectures and ONNX/TensorRT deployment. Use when building
-  detection pipelines, training models, or optimizing inference.
+  and Vision Transformer architectures and ONNX/TensorRT deployment. Use when you have a COCO/YOLO
+  dataset to validate, split, convert or turn into a training config, or a model file to size
+  and plan optimisation for; also for building detection pipelines and choosing architectures.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -50,14 +51,42 @@ format-based recommendations are produced and `--benchmark` exits 2.
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `vision_model_trainer.py` | Analyse a COCO/YOLO dataset and generate a YOLO / Detectron2 / MMDetection training config (`--framework`, `--arch`, `--epochs`, `--batch`, `-o`, `--analyze-only`, `--json`) | `python scripts/vision_model_trainer.py assets/sample_coco_valid --analyze-only --json` |
-| `inference_optimizer.py` | Analyse, benchmark and recommend optimisations per target (`--analyze`, `--benchmark`, `--recommend`, `--target gpu/cpu/edge/mobile/apple/intel`, `--json`, `-o`) | `python scripts/inference_optimizer.py model.onnx --analyze --recommend --target edge` |
-| `dataset_pipeline_builder.py` | Subcommands `analyze`, `convert`, `split`, `augment-config`, `validate` | `python scripts/dataset_pipeline_builder.py validate --input assets/sample_coco_flawed` |
+| `vision_model_trainer.py` | Analyse a COCO/YOLO dataset and generate a YOLO / Detectron2 / MMDetection training config (`--framework`, `--arch`, `--epochs`, `--batch`, `-o`, `--analyze-only`, `--format text\|json`) | `python3 scripts/vision_model_trainer.py assets/sample_coco_valid --analyze-only --format json` |
+| `inference_optimizer.py` | Analyse, benchmark and recommend optimisations per target (`--analyze`, `--benchmark`, `--recommend`, `--target gpu/cpu/edge/mobile/apple/intel`, `--format text\|json`, `-o`) | `python3 scripts/inference_optimizer.py assets/sample_model.pt --recommend --target edge` |
+| `dataset_pipeline_builder.py` | Subcommands `analyze`, `convert`, `split`, `augment-config`, `validate` (`analyze`/`validate` take `--format text\|json`; `validate --dataset-format coco\|yolo\|voc` forces the dataset type) | `python3 scripts/dataset_pipeline_builder.py validate --input assets/sample_coco_flawed` |
 
-Exit codes: `0` ok; `1` `validate` found errors (broken image references, malformed boxes);
-`2` bad input (missing path, unknown architecture or format) or a requested benchmark that
-could not run. `assets/sample_coco_valid/` validates clean (exit 0); `assets/sample_coco_flawed/`
-has an orphan annotation and a 3-value bbox (exit 1).
+`--json` remains an alias for `--format json`. `inference_optimizer.py` needs the model's runtime
+(torch for `.pt`, onnx/onnxruntime and numpy for `.onnx`) to analyse or benchmark; without it only
+file-size and format-based recommendations are produced and `--benchmark` exits 2. Speedup ranges it
+prints are heuristics, not measurements: measure on the target hardware.
+
+### Real output
+
+```
+$ python3 scripts/dataset_pipeline_builder.py validate --input assets/sample_coco_flawed
+Format: coco
+Valid: ✗
+
+Errors (2):
+  ✗ annotations.json: annotation 2 references non-existent image_id 7. Fix: add an images entry with id 7 or delete annotation 2
+  ✗ annotations.json: annotation 4 bbox [10, 10, 40] has 3 values, COCO needs 4. Fix: rewrite as [x, y, width, height]
+...
+FIX 2 errors
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Done / `validate` found no errors |
+| `1` | `validate` found errors (orphan annotations, malformed boxes) |
+| `2` | Unusable input: missing path, no recognisable dataset (empty folder, broken JSON), file that is not a model, bad split ratios, unknown architecture, split with no image files, or a requested benchmark that could not run |
+
+Samples: `assets/sample_coco_valid/` validates clean (0); `assets/sample_coco_flawed/` has an orphan
+annotation and a 3-value bbox (1); `assets/sample_coco_malformed/` and `assets/sample_yolo_malformed/`
+are not datasets (2); `assets/sample_coco_images/` has real image files for `split`/`convert`;
+`assets/sample_model.pt` is a header-only stub for exercising recommendations (not a trained model).
+Contract: `python3 scripts/skill_contract_check.py --skill engineering/senior-computer-vision`.
 
 Default recommendation: YOLO26 (Ultralytics' current family; COCO mAP50-95 yolo26n 40.9,
 yolo26s 48.6, yolo26m 53.1 per docs.ultralytics.com/models/yolo26/, checked November 2026),
@@ -117,4 +146,5 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/dataset_pipeline_builder.py` | Dataset analyze / convert / split / augment-config / validate |
 | `assets/sample_coco_valid/annotations.json` | Sound COCO sample (validate exits 0) |
 | `assets/sample_coco_flawed/annotations.json` | Flawed COCO sample (validate exits 1) |
+| `assets/contract.json` | Declared sample runs checked by the contract script |
 | `references/*.md` | Workflows, command catalogs, architectures, optimisation and deployment detail |

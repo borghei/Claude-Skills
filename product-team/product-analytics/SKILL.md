@@ -1,10 +1,10 @@
 ---
 name: product-analytics
 description: >
-  Product analytics for instrumenting products, defining metrics, and building
-  retention funnels. Use when designing a metric tree, instrumenting a feature,
-  auditing instrumentation, defining a North Star, or building an analytics
-  roadmap.
+  Product analytics checks for metric trees, event taxonomies and retention
+  cohorts. Use when reviewing a North Star and its input metrics, auditing an
+  event inventory for naming, PII and gaps, or reading cohort retention tables
+  for curve shape and trend. Reads your JSON, exits 0/1/2.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -53,41 +53,57 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflows
 
-### Workflow 1 — Design the metric tree
+### Workflow 1 - Design the metric tree
 
 1. Define the **North Star** (one number that summarizes value delivered).
 2. Decompose into **inputs** (drivers of the NS).
 3. Add **guardrails / counter-metrics** that catch unintended consequences.
-4. Run `metric_tree_designer.py` against your candidate tree to surface
-   imbalance, missing layers, anti-patterns.
+4. Run the reviewer on your candidate tree. It quotes each weak metric and gives a fix; it does not score the tree.
 
 ```bash
-python3 product-analytics/scripts/metric_tree_designer.py \
-  --input metric_tree.json --format markdown
+python3 scripts/metric_tree_designer.py assets/sample_metric_tree.json
+python3 scripts/metric_tree_designer.py metric_tree.json --format json
 ```
 
-### Workflow 2 — Audit instrumentation
+### Workflow 2 - Audit instrumentation
 
-1. Pull the current event taxonomy + properties.
-2. Run `event_taxonomy_auditor.py` to flag PII risk, schema drift,
-   naming inconsistency, duplication, undocumented events, and gaps.
-3. Generate the remediation backlog and assign owners.
+1. Pull the current event taxonomy and properties (JSON, schema in `--help`).
+2. Run the auditor: naming, PII-risk property names, duplicates, missing docs, gaps, client-only critical events.
+3. Hand the remediation backlog table it prints to owners.
 
 ```bash
-python3 product-analytics/scripts/event_taxonomy_auditor.py \
-  --input event_inventory.json --format markdown
+python3 scripts/event_taxonomy_auditor.py assets/flawed_events.json
 ```
 
-### Workflow 3 — Analyze retention cohorts
+### Workflow 3 - Analyze retention cohorts
 
-1. Pull cohort retention data (raw counts by cohort week and offset).
-2. Run `retention_cohort_analyzer.py` to compute retention rates, identify
-   patterns (smile curve, leaky bucket), and surface cohort-level alerts.
+1. Pull retained-user counts per cohort and offset.
+2. Run the analyzer for retention rates, curve shape, trend at an anchor offset and below-median cohorts.
 
 ```bash
-python3 product-analytics/scripts/retention_cohort_analyzer.py \
-  --input retention.json --format markdown
+python3 scripts/retention_cohort_analyzer.py assets/flawed_retention.json --anchor 4
 ```
+
+Real output (excerpt, `retention_cohort_analyzer.py assets/flawed_retention.json`):
+
+```
+Curve shape: steep_to_zero (cohort 2026-03-23): almost everyone leaves; no durable value found
+Trend: deteriorating
+2. [warn] cohort 2026-03-23: 2.0% at W8 vs median 10.5%
+   rule: cohort retains well below the median (more than 5pp below median (internal heuristic))
+   fix: check what changed for cohort 2026-03-23 (channel mix, release, pricing) and segment it
+FIX 3 issues
+```
+
+### Exit codes and options
+
+| Code | Meaning |
+|------|---------|
+| 0 | no findings (`PASS`) |
+| 1 | findings to act on (`FIX n issues`) |
+| 2 | unusable input: missing, empty, invalid JSON, wrong shape (`BLOCKED: reason` on stderr) |
+
+All three tools take the JSON file as a positional argument or `--input` (`-` reads stdin), `--format text|json` (`markdown` and `--json` are aliases), and `--output FILE`. Samples live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2). Thresholds (3-5 inputs, 5pp below median, 3pp trend) are internal heuristics, not published benchmarks.
 
 ## Decision frameworks
 

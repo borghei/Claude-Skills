@@ -1,0 +1,16 @@
+{
+  "name": "checkout",
+  "seed": 7,
+  "count": 3,
+  "schema": {
+    "order_id": {"type": "int", "min": 1000, "max": 9999},
+    "email": {"type": "email"},
+    "total": {"type": "float", "min": 0.5, "max": 500.0},
+    "status": {"type": "string", "options": ["pending", "paid", "refunded"]}
+  },
+  "boundaries": {
+    "quantity": {"type": "int", "min": 1, "max": 99},
+    "coupon_code": {"type": "string", "min_length": 4, "max_length": 12}
+  },
+  "edge_cases": ["payment"]
+}

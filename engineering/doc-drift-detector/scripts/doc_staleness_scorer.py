@@ -27,10 +27,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from _repo_input import InputError, parse_as_of, resolve_repo
+
+# Reference time for age checks; main() overrides it from --as-of.
+NOW = datetime.now(timezone.utc)
+
+# Internal heuristics (not external benchmarks): the age curve, the 60 default gate, the 70 finding cut-off.
+DEFAULT_THRESHOLD = 60.0
+FINDING_CUTOFF = 70.0
+COMPLETENESS_CAP_BELOW = 30.0  # completeness under this caps the file's total score
+COMPLETENESS_CAP = 40.0
+
 
 # --- Constants ---
 
-DOC_EXTENSIONS = {".md", ".rst", ".txt", ".adoc"}
+DOC_EXTENSIONS = {".md", ".rst", ".adoc"}  # .txt is not scored: it is mostly requirements/licence files
 CODE_EXTENSIONS = {
     ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".rs", ".java",
     ".c", ".cpp", ".h", ".hpp", ".rb", ".php",
@@ -113,16 +124,16 @@ def find_doc_files(repo_path: str) -> List[str]:
 
 # --- Scoring Dimensions ---
 
-def score_last_updated(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]]:
+def score_last_updated(repo_path: str, doc_path: str) -> Tuple[Optional[float], Dict[str, Any]]:
     """Score based on how recently the doc was modified. 0-100."""
     last_modified = get_file_last_commit_date(repo_path, doc_path)
     details = {}
 
     if not last_modified:
-        details["reason"] = "No git history found"
-        return 50.0, details
+        details["reason"] = "no git history for this file (not committed); age not measured"
+        return None, details
 
-    now = datetime.now(timezone.utc)
+    now = NOW
     if last_modified.tzinfo is None:
         last_modified = last_modified.replace(tzinfo=timezone.utc)
 
@@ -147,16 +158,17 @@ def score_last_updated(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, 
     return max(0.0, min(100.0, score)), details
 
 
-def score_code_doc_alignment(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]]:
+def score_code_doc_alignment(repo_path: str, doc_path: str) -> Tuple[Optional[float], Dict[str, Any]]:
     """Score based on whether documented items still exist in code. 0-100."""
     full_path = os.path.join(repo_path, doc_path)
-    details = {"referenced_files": 0, "existing_files": 0, "referenced_functions": 0}
+    details = {"referenced_files": 0, "existing_files": 0, "missing_files": []}
 
     try:
         with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
     except (OSError, IOError):
-        return 50.0, details
+        details["reason"] = "file unreadable"
+        return None, details
 
     # Extract file references
     file_refs = set()
@@ -187,7 +199,8 @@ def score_code_doc_alignment(repo_path: str, doc_path: str) -> Tuple[float, Dict
                 return 60.0, details
             else:
                 return 40.0, details
-        return 70.0, details
+        details["reason"] = "no file references and no git history; not measured"
+        return None, details
 
     # Check which referenced files exist
     doc_dir = os.path.dirname(doc_path)
@@ -202,18 +215,18 @@ def score_code_doc_alignment(repo_path: str, doc_path: str) -> Tuple[float, Dict
         resolved_root = os.path.normpath(os.path.join(repo_path, ref))
         if os.path.exists(resolved_root):
             existing += 1
+            continue
+        details["missing_files"].append(ref)
 
+    details["missing_files"].sort()
     details["referenced_files"] = len(file_refs)
     details["existing_files"] = existing
-
-    if len(file_refs) == 0:
-        return 70.0, details
 
     ratio = existing / len(file_refs)
     return ratio * 100.0, details
 
 
-def score_link_health(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]]:
+def score_link_health(repo_path: str, doc_path: str) -> Tuple[Optional[float], Dict[str, Any]]:
     """Score based on percentage of valid internal links. 0-100."""
     full_path = os.path.join(repo_path, doc_path)
     details = {"total_links": 0, "valid_links": 0, "broken_links": []}
@@ -222,7 +235,8 @@ def score_link_health(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, A
         with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
     except (OSError, IOError):
-        return 100.0, details
+        details["reason"] = "file unreadable"
+        return None, details
 
     doc_dir = os.path.dirname(doc_path)
 
@@ -234,7 +248,8 @@ def score_link_health(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, A
             links.append(target)
 
     if not links:
-        return 100.0, details
+        details["reason"] = "no internal links; not measured"
+        return None, details
 
     details["total_links"] = len(links)
     valid = 0
@@ -283,12 +298,10 @@ def score_link_health(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, A
             details["broken_links"].append(link)
 
     details["valid_links"] = valid
-    if len(links) == 0:
-        return 100.0, details
     return (valid / len(links)) * 100.0, details
 
 
-def score_completeness(repo_path: str, doc_path: str, required_sections: List[str]) -> Tuple[float, Dict[str, Any]]:
+def score_completeness(repo_path: str, doc_path: str, required_sections: List[str]) -> Tuple[Optional[float], Dict[str, Any]]:
     """Score based on whether expected sections are present. 0-100."""
     full_path = os.path.join(repo_path, doc_path)
     details = {"expected_sections": required_sections, "found_sections": [], "missing_sections": []}
@@ -297,7 +310,8 @@ def score_completeness(repo_path: str, doc_path: str, required_sections: List[st
         with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
     except (OSError, IOError):
-        return 0.0, details
+        details["reason"] = "file unreadable"
+        return None, details
 
     # Extract headings
     headings_lower = set()
@@ -326,7 +340,8 @@ def score_completeness(repo_path: str, doc_path: str, required_sections: List[st
     details["missing_sections"] = missing
 
     if not required_sections:
-        return 100.0, details
+        details["reason"] = "no required sections for this file; not measured"
+        return None, details
 
     # Also score based on content length (very short docs are incomplete)
     content_lines = len([l for l in content.splitlines() if l.strip()])
@@ -340,7 +355,7 @@ def score_completeness(repo_path: str, doc_path: str, required_sections: List[st
     return max(0.0, section_score - length_penalty), details
 
 
-def score_accuracy(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]]:
+def score_accuracy(repo_path: str, doc_path: str) -> Tuple[Optional[float], Dict[str, Any]]:
     """Score based on accuracy of verifiable facts (versions, dates, paths). 0-100."""
     full_path = os.path.join(repo_path, doc_path)
     details = {"checks": [], "issues": []}
@@ -349,7 +364,8 @@ def score_accuracy(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]
         with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
     except (OSError, IOError):
-        return 50.0, details
+        details["reason"] = "file unreadable"
+        return None, details
 
     checks_passed = 0
     checks_total = 0
@@ -357,7 +373,7 @@ def score_accuracy(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]
     # Check 1: Version strings match latest tag
     git_version = get_latest_tag(repo_path)
     if git_version:
-        version_refs = re.findall(r'(?:v|version[:\s]*)(\d+\.\d+(?:\.\d+)?)', content, re.IGNORECASE)
+        version_refs = re.findall(r'\b(?:v|version[:\s]*)(\d+\.\d+(?:\.\d+)?)', content, re.IGNORECASE)
         if version_refs:
             checks_total += 1
             if any(v == git_version for v in version_refs):
@@ -373,7 +389,7 @@ def score_accuracy(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]
         if os.path.exists(manifest_path):
             manifest_version = _extract_version_from_manifest(manifest_path, manifest)
             if manifest_version:
-                version_refs = re.findall(r'(?:v|version[:\s]*)(\d+\.\d+(?:\.\d+)?)', content, re.IGNORECASE)
+                version_refs = re.findall(r'\b(?:v|version[:\s]*)(\d+\.\d+(?:\.\d+)?)', content, re.IGNORECASE)
                 if version_refs:
                     checks_total += 1
                     if manifest_version in version_refs:
@@ -417,7 +433,7 @@ def score_accuracy(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]
     dates_found = date_pattern.findall(content)
     if dates_found:
         checks_total += 1
-        now = datetime.now(timezone.utc)
+        now = NOW
         all_ok = True
         for date_str in dates_found:
             try:
@@ -434,7 +450,8 @@ def score_accuracy(repo_path: str, doc_path: str) -> Tuple[float, Dict[str, Any]
             details["checks"].append("dates: FAIL")
 
     if checks_total == 0:
-        return 75.0, details  # No verifiable facts found, assume reasonable
+        details["reason"] = "no verifiable versions, paths or dates; not measured"
+        return None, details
 
     return (checks_passed / checks_total) * 100.0, details
 
@@ -485,146 +502,184 @@ def _extract_version_from_manifest(path: str, filename: str) -> Optional[str]:
 
 # --- Scoring Engine ---
 
+DIM_FUNCS = [
+    ("last_updated", "last_updated"),
+    ("code_doc_alignment", "code_doc_alignment"),
+    ("link_health", "link_health"),
+    ("completeness", "completeness"),
+    ("accuracy", "accuracy"),
+]
+
+
 def score_document(
     repo_path: str,
     doc_path: str,
     weights: Dict[str, float],
-    required_sections: List[str],
+    required_sections: Optional[List[str]],
 ) -> Dict[str, Any]:
-    """Score a single documentation file across all dimensions."""
-    updated_score, updated_details = score_last_updated(repo_path, doc_path)
-    alignment_score, alignment_details = score_code_doc_alignment(repo_path, doc_path)
-    link_score, link_details = score_link_health(repo_path, doc_path)
-    completeness_score, completeness_details = score_completeness(repo_path, doc_path, required_sections)
-    accuracy_score, accuracy_details = score_accuracy(repo_path, doc_path)
+    """Score one doc. Dimensions that cannot be measured are excluded and the weights renormalised."""
+    results = {
+        "last_updated": score_last_updated(repo_path, doc_path),
+        "code_doc_alignment": score_code_doc_alignment(repo_path, doc_path),
+        "link_health": score_link_health(repo_path, doc_path),
+        "completeness": score_completeness(repo_path, doc_path, required_sections or []),
+        "accuracy": score_accuracy(repo_path, doc_path),
+    }
+    measured = {k: v for k, v in results.items() if v[0] is not None and weights[k] > 0}
+    wsum = sum(weights[k] for k in measured)
+    total = None
+    if measured and wsum > 0:
+        total = sum(v[0] * weights[k] for k, v in measured.items()) / wsum
+        # A doc missing nearly every expected section cannot be "good" because it was committed recently:
+        # freshness of an empty or nonsense file is meaningless, so completeness caps the total.
+        comp = results["completeness"][0]
+        if comp is not None and comp < COMPLETENESS_CAP_BELOW:
+            total = min(total, COMPLETENESS_CAP)
 
-    weighted_total = (
-        updated_score * weights["last_updated"]
-        + alignment_score * weights["code_doc_alignment"]
-        + link_score * weights["link_health"]
-        + completeness_score * weights["completeness"]
-        + accuracy_score * weights["accuracy"]
-    )
-
+    dims = {}
+    for k, (score, details) in results.items():
+        dims[k] = {
+            "score": None if score is None else round(score, 1),
+            "weight": round(weights[k] / wsum, 3) if (k in measured and wsum) else 0.0,
+            "details": details,
+        }
     return {
         "file": doc_path,
-        "total_score": round(weighted_total, 1),
-        "label": get_label(weighted_total),
-        "dimensions": {
-            "last_updated": {
-                "score": round(updated_score, 1),
-                "weight": weights["last_updated"],
-                "weighted": round(updated_score * weights["last_updated"], 1),
-                "details": updated_details,
-            },
-            "code_doc_alignment": {
-                "score": round(alignment_score, 1),
-                "weight": weights["code_doc_alignment"],
-                "weighted": round(alignment_score * weights["code_doc_alignment"], 1),
-                "details": alignment_details,
-            },
-            "link_health": {
-                "score": round(link_score, 1),
-                "weight": weights["link_health"],
-                "weighted": round(link_score * weights["link_health"], 1),
-                "details": link_details,
-            },
-            "completeness": {
-                "score": round(completeness_score, 1),
-                "weight": weights["completeness"],
-                "weighted": round(completeness_score * weights["completeness"], 1),
-                "details": completeness_details,
-            },
-            "accuracy": {
-                "score": round(accuracy_score, 1),
-                "weight": weights["accuracy"],
-                "weighted": round(accuracy_score * weights["accuracy"], 1),
-                "details": accuracy_details,
-            },
-        },
+        "total_score": None if total is None else round(total, 1),
+        "label": get_label(total) if total is not None else "not measurable",
+        "not_measured": sorted(k for k in results if k not in measured),
+        "dimensions": dims,
+        "findings": build_findings(doc_path, dims, required_sections),
     }
+
+
+def build_findings(doc_path: str, dims: Dict[str, Any], required_sections: Optional[List[str]]) -> List[Dict[str, str]]:
+    """Concrete findings (quote + fix) for every dimension scoring below FINDING_CUTOFF."""
+    out = []
+
+    def add(dim: str, quote: str, fix: str) -> None:
+        out.append({"dimension": dim, "quote": quote, "fix": fix})
+
+    d = dims["last_updated"]
+    if d["score"] is not None and d["score"] < FINDING_CUTOFF:
+        det = d["details"]
+        add("last_updated", f"{doc_path} last committed {det['last_modified']} ({det['days_ago']} days before the reference date)",
+            f"Re-read {doc_path} against the current code and commit the corrections")
+    d = dims["code_doc_alignment"]
+    if d["score"] is not None and d["score"] < FINDING_CUTOFF:
+        det = d["details"]
+        if det.get("missing_files"):
+            add("code_doc_alignment", f"references missing: {', '.join(det['missing_files'])}",
+                "Point each reference at the file's current path, or delete the sentence that mentions it")
+        else:
+            add("code_doc_alignment", f"{det.get('code_changes_since_update', '?')} commit(s) touched the surrounding directory since the last doc update",
+                f"Review {doc_path} against `git log --since=<last_modified> -- <dir>` and update changed sections")
+    d = dims["link_health"]
+    if d["score"] is not None and d["score"] < FINDING_CUTOFF:
+        add("link_health", f"broken: {', '.join(d['details']['broken_links'])}",
+            "Run `python3 scripts/link_checker.py <repo>` for the closest valid target of each, then edit the links")
+    d = dims["completeness"]
+    if d["score"] is not None and d["score"] < FINDING_CUTOFF:
+        det = d["details"]
+        if det["missing_sections"]:
+            add("completeness", f"missing headings: {', '.join(det['missing_sections'])}",
+                "Add " + ", ".join(f"'## {x.title()}'" for x in det["missing_sections"]) + f" to {doc_path}")
+        else:
+            add("completeness", f"{doc_path} has fewer than 30 non-blank lines",
+                "Expand the document: every required section needs real content, not a heading only")
+    d = dims["accuracy"]
+    if d["score"] is not None and d["score"] < FINDING_CUTOFF:
+        add("accuracy", "; ".join(d["details"]["issues"]) or "failed fact checks",
+            "Update the version strings and paths named in the quote to the values in the manifest / latest git tag")
+    return out
 
 
 # --- Report ---
 
-def generate_report(scores: List[Dict[str, Any]], as_json: bool = False) -> str:
+def aggregate_of(scores: List[Dict[str, Any]]) -> Optional[float]:
+    vals = [x["total_score"] for x in scores if x["total_score"] is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
+def generate_report(scores: List[Dict[str, Any]], as_json: bool = False, threshold: float = DEFAULT_THRESHOLD) -> str:
     """Generate a staleness report from scored documents."""
-    if not scores:
-        if as_json:
-            return json.dumps({"documents": [], "aggregate_score": 0}, indent=2)
-        return "No documentation files found to score."
-
-    aggregate = sum(s["total_score"] for s in scores) / len(scores)
-
-    report_data = {
-        "aggregate_score": round(aggregate, 1),
-        "aggregate_label": get_label(aggregate),
-        "total_documents": len(scores),
-        "documents": scores,
-    }
+    aggregate = aggregate_of(scores)
+    passed = aggregate is not None and aggregate >= threshold
+    verdict = "PASS" if passed else "FIX"
+    measurable = [x for x in scores if x["total_score"] is not None]
+    findings = [(x["file"], f) for x in sorted(measurable, key=lambda x: x["total_score"]) for f in x["findings"]]
 
     if as_json:
-        return json.dumps(report_data, indent=2, default=str)
+        return json.dumps({
+            "verdict": verdict,
+            "threshold": threshold,
+            "score_basis": "heuristic weighted mean of measurable dimensions (internal weights, not a benchmark)",
+            "aggregate_score": None if aggregate is None else round(aggregate, 1),
+            "aggregate_label": get_label(aggregate) if aggregate is not None else "not measurable",
+            "documents_read": len(scores),
+            "documents_scored": len(measurable),
+            "documents": scores,
+        }, indent=2, default=str)
 
-    # Human-readable
-    lines = []
-    lines.append("Documentation Staleness Report")
-    lines.append("=" * 60)
-    lines.append(f"Aggregate Score: {aggregate:.1f}/100 ({get_label(aggregate)})")
-    lines.append(f"Documents Scored: {len(scores)}")
-    lines.append("")
-
-    # Sort by score ascending (worst first)
-    sorted_scores = sorted(scores, key=lambda s: s["total_score"])
-
+    lines = ["Documentation Staleness Report", "=" * 60,
+             f"Documents read: {len(scores)}   scored: {len(measurable)}",
+             f"Aggregate: {aggregate:.1f}/100 ({get_label(aggregate)}), gate {threshold:g}" if aggregate is not None
+             else "Aggregate: not measurable",
+             "Score is a heuristic: weighted mean of the dimensions that could be measured per file.",
+             ""]
     lines.append(f"{'File':<45} {'Score':>6} {'Label':>12}")
     lines.append("-" * 65)
-    for s in sorted_scores:
-        lines.append(f"{s['file']:<45} {s['total_score']:>5.1f} {s['label']:>12}")
-
+    for x in sorted(scores, key=lambda x: (x["total_score"] is None, x["total_score"] or 0)):
+        sc = "n/a" if x["total_score"] is None else f"{x['total_score']:.1f}"
+        lines.append(f"{x['file']:<45} {sc:>6} {x['label']:>12}")
+        if x["not_measured"]:
+            lines.append(f"    not measured: {', '.join(x['not_measured'])}")
     lines.append("")
-    lines.append("DIMENSION BREAKDOWN (worst scoring files):")
-    lines.append("-" * 60)
-
-    # Show detailed breakdown for bottom 5
-    for s in sorted_scores[:5]:
-        lines.append(f"\n  {s['file']} (score: {s['total_score']:.1f})")
-        for dim_name, dim_data in s["dimensions"].items():
-            bar = _score_bar(dim_data["score"])
-            lines.append(
-                f"    {dim_name:<25} {dim_data['score']:>5.1f} "
-                f"(x{dim_data['weight']:.2f} = {dim_data['weighted']:>5.1f}) {bar}"
-            )
-
-    lines.append("")
+    if findings:
+        lines.append("FINDINGS (worst file first):")
+        lines.append("-" * 60)
+        for f, fi in findings:
+            lines.append(f"  {f} [{fi['dimension']}]")
+            lines.append(f"    Input: {fi['quote']}")
+            lines.append(f"    Fix:   {fi['fix']}")
+        lines.append("")
+        lines.append("NEXT ACTIONS:")
+        for n, (f, fi) in enumerate(findings[:3], 1):
+            lines.append(f"  {n}. {f}: {fi['fix']}")
+        lines.append("")
+    if aggregate is None:
+        lines.append("FIX nothing could be measured (no git history and no checkable content)")
+    elif passed:
+        lines.append(f"PASS aggregate {aggregate:.1f} >= {threshold:g} across {len(measurable)} doc(s)")
+    else:
+        lines.append(f"FIX aggregate {aggregate:.1f} is below {threshold:g} across {len(measurable)} doc(s)")
     return "\n".join(lines)
-
-
-def _score_bar(score: float, width: int = 20) -> str:
-    """Generate a simple ASCII bar for a score."""
-    filled = int(score / 100 * width)
-    return "[" + "#" * filled + "." * (width - filled) + "]"
 
 
 # --- Main ---
 
 def main():
+    global NOW
     parser = argparse.ArgumentParser(
-        description="Score documentation freshness on a 0-100 scale",
+        description="Score documentation freshness (heuristic 0-100) for a git repository or a .bundle file",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("repo_path", help="Path to the git repository")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("repo_path", help="Path to a git checkout, or a .bundle file made with 'git bundle create'")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
-        "--threshold", type=float, default=None,
-        help="Fail (exit 1) if aggregate score is below this value",
+        "--threshold", type=float, default=DEFAULT_THRESHOLD,
+        help=f"Exit 1 if the aggregate score is below this value (default: {DEFAULT_THRESHOLD:g}, an internal heuristic)",
     )
     parser.add_argument("--readme-focus", action="store_true", help="Only score README files")
     parser.add_argument(
         "--required-sections", default=None,
-        help="Comma-separated required sections for completeness scoring",
+        help="Comma-separated required headings, applied to every scored file "
+             "(default: README files only, requiring installation, usage, api, contributing, license)",
     )
-    parser.add_argument("--quiet", action="store_true", help="Only output score number")
+    parser.add_argument("--quiet", action="store_true", help="Only output the aggregate score number")
+    parser.add_argument("--as-of", default=None, metavar="YYYY-MM-DD",
+                        help="Treat this date as today for age checks (default: now); makes runs reproducible")
     parser.add_argument("--weight-updated", type=float, default=None)
     parser.add_argument("--weight-alignment", type=float, default=None)
     parser.add_argument("--weight-links", type=float, default=None)
@@ -632,73 +687,59 @@ def main():
     parser.add_argument("--weight-accuracy", type=float, default=None)
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
 
-    repo_path = os.path.abspath(args.repo_path)
-    if not os.path.isdir(repo_path):
-        print(f"Error: {repo_path} is not a directory", file=sys.stderr)
+    def bail(msg: str) -> None:
+        print(f"BLOCKED: {msg}", file=sys.stderr)
         sys.exit(2)
 
-    # Build weights
-    weights = dict(DEFAULT_WEIGHTS)
-    if args.weight_updated is not None:
-        weights["last_updated"] = args.weight_updated
-    if args.weight_alignment is not None:
-        weights["code_doc_alignment"] = args.weight_alignment
-    if args.weight_links is not None:
-        weights["link_health"] = args.weight_links
-    if args.weight_completeness is not None:
-        weights["completeness"] = args.weight_completeness
-    if args.weight_accuracy is not None:
-        weights["accuracy"] = args.weight_accuracy
+    tmp = None
+    try:
+        try:
+            repo_path, tmp = resolve_repo(args.repo_path)
+            NOW = parse_as_of(args.as_of)
+        except InputError as exc:
+            bail(str(exc))
 
-    # Normalize weights to sum to 1.0
-    total_weight = sum(weights.values())
-    if total_weight > 0:
-        weights = {k: v / total_weight for k, v in weights.items()}
+        weights = dict(DEFAULT_WEIGHTS)
+        for key, val in (("last_updated", args.weight_updated), ("code_doc_alignment", args.weight_alignment),
+                         ("link_health", args.weight_links), ("completeness", args.weight_completeness),
+                         ("accuracy", args.weight_accuracy)):
+            if val is not None:
+                weights[key] = val
+        if any(v < 0 for v in weights.values()) or sum(weights.values()) <= 0:
+            bail("weights must be non-negative and not all zero")
 
-    # Required sections
-    required_sections = DEFAULT_README_SECTIONS
-    if args.required_sections:
-        required_sections = [s.strip() for s in args.required_sections.split(",")]
+        explicit = [x.strip() for x in args.required_sections.split(",") if x.strip()] if args.required_sections else None
 
-    # Find docs
-    doc_files = find_doc_files(repo_path)
-    if args.readme_focus:
-        doc_files = [d for d in doc_files if os.path.basename(d).lower().startswith("readme")]
+        doc_files = find_doc_files(repo_path)
+        if args.readme_focus:
+            doc_files = [d for d in doc_files if os.path.basename(d).lower().startswith("readme")]
+        if not doc_files:
+            bail("no documentation files (.md, .rst, .adoc) found" + (" (--readme-focus: no README)" if args.readme_focus else ""))
+        if not run_git(repo_path, ["rev-parse", "--verify", "HEAD"]):
+            bail("repository has no commits, so there is no history to score")
 
-    if not doc_files:
+        scores = []
+        for doc in doc_files:
+            if explicit is not None:
+                req = explicit
+            elif os.path.basename(doc).lower().startswith("readme"):
+                req = DEFAULT_README_SECTIONS
+            else:
+                req = None
+            scores.append(score_document(repo_path, doc, weights, req))
+
+        aggregate = aggregate_of(scores)
         if args.quiet:
-            print("0")
-        elif args.json:
-            print(json.dumps({"error": "No documentation files found"}, indent=2))
+            print("n/a" if aggregate is None else f"{aggregate:.1f}")
         else:
-            print("No documentation files found.")
-        sys.exit(0)
-
-    # Score each document
-    scores = []
-    for doc in doc_files:
-        score = score_document(repo_path, doc, weights, required_sections)
-        scores.append(score)
-
-    aggregate = sum(s["total_score"] for s in scores) / len(scores) if scores else 0
-
-    if args.quiet:
-        print(f"{aggregate:.1f}")
-    else:
-        report = generate_report(scores, as_json=args.json)
-        print(report)
-
-    # Threshold check
-    if args.threshold is not None and aggregate < args.threshold:
-        if not args.quiet:
-            print(
-                f"\nFAILED: Aggregate score {aggregate:.1f} is below threshold {args.threshold}",
-                file=sys.stderr,
-            )
-        sys.exit(1)
-
-    sys.exit(0)
+            print(generate_report(scores, as_json=as_json, threshold=args.threshold))
+        sys.exit(0 if (aggregate is not None and aggregate >= args.threshold) else 1)
+    finally:
+        if tmp:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

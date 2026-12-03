@@ -1,0 +1,22 @@
+{
+  "revenue": {
+    "current_arr": 3000000,
+    "prior_arr": 2800000,
+    "net_new_arr": 200000,
+    "arpa_monthly": 800
+  },
+  "costs": {
+    "sales_marketing_spend": 2400000,
+    "cac": 30000,
+    "gross_margin_pct": 60,
+    "net_burn": 2600000,
+    "fcf_margin_pct": -40
+  },
+  "customers": {
+    "beginning_arr": 2800000,
+    "expansion_arr": 50000,
+    "contraction_arr": 150000,
+    "churned_arr": 700000,
+    "annual_churn_rate_pct": 25
+  }
+}

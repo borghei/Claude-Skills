@@ -48,27 +48,56 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Two-segment HR analytics canvas: exit 0
+# Sound two-segment HR analytics canvas: exit 0
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json
+```
+
+```text
+# BMC validation: Acme HR Analytics, v3
+Read: 9/9 blocks populated (100%), 2 assumption(s)
+Findings: fail 0 | warn 0 | info 0 (fail and warn need action; info is advice)
+
+PASS
 ```
 
 ```bash
 # "Everyone" segment, empty blocks, untargeted value proposition: exit 1
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json
+```
+
+```text
+- FAIL [value_propositions] segment 'Everyone' has no matching VP
+    fix: add a value proposition whose target_segment is that segment's name, or drop the segment
+- FAIL [channels] no channels defined
+    fix: add "channels": [{"target_segment": "<segment name>", ...}]
+...
+FIX 9 issues
 ```
 
 ```bash
-# Input schema and flags
+# Input schema, flags, and JSON output
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py --help
+python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format json
 ```
 
 ## Tools Overview
 
-`canvas_validator.py` is the quality gate for this skill. **What the validator checks:** each block populated (fail when empty); generic wording ("everyone", "innovative", "best-in-class", "great service"); every segment matched by a value proposition (fail otherwise) and a channel; value propositions targeting undefined segments or lacking measurable outcomes; channel phase coverage; revenue streams without a pricing mechanism or unit; fewer than three cost lines; undeclared posture; missing or untested assumptions. Matching is by segment name text, and it checks wording, not truth.
+`canvas_validator.py` is the quality gate for this skill. **What the validator checks** (heuristics, not truth): each block populated (fail when empty); generic wording ("everyone", "best-in-class", "great customer service"); every segment matched by a value proposition (fail otherwise) and a channel; value propositions targeting undefined segments or lacking a number or before/after; channel phase coverage; revenue streams without a pricing mechanism or unit; fewer than three cost lines; undeclared posture; missing assumptions or high-risk, low-evidence ones. Matching is by segment name text. Every finding quotes the offending value and carries a `fix:` line; up to three ranked next actions are listed. Thresholds (15-character segment name, 30-character value proposition, more than 5 segments, more than 8 resources, more than 6 activities) are internal heuristics, not published benchmarks.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (an empty block, a segment with no value proposition) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+Output reports what it read (blocks populated, assumptions) and ends with a verdict line: `PASS` or `FIX n issues` (fail plus warn findings; info is advice and does not count).
+
+**Options:** `--input FILE` (required), `--format text|json` (`markdown` is a legacy alias for text), `--json` (alias for `--format json`), `--output FILE`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No fail or warn findings (info only) |
+| 1 | At least one fail or warn finding to fix |
+| 2 | Unusable input: unreadable file, invalid JSON, empty file, top level not an object, no canvas blocks (`{}`), or a block of the wrong type. One-line message on stderr |
 
 ## Workflow
 
@@ -125,6 +154,8 @@ More, with worked examples: `references/examples-anti-patterns.md`.
 |------|---------|
 | `scripts/canvas_validator.py` | Canvas completeness and coherence audit |
 | `assets/sample_canvas.json` | Two-segment HR analytics canvas; exits 0 |
+| `assets/malformed_canvas.json` | Blocks of the wrong type; exits 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_canvas_flawed.json` | Generic, incomplete canvas; exits 1 |
 | `assets/canvas_template.md` | Fill-in template |
 

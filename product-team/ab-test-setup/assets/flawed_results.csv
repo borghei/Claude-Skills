@@ -1,0 +1,3 @@
+variant,visitors,conversions,segment
+control,6000,300,all
+variant_a,4000,6,all

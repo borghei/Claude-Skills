@@ -1,9 +1,11 @@
 ---
 name: founder-coach
 description: >
-  Personal leadership development for founders and first-time CEOs. Use when a
-  founder feels like the bottleneck, struggles to delegate, is burning out, or
-  transitioning from IC to executive.
+  Personal leadership development for founders and first-time CEOs, with three
+  offline tools: a growth-ceiling assessor, a burnout screen and a milestone
+  tracker. Use when a founder feels like the bottleneck, struggles to delegate,
+  is burning out, is moving from IC to executive, or wants to check which
+  growth ceiling their headcount and stage put them at.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -391,7 +393,7 @@ The first is leadership. The second is the trap.
 - Making the same decisions you were making 12 months ago -- you haven't delegated
 - Calendar audit shows > 30% execution at Series B+ -- still an IC
 - No honest feedback received in 6+ months -- feedback vacuum
-- Working 70+ hours consistently -- burnout is a when, not an if
+- Working 70+ hours consistently -- the wellness screen flags this red (internal heuristic)
 - Team waits for your input on everything -- delegation failure
 - Can't name your top 3 blind spots -- self-awareness gap
 - No peer group of other founders -- isolation risk
@@ -478,8 +480,61 @@ The first is leadership. The second is the trap.
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/startup_stage_assessor.py` | Assess current startup stage and identify the founder growth ceiling being approached | `python scripts/startup_stage_assessor.py --headcount 35 --arr 1200000 --stage series-a --json` |
-| `scripts/founder_wellness_checker.py` | Screen for burnout signals across early/mid/late stages with actionable recommendations | `python scripts/founder_wellness_checker.py --hours-per-week 65 --sleep-hours 5.5 --exercise-days 1 --json` |
-| `scripts/milestone_tracker.py` | Track founder development milestones across delegation, leadership evolution, and succession readiness | `python scripts/milestone_tracker.py add --category delegation --milestone "Hired first manager" --json` |
+Standard library only, no network. Run from the skill folder.
+
+| Tool | Purpose |
+|------|---------|
+| `scripts/startup_stage_assessor.py` | Headcount, ARR and stage to the founder growth ceiling, with findings and fixes |
+| `scripts/founder_wellness_checker.py` | Burnout screen from hours, sleep, exercise, days off, decision fatigue, support |
+| `scripts/milestone_tracker.py` | Record catalogue milestones (add, list) and report what is left (progress, report) |
+
+Inputs are flags or a JSON file (`--input`). Required inputs: `startup_stage_assessor.py` needs `headcount`,
+`arr` and `stage`; `founder_wellness_checker.py` needs `hours_per_week`, `sleep_hours` and `exercise_days`
+(missing one exits 2 with `BLOCKED: <name> is required`). Every other value is optional: leave it out and it is
+reported as "not provided" and its checks are skipped; nothing is defaulted. Bad flag values (for example
+`--headcount abc`) also exit 2 with a one-line `BLOCKED:` message. All three take `--format text|json` (`--json` is an alias).
+
+```bash
+python3 scripts/startup_stage_assessor.py --input assets/flawed_company.json
+python3 scripts/startup_stage_assessor.py --headcount 35 --arr 1200000 --stage series-a --no-has-exec-team
+python3 scripts/founder_wellness_checker.py --hours-per-week 65 --sleep-hours 5.5 --exercise-days 1 --no-has-coach
+python3 scripts/milestone_tracker.py add --category delegation --milestone "Hired first manager"
+python3 scripts/milestone_tracker.py report --store assets/flawed_store.json
+```
+
+Real output of the first command (excerpt):
+
+```
+Verdict: FIX 3 issues
+
+Read: 85 people, $6,200,000 ARR, stage series-b
+
+## Ceiling 3: Institutional Leadership (~150 people)
+...
+## Findings
+1. [founder-in-too-many-meetings] founder_meeting_pct=85 at headcount 85 (threshold: > 70% with more than 15 people (internal heuristic))
+   Fix: Pick the 3 recurring meetings where you made no decision in the last month, name one owner for each, and leave them this week.
+2. [no-exec-team] has_exec_team=false at headcount 85 (threshold: > 30 people without executives (internal heuristic))
+   Fix: Open 2 executive searches now (start with the function you personally run worst) and name an interim lead for each function this month.
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (milestone `add` and `list`: success) |
+| 1 | Findings. Wellness: any risk factor. Assessor: any risk. Milestone `progress`/`report`: a recorded milestone that is not in the catalogue (not counted) or is recorded twice. Categories with nothing recorded yet are listed as "not started" and are not findings |
+| 2 | Unusable input: missing or out-of-range value (for example 30 sleep hours), bad JSON, unknown milestone, missing or malformed store, a store path that cannot be written. One-line `BLOCKED:` message on stderr, no traceback |
+
+### Basis of the numbers
+
+- Sleep 7+ hours: Sleep Research Society / AASM consensus, 2015. Exercise 150 minutes a week: WHO, 2020.
+- Ceilings (about 15 / 50 / 150 / 500 people), per-stage ARR and headcount ranges, hours, days-off and
+  decision-fatigue thresholds, and the early/mid/late stage rule are internal heuristics of this skill.
+- The wellness result is a screen from self-report, not a diagnosis. At a late-stage result, involve a professional.
+
+### Milestone store
+
+`milestone_tracker.py` writes `./founder_milestones.json` in the current directory unless `--store` is given.
+`add` accepts catalogue text only (case-insensitive); `--custom` records free text that is never counted.
+Samples: `assets/sample_*`, `assets/flawed_*`, `assets/malformed_*`; runs are declared in `assets/contract.json`.

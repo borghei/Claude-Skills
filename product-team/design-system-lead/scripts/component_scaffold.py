@@ -15,6 +15,7 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime
 from typing import Dict, List
@@ -79,7 +80,7 @@ def generate_props(name: str, category: str, variants: List[str], sizes: List[st
     size_type = " | ".join(f"'{s}'" for s in sizes)
     props = [
         {"name": "variant", "type": variant_type, "default": f"'{variants[0]}'", "required": False, "description": f"Visual style variant"},
-        {"name": "size", "type": size_type, "default": "'md'", "required": False, "description": "Component size"},
+        {"name": "size", "type": size_type, "default": f"'{sizes[1] if 'md' not in sizes and len(sizes) > 1 else ('md' if 'md' in sizes else sizes[0])}'", "required": False, "description": "Component size"},
         {"name": "disabled", "type": "boolean", "default": "false", "required": False, "description": "Disables interaction"},
         {"name": "className", "type": "string", "default": "''", "required": False, "description": "Additional CSS class names"},
     ]
@@ -128,8 +129,8 @@ def generate_scaffold(args) -> Dict:
     """Generate complete component scaffold."""
     category_template = CATEGORY_TEMPLATES.get(args.category, CATEGORY_TEMPLATES["primitive"])
 
-    variants = args.variants.split(",") if args.variants else category_template["default_variants"]
-    sizes = args.sizes.split(",") if args.sizes else category_template["default_sizes"]
+    variants = [v.strip() for v in args.variants.split(",")] if args.variants else category_template["default_variants"]
+    sizes = [v.strip() for v in args.sizes.split(",")] if args.sizes else category_template["default_sizes"]
     states = category_template["default_states"]
 
     props = generate_props(args.name, args.category, variants, sizes)
@@ -303,34 +304,63 @@ def format_human_output(scaffold: Dict) -> str:
     return "\n".join(lines)
 
 
-def main():
+class InputError(Exception):
+    pass
+
+
+def validate(args) -> None:
+    if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", args.name or ""):
+        raise InputError(f"--name {args.name!r} is not PascalCase (e.g. Button, DataTable)")
+    for flag, raw in (("--variants", args.variants), ("--sizes", args.sizes)):
+        if raw is None:
+            continue
+        items = [i.strip() for i in raw.split(",")]
+        if not all(items) or not all(re.fullmatch(r"[A-Za-z0-9_-]+", i) for i in items):
+            raise InputError(f"{flag} {raw!r} must be comma-separated names like sm,md,lg (no blanks)")
+        if len(set(items)) != len(items):
+            raise InputError(f"{flag} {raw!r} has duplicate names")
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate design system component scaffold with docs, props, and a11y requirements",
+        description="Generate a design system component spec scaffold (anatomy, props, states, a11y, tokens, tests)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python component_scaffold.py --name Button --category primitive
-  python component_scaffold.py --name Card --category composite --variants "default,bordered,elevated"
-  python component_scaffold.py --name DataTable --category pattern --json
-  python component_scaffold.py --name Modal --category composite --sizes "sm,md,lg,xl"
+  python3 component_scaffold.py --name Button --category primitive
+  python3 component_scaffold.py --name Card --category composite --variants "default,bordered,elevated"
+  python3 component_scaffold.py --name DataTable --category pattern --format json
+  python3 component_scaffold.py --name Modal --category composite --sizes "sm,md,lg,xl"
+
+Exit codes: 0 scaffold written, 2 unusable input (bad name, variants or sizes).
         """,
     )
 
     parser.add_argument("--name", "-n", required=True, help="Component name (PascalCase)")
     parser.add_argument("--category", "-c", choices=["primitive", "composite", "pattern"], required=True, help="Component category")
-    parser.add_argument("--variants", "-v", help="Comma-separated variant names")
-    parser.add_argument("--sizes", "-s", help="Comma-separated size names")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("--variants", "-v", help="Comma-separated variant names (default: per category)")
+    parser.add_argument("--sizes", "-s", help="Comma-separated size names (default: per category)")
+    parser.add_argument("--format", "-f", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
 
     args = parser.parse_args()
+    try:
+        validate(args)
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
 
     scaffold = generate_scaffold(args)
 
-    if args.json:
+    if args.json or args.format == "json":
+        scaffold = {"verdict": "PASS", **scaffold}
         print(json.dumps(scaffold, indent=2))
     else:
         print(format_human_output(scaffold))
+        print("\nPASS: scaffold generated from the arguments above; the token names under DESIGN TOKENS "
+              "are proposals - define them in your token set before use.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,9 +1,11 @@
 ---
 name: org-health-diagnostic
 description: >
-  Cross-functional organizational health check scoring 8 dimensions on a
-  traffic-light scale. Use when assessing company health, preparing for board
-  reviews, identifying at-risk functions, or diagnosing cross-functional problems.
+  Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted
+  traffic-light dashboard with cascade analysis, plus span-of-control and
+  engagement-metric checks that quote your data. Use when assessing company
+  health, preparing a board review, finding at-risk functions, checking manager
+  spans from an org CSV, or comparing eNPS/attrition/time-to-fill with bands.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -363,7 +365,7 @@ Not all data is always available. The diagnostic handles partial data:
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
 | Scores consistently show all green but team sentiment is negative | Metrics being gamed or standards set too low; measurement doesn't capture reality | Cross-reference quantitative scores with qualitative signals (exit interviews, Glassdoor, skip-level conversations); raise benchmarks to industry-standard levels |
-| Cascade analysis shows systemic issue but leadership disagrees | Red dimension owners resistant to acknowledging problems | Present cascade evidence with data: "People Red for 2 months → Engineering Yellow → Product delays in pipeline"; use McKinsey OHI principle of benchmarking against external data |
+| Cascade analysis shows systemic issue but leadership disagrees | Red dimension owners resistant to acknowledging problems | Present cascade evidence with data: "People Red for 2 months → Engineering Yellow → Product delays in pipeline"; benchmark against external data where you have it |
 | Data gaps persist across multiple diagnostic cycles | No measurement infrastructure; teams don't prioritize data collection | Assign data collection to specific owners with deadlines; start with proxy metrics where direct measurement is unavailable |
 | Diagnostic takes too long to produce (> 2 weeks) | Trying to measure everything perfectly instead of using available data | Apply graceful degradation: score what you have, flag gaps, iterate; a partial diagnostic now beats a perfect one in 6 weeks |
 | Different stakeholders interpret traffic light scores differently | No shared understanding of what Green/Yellow/Red means operationally | Document specific thresholds for each metric in each dimension; share calibration examples ("Red runway = less than 9 months at current burn") |
@@ -389,7 +391,7 @@ Not all data is always available. The diagnostic handles partial data:
 - **In scope:** 8-dimension organizational health scoring, traffic light dashboards, cascade analysis, stage-adjusted benchmarks, graceful degradation for partial data, diagnostic cadence recommendations, board-ready reporting
 - **Out of scope:** Deep functional diagnostics within a single dimension (use the respective C-suite advisor skill); employee engagement survey design and administration (use CHRO Advisor); financial auditing (use external auditors); security penetration testing (use CISO Advisor)
 - **Limitation:** Diagnostic quality depends on data accuracy; garbage in, garbage out applies -- verify data sources
-- **Limitation:** McKinsey OHI benchmarks are based on large enterprise data; early-stage companies may need adjusted benchmarks
+- **Limitation:** published organizational-health benchmarks mostly come from large enterprises; early-stage companies may need adjusted bands
 - **Limitation:** The 8-dimension model is a simplification; some organizations may need additional dimensions (e.g., ESG, regulatory) depending on industry
 - **Limitation:** Cascade predictions are based on common patterns; specific organizations may have unique cascade paths
 
@@ -414,8 +416,39 @@ Not all data is always available. The diagnostic handles partial data:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/org_health_scorer.py` | Score all 8 dimensions with traffic lights, stage-adjusted weighting, and overall health calculation | `python scripts/org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --product 7.2 --engineering 5.0 --people 3.5 --operations 6.0 --security 7.8 --market 5.5 --json` |
-| `scripts/span_of_control_analyzer.py` | Analyze manager-to-IC ratios across the organization and flag unhealthy spans | `python scripts/span_of_control_analyzer.py --org-file org_structure.csv --json` |
-| `scripts/engagement_benchmarker.py` | Benchmark engagement metrics against industry standards and flag gaps | `python scripts/engagement_benchmarker.py --enps 15 --attrition 18 --time-to-fill 60 --promotion-rate 20 --industry saas --json` |
+All three tools are standard library only, read your input (flags, JSON or CSV), accept `--format text|json` (`--json` is an alias), and print a closing verdict line.
+
+| Tool | Input | Command |
+|------|-------|---------|
+| `scripts/org_health_scorer.py` | 1-10 score per dimension (flags or JSON). Omitted dimensions are excluded and weights renormalised; at least 3 required | `python3 scripts/org_health_scorer.py --input assets/flawed_scores.json` |
+| `scripts/span_of_control_analyzer.py` | CSV `employee_name,manager_name[,manager_role]` or inline `Manager:reports` pairs | `python3 scripts/span_of_control_analyzer.py --org-file assets/flawed_org.csv` |
+| `scripts/engagement_benchmarker.py` | Any of `--enps --attrition --time-to-fill --promotion-rate` (or JSON), `--industry saas\|fintech\|enterprise\|startup` | `python3 scripts/engagement_benchmarker.py --input assets/flawed_metrics.json` |
+
+Inline and flag forms work too, for example `python3 scripts/org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --people 3.5` and `python3 scripts/span_of_control_analyzer.py --managers "VP Eng:8,Sales Manager:15"`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no RED dimension (scorer), every metric GREEN (benchmarker), every span in range (analyzer) |
+| 1 | Findings to act on |
+| 2 | Unusable input: out-of-range or non-numeric value, fewer than 3 dimensions, missing file/columns, bad `Manager:reports` pair. One-line `BLOCKED:` message, no traceback |
+
+### Real output (excerpt)
+
+```
+$ python3 scripts/org_health_scorer.py --input assets/flawed_scores.json
+Stage: series-a   Dimensions read: 8/8   Overall: 6.1/10 [YELLOW]
+  [R] People Health          3.5  ###.......  (CHRO, weight 0.1)
+TOP PRIORITIES (max 3, lowest score first)
+  1. [RED] People Health -- Immediate (30 days)
+CASCADE WARNINGS
+  [SYSTEMIC] People Health (3.5) -> Engineering Health, Revenue Health
+FIX 1 RED dimension(s), overall YELLOW
+```
+
+### What is and is not sourced
+
+- The dimension scores come from you; the metric tables above are working thresholds, not published industry statistics.
+- Stage weights, the 7/4 traffic-light cut-offs, the 5-8 span range (and per-role variants) and the engagement bands are internal heuristics. The tools say so in their output; replace them with your own benchmark data for board use.
+- A dimension with no input is reported under "NOT SCORED", never defaulted to 5.

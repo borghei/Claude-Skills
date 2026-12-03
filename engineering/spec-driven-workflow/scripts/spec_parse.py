@@ -92,10 +92,10 @@ def parse_spec(path: str) -> List[Dict[str, Any]]:
     return requirements
 
 
-def load_baseline(path: Optional[str]) -> Dict[str, Dict[str, Any]]:
+def load_baseline(path: Optional[str]) -> Optional[Dict[str, Dict[str, Any]]]:
     """Load a previously emitted requirements file, keyed by requirement ID."""
-    if not path:
-        return {}
+    if path is None:
+        return None
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -150,7 +150,7 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         marker = " " if criteria else "!"
         print(f"{marker} {req['id']:<22} L{req['line']:<4} [{req['keyword']}] {req['text'][:70]}")
         if not criteria:
-            print(f"    no acceptance criteria — this requirement is not verifiable as written")
+            print(f"    fix: add \"- AC: Given <state>, when <action>, then <observable result>\" below {req['id']}")
     if report.get("diff"):
         diff = report["diff"]
         print(f"\nAgainst baseline: {len(diff['added'])} added, {len(diff['removed'])} removed, "
@@ -175,17 +175,30 @@ def main() -> None:
         summary = summarize(requirements)
         report: Dict[str, Any] = {"spec": args.spec, "summary": summary, "requirements": requirements}
         baseline = load_baseline(args.baseline)
-        if baseline:
+        if baseline is not None:
             report["diff"] = diff_baseline(requirements, baseline)
         output(report, args.format)
     except SystemExit:
         raise
     except OSError as exc:
         print(f"error: could not read spec: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     gaps = summary["mandatory_without_acceptance_criteria"]
     drift = report.get("diff", {}).get("drifted") or []
-    sys.exit(1 if (args.require_acceptance and gaps) or drift else 0)
+    failed = bool((args.require_acceptance and gaps) or drift)
+    if args.format == "text":
+        if failed:
+            reasons = []
+            if args.require_acceptance and gaps:
+                reasons.append(f"{len(gaps)} mandatory requirement(s) without acceptance criteria: {', '.join(gaps)}")
+            if drift:
+                reasons.append(f"{len(drift)} drifted: {', '.join(drift)}")
+            print("\nFIX: " + "; ".join(reasons))
+        else:
+            print(f"\nPASS: {summary['total']} requirements parsed"
+                  + (f", {len(summary['without_acceptance_criteria'])} without acceptance criteria "
+                     "(use --require-acceptance to gate)" if summary["without_acceptance_criteria"] else ""))
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

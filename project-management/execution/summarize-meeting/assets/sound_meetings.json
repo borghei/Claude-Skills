@@ -1,0 +1,32 @@
+{
+  "meetings": [
+    {
+      "date": "2026-03-14", "topic": "Sprint 12 Planning", "duration_minutes": 45,
+      "participants": ["Alice", "Bob", "Carol", "Dave"],
+      "agenda_items": 4, "agenda_items_covered": 4,
+      "decisions": [
+        {"decision": "Focus sprint 12 on the onboarding flow", "rationale": "Activation drop-off is the top retention driver this quarter",
+         "decided_by": "Alice", "category": "Scope", "impact": "High", "reversible": true,
+         "rollback": "Revert to the backlog order if activation is flat after sprint 12; Alice owns the call"},
+        {"decision": "Use PostgreSQL for the analytics service", "rationale": "80% of planned queries are relational joins",
+         "decided_by": "Engineering leads", "category": "Technical", "impact": "High", "reversible": false}
+      ],
+      "action_items": [
+        {"action": "Draft API spec for the invite endpoint", "owner": "Alice", "due_date": "2026-03-18", "status": "complete"},
+        {"action": "Set up staging environment for onboarding tests", "owner": "Bob", "due_date": "2026-03-20", "status": "open"}
+      ]
+    },
+    {
+      "date": "2026-03-10", "topic": "Architecture Review", "duration_minutes": 30,
+      "participants": ["Alice", "Bob", "Carol"],
+      "agenda_items": 2, "agenda_items_covered": 2,
+      "decisions": [
+        {"decision": "Adopt trunk-based development", "rationale": "Fewer merge conflicts and faster CI",
+         "decided_by": "Alice", "category": "Process", "impact": "Medium", "reversible": true}
+      ],
+      "action_items": [
+        {"action": "Prepare Q1 metrics report", "owner": "Carol", "due_date": "2026-03-12", "status": "done"}
+      ]
+    }
+  ]
+}

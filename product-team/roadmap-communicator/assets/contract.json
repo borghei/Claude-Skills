@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/roadmap_io.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "--audience",
+        "customer"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "--audience",
+        "board"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "--audience",
+        "sales"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "--audience",
+        "engineering"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "--audience",
+        "partner"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "--audience",
+        "internal"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/flawed_roadmap.json",
+        "--audience",
+        "customer"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/flawed_roadmap.json",
+        "--audience",
+        "board",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/malformed_roadmap.json",
+        "--audience",
+        "customer"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/roadmap_audience_translator.py",
+      "args": [
+        "assets/empty_roadmap.json",
+        "--audience",
+        "customer"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/confidence_band_generator.py",
+      "args": [
+        "assets/sample_items.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/confidence_band_generator.py",
+      "args": [
+        "assets/flawed_items.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/confidence_band_generator.py",
+      "args": [
+        "assets/malformed_items.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/confidence_band_generator.py",
+      "args": [
+        "assets/flawed_items.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/roadmap_diff_reporter.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "assets/sample_roadmap_current.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_diff_reporter.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "assets/flawed_roadmap_current.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/roadmap_diff_reporter.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "assets/malformed_roadmap.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/roadmap_diff_reporter.py",
+      "args": [
+        "assets/sample_roadmap.json",
+        "assets/flawed_roadmap_current.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

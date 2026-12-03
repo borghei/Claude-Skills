@@ -164,10 +164,7 @@ Platform pricing scales unfavorably; switching is expensive.
 
 One team owns all compliance frameworks. Pros: consistency, expertise, economies of scale. Cons: bottleneck, knowledge concentration risk.
 
-Typical size:
-- $5M-$50M ARR: 1-2 FTEs
-- $50M-$500M ARR: 3-6 FTEs
-- $500M+: 7-15 FTEs (often broken into compliance + privacy + risk teams)
+Team size: depends on framework count, audit cadence and headcount; size it from your own audit workload, not a fixed ratio.
 
 ### Distributed model with central enablement
 

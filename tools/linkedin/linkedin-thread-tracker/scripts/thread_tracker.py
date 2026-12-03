@@ -7,15 +7,14 @@ names the threads to close, and computes reply rates. Offline: it reads one
 local file and never fetches, posts or scrapes.
 
 Usage:
-    python3 thread_tracker.py --log assets/sample_thread_log.json \
+    python3 thread_tracker.py assets/sample_thread_log.json \
         --as-of 2026-10-07T09:00:00+00:00
-    python3 thread_tracker.py --log my_threads.json --actionable --format json
-    python3 thread_tracker.py --log my_threads.json --fail-on-overdue
+    python3 thread_tracker.py my_threads.json --actionable --format json
 
 Exit codes:
-    0  report produced
-    1  gate failed: --fail-on-overdue set and at least one reply is overdue
-    2  bad input: missing or invalid log, bad timestamp, bad threshold
+    0  clean: no reply is overdue or lapsed
+    1  findings: at least one reply is overdue or lapsed (a verdict line says how many)
+    2  bad input: missing, empty or invalid log, bad timestamp, bad threshold
 """
 
 import argparse
@@ -131,7 +130,14 @@ def build_report(log: Dict[str, Any], as_of: datetime, limits: Dict[str, float],
         "median_hours_to_author_reply": round(statistics.median(waits), 1) if waits else None,
         "replies_you_left_unanswered": counts["lapsed"],
     }
+    missed = [r for r in rows if r["state"] in ("overdue", "lapsed")]
+    todo = [r for r in rows if r["state"] in ACTIONABLE][:3]
+    verdict = (f"FIX {len(missed)} thread(s): {counts['overdue']} overdue, "
+               f"{counts['lapsed']} lapsed" if missed
+               else "PASS: no reply is overdue or lapsed")
     return {"owner": log.get("owner", "unknown"), "as_of": as_of.isoformat(),
+            "verdict": verdict, "findings": len(missed),
+            "next_actions": [f"{r['id']} ({r['state']}): {r['advice']}" for r in todo],
             "threads": len(rows), "counts": counts, "metrics": metrics,
             "close_now": [r["id"] for r in rows if r["state"] in HOUSEKEEPING],
             "rows": rows}
@@ -179,6 +185,11 @@ def output(report: Dict[str, Any], fmt: str, actionable: bool) -> None:
           f"{show(metrics['median_hours_to_author_reply'], 'h')}; "
           f"replies you never answered: {metrics['replies_you_left_unanswered']}")
     print("* = priority tier")
+    if report["next_actions"]:
+        print("Next actions (most urgent first):")
+        for number, action in enumerate(report["next_actions"], start=1):
+            print(f"  {number}. {action}")
+    print(report["verdict"])
 
 
 def main() -> None:
@@ -187,9 +198,12 @@ def main() -> None:
         description="Report on the local log of LinkedIn comments you left: who "
                     "replied, which follow-ups are due or overdue, which threads "
                     "to close. Offline: reads one local JSON file.",
-        epilog="Exit codes: 0 report produced, 1 --fail-on-overdue and a reply is "
-               "overdue, 2 bad input. Thresholds are heuristics; tune them.")
-    parser.add_argument("--log", required=True, help="Path to the local thread log (JSON).")
+        epilog="Exit codes: 0 no reply overdue or lapsed, 1 a reply is overdue or "
+               "lapsed, 2 bad input. Thresholds are heuristics; tune them.")
+    parser.add_argument("log_path", nargs="?", metavar="LOG",
+                        help="Path to the local thread log (JSON).")
+    parser.add_argument("--log", dest="log_flag", default=None,
+                        help="Same as the positional LOG.")
     parser.add_argument("--as-of", default=None,
                         help="ISO 8601 time to report from (default: now, UTC). "
                              "Pass it for reproducible output.")
@@ -209,11 +223,16 @@ def main() -> None:
                         help="Look-back window for the reply-rate metrics (default: %(default)s).")
     parser.add_argument("--actionable", action="store_true",
                         help="Show only threads that need something from you.")
-    parser.add_argument("--fail-on-overdue", action="store_true",
-                        help="Exit 1 when any reply is overdue.")
+    parser.add_argument("--json", dest="as_json", action="store_true",
+                        help="Alias for --format json.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
     args = parser.parse_args()
+    log_arg = args.log_flag or args.log_path
+    if not log_arg:
+        fail("no log given. Pass the log path: thread_tracker.py my_threads.json")
+    if args.as_json:
+        args.format = "json"
 
     limits = dict(DEFAULTS, reply_due_hours=args.reply_due_hours,
                   lapsed_days=args.lapsed_days, watch_days=args.watch_days,
@@ -230,14 +249,17 @@ def main() -> None:
         fail(f"--as-of is not an ISO 8601 timestamp: '{args.as_of}'. "
              f"Use a form like 2026-10-07T09:00:00+00:00.")
 
-    log = read_log(Path(args.log))
+    log = read_log(Path(log_arg))
+    if not log["threads"]:
+        fail(f"{log_arg} has no threads, so there is nothing to report. "
+             f"Add one with: thread_log.py add --log {log_arg} ...")
     issues = problems(log)
     if issues:
         fail(f"the log has {len(issues)} structural problem(s), first: {issues[0]}. "
-             f"Run thread_log.py validate --log {args.log} for the full list.")
+             f"Run thread_log.py validate --log {log_arg} for the full list.")
     report = build_report(log, as_of, limits, args.window_days)
     output(report, args.format, args.actionable)
-    if args.fail_on_overdue and report["counts"]["overdue"]:
+    if report["findings"]:
         sys.exit(1)
 
 

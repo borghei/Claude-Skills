@@ -1,0 +1,24 @@
+{
+  "Incident Commander": {
+    "name": "Example Person A",
+    "phone": "+49 30 0000 0001",
+    "email": "ic@example.org",
+    "backup": "ic-backup@example.org"
+  },
+  "Technical Lead": {
+    "name": "Example Person B",
+    "email": "tech@example.org"
+  },
+  "Business Owner": {
+    "name": "Example Person C",
+    "email": "biz@example.org"
+  },
+  "On-Call Engineer": {
+    "name": "Example Person D",
+    "phone": "+49 30 0000 0004"
+  },
+  "Executive Escalation": {
+    "name": "Example Person E",
+    "email": "exec@example.org"
+  }
+}

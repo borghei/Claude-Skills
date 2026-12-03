@@ -1,0 +1,36 @@
+{
+  "fiscal_period": "FY27",
+  "currency": "USD",
+  "initiatives": [
+    {
+      "id": "INIT-101",
+      "name": "Regulatory conformity programme",
+      "owner": "GC",
+      "theme": "governance",
+      "bucket": "run",
+      "annual_cost_usd": 4800000,
+      "strategic_fit": 5,
+      "value": 3,
+      "confidence": 4,
+      "risk": 2,
+      "time_to_value_months": 6,
+      "must_fund": true
+    },
+    {
+      "id": "INIT-102",
+      "name": "Frontier model research",
+      "owner": "R&D",
+      "theme": "research",
+      "bucket": "transform",
+      "annual_cost_usd": 900000,
+      "strategic_fit": 3,
+      "value": 4,
+      "confidence": 2,
+      "risk": 4,
+      "time_to_value_months": 12,
+      "dependencies": [
+        "INIT-999"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 ## A1 — 100% commit
 **Symptom:** Sprint planned to fill 100% of capacity.
 
-**Fix:** Reduce commits to 75-85%; add 10-15% stretch; reserve 5% buffer.
+**Fix:** Reduce commits to 75-85%; add about 10% stretch; keep total fill at or under 90%, leaving about 10% reserve.
 
 ## A2 — No sprint goal
 **Symptom:** Sprint = list of features; no overarching theme.
@@ -143,8 +143,8 @@ Capacity:
 - Alice on-call this sprint = effective 28 hrs
 - Total: 208 hours (= 26 person-days at 8 h)
 - Commit target (80%): 166 hrs
-- Stretch (15%): 31 hrs
-- Reserve (5%): 10 hrs
+- Stretch (10%): 21 hrs
+- Reserve (10%): 21 hrs
 
 Last 3 sprints velocity: 32, 36, 34 pts (avg 34)
 This sprint commit: 34 × 0.85 = ~28 pts
@@ -229,13 +229,13 @@ Before declaring a sprint plan ready:
 - [ ] Sprint goal: one sentence, outcome-aligned
 - [ ] Capacity calculated per-person, including PTO + on-call
 - [ ] Commit total ≤ 80% of capacity
-- [ ] Stretch ≤ 15% of capacity
+- [ ] Stretch about 10% of capacity (commit + stretch ≤ 90%)
 - [ ] All items refined (acceptance criteria + estimated)
 - [ ] All items ≤ 5 days (else split)
 - [ ] Per item: dependencies named with owners
 - [ ] Per item: top 1-2 risks with mitigations
 - [ ] Per item: definition of done
-- [ ] Buffer reserved (5-15%)
+- [ ] Buffer reserved (about 10%)
 - [ ] Velocity history considered
 - [ ] Mid-sprint check-in scheduled
 - [ ] Engineering + PM + design aligned

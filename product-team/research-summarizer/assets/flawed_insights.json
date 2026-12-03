@@ -1,0 +1,25 @@
+{
+  "study_name": "Onboarding interviews Q2",
+  "insights": [
+    {
+      "id": "INS-001",
+      "statement": "Users hate the dashboard.",
+      "evidence_source_count": 1,
+      "evidence_segment_count": 1,
+      "evidence_recent": false
+    },
+    {
+      "id": "INS-002",
+      "statement": "Trial users abandon onboarding when the import option is hidden.",
+      "actor": "trial users",
+      "behavior_or_need": "abandon onboarding",
+      "explanation": "import is not visible on step one",
+      "evidence_source_count": 4,
+      "evidence_segment_count": 1,
+      "evidence_recent": true,
+      "disconfirming_evidence_checked": false,
+      "decision_impact_high": true,
+      "decision_change": "move import to step one"
+    }
+  ]
+}

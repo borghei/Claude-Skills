@@ -1,0 +1,56 @@
+[
+  {
+    "name": "fraud_detector",
+    "version": "v1",
+    "stage": "archived",
+    "registered_at": "2026-10-01T09:00:00",
+    "updated_at": "2026-10-01T09:00:00",
+    "metrics": {
+      "f1": 0.88,
+      "auc": 0.93,
+      "log_loss": 0.31
+    },
+    "parameters": {
+      "n_estimators": 100
+    },
+    "tags": [],
+    "description": "",
+    "artifact_path": ""
+  },
+  {
+    "name": "fraud_detector",
+    "version": "v2",
+    "stage": "production",
+    "registered_at": "2026-11-01T09:00:00",
+    "updated_at": "2026-11-01T09:00:00",
+    "metrics": {
+      "f1": 0.91,
+      "auc": 0.95,
+      "log_loss": 0.27
+    },
+    "parameters": {
+      "n_estimators": 200
+    },
+    "tags": [],
+    "description": "",
+    "artifact_path": ""
+  },
+  {
+    "name": "fraud_detector",
+    "version": "v3",
+    "stage": "staging",
+    "registered_at": "2026-11-20T09:00:00",
+    "updated_at": "2026-11-20T09:00:00",
+    "metrics": {
+      "f1": 0.86,
+      "auc": 0.95,
+      "log_loss": 0.33
+    },
+    "parameters": {
+      "n_estimators": 400
+    },
+    "tags": [],
+    "description": "",
+    "artifact_path": ""
+  }
+]

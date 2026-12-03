@@ -1,9 +1,10 @@
 ---
 name: agile-product-owner
 description: >
-  Agile product ownership for backlog management and sprint execution. Use for
-  writing user stories and acceptance criteria, planning sprints, estimating
-  story points, breaking down epics, or prioritizing a backlog.
+  Agile product ownership for backlog management and sprint execution. Use when
+  you have an epic to turn into INVEST-checked user stories with acceptance
+  criteria, oversized stories to split, a sprint to load to capacity, or a
+  backlog to prioritize.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -351,52 +352,48 @@ Before adding to sprint, validate each story:
 
 ## Tools
 
-### User Story Generator
+### user_story_generator.py
+
+Drafts one story per persona x scope item from your epic file and checks each against INVEST-style rules. It never invents points, benefits or acceptance criteria: missing ones are findings, each with a fix. Standard library only.
 
 ```bash
-# Generate stories from sample epic
-python scripts/user_story_generator.py
-
-# Plan sprint with capacity
-python scripts/user_story_generator.py sprint 30
+python3 scripts/user_story_generator.py assets/sample_epic.json --capacity 10
+python3 scripts/user_story_generator.py assets/flawed_epic.json --format json
+cat assets/sample_epic.json | python3 scripts/user_story_generator.py -
 ```
 
-Generates:
-- INVEST-compliant user stories
-- Given-When-Then acceptance criteria
-- Story point estimates (Fibonacci scale)
-- Priority assignments
-- Sprint loading with committed and stretch items
+Epic file shape (see `assets/sample_epic.json`):
 
-### Sample Output
+```json
+{"name": "Report Export", "personas": ["marketing manager"],
+ "scope": ["plain string, optionally with 'so that <benefit>'",
+           {"action": "...", "benefit": "...", "points": 3, "priority": "high",
+            "acceptance_criteria": ["Given ..., When ..., Then ..."], "depends_on": []}],
+ "technical_requirements": ["optional enabler stories, same shape"]}
+```
+
+`--capacity N` adds a sprint plan: stories sorted by priority, committed up to 85% of N (a heuristic from this skill's planning guide, not an industry statistic), stretch up to 100%. Stories without valid points, or above 8, are listed as not planned.
+
+Rules checked (all heuristics): benefit present, points on the 1/2/3/5/8/13/21 scale, points <= 8, no vague terms (fast, easy, user-friendly, TBD ...), no dependency wording, action <= 20 words, acceptance criteria present.
+
+Real output on a flawed epic (`python3 scripts/user_story_generator.py assets/flawed_epic.json`):
 
 ```
-USER STORY: USR-001
-========================================
-Title: View Key Metrics
-Type: story
-Priority: HIGH
-Points: 5
-
-Story:
-As a End User, I want to view key metrics and KPIs
-so that I can save time and work more efficiently
-
-Acceptance Criteria:
-  1. Given user has access, When they view key metrics, Then the result is displayed
-  2. Should validate input before processing
-  3. Must show clear error message when action fails
-  4. Should complete within 2 seconds
-  5. Must be accessible via keyboard navigation
-
-INVEST Checklist:
-  ✓ Independent
-  ✓ Negotiable
-  ✓ Valuable
-  ✓ Estimable
-  ✓ Small
-  ✓ Testable
+DAS-001 [story] As an end user, I want to view key metrics so that <benefit missing>.
+  points: unestimated | priority: unset
+  AC (draft): Given end user is signed in with access, When they view key metrics, Then <observable result: confirm with the team>
+  FINDING "View key metrics": Valuable: no 'so that' benefit. Fix: add the benefit: "View key metrics so that <what end user gains>"
+  ...
+FIX 12 issues
 ```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | every story passes the checks |
+| 1 | findings; each quotes the input and gives a fix |
+| 2 | unusable input (empty, not JSON, missing name, personas or scope); one-line message on stderr |
 
 ---
 
@@ -442,36 +439,6 @@ Story is complete when:
 
 ---
 
-## Tool Reference
-
-### user_story_generator.py
-
-Generates INVEST-compliant user stories from a sample epic, including acceptance criteria, story point estimates, priority assignments, and sprint planning.
-
-| Argument | Type | Default | Description |
-|----------|------|---------|-------------|
-| `sprint` | subcommand | - | Run in sprint planning mode |
-| `[capacity]` | int | 30 | Sprint capacity in story points (used with `sprint`) |
-
-```bash
-# Generate stories from sample epic
-python scripts/user_story_generator.py
-
-# Sprint planning with capacity
-python scripts/user_story_generator.py sprint 30
-python scripts/user_story_generator.py sprint 45
-```
-
-**Output includes:**
-- Story ID, title, type, priority, and point estimate
-- User story narrative in "As a... I want... So that..." format
-- 5 acceptance criteria per story (Given-When-Then, validation, error, performance, accessibility)
-- INVEST criteria checklist per story
-- Backlog summary with priority breakdown
-- Sprint loading with committed and stretch items (in sprint mode)
-
----
-
 ## Troubleshooting
 
 | Problem | Cause | Solution |
@@ -491,7 +458,7 @@ python scripts/user_story_generator.py sprint 45
 | Criterion | Target | How to Measure |
 |-----------|--------|----------------|
 | Commitment reliability | >85% of committed points completed | Points completed / Points committed per sprint |
-| INVEST compliance | 100% of stories pass all 6 criteria | user_story_generator INVEST checklist |
+| INVEST compliance | 100% of stories pass the checks | user_story_generator exit code 0 |
 | Velocity stability | Within +/-10% of rolling average | Track velocity trend over 5+ sprints |
 | Scope change | <10% of sprint points added/removed mid-sprint | Count points added or removed after planning |
 | Carryover rate | <15% of committed points | Points not completed / Points committed |

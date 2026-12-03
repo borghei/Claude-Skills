@@ -1,9 +1,10 @@
 ---
 name: playwright-pro
 description: >
-  End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky-
-  test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing
-  flaky tests, or migrating from Cypress/Selenium.
+  End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to
+  user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page
+  objects and spec skeletons. Use when writing or reviewing Playwright E2E tests, diagnosing
+  flaky or failing CI runs, checking which flows have no spec, or migrating from Cypress/Selenium.
 license: MIT + Commons Clause
 metadata:
   version: 2.2.0
@@ -79,28 +80,56 @@ This skill uses compound sub-skill architecture. Each sub-skill in `skills/` han
 
 ```bash
 # from engineering/playwright-pro/
-python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
-python3 scripts/test_analyzer.py assets/flawed_tests             # exit 1: waitForTimeout, nth-child CSS
-python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # 1 of 3 flows covered
+python3 scripts/test_analyzer.py assets/flawed_tests
 ```
 
-```bash
-python3 scripts/flaky_detector.py --results-dir assets/reports  # checkout spec flaky in 2 of 3 runs
-python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3
-python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
-python3 scripts/test_generator.py --story "User can log in with email and password" --page LoginPage --route /login
+Real output (excerpt; exit code 1):
+
 ```
+Read: 1 file(s), 1 test() block(s)
+
+File: assets/flawed_tests/profile.spec.ts
+  [HIGH] Line 6: Hardcoded waitForTimeout
+         Code: await page.waitForTimeout(3000)
+         Fix:  delete `await page.waitForTimeout(3000)` and wait on the condition instead: await expect(page.getByRole('...')).toBeVisible();
+  ...
+FIX 6 issues (3 high, 3 medium)
+```
+
+More commands, each with its sample:
+
+```bash
+python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
+python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # exit 1: 2 of 3 flows have no spec
+python3 scripts/flaky_detector.py --results-dir assets/reports  # exit 1: checkout and login specs flaky
+python3 scripts/flaky_detector.py --results-dir assets/stable_reports   # exit 0
+python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3   # exit 1: one failing, one flaky
+python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
+python3 scripts/page_object_generator.py --selectors assets/sample_selectors.txt --name CheckoutPage --route /checkout
+python3 scripts/test_generator.py --story "User can log in with email and password" --page LoginPage --route /login
+python3 scripts/test_generator.py --stories assets/sample_stories.json --output ./generated-specs
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no high/medium findings (analyzer), every flow has a spec (coverage), no flaky tests (flaky detector), all tests green and flaky rate within threshold (report parser), or the file was generated (generators) |
+| 1 | Findings to act on (analyzer, coverage mapper, flaky detector, report parser only) |
+| 2 | Unusable input, one-line message: missing path, wrong file type, no `test()` blocks, report without a `suites` array, empty flows file, HTML with no interactive elements, story that is not a sentence |
+
+Every tool accepts `--format text|json` (`--json` stays as an alias). Text output ends with a verdict line (`PASS` or `FIX n ...`). The match score in `coverage_mapper.py` and the stability score in `flaky_detector.py` are internal heuristics (keyword/URL/name overlap; pass/flaky ratio), not published benchmarks.
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/test_analyzer.py` | Anti-patterns in `.spec.ts` / `.test.ts` files (fixed sleeps, brittle CSS, non-retrying assertions) with line numbers and fixes | `path`, `--severity high\|medium\|low`, `--json` | 0 no high findings; 1 high findings; 2 missing path or no spec files |
-| `scripts/coverage_mapper.py` | Matches specs to user flows by keywords, URLs and names; lists gaps by priority | `--tests DIR`, `--flows FILE`, `--threshold 0.3`, `--gaps-only`, `--json` | 0 report; 2 missing dir or invalid flows file |
-| `scripts/flaky_detector.py` | Stability per test across several Playwright JSON reports, with duration variance | `--results-dir DIR`, `--runs 10`, `--threshold 0.95`, `--json` | 0 report; 2 no readable reports |
-| `scripts/test_report_parser.py` | Summary of one Playwright JSON report: pass, fail, flaky, durations, slowest tests | `report`, `--top-slow 5`, `--flaky-threshold 5`, `--json` | 0 report; 2 unreadable report |
-| `scripts/page_object_generator.py` | Page Object class from an HTML file or a selector list | `--html FILE \| --selectors FILE`, `--name`, `--route`, `--json` | 0 generated; 2 missing input |
-| `scripts/test_generator.py` | Spec skeleton (happy, validation and negative paths) from a user story | `--story TEXT --page NAME \| --stories FILE`, `--route`, `--output DIR`, `--json` | 0 generated; 2 bad input |
+| `scripts/test_analyzer.py` | Anti-patterns in `.spec.ts` / `.test.ts` files (fixed sleeps, brittle CSS, non-retrying assertions) with line numbers and fixes | `path`, `--severity high\|medium\|low`, `--format` | 0 no high/medium findings; 1 high or medium findings; 2 see Exit Codes |
+| `scripts/coverage_mapper.py` | Matches specs to user flows by keywords, URLs and names; lists gaps by priority | `--tests DIR`, `--flows FILE`, `--threshold 0.3`, `--gaps-only`, `--format` | 0 all flows covered; 1 gaps; 2 bad input |
+| `scripts/flaky_detector.py` | Stability per test across several Playwright JSON reports, with duration variance | `--results-dir DIR`, `--runs 10`, `--threshold 0.95`, `--format` | 0 no flaky tests; 1 flaky tests; 2 no readable reports |
+| `scripts/test_report_parser.py` | Summary of one Playwright JSON report: pass, fail, flaky, durations, slowest tests | `report`, `--top-slow 5`, `--flaky-threshold 5`, `--format` | 0 green; 1 failures/timeouts/flaky above threshold; 2 unreadable or empty report |
+| `scripts/page_object_generator.py` | Page Object class from an HTML file or a selector list | `--html FILE \| --selectors FILE`, `--name`, `--route`, `--format` | 0 generated; 2 missing input or no elements found |
+| `scripts/test_generator.py` | Spec skeleton (happy, validation and negative paths) from a user story | `--story TEXT --page NAME \| --stories FILE`, `--route`, `--output DIR`, `--format` | 0 generated; 2 bad input |
 
 Flows file: a JSON array of `{"id", "name", "priority", "keywords", "pages", "steps"}`; `id` and `name` are required (see `assets/sample_flows.json`). `--gaps-only` filters the listing; the summary always covers every flow. Reports are Playwright's JSON reporter output (`--reporter=json`).
 
@@ -134,9 +163,13 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/*.py` | Six stdlib CLIs (see Tools Overview) |
 | `assets/tests/login.spec.ts` | Clean spec; analyzer exits 0 |
 | `assets/flawed_tests/profile.spec.ts` | Fixed sleeps and brittle CSS; analyzer exits 1 |
-| `assets/sample_flows.json` | Three user flows for the coverage mapper |
-| `assets/reports/run1-3.json` | Three Playwright JSON reports with one flaky and one failing test |
-| `assets/sample_login.html` | Login form for the Page Object generator |
+| `assets/sample_flows.json`, `assets/sound_flows.json` | Three flows (two have no spec, exit 1) and one covered flow (exit 0) |
+| `assets/reports/run1-3.json` | Three Playwright JSON reports with one flaky and one failing test (exit 1) |
+| `assets/stable_reports/` | Two all-green reports (exit 0) |
+| `assets/sample_login.html`, `assets/sample_selectors.txt` | Inputs for the Page Object generator |
+| `assets/sample_stories.json` | Stories file for the spec generator |
+| `assets/malformed/` | Unusable inputs for each tool (exit 2) |
+| `assets/contract.json` | The runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

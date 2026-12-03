@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Coaching Plan Generator - Generate structured 90-day executive coaching plans.
 
-Creates a phased coaching plan based on identified development gaps, company stage,
-and GROW model principles. Outputs weekly milestones, accountability checkpoints,
-and success metrics.
+Builds a 13-week plan from the development gaps you name, or from the findings of
+leadership_assessment.py (--from-assessment). Success-metric targets in the plan are
+heuristics, not published benchmarks.
+
+Exit codes: 0 plan produced, 2 unusable input (unknown gap, bad date, unreadable file).
 
 Usage:
-    python coaching_plan_generator.py --gaps delegation,communication --stage series-a
-    python coaching_plan_generator.py --gaps strategic,execution,people --stage seed --intensity high --json
+    python3 coaching_plan_generator.py --gaps delegation,communication --start-date 2027-01-11
+    python3 leadership_assessment.py --input assets/flawed_ratings.json --format json > a.json
+    python3 coaching_plan_generator.py --from-assessment a.json --format json
 """
 
 import argparse
@@ -362,106 +365,126 @@ GAP_PLANS = {
     }
 }
 
-INTENSITY_MULTIPLIERS = {"low": 0.7, "medium": 1.0, "high": 1.3}
+
+ASSESSMENT_KEYS = {"Strategic Thinking": "strategic", "Communication": "communication", "Delegation": "delegation",
+                   "Decision Quality": "decision", "People Development": "people", "Emotional Intelligence": "eq",
+                   "Execution Discipline": "execution", "Self-Awareness": "self_awareness"}
 
 
-def generate_plan(gaps, stage, intensity, start_date):
-    plans = []
+class InputError(Exception):
+    pass
+
+
+def gaps_from_assessment(path):
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputError(f"cannot read {path}: {exc}")
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
+        raise InputError(f"{path} is not leadership_assessment.py --format json output (no 'findings' list)")
+    gaps = [ASSESSMENT_KEYS[f["dimension"]] for f in data["findings"]
+            if isinstance(f, dict) and f.get("dimension") in ASSESSMENT_KEYS]
+    if not gaps:
+        raise InputError(f"{path} has no findings, so there is nothing to coach; no plan needed")
+    return gaps[:3]
+
+
+def generate_plan(gaps, start_date):
+    plans, unknown = [], []
     for gap in gaps:
-        gap_key = gap.strip().lower().replace("-", "_").replace(" ", "_")
-        if gap_key not in GAP_PLANS:
-            print(f"Warning: Unknown gap '{gap}'. Available: {', '.join(GAP_PLANS.keys())}", file=sys.stderr)
-            continue
-        plans.append(GAP_PLANS[gap_key])
-
+        key = gap.strip().lower().replace("-", "_").replace(" ", "_")
+        if key not in GAP_PLANS:
+            unknown.append(gap)
+        elif GAP_PLANS[key] not in plans:
+            plans.append(GAP_PLANS[key])
+    if unknown:
+        raise InputError(f"unknown gap(s): {', '.join(repr(g) for g in unknown)}. Valid: {', '.join(GAP_PLANS)}")
     if not plans:
-        print("Error: No valid gaps provided.", file=sys.stderr)
-        sys.exit(1)
-
-    weekly_schedule = []
+        raise InputError("no gaps given")
+    weekly = []
     for week in range(1, 14):
-        week_start = start_date + timedelta(weeks=week - 1)
-        week_activities = []
+        acts = []
         for plan in plans:
-            for phase in plan["phases"]:
-                week_range = phase["weeks"].split("-")
-                w_start, w_end = int(week_range[0]), int(week_range[1])
-                if w_start <= week <= w_end:
-                    week_activities.append({
-                        "plan": plan["name"],
-                        "phase": phase["name"],
-                        "focus": phase["activities"][min(week - w_start, len(phase["activities"]) - 1)]
-                    })
-        weekly_schedule.append({
-            "week": week,
-            "start_date": week_start.strftime("%Y-%m-%d"),
-            "activities": week_activities
-        })
-
+            for ph in plan["phases"]:
+                a, b = (int(x) for x in ph["weeks"].split("-"))
+                if a <= week <= b:
+                    acts.append({"plan": plan["name"], "phase": ph["name"],
+                                 "focus": ph["activities"][min(week - a, len(ph["activities"]) - 1)]})
+        weekly.append({"week": week, "start_date": (start_date + timedelta(weeks=week - 1)).strftime("%Y-%m-%d"),
+                       "activities": acts})
     return {
-        "plan_generated": datetime.now().strftime("%Y-%m-%d"),
+        "verdict": f"PLAN: {len(plans)} development area(s), 13 weeks from {start_date:%Y-%m-%d}",
+        "read": {"gaps_requested": len(gaps), "gaps_used": len(plans)},
         "start_date": start_date.strftime("%Y-%m-%d"),
         "end_date": (start_date + timedelta(weeks=13)).strftime("%Y-%m-%d"),
-        "company_stage": stage,
-        "intensity": intensity,
         "development_areas": [p["name"] for p in plans],
         "plans": plans,
-        "weekly_schedule": weekly_schedule,
+        "weekly_schedule": weekly,
         "checkpoints": [
-            {"week": 3, "type": "Phase 1 Review", "action": "Review Phase 1 milestones for all development areas"},
-            {"week": 8, "type": "Phase 2 Review", "action": "Review Phase 2 milestones; adjust intensity if needed"},
-            {"week": 13, "type": "Final Review", "action": "Assess all success metrics; plan next 90-day cycle"}
-        ]
+            {"week": 3, "type": "Phase 1 Review", "action": "Check every Phase 1 milestone is met or re-dated"},
+            {"week": 8, "type": "Phase 2 Review", "action": "Check Phase 2 milestones; drop an area if two weeks behind"},
+            {"week": 13, "type": "Final Review", "action": "Score each success metric; choose the next 90-day focus"},
+        ],
+        "next_actions": [f"Week 1 ({weekly[0]['start_date']}): " + a["focus"] for a in weekly[0]["activities"]][:3],
+        "note": "Success-metric targets are heuristics chosen for this plan, not published benchmarks.",
     }
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"90-DAY COACHING PLAN")
-    print(f"Generated: {result['plan_generated']}")
-    print(f"Period: {result['start_date']} to {result['end_date']}")
-    print(f"Stage: {result['company_stage']}  |  Intensity: {result['intensity']}")
-    print(f"{'='*70}\n")
-
-    print(f"DEVELOPMENT AREAS: {', '.join(result['development_areas'])}\n")
-
-    for plan in result["plans"]:
-        print(f"\n--- {plan['name'].upper()} ---")
-        for phase in plan["phases"]:
-            print(f"\n  Phase {phase['phase']}: {phase['name']} (Weeks {phase['weeks']})")
-            for act in phase["activities"]:
+def print_human(r):
+    print(f"90-DAY COACHING PLAN: {r['start_date']} to {r['end_date']}")
+    print(f"Development areas: {', '.join(r['development_areas'])}\n")
+    for plan in r["plans"]:
+        print(f"--- {plan['name'].upper()} ---")
+        for ph in plan["phases"]:
+            print(f"\n  Phase {ph['phase']}: {ph['name']} (weeks {ph['weeks']})")
+            for act in ph["activities"]:
                 print(f"    - {act}")
-            print(f"    Milestone: {phase['milestone']}")
-            print(f"    Accountability: {phase['accountability']}")
-
-        print(f"\n  Success Metrics:")
+            print(f"    Milestone: {ph['milestone']}")
+            print(f"    Accountability: {ph['accountability']}")
+        print("\n  Success metrics (heuristic targets):")
         for m in plan["success_metrics"]:
             print(f"    [ ] {m}")
-
-    print(f"\nCHECKPOINTS")
-    print("-" * 40)
-    for cp in result["checkpoints"]:
+        print()
+    print("CHECKPOINTS")
+    for cp in r["checkpoints"]:
         print(f"  Week {cp['week']:>2}: {cp['type']} - {cp['action']}")
-    print()
+    print("\nNEXT ACTIONS")
+    for i, a in enumerate(r["next_actions"], 1):
+        print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate structured 90-day executive coaching plan")
-    parser.add_argument("--gaps", required=True, help="Comma-separated development gaps (e.g., delegation,communication,strategic,decision,people,eq,execution,self_awareness)")
-    parser.add_argument("--stage", default="series-a", help="Company stage (seed, series-a, series-b, series-c)")
-    parser.add_argument("--intensity", default="medium", choices=["low", "medium", "high"], help="Coaching intensity")
-    parser.add_argument("--start-date", default=None, help="Start date (YYYY-MM-DD), defaults to today")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser = argparse.ArgumentParser(
+        description="Generate a 13-week coaching plan from named gaps or an assessment. "
+                    "Exit 0 plan produced, 2 unusable input.")
+    parser.add_argument("--gaps", help="Comma-separated gaps: " + ",".join(GAP_PLANS))
+    parser.add_argument("--from-assessment", dest="from_assessment",
+                        help="leadership_assessment.py --format json output; its findings (max 3) become the gaps")
+    parser.add_argument("--start-date", dest="start_date", help="Start date YYYY-MM-DD (default: today)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
-
-    start_date = datetime.strptime(args.start_date, "%Y-%m-%d") if args.start_date else datetime.now()
-    gaps = [g.strip() for g in args.gaps.split(",")]
-    result = generate_plan(gaps, args.stage, args.intensity, start_date)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    try:
+        if bool(args.gaps) == bool(args.from_assessment):
+            raise InputError("give exactly one of --gaps or --from-assessment")
+        try:
+            start = datetime.strptime(args.start_date, "%Y-%m-%d") if args.start_date else datetime.now()
+        except ValueError:
+            raise InputError(f"--start-date must be YYYY-MM-DD, got {args.start_date!r}")
+        gaps = gaps_from_assessment(args.from_assessment) if args.from_assessment else \
+            [g for g in args.gaps.split(",") if g.strip()]
+        r = generate_plan(gaps, start)
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if args.json or args.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_human(result)
+        print_human(r)
 
 
 if __name__ == "__main__":

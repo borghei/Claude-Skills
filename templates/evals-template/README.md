@@ -21,7 +21,7 @@ cp -r templates/evals-template/evals/ <domain>/<skill-name>/evals/
 # 2. Edit test_cases.json — replace the placeholder cases with real prompts for the skill
 # 3. Edit grader.py if the skill needs custom scoring logic (most don't)
 # 4. Run the static validator
-python <domain>/<skill-name>/evals/runner.py --skill <domain>/<skill-name>
+python3 <domain>/<skill-name>/evals/runner.py --skill <domain>/<skill-name>
 
 # 5. Wire into CI (see .github/workflows/skill-evals.yml in this repo for an example)
 ```
@@ -39,7 +39,7 @@ evals/
 ### Static mode (no model required)
 
 ```bash
-python evals/runner.py --skill ../
+python3 evals/runner.py --skill ../
 # → exits 0 if SKILL.md is structurally sound, scripts referenced exist,
 #   test_cases.json is valid; exits non-zero with a JSON diagnostic otherwise.
 ```

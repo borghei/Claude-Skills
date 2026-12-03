@@ -2,18 +2,27 @@
 """
 Risk Matrix Calculator
 
-Calculate risk levels based on probability and severity ratings per ISO 14971.
-Supports multiple risk matrix configurations and FMEA RPN calculations.
+Evaluates a hazard register (CSV or JSON) against a 5x5 probability x severity
+matrix (and optional FMEA RPN), or a single P/S or S/O/D rating from the
+command line.
+
+The matrix, the P/S wording and the RPN bands are an illustrative common-practice
+template (internal heuristic). ISO 14971 does not prescribe them: replace them
+with the acceptability criteria in your own Risk Management Plan.
 
 Usage:
+    python risk_matrix_calculator.py register.csv
+    python risk_matrix_calculator.py register.json --format json
     python risk_matrix_calculator.py --probability 3 --severity 4
     python risk_matrix_calculator.py --fmea --severity 8 --occurrence 5 --detection 6
-    python risk_matrix_calculator.py --interactive
-    python risk_matrix_calculator.py --list-criteria
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
+import csv
+import os
 import sys
 from typing import Tuple, Optional
 
@@ -142,7 +151,7 @@ def calculate_rpn(severity: int, occurrence: int, detection: int) -> dict:
 
     rpn = severity * occurrence * detection
 
-    # Determine priority level
+    # Priority bands are an internal heuristic, not a standard threshold
     if rpn > 200:
         priority = "Critical"
         action = "Immediate action required"
@@ -172,8 +181,7 @@ def calculate_rpn(severity: int, occurrence: int, detection: int) -> dict:
         "rpn": rpn,
         "priority": priority,
         "action_required": action,
-        "max_rpn": 1000,
-        "rpn_percentage": round(rpn / 10, 1)
+        "max_rpn": 1000
     }
 
 
@@ -266,7 +274,7 @@ def format_result_text(result: dict, analysis_type: str) -> str:
         lines.append(f"\nDetection: {result['detection']['rating']}/10")
         lines.append(f"  {result['detection']['description']}")
         lines.append(f"\n{'-' * 50}")
-        lines.append(f"RPN: {result['rpn']} / {result['max_rpn']} ({result['rpn_percentage']}%)")
+        lines.append(f"RPN: {result['rpn']} / {result['max_rpn']}")
         lines.append(f"Priority: {result['priority']}")
         lines.append(f"\nAction Required:")
         lines.append(f"  {result['action_required']}")
@@ -275,144 +283,228 @@ def format_result_text(result: dict, analysis_type: str) -> str:
     return "\n".join(lines)
 
 
-def interactive_mode():
-    """Run interactive risk assessment."""
-    print("\n" + "=" * 50)
-    print("RISK MATRIX CALCULATOR - Interactive Mode")
-    print("=" * 50)
 
-    print("\nSelect analysis type:")
-    print("1. Risk Matrix (ISO 14971 style)")
-    print("2. FMEA RPN Calculation")
-    print("3. Display Risk Matrix")
-    print("4. Display Criteria")
-    print("5. Exit")
+ALIASES = {
+    "id": ("id", "hazard_id", "ref"),
+    "hazard": ("hazard", "hazardous_situation", "description", "name"),
+    "controls": ("controls", "control", "risk_control", "mitigation", "rationale"),
+    "p": ("probability", "p"),
+    "s": ("severity", "s"),
+    "rp": ("residual_probability", "rp", "residual_p"),
+    "rs": ("residual_severity", "rs", "residual_s"),
+    "o": ("occurrence", "o"),
+    "d": ("detection", "d"),
+}
 
-    choice = input("\nEnter choice (1-5): ").strip()
 
-    if choice == "1":
-        display_criteria()
-        print("\n" + "-" * 50)
+class InputError(Exception):
+    pass
+
+
+def _pick(row, key):
+    low = {str(k).strip().lower(): v for k, v in row.items()}
+    for name in ALIASES[key]:
+        if name in low and str(low[name]).strip() != "":
+            return str(low[name]).strip()
+    return None
+
+
+def _num(row, key, lo, hi, label, problems):
+    raw = _pick(row, key)
+    if raw is None:
+        return None
+    try:
+        v = int(float(raw))
+        if v != float(raw):
+            raise ValueError
+    except ValueError:
+        problems.append(f"{label} '{raw}' is not a whole number")
+        return None
+    if not lo <= v <= hi:
+        problems.append(f"{label} {v} is outside {lo}-{hi}")
+        return None
+    return v
+
+
+def load_rows(path):
+    if not os.path.isfile(path):
+        raise InputError(f"cannot read '{path}': no such file")
+    try:
+        text = open(path, encoding="utf-8-sig").read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read '{path}': {e.__class__.__name__}")
+    if not text.strip():
+        raise InputError(f"'{path}' is empty")
+    if path.lower().endswith(".json") or text.lstrip()[:1] in "[{":
         try:
-            p = int(input("Enter Probability (1-5): "))
-            s = int(input("Enter Severity (1-5): "))
-            result = calculate_risk_level(p, s)
-            if "error" in result:
-                print(f"\nError: {result['error']}")
-            else:
-                print(format_result_text(result, "risk"))
+            data = json.loads(text)
         except ValueError:
-            print("Invalid input. Please enter numbers.")
-
-    elif choice == "2":
-        print("\nFMEA Scales:")
-        print("  Severity: 1 (No effect) to 10 (Hazardous without warning)")
-        print("  Occurrence: 1 (Remote) to 10 (Almost certain)")
-        print("  Detection: 1 (Almost certain) to 10 (Cannot detect)")
-        print("-" * 50)
-        try:
-            s = int(input("Enter Severity (1-10): "))
-            o = int(input("Enter Occurrence (1-10): "))
-            d = int(input("Enter Detection (1-10): "))
-            result = calculate_rpn(s, o, d)
-            if "error" in result:
-                print(f"\nError: {result['error']}")
-            else:
-                print(format_result_text(result, "fmea"))
-        except ValueError:
-            print("Invalid input. Please enter numbers.")
-
-    elif choice == "3":
-        display_risk_matrix()
-
-    elif choice == "4":
-        display_criteria()
-
-    elif choice == "5":
-        print("Exiting.")
-        return
-
+            raise InputError(f"'{path}' is not valid JSON")
+        if isinstance(data, dict):
+            data = data.get("hazards") or data.get("risks") or data.get("register")
+        if not isinstance(data, list) or not all(isinstance(r, dict) for r in data):
+            raise InputError("JSON must be a list of hazard objects or {\"hazards\": [...]}")
+        rows = data
     else:
-        print("Invalid choice.")
+        try:
+            rows = list(csv.DictReader(text.splitlines()))
+        except csv.Error:
+            raise InputError(f"'{path}' is not valid CSV")
+    if not rows:
+        raise InputError(f"'{path}' has no hazard rows")
+    known = {n for names in ALIASES.values() for n in names}
+    if not any(str(k).strip().lower() in known for k in rows[0].keys()):
+        raise InputError("no recognised columns (need probability and severity, or severity, occurrence and detection)")
+    return rows
+
+
+def evaluate_register(rows):
+    """Return (items, findings, skipped) for a list of hazard rows."""
+    items, findings, skipped = [], [], []
+    for i, row in enumerate(rows, 1):
+        ref = _pick(row, "id") or f"row {i}"
+        name = _pick(row, "hazard") or ""
+        controls = _pick(row, "controls")
+        problems = []
+        p = _num(row, "p", 1, 5, "probability", problems)
+        fmea_row = _pick(row, "o") is not None and _pick(row, "d") is not None
+        s5 = _num(row, "s", 1, 10 if fmea_row else 5, "severity", problems)
+        o = _num(row, "o", 1, 10, "occurrence", problems)
+        d = _num(row, "d", 1, 10, "detection", problems)
+        rp = _num(row, "rp", 1, 5, "residual_probability", problems)
+        rs = _num(row, "rs", 1, 5, "residual_severity", problems)
+        quote = f"{ref}" + (f" ({name})" if name else "")
+        for pr in problems:
+            findings.append({"item": ref, "rule": "valid rating", "value": pr, "severity": "error",
+                             "fix": "Correct the rating to a whole number on the stated scale."})
+        if o is not None and d is not None and s5 is not None:
+            # FMEA rows use severity on the 1-10 scale
+            sv = s5
+            r = calculate_rpn(sv, o, d)
+            items.append({"item": ref, "hazard": name, "method": "fmea", "rpn": r["rpn"], "priority": r["priority"]})
+            if r["priority"] in ("Critical", "High"):
+                findings.append({"item": ref, "rule": "RPN > 100 (heuristic band)", "value": f"{quote}: S{sv} x O{o} x D{d} = RPN {r['rpn']}",
+                                 "severity": "error",
+                                 "fix": "Add a risk control that lowers occurrence or severity, then re-score; do not rely on detection alone."})
+            continue
+        if p is None or s5 is None:
+            if not problems:
+                skipped.append(ref)
+                findings.append({"item": ref, "rule": "rating present", "value": f"{quote}: probability/severity missing",
+                                 "severity": "error", "fix": "Estimate probability (1-5) and severity (1-5); missing data is not scored as zero."})
+            continue
+        init = calculate_risk_level(p, s5)
+        final, basis = init, "initial"
+        if rp is not None or rs is not None:
+            final = calculate_risk_level(rp if rp is not None else p, rs if rs is not None else s5)
+            basis = "residual"
+        items.append({"item": ref, "hazard": name, "method": "matrix", "initial": init["risk_level"], "residual": final["risk_level"] if basis == "residual" else None,
+                      "evaluated": final["risk_level"], "basis": basis})
+        lvl = final["risk_level"]
+        if lvl in ("High", "Unacceptable"):
+            findings.append({"item": ref, "rule": f"{basis} risk {lvl}", "value": f"{quote}: P{rp or p} x S{rs or s5} = {lvl}",
+                             "severity": "error",
+                             "fix": "Add or strengthen a risk control (inherent safety first), record residual P/S, and re-evaluate"
+                                    + ("; design change is mandatory" if lvl == "Unacceptable" else "; otherwise document a benefit-risk rationale")})
+        elif lvl == "Medium" and not controls and basis == "initial":
+            findings.append({"item": ref, "rule": "ALARP rationale missing", "value": f"{quote}: Medium risk, no control or rationale recorded",
+                             "severity": "warning",
+                             "fix": "Add a 'controls' entry: the measure applied, or why further reduction is not practicable (ALARP)."})
+    return items, findings, skipped
+
+
+def render_register(path, rows, items, findings, skipped):
+    lines = [f"Read {len(rows)} hazard row(s) from {path}; scored {len(items)}, unscored {len(skipped)}."]
+    counts = {}
+    for it in items:
+        k = it.get("evaluated") or it.get("priority")
+        counts[k] = counts.get(k, 0) + 1
+    if counts:
+        lines.append("Levels: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    for f in findings:
+        lines.append(f"- [{f['item']}] {f['rule']}: {f['value']}\n    fix: {f['fix']}")
+    lines.append("Matrix and RPN bands are an illustrative template (internal heuristic): align them with your Risk Management Plan.")
+    n = len(findings)
+    lines.append("PASS: no findings" if n == 0 else f"FIX {n} finding(s)")
+    return "\n".join(lines)
+
+
+def die(msg):
+    print(f"BLOCKED: {msg}")
+    sys.exit(2)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Calculate risk levels per ISO 14971 or FMEA RPN",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  # ISO 14971 risk matrix calculation
-  python risk_matrix_calculator.py --probability 3 --severity 4
-
-  # FMEA RPN calculation
-  python risk_matrix_calculator.py --fmea --severity 8 --occurrence 5 --detection 6
-
-  # Interactive mode
-  python risk_matrix_calculator.py --interactive
-
-  # Display risk matrix
-  python risk_matrix_calculator.py --show-matrix
-
-  # Display criteria definitions
-  python risk_matrix_calculator.py --list-criteria
-
-  # JSON output
-  python risk_matrix_calculator.py -p 4 -s 3 --output json
-        """
-    )
-
+        description="Evaluate a hazard register (CSV/JSON) or one rating against a 5x5 risk matrix or FMEA RPN. "
+                    "Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("input", nargs="?", help="hazard register: .csv or .json with probability/severity (and optional residual_*, controls) or severity/occurrence/detection")
     parser.add_argument("-p", "--probability", type=int, help="Probability rating (1-5)")
     parser.add_argument("-s", "--severity", type=int, help="Severity rating (1-5 for risk, 1-10 for FMEA)")
     parser.add_argument("-o", "--occurrence", type=int, help="FMEA occurrence rating (1-10)")
     parser.add_argument("-d", "--detection", type=int, help="FMEA detection rating (1-10)")
     parser.add_argument("--fmea", action="store_true", help="Use FMEA RPN calculation")
-    parser.add_argument("--output", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--format", dest="format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     parser.add_argument("--show-matrix", action="store_true", help="Display risk matrix")
     parser.add_argument("--list-criteria", action="store_true", help="Display probability and severity criteria")
-    parser.add_argument("--interactive", action="store_true", help="Run in interactive mode")
-
-    args = parser.parse_args()
-
-    if args.interactive:
-        interactive_mode()
-        return
+    try:
+        args = parser.parse_args()
+    except SystemExit as e:
+        sys.exit(0 if e.code == 0 else 2)
 
     if args.show_matrix:
         display_risk_matrix()
         return
-
     if args.list_criteria:
         display_criteria()
         return
 
+    if args.input:
+        try:
+            rows = load_rows(args.input)
+        except InputError as e:
+            die(str(e))
+        items, findings, skipped = evaluate_register(rows)
+        if not items and not findings:
+            die("no hazard rows could be read")
+        if not items:
+            die("no row had usable ratings: " + "; ".join(f["value"] for f in findings[:3]))
+        if args.format == "json":
+            print(json.dumps({"source": args.input, "rows_read": len(rows), "scored": len(items), "unscored": skipped,
+                              "items": items, "findings": findings,
+                              "verdict": "PASS" if not findings else f"FIX {len(findings)}"}, indent=2))
+        else:
+            print(render_register(args.input, rows, items, findings, skipped))
+        sys.exit(1 if findings else 0)
+
     if args.fmea:
-        if not all([args.severity, args.occurrence, args.detection]):
-            parser.error("FMEA requires --severity, --occurrence, and --detection")
-
+        if None in (args.severity, args.occurrence, args.detection):
+            die("FMEA requires --severity, --occurrence and --detection (or pass a register file)")
         result = calculate_rpn(args.severity, args.occurrence, args.detection)
+        kind = "fmea"
         if "error" in result:
-            print(f"Error: {result['error']}")
-            sys.exit(1)
-
-        if args.output == "json":
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_result_text(result, "fmea"))
-
-    else:
-        if not all([args.probability, args.severity]):
-            parser.error("Risk calculation requires --probability and --severity")
-
+            die(result["error"])
+        bad = result["priority"] in ("Critical", "High")
+    elif args.probability is not None or args.severity is not None:
+        if args.probability is None or args.severity is None:
+            die("risk calculation requires both --probability and --severity")
         result = calculate_risk_level(args.probability, args.severity)
+        kind = "risk"
         if "error" in result:
-            print(f"Error: {result['error']}")
-            sys.exit(1)
-
-        if args.output == "json":
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_result_text(result, "risk"))
+            die(result["error"])
+        bad = result.get("risk_level") in ("High", "Unacceptable")
+    else:
+        die("give a register file, or --probability and --severity, or --fmea (see --help)")
+    if "error" in result:
+        die(result["error"])
+    result["verdict"] = f"FIX: {result.get('risk_level') or result['priority']} risk" if bad else "PASS"
+    if args.format == "json":
+        print(json.dumps(result, indent=2))
+    else:
+        print(format_result_text(result, kind))
+        print(result["verdict"])
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":

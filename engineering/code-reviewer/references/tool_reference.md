@@ -1,324 +1,97 @@
 # Tool Reference
 
-Read this when running, configuring, or debugging the code-reviewer scripts (`pr_analyzer.py`, `code_quality_checker.py`, `review_report_generator.py`) — full usage, detection lists, thresholds, verdicts, flags, JSON output samples, troubleshooting, and success criteria.
+Per-tool usage for the code-reviewer scripts. All run with `python3`, standard library only, no network.
+Every tool takes `--format text|json` (`--json` is an alias) and exits 0 clean, 1 findings, 2 unusable input.
+Samples that exercise each tool live in `assets/` and are listed in `assets/contract.json`.
 
-## Tools
+## pr_analyzer.py
 
-### PR Analyzer
-
-Analyzes git diff between branches to assess review complexity and identify risks.
-
-```bash
-# Analyze current branch against main
-python scripts/pr_analyzer.py /path/to/repo
-
-# Compare specific branches
-python scripts/pr_analyzer.py . --base main --head feature-branch
-
-# JSON output for integration
-python scripts/pr_analyzer.py /path/to/repo --json
-```
-
-**What it detects:**
-- Hardcoded secrets (passwords, API keys, tokens)
-- SQL injection patterns (string concatenation in queries)
-- Debug statements (debugger, console.log)
-- ESLint rule disabling
-- TypeScript `any` types
-- TODO/FIXME comments
-
-**Output includes:**
-- Complexity score (1-10)
-- Risk categorization (critical, high, medium, low)
-- File prioritization for review order
-- Commit message validation
-
----
-
-### Code Quality Checker
-
-Analyzes source code for structural issues, code smells, and SOLID violations.
+Scans the **added lines** of a unified diff. Input is a diff file, `-` for stdin, or a git repository
+(it then diffs `--base...--head`, default `main...HEAD`).
 
 ```bash
-# Analyze a directory
-python scripts/code_quality_checker.py /path/to/code
-
-# Analyze specific language
-python scripts/code_quality_checker.py . --language python
-
-# JSON output
-python scripts/code_quality_checker.py /path/to/code --json
+python3 scripts/pr_analyzer.py assets/flawed_change.diff
+git diff main...HEAD | python3 scripts/pr_analyzer.py -
+python3 scripts/pr_analyzer.py . --base main --head HEAD --format json
 ```
 
-**What it detects:**
-- Long functions (>50 lines)
-- Large files (>500 lines)
-- God classes (>20 methods)
-- Deep nesting (>4 levels)
-- Too many parameters (>5)
-- High cyclomatic complexity
-- Missing error handling
-- Unused imports
-- Magic numbers
+Rules are scoped by file extension (a rule never fires on a file type it does not apply to):
 
-**Thresholds:**
+| Rule | Severity | Applies to |
+|---|---|---|
+| `hardcoded_secret` (value masked in output; placeholders such as `<...>`, `${...}`, `changeme` ignored) | critical | everything except `.md .rst .txt .lock` |
+| `sql_concatenation` (SQL statement on a line that also concatenates or interpolates) | critical | code files only (py, js, ts, go, java, kt, swift, rb, php, cs, rs, scala) |
+| `debugger` | high | js, jsx, ts, tsx, mjs, cjs |
+| `python_breakpoint` (`breakpoint()`, `pdb.set_trace()`, `import pdb`) | high | py |
+| `console_log`, `disable_eslint` | medium | js/ts family |
+| `any_type` (`: any`, `as any`, `<any>`) | medium | ts, tsx |
+| `todo_fixme` | low | everything except docs and lock files |
 
-| Issue | Threshold |
-|-------|-----------|
-| Long function | >50 lines |
-| Large file | >500 lines |
-| God class | >20 methods |
-| Too many params | >5 |
-| Deep nesting | >4 levels |
-| High complexity | >10 branches |
+Each finding carries `file`, `line` (new-file line number), `quote`, `message` and `fix`. The JSON has
+`risks.{critical,high,medium,low}[]`, `files[]` (category, additions, deletions), `review_order`,
+`next_actions` (at most three), `commit_issues` (repository input only: conventional-commit format and
+72-character subject, advisory, not counted in the exit code) and `summary.complexity_score`.
 
----
+`complexity_score` (1-10) is a review-effort heuristic from file count, changed lines and critical/high
+findings; it estimates how long the review will take, not how buggy the change is. Exit 2 when the input
+is empty, is not a unified diff, or is a directory that is not a git repository.
 
-### Review Report Generator
-
-Combines PR analysis and code quality findings into structured review reports.
+## code_quality_checker.py
 
 ```bash
-# Generate report for current repo
-python scripts/review_report_generator.py /path/to/repo
-
-# Markdown output
-python scripts/review_report_generator.py . --format markdown --output review.md
-
-# Use pre-computed analyses
-python scripts/review_report_generator.py . \
-  --pr-analysis pr_results.json \
-  --quality-analysis quality_results.json
+python3 scripts/code_quality_checker.py ./src
+python3 scripts/code_quality_checker.py ./src --language typescript --format json
 ```
 
-**Report includes:**
-- Review verdict (approve, request changes, block)
-- Score (0-100)
-- Prioritized action items
-- Issue summary by severity
-- Suggested review order
+Python is parsed with `ast`; TypeScript, JavaScript, Go, Swift and Kotlin use regex and brace matching on
+source with comments and strings blanked out.
 
-**Verdicts:**
+| Finding | Rule | Source of threshold |
+|---|---|---|
+| `high_complexity` | cyclomatic complexity over 10 (high above 20) | McCabe, 1976 |
+| `long_function` | over 50 lines | internal heuristic |
+| `too_many_parameters` | over 5 (self/cls excluded) | internal heuristic |
+| `deep_nesting` (Python) | control flow nested over 4 deep | internal heuristic |
+| `god_class` | over 20 methods | internal heuristic |
+| `bare_except`, `swallowed_exception`, `unused_import` (Python) | ast | n/a |
+| `magic_number` | literal of 3+ digits outside constant definitions, test files and common HTTP/size values | internal heuristic |
+| `commented_code` | comment that is a statement, not prose | internal heuristic |
+| `solid_ocp` / `solid_isp` / `solid_dip` | more than 2 type checks / 3+ "not implemented" stubs / over 15 imports | internal heuristic, judgement calls |
 
-| Score | Verdict |
-|-------|---------|
-| 90+ with no high issues | Approve |
-| 75+ with ≤2 high issues | Approve with suggestions |
-| 50-74 | Request changes |
-| <50 or critical issues | Block |
+There is no numeric quality score or letter grade: a smell tally cannot rank two different codebases.
+Exit 2 for a missing path, an empty or unsupported file, a Python syntax error, text with no recognisable
+code, or a directory with nothing parseable. Directories skip `node_modules`, `.git`, `venv`, `dist`,
+`build` and similar.
 
----
+## review_report_generator.py
 
-## Languages Supported
+```bash
+python3 scripts/review_report_generator.py --pr-analysis pr.json --quality-analysis quality.json
+python3 scripts/review_report_generator.py path/to/repo --base main --format markdown --output review.md
+```
 
-| Language | Extensions |
-|----------|------------|
-| Python | `.py` |
-| TypeScript | `.ts`, `.tsx` |
-| JavaScript | `.js`, `.jsx`, `.mjs` |
-| Go | `.go` |
-| Swift | `.swift` |
-| Kotlin | `.kt`, `.kts` |
+Takes the `--format json` output of the two tools, or a path (it runs whichever analysis is missing).
+Verdict by counts: any critical gives `block`; any high gives `request_changes`; any medium or low gives
+`approve_with_suggestions`; otherwise `approve` (exit 0). An analysis that failed or was empty is listed
+under `analyses_not_run` and the report says `PARTIAL`. If neither analysis ran, exit 2.
 
----
+## review_scope.py
+
+```bash
+python3 scripts/review_scope.py --repo . --base main
+python3 scripts/review_scope.py --diff change.diff --spec docs/specs/export.md --format json
+```
+
+Pins the base (or reads a diff file when git is not available), lists commits and files, finds issue
+references, spec candidates and repo standards files, and prints the two reviewer briefs. Exit 2 for a bad
+ref, a non-repository, or an empty or non-diff file.
 
 ## Troubleshooting
 
-| Problem | Cause | Solution |
-|---------|-------|----------|
-| `Error: /path is not a git repository` | PR Analyzer requires a `.git` directory at the target path | Run from inside a git repo or pass the correct repo root path |
-| No changes detected between branches | The `--base` and `--head` refs are identical, or the branch has no diverging commits | Verify branch names with `git branch -a`; use explicit `--base` and `--head` flags |
-| Script times out on large repositories | `git diff` or file analysis exceeds the 30-second (PR Analyzer) or 300-second (Quality Checker) subprocess timeout | Narrow the scope with `--language` filter or analyze a subdirectory instead of the repo root |
-| Unsupported file type error | Code Quality Checker only processes `.py`, `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.go`, `.swift`, `.kt`, `.kts` | Use the `--language` flag to target a supported language, or add extensions to `LANGUAGE_EXTENSIONS` in the script |
-| False-positive hardcoded secrets | Regex pattern matches test fixtures, example strings, or documentation | Review flagged lines manually; the pattern `(password\|secret\|api_key\|token)\s*[=:]\s*['"][^'"]+['"]` intentionally casts a wide net to avoid misses |
-| Review Report shows score of 0 | Multiple critical and high findings compound deductions past the floor | Address critical findings first; each critical risk deducts 15 points and each high risk deducts 10 |
-| Commit message issues flagged incorrectly | PR Analyzer enforces conventional commit format (`feat:`, `fix:`, etc.) | Adopt conventional commits or ignore the `commit_issues` section if your team uses a different convention |
-
----
-
-## Success Criteria
-
-- **Review turnaround under 4 hours:** Automated pre-screening with PR Analyzer reduces manual triage time so reviewers focus on logic, not hygiene.
-- **Zero false-positive critical findings:** Every critical-severity flag (hardcoded secrets, SQL injection) corresponds to a genuine risk requiring human verification.
-- **Code quality score above 80 on all merged PRs:** Teams gate merges on the Quality Checker score, ensuring consistent baseline quality.
-- **100% of PRs reviewed with a structured report:** Every pull request gets a Review Report with verdict, score, and prioritized action items before merge.
-- **Commit message compliance above 95%:** PR Analyzer commit validation drives adoption of conventional commit format across the team.
-- **Reduction in post-merge defects by 30%+:** Systematic detection of code smells, SOLID violations, and risky patterns catches issues before they reach production.
-- **Review order adoption by reviewers:** At least 80% of reviewers follow the suggested file priority order, ensuring security-sensitive files are inspected first.
-
----
-
-## Detailed Tool Reference
-
-### pr_analyzer.py
-
-**Purpose:** Analyzes git diffs between branches to assess pull request complexity, detect risky patterns, prioritize files for review, and validate commit messages.
-
-**Usage:**
-
-```bash
-python scripts/pr_analyzer.py [repo_path] [--base BASE] [--head HEAD] [--json] [--output FILE]
-```
-
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `repo_path` | *(positional)* | `.` | Path to git repository |
-| `--base` | `-b` | `main` | Base branch for comparison |
-| `--head` | `-h` | `HEAD` | Head branch or commit for comparison |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example:**
-
-```bash
-python scripts/pr_analyzer.py /path/to/repo --base main --head feature-branch --json
-```
-
-```json
-{
-  "status": "analyzed",
-  "summary": {
-    "files_changed": 8,
-    "total_additions": 142,
-    "total_deletions": 37,
-    "complexity_score": 4,
-    "complexity_label": "Moderate",
-    "commits": 3
-  },
-  "risks": {
-    "critical": [],
-    "high": [],
-    "medium": [
-      {"name": "console_log", "severity": "medium", "message": "Console statement found (remove for production)", "file": "src/api/handler.js", "count": 2}
-    ],
-    "low": []
-  },
-  "files": [ ... ],
-  "commit_issues": [],
-  "review_order": ["src/auth/middleware.ts", "src/api/handler.js", "..."]
-}
-```
-
-**Output Formats:** Human-readable text report (default) or structured JSON (`--json`).
-
----
-
-### code_quality_checker.py
-
-**Purpose:** Analyzes source files or directories for structural code quality issues, code smells (long functions, god classes, deep nesting, magic numbers, commented code), SOLID principle violations, and cyclomatic complexity.
-
-**Usage:**
-
-```bash
-python scripts/code_quality_checker.py <path> [--recursive] [--language LANG] [--json] [--output FILE]
-```
-
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `path` | *(positional, required)* | | File or directory to analyze |
-| `--recursive` | `-r` | `true` | Recursively analyze directories |
-| `--language` | `-l` | *(all supported)* | Filter by language: `python`, `typescript`, `javascript`, `go`, `swift`, `kotlin` |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example:**
-
-```bash
-python scripts/code_quality_checker.py ./src --language typescript --json
-```
-
-```json
-{
-  "directory": "/absolute/path/to/src",
-  "files_analyzed": 12,
-  "average_score": 82.5,
-  "overall_grade": "B",
-  "total_code_smells": 7,
-  "total_solid_violations": 1,
-  "files": [
-    {
-      "file": "src/service.ts",
-      "language": "typescript",
-      "metrics": {
-        "lines": {"total": 320, "code": 260, "blank": 40, "comment": 20},
-        "functions": 14,
-        "classes": 2,
-        "avg_complexity": 5.3
-      },
-      "quality_score": 78,
-      "grade": "C",
-      "smells": [
-        {"type": "long_function", "severity": "medium", "message": "Function 'processOrder' has 68 lines (max: 50)", "location": "processOrder"}
-      ],
-      "solid_violations": [],
-      "function_details": [ ... ],
-      "class_details": [ ... ]
-    }
-  ]
-}
-```
-
-**Output Formats:** Human-readable text report (default) or structured JSON (`--json`). Files are sorted by quality score ascending (worst first).
-
----
-
-### review_report_generator.py
-
-**Purpose:** Generates comprehensive code review reports by combining PR analysis and code quality findings into a single structured report with verdict, score, prioritized action items, and suggested review order. Can run both sub-tools automatically or accept pre-computed JSON inputs.
-
-**Usage:**
-
-```bash
-python scripts/review_report_generator.py [repo_path] [--pr-analysis FILE] [--quality-analysis FILE] [--format FORMAT] [--json] [--output FILE]
-```
-
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `repo_path` | *(positional)* | `.` | Path to repository |
-| `--pr-analysis` | | *(auto-run)* | Path to pre-computed PR analysis JSON file |
-| `--quality-analysis` | | *(auto-run)* | Path to pre-computed code quality analysis JSON file |
-| `--format` | `-f` | `text` | Output format: `text`, `markdown`, `json` |
-| `--json` | | off | Output as JSON (shortcut for `--format json`) |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example:**
-
-```bash
-python scripts/review_report_generator.py . --format markdown --output review.md
-```
-
-```
-# Code Review Report
-
-**Generated:** 2026-03-21T14:30:00
-**Repository:** /path/to/repo
-
-## Executive Summary
-
-**Verdict:** ✅ APPROVE WITH SUGGESTIONS
-**Score:** 82/100
-**Rationale:** Minor improvements recommended
-
-### Issue Summary
-
-| Severity | Count |
-|----------|-------|
-| Critical | 0     |
-| High     | 1     |
-| Medium   | 3     |
-| Low      | 2     |
-
-## Action Items
-
-1. 🟠 **[P1]** Break down function into smaller, focused units
-2. 🟡 **[P2]** Remove or replace console statements with proper logging
-...
-```
-
-**Output Formats:** Plain text (default), markdown (`--format markdown`), or structured JSON (`--format json` or `--json`). When `--pr-analysis` and `--quality-analysis` are omitted, the tool automatically invokes `pr_analyzer.py` and `code_quality_checker.py` as subprocesses.
+| Problem | Cause | Fix |
+|---|---|---|
+| `neither a diff file nor a git repository` | the path is a directory without git | pass a `.diff` file or run inside the repository |
+| `no changed files found` | empty diff, or text that is not a unified diff | produce it with `git diff base...head` |
+| `cannot diff main...HEAD` | the base ref does not exist locally | pass `--base <existing ref>` |
+| Secret flagged in a fixture | pattern matches `name = "literal"` | replace with an obvious placeholder (`<token>`) or move to an environment variable |
+| Python file skipped | syntax error (reported under `read.skipped`) | fix the syntax first; the file cannot be analysed |

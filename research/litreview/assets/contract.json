@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/litreview_io.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/search_strategy_builder.py",
+      "args": [
+        "assets/sample_question.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/search_strategy_builder.py",
+      "args": [
+        "assets/flawed_question.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/search_strategy_builder.py",
+      "args": [
+        "assets/malformed_question.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/search_strategy_builder.py",
+      "args": [
+        "assets/flawed_question.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/source_quality_scorer.py",
+      "args": [
+        "assets/sample_sources.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/source_quality_scorer.py",
+      "args": [
+        "assets/flawed_sources.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/source_quality_scorer.py",
+      "args": [
+        "assets/malformed_sources.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/source_quality_scorer.py",
+      "args": [
+        "assets/flawed_sources.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/thematic_synthesis_builder.py",
+      "args": [
+        "assets/sample_tagged.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thematic_synthesis_builder.py",
+      "args": [
+        "assets/flawed_tagged.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/thematic_synthesis_builder.py",
+      "args": [
+        "assets/malformed_tagged.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/thematic_synthesis_builder.py",
+      "args": [
+        "assets/flawed_tagged.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

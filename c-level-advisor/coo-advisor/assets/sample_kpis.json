@@ -1,0 +1,8 @@
+{"organization": "Acme Ops (sound)", "kpis": {
+ "efficiency": {"cycle_time": {"actual": 14, "target": 16, "history": [18, 16, 14]},
+  "first_time_completion": {"actual": 92, "target": 90}, "cost_per_transaction": {"actual": 41, "target": 45},
+  "automation_rate": {"actual": 58, "target": 55}},
+ "quality": {"error_rate": {"actual": 1.8, "target": 2}, "rework_pct": {"actual": 4, "target": 5},
+  "customer_satisfaction": {"actual": 4.5, "target": 4.4}, "sla_compliance": {"actual": 97, "target": 95}},
+ "scalability": {"volume_growth_handling": {"actual": 105, "target": 100}, "cost_per_unit_trend": {"actual": 0.95, "target": 1},
+  "capacity_utilization": {"actual": 82, "target": 80}, "bottleneck_count": {"actual": 1, "target": 2}}}}

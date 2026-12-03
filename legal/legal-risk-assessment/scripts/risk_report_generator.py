@@ -2,14 +2,18 @@
 """
 Legal Risk Report Generator
 
-Generates a formatted risk assessment memo in markdown from a risk register
-JSON file. Includes risk matrix visualization, distribution summary,
-top risks, recommended actions, and monitoring plan.
+Turns a risk register JSON file (same format as risk_scorer.py --input) into a
+markdown assessment memo: risk matrix, distribution, category breakdown, top
+risks, actions for ORANGE/RED risks, monitoring plan and escalation summary.
+Every risk is validated first; nothing is defaulted.
 
 Usage:
-    python risk_report_generator.py --input risk_register.json
-    python risk_report_generator.py --input risk_register.json --output memo.md
-    python risk_report_generator.py --input risk_register.json --json
+    python3 risk_report_generator.py --input risk_register.json
+    python3 risk_report_generator.py --input risk_register.json --output memo.md
+    python3 risk_report_generator.py --input risk_register.json --format json
+
+Exit codes: 0 no ORANGE/RED risk, 1 at least one ORANGE/RED risk (memo still printed),
+2 unusable input (one-line message on stderr).
 """
 
 import argparse
@@ -17,296 +21,164 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
+
+from risk_scorer import InputError, load_risks, score_risk
+
+MONITORING: Dict[str, str] = {
+    "GREEN": "Quarterly review", "YELLOW": "Monthly review",
+    "ORANGE": "Bi-weekly review", "RED": "Weekly review (daily during active response)",
+}
+LEVELS = ("RED", "ORANGE", "YELLOW", "GREEN")
 
 
-SEVERITY_LABELS: Dict[int, str] = {1: "Negligible", 2: "Minor", 3: "Moderate", 4: "Major", 5: "Critical"}
-LIKELIHOOD_LABELS: Dict[int, str] = {1: "Remote", 2: "Unlikely", 3: "Possible", 4: "Likely", 5: "Almost Certain"}
-ACTIONS: Dict[str, str] = {"GREEN": "Accept and document. Monitor quarterly.", "YELLOW": "Assign owner. Implement controls. Review monthly.", "ORANGE": "Escalate to senior counsel. Develop contingency plan. Consider outside counsel.", "RED": "Immediate escalation. Assemble response team. Engage outside counsel. Report to board."}
-MONITORING: Dict[str, str] = {"GREEN": "Quarterly review", "YELLOW": "Monthly review", "ORANGE": "Bi-weekly review", "RED": "Weekly review (daily during active response)"}
-
-
-def get_risk_level(score: int) -> str:
-    """Return risk level color based on score."""
-    if score <= 4: return "GREEN"
-    elif score <= 9: return "YELLOW"
-    elif score <= 15: return "ORANGE"
-    return "RED"
-
-
-def get_action(level: str) -> str:
-    return ACTIONS.get(level, "Unknown")
-
-
-def get_monitoring_frequency(level: str) -> str:
-    return MONITORING.get(level, "Unknown")
-
-
-def load_register(filepath: str) -> List[Dict[str, Any]]:
-    """Load risk register from JSON file."""
-    path = Path(filepath)
-    if not path.exists():
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-    try:
-        with open(path, "r") as f:
-            data = json.load(f)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    if isinstance(data, dict) and "risks" in data:
-        return data["risks"]
-    elif isinstance(data, list):
-        return data
-    else:
-        print("Error: Expected 'risks' array or top-level array", file=sys.stderr)
-        sys.exit(1)
-
-
-def enrich_risks(risks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Calculate scores and levels for each risk."""
-    enriched: List[Dict[str, Any]] = []
-    for risk in risks:
-        sev: int = risk.get("severity", 1)
-        lik: int = risk.get("likelihood", 1)
-        score: int = sev * lik
-        level: str = get_risk_level(score)
-        enriched.append({
-            **risk,
-            "score": score,
-            "level": level,
-            "action": get_action(level),
-            "monitoring": get_monitoring_frequency(level),
-            "severity_label": SEVERITY_LABELS.get(sev, "Unknown"),
-            "likelihood_label": LIKELIHOOD_LABELS.get(lik, "Unknown"),
-        })
-    enriched.sort(key=lambda r: r["score"], reverse=True)
-    return enriched
+def enrich(risks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    out = []
+    for r in risks:
+        s = score_risk(r)
+        s["monitoring"] = MONITORING[s["level"]]
+        out.append(s)
+    out.sort(key=lambda r: r["score"], reverse=True)
+    return out
 
 
 def build_matrix(risks: List[Dict[str, Any]]) -> str:
-    """Build ASCII risk matrix showing risk counts per cell."""
-    cell_counts: Dict[tuple, int] = {}
-    for risk in risks:
-        key = (risk["severity"], risk["likelihood"])
-        cell_counts[key] = cell_counts.get(key, 0) + 1
-    lines: List[str] = ["```", "         L=1    L=2    L=3    L=4    L=5"]
+    counts: Dict[tuple, int] = {}
+    for r in risks:
+        k = (r["severity"], r["likelihood"])
+        counts[k] = counts.get(k, 0) + 1
+    from risk_scorer import get_risk_level
+    lines = ["```", "         L=1    L=2    L=3    L=4    L=5"]
     for sev in range(5, 0, -1):
-        row: List[str] = []
+        row = []
         for lik in range(1, 6):
-            score = sev * lik
-            level = get_risk_level(score)[0]  # G/Y/O/R
-            count = cell_counts.get((sev, lik), 0)
-            cell = f"{count}x" if count > 0 else f" {level}"
-            row.append(f"{score:>2d}({cell})")
+            n = counts.get((sev, lik), 0)
+            cell = f"{n}x" if n else f" {get_risk_level(sev * lik)[0]}"
+            row.append(f"{sev * lik:>2d}({cell})")
         lines.append(f"  S={sev}  {'  '.join(row)}")
-    lines.append("  Legend: G=GREEN Y=YELLOW O=ORANGE R=RED  Nx=risk count")
-    lines.append("```")
+    lines += ["  Legend: G=GREEN Y=YELLOW O=ORANGE R=RED  Nx=risk count", "```"]
     return "\n".join(lines)
 
 
 def build_distribution(risks: List[Dict[str, Any]]) -> str:
-    """Build risk distribution summary table."""
-    dist: Dict[str, int] = {"RED": 0, "ORANGE": 0, "YELLOW": 0, "GREEN": 0}
-    for risk in risks:
-        dist[risk["level"]] += 1
-
-    total: int = len(risks)
-    lines: List[str] = [
-        "| Level | Count | Percentage | Action Required |",
-        "|-------|-------|------------|-----------------|",
-    ]
-    for level in ["RED", "ORANGE", "YELLOW", "GREEN"]:
-        count = dist[level]
-        pct = round(100 * count / total, 1) if total > 0 else 0.0
-        action = get_action(level).split(".")[0] + "."
-        lines.append(f"| {level} | {count} | {pct}% | {action} |")
-
-    lines.append(f"| **Total** | **{total}** | **100%** | |")
+    dist = {lv: 0 for lv in LEVELS}
+    for r in risks:
+        dist[r["level"]] += 1
+    total = len(risks)
+    lines = ["| Level | Count | Percentage |", "|-------|-------|------------|"]
+    for lv in LEVELS:
+        lines.append(f"| {lv} | {dist[lv]} | {round(100 * dist[lv] / total, 1)}% |")
+    lines.append(f"| **Total** | **{total}** | **100%** |")
     return "\n".join(lines)
 
 
 def build_top_risks(risks: List[Dict[str, Any]], limit: int = 10) -> str:
-    """Build top risks table."""
-    top = risks[:limit]
-    lines: List[str] = [
-        "| # | Score | Level | Category | Description | Action |",
-        "|---|-------|-------|----------|-------------|--------|",
-    ]
-    for i, risk in enumerate(top, 1):
-        desc = risk.get("description", "N/A")
-        if len(desc) > 50:
-            desc = desc[:47] + "..."
-        lines.append(
-            f"| {i} | {risk['score']} | {risk['level']} | "
-            f"{risk.get('category', 'N/A')} | {desc} | {risk['action'].split('.')[0]}. |"
-        )
-    return "\n".join(lines)
-
-
-def build_monitoring_plan(risks: List[Dict[str, Any]]) -> str:
-    """Build monitoring plan section."""
-    lines: List[str] = [
-        "| Risk Level | Review Frequency | Responsible | Reporting |",
-        "|------------|-----------------|-------------|-----------|",
-        "| RED | Weekly (daily during active response) | General Counsel / Outside Counsel | Board + Executive Team |",
-        "| ORANGE | Bi-weekly | Senior Counsel | Legal Leadership |",
-        "| YELLOW | Monthly | Assigned Risk Owner | Legal Team |",
-        "| GREEN | Quarterly | Legal Operations | Internal Log |",
-    ]
+    lines = ["| # | Score | Level | Category | Description |", "|---|-------|-------|----------|-------------|"]
+    for i, r in enumerate(risks[:limit], 1):
+        d = r["description"].replace("|", "/")
+        lines.append(f"| {i} | {r['score']} | {r['level']} | {r['category']} | {d} |")
     return "\n".join(lines)
 
 
 def build_category_summary(risks: List[Dict[str, Any]]) -> str:
-    """Build category breakdown table."""
-    cats: Dict[str, Dict[str, Any]] = {}
-    for risk in risks:
-        cat = risk.get("category", "Other")
-        if cat not in cats:
-            cats[cat] = {"count": 0, "total_score": 0, "max_score": 0}
-        cats[cat]["count"] += 1
-        cats[cat]["total_score"] += risk["score"]
-        cats[cat]["max_score"] = max(cats[cat]["max_score"], risk["score"])
-
-    sorted_cats = sorted(cats.items(), key=lambda x: x[1]["max_score"], reverse=True)
-    lines: List[str] = [
-        "| Category | Count | Avg Score | Max Score |",
-        "|----------|-------|-----------|-----------|",
-    ]
-    for cat, data in sorted_cats:
-        avg = round(data["total_score"] / data["count"], 1)
-        lines.append(f"| {cat} | {data['count']} | {avg} | {data['max_score']} |")
+    cats: Dict[str, List[int]] = {}
+    for r in risks:
+        cats.setdefault(r["category"], []).append(r["score"])
+    lines = ["| Category | Count | Avg Score | Max Score |", "|----------|-------|-----------|-----------|"]
+    for c, sc in sorted(cats.items(), key=lambda x: max(x[1]), reverse=True):
+        lines.append(f"| {c} | {len(sc)} | {round(sum(sc) / len(sc), 1)} | {max(sc)} |")
     return "\n".join(lines)
 
 
+def build_monitoring_plan() -> str:
+    return "\n".join([
+        "| Risk Level | Review Frequency | Suggested Owner | Reporting |",
+        "|------------|-----------------|-----------------|-----------|",
+        "| RED | Weekly (daily during active response) | General Counsel / outside counsel | Board + executive team |",
+        "| ORANGE | Bi-weekly | Senior counsel | Legal leadership |",
+        "| YELLOW | Monthly | Assigned risk owner | Legal team |",
+        "| GREEN | Quarterly | Legal operations | Internal log |",
+    ])
+
+
 def generate_memo(risks: List[Dict[str, Any]]) -> str:
-    """Generate the full risk assessment memo in markdown."""
     now = datetime.now().strftime("%Y-%m-%d")
-    enriched = enrich_risks(risks)
-
-    scores = [r["score"] for r in enriched]
-    avg_score = round(sum(scores) / len(scores), 1) if scores else 0
-    max_score = max(scores) if scores else 0
-
-    sections: List[str] = []
-
-    # Header
-    sections.append(f"# Legal Risk Assessment Memo\n")
-    sections.append(f"**Date:** {now}  ")
-    sections.append(f"**Total Risks:** {len(enriched)}  ")
-    sections.append(f"**Average Score:** {avg_score}  ")
-    sections.append(f"**Highest Score:** {max_score}  ")
-    sections.append("")
-
-    # Executive Summary
-    red_count = sum(1 for r in enriched if r["level"] == "RED")
-    orange_count = sum(1 for r in enriched if r["level"] == "ORANGE")
-    sections.append("## 1. Executive Summary\n")
-    if red_count > 0:
-        sections.append(f"**CRITICAL:** {red_count} RED-level risk(s) require immediate escalation and response team activation.\n")
-    if orange_count > 0:
-        sections.append(f"**ATTENTION:** {orange_count} ORANGE-level risk(s) require senior counsel review and contingency planning.\n")
-    if red_count == 0 and orange_count == 0:
-        sections.append("No RED or ORANGE risks identified. Current risk posture is within acceptable tolerance.\n")
-
-    # Risk Matrix
-    sections.append("## 2. Risk Matrix\n")
-    sections.append(build_matrix(enriched))
-    sections.append("")
-
-    # Distribution
-    sections.append("## 3. Risk Distribution\n")
-    sections.append(build_distribution(enriched))
-    sections.append("")
-
-    # Category Breakdown
-    sections.append("## 4. Category Breakdown\n")
-    sections.append(build_category_summary(enriched))
-    sections.append("")
-
-    # Top Risks
-    sections.append("## 5. Top Risks\n")
-    sections.append(build_top_risks(enriched))
-    sections.append("")
-
-    # Recommended Actions
-    sections.append("## 6. Recommended Actions\n")
-    for i, risk in enumerate(enriched, 1):
-        if risk["level"] in ("RED", "ORANGE"):
-            sections.append(f"### Risk {i}: {risk.get('description', 'N/A')}")
-            sections.append(f"- **Score:** {risk['score']} ({risk['level']})")
-            sections.append(f"- **Category:** {risk.get('category', 'N/A')}")
-            sections.append(f"- **Action:** {risk['action']}")
-            sections.append(f"- **Monitoring:** {risk['monitoring']}")
-            sections.append("")
-
-    # Monitoring Plan
-    sections.append("## 7. Monitoring Plan\n")
-    sections.append(build_monitoring_plan(enriched))
-    sections.append("")
-
-    # Escalation Summary
-    sections.append("## 8. Escalation Summary\n")
-    if red_count > 0:
-        sections.append("- **Outside counsel engagement:** MANDATORY for RED-level risks")
-    if orange_count > 0:
-        sections.append("- **Senior counsel review:** REQUIRED for ORANGE-level risks")
-    sections.append(f"- **Next review date:** Schedule within {'1 week' if red_count > 0 else '2 weeks' if orange_count > 0 else '1 month'}")
-    sections.append("")
-
-    # Footer
-    sections.append("---\n")
-    sections.append(f"*Generated by Legal Risk Report Generator on {now}*")
-
-    return "\n".join(sections)
+    e = enrich(risks)
+    scores = [r["score"] for r in e]
+    red = sum(r["level"] == "RED" for r in e)
+    orange = sum(r["level"] == "ORANGE" for r in e)
+    s: List[str] = ["# Legal Risk Assessment Memo\n", f"**Date:** {now}  ", f"**Total Risks:** {len(e)}  ",
+                    f"**Average Score:** {round(sum(scores) / len(scores), 1)}  ", f"**Highest Score:** {max(scores)}  ", "",
+                    "## 1. Executive Summary\n"]
+    if red:
+        s.append(f"**CRITICAL:** {red} RED-level risk(s) require immediate escalation and response team activation.\n")
+    if orange:
+        s.append(f"**ATTENTION:** {orange} ORANGE-level risk(s) require senior counsel review and contingency planning.\n")
+    if not red and not orange:
+        s.append("No RED or ORANGE risks in this register.\n")
+    s += ["## 2. Risk Matrix\n", build_matrix(e), "", "## 3. Risk Distribution\n", build_distribution(e), "",
+          "## 4. Category Breakdown\n", build_category_summary(e), "", "## 5. Top Risks\n", build_top_risks(e), "",
+          "## 6. Recommended Actions\n"]
+    flagged = [r for r in e if r["level"] in ("RED", "ORANGE")]
+    if not flagged:
+        s.append("No ORANGE or RED risks; apply the monitoring plan below.\n")
+    for i, r in enumerate(flagged, 1):
+        s += [f"### Risk {i}: {r['description']}", f"- **Score:** {r['score']} ({r['level']})",
+              f"- **Category:** {r['category']}"]
+        if r.get("override"):
+            s.append(f"- **Override:** {r['override']}")
+        s += [f"- **Action:** {r['recommended_action']}", f"- **Monitoring:** {r['monitoring']}", ""]
+    s += ["## 7. Monitoring Plan\n", build_monitoring_plan(), "", "## 8. Escalation Summary\n"]
+    if red:
+        s.append("- **Outside counsel engagement:** required for RED-level risks")
+    if orange:
+        s.append("- **Senior counsel review:** required for ORANGE-level risks")
+    s.append(f"- **Next review date:** within {'1 week' if red else '2 weeks' if orange else '1 month'} (suggested cadence)")
+    s += ["", "---", "*Informational only; not legal advice.*"]
+    return "\n".join(s)
 
 
-def generate_json_metadata(risks: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Generate JSON metadata about the report."""
-    enriched = enrich_risks(risks)
-    dist: Dict[str, int] = {"RED": 0, "ORANGE": 0, "YELLOW": 0, "GREEN": 0}
-    for r in enriched:
+def metadata(risks: List[Dict[str, Any]]) -> Dict[str, Any]:
+    e = enrich(risks)
+    dist = {lv: 0 for lv in LEVELS}
+    for r in e:
         dist[r["level"]] += 1
-
-    scores = [r["score"] for r in enriched]
-    return {
-        "generated": datetime.now().isoformat(),
-        "total_risks": len(enriched),
-        "distribution": dist,
-        "average_score": round(sum(scores) / len(scores), 1) if scores else 0,
-        "max_score": max(scores) if scores else 0,
-        "requires_escalation": dist["RED"] > 0,
-        "risks": enriched,
-    }
+    scores = [r["score"] for r in e]
+    return {"generated": datetime.now().isoformat(), "total_risks": len(e), "distribution": dist,
+            "average_score": round(sum(scores) / len(scores), 1), "max_score": max(scores),
+            "requires_escalation": dist["RED"] > 0, "risks": e}
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Legal Risk Report Generator — generates risk assessment memos"
-    )
-    parser.add_argument("--input", required=True, help="Path to risk register JSON file")
-    parser.add_argument("--output", type=str, help="Save memo to file (markdown)")
-    parser.add_argument("--json", action="store_true", help="Output report metadata as JSON")
-
-    args = parser.parse_args()
-
-    risks = load_register(args.input)
-    if not risks:
-        print("Error: No risks found in input file", file=sys.stderr)
-        sys.exit(1)
-
-    if args.json:
-        metadata = generate_json_metadata(risks)
-        print(json.dumps(metadata, indent=2))
-    else:
-        memo = generate_memo(risks)
-        if args.output:
-            Path(args.output).write_text(memo)
-            print(f"Memo written to {args.output}")
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="Legal Risk Report Generator — markdown memo from a risk register. "
+                    "Exit 0 = no ORANGE/RED risk, 1 = ORANGE/RED present, 2 = unusable input.")
+    ap.add_argument("--input", required=True, help="Path to risk register JSON file")
+    ap.add_argument("--output", type=str, help="Save the markdown memo to this file")
+    ap.add_argument("--format", choices=["text", "json"], default="text", help="text = markdown memo, json = metadata (default text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    args = ap.parse_args()
+    try:
+        risks = load_risks(args.input)
+        meta = metadata(risks)
+        if args.json or args.format == "json":
+            print(json.dumps(meta, indent=2))
         else:
-            print(memo)
+            memo = generate_memo(risks)
+            if args.output:
+                try:
+                    Path(args.output).write_text(memo, encoding="utf-8")
+                except OSError as exc:
+                    raise InputError(f"cannot write {args.output}: {exc.__class__.__name__}")
+                print(f"Memo written to {args.output}")
+            else:
+                print(memo)
+        d = meta["distribution"]
+        return 1 if d["RED"] or d["ORANGE"] else 0
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

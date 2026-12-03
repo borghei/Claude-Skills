@@ -2,8 +2,11 @@
 name: brand-strategist
 description: >
   Brand strategy covering positioning, identity, brand architecture, messaging
-  frameworks, and governance. Use when developing brand positioning, creating
-  messaging frameworks, auditing brand health, or building brand architecture.
+  frameworks, and governance, with three offline checkers that read your own data:
+  a positioning-map check, a brand-architecture naming check and a brand-tracking
+  survey check. Use when developing brand positioning, creating messaging
+  frameworks, auditing brand health survey results, or deciding how to name and
+  structure a brand portfolio.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -168,7 +171,7 @@ Brand Health Dashboard - Q1 2026
 |---------|-------------|------------|
 | Positioning statement passes internally but customers do not repeat it | Positioning built on company perspective, not customer language | Rerun April Dunford methodology with 10+ customer interviews; use verbatim customer phrases |
 | Brand architecture confusion after acquisition | No decision framework for integrating acquired brands | Evaluate using brand_architecture_analyzer.py; score audience overlap and category fit to choose model |
-| NPS declining despite product improvements | Brand perception lagging behind product reality | Run brand health dashboard; invest in rebranding or brand awareness campaign targeting perception gap |
+| NPS declining despite product improvements | Brand perception lagging behind product reality | Run survey check (brand_health_dashboard.py); invest in rebranding or brand awareness campaign targeting perception gap |
 | Multiple sub-brands competing for same audience | House of Brands model applied when Branded House was appropriate | Consolidate overlapping brands; use brand architecture analyzer to validate optimal model |
 | Competitive positioning feels generic | Differentiators are category requirements, not unique advantages | Apply "only-we" test: if a competitor could make the same claim, it is not a differentiator |
 
@@ -178,7 +181,7 @@ Brand Health Dashboard - Q1 2026
 
 - Positioning statement passes the "only-we" test — no competitor could make the same claim
 - 7+ out of 10 customers describe brand value unprompted in interviews
-- Brand health index scores 65+/100 across awareness, perception, consideration, and loyalty
+- Tracking survey check (brand_health_dashboard.py) returns no findings: all of awareness, perception and consideration measured, no falls of 5+ points, targets met
 - Brand architecture model validated by lowest churn and fastest close among A-fit segments
 - Share of voice increases 5+ percentage points within two quarters of brand strategy execution
 - Competitive positioning map shows clear white space between brand and nearest competitor
@@ -197,8 +200,37 @@ Brand Health Dashboard - Q1 2026
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/brand_health_dashboard.py` | Calculate brand health metrics across awareness, perception, consideration, loyalty | `python scripts/brand_health_dashboard.py survey_data.json --json` |
-| `scripts/positioning_map_generator.py` | Generate competitive positioning maps with white space analysis | `python scripts/positioning_map_generator.py competitors.json --demo` |
-| `scripts/brand_architecture_analyzer.py` | Evaluate and recommend brand architecture models for a portfolio | `python scripts/brand_architecture_analyzer.py portfolio.json --json` |
+All three read a JSON file (or `--demo`, which prints `DEMO DATA`), accept `--format text|json` (legacy `--format json` still works) and print a verdict line (`PASS` or `FIX n issues`). Every finding quotes your input, states the rule and gives a fix. Thresholds are internal heuristics and are labelled as such; there is no composite brand score or letter grade, because no category-independent benchmark exists.
+
+| Script | What it checks | Input |
+|--------|----------------|-------|
+| `scripts/positioning_map_generator.py` | Whether any rival sits within 15 units of your brand on a 0-100 two-axis map (the spatial "only-we" test); lists white space | `assets/sample_map.json` |
+| `scripts/brand_architecture_analyzer.py` | Per-brand audience overlap versus how each brand is named today; suggests renames and the model the audiences support | `assets/sample_portfolio.json` |
+| `scripts/brand_health_dashboard.py` | Tracking survey: missing dimensions, impossible values (aided < unaided), falls of 5+ points versus the previous wave, misses against your targets | `assets/sample_survey.json` |
+
+Input shapes are in each script's docstring (`python3 scripts/<name>.py --help`).
+
+### Real example
+
+```
+$ python3 scripts/brand_architecture_analyzer.py assets/flawed_portfolio.json
+BRAND ARCHITECTURE: TechCorp (4 brands, 7 distinct audiences)
+Model the audiences support: Hybrid: different roles for different brands, governed by explicit rules (e.g. Amazon).
+
+  TechCorp Analytics           overlap  17%  supports independent    named branded_house
+  QuickDeploy                  overlap  22%  supports endorsed       named independent
+
+1. [naming_mismatch] "TechCorp Analytics" is named as branded house but audience overlap is 17%
+   rule: overlap above 60% = branded house, below 20% = independent, between = endorsed (internal heuristic)
+   fix:  Rename "TechCorp Analytics" to "Analytics": it serves an audience almost unrelated to the others, so the TechCorp name adds nothing and risks diluting it.
+...
+FIX 4 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on (printed with fixes) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, values out of range (one-line `ERROR:` on stderr) |

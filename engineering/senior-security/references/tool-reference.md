@@ -6,8 +6,8 @@ Read this when you need the full flag tables, usage examples, and output-format 
 
 | Script | Purpose | Usage |
 |--------|---------|-------|
-| [threat_modeler.py](../scripts/threat_modeler.py) | STRIDE threat analysis with risk scoring | `python threat_modeler.py --component "Authentication"` |
-| [secret_scanner.py](../scripts/secret_scanner.py) | Detect hardcoded secrets and credentials | `python secret_scanner.py /path/to/project` |
+| [threat_modeler.py](../scripts/threat_modeler.py) | STRIDE threat analysis with risk scoring | `python3 threat_modeler.py --component "Authentication"` |
+| [secret_scanner.py](../scripts/secret_scanner.py) | Detect hardcoded secrets and credentials | `python3 secret_scanner.py /path/to/project` |
 
 **Threat Modeler Features:**
 - STRIDE analysis for any system component
@@ -32,11 +32,11 @@ Read this when you need the full flag tables, usage examples, and output-format 
 **Usage:**
 
 ```bash
-python threat_modeler.py --component "User Authentication"
-python threat_modeler.py --component "API Gateway" --assets "user_data,tokens" --json
-python threat_modeler.py --component "Database" --output report.txt
-python threat_modeler.py --interactive
-python threat_modeler.py --list-threats
+python3 threat_modeler.py --component "User Authentication"
+python3 threat_modeler.py --component "API Gateway" --assets "user_data,tokens" --json
+python3 threat_modeler.py --component "Database" --output report.txt
+python3 threat_modeler.py --interactive
+python3 threat_modeler.py --list-threats
 ```
 
 **Flags:**
@@ -44,7 +44,7 @@ python threat_modeler.py --list-threats
 | Flag | Short | Type | Required | Description |
 |------|-------|------|----------|-------------|
 | `--component` | `-c` | string | Yes (unless `--interactive` or `--list-threats`) | Component to analyze (e.g., "User Authentication", "API Gateway", "Database") |
-| `--assets` | `-a` | string | No | Comma-separated list of assets to protect |
+| `--assets` | `-a` | string | No | Comma-separated list of assets to protect. With `--design`, a flow whose `data` names one (`_`/`-` read as spaces) counts as sensitive and gets one step more severity, which can turn exit 0 into 1; with `--component` the assets are listed in the report but the generic checklist does not change |
 | `--json` | | flag | No | Output report as JSON instead of text |
 | `--interactive` | `-i` | flag | No | Run guided interactive threat modeling session |
 | `--list-threats` | `-l` | flag | No | List all threats in the built-in database |
@@ -53,7 +53,7 @@ python threat_modeler.py --list-threats
 **Example:**
 
 ```bash
-$ python threat_modeler.py --component "API Gateway" --json --output api-threats.json
+$ python3 threat_modeler.py --component "API Gateway" --json --output api-threats.json
 Report written to api-threats.json
 ```
 
@@ -70,11 +70,11 @@ Report written to api-threats.json
 **Usage:**
 
 ```bash
-python secret_scanner.py /path/to/project
-python secret_scanner.py /path/to/file.py
-python secret_scanner.py /path/to/project --format json --output report.json
-python secret_scanner.py /path/to/project --severity critical
-python secret_scanner.py --list-patterns
+python3 secret_scanner.py /path/to/project
+python3 secret_scanner.py /path/to/file.py
+python3 secret_scanner.py /path/to/project --format json --output report.json
+python3 secret_scanner.py /path/to/project --severity critical
+python3 secret_scanner.py --list-patterns
 ```
 
 **Flags:**
@@ -90,7 +90,7 @@ python secret_scanner.py --list-patterns
 **Example:**
 
 ```bash
-$ python secret_scanner.py ./src --severity high --format json
+$ python3 secret_scanner.py ./src --severity high --format json
 {
   "target": "./src",
   "scan_date": "2026-03-21T10:30:00",

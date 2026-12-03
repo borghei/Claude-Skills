@@ -1,0 +1,6 @@
+{"company_name": "Acme Analytics",
+ "dimensions": ["product", "pricing", "integrations"],
+ "company_scores": {"product": 5, "pricing": 8},
+ "competitors": [
+  {"name": "Rival One", "icp_overlap": "high", "same_problem": true, "funding_millions": 120, "growth_rate_pct": 80, "market_share_pct": 30, "scores": {"product": 9, "pricing": 6, "integrations": 8}},
+  {"name": "Mystery Inc", "scores": {"product": 7}}]}

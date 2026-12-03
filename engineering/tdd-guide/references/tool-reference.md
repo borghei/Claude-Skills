@@ -1,6 +1,6 @@
 # Tool Reference
 
-From a shell, use `python scripts/tdd.py coverage|generate|quality` (see SKILL.md). The Python examples below need `PYTHONPATH=scripts` (or run from `scripts/`).
+From a shell, use `python scripts/tdd.py coverage|generate|quality|phase|fixtures|convert` (see SKILL.md). The Python examples below need `PYTHONPATH=scripts` (or run from `scripts/`).
 
 Complete API reference for the eight TDD Guide scripts. Read this when you need exact module names, constructor parameters, method signatures, or worked usage examples for any script.
 
@@ -10,12 +10,12 @@ Complete API reference for the eight TDD Guide scripts. Read this when you need 
 |------|---------|
 | `test_generator.py` | Generate test cases from requirements/specs |
 | `coverage_analyzer.py` | Parse LCOV/JSON/XML reports, find gaps |
-| `tdd_workflow.py` | Guide red-green-refactor cycles |
-| `framework_adapter.py` | Convert tests between frameworks |
-| `fixture_generator.py` | Generate test data and mocks with seeds |
+| `tdd_workflow.py` | Guide red-green-refactor cycles (CLI: `tdd.py phase`) |
+| `framework_adapter.py` | Framework-specific imports, suites, tests and assertions (CLI: `tdd.py convert`) |
+| `fixture_generator.py` | Generate test data and mocks with seeds (CLI: `tdd.py fixtures`) |
 | `metrics_calculator.py` | Calculate complexity and test quality |
 | `format_detector.py` | Auto-detect language and framework |
-| `output_formatter.py` | Format output for CLI/desktop/CI |
+| `output_formatter.py` | Format output for CLI/desktop/CI (CLI: `tdd.py coverage --format markdown`) |
 
 ---
 

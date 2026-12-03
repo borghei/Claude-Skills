@@ -1,226 +1,171 @@
 #!/usr/bin/env python3
-"""Experiment Prioritizer - Prioritize growth experiments using ICE/RICE scoring.
+"""Experiment Prioritizer - rank growth experiments with ICE or RICE and audit the backlog.
 
-Scores experiment ideas using ICE (Impact, Confidence, Ease) or RICE
-(Reach, Impact, Confidence, Effort) frameworks, ranks them, and generates
-a prioritized experiment roadmap.
+Reads a JSON list (or {"experiments": [...]}) of experiments. Nothing is defaulted: an
+experiment with a missing or out-of-range score is reported and left out of the ranking.
+
+Exit codes: 0 clean, 1 findings (see output), 2 unusable input.
 
 Usage:
-    python experiment_prioritizer.py experiments.json
-    python experiment_prioritizer.py experiments.json --framework rice --json
-    python experiment_prioritizer.py --demo
+    python3 experiment_prioritizer.py experiments.json
+    python3 experiment_prioritizer.py experiments.json --framework rice --format json
+    python3 experiment_prioritizer.py --demo
 """
-
 import argparse
 import json
+import re
 import sys
 
+ICE_FIELDS = {"impact": (1, 10), "confidence": (1, 10), "ease": (1, 10)}
+RICE_FIELDS = {"reach": (1, None), "impact": (0.25, 3), "confidence": (10, 100), "effort": (0.25, 12)}
+# Heuristic cut-offs of this tool, not an external benchmark.
+ICE_BANDS = [(8, "must_do"), (6, "should_do"), (4, "could_do")]
+RICE_BANDS = [(5000, "must_do"), (1000, "should_do"), (200, "could_do")]
+HYP_RE = re.compile(r"\bif\b.+\bthen\b.+\bbecause\b", re.I | re.S)
 
-def score_ice(experiments):
-    """Score experiments using ICE framework."""
-    results = []
-    for exp in experiments:
-        impact = exp.get("impact", 5)
-        confidence = exp.get("confidence", 5)
-        ease = exp.get("ease", 5)
-
-        # Validate scores
-        impact = max(1, min(10, impact))
-        confidence = max(1, min(10, confidence))
-        ease = max(1, min(10, ease))
-
-        ice_score = (impact + confidence + ease) / 3
-
-        results.append({
-            "name": exp.get("name", "Unnamed"),
-            "hypothesis": exp.get("hypothesis", ""),
-            "metric": exp.get("metric", ""),
-            "impact": impact,
-            "confidence": confidence,
-            "ease": ease,
-            "ice_score": round(ice_score, 2),
-            "category": _categorize_score(ice_score, "ice"),
-        })
-
-    results.sort(key=lambda x: x["ice_score"], reverse=True)
-    return results
+DEMO = [
+    {"name": "Onboarding checklist v2", "hypothesis": "If we add a progress bar, then 7-day activation rises 15% because users want to finish checklists", "metric": "7-day activation", "impact": 8, "confidence": 7, "ease": 9},
+    {"name": "Referral incentive test", "hypothesis": "If we offer a $10 credit, then referral rate doubles because the reward lowers the sharing cost", "metric": "referral rate", "impact": 6, "confidence": 8, "ease": 7},
+    {"name": "Pricing page redesign", "hypothesis": "If we simplify pricing, then signup rises 20% because choice overload drops", "metric": "signup rate", "impact": 9, "confidence": 5, "ease": 4},
+]
 
 
-def score_rice(experiments):
-    """Score experiments using RICE framework."""
-    results = []
-    for exp in experiments:
-        reach = exp.get("reach", 1000)  # Users affected per quarter
-        impact = exp.get("impact", 1)  # 0.25, 0.5, 1, 2, 3
-        confidence = exp.get("confidence", 80)  # Percentage
-        effort = exp.get("effort", 1)  # Person-months
-
-        # Validate
-        impact = max(0.25, min(3, impact))
-        confidence = max(10, min(100, confidence))
-        effort = max(0.25, min(12, effort))
-
-        rice_score = (reach * impact * (confidence / 100)) / effort
-
-        results.append({
-            "name": exp.get("name", "Unnamed"),
-            "hypothesis": exp.get("hypothesis", ""),
-            "metric": exp.get("metric", ""),
-            "reach": reach,
-            "impact": impact,
-            "confidence": confidence,
-            "effort": effort,
-            "rice_score": round(rice_score, 1),
-            "category": _categorize_score(rice_score, "rice"),
-        })
-
-    results.sort(key=lambda x: x["rice_score"], reverse=True)
-    return results
+def band(score, bands):
+    for floor, label in bands:
+        if score >= floor:
+            return label
+    return "backlog"
 
 
-def _categorize_score(score, framework):
-    if framework == "ice":
-        if score >= 8:
-            return "must_do"
-        elif score >= 6:
-            return "should_do"
-        elif score >= 4:
-            return "could_do"
-        return "backlog"
-    else:  # RICE
-        if score >= 5000:
-            return "must_do"
-        elif score >= 1000:
-            return "should_do"
-        elif score >= 200:
-            return "could_do"
-        return "backlog"
+def audit(experiments, framework):
+    fields = ICE_FIELDS if framework == "ice" else RICE_FIELDS
+    scored, findings = [], []
+    for i, exp in enumerate(experiments, 1):
+        if not isinstance(exp, dict):
+            findings.append({"experiment": f"#{i}", "rule": "shape", "quote": repr(exp)[:60],
+                             "fix": "Each experiment must be an object with name and score fields."})
+            continue
+        name = str(exp.get("name") or f"#{i}")
+        bad = False
+        vals = {}
+        for f, (lo, hi) in fields.items():
+            v = exp.get(f)
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                findings.append({"experiment": name, "rule": f"{f} missing", "quote": f"{f}={v!r}",
+                                 "fix": f"Set \"{f}\" to a number" + (f" between {lo} and {hi}." if hi else f" >= {lo}.")})
+                bad = True
+            elif v < lo or (hi is not None and v > hi):
+                findings.append({"experiment": name, "rule": f"{f} out of range", "quote": f"{f}={v}",
+                                 "fix": f"Rescale {f} into {lo}..{hi}; excluded from ranking until fixed."})
+                bad = True
+            else:
+                vals[f] = v
+        hyp = str(exp.get("hypothesis") or "")
+        if not HYP_RE.search(hyp):
+            m = str(exp.get("metric") or "<metric>")
+            findings.append({"experiment": name, "rule": "hypothesis not in If/then/because form (standard growth practice)",
+                             "quote": hyp or "(empty)",
+                             "fix": f"Rewrite as: If we [{name}], then [{m}] will [rise/fall] by [X%] because [reason]."})
+        if not exp.get("metric"):
+            findings.append({"experiment": name, "rule": "no success metric", "quote": "metric=(empty)",
+                             "fix": "Add \"metric\": the one number that decides ship / iterate / kill."})
+        if bad:
+            continue
+        if framework == "ice":
+            score = round((vals["impact"] + vals["confidence"] + vals["ease"]) / 3, 2)
+            cat = band(score, ICE_BANDS)
+        else:
+            score = round(vals["reach"] * vals["impact"] * vals["confidence"] / 100 / vals["effort"], 1)
+            cat = band(score, RICE_BANDS)
+        scored.append({"name": name, "hypothesis": hyp, "metric": exp.get("metric", ""), **vals,
+                       f"{framework}_score": score, "category": cat})
+    scored.sort(key=lambda r: r[f"{framework}_score"], reverse=True)
+    return scored, findings
 
 
-def calculate_sample_size(baseline_rate, mde, alpha=0.05, power=0.8):
-    """Calculate required sample size per variant (normal approximation)."""
-    # Z-scores
-    z_alpha = 1.96 if alpha == 0.05 else 2.576  # 95% or 99%
-    z_beta = 0.842 if power == 0.8 else 1.282  # 80% or 90%
-
-    effect = baseline_rate * mde
-    n = 2 * ((z_alpha + z_beta) ** 2) * baseline_rate * (1 - baseline_rate) / (effect ** 2)
-    return int(n) + 1
+def roadmap(scored, capacity):
+    return [{"sprint": n + 1, "experiments": [e["name"] for e in scored[s:s + capacity]]}
+            for n, s in enumerate(range(0, len(scored), capacity))]
 
 
-def generate_roadmap(scored_experiments, capacity_per_sprint=3):
-    """Generate a sprint-based experiment roadmap."""
-    sprints = []
-    remaining = list(scored_experiments)
-    sprint_num = 1
-
-    while remaining:
-        sprint = {
-            "sprint": sprint_num,
-            "experiments": remaining[:capacity_per_sprint],
-        }
-        sprints.append(sprint)
-        remaining = remaining[capacity_per_sprint:]
-        sprint_num += 1
-
-    return sprints
+def next_actions(scored, findings, framework):
+    acts = []
+    if findings:
+        acts.append(f"Fix the {len(findings)} finding(s) above; unscored experiments cannot be ranked.")
+    if scored:
+        acts.append(f"Run \"{scored[0]['name']}\" first ({framework.upper()} {scored[0][framework + '_score']}).")
+        acts.append("Size the test before launch: baseline rate and MDE decide the sample (see SKILL.md, sample size).")
+    return acts[:3]
 
 
-def get_demo_data():
-    return [
-        {"name": "Onboarding checklist v2", "hypothesis": "Adding progress bar increases activation by 15%", "metric": "7-day activation", "impact": 8, "confidence": 7, "ease": 9},
-        {"name": "Referral incentive test", "hypothesis": "Offering $10 credit doubles referral rate", "metric": "referral rate", "impact": 6, "confidence": 8, "ease": 7},
-        {"name": "Pricing page redesign", "hypothesis": "Simplified pricing increases signup by 20%", "metric": "signup rate", "impact": 9, "confidence": 5, "ease": 4},
-        {"name": "Email win-back sequence", "hypothesis": "4-email sequence reactivates 10% of churned", "metric": "reactivation rate", "impact": 5, "confidence": 6, "ease": 8},
-        {"name": "Social proof on landing page", "hypothesis": "Adding testimonials increases conversion by 10%", "metric": "landing page CVR", "impact": 6, "confidence": 7, "ease": 9},
-        {"name": "Free tool launch", "hypothesis": "Free calculator drives 500 signups/month", "metric": "monthly signups", "impact": 7, "confidence": 4, "ease": 3},
-        {"name": "In-app upgrade prompt", "hypothesis": "Context-triggered prompt increases upgrades by 25%", "metric": "upgrade rate", "impact": 8, "confidence": 6, "ease": 6},
-    ]
+def render(res):
+    fw = res["framework"]
+    out = [f"EXPERIMENT PRIORITIZATION ({fw.upper()})" + ("  DEMO DATA" if res["demo"] else ""),
+           f"Read {res['read']} experiments; ranked {len(res['ranked'])}; "
+           f"{res['read'] - len(res['ranked'])} left out."]
+    for n, e in enumerate(res["ranked"], 1):
+        out.append(f"  {n}. {e['name']}  {fw.upper()}={e[fw + '_score']}  [{e['category']}]")
+    if res["roadmap"]:
+        out.append("Roadmap:")
+        out += [f"  Sprint {s['sprint']}: " + ", ".join(s["experiments"]) for s in res["roadmap"]]
+    if res["findings"]:
+        out.append("Findings:")
+        for f in res["findings"]:
+            out.append(f"  - {f['experiment']}: {f['rule']} (\"{f['quote']}\")\n      fix: {f['fix']}")
+    if res["next_actions"]:
+        out.append("Next actions:")
+        out += [f"  {i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    out.append(res["verdict"])
+    return "\n".join(out)
 
 
-def format_report(scored, framework, roadmap=None):
-    """Format human-readable report."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append(f"EXPERIMENT PRIORITIZATION ({framework.upper()} Framework)")
-    lines.append("=" * 70)
-
-    score_key = f"{framework}_score"
-
-    if framework == "ice":
-        lines.append(f"{'Rank':>4} {'Experiment':<30} {'I':>3} {'C':>3} {'E':>3} {'ICE':>6} {'Category':>10}")
-        lines.append("-" * 65)
-        for i, exp in enumerate(scored, 1):
-            lines.append(
-                f"{i:>4} {exp['name']:<30} {exp['impact']:>3} {exp['confidence']:>3} "
-                f"{exp['ease']:>3} {exp[score_key]:>6.1f} {exp['category']:>10}"
-            )
-    else:
-        lines.append(f"{'Rank':>4} {'Experiment':<25} {'R':>6} {'I':>4} {'C':>4} {'E':>4} {'RICE':>8} {'Cat':>10}")
-        lines.append("-" * 70)
-        for i, exp in enumerate(scored, 1):
-            lines.append(
-                f"{i:>4} {exp['name']:<25} {exp['reach']:>6} {exp['impact']:>4} "
-                f"{exp['confidence']:>4} {exp['effort']:>4} {exp[score_key]:>8.0f} {exp['category']:>10}"
-            )
-
-    lines.append("")
-
-    # Category summary
-    categories = {}
-    for exp in scored:
-        cat = exp["category"]
-        categories[cat] = categories.get(cat, 0) + 1
-    lines.append("--- CATEGORY SUMMARY ---")
-    for cat, count in sorted(categories.items()):
-        lines.append(f"  {cat}: {count} experiments")
-    lines.append("")
-
-    # Roadmap
-    if roadmap:
-        lines.append("--- SPRINT ROADMAP ---")
-        for sprint in roadmap:
-            names = [e["name"] for e in sprint["experiments"]]
-            lines.append(f"  Sprint {sprint['sprint']}: {', '.join(names)}")
-
-    return "\n".join(lines)
+class _OneLineParser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"Error: {message}", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Prioritize growth experiments with ICE/RICE")
-    parser.add_argument("input", nargs="?", help="JSON file with experiment data")
-    parser.add_argument("--framework", choices=["ice", "rice"], default="ice", help="Scoring framework")
-    parser.add_argument("--capacity", type=int, default=3, help="Experiments per sprint")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
-
-    if args.demo:
-        experiments = get_demo_data()
-    elif args.input:
+    p = _OneLineParser(description="Prioritize growth experiments with ICE/RICE")
+    p.add_argument("input", nargs="?", help="JSON file: list of experiments")
+    p.add_argument("--input", dest="input_opt", help="same as the positional file; - reads stdin")
+    p.add_argument("--framework", choices=["ice", "rice"], default="ice")
+    p.add_argument("--capacity", type=int, default=3, help="experiments per sprint (default 3)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_const", const="json", dest="format", help="alias for --format json")
+    p.add_argument("--demo", action="store_true", help="run on labelled demo data")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    if a.capacity < 1:
+        print("Error: --capacity must be >= 1", file=sys.stderr)
+        return 2
+    if a.demo:
+        data = DEMO
+    elif path:
         try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            experiments = data if isinstance(data, list) else data.get("experiments", [])
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
+            if path == "-":
+                raw = json.load(sys.stdin)
+            else:
+                with open(path, encoding="utf-8") as fh:
+                    raw = json.load(fh)
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            print(f"Error: cannot read {path} as JSON: {e}", file=sys.stderr)
+            return 2
+        data = raw.get("experiments") if isinstance(raw, dict) else raw
     else:
-        parser.print_help()
-        sys.exit(1)
-
-    if args.framework == "ice":
-        scored = score_ice(experiments)
-    else:
-        scored = score_rice(experiments)
-
-    roadmap = generate_roadmap(scored, args.capacity)
-
-    if args.json_output:
-        print(json.dumps({"experiments": scored, "roadmap": roadmap}, indent=2))
-    else:
-        print(format_report(scored, args.framework, roadmap))
+        print("Error: give an experiments JSON file or --demo", file=sys.stderr)
+        return 2
+    if not isinstance(data, list) or not data:
+        print("Error: expected a non-empty list of experiments (or {\"experiments\": [...]})", file=sys.stderr)
+        return 2
+    scored, findings = audit(data, a.framework)
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issues"
+    res = {"framework": a.framework, "demo": a.demo, "read": len(data), "ranked": scored,
+           "roadmap": roadmap(scored, a.capacity), "findings": findings,
+           "next_actions": next_actions(scored, findings, a.framework), "verdict": verdict}
+    print(json.dumps(res, indent=2) if a.format == "json" else render(res))
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

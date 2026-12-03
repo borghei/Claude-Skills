@@ -129,9 +129,44 @@ class APIScoringEngine:
             ScoreCategory.PERFORMANCE: 15.0
         }
     
+    @staticmethod
+    def _inline_parameter_refs(spec: Dict[str, Any]) -> Dict[str, Any]:
+        """Replace local parameter $refs (#/components/parameters/X) with the referenced object."""
+        def resolve(ref):
+            target = spec
+            for part in ref.lstrip('#/').split('/'):
+                target = target.get(part) if isinstance(target, dict) else None
+            return target if isinstance(target, dict) else None
+
+        def fix(params):
+            out = []
+            for p in params if isinstance(params, list) else []:
+                if isinstance(p, dict) and isinstance(p.get('$ref'), str):
+                    p = resolve(p['$ref']) or p
+                out.append(p)
+            return out
+
+        result = dict(spec)
+        paths = {}
+        for path, item in (spec.get('paths') or {}).items():
+            if not isinstance(item, dict):
+                paths[path] = item
+                continue
+            item = dict(item)
+            for key, op in list(item.items()):
+                if key == 'parameters':
+                    item[key] = fix(op)
+                elif isinstance(op, dict) and 'parameters' in op:
+                    op = dict(op)
+                    op['parameters'] = fix(op['parameters'])
+                    item[key] = op
+            paths[path] = item
+        result['paths'] = paths
+        return result
+
     def score_api(self, spec: Dict[str, Any]) -> APIScorecard:
         """Generate comprehensive API scorecard."""
-        self.spec = spec
+        self.spec = self._inline_parameter_refs(spec)
         self.scorecard = APIScorecard()
         
         # Extract basic API info
@@ -1568,6 +1603,34 @@ class APIScoringEngine:
         return "\n".join(lines)
 
 
+def spec_problem(spec, label="specification"):
+    """Return a one-line reason when `spec` is not an analysable OpenAPI/Swagger document, else None."""
+    if not isinstance(spec, dict):
+        return f"{label} must be a JSON object, got {type(spec).__name__}"
+    if not (isinstance(spec.get("openapi"), str) or isinstance(spec.get("swagger"), str)):
+        return f"{label} has no 'openapi' or 'swagger' version field, so it is not an OpenAPI/Swagger document"
+    paths = spec.get("paths")
+    if not isinstance(paths, dict) or not paths:
+        return f"{label} has no 'paths' to analyse"
+    methods = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+    ops = 0
+    for p, item in paths.items():
+        if not isinstance(item, dict):
+            return f"{label} path '{p}' must be an object, got {type(item).__name__}"
+        for m in methods:
+            if m not in item:
+                continue
+            op = item[m]
+            if not isinstance(op, dict):
+                return f"{label} operation '{m.upper()} {p}' must be an object, got {type(op).__name__}"
+            if "responses" in op and not isinstance(op["responses"], dict):
+                return f"{label} 'responses' of '{m.upper()} {p}' must be an object, got {type(op['responses']).__name__}"
+            ops += 1
+    if not ops:
+        return f"{label} has no operations (get/post/put/patch/delete) under 'paths'"
+    return None
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -1617,6 +1680,11 @@ Examples:
         print(f"Error: Invalid JSON in '{args.spec_file}': {e}", file=sys.stderr)
         return 2
     
+    problem = spec_problem(spec, f"'{args.spec_file}'")
+    if problem:
+        print(f"Error: {problem}.", file=sys.stderr)
+        return 2
+
     # Initialize scoring engine and generate scorecard
     engine = APIScoringEngine()
     
@@ -1632,6 +1700,10 @@ Examples:
     else:
         output = engine.generate_text_report()
     
+    if args.format == 'text':
+        output += (f"\nVERDICT: grade {scorecard.overall_grade} ({scorecard.overall_score:.1f}/100)"
+                   + (f", minimum {args.min_grade}\n" if args.min_grade else "; no --min-grade set, so exit 0\n"))
+
     # Write output
     if args.output:
         try:

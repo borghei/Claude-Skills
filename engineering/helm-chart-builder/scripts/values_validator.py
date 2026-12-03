@@ -139,8 +139,8 @@ class ValuesValidator:
                 severity="critical",
                 category="security",
                 path=what,
-                message=f"Plaintext secret in values: {what}.",
-                recommendation="Reference an existing Secret (existingSecret / secretKeyRef) or use External Secrets / SOPS.",
+                message=f"Plaintext secret in values: `{what}` (value not echoed).",
+                recommendation=(f"Remove the literal and set `existingSecret: <secret-name>`; read it in the template with secretKeyRef (or use External Secrets / SOPS). Rotate the exposed credential." ),
             ))
 
     def _get(self, path: str, default=None):
@@ -156,8 +156,8 @@ class ValuesValidator:
                 severity="warning",
                 category="resources",
                 path="resources",
-                message="No resource limits or requests defined.",
-                recommendation="Add resources.limits and resources.requests for CPU and memory.",
+                message="No `resources:` block found in values.",
+                recommendation="Add `resources:\n  requests: {cpu: 100m, memory: 128Mi}\n  limits: {memory: 256Mi}` (sizes are placeholders: set from observed usage).",
             ))
             return
 
@@ -175,11 +175,11 @@ class ValuesValidator:
         else:
             if "cpu" not in limits:
                 self.findings.append(Finding(
-                    severity="warning",
+                    severity="info",
                     category="resources",
                     path="resources.limits.cpu",
-                    message="CPU limit not set.",
-                    recommendation="Set resources.limits.cpu (e.g., '500m').",
+                    message="CPU limit not set (heuristic: many teams omit CPU limits on purpose to avoid throttling).",
+                    recommendation="Set resources.limits.cpu only if you need a hard cap, e.g. `cpu: 500m` (placeholder).",
                 ))
             if "memory" not in limits:
                 self.findings.append(Finding(
@@ -209,8 +209,8 @@ class ValuesValidator:
                 severity="warning",
                 category="security",
                 path="securityContext",
-                message="No security context defined.",
-                recommendation="Add securityContext with runAsNonRoot, readOnlyRootFilesystem, allowPrivilegeEscalation.",
+                message="Neither `securityContext` nor `podSecurityContext` is set.",
+                recommendation="Add `securityContext:\n  runAsNonRoot: true\n  readOnlyRootFilesystem: true\n  allowPrivilegeEscalation: false`.",
             ))
             return
 
@@ -220,7 +220,7 @@ class ValuesValidator:
                     severity="warning",
                     category="security",
                     path="securityContext.runAsNonRoot",
-                    message="runAsNonRoot is not set to true.",
+                    message=f"securityContext.runAsNonRoot is `{sec_ctx.get('runAsNonRoot', 'unset')}`, not true.",
                     recommendation="Set securityContext.runAsNonRoot: true.",
                 ))
 
@@ -238,7 +238,7 @@ class ValuesValidator:
                     severity="warning",
                     category="security",
                     path="securityContext.allowPrivilegeEscalation",
-                    message="allowPrivilegeEscalation is not explicitly set to false.",
+                    message=f"securityContext.allowPrivilegeEscalation is `{sec_ctx.get('allowPrivilegeEscalation', 'unset')}`, not false.",
                     recommendation="Set securityContext.allowPrivilegeEscalation: false.",
                 ))
 
@@ -254,16 +254,16 @@ class ValuesValidator:
                 severity="warning",
                 category="image",
                 path="image.tag",
-                message="Image tag is empty or not set.",
-                recommendation="Set image.tag to a specific version (not 'latest').",
+                message=f"image.tag is `{tag!r}` (empty or unset).",
+                recommendation="Set `image.tag: \"<release you deploy, e.g. 2.4.1>\"` or an image digest.",
             ))
         elif str(tag).lower() == "latest":
             self.findings.append(Finding(
                 severity="warning",
                 category="image",
                 path="image.tag",
-                message="Image tag is 'latest', which is non-deterministic.",
-                recommendation="Pin image.tag to a specific version for reproducible deployments.",
+                message="image.tag is `latest`, which is non-deterministic.",
+                recommendation="Replace `tag: latest` with `tag: \"<release you deploy, e.g. 2.4.1>\"`.",
             ))
 
         pull_policy = image.get("pullPolicy", "")
@@ -290,8 +290,8 @@ class ValuesValidator:
                     severity="info",
                     category="availability",
                     path="replicaCount",
-                    message=f"replicaCount is {replicas}. Single replica has no redundancy.",
-                    recommendation="Set replicaCount >= 2 for production environments.",
+                    message=f"replicaCount is {replicas}: a single replica has no redundancy (heuristic, ignore for dev).",
+                    recommendation="Set `replicaCount: 2` (or more) in the production values file.",
                 ))
 
     def _check_service(self):
@@ -306,16 +306,16 @@ class ValuesValidator:
                 severity="info",
                 category="networking",
                 path="service.type",
-                message="Service type is NodePort.",
-                recommendation="Consider ClusterIP with Ingress for production. NodePort exposes ports on all nodes.",
+                message="service.type is `NodePort`.",
+                recommendation="Set `service.type: ClusterIP` and expose it through `ingress.enabled: true`.",
             ))
         elif svc_type == "LoadBalancer":
             self.findings.append(Finding(
                 severity="info",
                 category="networking",
                 path="service.type",
-                message="Service type is LoadBalancer (creates cloud LB per service).",
-                recommendation="Consider using Ingress to consolidate multiple services behind one LB.",
+                message="service.type is `LoadBalancer` (one cloud load balancer per service).",
+                recommendation="Set `service.type: ClusterIP` and expose it through `ingress.enabled: true`.",
             ))
 
     def _check_ingress(self):
@@ -332,8 +332,8 @@ class ValuesValidator:
                 severity="warning",
                 category="networking",
                 path="ingress.tls",
-                message="Ingress is enabled but TLS is not configured.",
-                recommendation="Configure ingress.tls for encrypted traffic.",
+                message="ingress.enabled is `true` but ingress.tls is not set.",
+                recommendation="Add `ingress.tls:` with a `secretName` and `hosts` list (or cert-manager annotations).",
             ))
 
         if not ingress.get("className") and not ingress.get("ingressClassName"):
@@ -356,7 +356,7 @@ class ValuesValidator:
                 category="reliability",
                 path="livenessProbe",
                 message="No liveness probe configured.",
-                recommendation="Add livenessProbe to enable automatic restart on failure.",
+                recommendation="Add `livenessProbe: {httpGet: {path: /healthz, port: http}}` (path/port are placeholders).",
             ))
 
         if not readiness:
@@ -365,7 +365,7 @@ class ValuesValidator:
                 category="reliability",
                 path="readinessProbe",
                 message="No readiness probe configured.",
-                recommendation="Add readinessProbe to prevent traffic to unready pods.",
+                recommendation="Add `readinessProbe: {httpGet: {path: /ready, port: http}}` (path/port are placeholders).",
             ))
 
     def _check_autoscaling(self):
@@ -384,20 +384,27 @@ class ValuesValidator:
             ))
 
 
-def format_text(findings: List[Finding], values_file: str) -> str:
-    """Format as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("HELM VALUES VALIDATION REPORT")
-    lines.append("=" * 60)
-    lines.append(f"\nValues file: {values_file}")
+SEV_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
+
+def verdict(findings: List[Finding]) -> str:
+    n = sum(1 for f in findings if f.severity in ("critical", "warning"))
+    return "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}"
+
+
+def next_actions(findings: List[Finding]) -> List[str]:
+    ranked = sorted(findings, key=lambda f: SEV_ORDER[f.severity])
+    return [f"{f.path}: {f.recommendation.splitlines()[0]}" for f in ranked[:3]]
+
+
+def format_text(findings: List[Finding], values_file: str, top_keys: int) -> str:
+    """Format as human-readable text."""
+    lines = [f"HELM VALUES VALIDATION: {values_file}",
+             f"Read: {top_keys} top-level keys"]
     critical = [f for f in findings if f.severity == "critical"]
     warnings = [f for f in findings if f.severity == "warning"]
     info = [f for f in findings if f.severity == "info"]
-
     lines.append(f"Findings: {len(critical)} critical, {len(warnings)} warnings, {len(info)} info")
-    lines.append("-" * 60)
 
     for severity, group in [("CRITICAL", critical), ("WARNING", warnings), ("INFO", info)]:
         if not group:
@@ -405,75 +412,82 @@ def format_text(findings: List[Finding], values_file: str) -> str:
         lines.append(f"\n[{severity}]")
         for f in group:
             lines.append(f"  [{f.category}] {f.path}: {f.message}")
-            lines.append(f"    Fix: {f.recommendation}")
-            lines.append("")
+            for i, fix in enumerate(f.recommendation.splitlines()):
+                lines.append(("    Fix: " if i == 0 else "         ") + fix)
 
-    if not findings:
-        lines.append("\nNo issues found. Values follow best practices.")
-
-    lines.append("=" * 60)
+    acts = next_actions(findings)
+    if acts:
+        lines.append("\nNext actions:")
+        for i, a in enumerate(acts, 1):
+            lines.append(f"  {i}. {a}")
+    lines.append(f"\n{verdict(findings)}")
     return "\n".join(lines)
-
-
-def format_json(findings: List[Finding], values_file: str) -> str:
-    """Format as JSON."""
-    return json.dumps({
-        "values_file": values_file,
-        "findings": [asdict(f) for f in findings],
-        "summary": {
-            "total": len(findings),
-            "critical": sum(1 for f in findings if f.severity == "critical"),
-            "warnings": sum(1 for f in findings if f.severity == "warning"),
-            "info": sum(1 for f in findings if f.severity == "info"),
-        }
-    }, indent=2)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate Helm values files against best practices."
+        description="Validate Helm values files against best practices. "
+                    "Exit 0 clean (info findings allowed), 1 critical or warning findings, "
+                    "2 unusable input (missing, unreadable or not key: value YAML)."
     )
-    parser.add_argument("--chart", "-c", help="Path to Helm chart directory (for context)")
-    parser.add_argument("--values", "-v", nargs="+", required=True, help="Path(s) to values file(s)")
+    parser.add_argument("files", nargs="*", help="Values file(s) (same as --values)")
+    parser.add_argument("--chart", "-c", help="Path to Helm chart directory (to locate relative values files)")
+    parser.add_argument("--values", "-v", nargs="+", default=[], help="Path(s) to values file(s)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    as_json = args.format == "json" or args.json
+
+    targets = list(args.values) + list(args.files)
+    if not targets:
+        print("Error: give at least one values file (positional or --values).", file=sys.stderr)
+        sys.exit(2)
 
     exit_code = 0
+    unusable = False
     all_results = []
 
-    for values_file in args.values:
+    for values_file in targets:
         path = Path(values_file)
-        if not path.exists():
-            # Try relative to chart directory
-            if args.chart:
-                path = Path(args.chart) / values_file
-            if not path.exists():
-                print(f"Error: Values file not found: {values_file}", file=sys.stderr)
-                exit_code = 2
-                continue
+        if not path.is_file() and args.chart:
+            path = Path(args.chart) / values_file
+        if not path.is_file():
+            print(f"Error: Values file not found: {values_file}", file=sys.stderr)
+            unusable = True
+            continue
+        try:
+            content = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            print(f"Error: {path} is not readable UTF-8 text.", file=sys.stderr)
+            unusable = True
+            continue
 
-        content = path.read_text()
-        vp = ValuesParser()
-        values = vp.parse(content)
+        values = ValuesParser().parse(content)
+        if not values:
+            print(f"Error: {path} has no `key: value` YAML content.", file=sys.stderr)
+            unusable = True
+            continue
 
-        validator = ValuesValidator(values, str(path), raw=content)
-        findings = validator.validate()
+        findings = ValuesValidator(values, str(path), raw=content).validate()
 
-        if args.format == "json":
+        if as_json:
             all_results.append({
                 "file": str(path),
+                "verdict": verdict(findings),
+                "read": {"top_level_keys": len(values)},
                 "findings": [asdict(f) for f in findings],
+                "next_actions": next_actions(findings),
             })
         else:
-            print(format_text(findings, str(path)))
+            print(format_text(findings, str(path), len(values)))
 
-        if any(f.severity == "critical" for f in findings):
+        if any(f.severity in ("critical", "warning") for f in findings):
             exit_code = 1
 
-    if args.format == "json":
+    if as_json:
         print(json.dumps({"results": all_results}, indent=2))
 
-    sys.exit(exit_code)
+    sys.exit(2 if unusable else exit_code)
 
 
 if __name__ == "__main__":

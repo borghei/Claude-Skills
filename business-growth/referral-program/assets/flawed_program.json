@@ -1,0 +1,2 @@
+{"business": {"avg_customer_ltv": 300, "avg_first_payment": 40, "other_channel_cac": 60, "active_users": 10000, "avg_monthly_revenue_per_customer": 10},
+ "program": {"referrer_reward": 60, "referred_reward": 40, "avg_invitations_per_user": 0.5, "invitation_conversion_rate": 0.05, "active_referrer_pct": 5}}

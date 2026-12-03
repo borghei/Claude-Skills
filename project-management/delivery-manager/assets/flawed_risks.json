@@ -1,0 +1,53 @@
+{
+  "project": "Platform Migration",
+  "risks": [
+    {
+      "id": "RISK-001",
+      "title": "Database migration data loss",
+      "category": "Technical",
+      "trigger": "Migration script fails in production",
+      "probability": 5,
+      "impact": 5,
+      "mitigation": {
+        "status": "Not Started",
+        "owner": "Unassigned",
+        "actions": []
+      }
+    },
+    {
+      "id": "RISK-002",
+      "title": "Key engineer leaves during migration",
+      "category": "Resource",
+      "probability": 4,
+      "impact": 3,
+      "mitigation": {
+        "status": "Accepted",
+        "owner": "Bob Martinez",
+        "actions": [
+          "Document legacy system"
+        ]
+      }
+    },
+    {
+      "id": "RISK-003",
+      "title": "Vendor API limit change",
+      "category": "External",
+      "trigger": "HTTP 429 spike",
+      "probability": 3,
+      "impact": 4,
+      "mitigation": {
+        "status": "Complete",
+        "owner": "Carol Diaz",
+        "actions": [
+          "Request caching"
+        ]
+      }
+    },
+    {
+      "id": "RISK-003",
+      "title": "Duplicate id",
+      "probability": 0,
+      "impact": 2
+    }
+  ]
+}

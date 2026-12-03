@@ -1,0 +1,5 @@
+{
+  "incident": {"id": "INC-2026-0031", "title": "Admin dashboard export button misaligned", "service": "admin-portal", "declared_at": "2026-03-02T10:00:00Z"},
+  "impact": {"revenue_impact": "none", "affected_users_percentage": 1, "customer_facing": false, "degradation_type": "cosmetic", "workaround_available": true, "data_integrity_risk": false, "security_breach": false},
+  "signals": {"error_rate_percentage": 0.1, "customer_reports": 1}
+}

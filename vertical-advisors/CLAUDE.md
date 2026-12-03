@@ -29,10 +29,10 @@ Frameworks and orientation only. Each domain requires specialist counsel for bin
 |--------------|-----------|
 | Implementation-level medical-device compliance | `ra-qm-team/` |
 | Contract / DPA / BAA review | `legal/` |
-| Strategic security alignment | `agents/compliance/cs-ciso-advisor` |
+| Strategic security alignment | `ra-qm-team/agents/cs-compliance-officer.md` (agent) |
 | Investor-facing materials | `personal-productivity/investor-update-generator`, `pitch-deck-reviewer` |
 | Document handoff hygiene | `documents/` (docx, pdf, pptx, xlsx auditors) |
-| Board / executive coordination | `c-level-advisor/` skills + `agents/c-level/` agents |
+| Board / executive coordination | `c-level-advisor/` skills and the `cs-ceo-advisor` agent |
 
 ## Adding a New Vertical Skill
 
@@ -41,5 +41,4 @@ Frameworks and orientation only. Each domain requires specialist counsel for bin
 3. Implement Python tool in `scripts/` — stdlib only, dual JSON + human output
 4. Write 2-3 references in `references/` (regulatory landscape, GTM patterns, business model patterns)
 5. Provide 1 user-facing template in `assets/`
-6. Create matching `agents/vertical/cs-<vertical>-advisor.md`
-7. Add row to the table above
+6. Add row to the table above

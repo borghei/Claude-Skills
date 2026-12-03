@@ -1,67 +1,24 @@
 #!/usr/bin/env python3
 """
-data_maturity_assessor.py — Score data maturity across 5 dimensions (0-100).
+data_maturity_assessor.py - score data maturity from a self-reported JSON state.
 
-Reads a populated JSON describing the data organization's current state,
-scores each of 5 dimensions (strategy, governance, quality, platform, people),
-produces an overall maturity score, and identifies prioritized gaps.
-
-Stdlib only.
+Scores five dimensions (strategy, governance, quality, platform, people) from the
+fields the user supplied. Fields that are absent are reported as "not provided"
+and excluded from the score; they are never counted as zero. A dimension with
+no fields supplied is not scored. Every gap quotes the supplied value, the
+threshold and a concrete fix. Thresholds are internal heuristics (a practitioner
+rubric in the spirit of DAMA-DMBOK maturity models), not an external benchmark.
 
 Usage:
-    python3 data_maturity_assessor.py --input company_data_state.json
-    python3 data_maturity_assessor.py --input company_data_state.json --format markdown
+    python3 data_maturity_assessor.py company_data_state.json
+    python3 data_maturity_assessor.py --input company_data_state.json --format json
+    cat state.json | python3 data_maturity_assessor.py -
 
-Input schema (top-level keys; missing keys score 0 for that dimension):
-{
-  "org_name": "Acme",
-  "as_of": "2026-05-27",
-  "strategy": {
-      "written_strategy": true|false,
-      "themes_count": 0-10,
-      "kpis_count": 0-10,
-      "board_review_cadence_months": 0-12,
-      "ties_to_business_outcomes": "none|partial|strong",
-      "monetization_thesis_defined": true|false
-  },
-  "governance": {
-      "policy_published": true|false,
-      "council_active": true|false,
-      "working_group_active": true|false,
-      "data_owners_assigned_pct": 0-100,
-      "classification_in_use": true|false,
-      "catalog_state": "none|partial|comprehensive",
-      "lineage_coverage_pct": 0-100,
-      "internal_audit_cadence_months": 0-12,
-      "open_audit_findings": 0
-  },
-  "quality": {
-      "critical_datasets_with_sla_pct": 0-100,
-      "sla_hit_rate_pct": 0-100,
-      "incident_runbook_in_use": true|false,
-      "automated_quality_tests": "none|partial|comprehensive",
-      "dq_owners_named": true|false,
-      "postmortems_completed_pct": 0-100
-  },
-  "platform": {
-      "single_warehouse_or_lakehouse": true|false,
-      "orchestration_in_place": true|false,
-      "transformation_framework": "none|partial|established",
-      "catalog_lineage_tooling": "none|partial|established",
-      "observability": "none|partial|comprehensive",
-      "cost_attribution": "none|partial|comprehensive",
-      "vendor_consolidation_score": 0-10,
-      "data_products_count": 0
-  },
-  "people": {
-      "cdo_or_head_of_data_filled": true|false,
-      "data_engineers": 0,
-      "analytics_engineers": 0,
-      "governance_lead": true|false,
-      "stewards_assigned": true|false,
-      "literacy_program": "none|partial|all-tiers"
-  }
-}
+Input: a JSON object with any of the keys strategy, governance, quality,
+platform, people (each an object of fields, see SKILL.md), plus optional
+org_name and as_of. Run --list-fields to print every accepted field.
+
+Exit codes: 0 no gaps, 1 gaps found, 2 unusable input.
 """
 
 from __future__ import annotations
@@ -69,418 +26,276 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-
 DIMENSIONS = ["strategy", "governance", "quality", "platform", "people"]
 
-MATURITY_BANDS = [
-    (0, 24, "Ad hoc", "Data activity is uncoordinated; pipelines and dashboards proliferate without standards."),
-    (25, 49, "Emerging", "Some foundations exist; governance is partial; few certified datasets."),
-    (50, 74, "Defined", "Operating model is articulated; platform and governance exist; meaningful production scale."),
-    (75, 89, "Managed", "Quantitative goals tracked; quality SLAs enforced; consistent delivery across BUs."),
-    (90, 100, "Optimizing", "Continuous improvement is operational; data is a core competency."),
+# (low, high, label) - heuristic bands, applied to the 0-100 score of what was provided
+BANDS = [
+    (0, 24, "Ad hoc"),
+    (25, 49, "Emerging"),
+    (50, 74, "Defined"),
+    (75, 89, "Managed"),
+    (90, 100, "Optimizing"),
 ]
 
-
-@dataclass
-class DimScore:
-    name: str
-    score: int
-    findings: list[str] = field(default_factory=list)
-    gaps: list[str] = field(default_factory=list)
+TRI = {"none": 0.0, "partial": 0.5, "comprehensive": 1.0, "established": 1.0, "all-tiers": 1.0, "strong": 1.0}
 
 
-def _s(d: dict[str, Any] | None, key: str, default: Any = None) -> Any:
-    return (d or {}).get(key, default)
+class InputError(Exception):
+    pass
 
 
-def _bool(val: Any, weight: int) -> int:
-    return weight if bool(val) else 0
+# Each rule: dim, key, kind, weight, fix text.
+#   bool   -> full weight if true
+#   tri    -> none/partial/(comprehensive|established|all-tiers) = 0 / 0.5 / 1
+#   pct    -> weight * value/100, target = threshold
+#   band   -> value must lie in [lo, hi] for full weight (a cadence or a count)
+#   atleast-> value >= threshold for full weight, half weight when >=1
+#   scale  -> 0-10 score, weight * value/10, target = threshold
+#   inverse-> count of open items; full weight at 0, half at <=5, none above
+R = []
 
 
-def _tri(val: Any, mapping: dict[str, int]) -> int:
-    return mapping.get(str(val).lower().strip(), 0) if isinstance(val, str) else 0
+def rule(dim, key, kind, weight, fix, target=None, lo=None, hi=None):
+    R.append(dict(dim=dim, key=key, kind=kind, weight=weight, fix=fix, target=target, lo=lo, hi=hi))
 
 
-def score_strategy(d: dict[str, Any] | None) -> DimScore:
-    s = DimScore(name="strategy", score=0)
-    if not d:
-        s.gaps.append("publish a written data strategy with 3-5 themes")
-        return s
+rule("strategy", "written_strategy", "bool", 25, "publish a written, signed data strategy and set 'written_strategy': true")
+rule("strategy", "themes_count", "band", 15, "cut or merge themes to 3-5 (a bounded strategy)", lo=3, hi=5)
+rule("strategy", "kpis_count", "band", 15, "define 3-5 attributable data KPIs (no vanity metrics)", lo=3, hi=5)
+rule("strategy", "ties_to_business_outcomes", "tri", 20, "attach a P&L or risk outcome to each theme until the value is 'strong'")
+rule("strategy", "board_review_cadence_months", "band", 15, "put the data strategy on the board agenda every 1-3 months", lo=1, hi=3)
+rule("strategy", "monetization_thesis_defined", "bool", 10, "write a one-page monetization thesis (internal value or external product)")
 
-    if _s(d, "written_strategy"):
-        s.score += 25
-        s.findings.append("written strategy in place")
-    else:
-        s.gaps.append("publish a written, signed data strategy")
+rule("governance", "policy_published", "bool", 15, "publish and sign the data governance policy")
+rule("governance", "council_active", "bool", 10, "stand up an executive data council that meets at least quarterly")
+rule("governance", "working_group_active", "bool", 10, "stand up a stewards/platform/privacy working group meeting at least monthly")
+rule("governance", "data_owners_assigned_pct", "pct", 15, "assign a named owner to every in-scope domain", target=80)
+rule("governance", "classification_in_use", "bool", 10, "publish the classification scheme and wire it to access controls")
+rule("governance", "catalog_state", "tri", 15, "certify the top 50 datasets in the catalog (owner, classification, lineage)")
+rule("governance", "lineage_coverage_pct", "pct", 15, "add dataset-level lineage on the critical datasets", target=80)
+rule("governance", "internal_audit_cadence_months", "band", 10, "run an internal governance audit every 1-3 months", lo=1, hi=3)
+rule("governance", "open_audit_findings", "inverse", 10, "close open audit findings, oldest first, each with an owner and a date")
 
-    themes = int(_s(d, "themes_count", 0) or 0)
-    if 3 <= themes <= 5:
-        s.score += 15
-        s.findings.append(f"{themes} themes (well-bounded)")
-    elif themes > 0:
-        s.score += 8
-        s.gaps.append(f"narrow themes to 3-5 (currently {themes})")
-    else:
-        s.gaps.append("no strategic themes defined")
+rule("quality", "critical_datasets_with_sla_pct", "pct", 25, "publish an SLA (freshness, completeness, owner, on-call) for each remaining critical dataset", target=80)
+rule("quality", "sla_hit_rate_pct", "pct", 25, "find the top two causes of SLA misses and fix them", target=95)
+rule("quality", "incident_runbook_in_use", "bool", 15, "publish a data incident runbook and run a tabletop")
+rule("quality", "automated_quality_tests", "tri", 20, "run automated tests in the orchestrator on every critical dataset, failures fail the run")
+rule("quality", "dq_owners_named", "bool", 10, "name one data-quality owner per critical dataset")
+rule("quality", "postmortems_completed_pct", "pct", 5, "write a postmortem for every data incident within 5 business days", target=80)
 
-    kpis = int(_s(d, "kpis_count", 0) or 0)
-    if 3 <= kpis <= 5:
-        s.score += 15
-    elif kpis > 0:
-        s.score += 6
-        s.gaps.append(f"target 3-5 KPIs (currently {kpis})")
-    else:
-        s.gaps.append("define 3-5 data KPIs (attributable, not vanity)")
+rule("platform", "single_warehouse_or_lakehouse", "bool", 20, "consolidate analytic compute on one primary warehouse or lakehouse")
+rule("platform", "orchestration_in_place", "bool", 10, "standardize on one orchestrator")
+rule("platform", "transformation_framework", "tri", 15, "move transformations into one tested SQL framework")
+rule("platform", "catalog_lineage_tooling", "tri", 15, "adopt catalog and lineage tooling")
+rule("platform", "observability", "tri", 15, "monitor freshness, volume and schema drift on pipelines")
+rule("platform", "cost_attribution", "tri", 10, "tag spend per data product or owning team")
+rule("platform", "vendor_consolidation_score", "scale", 10, "cut overlapping vendors until the self-score reaches 7/10", target=7)
+rule("platform", "data_products_count", "atleast", 5, "name and own at least 10 data products (each with an SLA and an owner)", target=10)
 
-    ties = _tri(_s(d, "ties_to_business_outcomes"), {"none": 0, "partial": 10, "strong": 20})
-    s.score += ties
-    if ties < 20:
-        s.gaps.append("strengthen P&L attribution per theme")
-
-    cadence = int(_s(d, "board_review_cadence_months", 0) or 0)
-    if 1 <= cadence <= 3:
-        s.score += 15
-    elif cadence <= 6:
-        s.score += 8
-        s.gaps.append("increase board review cadence to quarterly")
-    else:
-        s.gaps.append("establish board review cadence (quarterly is healthy)")
-
-    if _s(d, "monetization_thesis_defined"):
-        s.score += 10
-        s.findings.append("monetization thesis defined")
-
-    s.score = min(100, s.score)
-    return s
+rule("people", "cdo_or_head_of_data_filled", "bool", 20, "appoint a head of data with a named mandate")
+rule("people", "data_engineers", "atleast", 20, "grow data engineering to at least 5 (2 is the floor for on-call cover)", target=5)
+rule("people", "analytics_engineers", "atleast", 15, "hire analytics engineers (target 2)", target=2)
+rule("people", "governance_lead", "bool", 15, "assign a governance lead")
+rule("people", "stewards_assigned", "bool", 10, "name a steward per critical domain")
+rule("people", "literacy_program", "tri", 20, "run a data literacy program across engineering, product and executive tiers")
 
 
-def score_governance(d: dict[str, Any] | None) -> DimScore:
-    s = DimScore(name="governance", score=0)
-    if not d:
-        s.gaps.append("publish policy + stand up council + assign owners")
-        return s
-
-    if _s(d, "policy_published"):
-        s.score += 15
-        s.findings.append("policy published")
-    else:
-        s.gaps.append("publish signed data governance policy")
-
-    if _s(d, "council_active"):
-        s.score += 10
-        s.findings.append("council active")
-    else:
-        s.gaps.append("stand up data council (executive)")
-
-    if _s(d, "working_group_active"):
-        s.score += 10
-        s.findings.append("governance working group active")
-    else:
-        s.gaps.append("stand up governance working group (biweekly)")
-
-    owners_pct = int(_s(d, "data_owners_assigned_pct", 0) or 0)
-    s.score += min(15, owners_pct // 7)
-    if owners_pct < 80:
-        s.gaps.append(f"assign owners to remaining domains (currently {owners_pct}%)")
-
-    if _s(d, "classification_in_use"):
-        s.score += 10
-        s.findings.append("classification in use")
-    else:
-        s.gaps.append("publish classification scheme and wire to access controls")
-
-    cat = _tri(_s(d, "catalog_state"), {"none": 0, "partial": 8, "comprehensive": 15})
-    s.score += cat
-    if cat < 15:
-        s.gaps.append("complete catalog coverage on top 50 datasets")
-
-    lineage = int(_s(d, "lineage_coverage_pct", 0) or 0)
-    s.score += min(15, lineage // 7)
-    if lineage < 60:
-        s.gaps.append(f"raise lineage coverage to ≥80% on critical datasets (currently {lineage}%)")
-
-    audit_cad = int(_s(d, "internal_audit_cadence_months", 0) or 0)
-    if 1 <= audit_cad <= 3:
-        s.score += 10
-        s.findings.append(f"internal audit every {audit_cad} months")
-    elif audit_cad > 0:
-        s.score += 5
-        s.gaps.append("tighten internal audit cadence to quarterly")
-    else:
-        s.gaps.append("establish quarterly internal audit cadence")
-
-    open_findings = int(_s(d, "open_audit_findings", 0) or 0)
-    if open_findings == 0:
-        s.findings.append("no open audit findings")
-    elif open_findings <= 5:
-        s.score -= 5
-        s.gaps.append(f"resolve {open_findings} open audit findings")
-    else:
-        s.score -= 10
-        s.gaps.append(f"resolve {open_findings} open audit findings (critical backlog)")
-
-    s.score = max(0, min(100, s.score))
-    return s
+def as_number(dim: str, key: str, v: Any) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"{dim}.{key} must be a number, got {json.dumps(v)}")
+    return float(v)
 
 
-def score_quality(d: dict[str, Any] | None) -> DimScore:
-    s = DimScore(name="quality", score=0)
-    if not d:
-        s.gaps.append("define SLAs on top 20 critical datasets")
-        return s
-
-    with_sla = int(_s(d, "critical_datasets_with_sla_pct", 0) or 0)
-    s.score += min(25, with_sla // 4)
-    if with_sla < 80:
-        s.gaps.append(f"publish SLAs on remaining critical datasets ({with_sla}% covered)")
-
-    hit_rate = int(_s(d, "sla_hit_rate_pct", 0) or 0)
-    s.score += min(25, hit_rate // 4)
-    if hit_rate < 95:
-        s.gaps.append(f"raise SLA hit rate to ≥95% (currently {hit_rate}%)")
-
-    if _s(d, "incident_runbook_in_use"):
-        s.score += 15
-        s.findings.append("incident runbook in use")
-    else:
-        s.gaps.append("publish data incident runbook and exercise quarterly")
-
-    tests = _tri(_s(d, "automated_quality_tests"), {"none": 0, "partial": 10, "comprehensive": 20})
-    s.score += tests
-    if tests < 20:
-        s.gaps.append("expand automated quality tests across critical datasets")
-
-    if _s(d, "dq_owners_named"):
-        s.score += 10
-        s.findings.append("DQ owners named per dataset")
-    else:
-        s.gaps.append("name a DQ owner per critical dataset")
-
-    pm_pct = int(_s(d, "postmortems_completed_pct", 0) or 0)
-    s.score += min(5, pm_pct // 20)
-    if pm_pct < 80:
-        s.gaps.append(f"complete postmortems on data incidents ({pm_pct}% completed)")
-
-    s.score = min(100, s.score)
-    return s
-
-
-def score_platform(d: dict[str, Any] | None) -> DimScore:
-    s = DimScore(name="platform", score=0)
-    if not d:
-        s.gaps.append("consolidate on a single warehouse or lakehouse")
-        return s
-
-    if _s(d, "single_warehouse_or_lakehouse"):
-        s.score += 20
-        s.findings.append("single warehouse / lakehouse")
-    else:
-        s.gaps.append("consolidate analytic compute on a single primary platform")
-
-    if _s(d, "orchestration_in_place"):
-        s.score += 10
-        s.findings.append("orchestration in place")
-    else:
-        s.gaps.append("standardize orchestration (Airflow / Dagster / Prefect)")
-
-    tx = _tri(_s(d, "transformation_framework"), {"none": 0, "partial": 8, "established": 15})
-    s.score += tx
-    if tx < 15:
-        s.gaps.append("standardize transformations (dbt or equivalent)")
-
-    cat = _tri(_s(d, "catalog_lineage_tooling"), {"none": 0, "partial": 8, "established": 15})
-    s.score += cat
-    if cat < 15:
-        s.gaps.append("establish catalog + lineage tooling")
-
-    obs = _tri(_s(d, "observability"), {"none": 0, "partial": 8, "comprehensive": 15})
-    s.score += obs
-    if obs < 15:
-        s.gaps.append("complete observability (pipelines, freshness, drift)")
-
-    cost = _tri(_s(d, "cost_attribution"), {"none": 0, "partial": 5, "comprehensive": 10})
-    s.score += cost
-    if cost < 10:
-        s.gaps.append("instrument cost attribution per data product")
-
-    consol = int(_s(d, "vendor_consolidation_score", 0) or 0)
-    s.score += min(10, consol)
-    if consol < 7:
-        s.gaps.append("reduce vendor sprawl (consolidate to anchor + ≤3 satellites)")
-
-    dp = int(_s(d, "data_products_count", 0) or 0)
-    if dp >= 10:
-        s.score += 5
-        s.findings.append(f"{dp} named data products")
-
-    s.score = min(100, s.score)
-    return s
+def evaluate(r: dict, v: Any) -> tuple[float, str | None, str | None]:
+    """Return (fraction earned 0..1, gap text or None, finding text or None)."""
+    dim, key, kind = r["dim"], r["key"], r["kind"]
+    if kind == "bool":
+        if not isinstance(v, bool):
+            raise InputError(f"{dim}.{key} must be true or false, got {json.dumps(v)}")
+        return (1.0, None, f"{key} = true") if v else (0.0, f"{key} = false: {r['fix']}", None)
+    if kind == "tri":
+        if not isinstance(v, str) or v.strip().lower() not in TRI:
+            raise InputError(f"{dim}.{key} must be one of none|partial|strong|comprehensive|established|all-tiers, got {json.dumps(v)}")
+        f = TRI[v.strip().lower()]
+        return (f, None, f"{key} = {v}") if f == 1.0 else (f, f"{key} = {v}: {r['fix']}", None)
+    n = as_number(dim, key, v)
+    if kind == "pct":
+        if not 0 <= n <= 100:
+            raise InputError(f"{dim}.{key} must be 0-100, got {n:g}")
+        f = n / 100.0
+        if n >= r["target"]:
+            return 1.0, None, f"{key} = {n:g} (target >= {r['target']})"
+        return f, f"{key} = {n:g}, target >= {r['target']}: {r['fix']}", None
+    if kind == "scale":
+        if not 0 <= n <= 10:
+            raise InputError(f"{dim}.{key} must be 0-10, got {n:g}")
+        if n >= r["target"]:
+            return min(1.0, n / 10.0), None, f"{key} = {n:g}/10"
+        return n / 10.0, f"{key} = {n:g}/10, target >= {r['target']}: {r['fix']}", None
+    if n < 0:
+        raise InputError(f"{dim}.{key} must not be negative, got {n:g}")
+    if kind == "band":
+        if r["lo"] <= n <= r["hi"]:
+            return 1.0, None, f"{key} = {n:g} (inside {r['lo']}-{r['hi']})"
+        return (0.5 if n > 0 else 0.0), f"{key} = {n:g}, target {r['lo']}-{r['hi']}: {r['fix']}", None
+    if kind == "atleast":
+        if n >= r["target"]:
+            return 1.0, None, f"{key} = {n:g} (target >= {r['target']})"
+        return (0.5 if n >= 1 else 0.0), f"{key} = {n:g}, target >= {r['target']}: {r['fix']}", None
+    if kind == "inverse":
+        if n == 0:
+            return 1.0, None, f"{key} = 0"
+        return (0.5 if n <= 5 else 0.0), f"{key} = {n:g}, target 0: {r['fix']}", None
+    raise AssertionError(kind)
 
 
-def score_people(d: dict[str, Any] | None) -> DimScore:
-    s = DimScore(name="people", score=0)
-    if not d:
-        s.gaps.append("hire CDO or head of data")
-        return s
-
-    if _s(d, "cdo_or_head_of_data_filled"):
-        s.score += 20
-        s.findings.append("CDO / head of data role filled")
-    else:
-        s.gaps.append("hire / promote a head of data")
-
-    de = int(_s(d, "data_engineers", 0) or 0)
-    if de >= 5:
-        s.score += 20
-    elif de >= 2:
-        s.score += 12
-    elif de >= 1:
-        s.score += 6
-    if de < 2:
-        s.gaps.append("grow data engineering to ≥2 for on-call + delivery")
-
-    ae = int(_s(d, "analytics_engineers", 0) or 0)
-    if ae >= 2:
-        s.score += 15
-    elif ae >= 1:
-        s.score += 8
-    if ae < 1:
-        s.gaps.append("hire ≥1 analytics engineer (dbt practitioner)")
-
-    if _s(d, "governance_lead"):
-        s.score += 15
-        s.findings.append("governance lead in place")
-    else:
-        s.gaps.append("hire / assign a governance lead")
-
-    if _s(d, "stewards_assigned"):
-        s.score += 10
-        s.findings.append("data stewards assigned")
-    else:
-        s.gaps.append("assign data stewards per critical domain")
-
-    lit = _tri(_s(d, "literacy_program"), {"none": 0, "partial": 10, "all-tiers": 20})
-    s.score += lit
-    if lit < 20:
-        s.gaps.append("build data literacy program (all-eng-product-exec tiers)")
-
-    s.score = min(100, s.score)
-    return s
-
-
-SCORERS = {
-    "strategy": score_strategy,
-    "governance": score_governance,
-    "quality": score_quality,
-    "platform": score_platform,
-    "people": score_people,
-}
-
-
-def band_for(score: int) -> tuple[str, str]:
-    for lo, hi, label, desc in MATURITY_BANDS:
+def band_for(score: int) -> str:
+    for lo, hi, label in BANDS:
         if lo <= score <= hi:
-            return label, desc
-    return "Unknown", ""
+            return label
+    return "Unknown"
 
 
-def overall_score(dims: list[DimScore]) -> int:
-    return round(sum(d.score for d in dims) / len(dims)) if dims else 0
+def assess(raw: dict) -> dict:
+    known = {r["key"] for r in R}
+    dims_out = []
+    gaps = []
+    total_fields = len(R)
+    provided_fields = 0
+    unknown = []
+    for dim in DIMENSIONS:
+        sect = raw.get(dim)
+        if sect is not None and not isinstance(sect, dict):
+            raise InputError(f"'{dim}' must be an object of fields, got {type(sect).__name__}")
+        sect = sect or {}
+        rules = [r for r in R if r["dim"] == dim]
+        for k in sect:
+            if k not in {r["key"] for r in rules}:
+                unknown.append(f"{dim}.{k}")
+        earned = avail = 0.0
+        missing, findings = [], []
+        for r in rules:
+            if r["key"] not in sect or sect[r["key"]] is None:
+                missing.append(r["key"])
+                continue
+            provided_fields += 1
+            frac, gap, ok = evaluate(r, sect[r["key"]])
+            earned += frac * r["weight"]
+            avail += r["weight"]
+            if ok:
+                findings.append(ok)
+            if gap:
+                gaps.append({"dimension": dim, "gap": gap, "points_lost": round((1 - frac) * r["weight"], 1)})
+        score = round(earned / avail * 100) if avail else None
+        dims_out.append({
+            "name": dim, "score": score, "band": band_for(score) if score is not None else None,
+            "fields_provided": len(rules) - len(missing), "fields_total": len(rules),
+            "not_provided": missing, "met": findings,
+        })
+    if provided_fields == 0:
+        raise InputError("no recognized fields: expected objects under strategy/governance/quality/platform/people "
+                         "(run with --list-fields)")
+    scored = [d for d in dims_out if d["score"] is not None]
+    overall = round(sum(d["score"] for d in scored) / len(scored))
+    coverage = round(provided_fields / total_fields * 100)
+    withheld = coverage < 50
+    if withheld:
+        miss = [f"{d['name']}.{k}" for d in dims_out for k in d["not_provided"]]
+        gaps.append({"dimension": "input", "points_lost": 100.0,
+                     "gap": f"only {provided_fields}/{total_fields} fields supplied ({coverage}%), under the 50% needed for an overall score; "
+                            f"supply at least {total_fields // 2 + 1 - provided_fields} more, e.g. {', '.join(miss[:3])}"})
+    gaps.sort(key=lambda g: -g["points_lost"])
+    return {
+        "org_name": raw.get("org_name", ""),
+        "as_of": raw.get("as_of", ""),
+        "read": {"fields_provided": provided_fields, "fields_total": total_fields,
+                 "coverage_pct": coverage, "dimensions_scored": [d["name"] for d in scored],
+                 "dimensions_not_provided": [d["name"] for d in dims_out if d["score"] is None],
+                 "unrecognized_fields": unknown},
+        "overall": {"score": None if withheld else overall, "band": None if withheld else band_for(overall),
+                    "basis": "withheld: under 50% of fields supplied" if withheld else f"mean of {len(scored)} scored dimension(s), {coverage}% of fields supplied; "
+                             "bands are an internal heuristic"},
+        "dimensions": dims_out,
+        "gaps": gaps,
+        "next_actions": [f"[{g['dimension']}] {g['gap']}" for g in gaps[:3]],
+        "verdict": f"FIX {len(gaps)} gap(s)" if gaps else "PASS",
+    }
 
 
-def prioritized_gaps(dims: list[DimScore], top_n: int) -> list[dict[str, str]]:
-    gaps: list[dict[str, str]] = []
-    for d in sorted(dims, key=lambda x: x.score):
-        priority = "high" if d.score < 40 else ("medium" if d.score < 70 else "low")
-        for g in d.gaps:
-            gaps.append({"dimension": d.name, "gap": g, "priority": priority})
-            if len(gaps) >= top_n:
-                return gaps
-    return gaps
+def render_text(res: dict) -> str:
+    o, rd = res["overall"], res["read"]
+    L = [f"# Data maturity - {res['org_name'] or '(unnamed org)'} (as of {res['as_of'] or 'not given'})",
+         f"Read: {rd['fields_provided']}/{rd['fields_total']} fields ({rd['coverage_pct']}%); "
+         f"scored {', '.join(rd['dimensions_scored'])}."]
+    if rd["dimensions_not_provided"]:
+        L.append(f"Not provided, not scored: {', '.join(rd['dimensions_not_provided'])}.")
+    if rd["unrecognized_fields"]:
+        L.append(f"Ignored unrecognized fields: {', '.join(rd['unrecognized_fields'])}.")
+    ov = "not shown" if o["score"] is None else f"{o['score']}/100 - {o['band']}"
+    L += ["", f"Overall: {ov}  ({o['basis']})", "",
+          "| Dimension | Score | Band | Fields read |", "|---|---|---|---|"]
+    for d in res["dimensions"]:
+        sc = f"{d['score']}/100" if d["score"] is not None else "not scored"
+        L.append(f"| {d['name']} | {sc} | {d['band'] or '-'} | {d['fields_provided']}/{d['fields_total']} |")
+    if res["gaps"]:
+        L += ["", "## Gaps (largest first)"]
+        for g in res["gaps"]:
+            L.append(f"- [{g['dimension']}] {g['gap']}")
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    L += ["", res["verdict"]]
+    return "\n".join(L)
 
 
-def render_markdown(result: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Data Maturity Assessment — {result.get('org_name','(unnamed org)')}")
-    lines.append(f"_as of {result.get('as_of','(no date)')}_\n")
-    o = result["overall"]
-    lines.append(f"## Overall: **{o['score']}/100 — {o['band']}**")
-    lines.append(o["description"])
-    lines.append("")
-    lines.append("## Dimension scores\n")
-    lines.append("| Dimension | Score | Band |")
-    lines.append("|-----------|-------|------|")
-    for d in result["dimensions"]:
-        lines.append(f"| {d['name']} | {d['score']}/100 | {d['band']} |")
-    lines.append("")
-    lines.append("## Findings by dimension\n")
-    for d in result["dimensions"]:
-        if d["findings"]:
-            lines.append(f"### {d['name'].title()}")
-            for f in d["findings"]:
-                lines.append(f"- {f}")
-            lines.append("")
-    lines.append("## Prioritized gap list\n")
-    lines.append("| Priority | Dimension | Gap |")
-    lines.append("|----------|-----------|-----|")
-    for g in result["prioritized_gaps"]:
-        lines.append(f"| {g['priority']} | {g['dimension']} | {g['gap']} |")
-    lines.append("")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Score data maturity across 5 dimensions",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON file with current data state")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--top-gaps", type=int, default=12)
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def list_fields() -> str:
+    out = []
+    for r in R:
+        out.append(f"{r['dim']}.{r['key']}  ({r['kind']}, weight {r['weight']})")
+    return "\n".join(out)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Score data maturity from a self-reported JSON state (stdlib only).",
+                                epilog="Exit codes: 0 no gaps, 1 gaps found, 2 unusable input.")
+    p.add_argument("input", nargs="?", help="JSON file, or - for stdin")
+    p.add_argument("--input", dest="input_opt", help="JSON file (same as the positional argument)")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text",
+                   help="text (default; markdown is an alias) or json")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report here instead of stdout")
+    p.add_argument("--list-fields", action="store_true", help="print every accepted field and exit")
+    a = p.parse_args()
+    if a.list_fields:
+        print(list_fields())
+        return 0
+    src = a.input_opt or a.input
+    if not src:
+        print("error: no input file given (pass a path, --input PATH or - for stdin)", file=sys.stderr)
+        return 2
     try:
-        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        text = sys.stdin.read() if src == "-" else Path(src).read_text(encoding="utf-8")
+        raw = json.loads(text)
+        if not isinstance(raw, dict):
+            raise InputError(f"top level must be a JSON object, got {type(raw).__name__}")
+        res = assess(raw)
     except OSError as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
         print(f"error: invalid JSON: {e}", file=sys.stderr)
         return 2
-
-    dims = [SCORERS[name](raw.get(name)) for name in DIMENSIONS]
-    total = overall_score(dims)
-    band, desc = band_for(total)
-
-    result = {
-        "org_name": raw.get("org_name", ""),
-        "as_of": raw.get("as_of", ""),
-        "overall": {"score": total, "band": band, "description": desc},
-        "dimensions": [
-            {"name": d.name, "score": d.score, "band": band_for(d.score)[0],
-             "findings": d.findings, "gaps": d.gaps}
-            for d in dims
-        ],
-        "prioritized_gaps": prioritized_gaps(dims, args.top_gaps),
-    }
-
-    out = render_markdown(result) if args.format == "markdown" else json.dumps(result, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    out = json.dumps(res, indent=2) if (a.json or a.format == "json") else render_text(res)
+    if a.output:
+        Path(a.output).write_text(out + "\n", encoding="utf-8")
+        print(f"wrote {a.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if res["gaps"] else 0
 
 
 if __name__ == "__main__":

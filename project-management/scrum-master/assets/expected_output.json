@@ -1,131 +1,619 @@
 {
   "velocity_analysis": {
+    "verdict": "PASS",
+    "data_read": {
+      "sprints_in_file": 6,
+      "sprints_used": 6,
+      "skipped": []
+    },
     "summary": {
       "total_sprints": 6,
       "velocity_stats": {
-        "mean": 20.17,
+        "mean": 20.166666666666668,
         "median": 20.0,
         "min": 17,
         "max": 24,
         "total_points": 121
       },
       "commitment_analysis": {
-        "average_commitment_ratio": 0.908,
-        "commitment_consistency": 0.179,
+        "average_commitment_ratio": 0.9075307422046552,
+        "commitment_consistency": 0.17889820455801825,
         "sprints_under_committed": 3,
         "sprints_over_committed": 2
       },
+      "scope_change_analysis": {
+        "sprints_with_scope_data": 6,
+        "average_scope_change": 0.22586752619361317,
+        "scope_change_volatility": 0.1828476660567787
+      },
+      "rolling_averages": {
+        "3": [
+          null,
+          null,
+          19.333333333333332,
+          20.666666666666668,
+          19.333333333333332,
+          21.0
+        ],
+        "5": [
+          null,
+          null,
+          19.333333333333332,
+          20.0,
+          19.4,
+          20.6
+        ],
+        "8": [
+          null,
+          null,
+          19.333333333333332,
+          20.0,
+          19.4,
+          20.166666666666668
+        ]
+      },
       "volatility": {
         "volatility": "low",
-        "coefficient_of_variation": 0.127
+        "coefficient_of_variation": 0.13088153980052333,
+        "standard_deviation": 2.6394443859772205,
+        "mean_velocity": 20.166666666666668,
+        "velocity_range": 7,
+        "range_ratio": 0.3471074380165289,
+        "min_velocity": 17,
+        "max_velocity": 24
       }
     },
     "trend_analysis": {
       "trend": "stable",
-      "confidence": 0.15,
-      "relative_slope": -0.013
+      "slope": 0.6,
+      "relative_slope": 0.029752066115702476,
+      "correlation": 0.42527784332026836,
+      "confidence": 0.42527784332026836,
+      "recent_sprints_analyzed": 6,
+      "average_velocity": 20.166666666666668
     },
     "forecasting": {
-      "expected_total": 121.0,
+      "sprints_ahead": 6,
+      "historical_sprints_used": 6,
+      "mean_velocity": 20.166666666666668,
+      "velocity_std_dev": 2.6394443859772205,
+      "seed": 42,
+      "model": "normal distribution on the last 6 velocities (heuristic)",
       "forecasted_totals": {
-        "50%": 115,
-        "70%": 125,
-        "85%": 135,
-        "95%": 148
-      }
+        "50%": 121.0525505080667,
+        "70%": 117.67136523414563,
+        "85%": 114.2634315249887,
+        "95%": 110.37146079377345
+      },
+      "average_per_sprint": 20.166666666666668,
+      "expected_total": 121.0
     },
-    "anomalies": [
-      {
-        "sprint_number": 5,
-        "velocity": 17,
-        "anomaly_type": "outlier",
-        "deviation_percentage": -15.7
-      }
-    ]
+    "next_commitment": {
+      "points": 17.0,
+      "confidence": "85% chance to deliver at least this many points",
+      "basis": "normal distribution on the last 6 velocities (heuristic)"
+    },
+    "anomalies": [],
+    "findings": [],
+    "next_actions": []
   },
   "sprint_health": {
-    "overall_score": 78.3,
+    "verdict": "FIX 2 issues",
+    "data_read": {
+      "sprints_in_file": 6,
+      "sprints_used": 6,
+      "skipped": []
+    },
+    "overall_score": 79.84730111130975,
     "health_grade": "good",
     "dimension_scores": {
       "commitment_reliability": {
-        "score": 96.8,
-        "grade": "excellent"
+        "score": 96.84062928511811,
+        "grade": "excellent",
+        "average_commitment": 0.9075307422046552,
+        "consistency": 0.8211017954419817,
+        "commitment_ratios": [
+          0.782608695652174,
+          1.0,
+          0.7916666666666666,
+          1.1,
+          0.68,
+          1.0909090909090908
+        ],
+        "details": "Average commitment: 90.8%, Consistency: 82.1%"
       },
       "scope_stability": {
-        "score": 54.8,
-        "grade": "poor"
+        "score": 54.82649476127737,
+        "grade": "poor",
+        "average_scope_change": 0.22586752619361317,
+        "scope_change_ratios": [
+          0.21739130434782608,
+          0.09523809523809523,
+          0.2916666666666667,
+          0.1,
+          0.56,
+          0.09090909090909091
+        ],
+        "details": "Average scope change: 22.6%"
       },
       "blocker_resolution": {
-        "score": 51.7,
-        "grade": "poor"
+        "score": 62.0,
+        "grade": "fair",
+        "average_resolution_time": 2.8,
+        "total_blockers": 5,
+        "resolved_blockers": 5,
+        "details": "Average resolution: 2.8 days over 5 of 5 blockers with resolution_days"
       },
       "ceremony_engagement": {
-        "score": 92.3,
-        "grade": "excellent"
+        "score": 92.30625,
+        "grade": "excellent",
+        "average_ceremony_score": 0.9320416666666667,
+        "ceremony_details": {
+          "daily_standup": [
+            {
+              "sprint": 1,
+              "attendance": 0.92,
+              "engagement": 0.85,
+              "score": 0.899
+            },
+            {
+              "sprint": 2,
+              "attendance": 0.94,
+              "engagement": 0.88,
+              "score": 0.9219999999999999
+            },
+            {
+              "sprint": 3,
+              "attendance": 0.88,
+              "engagement": 0.82,
+              "score": 0.862
+            },
+            {
+              "sprint": 4,
+              "attendance": 0.96,
+              "engagement": 0.9,
+              "score": 0.942
+            },
+            {
+              "sprint": 5,
+              "attendance": 0.75,
+              "engagement": 0.7,
+              "score": 0.7349999999999999
+            },
+            {
+              "sprint": 6,
+              "attendance": 0.98,
+              "engagement": 0.93,
+              "score": 0.965
+            }
+          ],
+          "sprint_planning": [
+            {
+              "sprint": 1,
+              "attendance": 1.0,
+              "engagement": 0.9,
+              "score": 0.97
+            },
+            {
+              "sprint": 2,
+              "attendance": 1.0,
+              "engagement": 0.92,
+              "score": 0.976
+            },
+            {
+              "sprint": 3,
+              "attendance": 0.96,
+              "engagement": 0.85,
+              "score": 0.9269999999999999
+            },
+            {
+              "sprint": 4,
+              "attendance": 1.0,
+              "engagement": 0.94,
+              "score": 0.982
+            },
+            {
+              "sprint": 5,
+              "attendance": 0.8,
+              "engagement": 0.75,
+              "score": 0.7849999999999999
+            },
+            {
+              "sprint": 6,
+              "attendance": 1.0,
+              "engagement": 0.96,
+              "score": 0.988
+            }
+          ],
+          "sprint_review": [
+            {
+              "sprint": 1,
+              "attendance": 0.96,
+              "engagement": 0.88,
+              "score": 0.9359999999999999
+            },
+            {
+              "sprint": 2,
+              "attendance": 1.0,
+              "engagement": 0.9,
+              "score": 0.97
+            },
+            {
+              "sprint": 3,
+              "attendance": 0.92,
+              "engagement": 0.83,
+              "score": 0.893
+            },
+            {
+              "sprint": 4,
+              "attendance": 1.0,
+              "engagement": 0.92,
+              "score": 0.976
+            },
+            {
+              "sprint": 5,
+              "attendance": 0.85,
+              "engagement": 0.78,
+              "score": 0.829
+            },
+            {
+              "sprint": 6,
+              "attendance": 1.0,
+              "engagement": 0.94,
+              "score": 0.982
+            }
+          ],
+          "retrospective": [
+            {
+              "sprint": 1,
+              "attendance": 1.0,
+              "engagement": 0.95,
+              "score": 0.9849999999999999
+            },
+            {
+              "sprint": 2,
+              "attendance": 1.0,
+              "engagement": 0.93,
+              "score": 0.979
+            },
+            {
+              "sprint": 3,
+              "attendance": 1.0,
+              "engagement": 0.87,
+              "score": 0.961
+            },
+            {
+              "sprint": 4,
+              "attendance": 1.0,
+              "engagement": 0.95,
+              "score": 0.9849999999999999
+            },
+            {
+              "sprint": 5,
+              "attendance": 0.95,
+              "engagement": 0.88,
+              "score": 0.9289999999999999
+            },
+            {
+              "sprint": 6,
+              "attendance": 1.0,
+              "engagement": 0.97,
+              "score": 0.9909999999999999
+            }
+          ]
+        },
+        "details": "Average ceremony engagement: 93.2%"
       },
       "story_completion_distribution": {
-        "score": 93.3,
-        "grade": "excellent"
+        "score": 93.26086956521739,
+        "grade": "excellent",
+        "average_completion_ratio": 0.8194444444444444,
+        "story_analysis": {
+          "total_stories": 23,
+          "completed_stories": 19,
+          "blocked_stories": 5,
+          "partial_completion": 0
+        },
+        "details": "Average story completion: 81.9%"
       },
       "velocity_predictability": {
-        "score": 80.5,
-        "grade": "good"
+        "score": 75.3677690299215,
+        "grade": "good",
+        "coefficient_of_variation": 0.13088153980052333,
+        "mean_velocity": 20.166666666666668,
+        "velocity_std_dev": 2.6394443859772205,
+        "details": "Velocity CV: 13.1% (lower is more predictable)"
       }
-    }
+    },
+    "detailed_metrics": {
+      "sprint_count": 6,
+      "date_range": {
+        "start": "2024-01-08",
+        "end": "2024-03-29"
+      },
+      "team_metrics": {
+        "average_team_size": 4.833333333333333,
+        "team_size_stability": 0.408248290463863
+      },
+      "story_metrics": {
+        "total_stories": 23,
+        "average_story_points": 6.043478260869565,
+        "completed_stories": 19,
+        "blocked_stories": 5
+      },
+      "blocker_metrics": {
+        "total_blockers": 5,
+        "resolved_blockers": 5,
+        "average_resolution_days": 2.8
+      }
+    },
+    "findings": [
+      {
+        "rule": "scope_stability",
+        "quote": "55/100 - scope change (added+removed)/planned: S1 22%, S2 10%, S3 29%, S4 10%, S5 56%, S6 9%",
+        "threshold": "above 15% average scope change is not good (heuristic)",
+        "fix": "Freeze the sprint backlog after planning: new work goes to the next sprint unless the PO swaps out an equal number of points."
+      },
+      {
+        "rule": "blocker_resolution",
+        "quote": "62/100 - Average resolution: 2.8 days over 5 of 5 blockers with resolution_days",
+        "threshold": "average above 3 days is not good (heuristic)",
+        "fix": "Escalate any blocker open more than 2 working days at the next stand-up and name an owner for each."
+      }
+    ],
+    "next_actions": [
+      "Freeze the sprint backlog after planning: new work goes to the next sprint unless the PO swaps out an equal number of points.",
+      "Escalate any blocker open more than 2 working days at the next stand-up and name an owner for each."
+    ]
   },
-  "retrospective_analysis": {
+  "retrospective": {
+    "verdict": "FIX 7 issues",
+    "data_read": {
+      "retros_in_file": 6,
+      "retros_used": 6,
+      "skipped": [],
+      "reference_date_for_overdue": "2024-03-29"
+    },
     "summary": {
       "total_retrospectives": 6,
-      "average_duration": 74,
-      "average_attendance": 0.933
+      "first_sprint": 1,
+      "last_sprint": 6,
+      "average_duration_minutes": 74.16666666666667,
+      "average_attendance": 0.9333333333333333,
+      "attendance_note": null
     },
     "action_item_analysis": {
       "total_action_items": 15,
-      "completion_rate": 0.467,
-      "overdue_rate": 0.533,
-      "priority_analysis": {
-        "high": {"completion_rate": 0.50},
-        "medium": {"completion_rate": 0.33},
-        "low": {"completion_rate": 0.67}
-      }
+      "items_from_earlier_retros": 13,
+      "completed": 7,
+      "cancelled_excluded": 1,
+      "completion_rate": 0.5833333333333334,
+      "average_sprints_to_complete": 1,
+      "overdue": [
+        {
+          "id": "AI-003",
+          "due_date": "2024-02-02",
+          "status": "in_progress"
+        },
+        {
+          "id": "AI-008",
+          "due_date": "2024-03-08",
+          "status": "blocked"
+        },
+        {
+          "id": "AI-010",
+          "due_date": "2024-03-15",
+          "status": "in_progress"
+        },
+        {
+          "id": "AI-011",
+          "due_date": "2024-03-22",
+          "status": "not_started"
+        }
+      ],
+      "unknown_status": []
     },
     "theme_analysis": {
-      "recurring_themes": {
-        "process": {"frequency": 1.0, "trend": {"direction": "decreasing"}},
-        "team_dynamics": {"frequency": 1.0, "trend": {"direction": "increasing"}},
-        "technical": {"frequency": 0.83, "trend": {"direction": "increasing"}},
-        "communication": {"frequency": 0.67, "trend": {"direction": "decreasing"}}
+      "method": "keyword match on to_improve lines (heuristic)",
+      "themes": {
+        "communication": {
+          "retros_mentioning": 4,
+          "share": 0.6666666666666666
+        },
+        "external": {
+          "retros_mentioning": 2,
+          "share": 0.3333333333333333
+        },
+        "process": {
+          "retros_mentioning": 5,
+          "share": 0.8333333333333334
+        },
+        "team_dynamics": {
+          "retros_mentioning": 2,
+          "share": 0.3333333333333333
+        },
+        "technical": {
+          "retros_mentioning": 2,
+          "share": 0.3333333333333333
+        }
+      },
+      "persistent": [
+        {
+          "theme": "process",
+          "retros": [
+            1,
+            3,
+            4,
+            5,
+            6
+          ],
+          "share": 0.8333333333333334,
+          "examples": {
+            "1": "Story estimation accuracy needs work",
+            "3": "Need better technical spike planning",
+            "4": "Need better capacity planning for variable team sizes"
+          }
+        },
+        {
+          "theme": "communication",
+          "retros": [
+            1,
+            3,
+            5,
+            6
+          ],
+          "share": 0.6666666666666666,
+          "examples": {
+            "1": "Need better communication with external teams",
+            "3": "Daily standup attendance dropped",
+            "5": "Daily standup attendance dropped significantly"
+          }
+        }
+      ]
+    },
+    "findings": [
+      {
+        "rule": "action-items-not-landing",
+        "quote": "7 of 12 action items from retros before sprint 6 are done (58%); still open: AI-003 \"Create blocker escalation process documentation\" (status in_progress); AI-008 \"Improve database migration approval workflow\" (status blocked); AI-010 \"Establish unit test coverage gates in CI/CD\" (status in_progress)",
+        "threshold": "at least 70% completed by the next retro (internal heuristic)",
+        "fix": "Open sprint 7's retro by closing or dropping AI-003 and the other 4 open item(s), and write at most 3 new actions, each with an owner and a date."
+      },
+      {
+        "rule": "action-overdue",
+        "quote": "AI-003 \"Create blocker escalation process documentation\" (status in_progress) was due 2024-02-02, reference date 2024-03-29",
+        "threshold": "open past its due date",
+        "fix": "Ask Sarah Chen on AI-003: finish it this sprint, set a new date, or cancel it."
+      },
+      {
+        "rule": "action-overdue",
+        "quote": "AI-008 \"Improve database migration approval workflow\" (status blocked) was due 2024-03-08, reference date 2024-03-29",
+        "threshold": "open past its due date",
+        "fix": "Ask Bob Wilson on AI-008: finish it this sprint, set a new date, or cancel it."
+      },
+      {
+        "rule": "action-overdue",
+        "quote": "AI-010 \"Establish unit test coverage gates in CI/CD\" (status in_progress) was due 2024-03-15, reference date 2024-03-29",
+        "threshold": "open past its due date",
+        "fix": "Ask Bob Wilson on AI-010: finish it this sprint, set a new date, or cancel it."
+      },
+      {
+        "rule": "action-overdue",
+        "quote": "1 more overdue: AI-011",
+        "threshold": "open past its due date",
+        "fix": "Triage these in the same retro opener: finish, re-date or cancel each."
+      },
+      {
+        "rule": "recurring-problem",
+        "quote": "theme 'process' in to_improve in 5 of 6 retros (83%) - S1: \"Story estimation accuracy needs work\"; S3: \"Need better technical spike planning\"; S4: \"Need better capacity planning for variable team sizes\"",
+        "threshold": "in 3+ retros and at least 60% of them (internal heuristic, keyword match)",
+        "fix": "Spend the next retro on one 5-whys for 'process' using those lines, and attach one owned experiment instead of a new generic action."
+      },
+      {
+        "rule": "recurring-problem",
+        "quote": "theme 'communication' in to_improve in 4 of 6 retros (67%) - S1: \"Need better communication with external teams\"; S3: \"Daily standup attendance dropped\"; S5: \"Daily standup attendance dropped significantly\"",
+        "threshold": "in 3+ retros and at least 60% of them (internal heuristic, keyword match)",
+        "fix": "Spend the next retro on one 5-whys for 'communication' using those lines, and attach one owned experiment instead of a new generic action."
+      }
+    ],
+    "next_actions": [
+      "Open sprint 7's retro by closing or dropping AI-003 and the other 4 open item(s), and write at most 3 new actions, each with an owner and a date.",
+      "Ask Sarah Chen on AI-003: finish it this sprint, set a new date, or cancel it.",
+      "Ask Bob Wilson on AI-008: finish it this sprint, set a new date, or cancel it."
+    ]
+  },
+  "capacity": {
+    "verdict": "PASS",
+    "demo": false,
+    "data_read": {
+      "team_members": 5,
+      "sprint_length_days": 10.0
+    },
+    "ceremony_overhead": {
+      "sprint_planning": 2.0,
+      "daily_standups": 2.5,
+      "sprint_review": 1.0,
+      "sprint_retro": 1.0,
+      "backlog_refinement": 1.0,
+      "total_per_member": 7.5,
+      "source": "heuristic default time-boxes"
+    },
+    "member_breakdown": [
+      {
+        "name": "Alice Chen",
+        "role": "Senior Developer",
+        "available_days": 10.0,
+        "pto_days": 0.0,
+        "working_days": 10.0,
+        "allocation_percent": 100.0,
+        "gross_hours": 60.0,
+        "ceremony_hours": 7.5,
+        "net_hours": 52.5
+      },
+      {
+        "name": "Bob Martinez",
+        "role": "Developer",
+        "available_days": 10.0,
+        "pto_days": 2.0,
+        "working_days": 8.0,
+        "allocation_percent": 100.0,
+        "gross_hours": 48.0,
+        "ceremony_hours": 7.5,
+        "net_hours": 40.5
+      },
+      {
+        "name": "Carol Johnson",
+        "role": "Developer",
+        "available_days": 10.0,
+        "pto_days": 0.0,
+        "working_days": 10.0,
+        "allocation_percent": 80.0,
+        "gross_hours": 48.0,
+        "ceremony_hours": 6.0,
+        "net_hours": 42.0
+      },
+      {
+        "name": "David Kim",
+        "role": "QA Engineer",
+        "available_days": 10.0,
+        "pto_days": 1.0,
+        "working_days": 9.0,
+        "allocation_percent": 100.0,
+        "gross_hours": 54.0,
+        "ceremony_hours": 7.5,
+        "net_hours": 46.5
+      },
+      {
+        "name": "Eva Patel",
+        "role": "Tech Lead",
+        "available_days": 10.0,
+        "pto_days": 0.0,
+        "working_days": 10.0,
+        "allocation_percent": 50.0,
+        "gross_hours": 30.0,
+        "ceremony_hours": 3.75,
+        "net_hours": 26.25
+      }
+    ],
+    "capacity_summary": {
+      "total_gross_hours": 240.0,
+      "total_ceremony_hours": 32.25,
+      "total_net_hours": 207.75,
+      "focus_adjusted_hours": {
+        "optimistic_85pct": 176.59,
+        "realistic_80pct": 166.2
       }
     },
-    "improvement_trends": {
-      "team_maturity_score": {
-        "score": 75.6,
-        "level": "performing"
-      },
-      "improvement_velocity": {
-        "velocity": "moderate",
-        "velocity_score": 0.62
-      }
-    }
-  },
-  "interpretation": {
-    "strengths": [
-      "Excellent commitment reliability - team consistently delivers what they commit to",
-      "High ceremony engagement - team actively participates in scrum events",
-      "Good story completion distribution - stories are finished rather than left partially done",
-      "Low velocity volatility - predictable delivery capability"
-    ],
-    "areas_for_improvement": [
-      "Scope instability - too much mid-sprint change (22.6% average)",
-      "Blocker resolution time - 4.7 days average is too long",
-      "Action item completion rate - only 46.7% completed",
-      "High overdue rate - 53.3% of action items become overdue"
-    ],
-    "recommended_actions": [
-      "Strengthen backlog refinement to reduce scope changes",
-      "Implement faster blocker escalation process",
-      "Reduce number of retrospective action items and focus on follow-through",
-      "Create external dependency register to proactively manage blockers"
-    ]
+    "estimated_story_points": {
+      "historical_velocity": 42.0,
+      "historical_net_hours": 190.0,
+      "points_per_net_hour": 0.22105263157894736,
+      "basis": "velocity scaled by this sprint's net hours versus the sprint that produced the velocity",
+      "estimate_from_net_hours": 45.9,
+      "realistic_estimate": 36.7,
+      "optimistic_estimate": 39.0
+    },
+    "notes": [],
+    "findings": [],
+    "next_actions": []
   }
 }

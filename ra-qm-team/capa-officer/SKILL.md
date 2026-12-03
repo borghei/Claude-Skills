@@ -1,9 +1,11 @@
 ---
 name: capa-officer
 description: >
-  CAPA system management for medical device QMS, covering root cause analysis,
-  corrective action planning, and effectiveness verification. Use for CAPA
-  investigations, 5-Why and fishbone analysis, and corrective action tracking.
+  CAPA system management for medical device QMS: root cause analysis,
+  corrective action planning, effectiveness verification, and a CAPA-log checker
+  that flags overdue items and incomplete records. Use when investigating a CAPA
+  (5-Why, fishbone), planning or verifying corrective actions, or auditing a CAPA
+  log exported from your eQMS for overdue, undated or unsupported records.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -367,26 +369,55 @@ Monthly CAPA status report includes:
 ### CAPA Tracker
 
 ```bash
-# Generate CAPA status report
-python scripts/capa_tracker.py --capas capas.json
+# Analyse a CAPA log (text report, ends with PASS or FIX n issues)
+python3 scripts/capa_tracker.py assets/flawed_capas.json --today 2026-12-03
 
-# Interactive mode for manual entry
-python scripts/capa_tracker.py --interactive
+# JSON for integration
+python3 scripts/capa_tracker.py capas.json --format json
 
-# JSON output for integration
-python scripts/capa_tracker.py --capas capas.json --output json
+# Print a template input file
+python3 scripts/capa_tracker.py --sample > capas.json
 
-# Generate sample data file
-python scripts/capa_tracker.py --sample > sample_capas.json
+# Built-in demo data, labelled DEMO DATA
+python3 scripts/capa_tracker.py --demo
 ```
 
-Calculates and reports:
-- Summary metrics (open, closed, overdue, cycle time, effectiveness)
-- Status distribution
-- Severity and source analysis
-- Aging report by time bucket
-- Overdue CAPA list
-- Actionable recommendations
+Real output (excerpt) from `assets/flawed_capas.json`:
+
+```
+CAPA STATUS REPORT as of 2026-12-03
+Read: 4 records parsed, 1 rejected
+
+Total 4 | open 2 | closed 2 | overdue 2
+Avg cycle time: n/a (no data) (0 closed CAPAs with valid close_date)
+Effectiveness: 50.0% (2 closed CAPAs)
+...
+FINDINGS
+1. [overdue] CAPA-2025-014
+   Input: CAPA-2025-014 status 'Investigation', target_date 2026-02-04, 302 days past
+   Rule: open CAPA past target_date
+   Fix: Escalate to the process owner; ...
+...
+FIX 11 issues
+```
+
+Reports: counts by status, severity and source; aging of open CAPAs; overdue list; and
+findings that each quote the record, name the rule and give a fix. Unparseable records are
+listed and excluded, never counted. Cycle time and effectiveness show `n/a` when there are
+no closed CAPAs. At most three next actions are listed, ranked by weight (Critical overdue first).
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (also `--sample`) |
+| 1 | Findings to act on (overdue, missing root cause or dates, rejected records, program-level flags) |
+| 2 | Unusable input: unreadable, not JSON, no `capas` list, empty list, no valid record, bad `--today`. One-line `BLOCKED:` message on stderr |
+
+Thresholds other than the dated ISO 13485:2016 clause 8.5.2 requirements (severity cycle
+targets of 30/60/90 days, 80% effectiveness floor, 120-day stalled verification, more than
+5 open investigations, more than 40% complaint-sourced) are internal heuristics, not
+regulatory limits.
 
 ### Sample CAPA Input
 
@@ -449,7 +480,7 @@ Required CAPA elements:
 | Root cause analysis yields only symptoms | Investigation stopped too early or used wrong RCA method | Apply the RCA Method Selection Decision Tree; ensure at least 5 levels of "why" with evidence at each level |
 | CAPA effectiveness verification fails repeatedly | Corrective action addresses symptoms, not true root cause | Re-open investigation, consider hybrid RCA approach (e.g., Fishbone + 5-Why), involve additional subject matter experts |
 | CAPA cycle times consistently exceed 60-day target | Insufficient resources allocated or unclear ownership | Escalate during management review; assign dedicated CAPA coordinator; break complex CAPAs into phased actions |
-| Overdue CAPA rate exceeds 10% | Lack of automated tracking or reminder system | Implement automated alerts via QMS software; run `python scripts/capa_tracker.py --capas capas.json` weekly to identify aging items |
+| Overdue CAPA rate exceeds 10% | Lack of automated tracking or reminder system | Implement automated alerts via QMS software; run `python3 scripts/capa_tracker.py capas.json` weekly to identify aging items |
 | Auditors cite "superficial root cause analysis" | Inadequate training on RCA methodologies | Conduct RCA methodology training for investigation teams; use templates from `references/rca-methodologies.md`; require evidence at each analysis step |
 | Recurring issues despite closed CAPAs | Preventive actions not extended to similar processes | During action planning, explicitly assess all analogous processes; add preventive actions targeting systemic causes, not just the specific instance |
 | Stakeholders disagree on CAPA severity classification | No standardized severity criteria applied | Use the CAPA Necessity Determination table and Severity definitions consistently; document classification rationale with objective evidence |
@@ -507,27 +538,22 @@ Required CAPA elements:
 
 ### capa_tracker.py
 
-Tracks CAPA status, calculates metrics, identifies overdue items, and generates management review reports.
+Checks a CAPA log (JSON) and reports metrics plus grounded findings.
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--capas <file>` | Yes (unless `--interactive` or `--sample`) | Path to JSON file containing CAPA records |
-| `--interactive` | No | Launch interactive mode for manual CAPA entry |
-| `--output <format>` | No | Output format: `json` for machine-readable, default is human-readable text |
-| `--sample` | No | Generate a sample CAPA JSON file to stdout for use as a template |
+| Flag | Description |
+|------|-------------|
+| `<file>` or `--capas <file>` | CAPA JSON: `{"capas": [...]}`. Required fields per record: `capa_number`, `status`, `severity`, `open_date`, `target_date` (YYYY-MM-DD). Optional: `source`, `title`, `owner`, `root_cause`, `corrective_action`, `verification_date`, `close_date` |
+| `--format text\|json` | Output format (`--output` and `--json` still work as aliases) |
+| `--today YYYY-MM-DD` | As-of date for overdue/aging (default: system date) |
+| `--sample` | Print a template input file |
+| `--demo` | Analyse built-in sample data, labelled DEMO DATA |
+| `--interactive` | Enter CAPAs at the prompt |
 
-**Calculated Metrics:**
-- Total, open, closed, and overdue CAPA counts
-- Average cycle time (days from open to close)
-- First-time effectiveness rate (effective on first verification / total verified)
-- Status distribution, severity breakdown, and source analysis
-- Aging report bucketed by 0-30, 31-60, 61-90, and 90+ days
-- Overdue CAPA list with owners and days past target
+Status values: Open, Investigation, Action Planning, Implementation, Verification,
+Closed - Effective, Closed - Ineffective (case-insensitive; `CLOSED_EFFECTIVE` also accepted).
+Severity: Critical, Major, Minor.
 
-**Example:**
 ```bash
-# Generate sample data, then analyze
-python scripts/capa_tracker.py --sample > sample_capas.json
-python scripts/capa_tracker.py --capas sample_capas.json
-python scripts/capa_tracker.py --capas sample_capas.json --output json
+python3 scripts/capa_tracker.py --sample > sample_capas.json
+python3 scripts/capa_tracker.py sample_capas.json --format json
 ```

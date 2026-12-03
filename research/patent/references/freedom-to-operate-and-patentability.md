@@ -51,7 +51,7 @@ analyses are necessary for different decisions.
 ### Step 6: Legal opinion
 - Patent attorney issues formal opinion
 - Provides defense against willful infringement (treble damages)
-- Costs $5-30K depending on scope
+- Cost varies widely with scope and counsel (get quotes; no single figure is reliable)
 
 ## 3. The infringement test
 
@@ -77,9 +77,9 @@ In litigation, claim construction (the "Markman hearing") is often outcome-deter
 If you face a problematic patent, consider:
 
 ### Inter Partes Review (IPR, US PTAB)
-- Cost-effective challenge ($300K-$1M)
+- Usually cheaper than district-court litigation, but still a significant cost (check current AIPLA survey figures)
 - Based on patents + printed publications only
-- ~80% institution rate; ~60% of instituted claims canceled
+- Institution and cancellation rates change by year and policy; check current USPTO PTAB statistics before relying on them
 
 ### Post-Grant Review (PGR, US PTAB)
 - Within 9 months of issue
@@ -186,7 +186,7 @@ If filing isn't worth it (cost > value):
 
 - Publish the invention publicly
 - Becomes prior art against everyone (including you)
-- Cheap (~$50 for a defensive publication on IP.com)
+- Cheap (low fixed fee for a defensive publication service; check current pricing)
 - Effective: prevents competitors from patenting it
 
 Good for: ideas you want freedom to use but don't want to invest in patenting.
@@ -198,7 +198,7 @@ Sometimes trade secret is better than patent:
 | Trade secret | Patent |
 |--------------|--------|
 | Indefinite duration | 20 years max |
-| No filing cost | $30K-$100K+ |
+| No filing cost | Substantial filing and prosecution cost (varies by jurisdiction and counsel) |
 | No public disclosure | Public after 18 months |
 | Independent invention OK by others | Excludes all others |
 | Reverse engineering = lost | Excludes even RE |
@@ -209,13 +209,13 @@ Coca-Cola formula: trade secret. Pharmaceutical compounds: patent.
 ## 11. Provisional patent application
 
 - US-specific (1-year priority placeholder)
-- Cheaper than utility (~$3-5K vs $20K+)
+- Cheaper than utility (much lower filing and prosecution cost than a utility application)
 - No examination; no claims required
 - 12 months to file utility application
 - "Patent pending" status
 - Good for: early-stage; trade-show disclosure; investor demos
 
-Don't over-use provisionals: 60% of provisionals never convert. Strategic provisionals only.
+Don't over-use provisionals: many provisionals are never converted (no reliable rate cited here). Strategic provisionals only.
 
 ## 12. Common pitfalls
 

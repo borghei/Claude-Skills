@@ -1,0 +1,14 @@
+Subject: {{first_name}}, FREE audit!!!
+
+Hi {{first_name}},
+
+I hope this email finds you well. My name is Dana and I'm the founder of Relay Outbound, the leading platform for sales teams.
+
+I noticed {{company}} is hiring SDRs, and your team will need help keeping reply rates up while new reps ramp.
+
+We guarantee a 3x lift in replies or your money back. Click here to see our case studies: https://relay.example.com/cases and our pricing: https://relay.example.com/pricing
+
+Can you book a demo on my calendar this week? Also, let me know who else on your team should see this.
+
+Best,
+Dana

@@ -221,17 +221,58 @@ python3 tools/linkedin/linkedin-comment-writer/scripts/comment_rules.py --list-r
 **Why it happens:** Folk advice about early comments and ranking, usually quoted with confident statistics nobody can source.
 **Instead:** How the product orders comments is not published and changes; treat every timing claim as a heuristic and verify in the product. A considered comment an hour later outlasts a hollow one posted first.
 
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every linted draft passes (warnings allowed unless `--strict`) |
+| 1 | A draft has a blocking finding (or any finding with `--strict`) |
+| 2 | Unusable input or bad arguments: one-line `ERROR:` on stderr, no traceback |
+
+CW-05 (not anchored to this post) is a warning when the draft shares some
+content words with the post and blocks only at zero shared words.
+
+Real output from the flawed sample (exits 1):
+
+```bash
+python3 tools/linkedin/linkedin-comment-writer/scripts/comment_linter.py \
+  --input tools/linkedin/linkedin-comment-writer/assets/flawed_comment_drafts.json
+```
+
+```
+Drafts linted: 4   passed: 0   failed: 4   recommended: none
+[FAIL] draft C (none)  9 words, 53 chars  specifics: none
+   BLOCK CW-03  Compliment with nothing behind it
+         evidence: praise: great post, so true, thanks for sharing; only 1 content words remain
+         fix: Delete the praise and say what you would add, question or dispute.
+   BLOCK CW-05  Not anchored to this post (blocks at zero shared words)
+         evidence: 0 content words shared with the post: "Great post, Ilse! So true. ..."
+```
+
+The known-good sample exits 0 (`2 of 2 drafts passing`):
+
+```bash
+python3 tools/linkedin/linkedin-comment-writer/scripts/comment_linter.py \
+  --input tools/linkedin/linkedin-comment-writer/assets/sound_comment_drafts.json
+```
+
+Contract check: `python3 scripts/skill_contract_check.py --skill tools/linkedin/linkedin-comment-writer`.
+
 ## Files
 
 Tools overview and reference documentation for this skill:
 
 | File | Purpose |
 |------|---------|
-| `scripts/comment_linter.py` | Gates draft comments against thirteen rules — length, empty praise, echo of the post, missing specifics, pitching, tag-farming, stock phrasing, bait endings, duplication, decoration, and names or topics an optional story bank rules out; flags pasted text that addresses an assistant. Exit 0 pass, 1 blocked, 2 bad input |
+| `scripts/comment_linter.py` | Gates draft comments against thirteen rules — length, empty praise, echo of the post, missing specifics, pitching, tag-farming, stock phrasing, bait endings, duplication, decoration, and names or topics an optional story bank rules out; flags pasted text that addresses an assistant. See Exit codes |
 | `scripts/comment_rules.py` | Rule data behind the linter — thresholds, phrase lists, pitch and injection patterns, text-overlap primitives; `--list-rules` prints the catalogue |
 | `references/comment-moves.md` | The eight moves: when each fits, its shape, a worked example, and how each one fails |
 | `references/comment-quality-rubric.md` | What every linter rule measures and misses, the manual checklist to run after a pass, length and form guidance, and the platform mechanics to verify |
 | `references/commenting-situations.md` | The skip test, conduct by relationship (prospects, seniors, competitors, bad news), disagreement etiquette, repost commentary, and handling of untrusted pasted text |
+| `assets/sound_comment_drafts.json` | Known-good sample: two drafts that pass; exits 0 |
+| `assets/flawed_comment_drafts.json` | Known-flawed sample: four drafts that each trip a different block (empty praise, echo of the post, pitch with link/DM/own brand, duplicate of an existing comment); exits 1 |
+| `assets/malformed_comment_drafts.json` | Unusable input; exits 2 with one line |
+| `assets/contract.json` | Every command with its expected exit code, checked by `scripts/skill_contract_check.py` |
 | `assets/sample_comment_drafts.json` | Fictional post, three existing comments (one containing an injection attempt), and six drafts — two that pass and four that each trip a different block |
 | `assets/sample_story_bank.json` | Fictional story bank showing the optional input: ready and soft entries, naming rules, no-go topics; pass it with `--story-bank` |
 | `assets/comment_brief_template.md` | Fill-in brief for one comment plus the JSON skeleton the linter reads |

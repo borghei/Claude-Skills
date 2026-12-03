@@ -457,13 +457,52 @@ This skill improves voice, clarity, and specificity. It is not a tool for removi
 
 ## Scripts
 
+Run from the skill folder. Each reads one markdown or plain-text file and reports what it read.
+
 ```bash
-# Score content for AI patterns and generate audit report
-python scripts/readability_scorer.py article.md --json
+# AI tells, one finding per sentence with a rewrite (filler words, hedges, vague claims,
+# paragraph uniformity, em-dashes, flat rhythm, generic conclusion)
+python3 scripts/ai_pattern_detector.py assets/flawed_ai_post.md
+python3 scripts/ai_pattern_detector.py assets/flawed_ai_post.md --verbose        # all findings, not the first 15
 
-# Detect AI filler words and hedging patterns with counts
-python scripts/ai_pattern_detector.py article.md --verbose
+# Reading ease, sentence rhythm, passive voice and paragraph variety
+python3 scripts/readability_scorer.py assets/flawed_ai_post.md
+python3 scripts/readability_scorer.py assets/sample_human_post.md --verbose      # adds a per-sentence table
 
-# Analyze content for humanization opportunities
-python scripts/content_scorer.py article.md --json
+# One summary across AI patterns, specificity, rhythm and voice consistency
+python3 scripts/content_scorer.py assets/flawed_ai_post.md --format json
+```
+
+`--format json` prints the same report as JSON (`--json` still works). `scripts/text_input.py` is a
+shared helper, not a command.
+
+**Thresholds** are this skill's internal heuristics, not external benchmarks: the tells-per-500-words
+bands in Workflow 1; Flesch Reading Ease below 45, sentence-length standard deviation below 4 words,
+passive voice above 15% and fewer than 3 paragraph types in `readability_scorer.py`; a dimension
+score below 60 in `content_scorer.py`. The readability and humanization scores are heuristic sums of
+those parts; on the bundled samples the human post scores 80 and 100, the AI-style post 40 and 22.
+Voice consistency needs 400+ words and rhythm 5+ sentences: below that they are reported as not
+measured, not given a default.
+
+**Exit codes (all three):** `0` no findings, `1` findings to fix, `2` unusable input (missing, empty
+or binary file, under 50 words, fewer than 5 sentences for the readability scorer, or text that does
+not read as English prose, such as a CSV export). Errors print one `BLOCKED:` line to stderr.
+
+**Samples:** `assets/sample_human_post.md` (exit 0), `assets/flawed_ai_post.md` (exit 1),
+`assets/malformed_export.md` (exit 2).
+
+**Example output** (`python3 scripts/ai_pattern_detector.py assets/flawed_ai_post.md`, excerpt):
+
+```
+AI PATTERN AUDIT
+Read: assets/flawed_ai_post.md: 274 words, 22 sentences, 7 paragraphs
+  AI tells: 40 (72.7 per 500 words) -> Full rewrite recommended
+  Filler words: 17 Tier 1, 11 Tier 2 | Hedges: 2 | Vague claims: 6 | Em-dashes: 5.5 per 500 words | Sentence std dev: 3.5
+
+Findings
+  1. [Critical] filler_words: AI filler words: 'landscape' (Tier 1), 'crucial' (Tier 1).
+     Quote: "In today's fast-paced digital landscape, email newsletters have become a crucial tool for businesses."
+     Fix: Rewrite (landscape -> market, crucial -> key), or name the specific thing: "In today's fast-paced digital market, email newsletters have become a key tool for businesses."
+...
+FIX 29 issues
 ```

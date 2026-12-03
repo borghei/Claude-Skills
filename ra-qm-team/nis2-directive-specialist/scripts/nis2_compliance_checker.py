@@ -576,201 +576,147 @@ def generate_template() -> Dict[str, Any]:
     return template
 
 
-def score_response(response: str) -> float:
-    """Convert a response to a numeric score."""
-    mapping = {
-        "yes": 1.0,
-        "partial": 0.5,
-        "no": 0.0,
-        "not_applicable": None,
-    }
-    return mapping.get(response.lower().strip(), 0.0)
+VALID_RESPONSES = ("yes", "partial", "no", "not_applicable")
+MIN_COVERAGE = 0.9  # heuristic: an overall score is only shown if >=90% of controls are answered
+
+
+def score_response(response: Any) -> Optional[float]:
+    """Numeric score for a valid response; None for not_applicable.
+
+    Raises ValueError for anything that is not yes/partial/no/not_applicable
+    (placeholders, typos, missing values) so it is never scored as a silent 0.
+    """
+    key = str(response).lower().strip() if response is not None else ""
+    if key not in VALID_RESPONSES:
+        raise ValueError(key)
+    return {"yes": 1.0, "partial": 0.5, "no": 0.0, "not_applicable": None}[key]
+
+
+def _read_answer(block: Any, cid: str):
+    """Return (state, response, notes). state: answered | not_applicable | unanswered."""
+    if not isinstance(block, dict) or cid not in block or not isinstance(block[cid], dict):
+        return "unanswered", None, ""
+    raw = block[cid].get("response")
+    notes = str(block[cid].get("notes", ""))
+    try:
+        sc = score_response(raw)
+    except ValueError:
+        return "unanswered", raw, notes
+    return ("not_applicable" if sc is None else "answered"), str(raw).lower().strip(), notes
+
+
+def _assess_checks(checks: List[Dict[str, Any]], block: Any, category: str) -> Dict[str, Any]:
+    """Shared scorer for incident-reporting and management-accountability checks."""
+    result = {"category": category, "checks": [], "score": None, "gaps": [],
+              "answered": 0, "total": len(checks), "unanswered": []}
+    got = 0.0
+    wsum = 0
+    for check in checks:
+        state, resp, notes = _read_answer(block, check["id"])
+        entry = {"id": check["id"], "question": check["question"], "response": resp,
+                 "notes": notes, "reference": check["reference"]}
+        if state == "unanswered":
+            entry["status"] = "unanswered"
+            result["unanswered"].append(check["id"])
+            result["gaps"].append({
+                "check_id": check["id"], "question": check["question"],
+                "current_status": "unanswered", "input_value": resp,
+                "reference": check["reference"], "priority": "high",
+                "fix": f"Answer {check['id']} with yes, partial or no in the assessment file.",
+            })
+        elif state == "not_applicable":
+            entry["status"] = "not_applicable"
+        else:
+            sc = score_response(resp)
+            got += sc * check["weight"]
+            wsum += check["weight"]
+            result["answered"] += 1
+            entry["status"] = "compliant" if sc == 1.0 else ("partial" if sc == 0.5 else "non_compliant")
+            if sc < 1.0:
+                result["gaps"].append({
+                    "check_id": check["id"], "question": check["question"],
+                    "current_status": entry["status"], "input_value": resp, "notes": notes,
+                    "reference": check["reference"],
+                    "priority": "critical" if sc == 0.0 else "high",
+                    "fix": f"Close {check['id']} ({check['reference']}): make the answer 'yes' by "
+                           f"implementing the capability behind: {check['question']}",
+                })
+        result["checks"].append(entry)
+    if wsum > 0:
+        result["score"] = round(got / wsum * 100, 1)
+        result["compliance_level"] = _compliance_level(result["score"])
+    else:
+        result["compliance_level"] = "not_assessed"
+    return result
 
 
 def assess_measure(measure_num: int, responses: Dict[str, Any]) -> Dict[str, Any]:
-    """Assess a single measure based on responses."""
+    """Assess a single measure based on responses. Unanswered controls are excluded, not scored 0."""
     measure_data = MEASURES[measure_num]
-    controls_key = f"measure_{measure_num}"
+    block = responses.get("measures", {})
+    block = block.get(f"measure_{measure_num}", {}) if isinstance(block, dict) else {}
+    block = block.get("controls", {}) if isinstance(block, dict) else {}
 
     result = {
-        "measure": measure_num,
-        "title": measure_data["title"],
-        "article": measure_data["article"],
-        "controls": [],
-        "score": 0,
-        "max_score": 0,
-        "gaps": [],
-        "recommendations": [],
+        "measure": measure_num, "title": measure_data["title"], "article": measure_data["article"],
+        "controls": [], "score": None, "gaps": [], "recommendations": [],
+        "answered": 0, "total": len(measure_data["controls"]), "unanswered": [],
     }
-
-    measure_responses = responses.get("measures", {}).get(controls_key, {}).get("controls", {})
-
-    total_weighted_score = 0.0
-    total_weight = 0
-
+    got = 0.0
+    wsum = 0
     for control in measure_data["controls"]:
-        control_response = measure_responses.get(control["id"], {})
-        response_value = control_response.get("response", "no") if isinstance(control_response, dict) else "no"
-        notes = control_response.get("notes", "") if isinstance(control_response, dict) else ""
-
-        score = score_response(response_value)
-
-        control_result = {
-            "id": control["id"],
-            "question": control["question"],
-            "response": response_value,
-            "notes": notes,
-            "weight": control["weight"],
-            "iso27001_map": control["iso27001_map"],
-        }
-
-        if score is None:
-            control_result["status"] = "not_applicable"
-            control_result["score_contribution"] = "N/A"
+        state, resp, notes = _read_answer(block, control["id"])
+        entry = {"id": control["id"], "question": control["question"], "response": resp,
+                 "notes": notes, "weight": control["weight"], "iso27001_map": control["iso27001_map"]}
+        if state == "unanswered":
+            entry["status"] = "unanswered"
+            result["unanswered"].append(control["id"])
+            gap = {"control_id": control["id"], "question": control["question"],
+                   "current_status": "unanswered", "input_value": resp,
+                   "guidance": control["guidance"], "iso27001_map": control["iso27001_map"],
+                   "priority": "high",
+                   "fix": f"Answer {control['id']} with yes, partial or no; then: {control['guidance']}"}
+            result["gaps"].append(gap)
+            result["recommendations"].append({"control_id": control["id"], "action": gap["fix"], "priority": "high"})
+        elif state == "not_applicable":
+            entry["status"] = "not_applicable"
         else:
-            weighted = score * control["weight"]
-            total_weighted_score += weighted
-            total_weight += control["weight"]
-            control_result["status"] = "compliant" if score == 1.0 else ("partial" if score == 0.5 else "non_compliant")
-            control_result["score_contribution"] = round(weighted, 1)
+            sc = score_response(resp)
+            got += sc * control["weight"]
+            wsum += control["weight"]
+            result["answered"] += 1
+            entry["status"] = "compliant" if sc == 1.0 else ("partial" if sc == 0.5 else "non_compliant")
+            if sc < 1.0:
+                pr = "high" if sc == 0.0 else "medium"
+                result["gaps"].append({"control_id": control["id"], "question": control["question"],
+                                       "current_status": entry["status"], "input_value": resp, "notes": notes,
+                                       "guidance": control["guidance"], "iso27001_map": control["iso27001_map"],
+                                       "priority": pr, "fix": control["guidance"]})
+                result["recommendations"].append({"control_id": control["id"], "action": control["guidance"], "priority": pr})
+        result["controls"].append(entry)
 
-            if score < 1.0:
-                gap = {
-                    "control_id": control["id"],
-                    "question": control["question"],
-                    "current_status": control_result["status"],
-                    "guidance": control["guidance"],
-                    "iso27001_map": control["iso27001_map"],
-                    "priority": "high" if score == 0.0 else "medium",
-                }
-                result["gaps"].append(gap)
-                result["recommendations"].append({
-                    "control_id": control["id"],
-                    "action": control["guidance"],
-                    "priority": gap["priority"],
-                })
-
-        result["controls"].append(control_result)
-
-    if total_weight > 0:
-        result["score"] = round((total_weighted_score / total_weight) * 100, 1)
+    if wsum > 0:
+        result["score"] = round(got / wsum * 100, 1)
+        result["compliance_level"] = _compliance_level(result["score"])
     else:
-        result["score"] = 0
-
-    result["max_score"] = 100
-    result["compliance_level"] = _compliance_level(result["score"])
-
+        result["compliance_level"] = "not_assessed"
     return result
 
 
 def assess_incident_reporting(responses: Dict[str, Any]) -> Dict[str, Any]:
     """Assess incident reporting readiness."""
-    ir_responses = responses.get("incident_reporting", {})
-
-    result = {
-        "category": "Incident Reporting Readiness",
-        "checks": [],
-        "score": 0,
-        "gaps": [],
-    }
-
-    total_weighted_score = 0.0
-    total_weight = 0
-
-    for check in INCIDENT_REPORTING_CHECKS:
-        check_response = ir_responses.get(check["id"], {})
-        response_value = check_response.get("response", "no") if isinstance(check_response, dict) else "no"
-        notes = check_response.get("notes", "") if isinstance(check_response, dict) else ""
-
-        score = score_response(response_value)
-        if score is None:
-            score = 0.0
-
-        weighted = score * check["weight"]
-        total_weighted_score += weighted
-        total_weight += check["weight"]
-
-        check_result = {
-            "id": check["id"],
-            "question": check["question"],
-            "response": response_value,
-            "notes": notes,
-            "status": "compliant" if score == 1.0 else ("partial" if score == 0.5 else "non_compliant"),
-            "reference": check["reference"],
-        }
-        result["checks"].append(check_result)
-
-        if score < 1.0:
-            result["gaps"].append({
-                "check_id": check["id"],
-                "question": check["question"],
-                "current_status": check_result["status"],
-                "reference": check["reference"],
-                "priority": "critical" if score == 0.0 else "high",
-            })
-
-    if total_weight > 0:
-        result["score"] = round((total_weighted_score / total_weight) * 100, 1)
-
-    result["compliance_level"] = _compliance_level(result["score"])
-    return result
+    return _assess_checks(INCIDENT_REPORTING_CHECKS, responses.get("incident_reporting", {}),
+                          "Incident Reporting Readiness")
 
 
 def assess_management_accountability(responses: Dict[str, Any]) -> Dict[str, Any]:
     """Assess management accountability compliance."""
-    ma_responses = responses.get("management_accountability", {})
-
-    result = {
-        "category": "Management Accountability",
-        "checks": [],
-        "score": 0,
-        "gaps": [],
-    }
-
-    total_weighted_score = 0.0
-    total_weight = 0
-
-    for check in MANAGEMENT_ACCOUNTABILITY_CHECKS:
-        check_response = ma_responses.get(check["id"], {})
-        response_value = check_response.get("response", "no") if isinstance(check_response, dict) else "no"
-        notes = check_response.get("notes", "") if isinstance(check_response, dict) else ""
-
-        score = score_response(response_value)
-        if score is None:
-            score = 0.0
-
-        weighted = score * check["weight"]
-        total_weighted_score += weighted
-        total_weight += check["weight"]
-
-        check_result = {
-            "id": check["id"],
-            "question": check["question"],
-            "response": response_value,
-            "notes": notes,
-            "status": "compliant" if score == 1.0 else ("partial" if score == 0.5 else "non_compliant"),
-            "reference": check["reference"],
-        }
-        result["checks"].append(check_result)
-
-        if score < 1.0:
-            result["gaps"].append({
-                "check_id": check["id"],
-                "question": check["question"],
-                "current_status": check_result["status"],
-                "reference": check["reference"],
-                "priority": "critical" if score == 0.0 else "high",
-            })
-
-    if total_weight > 0:
-        result["score"] = round((total_weighted_score / total_weight) * 100, 1)
-
-    result["compliance_level"] = _compliance_level(result["score"])
-    return result
+    return _assess_checks(MANAGEMENT_ACCOUNTABILITY_CHECKS, responses.get("management_accountability", {}),
+                          "Management Accountability")
 
 
 def _compliance_level(score: float) -> str:
-    """Determine compliance level from score."""
+    """Band a score (internal heuristic bands, not a regulatory grade)."""
     if score >= 90:
         return "strong"
     elif score >= 70:
@@ -787,218 +733,199 @@ def run_full_assessment(
     responses: Dict[str, Any], measure_filter: Optional[List[int]] = None
 ) -> Dict[str, Any]:
     """Run a complete NIS2 compliance assessment."""
+    measures_to_check = measure_filter if measure_filter else list(MEASURES.keys())
     result = {
         "timestamp": datetime.now().isoformat(),
         "organization": responses.get("organization", {}),
-        "summary": {},
-        "measures": [],
-        "incident_reporting": {},
-        "management_accountability": {},
-        "overall_score": 0,
-        "overall_compliance_level": "",
-        "critical_gaps": [],
-        "remediation_priorities": [],
+        "measures": [assess_measure(m, responses) for m in measures_to_check],
+        "incident_reporting": assess_incident_reporting(responses),
+        "management_accountability": assess_management_accountability(responses),
     }
+    ir, ma = result["incident_reporting"], result["management_accountability"]
+    areas = result["measures"] + [ir, ma]
+    scores = [a["score"] for a in areas if a["score"] is not None]
 
-    # Assess measures
-    measures_to_check = measure_filter if measure_filter else list(MEASURES.keys())
-    measure_scores = []
+    total = sum(a["total"] for a in areas)
+    answered = sum(a["answered"] for a in areas)
+    unanswered = sum(len(a["unanswered"]) for a in areas)
+    na = total - answered - unanswered
+    coverage = round((answered + na) / total, 3) if total else 0.0
+    result["coverage"] = {"controls_total": total, "answered": answered, "not_applicable": na,
+                          "unanswered": unanswered, "ratio": coverage}
 
-    for m_num in measures_to_check:
-        if m_num in MEASURES:
-            measure_result = assess_measure(m_num, responses)
-            result["measures"].append(measure_result)
-            measure_scores.append(measure_result["score"])
+    if scores and coverage >= MIN_COVERAGE:
+        result["overall_score"] = round(sum(scores) / len(scores), 1)
+        result["overall_compliance_level"] = _compliance_level(result["overall_score"])
+    else:
+        result["overall_score"] = None
+        result["overall_compliance_level"] = "not_scored"
+        result["score_withheld_reason"] = (
+            f"only {coverage:.0%} of controls answered (need >= {MIN_COVERAGE:.0%}); "
+            "answer the listed controls to get an overall score")
 
-    # Assess incident reporting
-    ir_result = assess_incident_reporting(responses)
-    result["incident_reporting"] = ir_result
-
-    # Assess management accountability
-    ma_result = assess_management_accountability(responses)
-    result["management_accountability"] = ma_result
-
-    # Calculate overall score
-    all_scores = measure_scores + [ir_result["score"], ma_result["score"]]
-    if all_scores:
-        result["overall_score"] = round(sum(all_scores) / len(all_scores), 1)
-
-    result["overall_compliance_level"] = _compliance_level(result["overall_score"])
-
-    # Summary
+    ms = [m["score"] for m in result["measures"] if m["score"] is not None]
     result["summary"] = {
         "total_measures_assessed": len(measures_to_check),
-        "measures_compliant": sum(1 for s in measure_scores if s >= 90),
-        "measures_partial": sum(1 for s in measure_scores if 50 <= s < 90),
-        "measures_non_compliant": sum(1 for s in measure_scores if s < 50),
+        "measures_compliant": sum(1 for x in ms if x >= 90),
+        "measures_partial": sum(1 for x in ms if 50 <= x < 90),
+        "measures_non_compliant": sum(1 for x in ms if x < 50),
         "overall_score": result["overall_score"],
         "compliance_level": result["overall_compliance_level"],
-        "incident_reporting_score": ir_result["score"],
-        "management_accountability_score": ma_result["score"],
+        "incident_reporting_score": ir["score"],
+        "management_accountability_score": ma["score"],
     }
 
-    # Collect critical gaps
-    for measure_result in result["measures"]:
-        for gap in measure_result.get("gaps", []):
+    result["critical_gaps"] = []
+    for m in result["measures"]:
+        for gap in m["gaps"]:
             if gap["priority"] == "high":
-                result["critical_gaps"].append({
-                    "measure": measure_result["measure"],
-                    "measure_title": measure_result["title"],
-                    **gap,
-                })
+                result["critical_gaps"].append({"measure": m["measure"], "measure_title": m["title"], **gap})
+    for area, name in ((ir, "Incident Reporting"), (ma, "Management Accountability")):
+        for gap in area["gaps"]:
+            if gap["priority"] in ("critical", "high") and gap["current_status"] in ("non_compliant", "unanswered"):
+                result["critical_gaps"].append({"area": name, **gap})
 
-    for gap in ir_result.get("gaps", []):
-        if gap["priority"] == "critical":
-            result["critical_gaps"].append({"area": "Incident Reporting", **gap})
+    allg = []
+    for m in result["measures"]:
+        for rec in m["recommendations"]:
+            allg.append({"measure": m["measure"], "measure_title": m["title"], **rec})
+    allg.sort(key=lambda x: (0 if x["priority"] == "high" else 1, x.get("measure", 0)))
+    result["remediation_priorities"] = allg
 
-    for gap in ma_result.get("gaps", []):
-        if gap["priority"] == "critical":
-            result["critical_gaps"].append({"area": "Management Accountability", **gap})
-
-    # Prioritized remediation
-    all_gaps = []
-    for measure_result in result["measures"]:
-        for rec in measure_result.get("recommendations", []):
-            all_gaps.append({
-                "measure": measure_result["measure"],
-                "measure_title": measure_result["title"],
-                **rec,
-            })
-
-    # Sort: high priority first, then by measure number
-    all_gaps.sort(key=lambda x: (0 if x["priority"] == "high" else 1, x.get("measure", 0)))
-    result["remediation_priorities"] = all_gaps
-
+    result["gap_count"] = sum(len(a["gaps"]) for a in areas)
+    top = []
+    for g in result["critical_gaps"][:3]:
+        cid = g.get("control_id") or g.get("check_id")
+        top.append(f"{cid}: {g.get('fix')}")
+    result["next_actions"] = top
+    result["verdict"] = ("PASS: every assessed control answered yes or not_applicable" if result["gap_count"] == 0
+                         else f"FIX {result['gap_count']} gaps ({unanswered} unanswered)")
     return result
 
 
 def format_text_report(result: Dict[str, Any]) -> str:
     """Format assessment result as human-readable text."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("NIS2 COMPLIANCE ASSESSMENT REPORT")
-    lines.append("=" * 70)
-    lines.append(f"Generated: {result['timestamp']}")
+    L = ["=" * 70, "NIS2 COMPLIANCE ASSESSMENT REPORT", "=" * 70]
+    org = result.get("organization") or {}
+    if isinstance(org, dict) and org:
+        L.append(f"Organization: {org.get('name', 'N/A')} | entity type: {org.get('entity_type', 'N/A')} | sector: {org.get('sector', 'N/A')}")
+    cov = result["coverage"]
+    L.append(f"Read: {cov['controls_total']} controls: {cov['answered']} answered, "
+             f"{cov['not_applicable']} not_applicable, {cov['unanswered']} unanswered/invalid")
+    L.append("")
+    sc = result["overall_score"]
+    L.append("SUMMARY (score bands are an internal heuristic, not a regulatory grade)")
+    L.append("-" * 40)
+    L.append(f"  Overall score: {'withheld - ' + result['score_withheld_reason'] if sc is None else str(sc) + '/100 (' + result['overall_compliance_level'] + ')'}")
+    L.append("")
+    L.append("MEASURE SCORES (answered controls only)")
+    L.append("-" * 40)
+    def fmt(x):
+        return "n/a" if x is None else f"{x:.1f}"
+    for m in result["measures"]:
+        L.append(f"  M{m['measure']:<2d} {m['title'][:52]:<52s} {fmt(m['score']):>6s}  ({m['answered']}/{m['total']} answered)")
+    for k, nm in (("incident_reporting", "Incident reporting readiness"), ("management_accountability", "Management accountability")):
+        a = result[k]
+        L.append(f"  {nm:<56s} {fmt(a['score']):>6s}  ({a['answered']}/{a['total']} answered)")
+    L.append("")
+    if result["critical_gaps"]:
+        L.append("CRITICAL GAPS")
+        L.append("-" * 40)
+        for g in result["critical_gaps"]:
+            cid = g.get("control_id") or g.get("check_id")
+            given = g.get("input_value")
+            L.append(f"  [!!!] {cid}: {g.get('question')}")
+            L.append(f"        Your answer: {given!r} ({g['current_status']})" + (f"; notes: {g['notes']}" if g.get("notes") else ""))
+            L.append(f"        Fix: {g.get('fix')}")
+        L.append("")
+    if result["remediation_priorities"]:
+        L.append("REMEDIATION PRIORITIES (top 10 of %d)" % len(result["remediation_priorities"]))
+        L.append("-" * 40)
+        for i, r in enumerate(result["remediation_priorities"][:10], 1):
+            L.append(f"  {i}. [{r['priority'].upper()}] {r['control_id']} (Measure {r['measure']}): {r['action']}")
+        L.append("")
+    if result["next_actions"]:
+        L.append("NEXT ACTIONS")
+        for i, t in enumerate(result["next_actions"], 1):
+            L.append(f"  {i}. {t}")
+        L.append("")
+    L.append(result["verdict"])
+    return "\n".join(L)
 
-    org = result.get("organization", {})
-    if org:
-        lines.append(f"Organization: {org.get('name', 'N/A')}")
-        lines.append(f"Entity type:  {org.get('entity_type', 'N/A')}")
-        lines.append(f"Sector:       {org.get('sector', 'N/A')}")
-    lines.append("")
 
-    # Summary
-    summary = result.get("summary", {})
-    lines.append("EXECUTIVE SUMMARY")
-    lines.append("-" * 40)
-    lines.append(f"  Overall Score:          {summary.get('overall_score', 0)}/100")
-    lines.append(f"  Compliance Level:       {summary.get('compliance_level', 'N/A').upper()}")
-    lines.append(f"  Measures Assessed:      {summary.get('total_measures_assessed', 0)}")
-    lines.append(f"  Compliant (>=90):       {summary.get('measures_compliant', 0)}")
-    lines.append(f"  Partial (50-89):        {summary.get('measures_partial', 0)}")
-    lines.append(f"  Non-compliant (<50):    {summary.get('measures_non_compliant', 0)}")
-    lines.append(f"  Incident Reporting:     {summary.get('incident_reporting_score', 0)}/100")
-    lines.append(f"  Management Accountability: {summary.get('management_accountability_score', 0)}/100")
-    lines.append("")
+def _die(msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
-    # Measure scores
-    lines.append("MEASURE SCORES")
-    lines.append("-" * 40)
-    for measure_result in result.get("measures", []):
-        score = measure_result["score"]
-        level = measure_result["compliance_level"]
-        bar = "#" * int(score / 5) + "." * (20 - int(score / 5))
-        lines.append(f"  M{measure_result['measure']:2d}. {measure_result['title'][:45]:<45s}")
-        lines.append(f"       [{bar}] {score:5.1f}/100 ({level})")
-    lines.append("")
 
-    # Critical gaps
-    critical_gaps = result.get("critical_gaps", [])
-    if critical_gaps:
-        lines.append("CRITICAL GAPS")
-        lines.append("-" * 40)
-        for gap in critical_gaps:
-            area = gap.get("measure_title", gap.get("area", ""))
-            lines.append(f"  [!!!] {gap.get('control_id', gap.get('check_id', ''))}: {gap.get('question', '')}")
-            lines.append(f"        Area: {area}")
-            if gap.get("guidance"):
-                lines.append(f"        Action: {gap['guidance']}")
-            lines.append("")
+class _OneLineParser(argparse.ArgumentParser):
+    """Argument errors are one line on stderr, exit 2 (no usage block)."""
 
-    # Remediation priorities
-    priorities = result.get("remediation_priorities", [])
-    if priorities:
-        lines.append("REMEDIATION PRIORITIES (Top 10)")
-        lines.append("-" * 40)
-        for i, rec in enumerate(priorities[:10], 1):
-            lines.append(f"  {i}. [{rec['priority'].upper()}] {rec['control_id']} (Measure {rec['measure']})")
-            lines.append(f"     {rec['action']}")
-            lines.append("")
-
-    lines.append("=" * 70)
-    return "\n".join(lines)
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="NIS2 Compliance Checker — Assess compliance against Article 21 minimum measures",
+    parser = _OneLineParser(
+        description="NIS2 Compliance Checker: assess answers against the Article 21 minimum measures. "
+                    "Exit 0 = no gaps, 1 = gaps or unanswered controls, 2 = unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   %(prog)s --template > assessment.json
-  %(prog)s --config assessment.json
-  %(prog)s --config assessment.json --measures 1 2 4 --json
-  %(prog)s --config assessment.json --output gap_report.json --json
+  %(prog)s assessment.json
+  %(prog)s --config assessment.json --measures 1 2 4 --format json
+  %(prog)s assessment.json --output gap_report.json --format json
         """,
     )
-
+    parser.add_argument("input", nargs="?", help="Path to JSON assessment file (same as --config)")
     parser.add_argument("--config", help="Path to JSON assessment file (use --template to generate)")
-    parser.add_argument("--template", action="store_true", help="Generate assessment input template")
+    parser.add_argument("--template", action="store_true", help="Print a blank assessment input template")
     parser.add_argument("--measures", nargs="+", type=int, help="Assess specific measures only (e.g., 1 2 4)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--output", help="Write output to file")
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
 
-    # Template mode
     if args.template:
-        template = generate_template()
-        print(json.dumps(template, indent=2))
+        print(json.dumps(generate_template(), indent=2))
         return
 
-    # Assessment mode
-    if not args.config:
-        parser.error("--config is required for assessment (use --template to generate input file)")
+    path = args.config or args.input
+    if not path:
+        _die("an assessment file is required (create one with --template)")
 
     try:
-        with open(args.config) as f:
+        with open(path, encoding="utf-8") as f:
             responses = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading config file: {e}", file=sys.stderr)
-        sys.exit(1)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        _die(f"cannot read assessment {path}: {e}")
+    if not isinstance(responses, dict) or not isinstance(responses.get("measures"), dict) or not responses["measures"]:
+        _die("assessment must be a JSON object with a non-empty 'measures' object (see --template)")
 
-    # Validate measure filter
     if args.measures:
         invalid = [m for m in args.measures if m not in MEASURES]
         if invalid:
-            parser.error(f"Invalid measure numbers: {invalid}. Valid: 1-10")
+            _die(f"invalid measure numbers {invalid}; valid: 1-10")
 
-    # Run assessment
     result = run_full_assessment(responses, measure_filter=args.measures)
+    if result["coverage"]["answered"] == 0:
+        _die("no control has a valid response (yes/partial/no/not_applicable); nothing to assess")
 
-    # Format output
-    if args.json:
-        output = json.dumps(result, indent=2)
-    else:
-        output = format_text_report(result)
-
-    # Write or print
+    output = json.dumps(result, indent=2) if as_json else format_text_report(result)
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(output)
+        except OSError as e:
+            _die(f"cannot write {args.output}: {e}")
         print(f"Report written to {args.output}")
     else:
         print(output)
+    sys.exit(1 if result["gap_count"] else 0)
 
 
 if __name__ == "__main__":

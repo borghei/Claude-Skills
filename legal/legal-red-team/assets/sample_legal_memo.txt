@@ -1,0 +1,5 @@
+Legal memo: breach notification under the GDPR
+
+Prepared with AI assistance. Current as of 3 December 2026. This memo is for informational purposes only and does not constitute legal advice. It covers EU law only; the rules may differ by jurisdiction, so consult qualified legal counsel before acting. Verify independently against the official text; no guarantee of accuracy is given.
+
+Under GDPR Article 33(1), the controller must notify the supervisory authority of a personal data breach without undue delay and, where feasible, not later than 72 hours after having become aware of it. Article 34 requires communication to the data subject where the breach results in a high risk to individuals. Administrative fines for infringing these duties are set in Article 83(4) of Regulation (EU) 2016/679.

@@ -1,0 +1,13 @@
+{
+  "assets": [
+    {
+      "id": "x",
+      "type": "video",
+      "ai_involvement": "generated",
+      "regions": [
+        "Mars"
+      ],
+      "disclosures_present": []
+    }
+  ]
+}

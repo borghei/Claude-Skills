@@ -45,7 +45,7 @@ Map the edges:
 
 Run `dag_analyzer.py` on the definition:
 ```bash
-python scripts/dag_analyzer.py --workflow workflow.json --validate
+python3 scripts/dag_analyzer.py --workflow workflow.json --validate
 ```
 
 Checks:

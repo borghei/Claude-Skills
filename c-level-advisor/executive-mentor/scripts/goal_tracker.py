@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Goal Tracker - Track executive development goals with progress and accountability.
+"""Goal Tracker - track executive development goals with progress and accountability.
 
-Manage development goals with status tracking, deadline monitoring, and progress
-reporting. Goals are stored in a local JSON file for persistence.
+Goals live in a JSON store (default ./goals.json in the current directory, never inside the
+skill folder). `report` flags overdue goals, blocked goals and goals behind a straight-line
+pace between their created date and deadline (heuristic: 20 points of slack).
+
+Exit codes: 0 ok / nothing to act on, 1 `report` found overdue, blocked or behind-pace goals,
+2 unusable input (bad date, bad value, unknown id, missing or corrupt store).
 
 Usage:
-    python goal_tracker.py add --goal "Delegate all operational decisions" --deadline 2026-06-01 --category delegation
-    python goal_tracker.py list
-    python goal_tracker.py update --id 1 --status in-progress --progress 50
-    python goal_tracker.py report --json
+    python3 goal_tracker.py add --goal "Delegate all operational decisions" --deadline 2027-06-01 --category delegation
+    python3 goal_tracker.py list
+    python3 goal_tracker.py update --id 1 --status in-progress --progress 50
+    python3 goal_tracker.py report --store assets/flawed_goals.json --format json
 """
 
 import argparse
@@ -17,218 +21,203 @@ import os
 import sys
 from datetime import datetime
 
-DEFAULT_STORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "goals_data.json")
-
-CATEGORIES = [
-    "strategic", "communication", "delegation", "decision",
-    "people", "eq", "execution", "self_awareness", "other"
-]
-
+DEFAULT_STORE = "goals.json"
+CATEGORIES = ["strategic", "communication", "delegation", "decision", "people", "eq",
+              "execution", "self_awareness", "other"]
 STATUSES = ["not-started", "in-progress", "completed", "blocked", "cancelled"]
+SLACK = 20  # progress points behind the straight line before a goal counts as at risk (heuristic)
 
 
-def load_goals(store_path):
-    if os.path.exists(store_path):
-        with open(store_path, "r") as f:
-            return json.load(f)
-    return {"goals": [], "next_id": 1}
+class InputError(Exception):
+    pass
 
 
-def save_goals(data, store_path):
-    with open(store_path, "w") as f:
+def parse_date(text, what):
+    try:
+        return datetime.strptime(text, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        raise InputError(f"{what} must be YYYY-MM-DD, got {text!r}")
+
+
+def load_goals(path, must_exist=True):
+    if not os.path.exists(path):
+        if must_exist:
+            raise InputError(f"store not found: {path} (create goals with `add`)")
+        return {"goals": [], "next_id": 1}
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputError(f"cannot read {path}: {exc}")
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict) or not isinstance(data.get("goals"), list):
+        raise InputError(f"{path} must be an object with a 'goals' list")
+    for g in data["goals"]:
+        if not isinstance(g, dict) or not {"id", "goal", "status", "progress", "deadline", "created"} <= set(g):
+            raise InputError(f"{path}: every goal needs id, goal, status, progress, deadline, created")
+        parse_date(g["deadline"], f"goal #{g['id']} deadline")
+        parse_date(g["created"], f"goal #{g['id']} created")
+        if g["status"] not in STATUSES:
+            raise InputError(f"goal #{g['id']} has unknown status {g['status']!r}")
+    data.setdefault("next_id", max([g["id"] for g in data["goals"]] + [0]) + 1)
+    return data
+
+
+def save_goals(data, path):
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
 
-def add_goal(data, goal_text, deadline, category, owner):
-    goal = {
-        "id": data["next_id"],
-        "goal": goal_text,
-        "category": category,
-        "owner": owner,
-        "status": "not-started",
-        "progress": 0,
-        "deadline": deadline,
-        "created": datetime.now().strftime("%Y-%m-%d"),
-        "updated": datetime.now().strftime("%Y-%m-%d"),
-        "notes": []
-    }
-    data["goals"].append(goal)
-    data["next_id"] += 1
-    return goal
-
-
-def update_goal(data, goal_id, status=None, progress=None, note=None):
-    for goal in data["goals"]:
-        if goal["id"] == goal_id:
-            if status:
-                goal["status"] = status
-            if progress is not None:
-                goal["progress"] = min(100, max(0, progress))
-            if note:
-                goal["notes"].append({
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                    "text": note
-                })
-            goal["updated"] = datetime.now().strftime("%Y-%m-%d")
-            return goal
-    return None
-
-
-def generate_report(data):
-    today = datetime.now().strftime("%Y-%m-%d")
+def analyse(data, today):
     goals = data["goals"]
-
-    total = len(goals)
-    by_status = {}
-    by_category = {}
-    overdue = []
-    at_risk = []
-
+    if not goals:
+        raise InputError("the store has no goals; add one with `add` first")
+    by_status, findings = {}, []
     for g in goals:
-        status = g["status"]
-        by_status[status] = by_status.get(status, 0) + 1
-        cat = g["category"]
-        by_category[cat] = by_category.get(cat, 0) + 1
-
-        if g["deadline"] and g["status"] not in ("completed", "cancelled"):
-            if g["deadline"] < today:
-                overdue.append(g)
-            else:
-                days_left = (datetime.strptime(g["deadline"], "%Y-%m-%d") - datetime.now()).days
-                expected_progress = max(0, min(100, 100 - (days_left * 100 // 90)))
-                if g["progress"] < expected_progress - 20:
-                    at_risk.append(g)
-
-    avg_progress = sum(g["progress"] for g in goals) / total if total > 0 else 0
-
+        by_status[g["status"]] = by_status.get(g["status"], 0) + 1
+        if g["status"] in ("completed", "cancelled"):
+            continue
+        dl, cr = parse_date(g["deadline"], "deadline"), parse_date(g["created"], "created")
+        ref = f"#{g['id']} \"{g['goal']}\""
+        if dl < today:
+            findings.append({"id": g["id"], "rule": "overdue", "quote": f"{ref} was due {g['deadline']}, status {g['status']}, {g['progress']}%",
+                             "fix": f"python3 scripts/goal_tracker.py update --id {g['id']} --status cancelled   (or finish it and set --status completed)"})
+            continue
+        if g["status"] == "blocked":
+            findings.append({"id": g["id"], "rule": "blocked", "quote": f"{ref} is blocked at {g['progress']}%",
+                             "fix": f"Name the blocker and its owner: python3 scripts/goal_tracker.py update --id {g['id']} --note \"blocked by <who/what>, decision by <date>\""})
+            continue
+        span = max((dl - cr).days, 1)
+        expected = max(0, min(100, round((today - cr).days * 100 / span)))
+        if g["progress"] < expected - SLACK:
+            findings.append({"id": g["id"], "rule": f"behind pace by more than {SLACK} points (heuristic)",
+                             "quote": f"{ref} is at {g['progress']}% but the straight line to {g['deadline']} expects {expected}%",
+                             "fix": f"Cut scope or re-date: python3 scripts/goal_tracker.py update --id {g['id']} --note \"re-planned, next step by <date>\""})
+    n = len(goals)
+    verdict = "PASS" if not findings else f"FIX {len(findings)} goal(s) need attention"
     return {
-        "report_date": today,
-        "total_goals": total,
-        "average_progress": round(avg_progress, 1),
-        "by_status": by_status,
-        "by_category": by_category,
-        "overdue": [{"id": g["id"], "goal": g["goal"], "deadline": g["deadline"]} for g in overdue],
-        "at_risk": [{"id": g["id"], "goal": g["goal"], "progress": g["progress"]} for g in at_risk],
-        "completion_rate": round(by_status.get("completed", 0) / total * 100, 1) if total > 0 else 0,
-        "goals": goals
+        "verdict": verdict, "report_date": today.strftime("%Y-%m-%d"),
+        "read": {"goals": n, "missing": 0},
+        "average_progress": round(sum(g["progress"] for g in goals) / n, 1),
+        "completion_rate_percent": round(by_status.get("completed", 0) * 100 / n, 1),
+        "by_status": by_status, "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
     }
 
 
-def print_goals_human(goals):
+def print_goals(goals):
     if not goals:
-        print("No goals found.")
+        print("No goals match.")
         return
-    print(f"\n{'ID':>4}  {'Status':<14} {'Prog':>4}  {'Deadline':<12} {'Category':<16} {'Goal'}")
-    print("-" * 90)
+    print(f"{'ID':>4}  {'Status':<12} {'Prog':>4}  {'Deadline':<11} {'Category':<15} Goal")
     for g in goals:
-        status_marker = {"not-started": "[ ]", "in-progress": "[~]", "completed": "[x]", "blocked": "[!]", "cancelled": "[-]"}.get(g["status"], "[ ]")
-        print(f"{g['id']:>4}  {status_marker} {g['status']:<10} {g['progress']:>3}%  {g['deadline']:<12} {g['category']:<16} {g['goal'][:40]}")
+        print(f"{g['id']:>4}  {g['status']:<12} {g['progress']:>3}%  {g['deadline']:<11} {g.get('category', ''):<15} {g['goal'][:50]}")
+    print(f"\nlisted {len(goals)} goal(s)")
 
 
-def print_report_human(report):
-    print(f"\n{'='*70}")
-    print(f"GOAL TRACKER REPORT - {report['report_date']}")
-    print(f"{'='*70}\n")
-    print(f"Total Goals: {report['total_goals']}")
-    print(f"Average Progress: {report['average_progress']}%")
-    print(f"Completion Rate: {report['completion_rate']}%\n")
-
-    print("BY STATUS:")
-    for status, count in report["by_status"].items():
-        print(f"  {status:<14} {count}")
-
-    print("\nBY CATEGORY:")
-    for cat, count in report["by_category"].items():
-        print(f"  {cat:<16} {count}")
-
-    if report["overdue"]:
-        print(f"\nOVERDUE ({len(report['overdue'])}):")
-        for g in report["overdue"]:
-            print(f"  [!] #{g['id']} - {g['goal']} (due: {g['deadline']})")
-
-    if report["at_risk"]:
-        print(f"\nAT RISK ({len(report['at_risk'])}):")
-        for g in report["at_risk"]:
-            print(f"  [~] #{g['id']} - {g['goal']} (progress: {g['progress']}%)")
-
-    print()
+def print_report(r):
+    print(f"GOAL TRACKER REPORT {r['report_date']}: read {r['read']['goals']} goal(s)")
+    print(f"Average progress {r['average_progress']}%, completed {r['completion_rate_percent']}%")
+    print("By status: " + ", ".join(f"{k} {v}" for k, v in r["by_status"].items()))
+    for f in r["findings"]:
+        print(f"\n  - [{f['rule']}] {f['quote']}\n    Fix: {f['fix']}")
+    if r["next_actions"]:
+        print("\nNEXT ACTIONS")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Track executive development goals")
-    subparsers = parser.add_subparsers(dest="command", help="Command")
+    parser = argparse.ArgumentParser(description="Track executive development goals. "
+                                     "Exit 0 ok, 1 report found goals to act on, 2 unusable input.")
+    sub = parser.add_subparsers(dest="command")
 
-    add_parser = subparsers.add_parser("add", help="Add a new goal")
-    add_parser.add_argument("--goal", required=True, help="Goal description")
-    add_parser.add_argument("--deadline", required=True, help="Deadline (YYYY-MM-DD)")
-    add_parser.add_argument("--category", default="other", choices=CATEGORIES, help="Goal category")
-    add_parser.add_argument("--owner", default="", help="Goal owner name")
-    add_parser.add_argument("--json", action="store_true", help="Output as JSON")
-    add_parser.add_argument("--store", default=DEFAULT_STORE, help="Data file path")
+    def common(p):
+        p.add_argument("--store", default=DEFAULT_STORE, help="Goals file (default ./goals.json)")
+        p.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+        p.add_argument("--json", action="store_true", help="Alias for --format json")
 
-    list_parser = subparsers.add_parser("list", help="List all goals")
-    list_parser.add_argument("--status", choices=STATUSES, help="Filter by status")
-    list_parser.add_argument("--category", choices=CATEGORIES, help="Filter by category")
-    list_parser.add_argument("--json", action="store_true", help="Output as JSON")
-    list_parser.add_argument("--store", default=DEFAULT_STORE, help="Data file path")
-
-    update_parser = subparsers.add_parser("update", help="Update a goal")
-    update_parser.add_argument("--id", type=int, required=True, help="Goal ID")
-    update_parser.add_argument("--status", choices=STATUSES, help="New status")
-    update_parser.add_argument("--progress", type=int, help="Progress percentage (0-100)")
-    update_parser.add_argument("--note", help="Add a note")
-    update_parser.add_argument("--json", action="store_true", help="Output as JSON")
-    update_parser.add_argument("--store", default=DEFAULT_STORE, help="Data file path")
-
-    report_parser = subparsers.add_parser("report", help="Generate progress report")
-    report_parser.add_argument("--json", action="store_true", help="Output as JSON")
-    report_parser.add_argument("--store", default=DEFAULT_STORE, help="Data file path")
-
+    a = sub.add_parser("add", help="Add a goal")
+    a.add_argument("--goal", required=True, help="Goal description")
+    a.add_argument("--deadline", required=True, help="Deadline YYYY-MM-DD")
+    a.add_argument("--category", default="other", choices=CATEGORIES)
+    a.add_argument("--owner", default="", help="Goal owner")
+    common(a)
+    l = sub.add_parser("list", help="List goals")
+    l.add_argument("--status", choices=STATUSES)
+    l.add_argument("--category", choices=CATEGORIES)
+    common(l)
+    u = sub.add_parser("update", help="Update a goal")
+    u.add_argument("--id", type=int, required=True)
+    u.add_argument("--status", choices=STATUSES)
+    u.add_argument("--progress", type=int, help="0-100")
+    u.add_argument("--note")
+    common(u)
+    r = sub.add_parser("report", help="Report overdue, blocked and behind-pace goals")
+    r.add_argument("--today", help="Treat this YYYY-MM-DD as today (for reproducible reports)")
+    common(r)
     args = parser.parse_args()
-
     if not args.command:
         parser.print_help()
-        sys.exit(1)
-
-    data = load_goals(args.store)
-
-    if args.command == "add":
-        goal = add_goal(data, args.goal, args.deadline, args.category, args.owner)
-        save_goals(data, args.store)
-        if args.json:
-            print(json.dumps(goal, indent=2))
-        else:
-            print(f"Goal #{goal['id']} added: {goal['goal']}")
-
-    elif args.command == "list":
-        goals = data["goals"]
-        if args.status:
-            goals = [g for g in goals if g["status"] == args.status]
-        if args.category:
-            goals = [g for g in goals if g["category"] == args.category]
-        if args.json:
-            print(json.dumps(goals, indent=2))
-        else:
-            print_goals_human(goals)
-
-    elif args.command == "update":
-        goal = update_goal(data, args.id, args.status, args.progress, args.note)
-        if goal:
+        sys.exit(2)
+    as_json = args.json or args.format == "json"
+    stamp = datetime.now().strftime("%Y-%m-%d")
+    try:
+        if args.command == "add":
+            parse_date(args.deadline, "--deadline")
+            if not args.goal.strip():
+                raise InputError("--goal is empty")
+            data = load_goals(args.store, must_exist=False)
+            goal = {"id": data["next_id"], "goal": args.goal, "category": args.category, "owner": args.owner,
+                    "status": "not-started", "progress": 0, "deadline": args.deadline,
+                    "created": stamp, "updated": stamp, "notes": []}
+            data["goals"].append(goal)
+            data["next_id"] += 1
             save_goals(data, args.store)
-            if args.json:
-                print(json.dumps(goal, indent=2))
+            print(json.dumps(goal, indent=2) if as_json else f"Goal #{goal['id']} added: {goal['goal']} (due {goal['deadline']})")
+        elif args.command == "list":
+            goals = load_goals(args.store)["goals"]
+            if args.status:
+                goals = [g for g in goals if g["status"] == args.status]
+            if args.category:
+                goals = [g for g in goals if g.get("category") == args.category]
+            print(json.dumps(goals, indent=2) if as_json else "", end="" if as_json else "")
+            if as_json:
+                print()
             else:
-                print(f"Goal #{goal['id']} updated: {goal['status']} ({goal['progress']}%)")
+                print_goals(goals)
+        elif args.command == "update":
+            if args.progress is not None and not 0 <= args.progress <= 100:
+                raise InputError(f"--progress must be 0-100, got {args.progress}")
+            if args.status is None and args.progress is None and not args.note:
+                raise InputError("nothing to update: give --status, --progress or --note")
+            data = load_goals(args.store)
+            goal = next((g for g in data["goals"] if g["id"] == args.id), None)
+            if goal is None:
+                raise InputError(f"goal #{args.id} not found in {args.store}")
+            if args.status:
+                goal["status"] = args.status
+            if args.progress is not None:
+                goal["progress"] = args.progress
+            if args.note:
+                goal.setdefault("notes", []).append({"date": stamp, "text": args.note})
+            goal["updated"] = stamp
+            save_goals(data, args.store)
+            print(json.dumps(goal, indent=2) if as_json else f"Goal #{goal['id']} updated: {goal['status']} ({goal['progress']}%)")
         else:
-            print(f"Error: Goal #{args.id} not found", file=sys.stderr)
-            sys.exit(1)
-
-    elif args.command == "report":
-        report = generate_report(data)
-        if args.json:
-            print(json.dumps(report, indent=2))
-        else:
-            print_report_human(report)
+            today = parse_date(args.today, "--today") if args.today else datetime.strptime(stamp, "%Y-%m-%d")
+            rep = analyse(load_goals(args.store), today)
+            print(json.dumps(rep, indent=2) if as_json else "", end="" if as_json else "")
+            if as_json:
+                print()
+            else:
+                print_report(rep)
+            sys.exit(1 if rep["findings"] else 0)
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

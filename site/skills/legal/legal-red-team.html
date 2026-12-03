@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Legal Red Team - Claude Skills</title>
-  <meta name="description" content="Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution rea">
+  <meta name="description" content="Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fac">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html">
   <meta property="og:title" content="Legal Red Team - Claude Skills">
-  <meta property="og:description" content="Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution rea">
+  <meta property="og:description" content="Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fac">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Legal Red Team", "description": "Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution readiness.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Legal Red Team", "description": "Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fact-checking a legal memo or policy, validating citations before distribution, or hunting hallucinated legal references. It does not check sources itself; it produces the checklist for a human to do so.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Legal Red Team</h1>
-    <p class="page-subtitle">Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution readiness.</p>
+    <p class="page-subtitle">Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fact-checking a legal memo or policy, validating citations before distribution, or hunting hallucinated legal references. It does not check sources itself; it produces the checklist for a human to do so.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">legal-verification</span><span class="tag">fact-checking</span><span class="tag">hallucination-detection</span><span class="tag">quality-scoring</span><span class="tag">red-team</span></div>
   </div>
@@ -393,13 +395,14 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Legal Red Team (Legal domain).
 
-Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution readiness.
+Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fact-checking a legal memo or policy, validating citations before distribution, or hunting hallucinated legal references. It does not check sources itself; it produces the checklist for a human to do so.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready adversarial verification framewor
 
 ## Your Key Capabilities
 - Legal Fact Checker
 - Legal Quality Scorer
+- Exit codes (both tools)
 - Full Adversarial Review
 - Quick Citation Check
 - Pre-Distribution Gate
@@ -422,13 +425,14 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Legal Red Team (Legal domain).
 
-Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution readiness.
+Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fact-checking a legal memo or policy, validating citations before distribution, or hunting hallucinated legal references. It does not check sources itself; it produces the checklist for a human to do so.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready adversarial verification framewor
 
 ## Your Key Capabilities
 - Legal Fact Checker
 - Legal Quality Scorer
+- Exit codes (both tools)
 - Full Adversarial Review
 - Quick Citation Check
 - Pre-Distribution Gate
@@ -512,41 +516,60 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both scripts are pattern screens. They never contact an official source: a clean result means
+&quot;no red flags found&quot;, not &quot;verified&quot;. Each reads a file (positional, `--input`, or `-` for stdin)
+or `--text`, supports `--format text|json` (`--json` is an alias) and `--output FILE` for a saved
+JSON copy.
+
 ### Legal Fact Checker
 
-Scans legal text for verifiable claims and flags potential hallucination patterns.
+Extracts citations, dates and speculation, checks EU article numbers against the instrument named in
+the same sentence (GDPR 99 articles, AI Act 113, NIS2 46, DORA 64), and flags guidance-as-law,
+outdated instruments, timelines that need a recount and missing disclaimers. Every finding quotes the
+input and gives a fix. It also prints a markdown verification checklist (citation, instrument, where
+to look it up).
 
 ```bash
-# Check a legal document
-python scripts/legal_fact_checker.py --input document.txt
+python3 scripts/legal_fact_checker.py assets/flawed_legal_memo.txt
+python3 scripts/legal_fact_checker.py --text &quot;Under GDPR Article 83(5), fines can reach EUR 20 million.&quot;
+python3 scripts/legal_fact_checker.py memo.txt --format json --output report.json
+```
 
-# Check with JSON output
-python scripts/legal_fact_checker.py --input memo.txt --json
+Real output (excerpt, `assets/flawed_legal_memo.txt`):
 
-# Check inline text
-python scripts/legal_fact_checker.py --text &quot;Under GDPR Article 83(5), fines can reach EUR 20 million...&quot;
-
-# Save verification report
-python scripts/legal_fact_checker.py --input document.txt --output report.json
+```
+Read: 65 words, 4 sentences; 2 citations, 1 dates, statutes: GDPR
+[CRITICAL] article-out-of-range: &quot;Article 120&quot;
+  Article 120 does not exist: Regulation (EU) 2016/679 ends at Article 99.
+  Fix: Find the intended provision on EUR-Lex and correct the number. Known topics: Art. 5 Principles, ...
+[HIGH] H3: &quot;ENISA requires&quot;
+  Fix: Reword as &#x27;X recommends ...&#x27; unless a binding article makes it mandatory, and cite that article.
+FIX 15 issues (CRITICAL 1, HIGH 5, MODERATE 9, LOW 0); citations still need manual source checks
 ```
 
 ### Legal Quality Scorer
 
-Scores legal document quality across all 6 verification categories.
+Scores six categories (factual accuracy, authority, arithmetic, sourcing, speculation, disclaimers).
+Categories with nothing to assess print `n/a` and are left out of the weighted score. Caps from the
+rubric below apply: any CRITICAL caps the score at 2, three or more HIGH at 3, any HIGH at 4. It does
+not validate article ranges; use the fact checker for that.
 
 ```bash
-# Score a document
-python scripts/legal_quality_scorer.py --input document.txt
-
-# Score with JSON output
-python scripts/legal_quality_scorer.py --input document.txt --json
-
-# Score with detailed breakdown
-python scripts/legal_quality_scorer.py --input document.txt --verbose
-
-# Save quality assessment
-python scripts/legal_quality_scorer.py --input document.txt --output assessment.json
+python3 scripts/legal_quality_scorer.py assets/sample_legal_memo.txt           # PASS, exit 0
+python3 scripts/legal_quality_scorer.py assets/flawed_legal_memo.txt --verbose # FIX, exit 1
+python3 scripts/legal_quality_scorer.py memo.txt --format json
 ```
+
+### Exit codes (both tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | Fact checker: no findings. Scorer: score 4/5 or higher and no CRITICAL finding |
+| 1 | Findings to act on (scorer: below the 4/5 gate) |
+| 2 | Unusable input: missing, empty, not UTF-8 text, or no legal content at all. One-line `BLOCKED:` message on stderr |
+
+Samples live in `assets/` (`sample_legal_memo.txt` exits 0, `flawed_legal_memo.txt` exits 1,
+`malformed_input.bin` and `nonsense.txt` exit 2); `assets/contract.json` lists the runs.
 
 ---
 
@@ -790,7 +813,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Legal Red Team&quot;**
-   - Description: &quot;Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution readiness.&quot;
+   - Description: &quot;Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fact-checking a legal memo or policy, validating citations before distribution, or hunting hallucinated legal references. It does not check sources itself; it produces the checklist for a human to do so.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -866,41 +889,60 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both scripts are pattern screens. They never contact an official source: a clean result means
+&quot;no red flags found&quot;, not &quot;verified&quot;. Each reads a file (positional, `--input`, or `-` for stdin)
+or `--text`, supports `--format text|json` (`--json` is an alias) and `--output FILE` for a saved
+JSON copy.
+
 ### Legal Fact Checker
 
-Scans legal text for verifiable claims and flags potential hallucination patterns.
+Extracts citations, dates and speculation, checks EU article numbers against the instrument named in
+the same sentence (GDPR 99 articles, AI Act 113, NIS2 46, DORA 64), and flags guidance-as-law,
+outdated instruments, timelines that need a recount and missing disclaimers. Every finding quotes the
+input and gives a fix. It also prints a markdown verification checklist (citation, instrument, where
+to look it up).
 
 ```bash
-# Check a legal document
-python scripts/legal_fact_checker.py --input document.txt
+python3 scripts/legal_fact_checker.py assets/flawed_legal_memo.txt
+python3 scripts/legal_fact_checker.py --text &quot;Under GDPR Article 83(5), fines can reach EUR 20 million.&quot;
+python3 scripts/legal_fact_checker.py memo.txt --format json --output report.json
+```
 
-# Check with JSON output
-python scripts/legal_fact_checker.py --input memo.txt --json
+Real output (excerpt, `assets/flawed_legal_memo.txt`):
 
-# Check inline text
-python scripts/legal_fact_checker.py --text &quot;Under GDPR Article 83(5), fines can reach EUR 20 million...&quot;
-
-# Save verification report
-python scripts/legal_fact_checker.py --input document.txt --output report.json
+```
+Read: 65 words, 4 sentences; 2 citations, 1 dates, statutes: GDPR
+[CRITICAL] article-out-of-range: &quot;Article 120&quot;
+  Article 120 does not exist: Regulation (EU) 2016/679 ends at Article 99.
+  Fix: Find the intended provision on EUR-Lex and correct the number. Known topics: Art. 5 Principles, ...
+[HIGH] H3: &quot;ENISA requires&quot;
+  Fix: Reword as &#x27;X recommends ...&#x27; unless a binding article makes it mandatory, and cite that article.
+FIX 15 issues (CRITICAL 1, HIGH 5, MODERATE 9, LOW 0); citations still need manual source checks
 ```
 
 ### Legal Quality Scorer
 
-Scores legal document quality across all 6 verification categories.
+Scores six categories (factual accuracy, authority, arithmetic, sourcing, speculation, disclaimers).
+Categories with nothing to assess print `n/a` and are left out of the weighted score. Caps from the
+rubric below apply: any CRITICAL caps the score at 2, three or more HIGH at 3, any HIGH at 4. It does
+not validate article ranges; use the fact checker for that.
 
 ```bash
-# Score a document
-python scripts/legal_quality_scorer.py --input document.txt
-
-# Score with JSON output
-python scripts/legal_quality_scorer.py --input document.txt --json
-
-# Score with detailed breakdown
-python scripts/legal_quality_scorer.py --input document.txt --verbose
-
-# Save quality assessment
-python scripts/legal_quality_scorer.py --input document.txt --output assessment.json
+python3 scripts/legal_quality_scorer.py assets/sample_legal_memo.txt           # PASS, exit 0
+python3 scripts/legal_quality_scorer.py assets/flawed_legal_memo.txt --verbose # FIX, exit 1
+python3 scripts/legal_quality_scorer.py memo.txt --format json
 ```
+
+### Exit codes (both tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | Fact checker: no findings. Scorer: score 4/5 or higher and no CRITICAL finding |
+| 1 | Findings to act on (scorer: below the 4/5 gate) |
+| 2 | Unusable input: missing, empty, not UTF-8 text, or no legal content at all. One-line `BLOCKED:` message on stderr |
+
+Samples live in `assets/` (`sample_legal_memo.txt` exits 0, `flawed_legal_memo.txt` exits 1,
+`malformed_input.bin` and `nonsense.txt` exit 2); `assets/contract.json` lists the runs.
 
 ---
 
@@ -1144,7 +1186,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Legal Red Team&quot;**
-   - Description: &quot;Adversarial verification for AI-generated legal content. Use when fact-checking legal documents, validating citations, detecting hallucinations, scoring document quality, or assessing distribution readiness.&quot;
+   - Description: &quot;Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as law, outdated instruments, speculation and missing disclaimers, and gates distribution at 4/5. Use when fact-checking a legal memo or policy, validating citations before distribution, or hunting hallucinated legal references. It does not check sources itself; it produces the checklist for a human to do so.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1205,7 +1247,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/legal-red-team/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/legal-red-team/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

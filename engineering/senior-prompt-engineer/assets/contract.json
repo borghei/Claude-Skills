@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_clean.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_flawed.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/malformed_prompt.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_flawed.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_clean.txt",
+        "--compare",
+        "assets/baseline_analysis.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_clean.txt",
+        "--compare",
+        "assets/sample_contexts.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_clean.txt",
+        "--tokens",
+        "--price-per-1k",
+        "0.003"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_clean.txt",
+        "--optimize"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt_clean.txt",
+        "--extract-examples"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rag_evaluator.py",
+      "args": [
+        "--contexts",
+        "assets/sample_contexts.json",
+        "--questions",
+        "assets/sample_questions_clean.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rag_evaluator.py",
+      "args": [
+        "--contexts",
+        "assets/sample_contexts.json",
+        "--questions",
+        "assets/sample_questions.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rag_evaluator.py",
+      "args": [
+        "--contexts",
+        "assets/sample_contexts.json",
+        "--questions",
+        "assets/sample_questions.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rag_evaluator.py",
+      "args": [
+        "--contexts",
+        "assets/sample_contexts.json",
+        "--questions",
+        "assets/sample_questions_clean.json",
+        "--min-faithfulness",
+        "0.7"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rag_evaluator.py",
+      "args": [
+        "--contexts",
+        "assets/malformed_contexts.json",
+        "--questions",
+        "assets/sample_questions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rag_evaluator.py",
+      "args": [
+        "--contexts",
+        "assets/sample_contexts.json",
+        "--questions",
+        "assets/malformed_questions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/agent_orchestrator.py",
+      "args": [
+        "assets/sample_agent.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/agent_orchestrator.py",
+      "args": [
+        "assets/sample_agent.yaml",
+        "--visualize",
+        "--diagram",
+        "mermaid"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/agent_orchestrator.py",
+      "args": [
+        "assets/sample_agent.yaml",
+        "--estimate-cost",
+        "--input-price",
+        "0.003",
+        "--output-price",
+        "0.015",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/agent_orchestrator.py",
+      "args": [
+        "assets/flawed_agent.yaml",
+        "--validate"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/agent_orchestrator.py",
+      "args": [
+        "assets/flawed_agent.yaml",
+        "--validate",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/agent_orchestrator.py",
+      "args": [
+        "assets/malformed_agent.yaml"
+      ],
+      "exit": 2
+    }
+  ]
+}

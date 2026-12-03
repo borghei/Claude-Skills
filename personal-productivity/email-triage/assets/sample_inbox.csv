@@ -1,0 +1,5 @@
+subject,sender,snippet,received_at
+Notes from Tuesday's design sync,maria@acme.com,Sharing the notes and decisions we made,2026-11-30
+Your order confirmed,orders@shop.example.com,Thank you for your order,2026-11-29
+Receipt for your payment,billing@vendor.example.com,Attached is your receipt,2026-11-28
+Lunch next week,tom@friends.example.org,Let's pick a day when you are free,2026-11-27

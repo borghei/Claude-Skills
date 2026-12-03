@@ -1,255 +1,161 @@
 #!/usr/bin/env python3
-"""
-A/B Test Sample Size Calculator
+"""A/B test sample size calculator (two-proportion z-test, normal approximation).
 
-Calculates required sample size per variant for A/B tests using
-the normal approximation to the binomial distribution.
+Reads --baseline and --mde (and optionally --daily-traffic), computes the visitors
+needed per variant and the run time, and reports findings with a concrete fix.
 
-Supports power analysis, test duration estimation, and multi-variant corrections.
-Uses ONLY Python standard library (no scipy/numpy).
+Exit codes: 0 plan is feasible, 1 findings to act on, 2 unusable input.
 
 Usage:
-    python sample_size_calculator.py --baseline 0.05 --mde 0.10
-    python sample_size_calculator.py --baseline 0.12 --mde 0.15 --power 0.9
-    python sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 5000 --json
+    python3 scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 5000
+    python3 scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --format json
 """
-
 import argparse
 import json
 import math
 import sys
+from statistics import NormalDist
+
+MIN_DAYS = 14  # heuristic: cover at least two full weekly cycles
+MAX_DAYS = 42  # heuristic: beyond six weeks, contamination and seasonality risk grows
+ND = NormalDist()
 
 
-def z_score(p: float) -> float:
-    """Approximate inverse normal CDF (percent-point function).
-
-    Uses the rational approximation from Abramowitz & Stegun (formula 26.2.23).
-    Accurate to ~4.5e-4 for 0 < p < 1.
-    """
-    if p <= 0 or p >= 1:
-        raise ValueError("p must be between 0 and 1 exclusive")
-    if p > 0.5:
-        return -z_score(1 - p)
-
-    t = math.sqrt(-2 * math.log(p))
-    # Coefficients for rational approximation
-    c0, c1, c2 = 2.515517, 0.802853, 0.010328
-    d1, d2, d3 = 1.432788, 0.189269, 0.001308
-    return t - (c0 + c1 * t + c2 * t * t) / (1 + d1 * t + d2 * t * t + d3 * t * t * t)
+class InputError(Exception):
+    pass
 
 
-def calculate_sample_size(
-    baseline_rate: float,
-    mde_relative: float,
-    alpha: float = 0.05,
-    power: float = 0.80,
-    two_tailed: bool = True,
-) -> int:
-    """Calculate required sample size per variant.
-
-    Args:
-        baseline_rate: Current conversion rate (e.g. 0.05 for 5%).
-        mde_relative: Minimum detectable effect as relative change (e.g. 0.10 for 10% lift).
-        alpha: Significance level (default 0.05).
-        power: Statistical power (default 0.80).
-        two_tailed: Whether to use two-tailed test (default True).
-
-    Returns:
-        Required sample size per variant (integer, rounded up).
-    """
-    p1 = baseline_rate
-    p2 = baseline_rate * (1 + mde_relative)
-
-    if p2 >= 1.0:
-        p2 = 0.999
-    if p2 <= 0.0:
-        p2 = 0.001
-
-    z_alpha = z_score(alpha / 2) if two_tailed else z_score(alpha)
-    z_beta = z_score(1 - power)
-
+def sample_size(baseline, mde, alpha=0.05, power=0.80, two_tailed=True):
+    """Visitors per variant for a relative lift `mde` over `baseline`."""
+    p1 = baseline
+    p2 = baseline * (1 + mde)
+    if p2 >= 1:
+        raise InputError(f"baseline {baseline} with relative lift {mde} gives a rate of {p2:.3f} >= 1; lower --mde")
+    z_a = ND.inv_cdf(1 - (alpha / 2 if two_tailed else alpha))
+    z_b = ND.inv_cdf(power)
     p_bar = (p1 + p2) / 2
-    numerator = (z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)) + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2
-    denominator = (p2 - p1) ** 2
-
-    if denominator == 0:
-        return 0
-
-    return math.ceil(numerator / denominator)
+    num = (z_a * math.sqrt(2 * p_bar * (1 - p_bar)) + z_b * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2
+    return math.ceil(num / (p2 - p1) ** 2)
 
 
-def estimate_duration(sample_per_variant: int, num_variants: int, daily_traffic: int) -> dict:
-    """Estimate test duration in days.
-
-    Args:
-        sample_per_variant: Required sample per variant.
-        num_variants: Number of variants including control.
-        daily_traffic: Daily eligible traffic.
-
-    Returns:
-        Dict with duration estimates.
-    """
-    total_sample = sample_per_variant * num_variants
-    raw_days = math.ceil(total_sample / daily_traffic) if daily_traffic > 0 else 0
-    recommended_days = max(raw_days, 14)  # Minimum 2 weeks for day-of-week effects
-
-    return {
-        "total_sample_needed": total_sample,
-        "raw_days": raw_days,
-        "recommended_days": recommended_days,
-        "minimum_days": 14,
-        "maximum_recommended_days": 42,
-        "feasible": raw_days <= 42,
-    }
+def duration(n_per_variant, variants, daily):
+    total = n_per_variant * variants
+    raw = math.ceil(total / daily)
+    return {"total_sample_needed": total, "raw_days": raw, "recommended_days": max(raw, MIN_DAYS),
+            "minimum_days": MIN_DAYS, "maximum_recommended_days": MAX_DAYS, "feasible": raw <= MAX_DAYS}
 
 
-def generate_quick_reference_table(alpha: float = 0.05, power: float = 0.80) -> list:
-    """Generate a quick-reference sample size table."""
-    baselines = [0.01, 0.02, 0.03, 0.05, 0.10, 0.20, 0.50]
-    mdes = [0.05, 0.10, 0.15, 0.20, 0.50]
+def feasible_mde(a, mde):
+    """Smallest relative lift (>= mde) that fits MAX_DAYS, searched by bisection; None if none."""
+    budget = MAX_DAYS * a.daily_traffic
+    hi = min(10.0, (1 - 1e-6) / a.baseline - 1)
 
-    rows = []
-    for bl in baselines:
-        row = {"baseline": f"{bl:.0%}"}
-        for mde in mdes:
-            n = calculate_sample_size(bl, mde, alpha, power)
-            row[f"mde_{mde:.0%}"] = n
-        rows.append(row)
-    return rows
-
-
-def format_human_output(args, sample_size: int, duration: dict, table: list) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("A/B TEST SAMPLE SIZE CALCULATOR")
-    lines.append("=" * 60)
-
-    lines.append(f"\n  Baseline conversion rate:  {args.baseline:.2%}")
-    lines.append(f"  Minimum detectable effect: {args.mde:.0%} relative lift")
-    abs_effect = args.baseline * args.mde
-    lines.append(f"  Absolute effect:           {abs_effect:.4f} ({args.baseline:.2%} -> {args.baseline * (1 + args.mde):.2%})")
-    lines.append(f"  Significance level:        {args.alpha:.0%} ({'two-tailed' if args.two_tailed else 'one-tailed'})")
-    lines.append(f"  Statistical power:         {args.power:.0%}")
-    lines.append(f"  Variants:                  {args.variants}")
-
-    lines.append(f"\n  RESULT: {sample_size:,} visitors per variant")
-    lines.append(f"  TOTAL:  {sample_size * args.variants:,} visitors across all variants")
-
-    if args.daily_traffic:
-        lines.append(f"\n  DURATION ESTIMATE")
-        lines.append(f"  Daily traffic:             {args.daily_traffic:,}")
-        lines.append(f"  Minimum duration:          {duration['recommended_days']} days")
-        feasibility = "YES" if duration["feasible"] else "NO - consider increasing MDE or testing bolder changes"
-        lines.append(f"  Feasible (<6 weeks):       {feasibility}")
-
-        if not duration["feasible"]:
-            # Suggest a larger MDE that would be feasible
-            for try_mde in [0.15, 0.20, 0.25, 0.30, 0.50]:
-                n = calculate_sample_size(args.baseline, try_mde, args.alpha, args.power)
-                d = estimate_duration(n, args.variants, args.daily_traffic)
-                if d["feasible"]:
-                    lines.append(f"\n  SUGGESTION: Use MDE of {try_mde:.0%} to run in ~{d['recommended_days']} days ({n:,}/variant)")
-                    break
-
-    lines.append("\n" + "-" * 60)
-    lines.append("QUICK REFERENCE TABLE (per variant)")
-    lines.append(f"  Confidence: {1 - args.alpha:.0%} | Power: {args.power:.0%}")
-    lines.append("-" * 60)
-
-    header = f"{'Baseline':>10} | {'5% lift':>10} | {'10% lift':>10} | {'15% lift':>10} | {'20% lift':>10} | {'50% lift':>10}"
-    lines.append(header)
-    lines.append("-" * len(header))
-
-    for row in table:
-        vals = [row["baseline"]]
-        for mde_key in ["mde_5%", "mde_10%", "mde_15%", "mde_20%", "mde_50%"]:
-            vals.append(f"{row[mde_key]:,}")
-        lines.append(f"{vals[0]:>10} | {vals[1]:>10} | {vals[2]:>10} | {vals[3]:>10} | {vals[4]:>10} | {vals[5]:>10}")
-
-    return "\n".join(lines)
+    def fits(m):
+        return sample_size(a.baseline, m, a.adj_alpha, a.power, a.two_tailed) * a.variants <= budget
+    if hi <= mde or not fits(hi):
+        return None
+    lo = mde
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if fits(mid) else (mid, hi)
+    return math.ceil(hi * 100) / 100
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="A/B Test Sample Size Calculator - Calculate required visitors per variant",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  # Basic calculation
-  python sample_size_calculator.py --baseline 0.05 --mde 0.10
+def build(a):
+    n = sample_size(a.baseline, a.mde, a.adj_alpha, a.power, a.two_tailed)
+    res = {"baseline_rate": a.baseline, "mde_relative": a.mde, "mde_absolute": round(a.baseline * a.mde, 6),
+           "target_rate": round(a.baseline * (1 + a.mde), 6), "alpha": a.alpha,
+           "adjusted_alpha": round(a.adj_alpha, 6), "power": a.power, "variants": a.variants,
+           "two_tailed": a.two_tailed, "sample_per_variant": n, "total_sample": n * a.variants}
+    findings = []
+    dur = None
+    if a.daily_traffic > 0:
+        dur = duration(n, a.variants, a.daily_traffic)
+        if not dur["feasible"]:
+            m = feasible_mde(a, a.mde)
+            if m:
+                n2 = sample_size(a.baseline, m, a.adj_alpha, a.power, a.two_tailed)
+                d2 = duration(n2, a.variants, a.daily_traffic)["recommended_days"]
+                fix = f"Rerun with --mde {m} ({n2:,}/variant, about {d2} days), or test a bolder change."
+            else:
+                fix = f"Raise eligible traffic or use a different method; no lift up to 10x fits {MAX_DAYS} days."
+            findings.append({"rule": "duration",
+                             "input": f"--daily-traffic {a.daily_traffic} --baseline {a.baseline} --mde {a.mde}",
+                             "message": f"needs {dur['raw_days']} days; limit is {MAX_DAYS} days (heuristic: contamination and seasonality risk)",
+                             "fix": fix})
+    if a.power < 0.80:
+        findings.append({"rule": "power", "input": f"--power {a.power}",
+                         "message": "below the 0.80 convention, so real effects are missed more than 1 time in 5",
+                         "fix": "Use --power 0.8 or higher."})
+    return res, dur, findings
 
-  # With duration estimate
-  python sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 5000
 
-  # Higher power, 3 variants
-  python sample_size_calculator.py --baseline 0.12 --mde 0.15 --power 0.9 --variants 3
-
-  # JSON output for integration
-  python sample_size_calculator.py --baseline 0.05 --mde 0.10 --json
-        """,
-    )
-
-    parser.add_argument("--baseline", "-b", type=float, required=True, help="Baseline conversion rate (e.g. 0.05 for 5%%)")
-    parser.add_argument("--mde", "-m", type=float, required=True, help="Minimum detectable effect as relative lift (e.g. 0.10 for 10%%)")
-    parser.add_argument("--alpha", "-a", type=float, default=0.05, help="Significance level (default: 0.05)")
-    parser.add_argument("--power", "-p", type=float, default=0.80, help="Statistical power (default: 0.80)")
-    parser.add_argument("--variants", "-v", type=int, default=2, help="Number of variants including control (default: 2)")
-    parser.add_argument("--daily-traffic", "-d", type=int, default=0, help="Daily eligible traffic for duration estimation")
-    parser.add_argument("--two-tailed", action="store_true", default=True, help="Use two-tailed test (default: True)")
-    parser.add_argument("--one-tailed", action="store_true", help="Use one-tailed test")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-
-    args = parser.parse_args()
-
-    if args.one_tailed:
-        args.two_tailed = False
-
-    # Validate inputs
-    if not (0 < args.baseline < 1):
-        print("Error: Baseline rate must be between 0 and 1", file=sys.stderr)
-        sys.exit(1)
-    if args.mde <= 0:
-        print("Error: MDE must be positive", file=sys.stderr)
-        sys.exit(1)
-
-    # Apply Bonferroni correction for multiple variants
-    adjusted_alpha = args.alpha
-    if args.variants > 2:
-        adjusted_alpha = args.alpha / (args.variants - 1)
-
-    sample_size = calculate_sample_size(args.baseline, args.mde, adjusted_alpha, args.power, args.two_tailed)
-
-    duration = {}
-    if args.daily_traffic > 0:
-        duration = estimate_duration(sample_size, args.variants, args.daily_traffic)
-
-    table = generate_quick_reference_table(args.alpha, args.power)
-
-    if args.json:
-        result = {
-            "inputs": {
-                "baseline_rate": args.baseline,
-                "mde_relative": args.mde,
-                "mde_absolute": round(args.baseline * args.mde, 6),
-                "alpha": args.alpha,
-                "adjusted_alpha": round(adjusted_alpha, 6),
-                "power": args.power,
-                "variants": args.variants,
-                "two_tailed": args.two_tailed,
-            },
-            "results": {
-                "sample_per_variant": sample_size,
-                "total_sample": sample_size * args.variants,
-            },
-            "quick_reference": table,
-        }
-        if duration:
-            result["duration"] = duration
-        print(json.dumps(result, indent=2))
+def render(a, res, dur, findings):
+    L = [f"Sample size: baseline {res['baseline_rate']:.2%} -> {res['target_rate']:.2%} "
+         f"({res['mde_relative']:.0%} relative lift, {res['mde_absolute']:.4f} absolute)",
+         f"  alpha {res['alpha']} ({'two' if a.two_tailed else 'one'}-tailed"
+         + (f", Bonferroni-adjusted to {res['adjusted_alpha']} for {a.variants} variants" if a.variants > 2 else "")
+         + f"), power {res['power']}, variants {a.variants}",
+         f"  PER VARIANT: {res['sample_per_variant']:,} visitors   TOTAL: {res['total_sample']:,}"]
+    if dur:
+        L.append(f"  Duration at {a.daily_traffic:,}/day: {dur['raw_days']} days needed, run at least {dur['recommended_days']} "
+                 f"(min {MIN_DAYS} / max {MAX_DAYS} are heuristics)")
     else:
-        print(format_human_output(args, sample_size, duration, table))
+        L.append("  Duration: not estimated (pass --daily-traffic)")
+    if a.table:
+        L += ["", "Reference grid, visitors per variant (relative lift across, baseline down):"]
+        mdes = [0.05, 0.10, 0.20, 0.50]
+        L.append("  baseline " + "".join(f"{m:>11.0%}" for m in mdes))
+        for b in [0.01, 0.02, 0.05, 0.10, 0.20]:
+            L.append(f"  {b:>8.0%} " + "".join(
+                f"{sample_size(b, m, a.adj_alpha, a.power, a.two_tailed):>11,}" for m in mdes))
+    for f in findings:
+        L += ["", f"FINDING [{f['rule']}] {f['input']}: {f['message']}", f"  Fix: {f['fix']}"]
+    L.append("")
+    L.append(f"FIX {len(findings)} issue(s)" if findings else "PASS: plan is feasible")
+    return "\n".join(L)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Required visitors per variant and run time for an A/B test.",
+                                epilog="Exit codes: 0 feasible, 1 findings, 2 unusable input.")
+    p.add_argument("--baseline", "-b", type=float, required=True, help="baseline conversion rate, 0-1 exclusive (0.05 = 5%%)")
+    p.add_argument("--mde", "-m", type=float, required=True, help="minimum detectable effect, relative lift (0.10 = +10%%)")
+    p.add_argument("--alpha", "-a", type=float, default=0.05, help="significance level (default 0.05)")
+    p.add_argument("--power", "-p", type=float, default=0.80, help="statistical power (default 0.80)")
+    p.add_argument("--variants", "-v", type=int, default=2, help="variants including control (default 2)")
+    p.add_argument("--daily-traffic", "-d", type=int, default=0, help="daily eligible visitors, enables duration check")
+    p.add_argument("--one-tailed", action="store_true", help="one-tailed test (default two-tailed)")
+    p.add_argument("--table", action="store_true", help="also print a reference grid")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args(argv)
+    fmt = "json" if a.json else a.format
+    try:
+        if not 0 < a.baseline < 1:
+            raise InputError(f"--baseline must be between 0 and 1 exclusive, got {a.baseline}")
+        if a.mde <= 0:
+            raise InputError(f"--mde must be positive, got {a.mde}")
+        if not 0 < a.alpha < 1 or not 0 < a.power < 1:
+            raise InputError("--alpha and --power must be between 0 and 1 exclusive")
+        if a.variants < 2:
+            raise InputError("--variants must be at least 2 (control plus one variant)")
+        if a.daily_traffic < 0:
+            raise InputError("--daily-traffic must not be negative")
+        a.two_tailed = not a.one_tailed
+        a.adj_alpha = a.alpha / (a.variants - 1) if a.variants > 2 else a.alpha
+        res, dur, findings = build(a)
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    if fmt == "json":
+        out = {"verdict": "FIX" if findings else "PASS", "inputs_read": res, "duration": dur, "findings": findings,
+               "next_actions": [f["fix"] for f in findings][:3]}
+        print(json.dumps(out, indent=2))
+    else:
+        print(render(a, res, dur, findings))
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

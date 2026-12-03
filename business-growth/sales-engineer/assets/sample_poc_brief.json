@@ -1,0 +1,53 @@
+{
+  "poc_name": "Northwind analytics POC for Acme Financial",
+  "customer": "Acme Financial Services",
+  "opportunity_value": "$450,000 ARR",
+  "complexity": "medium",
+  "start_date": "2026-04-06",
+  "champion": "Head of Data Platform",
+  "decision_maker": "CTO",
+  "data_ready": true,
+  "num_integrations": 2,
+  "competitors": [
+    "Contoso BI"
+  ],
+  "stakeholders": [
+    {
+      "name": "Head of Data Platform",
+      "role": "Champion",
+      "engagement": "Twice-weekly sync"
+    },
+    {
+      "name": "CTO",
+      "role": "Decision maker",
+      "engagement": "Phase reviews"
+    },
+    {
+      "name": "Security lead",
+      "role": "Evaluator"
+    }
+  ],
+  "success_criteria": [
+    {
+      "criterion": "Dashboard load time",
+      "metric": "p95 load time at 50 concurrent users",
+      "target": "< 2 seconds",
+      "category": "Performance",
+      "priority": "must-have"
+    },
+    {
+      "criterion": "Ingest from Postgres and Kafka",
+      "metric": "Sources ingested without manual fixes",
+      "target": "2 of 2",
+      "category": "Integration",
+      "priority": "must-have"
+    },
+    {
+      "criterion": "Analyst satisfaction",
+      "metric": "Post-POC survey score",
+      "target": ">= 4.0 out of 5",
+      "category": "Usability",
+      "priority": "should-have"
+    }
+  ]
+}

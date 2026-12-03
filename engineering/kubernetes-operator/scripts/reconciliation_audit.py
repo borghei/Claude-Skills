@@ -52,15 +52,21 @@ SEVERITY_LEVEL = {"info": 0, "warning": 1, "critical": 2}
 def scan_go_files(root: Path) -> dict[str, str]:
     """Return {path: text} for all .go files under root, excluding tests."""
     files: dict[str, str] = {}
-    for p in root.rglob("*.go"):
+    candidates = [root] if root.is_file() else root.rglob("*.go")
+    for p in candidates:
+        if p.suffix != ".go":
+            continue
         if p.name.endswith("_test.go"):
             continue
         if any(part in {"vendor", "node_modules", ".git"} for part in p.parts):
             continue
         try:
-            files[str(p)] = p.read_text(encoding="utf-8", errors="ignore")
+            text = p.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
+        if not re.search(r"^\s*package\s+\w+", text, re.M):
+            continue  # empty or not Go source
+        files[str(p)] = text
     return files
 
 
@@ -345,10 +351,22 @@ def audit_crd_files(files: list[str]) -> list[Finding]:
     return findings
 
 
-def render_markdown(findings: list[Finding], min_sev: str) -> str:
+def verdict(findings: list[Finding], n_go: int, n_crd: int) -> str:
+    c = sum(1 for f in findings if f.severity == "critical")
+    w = sum(1 for f in findings if f.severity == "warning")
+    i = sum(1 for f in findings if f.severity == "info")
+    read = f"{n_go} Go file(s), {n_crd} CRD file(s)"
+    if c:
+        return f"FIX {c} critical finding(s) ({w} warning, {i} info) in {read}"
+    return f"PASS: no critical findings in {read} ({w} warning, {i} info)"
+
+
+def render_markdown(findings: list[Finding], min_sev: str, summary: str = "") -> str:
     rel = [f for f in findings if SEVERITY_LEVEL[f.severity] >= SEVERITY_LEVEL[min_sev]]
     out: list[str] = ["# Operator Reconciliation Audit", ""]
     out.append(f"_Total findings (>= {min_sev}): {len(rel)}_")
+    out.append("")
+    out.append(summary)
     out.append("")
     by_sev = {}
     for f in rel:
@@ -380,9 +398,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--controller-path", required=True, help="Root directory of controller Go source")
     p.add_argument("--crd", nargs="*", default=[], help="Optional CRD YAML paths or globs")
     p.add_argument("--severity", choices=["info", "warning", "critical"], default="info")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text",
+                   help="text (markdown, default) or json; 'markdown' is an alias of text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
-    return p.parse_args()
+    a = p.parse_args()
+    if a.json:
+        a.format = "json"
+    return a
 
 
 def main() -> int:
@@ -391,6 +414,10 @@ def main() -> int:
     if not root.exists():
         print(f"error: path not found: {root}", file=sys.stderr)
         return 2
+    go_files = scan_go_files(root)
+    if not go_files:
+        print(f"error: no .go source files (excluding tests) under {root}", file=sys.stderr)
+        return 2
     findings = audit_controllers(root)
     crd_files: list[str] = []
     for s in args.crd:
@@ -398,11 +425,22 @@ def main() -> int:
             crd_files.extend(sorted(glob.glob(s)))
         else:
             crd_files.append(s)
+    for f in crd_files:
+        if not Path(f).is_file():
+            print(f"error: CRD file not found: {f}", file=sys.stderr)
+            return 2
+    if args.crd and not crd_files:
+        print("error: --crd matched no files", file=sys.stderr)
+        return 2
     findings.extend(audit_crd_files(crd_files))
+    summary = verdict(findings, len(go_files), len(crd_files))
 
     if args.format == "json":
         out = json.dumps(
             {
+                "verdict": summary,
+                "go_files_read": len(go_files),
+                "crd_files_read": len(crd_files),
                 "summary": {
                     "total": len(findings),
                     "critical": sum(1 for f in findings if f.severity == "critical"),
@@ -415,7 +453,7 @@ def main() -> int:
             default=str,
         )
     else:
-        out = render_markdown(findings, args.severity)
+        out = render_markdown(findings, args.severity, summary)
 
     if args.output:
         Path(args.output).write_text(out)

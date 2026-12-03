@@ -1,0 +1,9 @@
+I stopped scheduling oil changes by calendar last year. Our depot ran 40 buses on a fixed 6,000 km interval, and I assumed that was the safe choice.
+
+Then I pulled the lab reports for the previous winter. Oil from the 12 city-route buses was still clean at 6,000 km, but oil from the 9 hill-route buses was already past its limit at 4,500 km. The fixed interval was too long for one group and wasteful for the other.
+
+We changed the rule in March. Hill-route buses now go in at 4,500 km, city-route buses at 8,000 km, and every change is confirmed by a lab sample before we move the number again.
+
+I did not expect the quiet result. Unplanned workshop visits fell from 31 to 19 in six months, and nobody had to buy a single new part.
+
+What I took from it is that a safe default is only safe for the average bus, and we do not own an average bus. If your maintenance interval has not changed since you wrote it down, which of your vehicles is it quietly failing?

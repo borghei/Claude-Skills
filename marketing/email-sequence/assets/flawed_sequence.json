@@ -1,0 +1,17 @@
+{
+  "name": "Acme Analytics welcome (draft)",
+  "type": "welcome",
+  "trigger": "",
+  "goal": "Convert to paid",
+  "emails": [
+    {"position": 1, "day": 0, "subject": "Welcome to [Product] -- start here", "purpose": "Set expectations"},
+    {"position": 2, "day": 0, "subject": "Quick question", "purpose": "your first dashboard"},
+    {"position": 3, "day": 8, "subject": "URGENT: your trial is ending!!!", "purpose": "Convert"},
+    {"position": 4, "day": 6, "subject": "Re: following up", "purpose": "Last nudge"}
+  ],
+  "branches": [
+    {"after_email": 2, "condition": "Activated", "action": "Skip to email 6"},
+    {"after_email": 7, "condition": "No login in 5 days", "action": "Send re-engagement variant"}
+  ],
+  "exit_conditions": ["Sequence completed"]
+}

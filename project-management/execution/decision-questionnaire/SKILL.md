@@ -2,7 +2,8 @@
 name: decision-questionnaire
 description: >
   Turn a blocked decision into an async questionnaire a stakeholder can answer
-  without a meeting. Use when you need someone else's input to decide, a meeting
+  without a meeting. Lints the draft before sending and consolidates replies into
+  a decision record. Use when you need someone else's input to decide, a meeting
   would be overkill, or answers from several people must be consolidated.
 license: MIT + Commons Clause
 metadata:
@@ -52,6 +53,16 @@ python3 project-management/execution/decision-questionnaire/scripts/questionnair
   --today 2026-11-08
 ```
 
+Real output (excerpt, exit 1):
+
+```
+FIX: NOT READY  Hosting question  (today 2026-11-08)
+  11 questions, ~23.0 min to answer, 17 errors, 9 warnings
+  [error] Q1         leading                leading phrasing ('don't you think')
+      input: "Don't you think Frankfurt is the safest choice?"
+      fix:   rewrite neutrally, e.g. 'Which option would you approve?'
+```
+
 ```bash
 # Consolidate replies into a decision-record draft (exit 1 = critical question still blocked)
 python3 project-management/execution/decision-questionnaire/scripts/answer_consolidator.py \
@@ -73,7 +84,9 @@ python3 project-management/execution/decision-questionnaire/scripts/answer_conso
 |---|---|---|
 | 0 | Ready to send (warnings allowed) | Ready to record, or default applied |
 | 1 | At least one error finding | A critical question is unanswered before the deadline or in conflict |
-| 2 | Missing file, invalid JSON, bad date | Same |
+| 2 | Missing file, invalid JSON, bad date, wrong shape (no `questions` list, non-numeric `effort_minutes`) | Same, plus a `responses` entry that is not an object |
+
+`--today` defaults to the system date; pass it to make a run reproducible. Both tools accept `--format text|json`.
 
 ## Workflow
 
@@ -126,8 +139,9 @@ python3 project-management/execution/decision-questionnaire/scripts/answer_conso
 | `scripts/questionnaire_linter.py` | Pre-send gate |
 | `scripts/answer_consolidator.py` | Replies to decision-record draft |
 | `assets/questionnaire_template.md`, `assets/decision_record_template.md` | Templates |
-| `assets/sample_questionnaire_clean.json` / `_flawed.json` | Linter exits 0 / 1 |
-| `assets/sample_answers.json` / `sample_answers_conflict.json` | Consolidator exits 0 / 1 |
+| `assets/sample_questionnaire_clean.json` / `_flawed.json` / `malformed_questionnaire.json` | Linter exits 0 / 1 / 2 |
+| `assets/sample_answers.json` / `sample_answers_conflict.json` / `malformed_answers.json` | Consolidator exits 0 / 1 / 2 (with `--today 2026-11-19`) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Reference Documentation
 

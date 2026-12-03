@@ -1,44 +1,28 @@
 #!/usr/bin/env python3
 """
-hig_compliance_checker.py — Audit a screen inventory for HIG violations.
+hig_compliance_checker.py - audit a screen inventory against common Apple HIG rules.
 
-Reads a JSON of screens with described UI elements; checks against a
-catalog of common HIG violations (hardcoded sizes, non-semantic colors,
-custom navigation, missing safe area handling, small touch targets, etc.);
-emits issues with severity.
-
-Stdlib only. JSON or markdown output.
+Reads a JSON inventory (or stdin with --input -). Each screen carries true/false flags. A flag that is
+absent is reported as "not reported" and is never scored as a failure. A flag with a non-boolean value is
+unusable input.
 
 Usage:
-    python3 hig_compliance_checker.py --input screens.json
-    python3 hig_compliance_checker.py --input screens.json --format markdown
+    python3 scripts/hig_compliance_checker.py --input assets/sample_screens.json
+    python3 scripts/hig_compliance_checker.py --input assets/flawed_screens.json --format json
+
+Exit codes: 0 no fail/warn findings, 1 at least one fail or warn finding, 2 unusable input.
 
 Input schema:
-{
-  "as_of": "2026-05-27",
-  "app_name": "Acme",
-  "platforms": ["iOS", "iPadOS"],
-  "screens": [
-      {
-          "id": "home",
-          "name": "Home",
-          "navigation_type": "tab|push|sheet|fullscreen|custom",
-          "uses_dynamic_type": true|false,
-          "uses_semantic_colors": true|false,
-          "respects_safe_area": true|false,
-          "smallest_touch_target_pt": 44,
-          "dark_mode_tested": true|false,
-          "rtl_tested": true|false,
-          "haptics_used": true|false,
-          "uses_native_components": true|false,
-          "custom_back_gesture": true|false,
-          "hamburger_menu_on_iphone": true|false,
-          "uses_sf_symbols": true|false,
-          "blocks_system_gestures": true|false,
-          "notes": "free text"
-      }
-  ]
-}
+{"app_name": "Acme", "platforms": ["iOS", "iPadOS"],
+ "screens": [{"name": "Home", "navigation_type": "tab|push|sheet|fullscreen|custom",
+   "uses_dynamic_type": true, "uses_semantic_colors": true, "respects_safe_area": true,
+   "smallest_touch_target_pt": 44, "dark_mode_tested": true, "rtl_tested": true,
+   "haptics_used": true, "uses_native_components": true, "custom_back_gesture": false,
+   "hamburger_menu_on_iphone": false, "uses_sf_symbols": true, "blocks_system_gestures": false}]}
+
+Rules come from Apple's Human Interface Guidelines (44x44pt minimum touch target, Dynamic Type, system
+colors, safe areas, system gestures). Haptics, RTL, SF Symbols and the severity levels are this skill's
+own heuristics, labelled "heuristic" in the output.
 """
 
 from __future__ import annotations
@@ -46,170 +30,182 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+
+TOUCH_PLATFORMS = {"ios", "ipados"}
+
+# key, finding_when (True/False value that is a problem), severity, category, source, message, fix
+BOOL_RULES = [
+    ("uses_dynamic_type", False, "fail", "typography", "HIG Typography",
+     "Dynamic Type is not used",
+     "Replace fixed font sizes with text styles (SwiftUI .font(.body), UIFont.preferredFont(forTextStyle: .body)) and test at the largest accessibility size."),
+    ("uses_semantic_colors", False, "warn", "color", "HIG Color",
+     "colors are not semantic",
+     "Swap hex values for system colors (Color(.systemBackground), UIColor.label) or Asset Catalog colors with light and dark variants."),
+    ("respects_safe_area", False, "fail", "layout", "HIG Layout",
+     "safe area is not respected",
+     "Remove ignoresSafeArea() on content (keep it for backgrounds only) and anchor to safeAreaLayoutGuide."),
+    ("dark_mode_tested", False, "warn", "dark-mode", "HIG Dark Mode",
+     "dark mode was not tested",
+     "Run the screen in dark mode and Increase Contrast; fix any hardcoded colors found."),
+    ("uses_native_components", False, "warn", "components", "HIG Components",
+     "custom components used instead of native ones",
+     "Replace custom controls with system equivalents (Toggle, Picker, NavigationStack) or re-verify labels, traits and focus on each custom one."),
+    ("custom_back_gesture", True, "fail", "gestures", "HIG Navigation",
+     "the back (edge-swipe) gesture is overridden",
+     "Remove the custom gesture and use NavigationStack so interactivePopGestureRecognizer stays active."),
+    ("blocks_system_gestures", True, "fail", "gestures", "HIG Gestures",
+     "system gestures are blocked",
+     "Stop intercepting edge swipes; if a game needs them, use defersSystemGestures(on:) rather than blocking."),
+    ("rtl_tested", False, "info", "rtl", "heuristic",
+     "right-to-left layout was not tested",
+     "Switch the scheme to a right-to-left pseudolanguage and check leading/trailing alignment (matters only if you localize to Arabic or Hebrew)."),
+    ("haptics_used", False, "info", "haptics", "heuristic",
+     "no haptic feedback",
+     "Add UIImpactFeedbackGenerator or .sensoryFeedback on key confirmations (optional polish)."),
+    ("uses_sf_symbols", False, "info", "icons", "heuristic",
+     "SF Symbols are not used",
+     "Use Image(systemName:) where a symbol exists so icons scale with Dynamic Type (optional)."),
+]
+ALL_BOOL_KEYS = [r[0] for r in BOOL_RULES] + ["hamburger_menu_on_iphone"]
+NAV_TYPES = {"tab", "push", "sheet", "fullscreen", "custom"}
 
 
-@dataclass
-class Issue:
-    severity: str  # fail|warn|info
-    screen: str
-    category: str
-    message: str
+class BadInput(Exception):
+    pass
 
 
-def check_screen(s: dict[str, Any], platforms: list[str]) -> list[Issue]:
-    issues: list[Issue] = []
-    name = s.get("name") or s.get("id") or "(unnamed)"
-
-    if s.get("navigation_type") == "custom":
-        issues.append(Issue("warn", name, "navigation",
-                          "custom navigation type — users expect system nav"))
-
-    if not s.get("uses_dynamic_type"):
-        issues.append(Issue("fail", name, "typography",
-                          "Dynamic Type not used; accessibility + DT users will see broken layout"))
-
-    if not s.get("uses_semantic_colors"):
-        issues.append(Issue("warn", name, "color",
-                          "non-semantic colors; dark mode parity likely missing"))
-
-    if not s.get("respects_safe_area"):
-        issues.append(Issue("fail", name, "layout",
-                          "doesn't respect safe area; content will be clipped"))
-
-    tt = int(s.get("smallest_touch_target_pt", 0) or 0)
-    if 0 < tt < 44:
-        issues.append(Issue("fail", name, "touch-targets",
-                          f"smallest touch target {tt}pt below 44pt minimum"))
-
-    if not s.get("dark_mode_tested"):
-        issues.append(Issue("warn", name, "dark-mode",
-                          "dark mode not tested — likely contrast or color issues"))
-
-    if not s.get("rtl_tested"):
-        issues.append(Issue("info", name, "rtl",
-                          "RTL not tested — risk if app is localized to Arabic / Hebrew"))
-
-    if "iOS" in platforms and not s.get("haptics_used"):
-        issues.append(Issue("info", name, "haptics",
-                          "no haptic feedback noted — adds polish on iOS"))
-
-    if not s.get("uses_native_components"):
-        issues.append(Issue("warn", name, "components",
-                          "custom components instead of native — verify accessibility + behavior"))
-
-    if s.get("custom_back_gesture"):
-        issues.append(Issue("fail", name, "gestures",
-                          "back gesture overridden — users will be frustrated"))
-
-    if "iOS" in platforms and s.get("hamburger_menu_on_iphone"):
-        issues.append(Issue("warn", name, "navigation",
-                          "hamburger menu on iPhone — tab bar is more discoverable"))
-
-    if not s.get("uses_sf_symbols"):
-        issues.append(Issue("info", name, "icons",
-                          "not using SF Symbols — consider for consistency + Dynamic Type"))
-
-    if s.get("blocks_system_gestures"):
-        issues.append(Issue("fail", name, "gestures",
-                          "blocks system gestures (notification center, control center) — never do this"))
-
-    return issues
+def load(path: str) -> dict:
+    try:
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise BadInput(f"cannot read input: {e}")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise BadInput(f"invalid JSON: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("screens"), list) or not data["screens"]:
+        raise BadInput('expected an object with a non-empty "screens" list')
+    return data
 
 
-def audit(state: dict[str, Any]) -> dict[str, Any]:
-    platforms = list(state.get("platforms", ["iOS"]))
-    screens = state.get("screens", []) or []
-    all_issues: list[Issue] = []
-    for s in screens:
-        all_issues.extend(check_screen(s, platforms))
-
-    severity_counts = {"fail": 0, "warn": 0, "info": 0}
-    for i in all_issues:
-        severity_counts[i.severity] = severity_counts.get(i.severity, 0) + 1
-
-    per_screen_score: dict[str, int] = {}
-    for s in screens:
-        name = s.get("name") or s.get("id") or "(unnamed)"
-        screen_issues = [i for i in all_issues if i.screen == name]
-        penalty = sum({"fail": 10, "warn": 4, "info": 1}.get(i.severity, 0) for i in screen_issues)
-        per_screen_score[name] = max(0, 100 - penalty)
-
-    return {
-        "as_of": state.get("as_of", ""),
-        "app_name": state.get("app_name", ""),
-        "platforms": platforms,
-        "screen_count": len(screens),
-        "severity_counts": severity_counts,
-        "per_screen_score": per_screen_score,
-        "issues": [
-            {"severity": i.severity, "screen": i.screen,
-             "category": i.category, "message": i.message}
-            for i in all_issues
-        ],
-    }
+def f(sev, screen, cat, source, msg, fix):
+    return {"severity": sev, "screen": screen, "category": cat, "source": source, "message": msg, "fix": fix}
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# HIG Compliance Audit — {report.get('app_name','(unnamed)')}")
-    lines.append(f"_as of {report['as_of']} | platforms: {', '.join(report['platforms'])} | "
-                f"screens: {report['screen_count']}_\n")
-    sc = report["severity_counts"]
-    lines.append(f"## Severity: fail {sc['fail']} | warn {sc['warn']} | info {sc['info']}\n")
-    lines.append("## Per-screen scores")
-    lines.append("| Screen | Score |")
-    lines.append("|--------|-------|")
-    for name, score in sorted(report["per_screen_score"].items(), key=lambda x: x[1]):
-        lines.append(f"| {name} | {score}/100 |")
-    lines.append("")
-    severity_order = {"fail": 0, "warn": 1, "info": 2}
-    sorted_issues = sorted(report["issues"], key=lambda i: severity_order.get(i["severity"], 9))
-    lines.append("## Issues")
-    if not sorted_issues:
-        lines.append("_No issues detected._")
+def check_screen(i: int, s, platforms: set[str]):
+    if not isinstance(s, dict):
+        raise BadInput(f"screens[{i}] is not an object")
+    name = str(s.get("name") or s.get("id") or f"screen #{i + 1}")
+    known = [k for k in ALL_BOOL_KEYS + ["navigation_type", "smallest_touch_target_pt"] if k in s]
+    if not known:
+        raise BadInput(f'screens[{i}] ("{name}") has none of the recognised fields')
+    findings, missing = [], []
+    for key in ALL_BOOL_KEYS:
+        if key in s and not isinstance(s[key], bool):
+            raise BadInput(f'screens[{i}] ("{name}"): "{key}" must be true or false, got {s[key]!r}')
+    for key, bad, sev, cat, src, msg, fix in BOOL_RULES:
+        if key not in s:
+            missing.append(key)
+        elif s[key] is bad:
+            findings.append(f(sev, name, cat, src, f'{msg} ({key}: {json.dumps(s[key])})', fix))
+    if "navigation_type" in s:
+        nav = s["navigation_type"]
+        if nav not in NAV_TYPES:
+            raise BadInput(f'screens[{i}] ("{name}"): navigation_type {nav!r} not one of {sorted(NAV_TYPES)}')
+        if nav == "custom":
+            findings.append(f("warn", name, "navigation", "HIG Navigation",
+                              'custom navigation (navigation_type: "custom")',
+                              "Use NavigationStack, TabView or NavigationSplitView; users already know how the system bars behave."))
     else:
-        lines.append("| Severity | Screen | Category | Message |")
-        lines.append("|----------|--------|----------|---------|")
-        for i in sorted_issues:
-            lines.append(f"| {i['severity']} | {i['screen']} | {i['category']} | {i['message']} |")
-    return "\n".join(lines)
+        missing.append("navigation_type")
+    if "smallest_touch_target_pt" in s:
+        tt = s["smallest_touch_target_pt"]
+        if isinstance(tt, bool) or not isinstance(tt, (int, float)) or tt <= 0:
+            raise BadInput(f'screens[{i}] ("{name}"): smallest_touch_target_pt must be a positive number, got {tt!r}')
+        if platforms & TOUCH_PLATFORMS and tt < 44:
+            findings.append(f("fail", name, "touch-targets", "HIG Layout (44x44pt minimum)",
+                              f"smallest touch target {tt:g}pt is below 44pt (smallest_touch_target_pt: {tt:g})",
+                              f"Enlarge the hit area to 44x44pt (.frame(minWidth: 44, minHeight: 44) or contentShape) without changing the artwork."))
+    else:
+        missing.append("smallest_touch_target_pt")
+    if "iOS" in {p for p in platforms} or "ios" in platforms:
+        if "hamburger_menu_on_iphone" in s and s["hamburger_menu_on_iphone"]:
+            findings.append(f("warn", name, "navigation", "HIG Tab bars",
+                              "hamburger menu on iPhone (hamburger_menu_on_iphone: true)",
+                              "Move top-level sections into a TabView tab bar (5 or fewer)."))
+    return name, findings, missing
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Audit screens for HIG compliance",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of screen inventory")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def audit(state: dict) -> dict:
+    platforms = {str(p).lower() for p in (state.get("platforms") or ["ios"])}
+    screens, findings, missing = [], [], {}
+    for i, s in enumerate(state["screens"]):
+        name, fs, ms = check_screen(i, s, platforms)
+        findings += fs
+        if ms:
+            missing[name] = ms
+        screens.append(name)
+    counts = {"fail": 0, "warn": 0, "info": 0}
+    for x in findings:
+        counts[x["severity"]] += 1
+    per = {n: sum(1 for x in findings if x["screen"] == n and x["severity"] != "info") for n in screens}
+    order = {"fail": 0, "warn": 1, "info": 2}
+    findings.sort(key=lambda x: order[x["severity"]])
+    actionable = counts["fail"] + counts["warn"]
+    nxt = []
+    seen = set()
+    for x in findings:
+        if x["severity"] != "info" and x["category"] not in seen:
+            seen.add(x["category"])
+            nxt.append(f'{x["category"]}: {x["fix"]}')
+    return {"app_name": state.get("app_name", ""), "platforms": sorted(platforms), "screens_read": len(screens),
+            "counts": counts, "fail_or_warn_per_screen": per, "not_reported": missing,
+            "findings": findings, "next_actions": nxt[:3],
+            "verdict": "PASS" if actionable == 0 else f"FIX {actionable} issues"}
+
+
+def render_text(r: dict) -> str:
+    L = [f'HIG compliance: {r["app_name"] or "(unnamed app)"} | platforms: {", ".join(r["platforms"])} | screens read: {r["screens_read"]}',
+         f'fail {r["counts"]["fail"]} | warn {r["counts"]["warn"]} | info {r["counts"]["info"]} (info = heuristic polish, not counted)', ""]
+    for x in r["findings"]:
+        L.append(f'[{x["severity"]}] {x["screen"]} / {x["category"]}: {x["message"]}  [{x["source"]}]')
+        L.append(f'    fix: {x["fix"]}')
+    if r["not_reported"]:
+        L.append("")
+        L.append("Not reported (not scored):")
+        for n, ks in r["not_reported"].items():
+            L.append(f'  {n}: {", ".join(ks)}')
+    if r["next_actions"]:
+        L.append("")
+        L.append("Next actions:")
+        for k, a in enumerate(r["next_actions"], 1):
+            L.append(f"  {k}. {a}")
+    L.append("")
+    L.append(r["verdict"])
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Audit a screen inventory for HIG violations")
+    p.add_argument("--input", required=True, help="JSON screen inventory, or - for stdin")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write to file instead of stdout")
+    a = p.parse_args()
     try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        report = audit(load(a.input))
+    except BadInput as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    report = audit(state)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    fmt = "json" if a.json else a.format
+    out = json.dumps(report, indent=2) if fmt == "json" else render_text(report)
+    if a.output:
+        Path(a.output).write_text(out + "\n", encoding="utf-8")
+        print(f"wrote {a.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 0 if report["verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":

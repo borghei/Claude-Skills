@@ -10,7 +10,7 @@
   <meta property="og:description" content="Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before rel">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/helm-chart-builder.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Helm Chart Builder", "description": "Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release or adding chart checks to CI.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/helm-chart-builder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Helm Chart Builder", "description": "Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release, checking per-environment values files for plaintext secrets or missing limits, or adding chart checks to CI (exit 0/1/2).", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/helm-chart-builder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Helm Chart Builder</h1>
-    <p class="page-subtitle">Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release or adding chart checks to CI.</p>
+    <p class="page-subtitle">Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release, checking per-environment values files for plaintext secrets or missing limits, or adding chart checks to CI (exit 0/1/2).</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">helm</span><span class="tag">kubernetes</span><span class="tag">k8s</span><span class="tag">charts</span><span class="tag">devops</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Helm Chart Builder (Engineering domain).
 
-Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release or adding chart checks to CI.
+Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release, checking per-environment values files for plaintext secrets or missing limits, or adding chart checks to CI (exit 0/1/2).
 
 The agent reviews Helm charts that already exist: is the chart well-formed, are its dependencies pinned, and are its values safe to run in production. Despite the name, the tools analyse rather than generate; when a new chart is needed, start from `helm create`, then run this review. - Reviewing a c
 
@@ -418,7 +420,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Helm Chart Builder (Engineering domain).
 
-Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release or adding chart checks to CI.
+Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release, checking per-environment values files for plaintext secrets or missing limits, or adding chart checks to CI (exit 0/1/2).
 
 The agent reviews Helm charts that already exist: is the chart well-formed, are its dependencies pinned, and are its values safe to run in production. Despite the name, the tools analyse rather than generate; when a new chart is needed, start from `helm create`, then run this review. - Reviewing a c
 
@@ -465,16 +467,16 @@ The agent reviews Helm charts that already exist: is the chart well-formed, are 
 
 Before analyzing the chart, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
-- **Chart path:** which chart directory to analyze (sets `--path`/`--chart`).
+- **Chart path:** which chart directory to analyze (positional / `--path` / `--chart`).
 - **Values files:** which environment values files to validate (sets `--values` and what gets checked against best practices).
-- **Strictness:** strict/lint mode and JSON for CI (sets `--strict --format json` and whether findings gate the pipeline).
+- **Strictness:** strict/lint mode and JSON for CI (`--strict`, `--format json`).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Workflow
 
-1. **Analyse the chart** with `chart_analyzer.py --path &lt;chart&gt;`: required files, `apiVersion: v2`, SemVer version, appVersion, dependency pinning and `Chart.lock`, NOTES.txt, `_helpers.tpl`, README.
-2. **Validate every values file** with `values_validator.py`: resources, security context, image tag, replicas, service type, ingress TLS, probes, autoscaling and plaintext secrets.
+1. **Analyse the chart** with `python3 scripts/chart_analyzer.py &lt;chart&gt;`: required files, `apiVersion: v2`, SemVer version, appVersion, dependency pinning and `Chart.lock`, NOTES.txt, `_helpers.tpl`, README.
+2. **Validate every values file** with `python3 scripts/values_validator.py --values &lt;file&gt;...`: resources, security context, image tag, replicas, service type, ingress TLS, probes, autoscaling and plaintext secrets.
 3. **Fix critical findings first** (missing required files, plaintext secrets), then warnings.
 4. **Render and dry-run** with `helm lint`, `helm template` and `helm install --dry-run` (or `helm upgrade --install --dry-run=server` against a cluster). The analysers read text; only rendering proves the manifests.
 5. **Verify** that both tools report no critical findings for every environment&#x27;s values file and that the rendered manifests pass your policy checks.
@@ -484,24 +486,52 @@ Helm 4 (released late 2025) keeps chart `apiVersion: v2`, so v2 charts work with
 ## Quick Start
 
 ```bash
-python3 scripts/chart_analyzer.py --path examples                                  # apiVersion v1, loose dependency range, missing files
-python3 scripts/values_validator.py --values examples/values.yaml                  # latest tag, plaintext passwords, no resources (exit 1)
-python3 scripts/values_validator.py --values examples/values-production.yaml       # passes (exit 0)
+python3 scripts/chart_analyzer.py assets/flawed-chart                          # apiVersion v1, open version range, hardcoded namespace/image (exit 1)
+python3 scripts/chart_analyzer.py assets/sound-chart                           # PASS (exit 0)
+python3 scripts/values_validator.py --values assets/flawed_values.yaml         # latest tag, plaintext secrets, no resources (exit 1)
+python3 scripts/values_validator.py --values assets/sample_values.yaml         # PASS (exit 0)
 ```
 
-For CI, write one JSON report per tool:
+Real output (excerpt) of `python3 scripts/values_validator.py --values assets/flawed_values.yaml`:
+
+```
+HELM VALUES VALIDATION: assets/flawed_values.yaml
+Read: 14 top-level keys
+Findings: 3 critical, 3 warnings, 4 info
+
+[CRITICAL]
+  [security] postgresPassword: Plaintext secret in values: `postgresPassword` (value not echoed).
+    Fix: Remove the literal and set `existingSecret: &lt;secret-name&gt;`; read it in the template with secretKeyRef ...
+[WARNING]
+  [image] image.tag: image.tag is `latest`, which is non-deterministic.
+    Fix: Replace `tag: latest` with `tag: &quot;&lt;release you deploy, e.g. 2.4.1&gt;&quot;`.
+...
+FIX 6 issues
+```
+
+For CI, write one JSON report per tool (`--format json`; `--json` is an alias):
 
 ```bash
-python3 scripts/chart_analyzer.py --path ./charts/my-app --format json --strict &gt; chart-report.json
+python3 scripts/chart_analyzer.py ./charts/my-app --format json --strict &gt; chart-report.json
 python3 scripts/values_validator.py --chart ./charts/my-app --values values-dev.yaml values-prod.yaml --format json &gt; values-report.json
 ```
 
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: no critical or warning findings (info findings are advice only; `--strict` on the analyzer also fails on info) |
+| 1 | `FIX n issues`: at least one critical or warning finding |
+| 2 | Unusable input: path missing, not a chart directory (no `Chart.yaml`), file not UTF-8 text, or a file with no `key: value` content. One-line message on stderr, no traceback |
+
+Text output ends with the verdict line and at most three ranked next actions. Info-level findings marked &quot;heuristic&quot; are judgement calls, not rules.
+
 ## Tools Overview
 
-| Tool | What it checks | Key flags | Exit codes |
-|------|----------------|-----------|------------|
-| `chart_analyzer.py` | Required files and dirs, Chart.yaml fields, `apiVersion: v2`, SemVer, appVersion, dependency version ranges and `Chart.lock`, template helpers, NOTES.txt, README | `--path`, `--strict` (warnings fail), `--format text|json` | 0, 1 critical (or warning with `--strict`), 2 not a chart directory |
-| `values_validator.py` | Resources, security context, image tag (`latest` or empty), pull policy, replicaCount, service type, ingress TLS/class, probes, autoscaling, plaintext passwords/secrets/tokens and credentialed URLs | `--values &lt;files...&gt;`, `--chart` (only to locate relative paths), `--format text|json` | 0, 1 critical finding, 2 a values file not found |
+| Tool | What it checks | Key flags |
+|------|----------------|-----------|
+| `chart_analyzer.py` | Required files and dirs, Chart.yaml fields, `apiVersion: v2`, SemVer, appVersion, dependency ranges (`*`, open `&gt;=`) and `Chart.lock`, hardcoded namespace/image in templates, NOTES.txt, README | `&lt;chart dir&gt;` or `--path`, `--strict`, `--format text\|json` |
+| `values_validator.py` | Resources, security context, image tag (`latest` or empty), pull policy, replicaCount, service type, ingress TLS/class, probes, autoscaling, plaintext passwords/secrets/tokens and credentialed URLs (secret values are never printed) | `--values &lt;files...&gt;` or positional, `--chart` (locate relative paths), `--format text\|json` |
 
 ## Anti-Patterns
 
@@ -520,14 +550,15 @@ python3 scripts/values_validator.py --chart ./charts/my-app --values values-dev.
 ## Files
 
 - `scripts/chart_analyzer.py`, `scripts/values_validator.py` — the tools above.
-- `examples/Chart.yaml`, `examples/values.yaml` — deliberately flawed chart metadata and values; `examples/values-production.yaml` — values that pass.
+- `assets/sound-chart/`, `assets/sample_values.yaml` — pass (exit 0); `assets/flawed-chart/`, `assets/flawed_values.yaml` — deliberately flawed (exit 1); `assets/malformed_chart.txt`, `assets/malformed_values.yaml` — unusable (exit 2); `assets/contract.json` lists the runs.
+- `examples/` — original flawed chart metadata and values, plus `values-production.yaml`.
 
 ## Scope &amp; Limitations
 
 **In Scope:**
 - Static review of a Helm chart directory with `chart_analyzer.py`: required files, Chart.yaml fields and version format, template file checks, subchart dependency pinning, and NOTES.txt and README presence.
-- Best-practice checks on one or more values files with `values_validator.py`: resource requests and limits, security context, image tags, replica count, service, ingress TLS, probes and autoscaling.
-- Text or JSON output, with `--strict` on the analyzer to treat warnings as errors in CI.
+- Best-practice checks on one or more values files with `python3 scripts/values_validator.py --values &lt;file&gt;...`: resource requests and limits, security context, image tags, replica count, service, ingress TLS, probes and autoscaling.
+- Text or JSON output, with `--strict` on the analyzer to also fail on info findings in CI.
 - The chart review and pre-release workflows, backed by `references/helm-best-practices.md`.
 
 **Out of Scope:**
@@ -571,7 +602,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Helm Chart Builder&quot;**
-   - Description: &quot;Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release or adding chart checks to CI.&quot;
+   - Description: &quot;Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release, checking per-environment values files for plaintext secrets or missing limits, or adding chart checks to CI (exit 0/1/2).&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -608,16 +639,16 @@ The agent reviews Helm charts that already exist: is the chart well-formed, are 
 
 Before analyzing the chart, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
-- **Chart path:** which chart directory to analyze (sets `--path`/`--chart`).
+- **Chart path:** which chart directory to analyze (positional / `--path` / `--chart`).
 - **Values files:** which environment values files to validate (sets `--values` and what gets checked against best practices).
-- **Strictness:** strict/lint mode and JSON for CI (sets `--strict --format json` and whether findings gate the pipeline).
+- **Strictness:** strict/lint mode and JSON for CI (`--strict`, `--format json`).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Workflow
 
-1. **Analyse the chart** with `chart_analyzer.py --path &lt;chart&gt;`: required files, `apiVersion: v2`, SemVer version, appVersion, dependency pinning and `Chart.lock`, NOTES.txt, `_helpers.tpl`, README.
-2. **Validate every values file** with `values_validator.py`: resources, security context, image tag, replicas, service type, ingress TLS, probes, autoscaling and plaintext secrets.
+1. **Analyse the chart** with `python3 scripts/chart_analyzer.py &lt;chart&gt;`: required files, `apiVersion: v2`, SemVer version, appVersion, dependency pinning and `Chart.lock`, NOTES.txt, `_helpers.tpl`, README.
+2. **Validate every values file** with `python3 scripts/values_validator.py --values &lt;file&gt;...`: resources, security context, image tag, replicas, service type, ingress TLS, probes, autoscaling and plaintext secrets.
 3. **Fix critical findings first** (missing required files, plaintext secrets), then warnings.
 4. **Render and dry-run** with `helm lint`, `helm template` and `helm install --dry-run` (or `helm upgrade --install --dry-run=server` against a cluster). The analysers read text; only rendering proves the manifests.
 5. **Verify** that both tools report no critical findings for every environment&#x27;s values file and that the rendered manifests pass your policy checks.
@@ -627,24 +658,52 @@ Helm 4 (released late 2025) keeps chart `apiVersion: v2`, so v2 charts work with
 ## Quick Start
 
 ```bash
-python3 scripts/chart_analyzer.py --path examples                                  # apiVersion v1, loose dependency range, missing files
-python3 scripts/values_validator.py --values examples/values.yaml                  # latest tag, plaintext passwords, no resources (exit 1)
-python3 scripts/values_validator.py --values examples/values-production.yaml       # passes (exit 0)
+python3 scripts/chart_analyzer.py assets/flawed-chart                          # apiVersion v1, open version range, hardcoded namespace/image (exit 1)
+python3 scripts/chart_analyzer.py assets/sound-chart                           # PASS (exit 0)
+python3 scripts/values_validator.py --values assets/flawed_values.yaml         # latest tag, plaintext secrets, no resources (exit 1)
+python3 scripts/values_validator.py --values assets/sample_values.yaml         # PASS (exit 0)
 ```
 
-For CI, write one JSON report per tool:
+Real output (excerpt) of `python3 scripts/values_validator.py --values assets/flawed_values.yaml`:
+
+```
+HELM VALUES VALIDATION: assets/flawed_values.yaml
+Read: 14 top-level keys
+Findings: 3 critical, 3 warnings, 4 info
+
+[CRITICAL]
+  [security] postgresPassword: Plaintext secret in values: `postgresPassword` (value not echoed).
+    Fix: Remove the literal and set `existingSecret: &lt;secret-name&gt;`; read it in the template with secretKeyRef ...
+[WARNING]
+  [image] image.tag: image.tag is `latest`, which is non-deterministic.
+    Fix: Replace `tag: latest` with `tag: &quot;&lt;release you deploy, e.g. 2.4.1&gt;&quot;`.
+...
+FIX 6 issues
+```
+
+For CI, write one JSON report per tool (`--format json`; `--json` is an alias):
 
 ```bash
-python3 scripts/chart_analyzer.py --path ./charts/my-app --format json --strict &gt; chart-report.json
+python3 scripts/chart_analyzer.py ./charts/my-app --format json --strict &gt; chart-report.json
 python3 scripts/values_validator.py --chart ./charts/my-app --values values-dev.yaml values-prod.yaml --format json &gt; values-report.json
 ```
 
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: no critical or warning findings (info findings are advice only; `--strict` on the analyzer also fails on info) |
+| 1 | `FIX n issues`: at least one critical or warning finding |
+| 2 | Unusable input: path missing, not a chart directory (no `Chart.yaml`), file not UTF-8 text, or a file with no `key: value` content. One-line message on stderr, no traceback |
+
+Text output ends with the verdict line and at most three ranked next actions. Info-level findings marked &quot;heuristic&quot; are judgement calls, not rules.
+
 ## Tools Overview
 
-| Tool | What it checks | Key flags | Exit codes |
-|------|----------------|-----------|------------|
-| `chart_analyzer.py` | Required files and dirs, Chart.yaml fields, `apiVersion: v2`, SemVer, appVersion, dependency version ranges and `Chart.lock`, template helpers, NOTES.txt, README | `--path`, `--strict` (warnings fail), `--format text|json` | 0, 1 critical (or warning with `--strict`), 2 not a chart directory |
-| `values_validator.py` | Resources, security context, image tag (`latest` or empty), pull policy, replicaCount, service type, ingress TLS/class, probes, autoscaling, plaintext passwords/secrets/tokens and credentialed URLs | `--values &lt;files...&gt;`, `--chart` (only to locate relative paths), `--format text|json` | 0, 1 critical finding, 2 a values file not found |
+| Tool | What it checks | Key flags |
+|------|----------------|-----------|
+| `chart_analyzer.py` | Required files and dirs, Chart.yaml fields, `apiVersion: v2`, SemVer, appVersion, dependency ranges (`*`, open `&gt;=`) and `Chart.lock`, hardcoded namespace/image in templates, NOTES.txt, README | `&lt;chart dir&gt;` or `--path`, `--strict`, `--format text\|json` |
+| `values_validator.py` | Resources, security context, image tag (`latest` or empty), pull policy, replicaCount, service type, ingress TLS/class, probes, autoscaling, plaintext passwords/secrets/tokens and credentialed URLs (secret values are never printed) | `--values &lt;files...&gt;` or positional, `--chart` (locate relative paths), `--format text\|json` |
 
 ## Anti-Patterns
 
@@ -663,14 +722,15 @@ python3 scripts/values_validator.py --chart ./charts/my-app --values values-dev.
 ## Files
 
 - `scripts/chart_analyzer.py`, `scripts/values_validator.py` — the tools above.
-- `examples/Chart.yaml`, `examples/values.yaml` — deliberately flawed chart metadata and values; `examples/values-production.yaml` — values that pass.
+- `assets/sound-chart/`, `assets/sample_values.yaml` — pass (exit 0); `assets/flawed-chart/`, `assets/flawed_values.yaml` — deliberately flawed (exit 1); `assets/malformed_chart.txt`, `assets/malformed_values.yaml` — unusable (exit 2); `assets/contract.json` lists the runs.
+- `examples/` — original flawed chart metadata and values, plus `values-production.yaml`.
 
 ## Scope &amp; Limitations
 
 **In Scope:**
 - Static review of a Helm chart directory with `chart_analyzer.py`: required files, Chart.yaml fields and version format, template file checks, subchart dependency pinning, and NOTES.txt and README presence.
-- Best-practice checks on one or more values files with `values_validator.py`: resource requests and limits, security context, image tags, replica count, service, ingress TLS, probes and autoscaling.
-- Text or JSON output, with `--strict` on the analyzer to treat warnings as errors in CI.
+- Best-practice checks on one or more values files with `python3 scripts/values_validator.py --values &lt;file&gt;...`: resource requests and limits, security context, image tags, replica count, service, ingress TLS, probes and autoscaling.
+- Text or JSON output, with `--strict` on the analyzer to also fail on info findings in CI.
 - The chart review and pre-release workflows, backed by `references/helm-best-practices.md`.
 
 **Out of Scope:**
@@ -714,7 +774,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Helm Chart Builder&quot;**
-   - Description: &quot;Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release or adding chart checks to CI.&quot;
+   - Description: &quot;Review an existing Helm chart and its values files: metadata, structure, dependency pinning, resources, security context, image tags, probes and plaintext secrets. Use when auditing a chart before release, checking per-environment values files for plaintext secrets or missing limits, or adding chart checks to CI (exit 0/1/2).&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -774,17 +834,34 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/helm-chart-builder/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python3 scripts/chart_analyzer.py --path examples                                  # apiVersion v1, loose dependency range, missing files
-python3 scripts/values_validator.py --values examples/values.yaml                  # latest tag, plaintext passwords, no resources (exit 1)
-python3 scripts/values_validator.py --values examples/values-production.yaml       # passes (exit 0)
+  <h2>Quick Start</h2><pre><code>python3 scripts/chart_analyzer.py assets/flawed-chart                          # apiVersion v1, open version range, hardcoded namespace/image (exit 1)
+python3 scripts/chart_analyzer.py assets/sound-chart                           # PASS (exit 0)
+python3 scripts/values_validator.py --values assets/flawed_values.yaml         # latest tag, plaintext secrets, no resources (exit 1)
+python3 scripts/values_validator.py --values assets/sample_values.yaml         # PASS (exit 0)
 </code></pre>
 
-For CI, write one JSON report per tool:
+Real output (excerpt) of `python3 scripts/values_validator.py --values assets/flawed_values.yaml`:
 
-<pre><code>python3 scripts/chart_analyzer.py --path ./charts/my-app --format json --strict &gt; chart-report.json
+<pre><code>HELM VALUES VALIDATION: assets/flawed_values.yaml
+Read: 14 top-level keys
+Findings: 3 critical, 3 warnings, 4 info
+
+[CRITICAL]
+  [security] postgresPassword: Plaintext secret in values: `postgresPassword` (value not echoed).
+    Fix: Remove the literal and set `existingSecret: &lt;secret-name&gt;`; read it in the template with secretKeyRef ...
+[WARNING]
+  [image] image.tag: image.tag is `latest`, which is non-deterministic.
+    Fix: Replace `tag: latest` with `tag: &quot;&lt;release you deploy, e.g. 2.4.1&gt;&quot;`.
+...
+FIX 6 issues
+</code></pre>
+
+For CI, write one JSON report per tool (`--format json`; `--json` is an alias):
+
+<pre><code>python3 scripts/chart_analyzer.py ./charts/my-app --format json --strict &gt; chart-report.json
 python3 scripts/values_validator.py --chart ./charts/my-app --values values-dev.yaml values-prod.yaml --format json &gt; values-report.json
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/helm-chart-builder/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

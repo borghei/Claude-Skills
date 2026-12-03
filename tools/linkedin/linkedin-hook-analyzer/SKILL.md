@@ -142,6 +142,31 @@ python3 tools/linkedin/linkedin-hook-analyzer/scripts/hook_patterns.py --show fi
 python3 tools/linkedin/linkedin-hook-analyzer/scripts/hook_patterns.py --list
 ```
 
+## Exit codes and real output
+
+| Exit | Meaning |
+|------|---------|
+| 0 | `hook_classifier.py`: every post matched a reusable pattern. `hook_patterns.py`: listed or shown |
+| 1 | `hook_classifier.py`: at least one post is unclassified or opens with a caution-class pattern (question, announcement, teaser, command) |
+| 2 | Bad input: missing, empty or unreadable file, malformed JSON, no posts found, unknown pattern slug |
+
+Run from the repository root:
+
+```bash
+python3 tools/linkedin/linkedin-hook-analyzer/scripts/hook_classifier.py \
+  --input tools/linkedin/linkedin-hook-analyzer/assets/flawed_saved_posts.txt --summary-only
+```
+
+```
+Swipe file: 10 posts, median opening 72 characters
+Pattern mix: announcement 1, belief-flip 1, borrowed-line 1, dated-error 1, direct-question 1, field-count 1, gap 1, house-rule 1, receipt 1, unclassified 1
+Closes: statement 8, question 1, stock engagement ask 1
+Caution-class openings: 2   Unclassified: 1
+FIX 3 of 10 openings: study the unclassified and caution-class ones by hand, do not reuse them
+```
+
+(exit 1). `assets/sound_swipe.json` ends with `PASS: 3 of 3 openings match a reusable pattern` (exit 0).
+
 ## Decision frameworks
 
 ### How far to trust a classification
@@ -221,7 +246,10 @@ Tools overview and reference documentation for this skill:
 | `references/classification-rules.md` | The cue list, scoring and confidence arithmetic, tie-breaking, blended openings, known misfires, and how to classify by hand |
 | `references/reuse-guide.md` | The line between learning from a post and copying it, how to abstract a template, the reuse checklist, and how to keep a swipe file useful |
 | `assets/sample_saved_posts.txt` | Ten invented saved posts covering nine patterns and one free-form opening |
-| `assets/sample_swipe.json` | Three invented posts in the JSON input format |
+| `assets/sample_swipe.json`, `assets/sound_swipe.json` | Three invented posts in the JSON input format (exit 0) |
+| `assets/flawed_saved_posts.txt` | The ten-post sample: includes caution-class and unclassified openings (exit 1) |
+| `assets/malformed_swipe.json` | JSON of the wrong shape (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/swipe_file_template.md` | Fill-in swipe-file log: one entry per saved post, a pattern tally, and a list of templates ready for use |
 
 ## Scope & Limitations

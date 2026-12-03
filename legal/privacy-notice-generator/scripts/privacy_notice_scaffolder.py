@@ -6,10 +6,12 @@ Generates a privacy notice skeleton based on notice type, jurisdiction, and
 processing parameters. Outputs structured markdown with all required sections
 pre-populated with jurisdiction-specific placeholders and legal references.
 
+Exit codes: 0 notice generated, 2 unusable input (unknown category, basis or empty list).
+
 Usage:
     python privacy_notice_scaffolder.py --notice-type website --jurisdiction DE --data-categories personal,contact,usage --legal-bases consent,contract
     python privacy_notice_scaffolder.py --notice-type employee --jurisdiction FR --data-categories personal,employment --legal-bases contract,legal_obligation --has-ai
-    python privacy_notice_scaffolder.py --notice-type b2c --jurisdiction UK --data-categories personal,financial --legal-bases consent,contract --has-cookies --json
+    python privacy_notice_scaffolder.py --notice-type b2c --jurisdiction UK --data-categories personal,financial --legal-bases consent,contract --has-cookies --format json
 """
 
 import argparse
@@ -296,7 +298,7 @@ def build_notice(notice_type: str, jurisdiction: str, data_categories: List[str]
         label = DATA_CATEGORY_LABELS.get(cat, cat).split("(")[0].strip()
         content += f"| {label} | [PLACEHOLDER: Specific period or criteria] | [PLACEHOLDER: Legal basis for retention] |\n"
     if notice_type == "applicant":
-        content += "\n> **Applicant Data Default:** Application data is retained for 6 months after the recruitment process concludes, unless you consent to inclusion in our talent pool.\n"
+        content += "\n> **Applicant Data:** Application data is deleted [PLACEHOLDER: retention period, e.g. 6 months; confirm against national limitation periods and your counsel] after the recruitment process concludes, unless you consent to inclusion in our talent pool.\n"
     if notice_type == "employee":
         content += "\n> **Employee Data:** Retention periods are subject to statutory requirements (e.g., tax records, social security). Specific retention schedules are available from HR.\n"
     lines.append(generate_section(sec, "How Long We Keep Your Data", content))
@@ -459,54 +461,66 @@ def main():
     parser.add_argument("--has-ai", action="store_true", help="Include AI and automated processing section")
     parser.add_argument("--has-international-transfers", action="store_true",
                         help="Include international transfers section")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--output", help="Write the notice markdown to this file instead of stdout")
 
     args = parser.parse_args()
 
-    try:
-        categories = [c.strip() for c in args.data_categories.split(",")]
-        bases = [b.strip() for b in args.legal_bases.split(",")]
+    as_json = args.json or args.format == "json"
+    categories = [c.strip() for c in args.data_categories.split(",") if c.strip()]
+    bases = [b.strip() for b in args.legal_bases.split(",") if b.strip()]
+    errors = []
+    if not categories:
+        errors.append("--data-categories is empty")
+    if not bases:
+        errors.append("--legal-bases is empty")
+    bad_c = [c for c in categories if c not in DATA_CATEGORY_LABELS]
+    bad_b = [b for b in bases if b not in LEGAL_BASIS_LABELS]
+    if bad_c:
+        errors.append(f"unknown data categories {bad_c}; valid: {', '.join(sorted(DATA_CATEGORY_LABELS))}")
+    if bad_b:
+        errors.append(f"unknown legal bases {bad_b}; valid: {', '.join(sorted(LEGAL_BASIS_LABELS))}")
+    if errors:
+        print("BLOCKED: " + "; ".join(errors), file=sys.stderr)
+        sys.exit(2)
 
-        # Validate categories
-        valid_cats = set(DATA_CATEGORY_LABELS.keys())
-        for cat in categories:
-            if cat not in valid_cats:
-                print(f"Warning: Unknown data category '{cat}'. Valid: {', '.join(sorted(valid_cats))}", file=sys.stderr)
+    notice = build_notice(
+        args.notice_type, args.jurisdiction, categories, bases,
+        args.has_cookies, args.has_ai, args.has_international_transfers
+    )
+    n_ph = notice.count("[PLACEHOLDER")
+    verdict = (f"DONE: {args.notice_type} notice for {args.jurisdiction}, "
+               f"{len(categories)} data categories, {len(bases)} legal bases; "
+               f"{n_ph} placeholders to fill (then run notice_compliance_checker.py)")
 
-        # Validate bases
-        valid_bases = set(LEGAL_BASIS_LABELS.keys())
-        for basis in bases:
-            if basis not in valid_bases:
-                print(f"Warning: Unknown legal basis '{basis}'. Valid: {', '.join(sorted(valid_bases))}", file=sys.stderr)
-
-        notice = build_notice(
-            args.notice_type, args.jurisdiction, categories, bases,
-            args.has_cookies, args.has_ai, args.has_international_transfers
-        )
-
-        if args.json:
-            output = {
-                "generated": datetime.now().isoformat(),
-                "parameters": {
-                    "notice_type": args.notice_type,
-                    "jurisdiction": args.jurisdiction,
-                    "data_categories": categories,
-                    "legal_bases": bases,
-                    "has_cookies": args.has_cookies,
-                    "has_ai": args.has_ai,
-                    "has_international_transfers": args.has_international_transfers,
-                },
-                "notice_markdown": notice,
-                "placeholder_count": notice.count("[PLACEHOLDER"),
-                "jurisdiction_info": JURISDICTIONS[args.jurisdiction],
-            }
-            print(json.dumps(output, indent=2))
-        else:
-            print(notice)
-
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    if as_json:
+        out = json.dumps({
+            "verdict": verdict,
+            "parameters": {
+                "notice_type": args.notice_type, "jurisdiction": args.jurisdiction,
+                "data_categories": categories, "legal_bases": bases,
+                "has_cookies": args.has_cookies, "has_ai": args.has_ai,
+                "has_international_transfers": args.has_international_transfers,
+            },
+            "notice_markdown": notice,
+            "placeholder_count": n_ph,
+            "jurisdiction_info": JURISDICTIONS[args.jurisdiction],
+        }, indent=2)
+    else:
+        out = notice
+    if args.output:
+        try:
+            with open(args.output, "w", encoding="utf-8") as fh:
+                fh.write(out + "\n")
+        except OSError as e:
+            print(f"BLOCKED: cannot write {args.output}: {e.__class__.__name__}", file=sys.stderr)
+            sys.exit(2)
+        print(verdict)
+    else:
+        print(out)
+        if not as_json:
+            print(verdict, file=sys.stderr)
 
 
 if __name__ == "__main__":

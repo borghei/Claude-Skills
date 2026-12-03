@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_date": "2026-02-16T12:59:34.530390",
+    "generated_date": "2026-12-03T02:01:14.709598",
     "analysis_period": "monthly",
     "snapshots_analyzed": 2,
     "date_range": {
@@ -11,22 +11,21 @@
   },
   "executive_summary": {
     "overall_status": "excellent",
-    "health_score": 87.3,
+    "critical_items": 0,
+    "health_score": 86.5,
     "status_message": "Code quality is excellent with minimal technical debt.",
     "key_insights": [
       "Good progress on debt reduction"
     ],
     "total_debt_items": 22,
     "estimated_effort_hours": 193.5,
-    "high_priority_items": 6,
-    "velocity_impact_percent": 12.3
+    "high_priority_items": 6
   },
   "current_health": {
-    "overall_score": 87.3,
+    "overall_score": 86.5,
     "debt_density": 0.81,
-    "velocity_impact": 12.3,
-    "quality_score": 81.8,
-    "maintainability_score": 72.7,
+    "quality_score": 79.1,
+    "maintainability_score": 67.3,
     "technical_risk_score": 38.2,
     "date": "2024-02-01T14:30:00"
   },
@@ -34,12 +33,12 @@
     "overall_score": {
       "metric_name": "overall_score",
       "trend_direction": "improving",
-      "change_rate": 3.7,
+      "change_rate": 3.5,
       "correlation_strength": 0.0,
-      "forecast_next_period": 91.0,
+      "forecast_next_period": 90.0,
       "confidence_interval": [
-        91.0,
-        91.0
+        90.0,
+        90.0
       ]
     },
     "debt_density": {
@@ -53,26 +52,15 @@
         0.5
       ]
     },
-    "velocity_impact": {
-      "metric_name": "velocity_impact",
-      "trend_direction": "improving",
-      "change_rate": -2.9,
-      "correlation_strength": 0.0,
-      "forecast_next_period": 9.4,
-      "confidence_interval": [
-        9.4,
-        9.4
-      ]
-    },
     "quality_score": {
       "metric_name": "quality_score",
       "trend_direction": "declining",
-      "change_rate": -3.9,
+      "change_rate": -4.5,
       "correlation_strength": 0.0,
-      "forecast_next_period": 77.9,
+      "forecast_next_period": 74.6,
       "confidence_interval": [
-        77.9,
-        77.9
+        74.6,
+        74.6
       ]
     },
     "technical_risk_score": {
@@ -80,10 +68,10 @@
       "trend_direction": "improving",
       "change_rate": -47.5,
       "correlation_strength": 0.0,
-      "forecast_next_period": -9.3,
+      "forecast_next_period": 0.0,
       "confidence_interval": [
-        -9.3,
-        -9.3
+        0.0,
+        0.0
       ]
     }
   },
@@ -100,7 +88,7 @@
     }
   ],
   "forecasts": {
-    "health_score_3_months": 98.4,
+    "health_score_3_months": 97.0,
     "health_score_6_months": 100,
     "debt_count_3_months": 4,
     "debt_count_6_months": 0,
@@ -111,7 +99,7 @@
       "priority": "medium",
       "category": "focus_area",
       "title": "Focus on Other Debt",
-      "description": "Other represents the largest debt category (16 items). Consider targeted initiatives.",
+      "description": "15 items; most common types: empty_catch_blocks x1, global_variables x1. Example: \"Empty catch block in update_user method\". Fix: schedule one sprint slot for the most common type and re-scan to confirm the count drops.",
       "impact": "medium",
       "effort": "medium"
     }
@@ -120,14 +108,14 @@
     "health_timeline": [
       {
         "date": "2024-01-15",
-        "overall_score": 83.6,
-        "quality_score": 85.7,
+        "overall_score": 83.0,
+        "quality_score": 83.6,
         "technical_risk": 85.7
       },
       {
         "date": "2024-02-01",
-        "overall_score": 87.3,
-        "quality_score": 81.8,
+        "overall_score": 86.5,
+        "quality_score": 79.1,
         "technical_risk": 38.2
       }
     ],
@@ -148,11 +136,11 @@
     "category_distribution": [
       {
         "category": "code_quality",
-        "count": 5
+        "count": 6
       },
       {
         "category": "other",
-        "count": 16
+        "count": 15
       },
       {
         "category": "maintenance",
@@ -210,8 +198,8 @@
       "low": 4
     },
     "category_breakdown": {
-      "code_quality": 5,
-      "other": 16,
+      "code_quality": 6,
+      "other": 15,
       "maintenance": 1
     },
     "files_analyzed": 27,

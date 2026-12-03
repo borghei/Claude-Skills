@@ -1,7 +1,8 @@
 ---
 name: agents-in-the-team
 description: >
-  Run delivery when AI coding and ops agents take tickets. Use when setting
+  Score backlog tickets for AI-agent eligibility, check planned agent work against
+  review capacity, and compare agent vs human delivery metrics. Use when setting
   agent delegation policy, writing agent-ready tickets, planning review
   capacity, measuring agent vs human delivery, or rolling agents out safely.
 license: MIT + Commons Clause
@@ -51,34 +52,57 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root.
+
 ```bash
-# Sprint planning: score tickets, check review capacity (exit 2 = over capacity or policy breach)
+# Sprint planning: score tickets, check review capacity
 python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_within_capacity.json   # exit 0
-python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json            # exit 2
+  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json   # exit 1: over capacity
 
 # Monthly: delivery metrics split human vs agent, DORA split, optional regression gate
 python3 project-management/execution/agents-in-the-team/scripts/agent_delivery_metrics.py \
-  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 2
+  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 1
 ```
+
+Real output of the second command (excerpt):
+
+```
+FIX 3 issues
+
+# Agent Delivery Metrics 2026-08-03 to 2026-08-31
+
+Read 30 PRs, 13 deployments, 3 defects.
+...
+## Findings
+
+- agent post_merge_rework_rate 0.2 exceeds human 0.071 by more than 0.05
+- agent change_fail_rate 0.333 exceeds human 0.143 by more than 0.05
+
+## Next actions (by impact)
+
+1. Review the agent PRs behind the rework/defects first: A-2, A-6
+```
+
+Both tools take `--format text|json` (`markdown` and `--json` are aliases; JSON is wrapped as `{"schema", "generated_at", "data"}`) and `--output <file>`.
 
 ## Tools Overview
 
-| Tool | Input | Output | Gate (exit 2) |
+| Tool | Input | Output | Gate (exit 1) |
 |------|-------|--------|---------------|
-| `scripts/agent_delegation_scorer.py` | Backlog JSON: tickets (type, risk, blast radius, test coverage, acceptance criteria, context, constraints, touches, points, planned assignee) + team reviewers and review model | Per-ticket 0-100 score, band (agent-eligible / agent-assisted / human-only) with reasons, review hours; review load vs budget | Planned agent review hours exceed `reviewer hours x max utilization`, or a ticket planned for an agent is human-only / hard-blocked |
+| `scripts/agent_delegation_scorer.py` | Backlog JSON: tickets (type, risk, blast radius, test coverage, acceptance criteria, context, constraints, touches, points, planned assignee) + team reviewers and review model | Per-ticket 0-100 score, band (agent-eligible / agent-assisted / human-only) with reasons and a fix per reason, review hours; review load vs budget; up to three next actions | Planned agent review hours exceed `reviewer hours x max utilization`, or a ticket planned for an agent is human-only / hard-blocked |
 | `scripts/agent_delivery_metrics.py` | PRs (author type, state, timestamps, changes requested, review minutes, `fix_of`, reverted), deployments (PRs, failed, recovered, unplanned), production defects | By author: acceptance, review rework, post-merge rework, time to first review, open-to-merge, reviewer minutes, escaped defects; DORA change fail rate, deployment rework rate, failed deployment recovery time split by deployments with vs without agent changes | With `--gate`: agent cohort exceeds human cohort by more than `--tolerance` on post-merge rework, change fail rate or escaped defects |
 
-Both support `--format markdown` (default) or `--format json` (wrapped as `{"schema", "generated_at", "data"}` per `SHARED_OUTPUT_SCHEMA.md`) and `--output <file>`.
+Ticket fields that are missing (risk, blast radius, test coverage, type, points) are reported as missing and score 0 for that factor; nothing is defaulted. Both tools state how many tickets, PRs, deployments and defects they read.
 
 ### Exit code contract [PROVEN]
 
 | Code | Meaning | Who fixes it |
 |------|---------|--------------|
-| 0 | Pass | Nobody |
-| 1 | Tool error: bad path, invalid JSON, invalid enum or timestamp | Whoever produced the input |
-| 2 | Gate failed: over review capacity / policy breach (scorer), agent regression beyond tolerance (metrics, `--gate` only) | Delivery lead: cut or re-plan agent work, narrow the bands |
+| 0 | Pass (metrics without `--gate` always exit 0 and print any regressions as REPORT) | Nobody |
+| 1 | Gate failed: over review capacity / policy breach (scorer), agent regression beyond tolerance (metrics, `--gate` only) | Delivery lead: cut or re-plan agent work, narrow the bands |
+| 2 | Unusable input: bad path, invalid JSON, wrong shape, invalid enum or timestamp, `--gate` with no human or no agent PRs. One-line message on stderr | Whoever produced the input |
+
+Samples in `assets/`: `backlog_within_capacity.json` (0), `backlog_sample.json` (1), `backlog_malformed.json` (2), `delivery_records_sound.json` (0 with `--gate`), `delivery_records_sample.json` (1 with `--gate`), `delivery_records_malformed.json` (2). `assets/contract.json` runs them all; check with `python3 scripts/skill_contract_check.py --skill project-management/execution/agents-in-the-team`.
 
 ## Workflow
 
@@ -138,10 +162,10 @@ Baseline (no agents) -> pilot (one team, agent-eligible only) -> expand ticket t
 
 | Command | Exit | Why |
 |---------|------|-----|
-| `agent_delegation_scorer.py --input assets/backlog_sample.json` | 2 | 7 tickets planned for the agent need 30.88 review hours vs a 12.8-hour budget; PAY-105 touches payments and secrets (hard block) |
+| `agent_delegation_scorer.py --input assets/backlog_sample.json` | 1 | 7 tickets planned for the agent need 30.88 review hours vs a 12.8-hour budget; PAY-105 touches payments and secrets (hard block) |
 | `agent_delegation_scorer.py --input assets/backlog_within_capacity.json` | 0 | Re-planned: 4 agent-eligible tickets, 10.4 review hours |
-| `agent_delivery_metrics.py --input assets/delivery_records_sample.json` | 0 | Report only; findings listed |
-| `agent_delivery_metrics.py --input assets/delivery_records_sample.json --gate` | 2 | Agent post-merge rework, change fail rate and escaped defects exceed human cohort by more than 0.05 |
+| `agent_delivery_metrics.py --input assets/delivery_records_sample.json` | 0 | Report only; regressions listed as REPORT |
+| `agent_delivery_metrics.py --input assets/delivery_records_sample.json --gate` | 1 | Agent post-merge rework, change fail rate and escaped defects exceed human cohort by more than 0.05 |
 
 ## Scoring rubric - agent delivery maturity
 
@@ -212,7 +236,7 @@ Score each 0-2; 10+ of 14 is ready to expand beyond a pilot.
 - [references/metrics-and-capacity.md](references/metrics-and-capacity.md) - DORA 2025 AI findings, DORA AI Capabilities Model mapping, the five DORA metrics, agent-specific metric definitions, the capacity formula and tuning
 - [references/security-and-rollout.md](references/security-and-rollout.md) - threat table, prompt injection controls, vendor control checklist, phased rollout rules
 - `assets/agent_ticket_template.md`, `assets/delegation_policy_template.md`, `assets/rollout_plan_template.md`
-- `assets/backlog_sample.json` (gate fail), `assets/backlog_within_capacity.json` (pass), `assets/delivery_records_sample.json`
+- `assets/backlog_sample.json` (gate fail), `assets/backlog_within_capacity.json` (pass), `assets/delivery_records_sample.json` (gate fail), `assets/delivery_records_sound.json` (pass), the `*_malformed.json` samples (exit 2)
 
 ## Related skills
 

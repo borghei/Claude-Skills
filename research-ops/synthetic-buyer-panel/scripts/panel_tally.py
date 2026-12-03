@@ -67,8 +67,12 @@ def load_cards(path: str) -> dict[str, dict[str, Any]]:
         data = data.get("cards")
     if not isinstance(data, list) or not data:
         raise InputError("cards file holds no cards")
-    if not all(isinstance(c, dict) and "id" in c for c in data):
-        raise InputError("every card needs an id")
+    for c in data:
+        if not (isinstance(c, dict) and "id" in c):
+            raise InputError("every card needs an id")
+        for key in ("segment", "behaviour"):
+            if not isinstance(c.get(key), str) or not c[key].strip():
+                raise InputError(f"card {c['id']!r} has no '{key}'; use the cards from panel_deal.py")
     return {c["id"]: c for c in data}
 
 
@@ -76,10 +80,13 @@ def load_answers(path: str) -> list[Any]:
     """Load answers from a JSON list or a directory of one-answer files."""
     p = Path(path)
     if p.is_dir():
-        return [_load_json(f) for f in sorted(p.glob("*.json"))]
-    data = _load_json(p)
+        data = [_load_json(f) for f in sorted(p.glob("*.json"))]
+    else:
+        data = _load_json(p)
     if not isinstance(data, list):
         raise InputError("answers file must hold a JSON list")
+    if not data:
+        raise InputError("no answers found; run the buyer agents first")
     return data
 
 
@@ -158,23 +165,28 @@ def tally(cards: dict[str, Any], answers: list[Any]) -> dict[str, Any]:
             corridor[k] = round(statistics.median(a["price_points"][k] for a in valid), 2)
     texts = [_norm(a["reason"]) for a in valid]
     dup_share = (1 - len(set(texts)) / len(texts)) if texts else 0.0
-    bad_share = (len(invalid) + len(missing)) / len(cards)
+    bad_share = (len(cards) - n_valid) / len(cards)
 
     findings: list[dict[str, str]] = []
     if n_valid < MIN_VALID:
         findings.append({"severity": "fail", "message":
-                         f"only {n_valid} valid answers; at least {MIN_VALID} are needed to read rates"})
+                         f"only {n_valid} valid answers; at least {MIN_VALID} are needed to read rates (internal heuristic)",
+                         "fix": f"deal a panel of 40 and re-run until {MIN_VALID}+ answers validate"})
     if bad_share > MAX_BAD_SHARE:
         findings.append({"severity": "fail", "message":
-                         f"{bad_share:.0%} of buyers have no valid answer; re-run them, never fill in"})
+                         f"{bad_share:.0%} of buyers have no valid answer (limit {MAX_BAD_SHARE:.0%}, internal heuristic)",
+                         "fix": "re-run the buyers listed as invalid or missing; never fill in their answers"})
     if rate > AGREEABLE_WARN:
         findings.append({"severity": "warn", "message":
-                         f"buy rate {rate:.0%} is suspiciously high; check the brief and the pitch for hype"})
+                         f"buy rate {rate:.0%} is above {AGREEABLE_WARN:.0%} (internal heuristic): simulated buyers lean agreeable",
+                         "fix": "remove hype words from the pitch, add a price, and re-run with a different seed"})
     if dup_share > DUPLICATE_WARN:
         findings.append({"severity": "warn", "message":
-                         f"{dup_share:.0%} of reasons are word-for-word repeats; buyers are not differentiated"})
+                         f"{dup_share:.0%} of reasons are word-for-word repeats (limit {DUPLICATE_WARN:.0%}, internal heuristic)",
+                         "fix": "run each buyer as its own isolated agent with only its own brief"})
     if n_valid and not passers:
-        findings.append({"severity": "warn", "message": "nobody passed; the panel surfaced no objections"})
+        findings.append({"severity": "warn", "message": "nobody passed; the panel surfaced no objections",
+                         "fix": "add the buyers' real doubts to the profile objections and re-deal"})
     return {
         "panel_size": len(cards), "valid": n_valid, "invalid": invalid, "missing": missing,
         "buy": len(buyers), "pass": len(passers), "buy_rate": round(rate, 3),
@@ -216,9 +228,11 @@ def render_text(r: dict[str, Any]) -> str:
                   f"Price corridor: {r['price_corridor'][0]} to {r['price_corridor'][1]}"]
     if r["invalid"]:
         lines += ["", "Invalid answers:"]
-        lines += [f"  {i['buyer_id']}: {i['problem']}" for i in r["invalid"]]
+        lines += [f"  {i['buyer_id']}: {i['problem']}  (fix: re-run this buyer)" for i in r["invalid"]]
     lines += ["", f"Findings: {r['fail_count']} fail, {len(r['findings']) - r['fail_count']} warn"]
-    lines += [f"  [{f['severity'].upper():4}] {f['message']}" for f in r["findings"]]
+    for f in r["findings"]:
+        lines += [f"  [{f['severity'].upper():4}] {f['message']}", f"         fix: {f['fix']}"]
+    lines += ["", ("FIX %d issues" % r["fail_count"]) if r["fail_count"] else "PASS: panel is readable"]
     lines += ["", f"Method: {r['method_note']}"]
     return "\n".join(lines)
 

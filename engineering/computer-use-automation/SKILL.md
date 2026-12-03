@@ -2,8 +2,8 @@
 name: computer-use-automation
 description: >
   Decides when a GUI-driving (computer-use) agent beats an API and lints planned screen actions
-  for missing confirmation, verification and grounding. Use when designing a computer-use agent
-  or reviewing its action plan.
+  for missing confirmation, verification and grounding. Use when deciding whether a task needs a
+  screen-driving agent or an API, or when reviewing a planned action list before a dry run.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -42,32 +42,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Decide computer-use vs API/MCP for a target
-python scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low --json
+# Decide computer-use vs API/MCP for a target (--api-exists is required)
+python3 scripts/tool_choice_advisor.py --api-exists no --gui-stability high --volume low
 
 # Lint a planned action sequence for safety/reliability gaps
-python scripts/action_safety_linter.py --file assets/sample_plan_safe.json    # CLEAN, exit 0
-python scripts/action_safety_linter.py --file assets/sample_plan_risky.json   # HIGH, exit 1
+python3 scripts/action_safety_linter.py --file assets/sample_plan_safe.json     # PASS, exit 0
+python3 scripts/action_safety_linter.py --file assets/sample_plan_risky.json    # FIX 11 issues, exit 1
 
-# Read actions from stdin and emit a markdown risk report
-echo '[{"type":"click","target":"Delete"},{"type":"submit","target":"Confirm"}]' \
-  | python scripts/action_safety_linter.py --format markdown
+# Read actions from stdin; JSON output
+echo '[{"type":"click","target":"Delete"}]' | python3 scripts/action_safety_linter.py --format json
+```
+
+Real output (`action_safety_linter.py --file assets/sample_plan_risky.json`, excerpt):
+
+```
+FIX 11 issues (5 high, 6 medium)
+  - [HIGH] #3 (no-confirmation-gate): Destructive/irreversible action has no confirmation gate ...
+      input: {"type": "click", "target": "Pay now", "text": "", "confirmed": false, "verified": false}
+      fix  : Insert a human approval step before it, then set "confirmed": true on "click Pay now".
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `tool_choice_advisor.py` | Recommend computer-use vs structured API/MCP for a target, with rationale | `--api-exists`, `--gui-stability`, `--volume`, `--reversible`, `--json` |
-| `action_safety_linter.py` | Scan a planned action list for destructive verbs, missing verification, missing confirmation gates, and dialog-triggering patterns | `--file`, `--format`, `--json` |
+| `tool_choice_advisor.py` | Recommend computer-use vs structured API/MCP for a target, with rationale | `--api-exists` (required), `--gui-stability`, `--volume`, `--reversible`, `--format text\|json` |
+| `action_safety_linter.py` | Scan a planned action list for destructive verbs, missing verification, missing confirmation gates, and dialog-triggering patterns | `--file` (or stdin), `--format text\|markdown\|json` |
 
-All scripts: Python 3 standard library only, argparse CLI, `--json` and human-readable output. Run `--help` for full usage.
+All scripts: Python 3 standard library only, argparse CLI, `--format` output (`--json` kept as an alias). Run `--help` for full usage.
 
 **Action plan format.** A JSON list of objects with `type` (or its alias `action`): `screenshot`, `observe`, `verify`, `click`, `type`, `submit`, `navigate`, `upload`, ...; `target` (the visible label); optional `text` (what gets typed), `confirmed` (a human or explicit gate approved it) and `verified` (the step checks its own result). Plain text with one `<type> <target>` per line also works. An object with no `type` or `action` is rejected rather than silently passed.
 
 **What the linter flags.** High: destructive verbs (delete, send, pay, submit...) without `confirmed`, state changes on a destructive step with no verification, and typed text that looks like a destructive command (`rm -rf`, `DROP TABLE`, `sudo`...). Medium: unverified state changes, typing into password or payment fields, actions that open native dialogs. Low: actions not preceded by a fresh screenshot.
 
-**Exit codes.** `action_safety_linter.py`: `0` no high finding, `1` at least one high finding, `2` unreadable file or an action list it cannot parse. `tool_choice_advisor.py`: `0` recommendation printed, `2` invalid option value.
+**Exit codes.** `action_safety_linter.py`: `0` no high or medium finding (low notes only), `1` at least one high or medium finding, `2` unusable input: unreadable file, empty input, unparseable list, or an action `type` it does not know (plain text such as `hello world` is rejected, not passed). `tool_choice_advisor.py`: `0` recommendation printed, `2` missing `--api-exists` or an invalid option value.
+
+**Heuristics.** The advisor's weights are internal heuristics, not a benchmark. Options you leave out are shown as "not given" and add nothing to the score; no default is assumed. The linter matches destructive verbs as whole words, so "Open dropdown menu" and "Postal code" are not flagged.
 
 **Done when:**
 1. The advisor's recommendation is recorded, and an API or MCP route was ruled out with a reason.
@@ -132,7 +142,7 @@ All scripts: Python 3 standard library only, argparse CLI, `--json` and human-re
 ## Files
 
 - `scripts/tool_choice_advisor.py`, `scripts/action_safety_linter.py` — the two CLIs above.
-- `assets/sample_plan_safe.json` (clean plan) and `assets/sample_plan_risky.json` (destructive command, payment field, ungated delete).
+- `assets/sample_plan_safe.json` and `assets/sound_plan.txt` (clean, exit 0), `assets/sample_plan_risky.json` (destructive command, payment field, ungated delete, exit 1), `assets/malformed_plan.txt` and `assets/empty_plan.json` (exit 2), `assets/contract.json`.
 - `references/computer-use-patterns.md` — action loop, decision matrix, reliability and safety patterns, evaluation.
 
 ## Common Patterns

@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -398,6 +400,7 @@ Strategic advisory for two-sided marketplace founders on chicken-and-egg, take r
 Strategic frameworks for two-sided and multi-sided marketplace founders, operators, and product leaders. Marketplaces have distinctive economics — most ecommerce / SaaS playbooks don&#x27;t translate. marketplace, two-sided market, three-sided market, multi-sided market, supply, demand, liquidity, take r
 
 ## Your Key Capabilities
+- Exit codes
 - Marketplace Health Diagnostic
 - Chicken-and-Egg Strategy
 - Take-Rate Decision
@@ -429,6 +432,7 @@ Strategic advisory for two-sided marketplace founders on chicken-and-egg, take r
 Strategic frameworks for two-sided and multi-sided marketplace founders, operators, and product leaders. Marketplaces have distinctive economics — most ecommerce / SaaS playbooks don&#x27;t translate. marketplace, two-sided market, three-sided market, multi-sided market, supply, demand, liquidity, take r
 
 ## Your Key Capabilities
+- Exit codes
 - Marketplace Health Diagnostic
 - Chicken-and-Egg Strategy
 - Take-Rate Decision
@@ -480,7 +484,7 @@ marketplace, two-sided market, three-sided market, multi-sided market, supply, d
 Before scoring, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
 - **Measurement unit:** whole marketplace or one liquid segment (city/category)? Liquidity beats GMV; a blended global number can hide a broken core (sets what the score actually describes).
-- **Category + take rate:** benchmarks vary widely (Etsy ~6.5% vs Uber ~25-30%), so the take-rate-sustainability dimension is meaningless without the category.
+- **Category + take rate:** benchmarks vary widely (a commodity-matching marketplace and a full-stack ride or delivery service sit far apart; compare within category), so the take-rate-sustainability dimension is meaningless without the category.
 - **Supply, demand, and fill rate:** drive the liquidity and balance dimensions, usually the binding constraint.
 - **Repeat rate:** drives repeat-strength; a low repeat often signals off-platform leakage rather than a healthy marketplace.
 
@@ -489,10 +493,27 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/marketplace_health_scorer.py metrics.json
+python3 scripts/marketplace_health_scorer.py assets/flawed_metrics.json
 ```
 
-Scores marketplace health across liquidity, supply/demand balance, take rate sustainability, repeat rate, and network-effect strength.
+Checks one market unit against heuristic floors for liquidity, supply/demand balance, repeat, supply density and take-rate sustainability. It reports findings with the value quoted and a fix, not a letter grade. Real output (excerpt):
+
+```text
+Marketplace health: Tiny city handyman (flawed)
+Read 11 of 11 metrics.
+
+1. [high] liquidity: fill_rate_pct=58
+   Rule: fill rate below 75% (heuristic floor)
+   Fix: Find the unfilled requests in this unit and recruit supply for them; target 75%+ (needs 17.0 more points).
+...
+FIX 7 issues
+```
+
+### Exit codes
+
+- `0` no findings (`PASS`)
+- `1` findings to act on (`FIX n issues`)
+- `2` unusable input: missing, empty or invalid JSON, not an object, no recognised metrics, non-numeric or out-of-range values (`BLOCKED: &lt;reason&gt;` on stderr)
 
 ---
 
@@ -500,7 +521,7 @@ Scores marketplace health across liquidity, supply/demand balance, take rate sus
 
 ### Workflow 1: Marketplace Health Diagnostic
 1. Capture key metrics: GMV, take rate, supply, demand, fill rate, repeat rate
-2. Run: `python scripts/marketplace_health_scorer.py metrics.json`
+2. Run: `python3 scripts/marketplace_health_scorer.py metrics.json`
 3. Identify which dimension is the constraint (usually one of: not enough supply, not enough demand, low repeat, weak liquidity, take rate too high or too low)
 4. Plan one focused intervention; don&#x27;t try to fix all five at once
 
@@ -516,7 +537,7 @@ Scores marketplace health across liquidity, supply/demand balance, take rate sus
 
 ### Workflow 3: Take-Rate Decision
 1. Read `references/take_rate_design.md`
-2. Benchmark category norms (eBay 10-13%, Airbnb 14%, Uber 25-30%, Etsy 6.5%, vertical B2B varies)
+2. Benchmark category norms against current public filings for comparable companies (figures quoted in `references/take_rate_design.md`; they change, so check the year before relying on them)
 3. Decide: high take rate (full-stack with lots of value-add) vs. low take rate (commodity matching)
 4. Plan trajectory: most marketplaces *raise* take rate over time as value-adds compound
 
@@ -528,12 +549,15 @@ Scores marketplace health across liquidity, supply/demand balance, take rate sus
 
 ### marketplace_health_scorer.py
 
-Scores marketplace health on five dimensions: liquidity, balance, take-rate sustainability, repeat-rate strength, and supply density.
+Reads a JSON object of metrics for one market unit. Missing metrics are listed as not assessed, never scored as zero. Floors are internal heuristics.
 
 ```bash
-python scripts/marketplace_health_scorer.py metrics.json
-python scripts/marketplace_health_scorer.py metrics.json --json
+python3 scripts/marketplace_health_scorer.py metrics.json
+python3 scripts/marketplace_health_scorer.py metrics.json --format json
+python3 scripts/marketplace_health_scorer.py --input metrics.json
 ```
+
+(`--json` still works as an alias for `--format json`.) Samples: `assets/sound_metrics.json` (exit 0), `assets/flawed_metrics.json` (exit 1), `assets/malformed_metrics.json` (exit 2).
 
 ---
 
@@ -546,7 +570,7 @@ python scripts/marketplace_health_scorer.py metrics.json --json
 
 ## Templates
 
-- **`assets/marketplace_metrics_template.json`** — Input file for the health scorer with example values
+- **`assets/marketplace_metrics_template.json`** — Input file for the health scorer with example values to replace with yours
 
 ---
 
@@ -577,7 +601,7 @@ python scripts/marketplace_health_scorer.py metrics.json --json
 
 **Important Caveats:**
 - The scorer uses only the metrics you enter for one market unit, such as a city or category. A blended global input can hide a broken segment.
-- Score thresholds are heuristics, and take-rate benchmarks are approximate figures for named companies. Both vary by category and over time.
+- Thresholds are internal heuristics, and take-rate benchmarks are approximate figures for named companies. Both vary by category and over time.
 - A health score shows where the constraint likely sits. It does not forecast GMV or prove that network effects exist.
 
 ---
@@ -585,7 +609,7 @@ python scripts/marketplace_health_scorer.py metrics.json --json
 ## Integration Points
 
 - Pairs with `business-growth/pricing-strategy` — take rate is essentially marketplace pricing
-- Pairs with `agents/c-level/cs-fundraising-advisor.md` (agent) — marketplace investor expectations differ from SaaS
+- Pairs with `c-level-advisor/agents/cs-ceo-advisor.md` (agent) — marketplace investor expectations differ from SaaS
 - Pairs with `marketing/landing-page-generator` for supply / demand recruitment funnels
 
 ---
@@ -654,7 +678,7 @@ marketplace, two-sided market, three-sided market, multi-sided market, supply, d
 Before scoring, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
 - **Measurement unit:** whole marketplace or one liquid segment (city/category)? Liquidity beats GMV; a blended global number can hide a broken core (sets what the score actually describes).
-- **Category + take rate:** benchmarks vary widely (Etsy ~6.5% vs Uber ~25-30%), so the take-rate-sustainability dimension is meaningless without the category.
+- **Category + take rate:** benchmarks vary widely (a commodity-matching marketplace and a full-stack ride or delivery service sit far apart; compare within category), so the take-rate-sustainability dimension is meaningless without the category.
 - **Supply, demand, and fill rate:** drive the liquidity and balance dimensions, usually the binding constraint.
 - **Repeat rate:** drives repeat-strength; a low repeat often signals off-platform leakage rather than a healthy marketplace.
 
@@ -663,10 +687,27 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/marketplace_health_scorer.py metrics.json
+python3 scripts/marketplace_health_scorer.py assets/flawed_metrics.json
 ```
 
-Scores marketplace health across liquidity, supply/demand balance, take rate sustainability, repeat rate, and network-effect strength.
+Checks one market unit against heuristic floors for liquidity, supply/demand balance, repeat, supply density and take-rate sustainability. It reports findings with the value quoted and a fix, not a letter grade. Real output (excerpt):
+
+```text
+Marketplace health: Tiny city handyman (flawed)
+Read 11 of 11 metrics.
+
+1. [high] liquidity: fill_rate_pct=58
+   Rule: fill rate below 75% (heuristic floor)
+   Fix: Find the unfilled requests in this unit and recruit supply for them; target 75%+ (needs 17.0 more points).
+...
+FIX 7 issues
+```
+
+### Exit codes
+
+- `0` no findings (`PASS`)
+- `1` findings to act on (`FIX n issues`)
+- `2` unusable input: missing, empty or invalid JSON, not an object, no recognised metrics, non-numeric or out-of-range values (`BLOCKED: &lt;reason&gt;` on stderr)
 
 ---
 
@@ -674,7 +715,7 @@ Scores marketplace health across liquidity, supply/demand balance, take rate sus
 
 ### Workflow 1: Marketplace Health Diagnostic
 1. Capture key metrics: GMV, take rate, supply, demand, fill rate, repeat rate
-2. Run: `python scripts/marketplace_health_scorer.py metrics.json`
+2. Run: `python3 scripts/marketplace_health_scorer.py metrics.json`
 3. Identify which dimension is the constraint (usually one of: not enough supply, not enough demand, low repeat, weak liquidity, take rate too high or too low)
 4. Plan one focused intervention; don&#x27;t try to fix all five at once
 
@@ -690,7 +731,7 @@ Scores marketplace health across liquidity, supply/demand balance, take rate sus
 
 ### Workflow 3: Take-Rate Decision
 1. Read `references/take_rate_design.md`
-2. Benchmark category norms (eBay 10-13%, Airbnb 14%, Uber 25-30%, Etsy 6.5%, vertical B2B varies)
+2. Benchmark category norms against current public filings for comparable companies (figures quoted in `references/take_rate_design.md`; they change, so check the year before relying on them)
 3. Decide: high take rate (full-stack with lots of value-add) vs. low take rate (commodity matching)
 4. Plan trajectory: most marketplaces *raise* take rate over time as value-adds compound
 
@@ -702,12 +743,15 @@ Scores marketplace health across liquidity, supply/demand balance, take rate sus
 
 ### marketplace_health_scorer.py
 
-Scores marketplace health on five dimensions: liquidity, balance, take-rate sustainability, repeat-rate strength, and supply density.
+Reads a JSON object of metrics for one market unit. Missing metrics are listed as not assessed, never scored as zero. Floors are internal heuristics.
 
 ```bash
-python scripts/marketplace_health_scorer.py metrics.json
-python scripts/marketplace_health_scorer.py metrics.json --json
+python3 scripts/marketplace_health_scorer.py metrics.json
+python3 scripts/marketplace_health_scorer.py metrics.json --format json
+python3 scripts/marketplace_health_scorer.py --input metrics.json
 ```
+
+(`--json` still works as an alias for `--format json`.) Samples: `assets/sound_metrics.json` (exit 0), `assets/flawed_metrics.json` (exit 1), `assets/malformed_metrics.json` (exit 2).
 
 ---
 
@@ -720,7 +764,7 @@ python scripts/marketplace_health_scorer.py metrics.json --json
 
 ## Templates
 
-- **`assets/marketplace_metrics_template.json`** — Input file for the health scorer with example values
+- **`assets/marketplace_metrics_template.json`** — Input file for the health scorer with example values to replace with yours
 
 ---
 
@@ -751,7 +795,7 @@ python scripts/marketplace_health_scorer.py metrics.json --json
 
 **Important Caveats:**
 - The scorer uses only the metrics you enter for one market unit, such as a city or category. A blended global input can hide a broken segment.
-- Score thresholds are heuristics, and take-rate benchmarks are approximate figures for named companies. Both vary by category and over time.
+- Thresholds are internal heuristics, and take-rate benchmarks are approximate figures for named companies. Both vary by category and over time.
 - A health score shows where the constraint likely sits. It does not forecast GMV or prove that network effects exist.
 
 ---
@@ -759,7 +803,7 @@ python scripts/marketplace_health_scorer.py metrics.json --json
 ## Integration Points
 
 - Pairs with `business-growth/pricing-strategy` — take rate is essentially marketplace pricing
-- Pairs with `agents/c-level/cs-fundraising-advisor.md` (agent) — marketplace investor expectations differ from SaaS
+- Pairs with `c-level-advisor/agents/cs-ceo-advisor.md` (agent) — marketplace investor expectations differ from SaaS
 - Pairs with `marketing/landing-page-generator` for supply / demand recruitment funnels
 
 ---
@@ -848,10 +892,26 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python vertical-advisors/marketplace-advisor/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python scripts/marketplace_health_scorer.py metrics.json
+  <h2>Quick Start</h2><pre><code>python3 scripts/marketplace_health_scorer.py assets/flawed_metrics.json
 </code></pre>
 
-Scores marketplace health across liquidity, supply/demand balance, take rate sustainability, repeat rate, and network-effect strength.
+Checks one market unit against heuristic floors for liquidity, supply/demand balance, repeat, supply density and take-rate sustainability. It reports findings with the value quoted and a fix, not a letter grade. Real output (excerpt):
+
+<pre><code>Marketplace health: Tiny city handyman (flawed)
+Read 11 of 11 metrics.
+
+1. [high] liquidity: fill_rate_pct=58
+   Rule: fill rate below 75% (heuristic floor)
+   Fix: Find the unfilled requests in this unit and recruit supply for them; target 75%+ (needs 17.0 more points).
+...
+FIX 7 issues
+</code></pre>
+
+### Exit codes
+
+- `0` no findings (`PASS`)
+- `1` findings to act on (`FIX n issues`)
+- `2` unusable input: missing, empty or invalid JSON, not an object, no recognised metrics, non-numeric or out-of-range values (`BLOCKED: <reason>` on stderr)
 
 ---
   <h2>Related Skills in Vertical Advisors</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/climate-tech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Climate Tech Advisor</h3><p>Strategic advisory for climate-tech founders on carbon markets, GHG accounting, climate...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/ecommerce-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ecommerce Advisor</h3><p>Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Edtech Advisor</h3><p>Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/fintech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Fintech Advisor</h3><p>Strategic advisory for fintech founders on US/EU regulatory triggers, license-vs-partner,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/healthtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Healthtech Advisor</h3><p>Strategic advisory for digital health founders on HIPAA scope, FDA SaMD classification, EHR...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/proptech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Proptech Advisor</h3><p>Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models,...</p></a></div>

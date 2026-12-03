@@ -1,0 +1,5 @@
+{"entity": "Acme Analytics",
+ "strengths": [{"description": "Fastest onboarding in segment", "impact": 8, "confidence": 8}],
+ "weaknesses": [{"description": "No SOC 2 report", "impact": 9, "confidence": 9}],
+ "opportunities": [],
+ "threats": [{"description": "Rival One bundling analytics free", "impact": 9, "confidence": 3}]}

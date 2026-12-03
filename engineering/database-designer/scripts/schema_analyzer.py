@@ -327,8 +327,13 @@ class SchemaAnalyzer:
         try:
             schema = json.loads(json_content)
             
-            if 'tables' not in schema:
-                raise ValueError("JSON schema must contain 'tables' key")
+            if not isinstance(schema, dict) or 'tables' not in schema:
+                raise ValueError("JSON schema must be an object with a 'tables' key")
+            if not isinstance(schema['tables'], dict) or not schema['tables']:
+                raise ValueError("'tables' must be a non-empty object of table definitions")
+            for tn, td in schema['tables'].items():
+                if not isinstance(td, dict) or not isinstance(td.get('columns'), dict) or not td['columns']:
+                    raise ValueError(f"table '{tn}' has no 'columns' object")
             
             for table_name, table_def in schema['tables'].items():
                 table = self._parse_json_table(table_name.lower(), table_def)
@@ -337,6 +342,12 @@ class SchemaAnalyzer:
         except json.JSONDecodeError as e:
             raise ValueError(f"Invalid JSON: {e}")
     
+    @staticmethod
+    def _require_type(table_name: str, col_name: str, col_def: Any) -> str:
+        if not isinstance(col_def, dict) or not isinstance(col_def.get('type'), str) or not col_def['type'].strip():
+            raise ValueError(f"column '{table_name}.{col_name}' has no 'type'; cannot analyse a column without one")
+        return col_def['type'].upper()
+
     def _parse_json_table(self, table_name: str, table_def: Dict[str, Any]) -> Table:
         """Parse JSON table definition."""
         columns = []
@@ -348,7 +359,7 @@ class SchemaAnalyzer:
         for col_name, col_def in table_def.get('columns', {}).items():
             column = Column(
                 name=col_name.lower(),
-                data_type=col_def.get('type', 'VARCHAR(255)').upper(),
+                data_type=self._require_type(table_name, col_name, col_def),
                 nullable=col_def.get('nullable', True),
                 primary_key=col_name.lower() in [pk.lower() for pk in primary_key],
                 unique=col_def.get('unique', False),
@@ -361,6 +372,13 @@ class SchemaAnalyzer:
             if column.foreign_key:
                 foreign_keys.append((column.name, column.foreign_key))
         
+        indexes = []
+        for idx in table_def.get('indexes', []) or []:
+            if not isinstance(idx, dict) or not isinstance(idx.get('columns'), list) or not idx['columns']:
+                raise ValueError(f"table '{table_name}' has an index without a 'columns' list")
+            indexes.append(Index(name=str(idx.get('name', f"idx_{table_name}")), table=table_name,
+                                 columns=[str(c).lower() for c in idx['columns']],
+                                 unique=bool(idx.get('unique', False)), index_type=str(idx.get('type', 'btree'))))
         return Table(
             name=table_name,
             columns=columns,
@@ -368,7 +386,7 @@ class SchemaAnalyzer:
             foreign_keys=foreign_keys,
             unique_constraints=unique_constraints,
             check_constraints=check_constraints,
-            indexes=[]
+            indexes=indexes
         )
     
     def analyze_normalization(self) -> None:
@@ -486,8 +504,8 @@ class SchemaAnalyzer:
                 column=column.name,
                 current_type=column.data_type,
                 issue="VARCHAR(255) antipattern",
-                suggested_type="Appropriately sized VARCHAR or TEXT",
-                rationale="VARCHAR(255) is often used as default without considering actual data length requirements"
+                suggested_type=f"VARCHAR(n) sized to the real maximum; measure with: SELECT max(length({column.name})) FROM {table_name};",
+                rationale="VARCHAR(255) is a common unmeasured default (heuristic); size it to the data, or use TEXT in PostgreSQL where length limits add nothing"
             ))
     
     def _check_inappropriate_types(self, table_name: str, column: Column) -> None:
@@ -531,7 +549,7 @@ class SchemaAnalyzer:
     def _check_size_optimization(self, table_name: str, column: Column) -> None:
         """Check for size optimization opportunities."""
         # Oversized integer types
-        if column.data_type.upper() == 'BIGINT':
+        if column.data_type.upper() == 'BIGINT' and column.name != 'id' and not column.name.endswith('_id'):
             if not any(keyword in column.name.lower() for keyword in ['timestamp', 'big', 'large', 'count']):
                 self.datatype_issues.append(DataTypeIssue(
                     table=table_name,
@@ -693,8 +711,11 @@ class SchemaAnalyzer:
             existing_indexed_columns = set()
             
             # Collect existing indexed columns
+            # Only the leading column of an index can serve a lookup by one FK column
             for index in table.indexes:
-                existing_indexed_columns.update(index.columns)
+                if index.columns:
+                    existing_indexed_columns.add(index.columns[0])
+            existing_indexed_columns.update(c.name for c in table.columns if c.unique)
             
             # Primary key columns are automatically indexed
             existing_indexed_columns.update(table.primary_key)
@@ -866,7 +887,7 @@ class SchemaAnalyzer:
                         f"Low: {severity_counts['low']}, Warning: {severity_counts['warning']}")
             lines.append("")
             
-            for issue in norm_analysis["issues"][:5]:  # Show first 5
+            for issue in norm_analysis["issues"]:
                 lines.append(f"• {issue['table']}: {issue['description']}")
                 lines.append(f"  Suggestion: {issue['suggestion']}")
                 lines.append("")
@@ -876,7 +897,7 @@ class SchemaAnalyzer:
         if dt_analysis["total_issues"] > 0:
             lines.append(f"DATA TYPE ISSUES ({dt_analysis['total_issues']} total)")
             lines.append("-" * 20)
-            for issue in dt_analysis["issues"][:5]:  # Show first 5
+            for issue in dt_analysis["issues"]:
                 lines.append(f"• {issue['table']}.{issue['column']}: {issue['issue']}")
                 lines.append(f"  Current: {issue['current_type']} → Suggested: {issue['suggested_type']}")
                 lines.append(f"  Rationale: {issue['rationale']}")
@@ -892,7 +913,7 @@ class SchemaAnalyzer:
                         f"Low: {severity_counts['low']}")
             lines.append("")
             
-            for issue in const_analysis["issues"][:5]:  # Show first 5
+            for issue in const_analysis["issues"]:
                 lines.append(f"• {issue['table']}: {issue['description']}")
                 lines.append(f"  Suggestion: {issue['suggestion']}")
                 lines.append("")
@@ -902,7 +923,7 @@ class SchemaAnalyzer:
         if missing_idx:
             lines.append(f"MISSING INDEXES ({len(missing_idx)} total)")
             lines.append("-" * 17)
-            for idx in missing_idx[:5]:  # Show first 5
+            for idx in missing_idx:
                 lines.append(f"• {idx['table']}.{idx['column']} ({idx['type']})")
                 lines.append(f"  SQL: {idx['suggestion']}")
                 lines.append("")
@@ -914,8 +935,8 @@ def main():
     parser = argparse.ArgumentParser(description="Analyze database schema for design issues and generate ERD")
     parser.add_argument("--input", "-i", required=True, help="Input file (SQL DDL or JSON schema)")
     parser.add_argument("--output", "-o", help="Output file (default: stdout)")
-    parser.add_argument("--output-format", "-f", choices=["json", "text"], default="text",
-                       help="Output format")
+    parser.add_argument("--format", "--output-format", "-f", dest="output_format", choices=["json", "text"],
+                       default="text", help="Output format (--format is the preferred spelling)")
     parser.add_argument("--generate-erd", "-e", action="store_true", help="Include Mermaid ERD in output")
     parser.add_argument("--erd-only", action="store_true", help="Output only the Mermaid ERD")
     
@@ -936,7 +957,7 @@ def main():
             analyzer.parse_sql_ddl(content)
         
         if not analyzer.tables:
-            print("Error: No tables found in input file", file=sys.stderr)
+            print("Error: No tables found in input file (parser is chosen by extension: .json is read as a JSON schema, any other extension as SQL DDL)", file=sys.stderr)
             return 2
         
         if args.erd_only:
@@ -957,6 +978,14 @@ def main():
         
         # Generate report
         analysis = analyzer.get_analysis_summary()
+        n_issues = (analysis["normalization_analysis"]["total_issues"]
+                    + analysis["data_type_analysis"]["total_issues"]
+                    + analysis["constraint_analysis"]["total_issues"]
+                    + analysis["naming_analysis"]["total_issues"]
+                    + len(analysis["missing_indexes"]))
+        verdict = "PASS: no schema issues found" if n_issues == 0 else f"FIX {n_issues} issues"
+        analysis["verdict"] = verdict
+        analysis["issue_count"] = n_issues
         
         if args.generate_erd:
             analysis["mermaid_erd"] = analyzer.generate_mermaid_erd()
@@ -969,6 +998,7 @@ def main():
             if args.generate_erd:
                 output += "\n\nMERMAID ERD\n" + "=" * 11 + "\n"
                 output += analysis["mermaid_erd"]
+            output += "\n\n" + verdict
         
         if args.output:
             with open(args.output, 'w') as f:
@@ -976,7 +1006,7 @@ def main():
         else:
             print(output)
         
-        return 0
+        return 1 if n_issues else 0
         
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

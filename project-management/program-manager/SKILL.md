@@ -3,7 +3,8 @@ name: program-manager
 description: >
   Runs multi-project programs: charters, governance, cross-project dependencies,
   benefits tracking and steering-committee reporting. Use when standing up a
-  program, tracking its milestones and people, or preparing a steering update.
+  program, or when you have milestone, allocation or portfolio JSON and need
+  overdue work, over-allocated people and RAG status with a fix for each.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.1
@@ -46,25 +47,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-Each tool reads one JSON file, prints text or `--format json` (`--json` is the same), and `--example` prints a valid input. The files in `assets/` are those examples.
+Each tool reads one JSON file, prints text or `--format json` (`--json` is the same), and `--example` prints an input template. Run from the repo root; `assets/` holds a sound, a flawed and a malformed file per tool.
 
 ```bash
-# Milestones: complete / on track / at risk / overdue, variance, critical-path slips
+# Milestones: overdue, due within 7 days, late finishes, broken dependency links
 python3 project-management/program-manager/scripts/milestone_tracker.py \
-  --milestones project-management/program-manager/assets/sample_milestones.json
-# People: allocation per person and project, over- and under-allocation, FTE per project
+  --milestones project-management/program-manager/assets/flawed_milestones.json
+# People: over 100%, under 50%, split across 3+ projects, FTE per project
 python3 project-management/program-manager/scripts/resource_allocator.py \
-  --resources project-management/program-manager/assets/sample_resources.json
-# Programs: RAG per program from schedule variance, budget burn and high risks; benefits to date
+  --resources project-management/program-manager/assets/flawed_resources.json
+# Programs: RAG from schedule variance, budget burn and high risks; benefits to date
 python3 project-management/program-manager/scripts/portfolio_dashboard.py \
-  --portfolio project-management/program-manager/assets/sample_portfolio.json --format json
+  --portfolio project-management/program-manager/assets/flawed_portfolio.json --format json
 ```
 
-- `milestone_tracker.py --as-of YYYY-MM-DD` sets the status date; it defaults to the file's `as_of`, then the latest `actual_date`, so the sample gives the same answer every day (as of 2026-03-25: one overdue, Beta Launch due within a week).
-- `resource_allocator.py` reports utilisation capped at 100% per person and the raw demand separately; on the sample Carol is allocated 130%, average utilisation is 85% and average demand 92%.
-- RAG rule in `portfolio_dashboard.py`: red when schedule slips more than 15 days, budget passes 110% or three or more high risks are open.
+Real output of the first command (excerpt):
 
-**Exit codes:** `0` report produced · `2` missing or unreadable file, invalid JSON, or the wrong shape. They report; none of them gates.
+```text
+Milestone Tracker: Digital Transformation
+As of 2026-03-25 (given). Read 6 milestones.
+Findings:
+  1. [overdue] 'Data Schema Finalized' is 5 day(s) overdue.
+     Input: Data Schema Finalized: planned 2026-03-20, status In Progress, as of 2026-03-25 (5d late)
+     Fix: Set a new planned_date for 'Data Schema Finalized' (the earliest realistic one is 2026-03-25 plus the remaining effort), or cut scope ...
+FIX 3 issue(s)
+```
+
+- Every finding quotes the input line and gives a fix; `next_actions` lists the top three. Missing data is reported, never filled in.
+- `milestone_tracker.py --as-of YYYY-MM-DD` sets the status date; it defaults to the file's `as_of`, then the latest `actual_date`. Statuses are `Complete`, `In Progress`, `Not Started`; every milestone needs `name`, `planned_date`, `status`.
+- `resource_allocator.py` caps utilisation at 100% per person and reports raw demand separately. Under 50% total and the 10/20/40-point context-switching haircut (2, 3, 4+ projects) are internal heuristics, not benchmarks.
+- `portfolio_dashboard.py` needs `budget`, `spent`, `schedule_variance_days` (positive = days late) and `high_risks` per program. RAG thresholds are internal heuristics: red when schedule is more than 15 days late, budget passes 110% or three or more high risks are open; amber at 5 days, 100% or one high risk.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Nothing to act on (`PASS`) |
+| `1` | Findings: overdue or due-soon milestones, over/under-allocated people, an AMBER or RED program (`FIX n issue(s)`) |
+| `2` | Unusable input: missing or unreadable file, invalid JSON, empty list, missing required field, bad date or number. One line on stderr, no traceback |
 
 Run the six-step workflow (structure → charter → dependencies → resources → benefits → status); the full procedure, tables, validation checkpoints and dashboard format are in the operating guide.
 
@@ -118,5 +138,5 @@ Seven more, each with a bad and a good example: `references/red-flags.md`.
 | `scripts/milestone_tracker.py` | Milestone status, variance, critical path |
 | `scripts/resource_allocator.py` | Allocation and conflicts across projects |
 | `scripts/portfolio_dashboard.py` | Program RAG and benefits dashboard |
-| `assets/sample_milestones.json`, `assets/sample_resources.json`, `assets/sample_portfolio.json` | Inputs for the three tools |
+| `assets/{sample,flawed,malformed}_{milestones,resources,portfolio}.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs; `assets/contract.json` runs them |
 | `examples/northwind-ga-launch-portfolio.md` | Worked program for a GA launch |

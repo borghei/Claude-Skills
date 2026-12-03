@@ -1,0 +1,45 @@
+device_name: Infusion Pump X1
+contains_software: true
+sections:
+  design_plan:
+    plan_document: true
+    responsibilities_defined: true
+    interfaces_identified: true
+  design_inputs:
+    user_needs: true
+    intended_use: true
+    regulatory_requirements: true
+    performance_requirements: true
+    safety_requirements: true
+  design_outputs:
+    specifications_documented: true
+    outputs_traceable_to_inputs: true
+    approved_for_release: true
+  design_reviews:
+    preliminary_review: true
+    intermediate_review: false
+    final_review: false
+    review_records_with_attendance: false
+  design_verification:
+    verification_protocols: true
+    verification_reports: false
+    outputs_meet_inputs: false
+  design_validation:
+    validation_protocols: true
+    validation_reports: false
+    intended_use_validated: false
+    actual_or_simulated_use: false
+  design_transfer:
+    transfer_procedures: true
+    production_readiness: true
+    transfer_acceptance: true
+  design_changes:
+    change_control_process: true
+    all_changes_documented: true
+    changes_reviewed_and_approved: true
+  risk_management:
+    iso_14971_risk_analysis: true
+    risk_management_file_present: true
+    risks_mitigated_or_accepted: true
+  software_lifecycle:
+    iec_62304_compliance: false

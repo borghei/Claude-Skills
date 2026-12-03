@@ -1,0 +1,29 @@
+{
+  "migration": {
+    "source_technology": "AngularJS 1.x",
+    "target_technology": "React",
+    "codebase_stats": {
+      "lines_of_code": 600000,
+      "num_files": 5200,
+      "num_components": 1800,
+      "architecture_change_level": "complete",
+      "has_database": true,
+      "breaking_api_changes": "complete",
+      "num_dependencies": 300,
+      "dependencies_to_replace": 220,
+      "current_test_coverage": 0.1,
+      "num_tests": 40,
+      "database_size_gb": 400,
+      "schema_changes_required": "major",
+      "data_transformation_required": true
+    },
+    "constraints": {
+      "downtime_tolerance": "none"
+    },
+    "team": {
+      "team_size": 3,
+      "hours_per_week": 30,
+      "target_tech_experience": "low"
+    }
+  }
+}

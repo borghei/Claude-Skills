@@ -4,7 +4,7 @@
 Validates heading structure, frontmatter schema, and accessibility affordances, then applies a CI
 severity gate. No network access, no external packages.
 Usage: python3 md_review_gate.py --input article.md --config review_config.json [--format json]
-Exit codes: 0 = gate passed, 1 = tool error, 2 = gate failed.
+Exit codes: 0 = gate passed, 1 = blocking findings, 2 = unusable input (missing/empty/unreadable file, bad config).
 """
 
 import argparse
@@ -21,6 +21,12 @@ IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]*)")
 LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]*)")
 TABLE_DELIM_RE = re.compile(r"^\s*\|[\s:|-]*-[\s:|-]*\|\s*$")
 SMALL = {"a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "up", "via", "with"}
+
+
+def die(message: str) -> None:
+    """Report unusable input on one line and exit 2."""
+    print(message, file=sys.stderr)
+    sys.exit(2)
 
 
 @dataclass
@@ -47,11 +53,14 @@ def load_config(path: Optional[str]) -> Dict[str, Any]:
     if not path:
         return {}
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(cfg, dict):
+            die(f"error: config must be a JSON object, got {type(cfg).__name__}: {path}")
+        return cfg
     except FileNotFoundError:
-        raise SystemExit(f"error: config file not found: {path}")
+        die(f"error: config file not found: {path}")
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"error: config file is not valid JSON ({exc})")
+        die(f"error: config file is not valid JSON ({exc})")
 
 def parse_frontmatter(lines: List[str]) -> Tuple[Dict[str, Any], bool, int]:
     """Parse a minimal YAML frontmatter block into (fields, present, end_index)."""
@@ -69,6 +78,7 @@ def parse_frontmatter(lines: List[str]) -> Tuple[Dict[str, Any], bool, int]:
             key, _, value = raw.partition(":")
             key, value = key.strip(), value.strip().strip("\"'")
             fields[key] = value if value else []
+    die("error: frontmatter opens with --- on line 1 but is never closed; add a closing --- line")
     return fields, False, 0
 
 def parse_document(path: Path) -> Document:
@@ -76,9 +86,11 @@ def parse_document(path: Path) -> Document:
     try:
         raw = path.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
-        raise SystemExit(f"error: input file not found: {path}")
+        die(f"error: input file not found: {path}")
     except UnicodeDecodeError:
-        raise SystemExit(f"error: input file is not UTF-8 text: {path}")
+        die(f"error: input file is not UTF-8 text: {path}")
+    if not "".join(raw).strip():
+        die(f"error: input file is empty: {path}")
     fields, present, start = parse_frontmatter(raw)
     doc = Document(path=path, frontmatter=fields, has_frontmatter=present)
     fenced = False
@@ -156,7 +168,7 @@ def check_structure(doc: Document, cfg: Dict[str, Any]) -> List[Finding]:
             out.append(Finding("structure.no-h1", "error", 1, "Document has no H1; add one '# Title'."))
         for line, _, text in h1s[1:]:
             out.append(Finding("structure.multiple-h1", "error", line,
-                               f"Second H1 '{text}'; demote it to '##' — a page gets exactly one H1."))
+                               f"Second H1 '{text}'; change '# {text}' to '## {text}' (a page gets exactly one H1)."))
     if rules.get("require_h1_first", True) and doc.headings and doc.headings[0][1] != 1:
         out.append(Finding("structure.h1-not-first", "warning", doc.headings[0][0],
                            f"First heading is H{doc.headings[0][1]}, not H1; open the document with an H1."))
@@ -164,7 +176,7 @@ def check_structure(doc: Document, cfg: Dict[str, Any]) -> List[Finding]:
     for line, level, text in doc.headings:
         if not rules.get("allow_skipped_levels", False) and previous and level > previous + 1:
             out.append(Finding("structure.skipped-level", "error", line,
-                               f"Heading jumps H{previous} -> H{level} at '{text}'; use H{previous + 1}."))
+                               f"Heading jumps H{previous} -> H{level} at '{text}'; change '{'#' * level} {text}' to '{'#' * (previous + 1)} {text}'."))
         if level > depth:
             out.append(Finding("structure.too-deep", "warning", line,
                                f"'{text}' is H{level}, past the H{depth} limit; flatten or split the page."))
@@ -207,7 +219,7 @@ def check_accessibility(doc: Document, cfg: Dict[str, Any]) -> List[Finding]:
                                    f"Image {target} has empty alt text (WCAG 1.1.1); describe what it conveys."))
             elif label.lower() in placeholders or len(label) < min_alt:
                 out.append(Finding("a11y.placeholder-alt", "warning", line,
-                                   f"Alt text {label!r} is a placeholder (WCAG 1.1.1); describe the content."))
+                                   f"Alt text {label!r} is a placeholder (WCAG 1.1.1; minimum {min_alt} chars); describe what image {target} shows, e.g. ![Bar chart of stage timings]({target})."))
             elif len(label) > max_alt:
                 out.append(Finding("a11y.alt-too-long", "info", line,
                                    f"Alt text is {len(label)} chars (limit {max_alt}); move detail to a caption."))
@@ -259,15 +271,26 @@ def output(doc: Document, findings: List[Finding], passed: bool, counts: Dict[st
         print("  no findings")
     for item in findings:
         print(f"  [{item.severity.upper():7}] line {item.line:>4}  {item.rule}\n            {item.message}")
-    print("-" * 72 + f"\n  GATE: {'PASS' if passed else 'FAIL'} — {reason}")
+    print("-" * 72)
+    shown = []
+    for item in findings:
+        if item.rule not in [r for r, _ in shown] and SEV[item.severity] >= 1:
+            shown.append((item.rule, item.message))
+    if shown and not passed:
+        print("  Next actions (highest severity first):")
+        for n, (rule, msg) in enumerate(shown[:3], 1):
+            print(f"    {n}. {rule}: {msg}")
+    blocking = counts["error"] + counts["warning"] if not passed else 0
+    print(f"  {'PASS' if passed else 'FIX ' + str(blocking) + ' issues'} — {reason}")
 
 def main() -> None:
     """Parse arguments, run the selected checks, print the report, and set the exit code."""
     parser = argparse.ArgumentParser(
         description="Pre-publication review gate for authored Markdown: heading structure, "
                     "frontmatter schema, accessibility, and a CI-ready severity gate.",
-        epilog="Exit codes: 0 pass, 1 tool error, 2 gate failure.")
-    parser.add_argument("--input", required=True, help="Markdown file to review.")
+        epilog="Exit codes: 0 pass, 1 blocking findings, 2 unusable input.")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Markdown file to review (or use --input).")
+    parser.add_argument("--input", default=None, help="Markdown file to review.")
     parser.add_argument("--config", default=None,
                         help="Review config JSON: frontmatter schema, thresholds, severity overrides, gate.")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text).")
@@ -276,6 +299,9 @@ def main() -> None:
     parser.add_argument("--only", choices=["frontmatter", "structure", "accessibility"],
                         default=None, help="Run a single check family instead of all three.")
     args = parser.parse_args()
+    args.input = args.input or args.input_pos
+    if not args.input:
+        die("error: no input file; pass a Markdown file as INPUT or --input")
     try:
         cfg, doc, findings = load_config(args.config), parse_document(Path(args.input)), []
         if args.only in (None, "frontmatter"):
@@ -287,12 +313,12 @@ def main() -> None:
         findings = apply_overrides(findings, cfg)
         passed, counts, reason = evaluate_gate(findings, cfg, args.fail_on)
         output(doc, findings, passed, counts, reason, args.format)
-        sys.exit(0 if passed else 2)
+        sys.exit(0 if passed else 1)
     except SystemExit:
         raise
     except Exception as exc:  # pragma: no cover - defensive CLI guard
         print(f"error: review gate failed: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

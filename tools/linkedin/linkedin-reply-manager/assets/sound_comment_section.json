@@ -1,0 +1,10 @@
+{
+  "me": "Dana Whitfield",
+  "post": {"author": "Dana Whitfield"},
+  "as_of": "2026-10-06T12:00:00+00:00",
+  "comments": [
+    {"id": "s1", "author": "Lena Ortiz", "text": "Did you recalculate safety stock per lane, or use one figure across the whole network?", "posted_at": "2026-10-06T10:00:00+00:00", "relationship": "customer"},
+    {"id": "s2", "author": "Dana Whitfield", "text": "Per lane. The northern lanes needed a larger buffer than the coastal ones.", "posted_at": "2026-10-06T10:30:00+00:00", "parent_id": "s1"},
+    {"id": "s3", "author": "Tom Reyes", "text": "Great post", "posted_at": "2026-10-06T11:00:00+00:00"}
+  ]
+}

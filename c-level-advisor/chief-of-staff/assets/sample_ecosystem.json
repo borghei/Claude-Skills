@@ -1,0 +1,6 @@
+{
+  "active_skills": ["CEO", "CTO", "CFO", "CMO", "COO", "CHRO", "CPO", "CRO", "CISO",
+                    "Chief of Staff", "Board Meeting", "Board Deck Builder", "Decision Logger"],
+  "recent_queries": [{"routed_to": "CFO"}, {"routed_to": "CFO"}, {"routed_to": "CEO"}, {"routed_to": "CTO"}],
+  "decisions_logged": 12
+}

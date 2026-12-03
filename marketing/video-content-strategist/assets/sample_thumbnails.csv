@@ -1,0 +1,7 @@
+video_id,title,views,ctr_pct,has_face,has_text,text_words,colors_dominant,emotion
+V001,How to Scale,15000,6.1,yes,yes,3,red-yellow,surprise
+V002,Pricing Teardown,12000,6.0,yes,yes,2,red-yellow,surprise
+V003,Hiring First Sales Rep,9000,5.8,yes,yes,3,red-yellow,surprise
+V004,Churn Math,8000,6.2,yes,yes,2,red-yellow,surprise
+V005,Fundraising Mistakes,11000,5.9,yes,yes,3,red-yellow,surprise
+V006,Founder Q&A,7000,6.0,yes,yes,3,red-yellow,surprise

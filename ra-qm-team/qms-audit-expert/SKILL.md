@@ -1,9 +1,11 @@
 ---
 name: qms-audit-expert
 description: >
-  ISO 13485 internal audit expertise for medical device QMS. Use for audit
-  planning and execution, nonconformity classification, CAPA verification, external
-  audit preparation, or audit program management.
+  ISO 13485 internal audit expertise for medical device QMS, with a script that
+  checks an audit program (overdue, never-audited, repeat-finding and uncovered
+  clauses) and builds a risk-based schedule. Use when planning an internal audit
+  program, classifying nonconformities, verifying CAPA closure, or preparing for an
+  external audit.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -272,50 +274,64 @@ Prepare for certification body or regulatory audit:
 ### Audit Schedule Optimizer
 
 ```bash
-# Generate optimized audit schedule
-python scripts/audit_schedule_optimizer.py --processes processes.json
-
-# Interactive mode
-python scripts/audit_schedule_optimizer.py --interactive
-
-# JSON output for integration
-python scripts/audit_schedule_optimizer.py --processes processes.json --output json
+python3 scripts/audit_schedule_optimizer.py assets/flawed_processes.json --today 2026-12-03
+python3 scripts/audit_schedule_optimizer.py processes.json --format json
+cat processes.json | python3 scripts/audit_schedule_optimizer.py -
 ```
 
-Generates risk-based audit schedule considering:
-- Process risk level
-- Previous findings
-- Days since last audit
-- Criticality scores
+Reads your process list, reports findings (each quotes the input value and gives a fix), and
+builds a dated schedule. Intervals come from risk level: HIGH 90, MEDIUM 180, LOW 365 days
+(internal heuristic, per the table above; ISO 13485 only requires planned intervals). Audits
+are capped per calendar month (`--audits-per-month`, default 4). It never invents processes:
+no input means exit 2. Pass `--today YYYY-MM-DD` for a reproducible plan.
 
-**Output includes:**
-- Prioritized audit schedule
-- Quarterly distribution
-- Overdue audit alerts
-- Resource recommendations
+Real output (excerpt):
 
-### Sample Process Input
+```
+Read 9 processes (as of 2026-12-03, horizon 12 months, max 4 audits/month)
+
+- [overdue] Document Control: last_audit_date 2025-10-01, MEDIUM risk -- 248 days past due; MEDIUM-risk interval is 180 days (internal heuristic), due 2026-03-30.
+  Fix: Audit Document Control now (first slots in the schedule), before any routine audit.
+- [never-audited] Training and Competency: last_audit_date missing -- No audit date recorded for Training and Competency.
+  Fix: Schedule Training and Competency in the first slot below and record the date in the input.
+- [overdue] Design Control: last_audit_date 2026-03-15, HIGH risk -- 173 days past due; HIGH-risk interval is 90 days (internal heuristic), due 2026-06-13.
+  Fix: Audit Design Control now (first slots in the schedule), before any routine audit.
+- [repeat-findings] Design Control: previous_findings: 4 -- 3 or more prior findings (internal heuristic) suggests a systemic cause.
+...
+Audits per month: 2026-12=3, 2027-02=2, 2027-03=2, 2027-05=2, 2027-06=4, 2027-07=2, 2027-08=3, 2027-09=1, 2027-11=4, 2027-12=1
+
+Next actions:
+1. Audit Document Control now (first slots in the schedule), before any routine audit.
+2. Schedule Training and Competency in the first slot below and record the date in the input.
+3. Make the next Design Control audit a focused audit of the closed CAPAs' effectiveness.
+
+FIX 6 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings the program owner must act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, invalid JSON, bad `risk_level` or date (`BLOCKED: ...`, on stderr) |
+
+### Process input
 
 ```json
 {
   "processes": [
-    {
-      "name": "Design Control",
-      "iso_clause": "7.3",
-      "risk_level": "HIGH",
-      "last_audit_date": "2024-06-15",
-      "previous_findings": 2
-    },
-    {
-      "name": "Document Control",
-      "iso_clause": "4.2",
-      "risk_level": "MEDIUM",
-      "last_audit_date": "2024-09-01",
-      "previous_findings": 0
-    }
+    {"name": "Design Control", "iso_clause": "7.3", "risk_level": "HIGH",
+     "last_audit_date": "2024-06-15", "previous_findings": 2}
   ]
 }
 ```
+
+`name` and `risk_level` (HIGH/MEDIUM/LOW) are required. `last_audit_date` is `YYYY-MM-DD`; leave it
+out for a never-audited process (reported as a finding, scheduled first). `iso_clause` is used for
+the coverage check against the eleven clauses in the scope table plus 8.2.1.
+Samples: `assets/sample_processes.json` (exit 0), `assets/flawed_processes.json` (exit 1),
+`assets/malformed_processes.json` (exit 2).
 
 ---
 
@@ -337,10 +353,10 @@ Track audit program effectiveness:
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Schedule optimizer produces no audits for a process | `last_audit_date` is recent and risk level is Low | Low-risk processes are scheduled annually. If the last audit was within 365 days, no new audit is generated. Increase `risk_level` or `criticality_score` to trigger earlier scheduling. |
-| Optimizer flags all processes as overdue | Date format in `processes.json` is incorrect | Use ISO 8601 format (`YYYY-MM-DD`) for `last_audit_date`. Invalid dates cause the tool to treat the last audit as missing. |
-| Interactive mode does not accept input | Terminal does not support stdin prompts | Use file-based input with `--processes processes.json` instead of `--interactive`. |
-| Audit schedule does not cover all ISO 13485 clauses | Input process list is incomplete | The optimizer schedules only the processes provided. Ensure all required clauses (4.2, 5.6, 6.2, 7.3, 7.4, 7.5, 7.6, 8.2.2, 8.3, 8.5) are represented in the input. |
+| A process appears several times in the schedule | The horizon is longer than its interval | Each process repeats every interval inside `--months`. Shorten `--months` or accept the repeats. |
+| Exit 2 with `last_audit_date ... is not YYYY-MM-DD` | Date not in ISO 8601 | Use `YYYY-MM-DD`; the tool refuses other formats instead of guessing. |
+| Audits pushed past their due date | More audits due than `--audits-per-month` allows | Raise `--audits-per-month` or add auditors; overdue items still go first. |
+| `uncovered-clause` finding | Input process list is incomplete | Add the process named in the finding's fix line. |
 | Finding classified as Minor but should be Major | Classification was applied inconsistently | Apply the decision tree: systematic failure or absent element = Major; isolated lapse = Minor. Consider whether the finding could affect product safety (auto-escalate to Major). |
 | External auditor raises finding already closed internally | CAPA effectiveness verification not completed before external audit | Ensure all internal audit findings have completed CAPA with documented effectiveness verification before the external audit date. Close the loop, do not just complete the action. |
 | Audit report rejected by process owner | Findings not supported by objective evidence | Every finding must reference specific evidence (document number, record ID, observation details). Rework findings using the Requirement-Evidence-Gap format documented in this skill. |
@@ -395,10 +411,10 @@ Track audit program effectiveness:
 
 ### audit_schedule_optimizer.py
 
-Generates risk-based audit schedules optimized by process risk, findings history, and time since last audit.
-
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--processes` | Yes (or `--interactive`) | Path to JSON file containing process definitions with `name`, `iso_clause`, `risk_level` (HIGH/MEDIUM/LOW), `last_audit_date`, `previous_findings`, and `criticality_score` |
-| `--interactive` | No | Launch interactive mode for guided process entry (alternative to file input) |
-| `--output` | No | Output format: `json` for structured output, omit for human-readable text |
+| `input` or `--processes` | Yes | JSON file with a `processes` list (or `-` for stdin) |
+| `--format` | No | `text` (default) or `json`; `--output` and `--json` are legacy aliases |
+| `--months` | No | Planning horizon in months (default 12) |
+| `--audits-per-month` | No | Max audits per calendar month (default 4) |
+| `--today` | No | Override today, `YYYY-MM-DD` |

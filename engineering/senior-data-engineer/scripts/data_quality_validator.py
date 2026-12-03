@@ -34,7 +34,7 @@ from collections import Counter
 from abc import ABC, abstractmethod
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.WARNING,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
@@ -933,6 +933,9 @@ class DataContractValidator:
         else:
             contract = json.loads(content)
 
+        if not isinstance(contract, dict) or not contract:
+            raise InputError(f"{contract_path}: empty or invalid data contract")
+
         return contract
 
     def _parse_simple_yaml(self, content: str) -> Dict:
@@ -1095,6 +1098,9 @@ class DataContractValidator:
             'datetime': ['datetime', 'datetime_iso', 'timestamp'],
         }
 
+        if expected in type_groups['string']:
+            return True  # any value can be read as text (emails, ids, numbers stored as strings)
+
         for group, types in type_groups.items():
             if expected in types and detected in types:
                 return True
@@ -1123,17 +1129,6 @@ class ReportGenerator:
         lines.append(f"Rows: {profile.row_count:,}")
         lines.append(f"Columns: {profile.column_count}")
         lines.append(f"Duplicate Rows: {profile.duplicate_rows:,}")
-
-        # Quality Score
-        lines.append("\n" + "-" * 40)
-        lines.append("QUALITY SCORES")
-        lines.append("-" * 40)
-        lines.append(f"  Overall:      {score.overall:>6.1f}% {'✓' if score.overall >= 80 else '✗'}")
-        lines.append(f"  Completeness: {score.completeness:>6.1f}%")
-        lines.append(f"  Uniqueness:   {score.uniqueness:>6.1f}%")
-        lines.append(f"  Validity:     {score.validity:>6.1f}%")
-        lines.append(f"  Consistency:  {score.consistency:>6.1f}%")
-        lines.append(f"  Accuracy:     {score.accuracy:>6.1f}%")
 
         # Validation Results Summary
         passed = sum(1 for r in results if r.passed)
@@ -1165,6 +1160,9 @@ class ReportGenerator:
                     lines.append(f"   Actual:   {r.actual}")
                     if r.message:
                         lines.append(f"   Message:  {r.message}")
+                    if r.failed_rows:
+                        lines.append(f"   Rows:     {r.failed_rows[:10]}")
+                    lines.append(f"   Fix:      {fix_for(r)}")
 
         # Column profiles
         lines.append("\n" + "-" * 40)
@@ -1192,6 +1190,8 @@ class ReportGenerator:
                 lines.append(f"    Top values: {', '.join(f'{v[0]} ({v[1]})' for v in top_3)}")
 
         lines.append("\n" + "=" * 80)
+        lines.append(f"PASS: no failed checks ({len(results)} recorded)" if errors == 0
+                     else f"FIX {errors + warnings} issues ({errors} errors, {warnings} warnings)")
 
         return "\n".join(lines)
 
@@ -1210,7 +1210,7 @@ class ReportGenerator:
                 "duplicate_rows": profile.duplicate_rows,
                 "memory_bytes": profile.memory_size_bytes
             },
-            "quality_score": asdict(score),
+            "verdict": "PASS" if not any(not r.passed and r.severity == "error" for r in results) else "FIX",
             "validation_summary": {
                 "total_checks": len(results),
                 "passed": sum(1 for r in results if r.passed),
@@ -1226,7 +1226,9 @@ class ReportGenerator:
                     "severity": r.severity,
                     "expected": str(r.expected),
                     "actual": str(r.actual),
-                    "message": r.message
+                    "message": r.message,
+                    "failed_rows": r.failed_rows[:50],
+                    "fix": fix_for(r) if not r.passed else None
                 }
                 for r in results
             ],
@@ -1237,6 +1239,42 @@ class ReportGenerator:
 # =============================================================================
 # Data Loader
 # =============================================================================
+
+class InputError(Exception):
+    """Unusable input: reported on one line, exit code 2."""
+
+
+FIXES = {
+    "unique": "Deduplicate or fix the repeated key values; re-run the load with a MERGE on this key.",
+    "primary_key_unique": "Remove or correct the duplicate key rows, then load with MERGE on the key columns.",
+    "not_null": "Backfill the missing values at the source, or set \"nullable\": true in the schema if blanks are legitimate.",
+    "data_type": "Fix the offending values at the source, or correct the column type in the schema.",
+    "value_range": "Correct the out-of-range values, or widen min_value/max_value in the schema if the rule is wrong.",
+    "allowed_values": "Map the unknown values to an allowed one, or add them to allowed_values if they are valid.",
+    "pattern_match": "Fix the values that break the pattern, or correct the pattern in the schema.",
+    "string_length": "Trim or fix the values outside the length bounds, or change min_length/max_length.",
+    "column_exists": "Add the missing column to the data, or remove it from the schema.",
+    "row_count_min": "Check the extract: fewer rows than row_count_min were delivered.",
+    "row_count_max": "Check the extract for duplication, or raise row_count_max.",
+    "data_not_empty": "Re-run the extract; the file has no data rows.",
+    "iqr_outlier": "Inspect the listed outliers; fix them or document them as legitimate.",
+    "z_score_outlier": "Inspect the listed outliers; fix them or document them as legitimate.",
+    "contract_column_exists": "Add the missing column or update the contract.",
+    "contract_data_type": "Cast the column to the contracted type or update the contract.",
+    "contract_not_null": "Backfill the nulls at the source or relax the contract.",
+    "contract_min_rows": "Check the extract: fewer rows than the contract minimum.",
+    "contract_max_rows": "Check the extract for duplication or raise the contract maximum.",
+}
+
+
+def fix_for(r) -> str:
+    return FIXES.get(r.check_name, "Inspect the rows reported above and correct the source data or the rule.")
+
+
+def require_rows(data, path):
+    if not data:
+        raise InputError(f"{path}: no data rows found (empty file or header only)")
+
 
 class DataLoader:
     """Load data from various formats"""
@@ -1312,6 +1350,9 @@ class SchemaLoader:
         with open(file_path, 'r', encoding='utf-8') as f:
             schema_dict = json.load(f)
 
+        if not isinstance(schema_dict, dict) or not schema_dict.get('columns'):
+            raise InputError(f"{file_path}: schema has no \"columns\" list; see assets/sample_schema.json")
+
         columns = []
         for col_def in schema_dict.get('columns', []):
             columns.append(ColumnSchema(
@@ -1346,6 +1387,10 @@ def cmd_validate(args):
     """Run validation against schema"""
     logger.info(f"Loading data from {args.input}")
     data = DataLoader.load(args.input)
+    require_rows(data, args.input)
+
+    if not args.schema and not args.detect_anomalies:
+        raise InputError("nothing to check: pass --schema FILE and/or --detect-anomalies")
 
     results = []
 
@@ -1366,9 +1411,7 @@ def cmd_validate(args):
     profiler = DataProfiler()
     profile = profiler.profile(data, name=Path(args.input).stem)
 
-    # Calculate score
-    score_calc = QualityScoreCalculator()
-    score = score_calc.calculate(profile, results)
+    score = None
 
     # Generate report
     reporter = ReportGenerator()
@@ -1396,6 +1439,7 @@ def cmd_profile(args):
     """Generate data profile"""
     logger.info(f"Loading data from {args.input}")
     data = DataLoader.load(args.input)
+    require_rows(data, args.input)
 
     profiler = DataProfiler()
     profile = profiler.profile(data, name=Path(args.input).stem)
@@ -1432,6 +1476,7 @@ def cmd_generate_suite(args):
     """Generate Great Expectations suite"""
     logger.info(f"Loading data from {args.input}")
     data = DataLoader.load(args.input)
+    require_rows(data, args.input)
 
     # Profile first
     profiler = DataProfiler()
@@ -1455,6 +1500,7 @@ def cmd_contract(args):
     """Validate against data contract"""
     logger.info(f"Loading data from {args.input}")
     data = DataLoader.load(args.input)
+    require_rows(data, args.input)
 
     logger.info(f"Loading contract from {args.contract}")
     contract_validator = DataContractValidator()
@@ -1466,9 +1512,7 @@ def cmd_contract(args):
     profiler = DataProfiler()
     profile = profiler.profile(data, name=Path(args.input).stem)
 
-    # Calculate score
-    score_calc = QualityScoreCalculator()
-    score = score_calc.calculate(profile, results)
+    score = None
 
     # Generate report
     reporter = ReportGenerator()
@@ -1478,6 +1522,8 @@ def cmd_contract(args):
         output = json.dumps(report, indent=2)
     else:
         output = reporter.generate_text_report(profile, results, score)
+        output = output.replace("DATA QUALITY VALIDATION REPORT", "DATA CONTRACT VALIDATION REPORT", 1)
+        output = output.replace("\nDataset:", f"\nContract: {args.contract}\nDataset:", 1)
 
     if args.output:
         with open(args.output, 'w') as f:
@@ -1497,9 +1543,7 @@ def cmd_schema(args):
     logger.info(f"Loading data from {args.input}")
     data = DataLoader.load(args.input)
 
-    if not data:
-        logger.error("Empty dataset")
-        sys.exit(1)
+    require_rows(data, args.input)
 
     # Profile to detect types
     profiler = DataProfiler()
@@ -1614,10 +1658,17 @@ Examples:
     schema_parser.add_argument('--output', '-o', help='Output schema file')
     schema_parser.set_defaults(func=cmd_schema)
 
+    for sp in subparsers.choices.values():
+        if any('--json' in a.option_strings for a in sp._actions):
+            sp.add_argument('--format', choices=['text', 'json'], default='text',
+                            help='Output format (default: text; --json is an alias for --format json)')
+
     args = parser.parse_args()
+    if getattr(args, 'format', 'text') == 'json':
+        args.json = True
 
     if args.verbose:
-        logging.getLogger().setLevel(logging.DEBUG)
+        logging.getLogger().setLevel(logging.INFO)
 
     if not args.command:
         parser.print_help()

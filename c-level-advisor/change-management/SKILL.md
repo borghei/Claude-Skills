@@ -1,9 +1,10 @@
 ---
 name: change-management
 description: >
-  Framework for rolling out organizational changes without chaos, using ADKAR
-  adapted for startups. Use when announcing a reorg, switching tools, pivoting
-  strategy, killing a product, or managing change resistance.
+  Framework and three offline tools for rolling out organizational changes using ADKAR
+  adapted for startups: readiness scoring, adoption-vs-compliance tracking and a dated
+  communication plan. Use when announcing a reorg, switching tools, pivoting strategy,
+  killing a product, or managing change resistance or change fatigue.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -387,56 +388,82 @@ Only reinforcement creates adoption. Compliance is the result of enforcement. Ai
 
 ## Tool Reference
 
+Three stdlib-only tools in `scripts/`. All read a JSON file you supply (`--input FILE`, `-` for
+stdin); there is no built-in demo data. Each prints findings that quote your input and give a
+fix, at most three ranked next actions, and a verdict line (`PASS` or `FIX n issues`). Add
+`--format json` (alias `--json`) for machine output. Weights, bands and the 80/10/60-by-week-8
+targets are internal heuristics, not published benchmarks; adoption targets you supply in the
+file override them and the output says which defaults were used.
+
+**Exit codes:** `0` clean, `1` findings to act on, `2` unusable input (missing, empty, invalid
+JSON, missing ADKAR phase, bad date) with a one-line `ERROR:` message.
+
 ### change_readiness_assessor.py
 
-Assesses organizational readiness using ADKAR model, identifies resistance patterns, measures change fatigue, and generates intervention plans.
+Input: `adkar_scores` (all five phases, 0-100), optional `resistance_patterns`, `active_changes`
+(`name`, `absorption_pct`), `change_type`, `change_description`. Missing phases are rejected,
+never scored as a default. Valid resistance names: vocal_opposition, timing_challenge,
+process_complaint, capacity_excuse, historical_reference, silent_noncompliance, malicious_compliance.
 
 ```bash
-# Run with demo data
-python scripts/change_readiness_assessor.py
+python3 scripts/change_readiness_assessor.py --input assets/flawed_readiness.json
+python3 scripts/change_readiness_assessor.py --input assets/sample_readiness.json --type org --format json
+```
 
-# Specify change type
-python scripts/change_readiness_assessor.py --type org
+Real output (excerpt):
 
-# From JSON assessment data
-python scripts/change_readiness_assessor.py --input assessment.json
-
-# JSON output
-python scripts/change_readiness_assessor.py --json
+```
+CHANGE READINESS: Engineering reorg
+Read: 5 ADKAR phases, 2 resistance patterns, 3 active changes
+Overall 44.2/100 (Not Ready); weakest phase: desire; typical org timeline 12-24 weeks (heuristic)
+...
+  - [change-fatigue] 3 active changes (CRM rollout, Values refresh, Office move), avg absorption 50.0% (...)
+      fix: Finish or pause the lowest-absorbed change before announcing this one
+FIX 7 issues
 ```
 
 ### adoption_tracker.py
 
-Tracks usage rates, reversion rates, satisfaction, and support requests to distinguish real adoption from surface compliance.
+Input: `weekly_data` (per week `usage_rate_pct`, `reversion_rate_pct`, `satisfaction_pct`,
+`support_requests`), optional `targets`, `group_data`. Usage is judged against a linear ramp to the
+target by `target_week`. Classifies True Adoption / Compliance Only / Partial / Failed.
 
 ```bash
-# Run with demo data
-python scripts/adoption_tracker.py
-
-# From JSON with weekly data
-python scripts/adoption_tracker.py --input adoption_data.json
-
-# JSON output
-python scripts/adoption_tracker.py --json
+python3 scripts/adoption_tracker.py --input assets/flawed_adoption.json
 ```
 
 ### communication_planner.py
 
-Generates audience-sequenced communication plans with templates, channel recommendations, and timing.
+Input: `go_live_date` (required, never guessed), `change_type`, `change_name`, `message` with the
+seven sections. Empty message sections, past-due steps, a Friday go-live and a timeline without
+dates are findings. `--today YYYY-MM-DD` fixes the reference date for repeatable runs.
 
 ```bash
-# Generate for process change
-python scripts/communication_planner.py --type process --name "New CRM Rollout" --date 2026-04-15
-
-# Generate for org change
-python scripts/communication_planner.py --type org --name "Engineering Restructure"
-
-# From JSON
-python scripts/communication_planner.py --input comm_plan.json
-
-# JSON output
-python scripts/communication_planner.py --type strategy --json
+python3 scripts/communication_planner.py --input assets/flawed_comms.json --today 2026-02-20
+python3 scripts/communication_planner.py --type process --name "New CRM" --date 2027-04-15 --today 2026-12-03
 ```
+
+Real output (excerpt):
+
+```
+COMMUNICATION PLAN: Engineering reorg (org, go-live 2026-03-13, as of 2026-02-20)
+Read: 7 sequence steps, 2/7 message fields given
+
+T-1 week      2026-03-06  Most affected individuals | 1:1 with manager
+                          Personal impact conversation
+T-0           2026-03-13  All affected employees | Synchronous meeting (in-person preferred)
+...
+      fix: Rewrite with dates, e.g. 'Go-live 2026-03-13; FAQ published 2026-03-20'
+
+NEXT ACTIONS:
+  1. Move go-live to 2026-03-16 (Monday) or announce Tuesday-Thursday
+  2. Add message.why_changing: the honest business reason with one number or event
+  3. Add message.impact: practical impact on this audience
+
+FIX 7 issues
+```
+
+Samples in `assets/` (`sample_*` exit 0 (`sample_comms.json` needs `--today 2026-02-20`), `flawed_*` exit 1, `malformed_*` exit 2) are listed in `assets/contract.json`.
 
 ---
 
@@ -455,7 +482,7 @@ python scripts/communication_planner.py --type strategy --json
 
 ## Success Criteria
 
-- ADKAR readiness score above 70/100 before go-live (measured via change_readiness_assessor.py)
+- ADKAR readiness score of 75/100 or higher ("Ready") before go-live (measured via change_readiness_assessor.py)
 - Adoption rate exceeds 80% within 8 weeks of go-live (usage, not just compliance)
 - Reversion rate below 10% by week 8 (measured by system usage data)
 - Satisfaction survey shows 60%+ agreement that "the new way is better" by week 8

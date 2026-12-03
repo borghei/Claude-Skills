@@ -1,5 +1,5 @@
 {
-  "_note": "Sample ads - two clean, three intentionally broken, so the linter exits 2. Fields: id, platform (chatgpt | google | microsoft), headline, body, cta, landing_url, substantiated_claims[], uses_auto_tagging, price_matches_landing_and_feed, testimonial_verified, ai_generated_media, ai_label.",
+  "_note": "Sample ads - two clean, three intentionally broken, so the linter exits 1 (findings; exit 2 means unusable input). Fields: id, platform (chatgpt | google | microsoft), headline, body, cta, landing_url, substantiated_claims[], uses_auto_tagging, price_matches_landing_and_feed, testimonial_verified, ai_generated_media, ai_label.",
   "ads": [
     {
       "id": "cg-01-clean",

@@ -128,7 +128,7 @@ def gather(path: Path, extra: List[str]) -> Tuple[List[Tuple[str, str, int]], Li
             sources.append((read(local), local.name, 1))
     for extra_path in extra:
         sources.append((read(Path(extra_path)), Path(extra_path).name, 1))
-    if not any(src.strip() for src, _, _ in sources):
+    if not any(re.search(r"\{[^{}]*:[^{}]*\}", src) for src, _, _ in sources):
         raise InputError(f"no CSS found in {path} (no <style>, style=\"\" or local stylesheet; pass the built CSS with --css)")
     return sources, buttons
 

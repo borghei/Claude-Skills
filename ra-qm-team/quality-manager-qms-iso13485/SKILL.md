@@ -2,8 +2,10 @@
 name: quality-manager-qms-iso13485
 description: >
   ISO 13485 Quality Management System implementation and maintenance for medical
-  device organizations. Provides QMS design, documentation control, internal
-  auditing, CAPA management, and certification support.
+  device organizations: QMS design, document control, internal audit, CAPA and
+  certification support. Use when building or auditing an ISO 13485:2016 QMS, when
+  you need an internal audit checklist by clause or process, or when you have a
+  completed audit record to check for missing evidence, NCs and unaudited clauses.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -52,12 +54,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Generate an ISO 13485 audit checklist (clause, process, or full system)
-python scripts/qms_audit_checklist.py --clause 7.3
-python scripts/qms_audit_checklist.py --process design-control
-python scripts/qms_audit_checklist.py --audit-type system --output json
-python scripts/qms_audit_checklist.py --interactive
+python3 scripts/qms_audit_checklist.py --clause 7.3            # group 7.3.x, or one clause like 7.3.2
+python3 scripts/qms_audit_checklist.py --process design-control
+python3 scripts/qms_audit_checklist.py --audit-type system --format json
+python3 scripts/qms_audit_checklist.py --process capa --results assets/flawed_audit_results.json
 ```
+
+`--results FILE` checks a completed audit record (JSON list of `{clause, result: C|NC|OBS|NA, evidence}`).
+It flags NCs, results without evidence, unknown clauses and in-scope clauses never audited. Real output:
+
+```
+Read 3 entries covering 2 of 2 clauses in scope.
+Tally: C=1 NC=1 OBS=0 NA=0
+- [nonconformity] 8.5.2 Corrective Action: NC - CAPA-014 closed without effectiveness check
+    fix: state the requirement not met, open a correction and a CAPA decision under 8.5.2, ...
+- [no-evidence] 8.5.3 Preventive Action: C with no evidence
+- [unknown-clause] entry 3: clause '9.9'
+FIX 3 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Checklist generated, list printed, or `--results` record is clean |
+| 1 | `--results` has findings (NC, missing evidence, unknown clause, unaudited clause) |
+| 2 | Unusable input: unknown clause/process, no action given, unreadable/empty/non-JSON results file |
+
+Samples: `assets/sample_audit_results.json` (exit 0), `flawed_` (exit 1), `malformed_` (exit 2).
+The checklist question bank is the tool's own wording of the ISO 13485:2016 clauses, not the standard's text;
+verify against your licensed copy.
 
 ## References
 

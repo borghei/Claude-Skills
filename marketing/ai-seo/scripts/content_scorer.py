@@ -1,341 +1,198 @@
 #!/usr/bin/env python3
-"""
-AI Content Citability Scorer
+"""AI citability audit for one page (Markdown or HTML).
 
-Analyzes content for AI search citability signals including extractability,
-attribution quality, schema presence, and structural patterns that AI systems
-prefer when selecting sources for generated answers.
+Checks structural and authority signals that make a passage easy for an AI
+answer engine to lift and attribute. Every thresholds is an internal heuristic
+(not a platform rule). Every failed check quotes the input and gives a fix.
 
 Usage:
-    python content_scorer.py page.html
-    python content_scorer.py page.md --json
-    python content_scorer.py page.html --verbose
-"""
+    python3 scripts/content_scorer.py page.md
+    python3 scripts/content_scorer.py page.html --format json
 
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
+"""
 import argparse
+import html
 import json
 import re
 import sys
 from pathlib import Path
 
+QWORDS = r"(what|how|why|when|where|who|is|can|do|does|should)"
+FILLERS = (r"delve|landscape|crucial|leverage|robust|comprehensive|holistic|foster|facilitate|"
+           r"utilize|furthermore|moreover|navigate|streamline|cutting-edge|game-changer|"
+           r"paradigm|synergy|ecosystem|empower|transformative|seamless")
+VAGUE = (r"many companies|studies show|experts say|leading brands|significantly improved|"
+         r"a growing number|research shows|it is well known")
+HEDGES = (r"it'?s important to note|it'?s worth mentioning|one might argue|in many cases|"
+          r"it goes without saying|needless to say")
 
-def count_pattern(text, pattern):
-    """Count regex pattern matches in text."""
-    return len(re.findall(pattern, text, re.IGNORECASE))
+
+def die(msg):
+    print(f"ERROR: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
-def analyze_extractability(text, lines):
-    """Score content extractability for AI systems."""
-    scores = {}
+def read_source(path):
+    """Read a file, or stdin when path is "-"."""
+    if path == "-":
+        try:
+            return sys.stdin.read()
+        except UnicodeDecodeError:
+            die("cannot read stdin as UTF-8 text")
+    p = Path(path)
+    if not p.is_file():
+        die(f"file not found: {path}")
+    try:
+        return p.read_text(encoding="utf-8-sig")
+    except (UnicodeDecodeError, OSError):
+        die(f"cannot read {path} as UTF-8 text")
 
-    # Check for definition block in first 200 words
+
+def html_to_markdown(raw):
+    """Small HTML-to-Markdown pass so one set of checks serves both formats."""
+    t = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", raw)
+    for n in range(1, 7):
+        t = re.sub(rf"(?is)<h{n}\b[^>]*>(.*?)</h{n}>", lambda m, n=n: "\n\n" + "#" * n + " " + m.group(1) + "\n\n", t)
+    t = re.sub(r"(?is)<li\b[^>]*>", "\n- ", t)
+    t = re.sub(r"(?is)</?(p|div|section|article|ul|ol|table|tr|br)\b[^>]*>", "\n", t)
+    t = re.sub(r"(?is)</t[dh]>", " | ", t)
+    t = re.sub(r"(?s)<[^>]+>", " ", t)
+    t = html.unescape(t)
+    return re.sub(r"[ \t]+", " ", t)
+
+
+def snippet(s, n=90):
+    s = re.sub(r"\s+", " ", s).strip()
+    return s if len(s) <= n else s[:n - 3] + "..."
+
+
+def analyze(raw):
+    is_html = bool(re.search(r"(?i)<(html|body|h[1-6]|p|article)\b", raw))
+    text = html_to_markdown(raw) if is_html else raw
     words = text.split()
-    first_200 = " ".join(words[:200]) if len(words) >= 200 else text
-    has_definition = bool(re.search(
-        r'\b(is|refers to|means|defined as|describes)\b.*\.',
-        first_200, re.IGNORECASE
-    ))
-    scores["definition_in_first_200_words"] = {
-        "pass": has_definition,
-        "detail": "Clear definition found in opening" if has_definition
-        else "No definition block detected in first 200 words"
-    }
+    wc = len(words)
+    h1 = re.search(r"^#\s+(.+)$", text, re.M)
+    topic = h1.group(1).strip() if h1 else "<topic>"
+    findings = []
 
-    # Check for numbered lists / steps
-    numbered_steps = count_pattern(text, r'^\s*\d+[\.\)]\s+', )
-    numbered_re = re.findall(r'^\s*\d+[\.\)]\s+', text, re.MULTILINE)
-    num_steps = len(numbered_re)
-    scores["numbered_steps"] = {
-        "pass": num_steps >= 3,
-        "count": num_steps,
-        "detail": f"{num_steps} numbered steps found"
-    }
+    def add(check, group, quote, rule, fix):
+        findings.append({"check": check, "group": group, "quote": quote, "rule": rule, "fix": fix})
 
-    # Check for FAQ patterns (Q&A pairs)
-    faq_patterns = (
-        count_pattern(text, r'#{1,3}\s+(what|how|why|when|where|who|is|can|do|does)\b') +
-        count_pattern(text, r'\*\*(what|how|why|when|where|who|is|can|do|does)\b[^*]+\*\*')
-    )
-    scores["faq_patterns"] = {
-        "pass": faq_patterns >= 2,
-        "count": faq_patterns,
-        "detail": f"{faq_patterns} FAQ-style question headings found"
-    }
+    # Definition in the first 200 words
+    first = " ".join(words[:200])
+    if not re.search(r"[A-Z][^.\n]{2,80}\b(is an?|is the|are|refers to|means|is defined as)\b[^.\n]+\.", first):
+        add("definition_in_first_200_words", "extractability", snippet(first),
+            "an opening sentence of the form '<term> is <category> that <purpose>' within the first 200 words (heuristic)",
+            f"Open with: \"{topic} is <what it is> that <what it does for whom>.\"")
 
-    # Check for comparison tables
-    table_rows = count_pattern(text, r'^\s*\|.*\|.*\|')
-    table_re = re.findall(r'^\s*\|.*\|.*\|', text, re.MULTILINE)
-    table_count = len(table_re)
-    scores["comparison_tables"] = {
-        "pass": table_count >= 4,
-        "count": table_count,
-        "detail": f"{table_count} table rows found"
-    }
+    steps = re.findall(r"^\s*\d+[.)]\s+.+$", text, re.M)
+    questions = re.findall(rf"^#{{2,3}}\s+{QWORDS}\b.*$", text, re.M | re.I)
+    table_rows = re.findall(r"^\s*\|.*\|.*\|", text, re.M)
+    h2s = re.findall(r"^##\s+.+$", text, re.M)
+    if len(questions) < 2:
+        add("faq_headings", "extractability", f"{len(questions)} question-style H2/H3 headings",
+            "at least 2 headings phrased as the question a user asks (heuristic)",
+            f"Rename a heading to a question, e.g. \"## What is {topic}?\" and answer it in the next 40-60 words.")
+    if len(h2s) < 3:
+        add("h2_sections", "extractability", f"{len(h2s)} H2 sections",
+            "at least 3 self-contained H2 sections (heuristic)",
+            "Split the page so each H2 answers one question without needing the sections above it.")
+    if len(steps) < 3 and len(table_rows) < 4:
+        add("list_or_table", "extractability", f"{len(steps)} numbered steps, {len(table_rows)} table rows",
+            "at least 3 numbered steps or a table of 4+ rows (heuristic)",
+            "Turn the main process into a numbered list (3+ steps) or the main comparison into a table.")
 
-    # Check for attributed statistics
-    stat_patterns = count_pattern(
-        text,
-        r'(according to|per |based on|reported by|published by|survey|study|research)\s+[A-Z].*\d'
-    )
-    scores["attributed_statistics"] = {
-        "pass": stat_patterns >= 2,
-        "count": stat_patterns,
-        "detail": f"{stat_patterns} attributed statistics found"
-    }
+    stats = re.findall(r"[^.\n]*\b(?i:according to|per|based on|reported by|published by)\s+(?:the\s+)?[A-Z][^.\n]*\d[^.\n]*", text)
+    if len(stats) < 1:
+        add("attributed_statistics", "authority", "no sentence pairs a number with a named source",
+            "at least 1 number with a named source and year (heuristic)",
+            "Rewrite any bare figure as: \"According to <Publisher> (<year>), <figure>.\" with a link.")
 
-    # Check for self-contained H2 sections
-    h2_sections = re.split(r'^##\s+', text, flags=re.MULTILINE)
-    h2_count = max(0, len(h2_sections) - 1)
-    scores["h2_sections"] = {
-        "pass": h2_count >= 3,
-        "count": h2_count,
-        "detail": f"{h2_count} H2 sections found"
-    }
+    schema = re.search(r"application/ld\+json|schema\.org|\"@type\"", raw)
+    if not schema:
+        add("schema_markup", "extractability", "no JSON-LD or schema.org reference found",
+            "JSON-LD for at least the page type (heuristic)",
+            'Add: <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article",'
+            f'"headline":"{topic}","author":{{"@type":"Person","name":"<author>"}},'
+            '"datePublished":"<YYYY-MM-DD>","dateModified":"<YYYY-MM-DD>"}</script>')
 
-    # Check for schema markup presence
-    has_schema = bool(re.search(
-        r'(application/ld\+json|schema\.org|@type|@context)',
-        text, re.IGNORECASE
-    ))
-    scores["schema_markup"] = {
-        "pass": has_schema,
-        "detail": "Schema markup detected" if has_schema
-        else "No schema markup found"
-    }
+    if not re.search(r"(?i)\bwritten by\b|\bauthor\s*[:=]|name=[\"']author|rel=[\"']author|\bby\s+[A-Z][a-z]+\s+[A-Z][a-z]+", raw):
+        add("author_attribution", "authority", "no byline, author meta or 'written by' found",
+            "a named author on the page (heuristic)", "Add a byline under the H1: \"By <Full Name>, <role>\" linking to a bio page.")
 
-    return scores
+    cites = re.findall(r"(?i)according to|source:|cited from|published in|reported by|\((?:19|20)\d{2}\)", text)
+    if len(cites) < 3:
+        add("source_citations", "authority", f"{len(cites)} citation cues ('according to', 'Source:', '(2024)')",
+            "at least 3 cited sources (heuristic)", "Add 3 inline citations in the form \"(Publisher, year)\" linked to the source.")
 
+    if not re.search(r"(?i)last updated|updated on|date(?:Published|Modified)|published (?:on )?\w+|\b20[2-3]\d\b", raw):
+        add("recency_signal", "authority", "no date or 'last updated' text found",
+            "a visible publish or update date (heuristic)", "Add \"Last updated: <Month YYYY>\" under the byline and match it in dateModified.")
 
-def analyze_authority(text):
-    """Score authority signals for AI citation preference."""
-    scores = {}
+    vague = [m.group(0) for m in re.finditer(rf"(?i)\b({VAGUE})\b", text)]
+    for v in vague[:3]:
+        add("vague_claim", "authority", snippet(v), "unattributed claims are not citable (heuristic)",
+            f"Replace \"{v}\" with a named source and number, or delete the sentence.")
 
-    # Author attribution
-    has_author = bool(re.search(
-        r'(author|written by|by\s+[A-Z][a-z]+\s+[A-Z][a-z]+)',
-        text, re.IGNORECASE
-    ))
-    scores["author_attribution"] = {
-        "pass": has_author,
-        "detail": "Author attribution detected" if has_author
-        else "No author attribution found"
-    }
+    fill = [m.group(0) for m in re.finditer(rf"(?i)\b({FILLERS})\b", text)]
+    if len(fill) > 3 and len(fill) / max(wc, 1) * 1000 > 4:
+        uniq = sorted(set(f.lower() for f in fill))
+        add("filler_words", "style", ", ".join(uniq[:6]) + f" ({len(fill)} hits in {wc} words)",
+            "more than 3 filler words and over 4 per 1000 words (heuristic)",
+            f"Replace each with a plain verb, e.g. \"{uniq[0]}\" becomes a concrete word for what actually happens.")
 
-    # Source citations
-    citations = count_pattern(
-        text,
-        r'(according to|source:|cited from|published in|reported by|\(\d{4}\))'
-    )
-    scores["source_citations"] = {
-        "pass": citations >= 3,
-        "count": citations,
-        "detail": f"{citations} source citations found"
-    }
+    dashes = [m.start() for m in re.finditer(r"—|(?<=\w) -- (?=\w)", text)]
+    if wc and len(dashes) / wc * 500 > 2:
+        add("em_dash_overuse", "style", f"{len(dashes)} dashes in {wc} words",
+            "more than 2 em-dashes per 500 words (heuristic)", "Replace most dashes with a period or comma.")
 
-    # Date signals
-    has_dates = bool(re.search(
-        r'(202[4-6]|last updated|published|modified)',
-        text, re.IGNORECASE
-    ))
-    scores["recency_signals"] = {
-        "pass": has_dates,
-        "detail": "Date/recency signals found" if has_dates
-        else "No recency signals detected"
-    }
+    for m in list(re.finditer(rf"(?i)\b({HEDGES})\b", text))[:3]:
+        add("hedging", "style", snippet(text[m.start():m.end() + 60]),
+            "hedging openers add words without information (heuristic)", f"Delete \"{m.group(0)}\" and start with the fact.")
 
-    # Vague claims (negative signal)
-    vague_claims = count_pattern(
-        text,
-        r'\b(many companies|studies show|experts say|leading brands|significantly improved|a growing number)\b'
-    )
-    scores["vague_claims"] = {
-        "pass": vague_claims == 0,
-        "count": vague_claims,
-        "detail": f"{vague_claims} vague/unattributed claims found" if vague_claims
-        else "No vague claims detected"
-    }
-
-    return scores
-
-
-def analyze_ai_patterns(text):
-    """Detect AI-generated content patterns that reduce citability."""
-    scores = {}
-
-    # AI filler words
-    ai_fillers = count_pattern(
-        text,
-        r'\b(delve|landscape|crucial|leverage|robust|comprehensive|holistic|'
-        r'foster|facilitate|utilize|furthermore|moreover|navigate|streamline|'
-        r'cutting-edge|game-changer|paradigm|synergy|ecosystem|empower|'
-        r'transformative|seamless)\b'
-    )
-    word_count = len(text.split())
-    ai_density = (ai_fillers / max(word_count, 1)) * 1000
-
-    scores["ai_filler_words"] = {
-        "pass": ai_fillers <= 3,
-        "count": ai_fillers,
-        "per_1000_words": round(ai_density, 1),
-        "detail": f"{ai_fillers} AI filler words detected ({round(ai_density, 1)} per 1000 words)"
-    }
-
-    # Em-dash overuse
-    em_dashes = text.count("—") + text.count("--")
-    em_per_500 = (em_dashes / max(word_count, 1)) * 500
-    scores["em_dash_overuse"] = {
-        "pass": em_per_500 <= 2,
-        "count": em_dashes,
-        "per_500_words": round(em_per_500, 1),
-        "detail": f"{em_dashes} em-dashes ({round(em_per_500, 1)} per 500 words)"
-    }
-
-    # Hedging chains
-    hedging = count_pattern(
-        text,
-        r"(it'?s important to note|it'?s worth mentioning|one might argue|"
-        r"in many cases|it goes without saying|needless to say)"
-    )
-    scores["hedging_chains"] = {
-        "pass": hedging == 0,
-        "count": hedging,
-        "detail": f"{hedging} hedging phrases found"
-    }
-
-    return scores
-
-
-def calculate_overall_score(extractability, authority, ai_patterns):
-    """Calculate weighted overall citability score 0-100."""
-    total = 0
-    max_score = 0
-
-    # Extractability: 50% weight
-    for key, val in extractability.items():
-        max_score += 50 / len(extractability)
-        if val["pass"]:
-            total += 50 / len(extractability)
-
-    # Authority: 30% weight
-    for key, val in authority.items():
-        max_score += 30 / len(authority)
-        if val["pass"]:
-            total += 30 / len(authority)
-
-    # AI patterns: 20% weight (inverted — passing means fewer AI tells)
-    for key, val in ai_patterns.items():
-        max_score += 20 / len(ai_patterns)
-        if val["pass"]:
-            total += 20 / len(ai_patterns)
-
-    return round(total, 1)
-
-
-def grade_score(score):
-    """Convert numeric score to letter grade."""
-    if score >= 85:
-        return "A"
-    elif score >= 70:
-        return "B"
-    elif score >= 55:
-        return "C"
-    elif score >= 40:
-        return "D"
-    else:
-        return "F"
+    read = {"format": "html" if is_html else "markdown", "words": wc, "h2_sections": len(h2s),
+            "question_headings": len(questions), "numbered_steps": len(steps), "table_rows": len(table_rows)}
+    return read, findings
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score content for AI search citability"
-    )
-    parser.add_argument("file", help="Path to content file (HTML or Markdown)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument(
-        "--verbose", action="store_true",
-        help="Show detailed per-check results"
-    )
-    args = parser.parse_args()
-
-    filepath = Path(args.file)
-    if not filepath.exists():
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-
-    text = filepath.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
-    word_count = len(text.split())
-
-    extractability = analyze_extractability(text, lines)
-    authority = analyze_authority(text)
-    ai_patterns = analyze_ai_patterns(text)
-    overall_score = calculate_overall_score(extractability, authority, ai_patterns)
-    grade = grade_score(overall_score)
-
-    # Build recommendations
-    recommendations = []
-    for key, val in extractability.items():
-        if not val["pass"]:
-            recommendations.append(f"Extractability: Improve {key.replace('_', ' ')}")
-    for key, val in authority.items():
-        if not val["pass"]:
-            recommendations.append(f"Authority: Improve {key.replace('_', ' ')}")
-    for key, val in ai_patterns.items():
-        if not val["pass"]:
-            recommendations.append(f"AI Patterns: Fix {key.replace('_', ' ')}")
-
-    result = {
-        "file": str(filepath),
-        "word_count": word_count,
-        "overall_score": overall_score,
-        "grade": grade,
-        "extractability": extractability,
-        "authority": authority,
-        "ai_patterns": ai_patterns,
-        "recommendations": recommendations,
-    }
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Audit a page for AI-search citability (heuristic checks, exit 1 on findings).")
+    ap.add_argument("file", nargs="?", help="Markdown or HTML file, or - for stdin")
+    ap.add_argument("--input", dest="input_opt", help="same as the positional file")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.file or a.input_opt
+    if not path:
+        die("no input file given")
+    p = Path(path)
+    raw = read_source(path)
+    if len(raw.split()) < 30:
+        die(f"{path} has fewer than 30 words; nothing to audit")
+    read, findings = analyze(raw)
+    nxt = []
+    for f in findings:
+        if f["check"] not in [n["check"] for n in nxt]:
+            nxt.append(f)
+        if len(nxt) == 3:
+            break
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issues"
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "file": str(p), "read": read, "findings": findings,
+                          "next_actions": [n["fix"] for n in nxt]}, indent=2))
     else:
-        print(f"\n{'='*60}")
-        print(f"  AI CITABILITY SCORE: {overall_score}/100 (Grade: {grade})")
-        print(f"{'='*60}")
-        print(f"  File: {filepath}")
-        print(f"  Word count: {word_count}")
-        print()
-
-        passed = sum(1 for v in extractability.values() if v["pass"])
-        print(f"  Extractability: {passed}/{len(extractability)} checks passed")
-
-        passed = sum(1 for v in authority.values() if v["pass"])
-        print(f"  Authority: {passed}/{len(authority)} checks passed")
-
-        passed = sum(1 for v in ai_patterns.values() if v["pass"])
-        print(f"  AI Patterns: {passed}/{len(ai_patterns)} checks passed")
-
-        if args.verbose:
-            print(f"\n  --- Extractability Details ---")
-            for key, val in extractability.items():
-                status = "PASS" if val["pass"] else "FAIL"
-                print(f"  [{status}] {key}: {val['detail']}")
-
-            print(f"\n  --- Authority Details ---")
-            for key, val in authority.items():
-                status = "PASS" if val["pass"] else "FAIL"
-                print(f"  [{status}] {key}: {val['detail']}")
-
-            print(f"\n  --- AI Pattern Details ---")
-            for key, val in ai_patterns.items():
-                status = "PASS" if val["pass"] else "FAIL"
-                print(f"  [{status}] {key}: {val['detail']}")
-
-        if recommendations:
-            print(f"\n  --- Recommendations ---")
-            for i, rec in enumerate(recommendations, 1):
-                print(f"  {i}. {rec}")
-
-        print()
+        print(f"Read {p}: {read['format']}, {read['words']} words, {read['h2_sections']} H2, "
+              f"{read['question_headings']} question headings, {read['numbered_steps']} numbered steps, {read['table_rows']} table rows")
+        for i, f in enumerate(findings, 1):
+            print(f"\n{i}. [{f['group']}] {f['check']}\n   Found: {f['quote']}\n   Rule: {f['rule']}\n   Fix: {f['fix']}")
+        if nxt:
+            print("\nNext actions:")
+            for i, n in enumerate(nxt, 1):
+                print(f"  {i}. {n['fix']}")
+        print(f"\n{verdict}")
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

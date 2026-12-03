@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Churn Prevention - Claude Skills</title>
-  <meta name="description" content="SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.">
+  <meta name="description" content="SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html">
   <meta property="og:title" content="Churn Prevention - Claude Skills">
-  <meta property="og:description" content="SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.">
+  <meta property="og:description" content="SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Churn Prevention", "description": "SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Churn Prevention", "description": "SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising, when you have exit survey or failed-payment data to analyze, or when sizing the revenue value of a lower churn rate or higher save rate.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Churn Prevention</h1>
-    <p class="page-subtitle">SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.</p>
+    <p class="page-subtitle">SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising, when you have exit survey or failed-payment data to analyze, or when sizing the revenue value of a lower churn rate or higher save rate.</p>
     <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">churn</span><span class="tag">retention</span><span class="tag">cancel-flow</span><span class="tag">dunning</span><span class="tag">payment-recovery</span><span class="tag">win-back</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Churn Prevention (Business &amp; Growth domain).
 
-SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.
+SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising, when you have exit survey or failed-payment data to analyze, or when sizing the revenue value of a lower churn rate or higher save rate.
 
 Production-grade SaaS churn reduction framework covering cancel flow architecture, dynamic save offer mapping, exit survey design, dunning sequence engineering, payment recovery optimization, win-back campaigns, and churn impact modeling. Addresses both voluntary churn (customers who decide to leave
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Churn Prevention (Business &amp; Growth domain).
 
-SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.
+SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising, when you have exit survey or failed-payment data to analyze, or when sizing the revenue value of a lower churn rate or higher save rate.
 
 Production-grade SaaS churn reduction framework covering cancel flow architecture, dynamic save offer mapping, exit survey design, dunning sequence engineering, payment recovery optimization, win-back campaigns, and churn impact modeling. Addresses both voluntary churn (customers who decide to leave
 
@@ -703,7 +705,7 @@ User selects exit reason →
 
 ## Dunning Sequence Engineering
 
-Failed payments cause 20-40% of total churn. Most of it is recoverable with proper dunning.
+Failed payments are a large share of total churn in many subscription businesses (the exact share varies; measure yours from billing data). Most of it is recoverable with proper dunning.
 
 ### Smart Retry Schedule
 
@@ -808,6 +810,8 @@ Risk Score = Sum of (Signal Weight x Signal Present)
 
 ## Metrics and Benchmarks
 
+Ranges in this section and in the tables above are working heuristics, not published benchmarks. Replace them with your own history.
+
 ### Key Metrics
 
 | Metric | Formula | Good | Excellent |
@@ -876,69 +880,88 @@ Example:
 
 ## Tool Reference
 
+All three tools run on your input, print a verdict line (`PASS` or `FIX n issues`) first, quote the numbers behind each finding and give a fix. Thresholds are internal heuristics, not published benchmarks, and are labelled as such in the output. `--format json` (or the legacy `--json`) prints the same content as JSON.
+
+**Exit codes:** `0` no findings, `1` findings to act on, `2` unusable input (missing file, invalid JSON, wrong shape, invalid number) with a one-line message on stderr.
+
 ### 1. churn_impact_calculator.py
 
-**Purpose:** Calculate the revenue impact of churn reduction at various improvement levels.
+Revenue impact of moving churn to a target and of a save rate. All four inputs are required; nothing is assumed.
 
 ```bash
-python scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --save-rate 20
-python scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --save-rate 20 --json
+python3 scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --target-churn 3.0 --save-rate 20
+python3 scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --target-churn 3.0 --save-rate 20 --involuntary-share 30 --format json
 ```
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--mrr` | Yes | Current monthly recurring revenue in dollars |
-| `--churn-rate` | Yes | Current monthly churn rate as percentage (e.g., 4.0 for 4%) |
-| `--save-rate` | No | Cancel flow save rate as percentage (default: 15) |
-| `--target-churn` | No | Target churn rate as percentage (default: current minus 1) |
-| `--json` | No | Output results as JSON |
+| `--mrr` | Yes | Current monthly recurring revenue |
+| `--churn-rate` | Yes | Current monthly churn, percent (4.0 = 4%) |
+| `--target-churn` | Yes | Target monthly churn, percent; must be below `--churn-rate` |
+| `--save-rate` | Yes | Cancel-flow save rate, percent. Treated as incremental to the churn rate; pass 0 if your churn already reflects saves |
+| `--involuntary-share` | No | Percent of churn that is failed payments; adds a recovery estimate only when given |
+| `--format` | No | `text` (default) or `json` |
+
+The model is linear (monthly x 12, no compounding). The retention figure is gross monthly retention, not NRR.
 
 ### 2. dunning_sequence_analyzer.py
 
-**Purpose:** Analyze dunning email sequence effectiveness and recommend retry timing optimizations.
+Recovery by failure reason and retry attempt, retry days actually used, payments never retried, unrecoverable failures retried.
 
 ```bash
-python scripts/dunning_sequence_analyzer.py dunning_data.json
-python scripts/dunning_sequence_analyzer.py dunning_data.json --json
+python3 scripts/dunning_sequence_analyzer.py assets/sample_dunning.json
+python3 scripts/dunning_sequence_analyzer.py your_dunning.json --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `dunning_data.json` | Yes | JSON file with failed payment and retry data |
-| `--json` | No | Output results as JSON |
+Input JSON (see `assets/sample_dunning.json`):
 
-**Input JSON format:**
 ```json
-{
-  &quot;failed_payments&quot;: [
-    {
-      &quot;payment_id&quot;: &quot;PAY-001&quot;,
-      &quot;amount&quot;: 99.00,
-      &quot;failure_reason&quot;: &quot;expired_card&quot;,
-      &quot;retry_attempts&quot;: [
-        {&quot;day&quot;: 0, &quot;recovered&quot;: false},
-        {&quot;day&quot;: 3, &quot;recovered&quot;: false},
-        {&quot;day&quot;: 7, &quot;recovered&quot;: true}
-      ]
-    }
-  ]
-}
+{&quot;failed_payments&quot;: [
+  {&quot;payment_id&quot;: &quot;PAY-001&quot;, &quot;amount&quot;: 99.00, &quot;failure_reason&quot;: &quot;expired_card&quot;,
+   &quot;retry_attempts&quot;: [{&quot;day&quot;: 3, &quot;recovered&quot;: false}, {&quot;day&quot;: 7, &quot;recovered&quot;: true}]}
+]}
 ```
+
+Attempts after a recovery are not counted. Missing `amount` is reported, not scored as zero. Per-reason rates are compared with internal heuristic rates only when a reason has at least 5 failures.
 
 ### 3. exit_survey_analyzer.py
 
-**Purpose:** Analyze exit survey responses to identify churn patterns, save offer effectiveness, and systemic issues.
+Reason concentration, completion, save rate overall and per reason, competitors named, features requested, plus a paste-ready reason-to-offer table.
 
 ```bash
-python scripts/exit_survey_analyzer.py survey_data.json
-python scripts/exit_survey_analyzer.py survey_data.json --json
+python3 scripts/exit_survey_analyzer.py assets/flawed_exit_survey.json --period &quot;Q1 2026&quot;
+python3 scripts/exit_survey_analyzer.py your_survey.json --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `survey_data.json` | Yes | JSON file with exit survey response data |
-| `--json` | No | Output results as JSON |
-| `--period` | No | Analysis period label (default: &quot;current&quot;) |
+Input JSON (see `assets/sample_exit_survey.json`): `{&quot;total_cancel_attempts&quot;: 66, &quot;responses&quot;: [{&quot;reason&quot;: &quot;PRICE&quot;, &quot;mrr&quot;: 99, &quot;saved&quot;: false}]}`. Reasons: PRICE, LOW_USAGE, MISSING_FEATURE, COMPETITOR, PROJECT_END, COMPLEXITY, TESTING, OTHER; anything else is counted as OTHER and flagged. Without `total_cancel_attempts` the completion rate is reported as not computed.
+
+Real output (excerpt) from the flawed sample, exit code 1:
+
+```text
+FIX 6 issues
+Exit survey analysis, period: unspecified
+Read 20 of 20 responses
+Completion 40.0% | save rate 5.0% (1 saved) | MRR at risk 1,880.00, saved 99.00
+
+Reasons
+Reason           Count      % Saved  Save%   MRR risk
+PRICE               11   55.0     0    0.0      1,089
+LOW_USAGE            5   25.0     0    0.0        245
+COMPETITOR           2   10.0     0    0.0        398
+MISSING_FEATURE      1    5.0     1  100.0         99
+OTHER                1    5.0     0    0.0         49
+
+Competitors named: Acme Billing (2)
+Features requested: SSO (1)
+
+Findings
+[CRITICAL] reason_concentration: PRICE = 11 of 20 responses (55.0%, limit 40%)
+    Fix: Treat PRICE as a product/pricing issue, not a cancel-flow issue: offer 30-50% off for 3 months or a cheaper plan; escalate the count to the owner of that area.
+[HIGH] survey_completion: 20 responses / 50 cancel attempts = 40.0% (minimum 70%)
+    ...
+```
+
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2. `assets/contract.json` lists every run; check with `python3 scripts/skill_contract_check.py --skill business-growth/churn-prevention`.
 
 ---
 
@@ -1013,7 +1036,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Churn Prevention&quot;**
-   - Description: &quot;SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.&quot;
+   - Description: &quot;SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising, when you have exit survey or failed-payment data to analyze, or when sizing the revenue value of a lower churn rate or higher save rate.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1268,7 +1291,7 @@ User selects exit reason →
 
 ## Dunning Sequence Engineering
 
-Failed payments cause 20-40% of total churn. Most of it is recoverable with proper dunning.
+Failed payments are a large share of total churn in many subscription businesses (the exact share varies; measure yours from billing data). Most of it is recoverable with proper dunning.
 
 ### Smart Retry Schedule
 
@@ -1373,6 +1396,8 @@ Risk Score = Sum of (Signal Weight x Signal Present)
 
 ## Metrics and Benchmarks
 
+Ranges in this section and in the tables above are working heuristics, not published benchmarks. Replace them with your own history.
+
 ### Key Metrics
 
 | Metric | Formula | Good | Excellent |
@@ -1441,69 +1466,88 @@ Example:
 
 ## Tool Reference
 
+All three tools run on your input, print a verdict line (`PASS` or `FIX n issues`) first, quote the numbers behind each finding and give a fix. Thresholds are internal heuristics, not published benchmarks, and are labelled as such in the output. `--format json` (or the legacy `--json`) prints the same content as JSON.
+
+**Exit codes:** `0` no findings, `1` findings to act on, `2` unusable input (missing file, invalid JSON, wrong shape, invalid number) with a one-line message on stderr.
+
 ### 1. churn_impact_calculator.py
 
-**Purpose:** Calculate the revenue impact of churn reduction at various improvement levels.
+Revenue impact of moving churn to a target and of a save rate. All four inputs are required; nothing is assumed.
 
 ```bash
-python scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --save-rate 20
-python scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --save-rate 20 --json
+python3 scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --target-churn 3.0 --save-rate 20
+python3 scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --target-churn 3.0 --save-rate 20 --involuntary-share 30 --format json
 ```
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--mrr` | Yes | Current monthly recurring revenue in dollars |
-| `--churn-rate` | Yes | Current monthly churn rate as percentage (e.g., 4.0 for 4%) |
-| `--save-rate` | No | Cancel flow save rate as percentage (default: 15) |
-| `--target-churn` | No | Target churn rate as percentage (default: current minus 1) |
-| `--json` | No | Output results as JSON |
+| `--mrr` | Yes | Current monthly recurring revenue |
+| `--churn-rate` | Yes | Current monthly churn, percent (4.0 = 4%) |
+| `--target-churn` | Yes | Target monthly churn, percent; must be below `--churn-rate` |
+| `--save-rate` | Yes | Cancel-flow save rate, percent. Treated as incremental to the churn rate; pass 0 if your churn already reflects saves |
+| `--involuntary-share` | No | Percent of churn that is failed payments; adds a recovery estimate only when given |
+| `--format` | No | `text` (default) or `json` |
+
+The model is linear (monthly x 12, no compounding). The retention figure is gross monthly retention, not NRR.
 
 ### 2. dunning_sequence_analyzer.py
 
-**Purpose:** Analyze dunning email sequence effectiveness and recommend retry timing optimizations.
+Recovery by failure reason and retry attempt, retry days actually used, payments never retried, unrecoverable failures retried.
 
 ```bash
-python scripts/dunning_sequence_analyzer.py dunning_data.json
-python scripts/dunning_sequence_analyzer.py dunning_data.json --json
+python3 scripts/dunning_sequence_analyzer.py assets/sample_dunning.json
+python3 scripts/dunning_sequence_analyzer.py your_dunning.json --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `dunning_data.json` | Yes | JSON file with failed payment and retry data |
-| `--json` | No | Output results as JSON |
+Input JSON (see `assets/sample_dunning.json`):
 
-**Input JSON format:**
 ```json
-{
-  &quot;failed_payments&quot;: [
-    {
-      &quot;payment_id&quot;: &quot;PAY-001&quot;,
-      &quot;amount&quot;: 99.00,
-      &quot;failure_reason&quot;: &quot;expired_card&quot;,
-      &quot;retry_attempts&quot;: [
-        {&quot;day&quot;: 0, &quot;recovered&quot;: false},
-        {&quot;day&quot;: 3, &quot;recovered&quot;: false},
-        {&quot;day&quot;: 7, &quot;recovered&quot;: true}
-      ]
-    }
-  ]
-}
+{&quot;failed_payments&quot;: [
+  {&quot;payment_id&quot;: &quot;PAY-001&quot;, &quot;amount&quot;: 99.00, &quot;failure_reason&quot;: &quot;expired_card&quot;,
+   &quot;retry_attempts&quot;: [{&quot;day&quot;: 3, &quot;recovered&quot;: false}, {&quot;day&quot;: 7, &quot;recovered&quot;: true}]}
+]}
 ```
+
+Attempts after a recovery are not counted. Missing `amount` is reported, not scored as zero. Per-reason rates are compared with internal heuristic rates only when a reason has at least 5 failures.
 
 ### 3. exit_survey_analyzer.py
 
-**Purpose:** Analyze exit survey responses to identify churn patterns, save offer effectiveness, and systemic issues.
+Reason concentration, completion, save rate overall and per reason, competitors named, features requested, plus a paste-ready reason-to-offer table.
 
 ```bash
-python scripts/exit_survey_analyzer.py survey_data.json
-python scripts/exit_survey_analyzer.py survey_data.json --json
+python3 scripts/exit_survey_analyzer.py assets/flawed_exit_survey.json --period &quot;Q1 2026&quot;
+python3 scripts/exit_survey_analyzer.py your_survey.json --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `survey_data.json` | Yes | JSON file with exit survey response data |
-| `--json` | No | Output results as JSON |
-| `--period` | No | Analysis period label (default: &quot;current&quot;) |
+Input JSON (see `assets/sample_exit_survey.json`): `{&quot;total_cancel_attempts&quot;: 66, &quot;responses&quot;: [{&quot;reason&quot;: &quot;PRICE&quot;, &quot;mrr&quot;: 99, &quot;saved&quot;: false}]}`. Reasons: PRICE, LOW_USAGE, MISSING_FEATURE, COMPETITOR, PROJECT_END, COMPLEXITY, TESTING, OTHER; anything else is counted as OTHER and flagged. Without `total_cancel_attempts` the completion rate is reported as not computed.
+
+Real output (excerpt) from the flawed sample, exit code 1:
+
+```text
+FIX 6 issues
+Exit survey analysis, period: unspecified
+Read 20 of 20 responses
+Completion 40.0% | save rate 5.0% (1 saved) | MRR at risk 1,880.00, saved 99.00
+
+Reasons
+Reason           Count      % Saved  Save%   MRR risk
+PRICE               11   55.0     0    0.0      1,089
+LOW_USAGE            5   25.0     0    0.0        245
+COMPETITOR           2   10.0     0    0.0        398
+MISSING_FEATURE      1    5.0     1  100.0         99
+OTHER                1    5.0     0    0.0         49
+
+Competitors named: Acme Billing (2)
+Features requested: SSO (1)
+
+Findings
+[CRITICAL] reason_concentration: PRICE = 11 of 20 responses (55.0%, limit 40%)
+    Fix: Treat PRICE as a product/pricing issue, not a cancel-flow issue: offer 30-50% off for 3 months or a cheaper plan; escalate the count to the owner of that area.
+[HIGH] survey_completion: 20 responses / 50 cancel attempts = 40.0% (minimum 70%)
+    ...
+```
+
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2. `assets/contract.json` lists every run; check with `python3 scripts/skill_contract_check.py --skill business-growth/churn-prevention`.
 
 ---
 
@@ -1578,7 +1622,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Churn Prevention&quot;**
-   - Description: &quot;SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture, dunning sequences, payment recovery, win-back campaigns, and churn impact modeling.&quot;
+   - Description: &quot;SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning sequences, payment recovery, win-back campaigns and churn impact modeling. Use when monthly churn is rising, when you have exit survey or failed-payment data to analyze, or when sizing the revenue value of a lower churn rate or higher save rate.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1639,7 +1683,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-growth/churn-prevention/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: design and analyze the financial structure of go-to-market channels. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Commercial policy: the governance framework defining what terms sales can offer and what...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis covering product teardowns, 12-dimension scoring rubric, feature...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Create competitor comparison and alternative pages for SEO and sales enablement. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Generate business documents — contracts, proposals, SOWs, NDAs, MSAs — with jurisdiction-aware...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Monitors customer health, predicts churn risk, and identifies expansion opportunities using...</p></a></div>
+  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: model the net contribution of a deal per channel, check a partner tier...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis: 12-dimension evidence-backed scoring, feature comparison...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Plan, write and check competitor comparison and alternative pages for SEO and sales enablement;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Draft contracts, proposals, SOWs, NDAs and MSAs with jurisdiction-aware clauses (US, EU, UK,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Scores customer health, flags churn warning signals and ranks expansion opportunities from a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-growth/churn-prevention/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

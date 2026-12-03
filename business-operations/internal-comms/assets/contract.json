@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/announcement_auditor.py",
+      "args": [
+        "assets/sample_announcement.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/announcement_auditor.py",
+      "args": [
+        "assets/flawed_announcement.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/announcement_auditor.py",
+      "args": [
+        "assets/malformed_announcement.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/announcement_auditor.py",
+      "args": [
+        "assets/flawed_announcement.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/announcement_auditor.py",
+      "args": [
+        "assets/sample_announcement.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/comms_sequencer.py",
+      "args": [
+        "assets/sample_change.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/comms_sequencer.py",
+      "args": [
+        "assets/flawed_change.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/comms_sequencer.py",
+      "args": [
+        "assets/malformed_change.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/comms_sequencer.py",
+      "args": [
+        "assets/flawed_change.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/comms_sequencer.py",
+      "args": [
+        "assets/sample_change.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/channel_fit_scorer.py",
+      "args": [
+        "assets/sample_message_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/channel_fit_scorer.py",
+      "args": [
+        "assets/flawed_message_profile.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/channel_fit_scorer.py",
+      "args": [
+        "assets/malformed_message_profile.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/channel_fit_scorer.py",
+      "args": [
+        "assets/flawed_message_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/channel_fit_scorer.py",
+      "args": [
+        "assets/sample_message_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

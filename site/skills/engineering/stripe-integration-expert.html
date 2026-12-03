@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Stripe Integration Expert - Claude Skills</title>
-  <meta name="description" content="Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling we">
+  <meta name="description" content="Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/stripe-integration-expert.html">
   <meta property="og:title" content="Stripe Integration Expert - Claude Skills">
-  <meta property="og:description" content="Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling we">
+  <meta property="og:description" content="Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/stripe-integration-expert.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Stripe Integration Expert", "description": "Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling webhooks, or testing with Stripe CLI.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/stripe-integration-expert.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Stripe Integration Expert", "description": "Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a Stripe webhook handler or integration for missing safeguards (signature check, dedup, idempotency keys, pinned API version), or generating checkout boilerplate.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/stripe-integration-expert.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Stripe Integration Expert</h1>
-    <p class="page-subtitle">Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling webhooks, or testing with Stripe CLI.</p>
+    <p class="page-subtitle">Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a Stripe webhook handler or integration for missing safeguards (signature check, dedup, idempotency keys, pinned API version), or generating checkout boilerplate.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">stripe</span><span class="tag">payments</span><span class="tag">subscriptions</span><span class="tag">webhooks</span><span class="tag">billing</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Stripe Integration Expert (Engineering domain).
 
-Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling webhooks, or testing with Stripe CLI.
+Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a Stripe webhook handler or integration for missing safeguards (signature check, dedup, idempotency keys, pinned API version), or generating checkout boilerplate.
 
 The agent builds production-grade Stripe integrations for SaaS billing: subscription lifecycle management with trials and proration, idempotent webhook handlers, usage-based metered billing, Checkout sessions, Customer Portal, dunning recovery, and SCA/3D Secure compliance. Provides patterns for Nex
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Stripe Integration Expert (Engineering domain).
 
-Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling webhooks, or testing with Stripe CLI.
+Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a Stripe webhook handler or integration for missing safeguards (signature check, dedup, idempotency keys, pinned API version), or generating checkout boilerplate.
 
 The agent builds production-grade Stripe integrations for SaaS billing: subscription lifecycle management with trials and proration, idempotent webhook handlers, usage-based metered billing, Checkout sessions, Customer Portal, dunning recovery, and SCA/3D Secure compliance. Provides patterns for Nex
 
@@ -496,21 +498,39 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 Three stdlib CLIs. The two checkers are regex-based: they confirm the common safeguards are
 present, not that they are correct, so read the flagged handler before declaring it fixed.
+Each finding quotes the offending line (`Input:`), names the rule and gives a concrete fix; the
+text report ends with up to three ranked next actions and one verdict line.
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `scripts/webhook_validator.py` | Webhook handler check: signature verification, event dedup, required billing events, 200-on-error, hardcoded `whsec_` secrets (`--json`, `--strict` fails on warnings) | `python scripts/webhook_validator.py assets/sample_project_flawed` |
-| `scripts/integration_auditor.py` | Integration audit: hardcoded keys, unpinned `apiVersion`, missing idempotency keys, hardcoded price IDs, checkout without metadata, `.env` exposure (`--json`, `--severity critical/warning/info`) | `python scripts/integration_auditor.py assets/sample_project_sound` |
-| `scripts/checkout_scaffolder.py` | Generate checkout, webhook, subscription, portal and usage (meter events) code for `nextjs`, `express` or `django` (`--features`, `--all`, `--json`, `--list-features`) | `python scripts/checkout_scaffolder.py --framework nextjs --features checkout,webhooks` |
+| `scripts/webhook_validator.py` | Webhook handler check: signature verification, event dedup (comments do not count), required billing events, 200-on-error, hardcoded `whsec_` secrets. Finds handlers by path or by `constructEvent` / `stripe-signature` in the content. Flags: `--format text\|json` (`--json` alias), `--strict` fails on warnings | `python3 scripts/webhook_validator.py assets/sample_project_flawed` |
+| `scripts/integration_auditor.py` | Integration audit: hardcoded keys (masked in output), unpinned `apiVersion`, missing idempotency keys, hardcoded price IDs, checkout without metadata, `.env` exposure. Flags: `--format text\|json`, `--severity critical/warning/info` | `python3 scripts/integration_auditor.py assets/sample_project_sound` |
+| `scripts/checkout_scaffolder.py` | Generate checkout, webhook, subscription, portal and usage (meter events) code for `nextjs`, `express` or `django`. Flags: `--framework`, `--features`, `--all`, `--format text\|json`, `--list-features` | `python3 scripts/checkout_scaffolder.py --framework nextjs --features checkout,webhooks` |
 
-Exit codes: `0` pass; `1` critical findings (validator: also warnings under `--strict`, or
-no webhook handler found); `2` bad input (path is not a directory, unknown feature). The
-auditor exits `0` with status `NO_STRIPE_CODE` when the target contains no Stripe code, so
-check the status rather than the exit code alone.
+Real output (`python3 scripts/integration_auditor.py assets/sample_project_flawed`, trimmed):
 
-Samples: `assets/sample_project_flawed/` (unverified payload, no dedup, 5 billing events
-missing, unpinned version, no checkout metadata) exits 1 on both checkers;
-`assets/sample_project_sound/` exits 0 on both.
+```
+  [CRITICAL] META-001: Checkout session created without metadata in stripe_webhook.ts. ... (stripe_webhook.ts:20)
+    Input: return stripe.checkout.sessions.create({
+    Fix: Add `metadata: { userId: user.id }` next to mode/line_items in that create() call ...
+  [WARNING]  PRICE-001: Hardcoded price ID found: stripe_webhook.ts:23 (stripe_webhook.ts:23)
+    Input: line_items: [{ price: &quot;price_1PbasicMonthly&quot;, quantity: 1 }],
+Summary: 1 critical, 4 warnings, 0 info, 0 passed
+Status: FAIL
+FIX 5 issues (1 critical)
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean (`PASS`, or warnings only). The scaffolder exits 0 on success. |
+| `1` | Findings to act on: critical findings (also warnings under `--strict`); the validator also exits 1 when source exists but no webhook handler is found. |
+| `2` | Unusable input: not a directory, no source files, no Stripe code in the project, unknown framework or feature. Prints `BLOCKED: &lt;reason&gt;`. |
+
+Samples: `assets/sample_project_sound/` exits 0, `assets/sample_project_flawed/` exits 1 and
+`assets/sample_project_malformed/` (no source code) exits 2 on both checkers.
+`assets/contract.json` lists every run.
 
 Before writing code that names an API version or a newer Stripe feature, check Stripe&#x27;s API
 changelog: pinned versions and billing APIs change yearly, and the references here are a
@@ -521,8 +541,8 @@ snapshot.
 1. Settle the Clarify First inputs, then generate the pieces you need with `checkout_scaffolder.py` (or adapt the reference code).
 2. Run both checkers on the project and fix every critical finding:
    ```bash
-   python scripts/webhook_validator.py path/to/project --strict
-   python scripts/integration_auditor.py path/to/project --severity warning
+   python3 scripts/webhook_validator.py path/to/project --strict
+   python3 scripts/integration_auditor.py path/to/project --severity warning
    ```
 3. Test end to end with the Stripe CLI (`stripe listen --forward-to localhost:3000/api/webhooks/stripe`, then `stripe trigger invoice.payment_failed`) and verify that each handled event changes local state exactly once, including on a replay.
 4. Done when both checkers exit 0, replayed events are no-ops, a failed handler returns 5xx and Stripe retries it, and the pinned `apiVersion` is the version your SDK ships with (2026-10-28.endive for stripe-node 23.1.0, as of November 2026).
@@ -584,6 +604,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/integration_auditor.py` | Integration anti-pattern audit |
 | `scripts/checkout_scaffolder.py` | Framework boilerplate generator |
 | `assets/sample_project_flawed/stripe_webhook.ts` | Flawed handler and checkout (checkers exit 1) |
+| `assets/sample_project_malformed/notes.txt` | No source code (checkers exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/sample_project_sound/stripe_webhook.ts` | Sound handler and checkout (checkers exit 0) |
 | `references/*.md` | Payment flows, subscriptions and meters, webhooks, testing |
 
@@ -613,7 +635,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Stripe Integration Expert&quot;**
-   - Description: &quot;Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling webhooks, or testing with Stripe CLI.&quot;
+   - Description: &quot;Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a Stripe webhook handler or integration for missing safeguards (signature check, dedup, idempotency keys, pinned API version), or generating checkout boilerplate.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -671,21 +693,39 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 Three stdlib CLIs. The two checkers are regex-based: they confirm the common safeguards are
 present, not that they are correct, so read the flagged handler before declaring it fixed.
+Each finding quotes the offending line (`Input:`), names the rule and gives a concrete fix; the
+text report ends with up to three ranked next actions and one verdict line.
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `scripts/webhook_validator.py` | Webhook handler check: signature verification, event dedup, required billing events, 200-on-error, hardcoded `whsec_` secrets (`--json`, `--strict` fails on warnings) | `python scripts/webhook_validator.py assets/sample_project_flawed` |
-| `scripts/integration_auditor.py` | Integration audit: hardcoded keys, unpinned `apiVersion`, missing idempotency keys, hardcoded price IDs, checkout without metadata, `.env` exposure (`--json`, `--severity critical/warning/info`) | `python scripts/integration_auditor.py assets/sample_project_sound` |
-| `scripts/checkout_scaffolder.py` | Generate checkout, webhook, subscription, portal and usage (meter events) code for `nextjs`, `express` or `django` (`--features`, `--all`, `--json`, `--list-features`) | `python scripts/checkout_scaffolder.py --framework nextjs --features checkout,webhooks` |
+| `scripts/webhook_validator.py` | Webhook handler check: signature verification, event dedup (comments do not count), required billing events, 200-on-error, hardcoded `whsec_` secrets. Finds handlers by path or by `constructEvent` / `stripe-signature` in the content. Flags: `--format text\|json` (`--json` alias), `--strict` fails on warnings | `python3 scripts/webhook_validator.py assets/sample_project_flawed` |
+| `scripts/integration_auditor.py` | Integration audit: hardcoded keys (masked in output), unpinned `apiVersion`, missing idempotency keys, hardcoded price IDs, checkout without metadata, `.env` exposure. Flags: `--format text\|json`, `--severity critical/warning/info` | `python3 scripts/integration_auditor.py assets/sample_project_sound` |
+| `scripts/checkout_scaffolder.py` | Generate checkout, webhook, subscription, portal and usage (meter events) code for `nextjs`, `express` or `django`. Flags: `--framework`, `--features`, `--all`, `--format text\|json`, `--list-features` | `python3 scripts/checkout_scaffolder.py --framework nextjs --features checkout,webhooks` |
 
-Exit codes: `0` pass; `1` critical findings (validator: also warnings under `--strict`, or
-no webhook handler found); `2` bad input (path is not a directory, unknown feature). The
-auditor exits `0` with status `NO_STRIPE_CODE` when the target contains no Stripe code, so
-check the status rather than the exit code alone.
+Real output (`python3 scripts/integration_auditor.py assets/sample_project_flawed`, trimmed):
 
-Samples: `assets/sample_project_flawed/` (unverified payload, no dedup, 5 billing events
-missing, unpinned version, no checkout metadata) exits 1 on both checkers;
-`assets/sample_project_sound/` exits 0 on both.
+```
+  [CRITICAL] META-001: Checkout session created without metadata in stripe_webhook.ts. ... (stripe_webhook.ts:20)
+    Input: return stripe.checkout.sessions.create({
+    Fix: Add `metadata: { userId: user.id }` next to mode/line_items in that create() call ...
+  [WARNING]  PRICE-001: Hardcoded price ID found: stripe_webhook.ts:23 (stripe_webhook.ts:23)
+    Input: line_items: [{ price: &quot;price_1PbasicMonthly&quot;, quantity: 1 }],
+Summary: 1 critical, 4 warnings, 0 info, 0 passed
+Status: FAIL
+FIX 5 issues (1 critical)
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean (`PASS`, or warnings only). The scaffolder exits 0 on success. |
+| `1` | Findings to act on: critical findings (also warnings under `--strict`); the validator also exits 1 when source exists but no webhook handler is found. |
+| `2` | Unusable input: not a directory, no source files, no Stripe code in the project, unknown framework or feature. Prints `BLOCKED: &lt;reason&gt;`. |
+
+Samples: `assets/sample_project_sound/` exits 0, `assets/sample_project_flawed/` exits 1 and
+`assets/sample_project_malformed/` (no source code) exits 2 on both checkers.
+`assets/contract.json` lists every run.
 
 Before writing code that names an API version or a newer Stripe feature, check Stripe&#x27;s API
 changelog: pinned versions and billing APIs change yearly, and the references here are a
@@ -696,8 +736,8 @@ snapshot.
 1. Settle the Clarify First inputs, then generate the pieces you need with `checkout_scaffolder.py` (or adapt the reference code).
 2. Run both checkers on the project and fix every critical finding:
    ```bash
-   python scripts/webhook_validator.py path/to/project --strict
-   python scripts/integration_auditor.py path/to/project --severity warning
+   python3 scripts/webhook_validator.py path/to/project --strict
+   python3 scripts/integration_auditor.py path/to/project --severity warning
    ```
 3. Test end to end with the Stripe CLI (`stripe listen --forward-to localhost:3000/api/webhooks/stripe`, then `stripe trigger invoice.payment_failed`) and verify that each handled event changes local state exactly once, including on a replay.
 4. Done when both checkers exit 0, replayed events are no-ops, a failed handler returns 5xx and Stripe retries it, and the pinned `apiVersion` is the version your SDK ships with (2026-10-28.endive for stripe-node 23.1.0, as of November 2026).
@@ -759,6 +799,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/integration_auditor.py` | Integration anti-pattern audit |
 | `scripts/checkout_scaffolder.py` | Framework boilerplate generator |
 | `assets/sample_project_flawed/stripe_webhook.ts` | Flawed handler and checkout (checkers exit 1) |
+| `assets/sample_project_malformed/notes.txt` | No source code (checkers exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/sample_project_sound/stripe_webhook.ts` | Sound handler and checkout (checkers exit 0) |
 | `references/*.md` | Payment flows, subscriptions and meters, webhooks, testing |
 
@@ -788,7 +830,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Stripe Integration Expert&quot;**
-   - Description: &quot;Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, handling webhooks, or testing with Stripe CLI.&quot;
+   - Description: &quot;Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage- based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building billing, auditing a Stripe webhook handler or integration for missing safeguards (signature check, dedup, idempotency keys, pinned API version), or generating checkout boilerplate.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -849,7 +891,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/stripe-integration-expert/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/stripe-integration-expert/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

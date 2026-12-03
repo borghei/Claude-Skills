@@ -24,256 +24,125 @@ This guide covers the 14 production-ready product management skills and their Py
 
 **Total Tools:** 36 Python automation tools (stdlib only)
 
+All commands below run as written from the repository root. Samples live in each skill's `assets/`;
+replace them with your own files.
+
+## Agents
+
+Three agents ship in `product-team/agents/` and install with the plugin. Each locates your files
+first and stops with a list of what is missing.
+
+| Agent | Job | Skills it preloads |
+|-------|-----|--------------------|
+| `cs-product-manager` | Prioritise, write PRDs, audit and translate roadmaps, mine interviews | product-manager-toolkit, roadmap-communicator |
+| `cs-ux-researcher` | Evidence-cited personas, themes, journey maps, SUS and task findings | ux-researcher-designer, research-summarizer, product-designer |
+| `cs-design-lead` | Critique, design direction, tokens and contrast, accessibility | product-designer, design-direction, ui-design-system |
+
+Metrics and experiment questions go to `cs-data-analyst` in the data-analytics plugin. Check an
+agent with `python3 scripts/agent_check.py product-team/agents/<file>`.
+
+`product-strategist` (OKR cascade) and `agile-product-owner` (story generator) print template text
+from built-in defaults rather than analysing your input, so no agent uses them. The
+roadmap-communicator, product-analytics and research-summarizer tools exit 0 on an empty `{}` and
+crash on a JSON list; check their item counts against your file.
+
 ## Python Automation Tools
 
-### 1. RICE Prioritizer (`product-manager-toolkit/scripts/rice_prioritizer.py`)
+### 1. RICE prioritizer (`product-manager-toolkit/scripts/rice_prioritizer.py`)
 
-**Purpose:** RICE framework implementation for feature prioritization
+Scores `name, reach, impact, confidence, effort` rows, flags untested confidence, zero reach,
+duplicates and over-capacity work, and packs a roadmap. Exit 0 clean, 1 findings, 2 bad input.
 
-**Formula:** (Reach × Impact × Confidence) / Effort
-
-**Features:**
-- Portfolio analysis (quick wins vs big bets)
-- Quarterly roadmap generation
-- Capacity planning (story points or dev days)
-- CSV input/output for Jira/Linear integration
-- JSON export for dashboards
-
-**Usage:**
 ```bash
-# Basic prioritization
-python product-manager-toolkit/scripts/rice_prioritizer.py features.csv
-
-# With capacity planning
-python product-manager-toolkit/scripts/rice_prioritizer.py features.csv --capacity 20
-
-# JSON output
-python product-manager-toolkit/scripts/rice_prioritizer.py features.csv --output json
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py product-team/product-manager-toolkit/assets/sample_features.csv
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py product-team/product-manager-toolkit/assets/sample_features.csv --capacity 20 --format json
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py product-team/product-manager-toolkit/assets/flawed_features.csv   # exit 1
 ```
 
-**CSV Format:**
-```csv
-feature,reach,impact,confidence,effort
-User Dashboard,500,3,0.8,5
-API Rate Limiting,1000,2,0.9,3
-Dark Mode,300,1,1.0,2
-```
+### 2. Customer interview analyzer (`product-manager-toolkit/scripts/customer_interview_analyzer.py`)
 
-### 2. Customer Interview Analyzer (`product-manager-toolkit/scripts/customer_interview_analyzer.py`)
+Extracts pain points, requests and quotes from a labelled transcript and flags leading or
+hypothetical questions.
 
-**Purpose:** NLP-based interview transcript analysis
-
-**Features:**
-- Pain point extraction with severity scoring
-- Feature request identification
-- Sentiment analysis
-- Theme extraction
-- Jobs-to-be-done pattern recognition
-
-**Usage:**
 ```bash
-# Analyze transcript
-python product-manager-toolkit/scripts/customer_interview_analyzer.py interview.txt
-
-# JSON output
-python product-manager-toolkit/scripts/customer_interview_analyzer.py interview.txt json
+python3 product-team/product-manager-toolkit/scripts/customer_interview_analyzer.py product-team/product-manager-toolkit/assets/sample_interview.txt
+python3 product-team/product-manager-toolkit/scripts/customer_interview_analyzer.py product-team/product-manager-toolkit/assets/flawed_interview.txt --format json   # exit 1
 ```
 
-### 3. User Story Generator (`agile-product-owner/scripts/user_story_generator.py`)
+### 3. Persona generator (`ux-researcher-designer/scripts/persona_generator.py`)
 
-**Purpose:** INVEST-compliant user story generation
+Builds personas only from rows you supply; every attribute cites its rows.
 
-**Features:**
-- Sprint planning with capacity allocation
-- Epic breakdown into deliverable stories
-- Acceptance criteria generation
-- Story point estimation
-- Priority scoring
-
-**Usage:**
 ```bash
-# Interactive mode
-python agile-product-owner/scripts/user_story_generator.py
-
-# Sprint planning (30 story points)
-python agile-product-owner/scripts/user_story_generator.py sprint 30
+python3 product-team/ux-researcher-designer/scripts/persona_generator.py product-team/ux-researcher-designer/assets/sample_research.json --segment-by segment
+python3 product-team/ux-researcher-designer/scripts/persona_generator.py product-team/ux-researcher-designer/assets/flawed_research.json --format json   # exit 1
 ```
 
-**Output Format:**
-```
-US-001: As a user, I want to...
-Priority: High | Points: 5
-Acceptance Criteria:
-- Given... When... Then...
-```
+### 4. Product designer (`product-designer/scripts/`)
 
-### 4. OKR Cascade Generator (`product-strategist/scripts/okr_cascade_generator.py`)
+Journey map, SUS and task scoring, and heuristic critique. Every finding quotes the input and
+carries a fix. Exit 0 clean, 1 findings, 2 bad input.
 
-**Purpose:** Automated OKR hierarchy (company → product → team)
-
-**Features:**
-- Alignment scoring (vertical and horizontal)
-- Strategy templates (growth, retention, revenue, innovation)
-- Key result tracking
-- Progress visualization
-
-**Usage:**
 ```bash
-# Growth strategy OKRs
-python product-strategist/scripts/okr_cascade_generator.py growth
-
-# Retention strategy
-python product-strategist/scripts/okr_cascade_generator.py retention
+python3 product-team/product-designer/scripts/journey_mapper.py --stages product-team/product-designer/assets/sample_journey.json
+python3 product-team/product-designer/scripts/usability_scorer.py --sus-responses product-team/product-designer/assets/sample_sus.csv --task-data product-team/product-designer/assets/sample_tasks.csv
+python3 product-team/product-designer/scripts/design_critique.py --answers product-team/product-designer/assets/sample_critique_answers_flawed.json   # exit 1
 ```
 
-### 5. Persona Generator (`ux-researcher-designer/scripts/persona_generator.py`)
+### 5. Design tokens and contrast (`ui-design-system/scripts/`)
 
-**Purpose:** Data-driven persona creation from user research
-
-**Features:**
-- Demographic and psychographic profiling
-- Goals, pain points, and behavior patterns
-- User journey mapping integration
-- Empathy map generation
-
-**Usage:**
 ```bash
-# Interactive persona creation
-python ux-researcher-designer/scripts/persona_generator.py
-
-# JSON export
-python ux-researcher-designer/scripts/persona_generator.py --output json
+python3 product-team/ui-design-system/scripts/design_token_generator.py "#0066CC" modern json > tokens.json
+python3 product-team/ui-design-system/scripts/token_contrast_checker.py --tokens tokens.json
+python3 product-team/ui-design-system/scripts/token_contrast_checker.py --tokens product-team/ui-design-system/assets/sample_tokens_flawed.json   # exit 1
 ```
 
-### 6. Design Token Generator (`ui-design-system/scripts/design_token_generator.py`)
+### 6. Design direction (`design-direction/scripts/`)
 
-**Purpose:** Complete design token system from brand color
-
-**Features:**
-- Color palette generation (primary, secondary, neutrals)
-- Typography scale (font sizes, line heights, weights)
-- Spacing system (4px/8px grid)
-- Shadow and elevation tokens
-- Export formats: CSS, JSON, SCSS
-
-**Usage:**
 ```bash
-# Generate design tokens
-python ui-design-system/scripts/design_token_generator.py "#0066CC" modern css
-
-# SCSS output
-python ui-design-system/scripts/design_token_generator.py "#0066CC" modern scss
-
-# JSON for Figma integration
-python ui-design-system/scripts/design_token_generator.py "#0066CC" modern json
+python3 product-team/design-direction/scripts/design_recommender.py --brief product-team/design-direction/assets/sample_brief.json --format json > spec.json
+python3 product-team/design-direction/scripts/spec_renderer.py --spec spec.json --format markdown
+python3 product-team/design-direction/scripts/css_token_extractor.py --css product-team/design-direction/assets/sample_theme_flawed.css --format json > theme-tokens.json
+python3 product-team/design-direction/scripts/design_spec_checker.py --tokens theme-tokens.json --target AA   # exit 1
 ```
 
 ## Product Workflows
 
-### Workflow 1: Feature Prioritization
+### Feature prioritisation
 
 ```bash
-# 1. Collect feature requests
-cat feature-requests.csv
-
-# 2. Run RICE prioritization
-python product-manager-toolkit/scripts/rice_prioritizer.py features.csv --capacity 30
-
-# 3. Generate quarterly roadmap
-
-# 4. Create user stories for top priorities
-python agile-product-owner/scripts/user_story_generator.py sprint 30
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py product-team/product-manager-toolkit/assets/sample_features.csv --capacity 20
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py product-team/product-manager-toolkit/assets/sample_features.csv --format json > priorities.json
 ```
 
-### Workflow 2: User Research to Product
+### User research to design
 
 ```bash
-# 1. Conduct user interviews
-
-# 2. Analyze transcripts
-python product-manager-toolkit/scripts/customer_interview_analyzer.py interview-001.txt
-
-# 3. Generate personas
-python ux-researcher-designer/scripts/persona_generator.py
-
-# 4. Create OKRs based on insights
-python product-strategist/scripts/okr_cascade_generator.py growth
+python3 product-team/product-manager-toolkit/scripts/customer_interview_analyzer.py product-team/product-manager-toolkit/assets/sample_interview.txt
+python3 product-team/ux-researcher-designer/scripts/persona_generator.py product-team/ux-researcher-designer/assets/sample_research.json --segment-by segment
+python3 product-team/product-designer/scripts/journey_mapper.py --stages product-team/product-designer/assets/sample_journey.json
 ```
 
-### Workflow 3: Sprint Planning
+### Ship or hold a release
 
 ```bash
-# 1. Set sprint capacity (story points)
-CAPACITY=30
-
-# 2. Generate user stories
-python agile-product-owner/scripts/user_story_generator.py sprint $CAPACITY
-
-# 3. Export to Jira (via JSON)
-python product-manager-toolkit/scripts/rice_prioritizer.py features.csv --output json > priorities.json
-```
-
-## Integration Patterns
-
-### Jira Integration
-
-All tools support JSON output for Jira import:
-
-```bash
-# Export prioritized features
-python product-manager-toolkit/scripts/rice_prioritizer.py features.csv --output json > jira-import.json
-```
-
-### Figma Integration
-
-Design tokens export for Figma plugins:
-
-```bash
-# Generate tokens
-python ui-design-system/scripts/design_token_generator.py "#0066CC" modern json > design-tokens.json
-```
-
-### Confluence Documentation
-
-Use persona generator output for user documentation:
-
-```bash
-python ux-researcher-designer/scripts/persona_generator.py --output json > personas.json
+python3 product-team/product-designer/scripts/usability_scorer.py --sus-responses product-team/product-designer/assets/sample_sus_flawed.csv --task-data product-team/product-designer/assets/sample_tasks_flawed.csv   # exit 1
+python3 product-team/product-designer/scripts/design_critique.py --checklist --format json > checklist.json
 ```
 
 ## Quality Standards
 
-**All product Python tools must:**
-- CLI-first design for automation
-- Support both interactive and batch modes
-- JSON output for tool integration
-- Standard library only (minimal dependencies)
-- Actionable recommendations
-
-## Roadmap
-
-**Current (Phase 2):** 8 skills deployed with 15 tools
-
-**Completed (Phase 1):** 5 core skills with 6 tools
-**Completed (Phase 2):** 3 additional skills (ab-test-setup, design-system-lead, product-designer) with 9 new tools
-
-**Phase 3 (Q2 2026):** Advanced PM tools
-- Competitive analysis framework
-- Product-market fit assessment
-- Revenue impact calculator
-- Funnel conversion tracker
-- Cohort retention analyzer
-
-See `product_team_implementation_guide.md` for detailed plans.
+All product tools follow `standards/output-standard.md`: a verdict and exit code (0 clean, 1
+findings, 2 unusable input), input read from files, findings that quote the input with a fix, and
+`--format text|json`. Standard library only. Skills with scripts ship sound, flawed and malformed
+samples and an `assets/contract.json`; check one with
+`python3 scripts/skill_contract_check.py --skill product-team/product-designer`.
 
 ## Additional Resources
 
-- **Implementation Guide:** `product_team_implementation_guide.md`
-- **Real-World Scenario:** `REAL_WORLD_SCENARIO.md` (if exists)
-- **Main Documentation:** `../CLAUDE.md`
+- **Main documentation:** `../CLAUDE.md`
+- **Agent guide:** `../agents/CLAUDE.md`
 
 ---
 
-**Last Updated:** March 21, 2026
-**Skills Deployed:** 8/8 product skills production-ready
-**Total Tools:** 15 Python automation tools
+**Last Updated:** December 2026

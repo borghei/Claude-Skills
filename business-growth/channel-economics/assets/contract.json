@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/channel_common.py"],
+  "runs": [
+    {"tool": "scripts/channel_margin_calculator.py", "args": ["--deal", "assets/sample_deal.yaml", "--channel", "all"], "exit": 0},
+    {"tool": "scripts/channel_margin_calculator.py", "args": ["--deal", "assets/flawed_deal.yaml", "--channel", "all"], "exit": 1},
+    {"tool": "scripts/channel_margin_calculator.py", "args": ["--deal", "assets/malformed_deal.yaml", "--channel", "all"], "exit": 2},
+    {"tool": "scripts/channel_margin_calculator.py", "args": ["--deal", "assets/flawed_deal.yaml", "--channel", "all", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/partner_tier_economics.py", "args": ["--tiers", "assets/sample_tiers.yaml"], "exit": 0},
+    {"tool": "scripts/partner_tier_economics.py", "args": ["--tiers", "assets/flawed_tiers.yaml"], "exit": 1},
+    {"tool": "scripts/partner_tier_economics.py", "args": ["--tiers", "assets/malformed_tiers.yaml"], "exit": 2},
+    {"tool": "scripts/partner_tier_economics.py", "args": ["--tiers", "assets/flawed_tiers.yaml", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/channel_mix_optimizer.py", "args": ["--revenue", "assets/sample_revenue.csv"], "exit": 0},
+    {"tool": "scripts/channel_mix_optimizer.py", "args": ["--revenue", "assets/flawed_revenue.csv"], "exit": 1},
+    {"tool": "scripts/channel_mix_optimizer.py", "args": ["--revenue", "assets/malformed_revenue.csv"], "exit": 2},
+    {"tool": "scripts/channel_mix_optimizer.py", "args": ["--revenue", "assets/flawed_revenue.csv", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

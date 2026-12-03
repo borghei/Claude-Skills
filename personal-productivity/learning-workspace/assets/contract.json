@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/workspace_scaffolder.py",
+      "args": [
+        "--input",
+        "assets/sample_workspace_spec.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/workspace_scaffolder.py",
+      "args": [
+        "--input",
+        "assets/flawed_workspace_spec.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/workspace_scaffolder.py",
+      "args": [
+        "--input",
+        "assets/malformed_workspace_spec.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/workspace_scaffolder.py",
+      "args": [
+        "--input",
+        "assets/flawed_workspace_spec.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/review_scheduler.py",
+      "args": [
+        "--input",
+        "assets/sample_learning_record.json",
+        "--today",
+        "2026-11-08"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/review_scheduler.py",
+      "args": [
+        "--input",
+        "assets/flawed_learning_record.json",
+        "--today",
+        "2026-11-08"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/review_scheduler.py",
+      "args": [
+        "--input",
+        "assets/malformed_learning_record.json",
+        "--today",
+        "2026-11-08"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/review_scheduler.py",
+      "args": [
+        "--input",
+        "assets/flawed_learning_record.json",
+        "--today",
+        "2026-11-08",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

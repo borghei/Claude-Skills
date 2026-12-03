@@ -2,14 +2,19 @@
 """
 Negotiation Position Analyzer
 
-Analyzes contract text and classifies each provision as provider-favorable,
-balanced, or client-favorable based on keyword patterns and structural analysis.
-Generates a position map and recommended negotiation priorities.
+Reads contract text and classifies the terms it finds in five provisions
+(liability, IP ownership, payment, SLA, warranties) as provider-favorable,
+balanced or client-favorable. Every finding quotes the sentence it came from,
+names the rule, and gives an opening ask.
 
 Usage:
-    python negotiation_position_analyzer.py contract_draft.txt
-    python negotiation_position_analyzer.py contract_draft.txt --json
-    python negotiation_position_analyzer.py contract_draft.txt --perspective client
+    python3 negotiation_position_analyzer.py contract.txt
+    python3 negotiation_position_analyzer.py contract.txt --perspective provider
+    python3 negotiation_position_analyzer.py contract.txt --format json
+
+Exit codes: 0 no term works against your side, 1 at least one does,
+2 unusable input (missing, unreadable, too short, or no contract terms found).
+The indicator weights are an internal heuristic, not a market benchmark.
 """
 
 import argparse
@@ -93,9 +98,6 @@ POSITION_INDICATORS: Dict[str, List[Tuple[str, float, str]]] = {
         (r"(?i)\bmost[- ]?favou?red[- ]?(?:customer|nation)", 1.5, "MFN pricing favors client"),
     ],
     "sla": [
-        (r"(?i)\b99\.9{2,}%?\s+(?:uptime|availability)", 1.5, "99.99%+ uptime commitment favors client"),
-        (r"(?i)\b99\.9%?\s+(?:uptime|availability)", 0.5, "99.9% uptime is moderately client-favorable"),
-        (r"(?i)\b99\.?5?%?\s+(?:uptime|availability)", -0.5, "99.5% or lower uptime favors provider"),
         (r"(?i)\bservice\s+credit(?:s)?\s+(?:up\s+to\s+)?(?:\d+%|100%)", 1.0, "Service credits favor client"),
         (r"(?i)\b(?:sole|exclusive)\s+remed(?:y|ies)", -1.0, "Service credits as sole remedy favors provider"),
         (r"(?i)\btermination\s+(?:right|for)\s+(?:repeated\s+)?(?:sla|service\s+level)\s+(?:failure|breach)", 1.5, "Termination for SLA failure favors client"),
@@ -117,232 +119,176 @@ POSITION_INDICATORS: Dict[str, List[Tuple[str, float, str]]] = {
 }
 
 
-def extract_sections(text: str) -> Dict[str, str]:
-    """Extract text sections relevant to each provision type."""
-    sections: Dict[str, str] = {}
-    lines = text.split("\n")
 
-    for provision, patterns in PROVISION_PATTERNS.items():
-        relevant_lines: List[str] = []
-        for i, line in enumerate(lines):
-            for pattern in patterns:
-                if re.search(pattern, line):
-                    start = max(0, i - 2)
-                    end = min(len(lines), i + 15)
-                    relevant_lines.extend(lines[start:end])
-                    break
-        sections[provision] = "\n".join(relevant_lines) if relevant_lines else ""
+# Opening asks, per provision and per side. Internal framework; see
+# references/three_position_framework.md for the full three-position tables.
+OPENING_ASK: Dict[str, Dict[str, str]] = {
+    "client": {
+        "liability": "Ask for a cap of 24 months of fees with a super-cap or no cap for data breach, IP indemnity, confidentiality, gross negligence and wilful misconduct; make indemnities mutual.",
+        "ip_ownership": "Ask that the client owns deliverables created for it (assignment on payment), the provider keeps background IP, and embedded background IP is licensed perpetually and irrevocably.",
+        "payment_terms": "Ask for net 45 (fall back to net 30), price increases capped at CPI with 90 days' notice, and a right to withhold amounts disputed in good faith.",
+        "sla": "Ask for 99.9% monthly availability, tiered service credits that are not the sole remedy, and a termination right after repeated misses.",
+        "warranties": "Ask for a 12-month conformity warranty with re-performance at no cost, and strike any blanket as-is disclaimer on paid services.",
+    },
+    "provider": {
+        "liability": "Ask for a cap at 12 months of fees paid, exclusion of indirect and consequential damages, and indemnities limited to third-party IP claims.",
+        "ip_ownership": "Ask that the provider retains background IP and tools, with the client receiving a licence to deliverables on payment in full.",
+        "payment_terms": "Ask for net 30, a late-payment interest clause, and an annual price adjustment linked to CPI.",
+        "sla": "Ask for 99.5% monthly availability with scheduled maintenance excluded and service credits as the sole remedy.",
+        "warranties": "Ask for a 90-day conformity warranty limited to re-performance, with a disclaimer of implied warranties.",
+    },
+}
 
-    return sections
+SENTENCE_SPLIT = re.compile(r"(?<=[.;])\s+|\n+")
+UPTIME_RE = re.compile(
+    r"(?i)(?:\b(\d{2}(?:\.\d+)?)\s*%\s*(?:monthly\s+|annual\s+)?(?:uptime|availability)"
+    r"|\b(?:uptime|availability)\b[^.%\d]{0,40}?(\d{2}(?:\.\d+)?)\s*%)"
+)
 
 
-def analyze_provision(provision: str, text: str) -> Dict[str, Any]:
-    """Analyze a single provision and return position assessment."""
-    if not text.strip():
-        return {
-            "provision": provision,
-            "detected": False,
-            "position": "not_found",
-            "score": 0.0,
-            "indicators": [],
-            "recommendation": f"No {provision.replace('_', ' ')} provisions detected. Review manually.",
-        }
+def split_sentences(text: str) -> List[str]:
+    return [s.strip() for s in SENTENCE_SPLIT.split(text) if s.strip()]
 
-    indicators = POSITION_INDICATORS.get(provision, [])
-    found_indicators: List[Dict[str, Any]] = []
-    total_score = 0.0
 
-    for pattern, score, explanation in indicators:
-        matches = re.findall(pattern, text)
-        if matches:
-            found_indicators.append({
-                "pattern": explanation,
-                "score": score,
-                "matches": len(matches),
-            })
-            total_score += score
+def uptime_indicator(sentence: str) -> Optional[Tuple[float, str]]:
+    """Return (score, rule) for a stated uptime percentage, else None."""
+    m = UPTIME_RE.search(sentence)
+    if not m:
+        return None
+    pct = float(m.group(1) or m.group(2))
+    if pct >= 99.99:
+        return 1.5, f"{pct}% uptime commitment favors client (99.99% or higher)"
+    if pct >= 99.9:
+        return 0.5, f"{pct}% uptime is moderately client-favorable (99.9% to 99.98%)"
+    if pct <= 99.5:
+        return -0.5, f"{pct}% uptime favors provider (99.5% or lower)"
+    return 0.0, f"{pct}% uptime is balanced (between 99.5% and 99.9%)"
 
-    # Normalize score to -3 to +3 range
-    if found_indicators:
-        avg_score = total_score / len(found_indicators)
-    else:
-        avg_score = 0.0
 
-    # Classify position
-    if avg_score <= -0.75:
-        position = "provider-favorable"
-    elif avg_score >= 0.75:
-        position = "client-favorable"
-    else:
-        position = "balanced"
-
-    # Generate recommendation
-    recommendations = {
-        "provider-favorable": f"Push for balanced or client-favorable {provision.replace('_', ' ')} terms. High negotiation priority.",
-        "balanced": f"Current {provision.replace('_', ' ')} terms are reasonable. Low negotiation priority unless strategic.",
-        "client-favorable": f"Current {provision.replace('_', ' ')} terms favor client. Protect these in negotiation.",
+def analyze(text: str, perspective: str) -> Dict[str, Any]:
+    sentences = split_sentences(text)
+    provisions: Dict[str, Dict[str, Any]] = {
+        p: {"provision": p, "mentioned": False, "terms": []} for p in PROVISION_PATTERNS
     }
+    for sent in sentences:
+        for prov, pats in PROVISION_PATTERNS.items():
+            if any(re.search(p, sent) for p in pats):
+                provisions[prov]["mentioned"] = True
+        for prov, inds in POSITION_INDICATORS.items():
+            for pattern, score, rule in inds:
+                if re.search(pattern, sent):
+                    provisions[prov]["terms"].append({"quote": sent[:300], "rule": rule, "weight": score})
+                    provisions[prov]["mentioned"] = True
+        up = uptime_indicator(sent)
+        if up:
+            provisions["sla"]["terms"].append({"quote": sent[:300], "rule": up[1], "weight": up[0]})
+            provisions["sla"]["mentioned"] = True
 
+    against = (lambda w: w < 0) if perspective == "client" else (lambda w: w > 0)
+    findings: List[Dict[str, Any]] = []
+    for prov, d in provisions.items():
+        net = round(sum(t["weight"] for t in d["terms"]), 2)
+        d["net_weight"] = net
+        if not d["terms"]:
+            d["position"] = "unclassified" if d["mentioned"] else "not_found"
+        elif net <= -0.75:
+            d["position"] = "provider-favorable"
+        elif net >= 0.75:
+            d["position"] = "client-favorable"
+        else:
+            d["position"] = "balanced"
+        for t in d["terms"]:
+            if against(t["weight"]):
+                mag = abs(t["weight"])
+                findings.append({
+                    "provision": prov,
+                    "severity": "HIGH" if mag >= 1.5 else "MEDIUM" if mag >= 1.0 else "LOW",
+                    "quote": t["quote"],
+                    "rule": t["rule"],
+                    "weight": t["weight"],
+                    "fix": OPENING_ASK[perspective][prov],
+                })
+    findings.sort(key=lambda f: -abs(f["weight"]))
+    seen_fix: List[str] = []
+    next_actions: List[str] = []
+    for f in findings:
+        if f["provision"] not in seen_fix and len(next_actions) < 3:
+            seen_fix.append(f["provision"])
+            next_actions.append(f"{f['provision'].replace('_', ' ').title()}: {f['fix']}")
+    n_terms = sum(len(d["terms"]) for d in provisions.values())
     return {
-        "provision": provision,
-        "detected": True,
-        "position": position,
-        "score": round(avg_score, 2),
-        "indicators": found_indicators,
-        "recommendation": recommendations[position],
+        "perspective": perspective,
+        "read": {"sentences": len(sentences), "terms_classified": n_terms,
+                 "provisions_not_found": [p for p, d in provisions.items() if not d["mentioned"]]},
+        "verdict": f"FIX {len(findings)} issues" if findings else "PASS",
+        "findings": findings,
+        "provisions": list(provisions.values()),
+        "next_actions": next_actions,
+        "note": "Weights are an internal heuristic, not a market benchmark. Not legal advice.",
     }
 
 
-def generate_position_map(results: List[Dict[str, Any]], perspective: str) -> Dict[str, Any]:
-    """Generate overall position map and negotiation priorities."""
-    detected = [r for r in results if r["detected"]]
-    not_detected = [r for r in results if not r["detected"]]
-
-    if not detected:
-        return {
-            "overall_position": "indeterminate",
-            "overall_score": 0.0,
-            "distribution": {"provider-favorable": 0, "balanced": 0, "client-favorable": 0, "not_found": len(results)},
-            "priorities": ["Unable to analyze -- no recognized provisions found. Verify the input contains contract language."],
-            "provisions": results,
-        }
-
-    distribution = {"provider-favorable": 0, "balanced": 0, "client-favorable": 0, "not_found": len(not_detected)}
-    scores: List[float] = []
-
-    for r in detected:
-        distribution[r["position"]] += 1
-        scores.append(r["score"])
-
-    avg_score = sum(scores) / len(scores) if scores else 0.0
-
-    if avg_score <= -0.5:
-        overall = "provider-favorable"
-    elif avg_score >= 0.5:
-        overall = "client-favorable"
-    else:
-        overall = "balanced"
-
-    # Flip perspective if analyzing from provider side
-    if perspective == "provider":
-        flip = {"provider-favorable": "client-favorable", "client-favorable": "provider-favorable", "balanced": "balanced"}
-        overall = flip.get(overall, overall)
-
-    # Generate priorities: sort by how far from client-favorable (from client perspective)
-    priority_order = sorted(detected, key=lambda r: r["score"])
-    priorities: List[str] = []
-    for r in priority_order:
-        if r["position"] == "provider-favorable":
-            priorities.append(f"HIGH: {r['provision'].replace('_', ' ').title()} -- currently {r['position']} (score: {r['score']})")
-        elif r["position"] == "balanced":
-            priorities.append(f"LOW: {r['provision'].replace('_', ' ').title()} -- currently {r['position']} (score: {r['score']})")
-
-    if not_detected:
-        for r in not_detected:
-            priorities.append(f"REVIEW: {r['provision'].replace('_', ' ').title()} -- not detected in contract text")
-
-    return {
-        "overall_position": overall,
-        "overall_score": round(avg_score, 2),
-        "distribution": distribution,
-        "priorities": priorities,
-        "provisions": results,
-    }
+def format_text(r: Dict[str, Any]) -> str:
+    out = [f"NEGOTIATION POSITION ANALYSIS (perspective: {r['perspective']})",
+           f"Read: {r['read']['sentences']} sentences, {r['read']['terms_classified']} recognised terms."]
+    if r["read"]["provisions_not_found"]:
+        out.append("Not found in text: " + ", ".join(r["read"]["provisions_not_found"]) + " (review manually)")
+    out.append("")
+    out.append("Position by provision (net weight is a heuristic):")
+    for d in r["provisions"]:
+        out.append(f"  {d['provision']:<14} {d['position']:<19} net {d['net_weight']:+.2f}")
+    out.append("")
+    if r["findings"]:
+        out.append("Findings (terms that work against the " + r["perspective"] + "):")
+        for i, f in enumerate(r["findings"], 1):
+            out.append(f"  {i}. [{f['severity']}] {f['provision']}: {f['rule']}")
+            out.append(f"     Quote: \"{f['quote']}\"")
+            out.append(f"     Fix: {f['fix']}")
+        out.append("")
+        out.append("Next actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            out.append(f"  {i}. {a}")
+        out.append("")
+    out.append(r["verdict"])
+    return "\n".join(out)
 
 
-def format_text_output(position_map: Dict[str, Any], perspective: str) -> str:
-    """Format position map as human-readable text."""
-    lines: List[str] = []
-    lines.append("=" * 70)
-    lines.append("NEGOTIATION POSITION ANALYSIS")
-    lines.append(f"Perspective: {perspective.upper()}")
-    lines.append("=" * 70)
-    lines.append("")
-
-    lines.append(f"Overall Position: {position_map['overall_position'].upper()}")
-    lines.append(f"Overall Score:    {position_map['overall_score']:+.2f}  (range: -3.0 provider to +3.0 client)")
-    lines.append("")
-
-    dist = position_map["distribution"]
-    lines.append("Position Distribution:")
-    lines.append(f"  Provider-Favorable: {dist['provider-favorable']}")
-    lines.append(f"  Balanced:           {dist['balanced']}")
-    lines.append(f"  Client-Favorable:   {dist['client-favorable']}")
-    lines.append(f"  Not Found:          {dist['not_found']}")
-    lines.append("")
-
-    lines.append("-" * 70)
-    lines.append("PROVISION DETAILS")
-    lines.append("-" * 70)
-
-    for prov in position_map["provisions"]:
-        lines.append("")
-        name = prov["provision"].replace("_", " ").title()
-        if not prov["detected"]:
-            lines.append(f"  {name}: NOT DETECTED")
-            lines.append(f"    -> {prov['recommendation']}")
-            continue
-
-        pos_display = prov["position"].upper()
-        lines.append(f"  {name}: {pos_display} (score: {prov['score']:+.2f})")
-        for ind in prov["indicators"]:
-            marker = "+" if ind["score"] >= 0 else "-"
-            lines.append(f"    [{marker}] {ind['pattern']}")
-        lines.append(f"    -> {prov['recommendation']}")
-
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("NEGOTIATION PRIORITIES")
-    lines.append("-" * 70)
-    for i, priority in enumerate(position_map["priorities"], 1):
-        lines.append(f"  {i}. {priority}")
-
-    lines.append("")
-    return "\n".join(lines)
+def die(msg: str) -> None:
+    print(f"Error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 def main() -> None:
-    """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="Analyze contract text and classify provisions by negotiation position."
+        description="Classify contract provisions by negotiation position. Exit 0 clean, 1 findings, 2 unusable input."
     )
     parser.add_argument("input_file", help="Path to contract text file (.txt or .md)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument(
-        "--perspective", choices=["provider", "client"], default="client",
-        help="Analysis perspective (default: client)"
-    )
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--perspective", choices=["provider", "client"], default="client",
+                        help="Whose side you are on (default: client)")
     args = parser.parse_args()
 
     try:
         with open(args.input_file, "r", encoding="utf-8") as f:
-            contract_text = f.read()
+            text = f.read()
     except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except IOError as e:
-        print(f"Error reading file: {e}", file=sys.stderr)
-        sys.exit(1)
+        die(f"file not found: {args.input_file}")
+    except (OSError, UnicodeDecodeError) as e:
+        die(f"cannot read {args.input_file} as UTF-8 text: {e}")
 
-    if len(contract_text.strip()) < 50:
-        print("Error: Input file appears too short to contain contract language.", file=sys.stderr)
-        sys.exit(1)
+    if len(text.strip()) < 50:
+        die("input is empty or too short to contain contract language (under 50 characters).")
 
-    # Extract and analyze each provision
-    sections = extract_sections(contract_text)
-    results: List[Dict[str, Any]] = []
+    result = analyze(text, args.perspective)
+    if result["read"]["terms_classified"] == 0:
+        die("no recognised liability, IP, payment, SLA or warranty terms found; cannot judge this text as a contract.")
 
-    for provision in PROVISION_PATTERNS:
-        result = analyze_provision(provision, sections[provision])
-        results.append(result)
-
-    # Generate position map
-    position_map = generate_position_map(results, args.perspective)
-
-    if args.json:
-        print(json.dumps(position_map, indent=2))
+    if args.json or args.format == "json":
+        print(json.dumps(result, indent=2))
     else:
-        print(format_text_output(position_map, args.perspective))
+        print(format_text(result))
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

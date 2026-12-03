@@ -252,6 +252,13 @@ def output(p: Dict[str, Any], fmt: str) -> None:
     print(f"Evaluation: {p['evaluation']['golden_queries']} golden queries; " + ", ".join(p["evaluation"]["metrics"][:4]))
     for path in p.get("written", []):
         print(f"wrote {path}")
+    print("PASS: plan generated from the spec (estimates, calibrate on your data)")
+
+
+def _die(msg: str) -> None:
+    """Print a one-line error and exit 2 (unusable input)."""
+    print(msg, file=sys.stderr)
+    sys.exit(2)
 
 
 def main() -> None:
@@ -286,11 +293,11 @@ def main() -> None:
             plan["written"] = [str(out / n) for n in files]
         output(plan, args.format)
     except FileNotFoundError:
-        sys.exit(f"error: input file not found: {args.input}")
+        _die(f"error: input file not found: {args.input}")
     except json.JSONDecodeError as exc:
-        sys.exit(f"error: {args.input} is not valid JSON ({exc.msg} at line {exc.lineno})")
-    except (ValueError, TypeError, AttributeError, KeyError, FileExistsError, OSError) as exc:
-        sys.exit(f"error: {exc}")
+        _die(f"error: {args.input} is not valid JSON ({exc.msg} at line {exc.lineno})")
+    except (ValueError, TypeError, AttributeError, KeyError, FileExistsError, OSError, UnicodeDecodeError) as exc:
+        _die(f"error: {exc}")
 
 
 if __name__ == "__main__":

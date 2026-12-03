@@ -7,10 +7,15 @@ a coverage matrix with gap analysis and recommendations.
 
 Usage:
     python coverage_mapper.py --tests ./tests/e2e/ --flows flows.json
-    python coverage_mapper.py --tests ./tests/e2e/ --flows flows.json --json
+    python coverage_mapper.py --tests ./tests/e2e/ --flows flows.json --format json
     python coverage_mapper.py --tests ./tests/e2e/ --flows flows.json --gaps-only
 
-Expected flows.json format:
+Exit codes: 0 every flow has a matching spec, 1 at least one flow has no spec (a gap),
+2 unusable input (missing directory, no spec files, bad flows file). The match score is an
+internal keyword/URL/name-overlap heuristic (weights 0.4/0.3/0.2/0.1), not a measure of
+code or branch coverage.
+
+Expected flows.json format ("id" and "name" required; "priority" is optional):
 [
     {
         "id": "AUTH-001",
@@ -45,7 +50,7 @@ def load_flows(path):
     if bad:
         sys.exit(print(f"Error: flow(s) at index {bad} need 'id' and 'name' (see --help)", file=sys.stderr) or 2)
     for flow in flows:
-        flow.setdefault("priority", "medium")
+        flow.setdefault("priority", "unspecified")
         flow.setdefault("keywords", [])
         flow.setdefault("pages", [])
         flow.setdefault("steps", [])
@@ -177,6 +182,7 @@ def map_coverage(flows, test_files, threshold=0.3):
             "best_match_score": best_score,
             "matching_tests": matches[:3],  # Top 3 matches
             "total_matching_files": len(matches),
+            "pages": flow.get("pages", []),
         })
 
     return coverage
@@ -206,6 +212,11 @@ def compute_summary(coverage):
     }
 
 
+def _page_name(flow_name):
+    words = re.findall(r"[A-Za-z0-9]+", flow_name)
+    return "".join(w.capitalize() for w in words[:1]) + "Page" if words else "FlowPage"
+
+
 def format_human(coverage, summary, test_file_count):
     """Format results for human-readable output."""
     output = []
@@ -216,7 +227,7 @@ def format_human(coverage, summary, test_file_count):
     output.append("")
 
     # By priority
-    priority_order = ["critical", "high", "medium", "low"]
+    priority_order = ["critical", "high", "medium", "low", "unspecified"]
     output.append("COVERAGE BY PRIORITY")
     output.append("-" * 70)
     for p in priority_order:
@@ -251,18 +262,20 @@ def format_human(coverage, summary, test_file_count):
         output.append("COVERAGE GAPS (need tests)")
         output.append("-" * 70)
         for g in sorted(gaps, key=lambda x: {"critical": 0, "high": 1, "medium": 2, "low": 3}.get(x["priority"], 9)):
+            page = (g.get("pages") or ["/"])[0]
             output.append(f"  [{g['priority'].upper()}] {g['flow_id']}: {g['flow_name']}")
+            output.append(f"      Fix: python3 scripts/test_generator.py --story \"{g['flow_name']}\" --page {_page_name(g['flow_name'])} --route {page}")
         output.append("")
 
     # Verdict
     output.append("=" * 70)
     critical_gaps = [g for g in gaps if g["priority"] == "critical"]
     if critical_gaps:
-        output.append(f"VERDICT: CRITICAL GAPS - {len(critical_gaps)} critical flows have no test coverage")
+        output.append(f"FIX {len(gaps)} gaps: {len(critical_gaps)} critical flow(s) have no matching spec")
     elif gaps:
-        output.append(f"VERDICT: GAPS EXIST - {summary['gaps']} flows need tests ({summary['coverage_pct']}% covered)")
+        output.append(f"FIX {summary['gaps']} gaps: {summary['gaps']} flow(s) have no matching spec ({summary['coverage_pct']}% matched)")
     else:
-        output.append("VERDICT: FULL COVERAGE - All defined user flows have test coverage")
+        output.append("PASS: every defined flow has a matching spec (heuristic match, not code coverage)")
     output.append("=" * 70)
 
     return "\n".join(output)
@@ -277,7 +290,8 @@ def main():
     parser.add_argument("--flows", required=True, help="Path to user flows JSON definition file")
     parser.add_argument("--threshold", type=float, default=0.3, help="Match score threshold (default: 0.3)")
     parser.add_argument("--gaps-only", action="store_true", help="Only show flows with coverage gaps")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
 
     args = parser.parse_args()
 
@@ -287,16 +301,20 @@ def main():
 
     flows = load_flows(args.flows)
     test_files = scan_test_files(args.tests)
+    if not test_files or not any(t["test_count"] for t in test_files):
+        print(f"Error: no .spec/.test files with test() calls found in '{args.tests}'.", file=sys.stderr)
+        sys.exit(2)
     coverage = map_coverage(flows, test_files, args.threshold)
 
     summary = compute_summary(coverage)  # always over every flow, so --gaps-only keeps the real percentage
     if args.gaps_only:
         coverage = [c for c in coverage if c["status"] == "gap"]
 
-    if args.json_output:
-        print(json.dumps({"summary": summary, "coverage": coverage}, indent=2))
+    if args.json_output or args.format == "json":
+        print(json.dumps({"files_read": len(test_files), "summary": summary, "coverage": coverage}, indent=2))
     else:
         print(format_human(coverage, summary, len(test_files)))
+    sys.exit(1 if summary["gaps"] else 0)
 
 
 if __name__ == "__main__":

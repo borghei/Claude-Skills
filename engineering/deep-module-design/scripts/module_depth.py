@@ -12,7 +12,8 @@ Usage:
   python3 module_depth.py --path src/
   python3 module_depth.py --input codebase.json --format json
 
-Exit codes: 0 no shallow/pass-through/leaky module, 1 findings, 2 input error.
+Exit codes: 0 no shallow/pass-through/leaky module, 1 findings, 2 unusable input
+(missing path, no modules, nothing parseable, wrong JSON shape).
 """
 from __future__ import annotations
 
@@ -187,7 +188,21 @@ def assess(name: str, src: str, args: argparse.Namespace, churn: Dict[str, int])
         score = max(0.0, (args.shallow_below - depth) / args.shallow_below) * 40 + pt_ratio * 40
         score += 8 * (len(long_params) + len(data["private_imports"])) + 2 * min(len(data["entries"]), 10)
         score *= 1 + math.log2(1 + churn.get(name, 0)) / 4
-    return {"module": name, "entries": len(data["entries"]), "interface_cost": cost, "impl_lines": impl,
+    fixes: List[str] = []
+    if "pass-through layer" in labels:
+        fixes.append(f"Inline or merge the forwarding functions ({', '.join(data['pass_through'])}) into the module "
+                     f"that owns the behaviour so callers use it directly.")
+    if "shallow" in labels:
+        fixes.append(f"Interface cost is {cost} for {impl} code lines (depth {depth}); reach depth "
+                     f"{args.shallow_below:g} by merging this module with the one it is always changed with, or by "
+                     f"cutting the interface to {max(1, int(impl / args.shallow_below))} units or fewer.")
+    for lp in long_params:
+        fixes.append(f"{lp.split(' (')[0]} takes {lp.split('(')[1].rstrip(')')} parameters; accept one request "
+                     f"object (or split the responsibility) to get under {args.max_params}.")
+    for pi in data["private_imports"]:
+        fixes.append(f"Import of private name {pi}: expose a public function in the owning module and import that, "
+                     f"or move the code that needs it into that module.")
+    return {"module": name, "fixes": fixes, "entries": len(data["entries"]), "interface_cost": cost, "impl_lines": impl,
             "depth": depth, "pass_through": data["pass_through"], "pass_through_ratio": pt_ratio,
             "long_param_lists": long_params, "private_imports": data["private_imports"],
             "changes": churn.get(name, 0), "labels": labels, "opportunity": round(score, 1)}
@@ -198,38 +213,63 @@ def load_sources(args: argparse.Namespace) -> Tuple[Dict[str, str], Dict[str, in
     churn: Dict[str, int] = {}
     if args.input:
         bundle = json.loads(Path(args.input).read_text(encoding="utf-8"))
-        files, churn = bundle.get("files", {}), bundle.get("churn", {})
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("files"), dict):
+            raise ValueError('expected an object with a "files" map of {name: source}')
+        files, churn = bundle["files"], bundle.get("churn", {})
+        if not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
+            raise ValueError('"files" must map module names to source strings')
     else:
         root = Path(args.path)
+        if not root.exists():
+            raise ValueError(f"path not found: {root}")
         paths = [root] if root.is_file() else [p for p in sorted(root.rglob("*")) if p.is_file()
                                                and p.suffix in EXTS and not SKIP_DIRS & set(p.parts)]
         base = root.parent if root.is_file() else root
         files = {str(p.relative_to(base)): p.read_text(encoding="utf-8", errors="replace") for p in paths}
     if args.churn:
         churn = json.loads(Path(args.churn).read_text(encoding="utf-8"))
+    if not isinstance(churn, dict) or not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0
+                                              for v in churn.values()):
+        raise ValueError("churn must be a map of module name -> non-negative change count")
     if not args.include_tests:
         files = {k: v for k, v in files.items() if not TEST_RE.search(k)}
     return files, churn
 
 
-def output(rows: List[Dict[str, Any]], fmt: str) -> None:
+def verdict_line(rows: List[Dict[str, Any]], skipped: List[str]) -> str:
+    """One verdict line: PASS or FIX n modules."""
+    n = sum(1 for r in rows if r["opportunity"] > 0)
+    tail = f" ({len(skipped)} skipped: could not parse)" if skipped else ""
+    return f"FIX {n} module(s) of {len(rows)} read{tail}" if n else f"PASS {len(rows)} module(s) read, none flagged{tail}"
+
+
+def output(rows: List[Dict[str, Any]], fmt: str, skipped: List[str]) -> None:
     """Print ranked findings as text or JSON."""
     flagged = [r for r in rows if r["opportunity"] > 0]
+    verdict = verdict_line(rows, skipped)
+    top = [f"{r['module']}: {r['fixes'][0]}" for r in flagged[:3]]
     if fmt == "json":
-        print(json.dumps({"modules": rows, "flagged": len(flagged)}, indent=2))
+        print(json.dumps({"verdict": verdict, "modules_read": len(rows), "skipped": skipped,
+                          "flagged": len(flagged), "next_actions": top, "modules": rows,
+                          "note": "opportunity is an internal heuristic ranking, not a benchmark"}, indent=2))
         return
+    print(f"Read {len(rows)} module(s); skipped {len(skipped)} unparseable"
+          + (f" ({', '.join(skipped)})" if skipped else ""))
     print(f"{'module':<34}{'entries':>8}{'cost':>6}{'impl':>6}{'depth':>7}{'pass%':>7}  labels")
     for r in rows:
         print(f"{r['module'][:33]:<34}{r['entries']:>8}{r['interface_cost']:>6}{r['impl_lines']:>6}"
               f"{r['depth']:>7}{int(r['pass_through_ratio'] * 100):>6}%  {', '.join(r['labels'])}")
-    print(f"\nDeepening opportunities ({len(flagged)}), highest first:")
+    print(f"\nDeepening opportunities ({len(flagged)}), highest first (score = internal heuristic, for ranking only):")
     for i, r in enumerate(flagged, 1):
-        why = [f"forwards: {', '.join(r['pass_through'])}" if r["pass_through"] else "",
-               f"long params: {', '.join(r['long_param_lists'])}" if r["long_param_lists"] else "",
-               f"private imports: {', '.join(r['private_imports'])}" if r["private_imports"] else "",
-               f"changed {r['changes']}x" if r["changes"] else ""]
-        print(f"  {i}. {r['module']}  score {r['opportunity']}  [{', '.join(r['labels'])}]")
-        print(f"     {'; '.join(w for w in why if w) or 'interface nearly as large as the body'}")
+        print(f"  {i}. {r['module']}  score {r['opportunity']}  [{', '.join(r['labels'])}]"
+              + (f"  changed {r['changes']}x" if r["changes"] else ""))
+        for fx in r["fixes"]:
+            print(f"     fix: {fx}")
+    if top:
+        print("\nNext actions:")
+        for i, t in enumerate(top, 1):
+            print(f"  {i}. {t}")
+    print(f"\n{verdict}")
 
 
 def main() -> None:
@@ -246,20 +286,31 @@ def main() -> None:
     p.add_argument("--max-params", type=int, default=5, help="parameter count that marks a leaky entry point")
     p.add_argument("--include-tests", action="store_true", help="include test files")
     p.add_argument("--format", choices=("text", "json"), default="text", help="output format (default text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
     try:
         files, churn = load_sources(args)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
         print(f"error: cannot analyse input: {exc}", file=sys.stderr)
         sys.exit(2)
-    rows = []
+    if not files:
+        print("error: no modules found (need .py/.js/.ts/.tsx/.jsx/.mjs/.cjs files, tests are skipped "
+              "unless --include-tests)", file=sys.stderr)
+        sys.exit(2)
+    rows: List[Dict[str, Any]] = []
+    skipped: List[str] = []
     for name, text in sorted(files.items()):
         try:
             rows.append(assess(name, text, args, churn))
-        except SyntaxError as exc:
-            print(f"warning: skipped {name}: syntax error at line {exc.lineno}", file=sys.stderr)
+        except (SyntaxError, ValueError, RecursionError):
+            skipped.append(name)
+    if not rows:
+        print(f"error: none of the {len(files)} module(s) could be parsed: {', '.join(skipped)}", file=sys.stderr)
+        sys.exit(2)
     rows.sort(key=lambda r: (-r["opportunity"], r["module"]))
-    output(rows, args.format)
+    output(rows, args.format, skipped)
     sys.exit(1 if any(r["opportunity"] > 0 for r in rows) else 0)
 
 

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/carbon_impact_estimator.py", "args": ["assets/sample_description.txt"], "exit": 0},
+    {"tool": "scripts/carbon_impact_estimator.py", "args": ["assets/flawed_description.txt"], "exit": 1},
+    {"tool": "scripts/carbon_impact_estimator.py", "args": ["assets/malformed_description.txt"], "exit": 2},
+    {"tool": "scripts/carbon_impact_estimator.py", "args": ["assets/flawed_description.txt", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

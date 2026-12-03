@@ -49,6 +49,7 @@ class SecurityFinding:
     line_number: int
     code_snippet: str
     recommendation: str
+    fix: str = ""
 
 
 class SecurityScanner:
@@ -167,6 +168,7 @@ class SecurityScanner:
         self.verbose = verbose
         self.findings: List[SecurityFinding] = []
         self.files_scanned = 0
+        self.files_unreadable = 0
         self.severity_order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 
     def scan(self) -> Dict:
@@ -188,11 +190,21 @@ class SecurityScanner:
         # Collect files to scan
         files_to_scan = self._collect_files()
         print(f"Files to scan: {len(files_to_scan)}")
+        if not files_to_scan:
+            return {"status": "error", "message": (
+                f"no scannable source files under {self.target_path} "
+                f"(looked for {', '.join(sorted(self.SCAN_EXTENSIONS))})")}
 
         # Run scans
         for file_path in files_to_scan:
-            self._scan_file(file_path)
-            self.files_scanned += 1
+            if self._scan_file(file_path):
+                self.files_scanned += 1
+            else:
+                self.files_unreadable += 1
+        if self.files_scanned == 0:
+            return {"status": "error", "message": (
+                f"none of the {len(files_to_scan)} candidate files under {self.target_path} "
+                "could be read as text")}
 
         # Filter by severity threshold
         threshold_level = self.severity_order.get(self.severity_threshold, 3)
@@ -213,11 +225,21 @@ class SecurityScanner:
             "status": "completed",
             "target": str(self.target_path),
             "files_scanned": self.files_scanned,
+            "files_unreadable": self.files_unreadable,
             "scan_duration_seconds": round(scan_duration, 2),
             "total_findings": len(filtered_findings),
             "severity_counts": severity_counts,
-            "findings": [asdict(f) for f in filtered_findings]
+            "findings": [asdict(f) for f in filtered_findings],
+            "verdict": ("PASS" if not filtered_findings else
+                        f"FIX {len(filtered_findings)} issue{'s' if len(filtered_findings) != 1 else ''}"),
+            "limits": ("Single-line regex rules (heuristic): they miss flows through helpers or "
+                       "variables. Confirm with a dataflow SAST tool before calling code clean."),
         }
+        order = self.severity_order
+        result["next_actions"] = [
+            f"{f['file_path']}:{f['line_number']} - {f['fix']}"
+            for f in sorted(result["findings"], key=lambda x: order.get(x['severity'], 9))[:3]
+        ]
 
         self._print_summary(result)
 
@@ -244,7 +266,10 @@ class SecurityScanner:
     def _scan_file(self, file_path: Path):
         """Scan a single file for security issues."""
         try:
-            content = file_path.read_text(encoding='utf-8', errors='ignore')
+            raw = file_path.read_bytes()
+            if b'\x00' in raw[:4096]:
+                return False  # binary, not source text
+            content = raw.decode('utf-8', errors='ignore')
             lines = content.split('\n')
 
             relative_path = str(file_path.relative_to(self.target_path) if self.target_path.is_dir() else file_path.name)
@@ -296,10 +321,12 @@ class SecurityScanner:
 
             if self.verbose:
                 print(f"  Scanned: {relative_path}")
+            return True
 
         except Exception as e:
             if self.verbose:
                 print(f"  Error scanning {file_path}: {e}")
+            return False
 
     def _scan_patterns(
         self,
@@ -314,7 +341,7 @@ class SecurityScanner:
         for line_num, line in enumerate(lines, 1):
             for pattern_tuple in patterns:
                 pattern = pattern_tuple[0]
-                description = pattern_tuple[1] if len(pattern_tuple) > 1 else title
+                description = pattern_tuple[-1] if len(pattern_tuple) > 1 else title
 
                 match = re.search(pattern, line, re.IGNORECASE)
                 if match:
@@ -337,12 +364,42 @@ class SecurityScanner:
                         description=description,
                         file_path=file_path,
                         line_number=line_num,
-                        code_snippet=line.strip()[:100],
-                        recommendation=self._get_recommendation(category)
+                        code_snippet=self._snippet(line, match, category),
+                        recommendation=self._get_recommendation(category),
+                        fix=self._get_fix(category, description)
                     )
 
                     self.findings.append(finding)
                     break  # one finding per line per rule family
+
+    @staticmethod
+    def _snippet(line: str, match, category: str) -> str:
+        """Quote the offending line; secrets are partially redacted so reports do not leak them."""
+        text = line.strip()
+        if category == 'secrets':
+            secret = match.group(match.lastindex) if match.lastindex else match.group(0)
+            if secret:
+                text = text.replace(secret, secret[:3] + '***')
+        return text[:120]
+
+    @staticmethod
+    def _get_fix(category: str, description: str) -> str:
+        d = description.lower()
+        if category == 'secrets':
+            return 'Move the value to the environment, e.g. os.environ["NAME"] / process.env.NAME, and rotate the exposed credential.'
+        if category == 'injection' and 'sql' in d or 'execute' in d:
+            return 'Parameterise: cursor.execute("SELECT ... WHERE id = ?", (value,)) (use %s placeholders with psycopg/MySQL drivers).'
+        if 'shell=true' in d:
+            return 'Pass an argument list and drop shell=True: subprocess.run(["cmd", "--", arg], check=True).'
+        if 'eval' in d or 'exec()' in d:
+            return 'Remove eval/exec on request data; parse with json.loads / ast.literal_eval or dispatch through an allowlist.'
+        if 'os.system' in d or 'child_process' in d:
+            return 'Use subprocess.run([...]) / execFile with an argument list instead of building a shell string.'
+        if category == 'xss':
+            return 'Render as text (element.textContent = value) or escape with the framework auto-escaper; sanitise with DOMPurify if HTML is required.'
+        if category == 'path-traversal':
+            return 'Resolve and confine: p = (BASE / name).resolve(); reject unless p.is_relative_to(BASE).'
+        return 'Review and remediate the security issue.'
 
     def _is_false_positive(self, line: str, file_path: str) -> bool:
         """Check if finding is likely a false positive."""
@@ -352,7 +409,10 @@ class SecurityScanner:
             return True
 
         # Skip test files for some patterns
-        if 'test' in file_path.lower() or 'spec' in file_path.lower():
+        parts = [x.lower() for x in Path(file_path).parts]
+        name = parts[-1] if parts else ''
+        if (any(x in ('test', 'tests', '__tests__', 'spec', 'specs') for x in parts[:-1])
+                or name.startswith('test_') or '_test.' in name or '.test.' in name or '.spec.' in name):
             return True
 
         # Skip example/sample values
@@ -391,30 +451,30 @@ class SecurityScanner:
         return recommendations.get(category, 'Review and remediate the security issue.')
 
     def _print_summary(self, result: Dict):
-        """Print scan summary."""
+        """Print scan summary: every finding with its quoted line and a fix."""
         print("\n" + "=" * 60)
         print("SECURITY SCAN SUMMARY")
         print("=" * 60)
         print(f"Target: {result['target']}")
-        print(f"Files scanned: {result['files_scanned']}")
-        print(f"Scan duration: {result['scan_duration_seconds']}s")
+        print(f"Files scanned: {result['files_scanned']} (unreadable/binary skipped: {result['files_unreadable']})")
         print(f"Total findings: {result['total_findings']}")
-        print()
-
-        if result['severity_counts']:
-            print("Findings by severity:")
-            for severity in ['critical', 'high', 'medium', 'low', 'info']:
-                count = result['severity_counts'].get(severity, 0)
-                if count > 0:
-                    print(f"  {severity.upper()}: {count}")
+        for severity in ['critical', 'high', 'medium', 'low', 'info']:
+            count = result['severity_counts'].get(severity, 0)
+            if count > 0:
+                print(f"  {severity.upper()}: {count}")
+        print(f"Limits: {result['limits']}")
         print("=" * 60)
 
-        if result['total_findings'] > 0:
-            print("\nTop findings:")
-            for finding in result['findings'][:5]:
-                print(f"\n  [{finding['severity'].upper()}] {finding['title']}")
-                print(f"  File: {finding['file_path']}:{finding['line_number']}")
-                print(f"  {finding['description']}")
+        for finding in result['findings']:
+            print(f"\n  [{finding['severity'].upper()}] {finding['title']} - {finding['description']}")
+            print(f"  File: {finding['file_path']}:{finding['line_number']}")
+            print(f"  Line: {finding['code_snippet']}")
+            print(f"  Fix:  {finding['fix']}")
+        if result['next_actions']:
+            print("\nNext actions:")
+            for n, action in enumerate(result['next_actions'], 1):
+                print(f"  {n}. {action}")
+        print(f"\n{result['verdict']}")
 
 
 def main():
@@ -447,9 +507,15 @@ Examples:
         help="Enable verbose output"
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)"
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
-        help="Output results as JSON"
+        help="Alias for --format json"
     )
     parser.add_argument(
         "--output", "-o",
@@ -457,6 +523,9 @@ Examples:
     )
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    args.json = args.format == "json"
 
     scanner = SecurityScanner(
         target_path=args.target,
@@ -483,9 +552,8 @@ Examples:
             json.dump(result, f, indent=2)
         print(f"\nResults written to {args.output}")
 
-    # Exit 1 when any critical or high finding remains (exit 2 is reserved for bad input)
-    counts = result.get('severity_counts', {})
-    if counts.get('critical', 0) or counts.get('high', 0):
+    # Exit 1 when any finding at or above --severity remains (exit 2 = unusable input)
+    if result.get('total_findings', 0):
         sys.exit(1)
 
 

@@ -1,0 +1,1 @@
+{"signup_type":"free_trial","has_sso":false,"fields":[{"name":"email"},{"name":"password"},{"name":"full_name"},{"name":"company_name"},{"name":"phone_number","required":true},{"name":"how_did_you_hear"},{"name":"favorite_color"},{"name":"consent_marketing","checked_by_default":true}]}

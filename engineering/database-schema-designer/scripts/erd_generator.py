@@ -304,29 +304,32 @@ def format_human(tables: List[Table], relationships: List[Relationship], mermaid
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Parse SQL DDL and generate Mermaid ER diagrams showing table relationships."
+        description="Parse SQL DDL and generate a Mermaid ER diagram. Exit 0 on success, 2 unusable input."
     )
-    parser.add_argument("file", help="Path to SQL DDL file")
+    parser.add_argument("file", nargs="?", help="Path to SQL DDL file (or use --input)")
+    parser.add_argument("--input", dest="input_path", help="Path to SQL DDL file (alternative to positional)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON (includes Mermaid diagram and structured summary)")
+                        help="Alias for --format json")
     parser.add_argument("-o", "--output", help="Write Mermaid diagram to file (raw .mmd)")
     args = parser.parse_args()
 
-    try:
-        with open(args.file, 'r') as f:
-            sql = f.read()
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.file}", file=sys.stderr)
+    path = args.input_path or args.file
+    if not path:
+        print("Error: no input file given (pass a .sql path or --input).", file=sys.stderr)
         sys.exit(2)
-    except IOError as e:
-        print(f"Error reading file: {e}", file=sys.stderr)
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            sql = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {path}: {e}", file=sys.stderr)
         sys.exit(2)
 
     tables, relationships = parse_ddl(sql)
 
     if not tables:
-        print("Warning: No CREATE TABLE statements found.", file=sys.stderr)
-        sys.exit(0)
+        print(f"Error: no CREATE TABLE statements found in {path}; no diagram to draw.", file=sys.stderr)
+        sys.exit(2)
 
     mermaid = generate_mermaid(tables, relationships)
 
@@ -334,20 +337,22 @@ def main():
         try:
             with open(args.output, 'w') as f:
                 f.write(mermaid + '\n')
-            print(f"Mermaid diagram written to {args.output}")
-        except IOError as e:
+        except OSError as e:
             print(f"Error writing output file: {e}", file=sys.stderr)
             sys.exit(2)
 
-    if args.json_output:
+    if args.json_output or args.format == "json":
         summary = generate_summary(tables, relationships)
         summary["mermaid"] = mermaid
+        summary["verdict"] = "PASS"
         print(json.dumps(summary, indent=2))
-    elif not args.output:
-        print(format_human(tables, relationships, mermaid))
-    elif args.output and not args.json_output:
-        # Already wrote file, print summary
+    elif args.output:
+        print(f"Mermaid diagram written to {args.output}")
         print(f"Tables: {len(tables)}, Relationships: {len(relationships)}")
+        print(f"PASS: {len(tables)} tables, {len(relationships)} relationships")
+    else:
+        print(format_human(tables, relationships, mermaid))
+        print(f"PASS: {len(tables)} tables, {len(relationships)} relationships")
 
     sys.exit(0)
 

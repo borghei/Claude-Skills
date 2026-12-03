@@ -1,0 +1,12 @@
+{
+  "landscape_name": "Cache eviction 2018-2026",
+  "as_of": "2026-05-27",
+  "patents": [
+    {"id": "US10000001B2", "assignee": "Acme Inc", "filing_date": "2019-03-01", "primary_classification": "G06F12/123", "claim_type": "method", "status": "active"},
+    {"id": "US10000002B2", "assignee": "Borealis Corp", "filing_date": "2020-06-11", "primary_classification": "G06F12/123", "claim_type": "system", "status": "active"},
+    {"id": "US10000003B2", "assignee": "Cirrus Labs", "filing_date": "2021-01-20", "primary_classification": "G06F12/0802", "claim_type": "method", "status": "active"},
+    {"id": "EP3000004A1", "assignee": "Delta GmbH", "filing_date": "2022-09-05", "primary_classification": "G06F12/0802", "claim_type": "apparatus", "status": "pending"},
+    {"id": "US10000005B2", "assignee": "Acme Inc", "filing_date": "2023-04-15", "primary_classification": "G06N20/00", "claim_type": "method", "status": "active"},
+    {"id": "US10000006B2", "assignee": "Echo Systems", "filing_date": "2018-02-02", "primary_classification": "G06F12/0802", "claim_type": "system", "status": "abandoned"}
+  ]
+}

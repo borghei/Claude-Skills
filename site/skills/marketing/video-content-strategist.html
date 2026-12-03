@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Video Content Strategist - Claude Skills</title>
-  <meta name="description" content="This skill should be used when the user asks to &quot;plan video content&quot;, &quot;create a video calendar&quot;, &quot;optimize video SEO&quot;, &quot;analyze thumbnail performance&quot;, &quot;improve video titles&quot;, &quot;schedule video producti">
+  <meta name="description" content="Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/marketing/video-content-strategist.html">
   <meta property="og:title" content="Video Content Strategist - Claude Skills">
-  <meta property="og:description" content="This skill should be used when the user asks to &quot;plan video content&quot;, &quot;create a video calendar&quot;, &quot;optimize video SEO&quot;, &quot;analyze thumbnail performance&quot;, &quot;improve video titles&quot;, &quot;schedule video producti">
+  <meta property="og:description" content="Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/marketing/video-content-strategist.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Video Content Strategist", "description": "This skill should be used when the user asks to \"plan video content\", \"create a video calendar\", \"optimize video SEO\", \"analyze thumbnail performance\", \"improve video titles\", \"schedule video production\", or \"build a YouTube strategy\".", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/video-content-strategist.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Video Content Strategist", "description": "Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes from your tagged CTR data. Use when the user asks to plan video content, build a YouTube/TikTok/LinkedIn calendar, optimize video SEO or titles, or analyze thumbnail performance.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/video-content-strategist.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Video Content Strategist</h1>
-    <p class="page-subtitle">This skill should be used when the user asks to &quot;plan video content&quot;, &quot;create a video calendar&quot;, &quot;optimize video SEO&quot;, &quot;analyze thumbnail performance&quot;, &quot;improve video titles&quot;, &quot;schedule video production&quot;, or &quot;build a YouTube strategy&quot;.</p>
+    <p class="page-subtitle">Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes from your tagged CTR data. Use when the user asks to plan video content, build a YouTube/TikTok/LinkedIn calendar, optimize video SEO or titles, or analyze thumbnail performance.</p>
     <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">video</span><span class="tag">youtube</span><span class="tag">content-calendar</span><span class="tag">thumbnail</span><span class="tag">seo</span><span class="tag">video-strategy</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Video Content Strategist (Marketing domain).
 
-This skill should be used when the user asks to &quot;plan video content&quot;, &quot;create a video calendar&quot;, &quot;optimize video SEO&quot;, &quot;analyze thumbnail performance&quot;, &quot;improve video titles&quot;, &quot;schedule video production&quot;, or &quot;build a YouTube strategy&quot;.
+Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes from your tagged CTR data. Use when the user asks to plan video content, build a YouTube/TikTok/LinkedIn calendar, optimize video SEO or titles, or analyze thumbnail performance.
 
 Production-ready video content strategy toolkit for planning content calendars, analyzing thumbnail effectiveness, and optimizing video metadata for platform SEO. Designed for content creators, marketing teams, and video producers managing consistent video output across YouTube, TikTok, LinkedIn, an
 
@@ -403,7 +405,7 @@ Production-ready video content strategy toolkit for planning content calendars, 
 - Multi-Platform Video Strategy
 - Pattern: Topics JSON Format
 - Pattern: Thumbnail CSV Format
-- Platform Video Length Guidelines
+- Platform Video Length Guidelines (heuristics; verify current platform guidance)
 
 ## Frameworks &amp; Templates You Know
 - See `references/video-strategy-guide.md` for comprehensive frameworks covering:
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Video Content Strategist (Marketing domain).
 
-This skill should be used when the user asks to &quot;plan video content&quot;, &quot;create a video calendar&quot;, &quot;optimize video SEO&quot;, &quot;analyze thumbnail performance&quot;, &quot;improve video titles&quot;, &quot;schedule video production&quot;, or &quot;build a YouTube strategy&quot;.
+Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes from your tagged CTR data. Use when the user asks to plan video content, build a YouTube/TikTok/LinkedIn calendar, optimize video SEO or titles, or analyze thumbnail performance.
 
 Production-ready video content strategy toolkit for planning content calendars, analyzing thumbnail effectiveness, and optimizing video metadata for platform SEO. Designed for content creators, marketing teams, and video producers managing consistent video output across YouTube, TikTok, LinkedIn, an
 
@@ -436,7 +438,7 @@ Production-ready video content strategy toolkit for planning content calendars, 
 - Multi-Platform Video Strategy
 - Pattern: Topics JSON Format
 - Pattern: Thumbnail CSV Format
-- Platform Video Length Guidelines
+- Platform Video Length Guidelines (heuristics; verify current platform guidance)
 
 ## Frameworks &amp; Templates You Know
 - See `references/video-strategy-guide.md` for comprehensive frameworks covering:
@@ -487,23 +489,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Plan a video content calendar from topics and audience data
-python scripts/video_content_planner.py topics.json --weeks 8 --frequency 3
-
-# Analyze thumbnail text and composition patterns
-python scripts/thumbnail_analyzer.py thumbnails.csv
-
-# Optimize video titles, descriptions, and tags for SEO
-python scripts/video_seo_optimizer.py video_data.json --platform youtube
+python3 scripts/video_content_planner.py assets/sample_topics.json --weeks 2 --frequency 2 --start-date 2026-01-05
+python3 scripts/thumbnail_analyzer.py assets/flawed_thumbnails.csv
+python3 scripts/video_seo_optimizer.py assets/flawed_video.json --platform youtube
 ```
+
+Real output (`video_seo_optimizer.py assets/flawed_video.json`, excerpt):
+
+```
+[3] title: primary keyword in title
+    found: &quot;MY ULTIMATE AMAZING ... CUSTOMERS&quot; lacks keywords [&#x27;saas pricing&#x27;]
+    threshold: keyword present
+    fix: Rewrite as: &quot;saas pricing: My ultimate amazing incredible guide to everything about&quot;
+...
+FIX 10 issues
+```
+
+All tools take a positional file or `--input`, `--format text|json` (`--json` is an alias), and
+print a verdict line (`PASS` or `FIX n issues`). Findings quote your input, state the threshold
+and give a fix. Empty slots, missing data and skipped CSV rows are reported, never defaulted.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing/unreadable file, invalid JSON, no topics or pillars, CSV without `video_id` and `ctr_pct`, bad flag value |
 
 ## Tools Overview
 
 | Tool | Purpose | Input | Output |
 |------|---------|-------|--------|
-| `video_content_planner.py` | Content calendar generation | JSON with topics/audience | Weekly calendar + production schedule |
-| `thumbnail_analyzer.py` | Thumbnail pattern analysis | CSV with thumbnail data | Optimization recommendations |
-| `video_seo_optimizer.py` | Video metadata SEO | JSON with video details | Optimized titles, descriptions, tags |
+| `video_content_planner.py` | Calendar that tracks your pillar ratios; flags empty slots, off-ratio pillars, over-length | JSON with content_pillars and topics | Markdown calendar table + production dates |
+| `thumbnail_analyzer.py` | Flags tagged attributes whose CTR is 20%+ below your other videos (groups of 3+) | CSV, needs `video_id`, `ctr_pct` | Findings with the weakest video to redo |
+| `video_seo_optimizer.py` | Title/description/tag checks against platform limits and keywords; no score | JSON, one video or `{&quot;videos&quot;: [...]}` | Findings + paste-ready title and tags |
 
 ## Workflows
 
@@ -525,8 +545,8 @@ python scripts/video_seo_optimizer.py video_data.json --platform youtube
 ### Workflow 3: Multi-Platform Video Strategy
 
 1. Create topics JSON with platform-specific audience data
-2. Run `video_content_planner.py` with `--platforms youtube,tiktok,linkedin`
-3. Get platform-adapted content recommendations
+2. Run `video_content_planner.py` with `--platforms youtube,tiktok`
+3. The planner flags any video longer than the shortest chosen platform&#x27;s maximum (heuristic)
 4. Optimize each platform&#x27;s metadata with `video_seo_optimizer.py`
 
 ## Reference Documentation
@@ -570,7 +590,7 @@ V001,How to Scale,15000,8.2,yes,yes,3,red-yellow,surprise
 V002,Tech Review,8500,4.1,no,yes,5,blue-white,neutral
 ```
 
-### Platform Video Length Guidelines
+### Platform Video Length Guidelines (heuristics; verify current platform guidance)
 
 | Platform | Optimal Length | Max Recommended |
 |----------|---------------|-----------------|
@@ -597,7 +617,9 @@ V002,Tech Review,8500,4.1,no,yes,5,blue-white,neutral
 **Important Caveats:**
 - The thumbnail analyzer does not look at images. It works only from attributes you tag by hand in the CSV, so results depend on consistent tagging.
 - Performance data such as views and CTR must be exported from each platform and entered manually.
+- YouTube title (100), description (5000) and tag (500 chars) limits come from YouTube Help; every other limit, &#x27;optimal&#x27; length, publish-day preference, 50/30/20 funnel mix and 7/4/2-day production lead time is an internal heuristic and is labelled as such in output. The old &#x27;36% more clicks for numbers&#x27; claim was removed (unsourced).
 - SEO recommendations and the platform length guidelines are rule-based heuristics, not platform-published rules. Platform ranking and format limits change, so check current platform guidance before relying on them.
+- The planner picks each slot&#x27;s topic to track your pillar ratios, then priority. Pillars without a ratio get an equal share and a finding says so.
 
 ---
 
@@ -625,7 +647,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Video Content Strategist&quot;**
-   - Description: &quot;This skill should be used when the user asks to &quot;plan video content&quot;, &quot;create a video calendar&quot;, &quot;optimize video SEO&quot;, &quot;analyze thumbnail performance&quot;, &quot;improve video titles&quot;, &quot;schedule video production&quot;, or &quot;build a YouTube strategy&quot;.&quot;
+   - Description: &quot;Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes from your tagged CTR data. Use when the user asks to plan video content, build a YouTube/TikTok/LinkedIn calendar, optimize video SEO or titles, or analyze thumbnail performance.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -668,23 +690,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Plan a video content calendar from topics and audience data
-python scripts/video_content_planner.py topics.json --weeks 8 --frequency 3
-
-# Analyze thumbnail text and composition patterns
-python scripts/thumbnail_analyzer.py thumbnails.csv
-
-# Optimize video titles, descriptions, and tags for SEO
-python scripts/video_seo_optimizer.py video_data.json --platform youtube
+python3 scripts/video_content_planner.py assets/sample_topics.json --weeks 2 --frequency 2 --start-date 2026-01-05
+python3 scripts/thumbnail_analyzer.py assets/flawed_thumbnails.csv
+python3 scripts/video_seo_optimizer.py assets/flawed_video.json --platform youtube
 ```
+
+Real output (`video_seo_optimizer.py assets/flawed_video.json`, excerpt):
+
+```
+[3] title: primary keyword in title
+    found: &quot;MY ULTIMATE AMAZING ... CUSTOMERS&quot; lacks keywords [&#x27;saas pricing&#x27;]
+    threshold: keyword present
+    fix: Rewrite as: &quot;saas pricing: My ultimate amazing incredible guide to everything about&quot;
+...
+FIX 10 issues
+```
+
+All tools take a positional file or `--input`, `--format text|json` (`--json` is an alias), and
+print a verdict line (`PASS` or `FIX n issues`). Findings quote your input, state the threshold
+and give a fix. Empty slots, missing data and skipped CSV rows are reported, never defaulted.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing/unreadable file, invalid JSON, no topics or pillars, CSV without `video_id` and `ctr_pct`, bad flag value |
 
 ## Tools Overview
 
 | Tool | Purpose | Input | Output |
 |------|---------|-------|--------|
-| `video_content_planner.py` | Content calendar generation | JSON with topics/audience | Weekly calendar + production schedule |
-| `thumbnail_analyzer.py` | Thumbnail pattern analysis | CSV with thumbnail data | Optimization recommendations |
-| `video_seo_optimizer.py` | Video metadata SEO | JSON with video details | Optimized titles, descriptions, tags |
+| `video_content_planner.py` | Calendar that tracks your pillar ratios; flags empty slots, off-ratio pillars, over-length | JSON with content_pillars and topics | Markdown calendar table + production dates |
+| `thumbnail_analyzer.py` | Flags tagged attributes whose CTR is 20%+ below your other videos (groups of 3+) | CSV, needs `video_id`, `ctr_pct` | Findings with the weakest video to redo |
+| `video_seo_optimizer.py` | Title/description/tag checks against platform limits and keywords; no score | JSON, one video or `{&quot;videos&quot;: [...]}` | Findings + paste-ready title and tags |
 
 ## Workflows
 
@@ -706,8 +746,8 @@ python scripts/video_seo_optimizer.py video_data.json --platform youtube
 ### Workflow 3: Multi-Platform Video Strategy
 
 1. Create topics JSON with platform-specific audience data
-2. Run `video_content_planner.py` with `--platforms youtube,tiktok,linkedin`
-3. Get platform-adapted content recommendations
+2. Run `video_content_planner.py` with `--platforms youtube,tiktok`
+3. The planner flags any video longer than the shortest chosen platform&#x27;s maximum (heuristic)
 4. Optimize each platform&#x27;s metadata with `video_seo_optimizer.py`
 
 ## Reference Documentation
@@ -751,7 +791,7 @@ V001,How to Scale,15000,8.2,yes,yes,3,red-yellow,surprise
 V002,Tech Review,8500,4.1,no,yes,5,blue-white,neutral
 ```
 
-### Platform Video Length Guidelines
+### Platform Video Length Guidelines (heuristics; verify current platform guidance)
 
 | Platform | Optimal Length | Max Recommended |
 |----------|---------------|-----------------|
@@ -778,7 +818,9 @@ V002,Tech Review,8500,4.1,no,yes,5,blue-white,neutral
 **Important Caveats:**
 - The thumbnail analyzer does not look at images. It works only from attributes you tag by hand in the CSV, so results depend on consistent tagging.
 - Performance data such as views and CTR must be exported from each platform and entered manually.
+- YouTube title (100), description (5000) and tag (500 chars) limits come from YouTube Help; every other limit, &#x27;optimal&#x27; length, publish-day preference, 50/30/20 funnel mix and 7/4/2-day production lead time is an internal heuristic and is labelled as such in output. The old &#x27;36% more clicks for numbers&#x27; claim was removed (unsourced).
 - SEO recommendations and the platform length guidelines are rule-based heuristics, not platform-published rules. Platform ranking and format limits change, so check current platform guidance before relying on them.
+- The planner picks each slot&#x27;s topic to track your pillar ratios, then priority. Pillars without a ratio get an equal share and a finding says so.
 
 ---
 
@@ -806,7 +848,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Video Content Strategist&quot;**
-   - Description: &quot;This skill should be used when the user asks to &quot;plan video content&quot;, &quot;create a video calendar&quot;, &quot;optimize video SEO&quot;, &quot;analyze thumbnail performance&quot;, &quot;improve video titles&quot;, &quot;schedule video production&quot;, or &quot;build a YouTube strategy&quot;.&quot;
+   - Description: &quot;Plans a video publishing calendar from topics and pillar ratios, checks video titles, descriptions and tags against platform limits with quoted rewrites, and finds underperforming thumbnail attributes from your tagged CTR data. Use when the user asks to plan video content, build a YouTube/TikTok/LinkedIn calendar, optimize video SEO or titles, or analyze thumbnail performance.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -866,16 +908,25 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python marketing/video-content-strategist/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Plan a video content calendar from topics and audience data
-python scripts/video_content_planner.py topics.json --weeks 8 --frequency 3
-
-# Analyze thumbnail text and composition patterns
-python scripts/thumbnail_analyzer.py thumbnails.csv
-
-# Optimize video titles, descriptions, and tags for SEO
-python scripts/video_seo_optimizer.py video_data.json --platform youtube
+  <h2>Quick Start</h2><pre><code>python3 scripts/video_content_planner.py assets/sample_topics.json --weeks 2 --frequency 2 --start-date 2026-01-05
+python3 scripts/thumbnail_analyzer.py assets/flawed_thumbnails.csv
+python3 scripts/video_seo_optimizer.py assets/flawed_video.json --platform youtube
 </code></pre>
-  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and analyze A/B tests: sample size, test duration, and statistical significance for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy,...</p></a></div>
+
+Real output (`video_seo_optimizer.py assets/flawed_video.json`, excerpt):
+
+<pre><code>[3] title: primary keyword in title
+    found: &quot;MY ULTIMATE AMAZING ... CUSTOMERS&quot; lacks keywords [&#x27;saas pricing&#x27;]
+    threshold: keyword present
+    fix: Rewrite as: &quot;saas pricing: My ultimate amazing incredible guide to everything about&quot;
+...
+FIX 10 issues
+</code></pre>
+
+All tools take a positional file or `--input`, `--format text|json` (`--json` is an alias), and
+print a verdict line (`PASS` or `FIX n issues`). Findings quote your input, state the threshold
+and give a fix. Empty slots, missing data and skipped CSV rows are reported, never defaulted.
+  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/marketing/video-content-strategist/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

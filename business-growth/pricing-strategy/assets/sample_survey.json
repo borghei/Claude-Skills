@@ -1,0 +1,245 @@
+{
+ "responses": [
+  {
+   "too_cheap": 6.8,
+   "bargain": 19.2,
+   "expensive": 26.2,
+   "too_expensive": 47.0
+  },
+  {
+   "too_cheap": 6.4,
+   "bargain": 18.5,
+   "expensive": 26.6,
+   "too_expensive": 46.4
+  },
+  {
+   "too_cheap": 5.3,
+   "bargain": 14.3,
+   "expensive": 27.4,
+   "too_expensive": 32.5
+  },
+  {
+   "too_cheap": 9.5,
+   "bargain": 20.1,
+   "expensive": 28.7,
+   "too_expensive": 41.4
+  },
+  {
+   "too_cheap": 8.9,
+   "bargain": 30.3,
+   "expensive": 40.9,
+   "too_expensive": 57.7
+  },
+  {
+   "too_cheap": 6.8,
+   "bargain": 17.6,
+   "expensive": 23.3,
+   "too_expensive": 41.1
+  },
+  {
+   "too_cheap": 10.2,
+   "bargain": 22.3,
+   "expensive": 31.8,
+   "too_expensive": 46.5
+  },
+  {
+   "too_cheap": 9.7,
+   "bargain": 16.0,
+   "expensive": 26.1,
+   "too_expensive": 44.0
+  },
+  {
+   "too_cheap": 8.6,
+   "bargain": 22.2,
+   "expensive": 34.8,
+   "too_expensive": 45.3
+  },
+  {
+   "too_cheap": 11.1,
+   "bargain": 24.6,
+   "expensive": 37.8,
+   "too_expensive": 49.8
+  },
+  {
+   "too_cheap": 9.6,
+   "bargain": 25.1,
+   "expensive": 47.3,
+   "too_expensive": 58.0
+  },
+  {
+   "too_cheap": 6.8,
+   "bargain": 21.5,
+   "expensive": 36.3,
+   "too_expensive": 53.2
+  },
+  {
+   "too_cheap": 11.0,
+   "bargain": 27.0,
+   "expensive": 42.8,
+   "too_expensive": 66.1
+  },
+  {
+   "too_cheap": 12.7,
+   "bargain": 23.5,
+   "expensive": 32.6,
+   "too_expensive": 53.9
+  },
+  {
+   "too_cheap": 8.7,
+   "bargain": 15.7,
+   "expensive": 28.4,
+   "too_expensive": 42.8
+  },
+  {
+   "too_cheap": 8.2,
+   "bargain": 18.8,
+   "expensive": 25.0,
+   "too_expensive": 44.4
+  },
+  {
+   "too_cheap": 5.9,
+   "bargain": 12.8,
+   "expensive": 29.1,
+   "too_expensive": 35.2
+  },
+  {
+   "too_cheap": 8.1,
+   "bargain": 19.9,
+   "expensive": 24.9,
+   "too_expensive": 43.0
+  },
+  {
+   "too_cheap": 13.8,
+   "bargain": 23.8,
+   "expensive": 38.7,
+   "too_expensive": 48.8
+  },
+  {
+   "too_cheap": 8.8,
+   "bargain": 22.4,
+   "expensive": 36.6,
+   "too_expensive": 42.4
+  },
+  {
+   "too_cheap": 6.7,
+   "bargain": 14.2,
+   "expensive": 26.9,
+   "too_expensive": 43.1
+  },
+  {
+   "too_cheap": 5.6,
+   "bargain": 16.6,
+   "expensive": 27.7,
+   "too_expensive": 45.6
+  },
+  {
+   "too_cheap": 15.2,
+   "bargain": 25.9,
+   "expensive": 44.8,
+   "too_expensive": 71.2
+  },
+  {
+   "too_cheap": 9.8,
+   "bargain": 16.5,
+   "expensive": 27.3,
+   "too_expensive": 42.2
+  },
+  {
+   "too_cheap": 9.0,
+   "bargain": 15.4,
+   "expensive": 32.9,
+   "too_expensive": 40.1
+  },
+  {
+   "too_cheap": 6.0,
+   "bargain": 12.5,
+   "expensive": 23.6,
+   "too_expensive": 31.3
+  },
+  {
+   "too_cheap": 5.3,
+   "bargain": 11.4,
+   "expensive": 22.4,
+   "too_expensive": 29.2
+  },
+  {
+   "too_cheap": 13.9,
+   "bargain": 20.9,
+   "expensive": 38.4,
+   "too_expensive": 60.1
+  },
+  {
+   "too_cheap": 6.8,
+   "bargain": 21.4,
+   "expensive": 35.7,
+   "too_expensive": 47.0
+  },
+  {
+   "too_cheap": 7.1,
+   "bargain": 16.4,
+   "expensive": 31.8,
+   "too_expensive": 46.6
+  },
+  {
+   "too_cheap": 9.3,
+   "bargain": 19.0,
+   "expensive": 46.3,
+   "too_expensive": 63.2
+  },
+  {
+   "too_cheap": 8.4,
+   "bargain": 12.4,
+   "expensive": 26.7,
+   "too_expensive": 48.5
+  },
+  {
+   "too_cheap": 14.6,
+   "bargain": 22.0,
+   "expensive": 39.7,
+   "too_expensive": 55.2
+  },
+  {
+   "too_cheap": 12.4,
+   "bargain": 26.5,
+   "expensive": 37.4,
+   "too_expensive": 54.0
+  },
+  {
+   "too_cheap": 16.9,
+   "bargain": 27.8,
+   "expensive": 44.1,
+   "too_expensive": 69.9
+  },
+  {
+   "too_cheap": 9.5,
+   "bargain": 23.3,
+   "expensive": 37.1,
+   "too_expensive": 48.4
+  },
+  {
+   "too_cheap": 6.2,
+   "bargain": 12.7,
+   "expensive": 25.4,
+   "too_expensive": 43.6
+  },
+  {
+   "too_cheap": 13.4,
+   "bargain": 23.8,
+   "expensive": 37.3,
+   "too_expensive": 47.6
+  },
+  {
+   "too_cheap": 6.8,
+   "bargain": 14.4,
+   "expensive": 25.4,
+   "too_expensive": 45.2
+  },
+  {
+   "too_cheap": 16.3,
+   "bargain": 24.9,
+   "expensive": 44.1,
+   "too_expensive": 72.6
+  }
+ ],
+ "planned_price": 28
+}

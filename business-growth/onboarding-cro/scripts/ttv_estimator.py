@@ -1,282 +1,160 @@
 #!/usr/bin/env python3
-"""
-Time-to-Value (TTV) Estimator
+"""Time-to-Value (TTV) Estimator
 
-Estimate time-to-value based on onboarding steps and identify bottlenecks
-that can be reduced or eliminated. Produces optimization recommendations
-with projected TTV reduction.
+Sum the minutes a new user spends before first value, flag bottleneck steps and
+deferrable steps, and project the time saved if you apply the listed strategy.
+
+Input JSON:
+  {"steps": [{"name": "Verify email", "estimated_minutes": 4,
+              "bottleneck_type": "verification_required",   (optional)
+              "can_be_deferred": true, "blocks_value": false, "required": true}]}
+bottleneck_type values: setup_required, waiting_for_data, waiting_for_team,
+integration_required, learning_curve, verification_required, configuration,
+content_creation. Reduction percentages are internal heuristics (typical ranges), not
+measured results: treat the projection as a target to test, not a forecast.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python ttv_estimator.py onboarding_steps.json
-    python ttv_estimator.py onboarding_steps.json --json
+    python3 scripts/ttv_estimator.py assets/sample_steps.json
+    python3 scripts/ttv_estimator.py assets/flawed_steps.json --format json
 """
-
 import argparse
 import json
 import sys
 
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from cro_io import InputError, HEURISTIC_NOTE, load_json, number  # noqa: E402
 
-OPTIMIZATION_STRATEGIES = {
-    "setup_required": {
-        "label": "Required setup before use",
-        "strategy": "Reduce required setup steps, use smart defaults",
-        "typical_reduction_pct": 40,
-    },
-    "waiting_for_data": {
-        "label": "Waiting for data import/sync",
-        "strategy": "Provide sample/demo data immediately",
-        "typical_reduction_pct": 50,
-    },
-    "waiting_for_team": {
-        "label": "Waiting for team members to join",
-        "strategy": "Enable solo value first, then team",
-        "typical_reduction_pct": 30,
-    },
-    "integration_required": {
-        "label": "Integration with external tool required",
-        "strategy": "Offer manual input as alternative",
-        "typical_reduction_pct": 40,
-    },
-    "learning_curve": {
-        "label": "Product too complex for quick win",
-        "strategy": "Guided first action with templates",
-        "typical_reduction_pct": 25,
-    },
-    "verification_required": {
-        "label": "Email verification or approval needed",
-        "strategy": "Defer verification to after first value",
-        "typical_reduction_pct": 50,
-    },
-    "configuration": {
-        "label": "Settings/preferences configuration",
-        "strategy": "Use smart defaults, allow customization later",
-        "typical_reduction_pct": 35,
-    },
-    "content_creation": {
-        "label": "User must create content from scratch",
-        "strategy": "Provide templates and pre-filled examples",
-        "typical_reduction_pct": 30,
-    },
+TTV_LIMIT_MINUTES = 15          # heuristic
+STEP_FLAG_MINUTES = 2           # steps shorter than this are not worth a finding
+
+STRATEGIES = {
+    "setup_required": ("Required setup before use", "reduce required setup steps and use smart defaults", 40),
+    "waiting_for_data": ("Waiting for data import/sync", "provide sample/demo data immediately", 50),
+    "waiting_for_team": ("Waiting for team members to join", "enable solo value first, then team", 30),
+    "integration_required": ("Integration with external tool required", "offer manual input as an alternative", 40),
+    "learning_curve": ("Product too complex for quick win", "guide the first action with a template", 25),
+    "verification_required": ("Email verification or approval needed", "defer verification until after first value", 50),
+    "configuration": ("Settings/preferences configuration", "use smart defaults, allow customization later", 35),
+    "content_creation": ("User must create content from scratch", "provide templates and pre-filled examples", 30),
 }
 
 
-def estimate_ttv(data: dict) -> dict:
-    """Estimate TTV and identify optimization opportunities."""
-    steps = data.get("steps", [])
-    if not steps:
-        return {"error": "No onboarding steps provided."}
+def rating(m):
+    limit = f"{TTV_LIMIT_MINUTES} min heuristic limit"
+    return f"within the {limit}" if m <= TTV_LIMIT_MINUTES else f"over the {limit}"
 
-    total_minutes = 0
-    step_analysis = []
-    optimizations = []
 
-    for i, step in enumerate(steps):
-        name = step.get("name", f"Step {i + 1}")
-        minutes = step.get("estimated_minutes", 0)
-        bottleneck = step.get("bottleneck_type", "")
-        is_required = step.get("required", True)
-        can_be_deferred = step.get("can_be_deferred", False)
-        blocks_value = step.get("blocks_value", True)
+def estimate(data):
+    raw = data.get("steps")
+    if not isinstance(raw, list) or not raw:
+        raise InputError('"steps" must be a non-empty list')
+    steps = []
+    for i, s in enumerate(raw):
+        if not isinstance(s, dict):
+            raise InputError(f"step {i + 1} must be an object")
+        name = s.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise InputError(f"step {i + 1} is missing a \"name\"")
+        if "estimated_minutes" not in s:
+            raise InputError(f'step "{name}" is missing "estimated_minutes" (not defaulted to 0)')
+        mins = number(s["estimated_minutes"], f'step "{name}" estimated_minutes')
+        bt = s.get("bottleneck_type") or ""
+        if bt and bt not in STRATEGIES:
+            raise InputError(f'step "{name}" bottleneck_type {json.dumps(bt)} unknown; use one of: {", ".join(STRATEGIES)}')
+        for flag in ("can_be_deferred", "blocks_value", "required"):
+            if flag in s and not isinstance(s[flag], bool):
+                raise InputError(f'step "{name}" {flag} must be true or false')
+        steps.append({"name": name.strip(), "minutes": float(mins), "bottleneck": bt,
+                      "required": s.get("required", True), "deferrable": s.get("can_be_deferred", False),
+                      "blocks": s.get("blocks_value", True)})
 
-        total_minutes += minutes
+    total = sum(s["minutes"] for s in steps)
+    if total <= 0:
+        raise InputError("all steps are 0 minutes; nothing to estimate")
 
-        # Optimization potential
-        optimized_minutes = minutes
-        optimization_note = ""
+    F, rows = [], []
+    for s in steps:
+        opt, note, saving = s["minutes"], "", 0.0
+        if s["deferrable"] and not s["blocks"]:
+            opt, saving, note = 0.0, s["minutes"], "defer to after first value"
+            if s["minutes"] >= STEP_FLAG_MINUTES / 2:
+                F.append({"rule": "deferrable", "quote": f'{s["name"]}: {s["minutes"]:g} min, can_be_deferred=true, blocks_value=false',
+                          "message": f'"{s["name"]}" does not block value but sits in the path to it',
+                          "fix": f'move "{s["name"]}" after the first value action (saves {s["minutes"]:g} min)'})
+        elif s["bottleneck"]:
+            label, strat, pct = STRATEGIES[s["bottleneck"]]
+            saving = s["minutes"] * pct / 100
+            opt = max(0.5, s["minutes"] - saving) if s["minutes"] > 0.5 else s["minutes"]
+            saving = s["minutes"] - opt
+            note = strat
+            if s["minutes"] >= STEP_FLAG_MINUTES:
+                F.append({"rule": "bottleneck", "quote": f'{s["name"]}: {s["minutes"]:g} min, {s["bottleneck"]}',
+                          "message": f'"{s["name"]}" is a {label.lower()} step taking {s["minutes"]:g} min',
+                          "fix": f'{strat} (heuristic target {s["minutes"]:g} -> {opt:.1f} min)'})
+        elif s["deferrable"] and s["blocks"]:
+            note = "marked deferrable but blocks value: decide which is true"
+        rows.append({"name": s["name"], "minutes": s["minutes"], "optimized_minutes": round(opt, 1),
+                     "saving_minutes": round(saving, 1), "bottleneck_type": s["bottleneck"], "note": note})
 
-        if bottleneck and bottleneck in OPTIMIZATION_STRATEGIES:
-            opt = OPTIMIZATION_STRATEGIES[bottleneck]
-            reduction = minutes * (opt["typical_reduction_pct"] / 100.0)
-            optimized_minutes = max(0.5, minutes - reduction)
-            optimization_note = opt["strategy"]
+    if total > TTV_LIMIT_MINUTES:
+        worst = max(steps, key=lambda s: s["minutes"])
+        F.insert(0, {"rule": "ttv-total", "quote": f"total {total:g} min across {len(steps)} steps",
+                     "message": f"time to first value is {total:g} min (heuristic limit {TTV_LIMIT_MINUTES})",
+                     "fix": f'start with the longest step, "{worst["name"]}" ({worst["minutes"]:g} min): cut, prefill or defer it'})
 
-            optimizations.append({
-                "step": name,
-                "current_minutes": minutes,
-                "optimized_minutes": round(optimized_minutes, 1),
-                "reduction_minutes": round(reduction, 1),
-                "strategy": opt["strategy"],
-                "bottleneck_type": opt["label"],
-            })
-        elif can_be_deferred and not blocks_value:
-            optimized_minutes = 0
-            optimization_note = "Defer to after first value delivery"
-            optimizations.append({
-                "step": name,
-                "current_minutes": minutes,
-                "optimized_minutes": 0,
-                "reduction_minutes": minutes,
-                "strategy": "Defer to after first value",
-                "bottleneck_type": "Deferrable step",
-            })
-
-        step_analysis.append({
-            "step": i + 1,
-            "name": name,
-            "estimated_minutes": minutes,
-            "optimized_minutes": round(optimized_minutes, 1),
-            "bottleneck_type": bottleneck,
-            "required": is_required,
-            "can_be_deferred": can_be_deferred,
-            "blocks_value": blocks_value,
-            "optimization": optimization_note,
-        })
-
-    # Calculate optimized TTV
-    optimized_total = sum(s["optimized_minutes"] for s in step_analysis)
-    reduction_pct = ((total_minutes - optimized_total) / total_minutes * 100) if total_minutes > 0 else 0
-
-    # Benchmarks
-    if total_minutes <= 5:
-        current_rating = "EXCELLENT"
-    elif total_minutes <= 15:
-        current_rating = "GOOD"
-    elif total_minutes <= 30:
-        current_rating = "NEEDS_IMPROVEMENT"
-    else:
-        current_rating = "CRITICAL"
-
-    if optimized_total <= 5:
-        optimized_rating = "EXCELLENT"
-    elif optimized_total <= 15:
-        optimized_rating = "GOOD"
-    elif optimized_total <= 30:
-        optimized_rating = "NEEDS_IMPROVEMENT"
-    else:
-        optimized_rating = "CRITICAL"
-
-    # Sort optimizations by reduction (biggest first)
-    optimizations.sort(key=lambda x: x["reduction_minutes"], reverse=True)
-
+    opt_total = sum(r["optimized_minutes"] for r in rows)
+    rows_sorted = sorted(rows, key=lambda r: -r["saving_minutes"])
     return {
-        "current_ttv": {
-            "total_minutes": round(total_minutes, 1),
-            "total_steps": len(steps),
-            "required_steps": sum(1 for s in step_analysis if s["required"]),
-            "deferrable_steps": sum(1 for s in step_analysis if s["can_be_deferred"]),
-            "rating": current_rating,
-        },
-        "optimized_ttv": {
-            "total_minutes": round(optimized_total, 1),
-            "reduction_minutes": round(total_minutes - optimized_total, 1),
-            "reduction_pct": round(reduction_pct, 1),
-            "rating": optimized_rating,
-        },
-        "step_analysis": step_analysis,
-        "top_optimizations": optimizations[:5],
-        "recommendations": _generate_recommendations(total_minutes, optimized_total, optimizations, step_analysis),
+        "verdict": f"FIX {len(F)} issue{'s' if len(F) != 1 else ''}" if F else "PASS",
+        "read": {"steps": len(steps), "note": "minutes used exactly as given"},
+        "current": {"total_minutes": round(total, 1), "band": rating(total),
+                    "required_steps": sum(1 for s in steps if s["required"]),
+                    "deferrable_steps": sum(1 for s in steps if s["deferrable"])},
+        "projected": {"total_minutes": round(opt_total, 1), "saving_minutes": round(total - opt_total, 1),
+                      "saving_pct": round((total - opt_total) / total * 100, 1), "band": rating(opt_total),
+                      "basis": "heuristic typical reductions per bottleneck type; a target to test, not a forecast"},
+        "steps": rows, "findings": F, "heuristic_note": HEURISTIC_NOTE,
+        "next_actions": [f["fix"] for f in F[:3]],
     }
 
 
-def _generate_recommendations(current: float, optimized: float,
-                              optimizations: list, steps: list) -> list:
-    """Generate recommendations."""
-    recs = []
-
-    if current > 30:
-        recs.append({
-            "priority": "CRITICAL",
-            "recommendation": f"TTV is {current:.0f} minutes. Products exceeding 30-minute TTV experience 3x higher abandonment. Target under 15 minutes.",
-        })
-    elif current > 15:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"TTV is {current:.0f} minutes. Reducing to under 5 minutes typically increases 7-day retention by 25-40%.",
-        })
-
-    if optimizations:
-        top = optimizations[0]
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"Biggest opportunity: '{top['step']}' -- {top['strategy']}. Saves {top['reduction_minutes']:.0f} minutes.",
-        })
-
-    deferrable = [s for s in steps if s["can_be_deferred"] and s["blocks_value"]]
-    if deferrable:
-        names = ", ".join(s["name"] for s in deferrable[:3])
-        recs.append({
-            "priority": "MEDIUM",
-            "recommendation": f"Steps that can be deferred: {names}. Move these after first value delivery.",
-        })
-
-    recs.append({
-        "priority": "MEDIUM",
-        "recommendation": "Deliver a 'quick win' within the first 3 minutes. Pre-populate inputs, use smart defaults, celebrate the output.",
-    })
-
-    return recs
-
-
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("TIME-TO-VALUE (TTV) ESTIMATOR")
-    lines.append("=" * 60)
-
-    ct = result["current_ttv"]
-    lines.append(f"\n--- Current TTV ---")
-    lines.append(f"Total Time:     {ct['total_minutes']:>8.1f} minutes")
-    lines.append(f"Total Steps:    {ct['total_steps']:>8d}")
-    lines.append(f"Required Steps: {ct['required_steps']:>8d}")
-    lines.append(f"Deferrable:     {ct['deferrable_steps']:>8d}")
-    lines.append(f"Rating:         {ct['rating']:>8}")
-
-    ot = result["optimized_ttv"]
-    lines.append(f"\n--- Optimized TTV ---")
-    lines.append(f"Projected Time: {ot['total_minutes']:>8.1f} minutes")
-    lines.append(f"Reduction:      {ot['reduction_minutes']:>8.1f} minutes ({ot['reduction_pct']:.0f}%)")
-    lines.append(f"Rating:         {ot['rating']:>8}")
-
-    lines.append(f"\n--- Step-by-Step Analysis ---")
-    lines.append(f"{'Step':<25} {'Current':>8} {'Optimized':>10} {'Bottleneck':<20} {'Strategy'}")
-    for s in result["step_analysis"]:
-        bn = s["bottleneck_type"][:18] if s["bottleneck_type"] else "-"
-        opt = s["optimization"][:40] if s["optimization"] else "-"
-        lines.append(
-            f"{s['name']:<25} {s['estimated_minutes']:>7.1f}m {s['optimized_minutes']:>9.1f}m "
-            f"{bn:<20} {opt}"
-        )
-
-    if result["top_optimizations"]:
-        lines.append(f"\n--- Top Optimizations ---")
-        for o in result["top_optimizations"]:
-            lines.append(f"  {o['step']}: {o['strategy']} (saves {o['reduction_minutes']:.0f}min)")
-
-    lines.append(f"\n--- Recommendations ---")
-    for r in result["recommendations"]:
-        lines.append(f"[{r['priority']}] {r['recommendation']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def render(r):
+    c, p = r["current"], r["projected"]
+    out = [f"VERDICT: {r['verdict']}",
+           f"Read {r['read']['steps']} steps; current TTV {c['total_minutes']:g} min ({c['band']}); "
+           f"projected {p['total_minutes']:g} min (-{p['saving_pct']:g}%, heuristic)", "",
+           f"{'Step':<28}{'Now':>7}{'Target':>8}  Note"]
+    for s in r["steps"]:
+        out.append(f"{s['name']:<28}{s['minutes']:>6.1f}m{s['optimized_minutes']:>7.1f}m  {s['note'] or '-'}")
+    if r["findings"]:
+        out += ["", "Findings:"]
+        for f in r["findings"]:
+            out += [f"- [{f['rule']}] {f['message']}", f"    input: {f['quote']}", f"    fix: {f['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out += ["", r["heuristic_note"], "", r["verdict"]]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Estimate time-to-value and identify onboarding bottlenecks."
-    )
-    parser.add_argument("input_file", help="JSON file with onboarding steps and time estimates")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Estimate time-to-value and find onboarding bottlenecks.")
+    p.add_argument("input", nargs="?", help="JSON file with onboarding steps and minutes")
+    p.add_argument("--input", dest="input_opt", help="same as positional")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    result = estimate_ttv(data)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+        path = a.input_opt or a.input
+        if not path:
+            raise InputError("no input file given (see assets/sample_steps.json)")
+        result = estimate(load_json(path))
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2) if (a.json or a.format == "json") else render(result))
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

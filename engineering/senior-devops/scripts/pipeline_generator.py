@@ -6,7 +6,7 @@ Docker stages for GitHub Actions, GitLab CI, CircleCI or Jenkins. Writes a file 
 
 Usage:
     python pipeline_generator.py <project-path>
-    python pipeline_generator.py <project-path> --platform gitlab-ci --json
+    python pipeline_generator.py <project-path> --platform gitlab-ci --format json
     python pipeline_generator.py <project-path> --output .github/workflows/ci.yml
 """
 
@@ -291,7 +291,8 @@ def main() -> None:
     ap.add_argument("--no-docker", action="store_true", help="omit the Docker build job even when a Dockerfile exists")
     ap.add_argument("--output", "-o", help="write the pipeline to this file (relative paths resolve against the project)")
     ap.add_argument("--force", action="store_true", help="overwrite --output if it already exists")
-    ap.add_argument("--json", action="store_true", help="print a JSON report instead of text")
+    ap.add_argument("--format", choices=("text", "json"), default="text", help="output format (default: text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
     ap.add_argument("--verbose", "-v", action="store_true", help="also print install and cache details")
     args = ap.parse_args()
     root = Path(args.project).resolve()
@@ -315,10 +316,11 @@ def main() -> None:
         sys.exit(2)
     stack = {k: p.get(k) for k in ("language", "version", "package_manager", "image", "lockfile", "install",
                                    "lint", "test", "build", "docker")}
-    if args.json:
+    code = 1 if p["warnings"] else 0
+    if args.json or args.format == "json":
         print(json.dumps({"platform": args.platform, "default_path": PLATFORMS[args.platform], "stack": stack,
                           "warnings": p["warnings"], "written": written, "pipeline": text}, indent=2))
-        return
+        sys.exit(code)
     print(f"Detected: {stack['language']} {stack['version']} ({stack['package_manager']}), Docker: {'yes' if stack['docker'] else 'no'}")
     print("Stages: install, " + ", ".join([n for n, _ in stages(p)] + (["docker"] if stack["docker"] else [])))
     if args.verbose:
@@ -326,6 +328,9 @@ def main() -> None:
     for w in p["warnings"]:
         print(f"Warning: {w}")
     print(f"Wrote {written}" if written else f"\n# {PLATFORMS[args.platform]}\n{text}", end="" if written is None else "\n")
+    n = len(p["warnings"])
+    print(f"\nFIX {n} issue(s) in the project before relying on this pipeline" if n else "\nPASS: pipeline generated, no project issues")
+    sys.exit(code)
 
 
 if __name__ == "__main__":

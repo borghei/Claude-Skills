@@ -1,9 +1,10 @@
 ---
 name: business-investment-advisor
 description: >
-  This skill should be used when the user asks to "screen investments", "analyze a portfolio",
-  "evaluate investment opportunities", "run due diligence", "assess investment risk",
-  "calculate ROI", or "diversify portfolio holdings".
+  Screens and ranks investment opportunities, analyzes portfolio concentration and liquidity, and
+  generates or scores due diligence checklists. Use when the user wants to screen investments,
+  analyze a portfolio, run due diligence, assess investment risk or check diversification, and can
+  supply opportunity or holdings data as JSON.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -24,7 +25,7 @@ Production-ready investment analysis toolkit for screening opportunities, analyz
 Before the analysis, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
 - **Which task:** screen opportunities, analyze a portfolio, or generate a DD checklist (selects the script and the required input JSON).
-- **Screening thresholds:** minimum ROI, maximum payback, and acceptable risk level (drives which opportunities pass and how they rank).
+- **Screening thresholds:** minimum ROI, maximum payback, and acceptable risk level (drives which opportunities pass and how they rank). The tool applies a 36-month payback and 12-month runway warning as internal heuristics when you give none.
 - **Target profile for DD:** investment type, stage, and check size (drives which items and weights the due-diligence checklist generates).
 - **Risk tolerance / concentration limits:** max exposure per holding or sector (drives portfolio rebalancing recommendations).
 
@@ -33,23 +34,53 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Screen investments by criteria (ROI, risk, payback)
-python scripts/investment_screener.py opportunities.json --min-roi 15 --max-payback 36
+# Screen opportunities against your criteria
+python3 scripts/investment_screener.py assets/flawed_opportunities.json --min-roi 15 --max-payback 36
 
-# Analyze portfolio diversification and risk exposure
-python scripts/portfolio_analyzer.py portfolio.json
+# Concentration, liquidity and performance of a portfolio
+python3 scripts/portfolio_analyzer.py assets/sample_portfolio.json --profile moderate
 
-# Generate due diligence checklist for an investment target
-python scripts/due_diligence_checklist.py --type saas --stage series-a --amount 500000
+# Due diligence checklist (type, stage and amount are required); add --score-file to score it
+python3 scripts/due_diligence_checklist.py --type saas --stage series-a --amount 500000 --score-file assets/flawed_scores.json
 ```
+
+Real output (screener, excerpt):
+
+```
+Read 3 opportunities: 2 scored, 1 unscorable.
+
+| Rank | Name | Score | ROI | Risk | Payback | Amount | Tier |
+| 1 | Ledgerline SaaS | 81.9 | 28% | Medium | 24mo | $250K | Advance to due diligence |
+| 2 | VoltCell Hardware | 32.3 | 12% | Very High | 54mo | $900K | Decline unless the inputs change |
+
+VoltCell Hardware:
+  - runway < 12 months (internal heuristic): runway_months=6
+    fix: Make funding conditional on a raise or cost plan that extends runway by 6+ months.
+  ...
+FIX 6 issues
+```
+
+All tools take `--format text|json` (`--json` is an alias). Nothing is defaulted: missing required
+fields are reported, and optional metrics that are absent are left out of the score and listed.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (the checklist generator exits 0 when it generates) |
+| 1 | Findings: failed criteria, warnings, unscorable entries, unscored high-priority DD items, or a DD score file covering under 60% of items (`BLOCKED`) |
+| 2 | Unusable input: missing or invalid JSON, wrong shape, non-numeric or out-of-range values, missing required arguments |
+
+Samples for every tool are in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2);
+`assets/contract.json` lists the runs.
 
 ## Tools Overview
 
 | Tool | Purpose | Input | Output |
 |------|---------|-------|--------|
-| `investment_screener.py` | Filter & rank investments | JSON with opportunity data | Ranked opportunities + scores |
-| `portfolio_analyzer.py` | Portfolio risk & diversification | JSON with holdings | Risk report + recommendations |
-| `due_diligence_checklist.py` | DD checklist generation | Investment parameters | Structured checklist + scoring |
+| `investment_screener.py` | Rank opportunities, flag those failing your criteria | JSON opportunities | Ranked table, findings with fixes |
+| `portfolio_analyzer.py` | Concentration, sector, liquidity, performance | JSON holdings | Allocation table, findings with sized fixes |
+| `due_diligence_checklist.py` | Checklist by type/stage/amount; scoring | CLI args, optional score JSON | Checklist, scored findings |
 
 ## Workflows
 
@@ -57,7 +88,7 @@ python scripts/due_diligence_checklist.py --type saas --stage series-a --amount 
 
 1. Compile investment opportunities into JSON format (see Common Patterns)
 2. Run `investment_screener.py` with your criteria filters
-3. Review ranked results focusing on composite score
+3. Review ranked results focusing on composite score (an internal heuristic, not a benchmark)
 4. For top candidates, run `due_diligence_checklist.py` to generate investigation plan
 5. After DD completion, update portfolio model and run `portfolio_analyzer.py`
 
@@ -74,7 +105,7 @@ python scripts/due_diligence_checklist.py --type saas --stage series-a --amount 
 1. Run `due_diligence_checklist.py` with target parameters
 2. Assign checklist items to team members with deadlines
 3. Score each item as investigation progresses (0-10)
-4. Re-run with `--score-file` to get weighted DD score
+4. Re-run with `--score-file scores.json` (`{"fin_01": 8, ...}`) to get the weighted DD score
 5. Use composite score to support go/no-go decision
 
 ## Reference Documentation
@@ -115,7 +146,6 @@ See `references/investment-frameworks.md` for detailed frameworks including:
 ```json
 {
   "portfolio": {
-    "total_invested": 2000000,
     "holdings": [
       {
         "name": "Investment A",
@@ -134,6 +164,8 @@ See `references/investment-frameworks.md` for detailed frameworks including:
 ```
 
 ### Risk Level Definitions
+
+Illustrative heuristics only, not a published standard or a rule the tools enforce.
 
 | Level | Expected Return | Loss Probability | Typical Payback |
 |-------|----------------|-----------------|-----------------|
@@ -159,5 +191,6 @@ See `references/investment-frameworks.md` for detailed frameworks including:
 
 **Important Caveats:**
 - The tools score only what is entered in the JSON. Expected ROI, risk level, payback and current holding values are manual inputs, and the tools fetch no market or company data.
-- Composite weights, score bands and the risk level definitions are fixed heuristics. They rank options consistently but do not estimate the real probability of loss.
+- Composite weights, profile limits, warning thresholds and score bands are internal heuristics, not published benchmarks, and the risk level table above is illustrative.
+- They rank options consistently but do not estimate the real probability of loss.
 - The output is decision support, not investment, legal or tax advice. A generated DD checklist does not show that diligence was done.

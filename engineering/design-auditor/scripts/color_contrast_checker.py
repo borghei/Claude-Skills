@@ -166,10 +166,13 @@ Examples:
     parser.add_argument("--suggest-fixes", "-s", action="store_true",
                        help="Suggest compliant color alternatives for failing pairs")
     parser.add_argument("--output", "-o", help="Path to write report (default: stdout)")
-    parser.add_argument("--format", "-f", choices=["json", "text"], default="json",
-                       help="Output format (default: json)")
+    parser.add_argument("--format", "-f", choices=["json", "text"], default="text",
+                       help="Output format (default: text)")
 
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     # Determine mode
     if args.input:
@@ -211,7 +214,9 @@ Examples:
 
     # Output
     if args.format == "text":
-        output = format_text_output(report)
+        n = report["summary"]["failing"]
+        output = format_text_output(report) + "\n" + (
+            f"FIX {n} failing pair(s) at WCAG {args.level}" if n else f"PASS: all pairs meet WCAG {args.level}")
     else:
         output = json.dumps(report, indent=2)
 

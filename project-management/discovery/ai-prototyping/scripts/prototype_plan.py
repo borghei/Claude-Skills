@@ -12,18 +12,21 @@ Stdlib only. Deterministic: same input, same output.
 Usage:
     python3 prototype_plan.py --input hypotheses.json
     python3 prototype_plan.py --input hypotheses.json --format json --output plan.json
+    (--format text is the default; "markdown" is accepted as an alias)
 
 Exit codes:
-    0  plan produced, no blocking gaps
-    1  tool error (bad path, invalid JSON, invalid field values)
-    2  gate failed: a hypothesis cannot be tested as written (no success
-       metric, no threshold, or no target segment) - fix it before building
+    0  plan produced, every hypothesis is testable as written
+    1  findings: a hypothesis cannot be tested as written (no success metric,
+       no numeric threshold, or no target segment) - fix it before building
+    2  unusable input (missing file, invalid JSON, wrong shape, missing or
+       invalid impact / evidence / uncertainty)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -61,22 +64,50 @@ METHOD = {
 
 
 def fail(msg: str) -> None:
-    """Print a tool error and exit 1."""
+    """Print a one-line unusable-input message and exit 2."""
     print(f"error: {msg}", file=sys.stderr)
-    sys.exit(1)
+    sys.exit(2)
+
+
+HAS_NUMBER = re.compile(r"\d")
+THRESHOLD_FIX = {
+    "desirability": "e.g. 'at least 6 of 10 join the pilot waitlist'",
+    "usability": "e.g. 'at least 5 of 6 complete the task unassisted'",
+    "feasibility": "e.g. 'at least 90 percent precision on a 200-item set'",
+    "viability": "e.g. 'at least 3 of 8 buyers ask for a quote'",
+}
+SEGMENT_FIX = {
+    "feasibility": "e.g. 'Engineering spike (no users)'",
+    "viability": "e.g. 'Economic buyers on the current tier'",
+}
+
+
+def as_bool(v: Any) -> bool:
+    """Read a JSON flag, treating the strings 'false', 'no' and '0' as false."""
+    if isinstance(v, str):
+        return v.strip().lower() in ("true", "yes", "1")
+    return bool(v)
 
 
 def recommend(h: dict[str, Any], real_data_approved: bool) -> dict[str, Any]:
     """Return the recommendation for one hypothesis."""
+    if not isinstance(h, dict):
+        fail("every entry in 'hypotheses' must be an object")
     hid = str(h.get("id", "?"))
     kind = str(h.get("uncertainty", "")).lower()
     if kind not in UNCERTAINTY:
         fail(f"hypothesis {hid}: uncertainty must be one of {', '.join(UNCERTAINTY)}")
-    ev = str(h.get("evidence", "none")).lower()
+    if "evidence" not in h:
+        fail(f"hypothesis {hid}: evidence is required (one of {', '.join(EVIDENCE)}); "
+             "it is not defaulted because it sets the priority")
+    ev = str(h.get("evidence")).lower()
     if ev not in EVIDENCE:
         fail(f"hypothesis {hid}: evidence must be one of {', '.join(EVIDENCE)}")
+    if "impact" not in h:
+        fail(f"hypothesis {hid}: impact is required (integer 1-5); it is not defaulted "
+             "because it sets the priority")
     try:
-        impact = int(h.get("impact", 3))
+        impact = int(h.get("impact"))
     except (TypeError, ValueError):
         fail(f"hypothesis {hid}: impact must be an integer 1-5")
     if not 1 <= impact <= 5:
@@ -101,9 +132,19 @@ def recommend(h: dict[str, Any], real_data_approved: bool) -> dict[str, Any]:
         notes.append("real data needed but not approved - downgraded to synthetic data; "
                      "get data-owner and security approval before F4")
 
+    stmt = str(h.get("statement", "")).strip()
+    quote = f' (hypothesis: "{stmt[:70]}")' if stmt else ""
+    fixes = {"success_metric": "name the observable behaviour you will count, "
+                               "e.g. 'unassisted task success on <task>'",
+             "threshold": THRESHOLD_FIX[kind],
+             "target_segment": SEGMENT_FIX.get(kind, "name the real user group, not 'users'")}
     for field in ("success_metric", "threshold", "target_segment"):
         if not str(h.get(field, "")).strip():
-            gaps.append(f"missing {field}")
+            gaps.append(f"{field} is empty{quote}. Fix: {fixes[field]}")
+    thr = str(h.get("threshold", "")).strip()
+    if thr and not HAS_NUMBER.search(thr):
+        gaps.append(f"threshold \"{thr}\" has no number, so no result can miss it. "
+                    f"Fix: {THRESHOLD_FIX[kind]}")
 
     threshold = str(h.get("threshold", "")).strip() or "<threshold not set>"
     metric = str(h.get("success_metric", "")).strip() or "<metric not set>"
@@ -135,7 +176,9 @@ def build_plan(doc: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(hyps, list) or not hyps:
         fail("input needs a non-empty 'hypotheses' list")
     cons = doc.get("constraints", {}) or {}
-    approved = bool(cons.get("real_data_approved", False))
+    if not isinstance(cons, dict):
+        fail("'constraints' must be an object")
+    approved = as_bool(cons.get("real_data_approved", False))
     recs = [recommend(h, approved) for h in hyps]
     recs.sort(key=lambda r: (-r["priority_score"], r["id"]))
 
@@ -169,13 +212,17 @@ def build_plan(doc: dict[str, Any]) -> dict[str, Any]:
         "recommendations": recs,
         "warnings": warnings,
         "blocking": blocking,
+        "hypotheses_read": len(recs),
         "passed": not blocking,
     }
 
 
 def render_markdown(plan: dict[str, Any]) -> str:
     """Render the plan as GitHub-flavored markdown."""
-    out = [f"# Prototype Plan: {plan['initiative'] or 'untitled'}", ""]
+    n = len(plan["blocking"])
+    verdict = "PASS" if plan["passed"] else f"FIX {n} issue{'s' if n != 1 else ''}"
+    out = [f"{verdict}: {plan['hypotheses_read']} hypotheses read from the input", "",
+           f"# Prototype Plan: {plan['initiative'] or 'untitled'}", ""]
     if plan["as_of"]:
         out.append(f"As of: {plan['as_of']}")
     out += [f"**Mode:** {plan['mode']}",
@@ -196,12 +243,17 @@ def render_markdown(plan: dict[str, Any]) -> str:
                 f"- **Kill criterion:** {r['kill_criterion']}"]
         out += [f"- **Note:** {n}" for n in r["notes"]]
         out += [f"- **GAP:** {g}" for g in r["gaps"]]
+        if r["rung"] and not r["gaps"]:
+            out.append("- **Basis:** participants and timebox are planning heuristics, "
+                       "not statistical guarantees")
         out.append("")
     if plan["warnings"]:
         out += ["## Warnings", ""] + [f"- {w}" for w in plan["warnings"]] + [""]
-    verdict = "PASS" if plan["passed"] else "FAIL - fix these before building anything"
     out += ["## Gate", "", f"**{verdict}**"]
     out += [f"- {b}" for b in plan["blocking"]]
+    if plan["blocking"]:
+        out += ["", "## Next actions", ""]
+        out += [f"{i}. {b}" for i, b in enumerate(plan["blocking"][:3], 1)]
     return "\n".join(out) + "\n"
 
 
@@ -209,16 +261,20 @@ def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(
         description="Recommend prototype fidelity, test method, and kill criteria per hypothesis.",
-        epilog="Exit codes: 0 pass, 1 tool error, 2 gate failed (untestable hypothesis).")
+        epilog="Exit codes: 0 pass, 1 untestable hypothesis, 2 unusable input.")
     ap.add_argument("--input", required=True, help="hypotheses JSON file (see assets/)")
-    ap.add_argument("--format", choices=["markdown", "json"], default="markdown",
-                    help="output format (default: markdown)")
+    ap.add_argument("--format", choices=["text", "markdown", "json"], default="text",
+                    help="output format (default: text; 'markdown' is an alias)")
+    ap.add_argument("--json", dest="format", action="store_const", const="json",
+                    help="alias for --format json")
     ap.add_argument("--output", help="write to this file instead of stdout")
     args = ap.parse_args()
     try:
         doc = json.loads(Path(args.input).read_text(encoding="utf-8"))
     except FileNotFoundError:
         fail(f"input file not found: {args.input}")
+    except (OSError, UnicodeDecodeError) as exc:
+        fail(f"cannot read {args.input}: {exc}")
     except json.JSONDecodeError as exc:
         fail(f"invalid JSON in {args.input}: {exc}")
     if not isinstance(doc, dict):
@@ -236,7 +292,7 @@ def main() -> None:
             sys.stdout.write(text)
     except OSError as exc:
         fail(f"cannot write output: {exc}")
-    sys.exit(0 if plan["passed"] else 2)
+    sys.exit(0 if plan["passed"] else 1)
 
 
 if __name__ == "__main__":

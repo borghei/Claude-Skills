@@ -1,236 +1,209 @@
 #!/usr/bin/env python3
 """
-Market Landscape Mapper - Map competitive landscape across configurable dimensions.
+Market Landscape Mapper - tier competitors, find whitespace and positioning gaps.
 
-Classifies competitors by tier, calculates positioning scores, identifies
-whitespace opportunities, and generates landscape summary reports.
+Reads a JSON file you supply. Nothing is defaulted: a missing score is reported
+as missing, never scored as zero, and dimensions come from your data.
+
+Input shape:
+  {"company_name": "Acme", "company_scores": {"product": 8},
+   "dimensions": ["product", "pricing"],            (optional; else union of score keys)
+   "competitors": [{"name": "Rival", "icp_overlap": "high|medium|low",
+                    "same_problem": true, "scores": {"product": 7},
+                    "funding_millions": 40, "growth_rate_pct": 25,
+                    "market_share_pct": 12}]}
+Scores are 0-10.
 
 Usage:
-    python market_landscape_mapper.py --input competitors.json
-    python market_landscape_mapper.py --input competitors.json --json
+    python3 market_landscape_mapper.py --input competitors.json [--format text|json]
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
+
+GAP_THRESHOLD = 1.0       # heuristic: company trails competitor average by >= 1 point (0-10 scale)
+WHITESPACE_CEILING = 7    # heuristic: no competitor scores 7/10 or higher
+HIGH_THREAT = 70          # heuristic cut-offs, see threat_score()
+MEDIUM_THREAT = 40
+ICP_VALUES = ("high", "medium", "low")
 
 
-def load_data(path):
-    """Load competitor data from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+class InputError(Exception):
+    pass
 
 
-def classify_tier(competitor):
-    """Classify competitor into Tier 1/2/3 based on ICP overlap and threat level."""
-    icp_overlap = competitor.get("icp_overlap", "low").lower()
-    same_problem = competitor.get("same_problem", False)
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
-    if icp_overlap == "high" and same_problem:
+
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise InputError(f"{path} is not valid JSON: {e}")
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object with a 'competitors' list")
+    comps = data.get("competitors")
+    if not isinstance(comps, list) or not comps:
+        raise InputError("'competitors' must be a non-empty list")
+    for i, c in enumerate(comps):
+        if not isinstance(c, dict) or not isinstance(c.get("name"), str) or not c["name"].strip():
+            raise InputError(f"competitors[{i}] needs a 'name' string")
+        sc = c.get("scores", {})
+        if not isinstance(sc, dict):
+            raise InputError(f"competitors[{i}] ({c['name']}): 'scores' must be an object")
+        for k, v in sc.items():
+            if not is_num(v) or not 0 <= v <= 10:
+                raise InputError(f"competitors[{i}] ({c['name']}): score {k}={v!r} must be a number 0-10")
+    cs = data.get("company_scores", {})
+    if not isinstance(cs, dict) or any(not is_num(v) or not 0 <= v <= 10 for v in cs.values()):
+        raise InputError("'company_scores' must be an object of numbers 0-10")
+    return data
+
+
+def classify_tier(c):
+    """Tier from ICP overlap and same_problem. None when neither is stated."""
+    icp = c.get("icp_overlap")
+    icp = icp.lower() if isinstance(icp, str) else None
+    same = c.get("same_problem")
+    if icp not in ICP_VALUES or not isinstance(same, bool):
+        return None
+    if icp == "high" and same:
         return 1
-    elif icp_overlap in ("high", "medium") or same_problem:
+    if icp in ("high", "medium") or same:
         return 2
-    else:
-        return 3
+    return 3
 
 
-def calculate_dimension_scores(competitor, dimensions):
-    """Calculate average score across tracked dimensions."""
-    scores = competitor.get("scores", {})
-    total = 0
-    count = 0
-    dimension_results = {}
-    for dim in dimensions:
-        val = scores.get(dim)
-        if val is not None:
-            dimension_results[dim] = val
-            total += val
-            count += 1
-    avg = round(total / count, 1) if count > 0 else 0
-    return dimension_results, avg
+def threat_score(c, tier):
+    """Heuristic 0-100 (not a market benchmark): weighted mean of the signals the input
+    actually supplies. Returns (score or None, signals_used). Needs tier plus one signal."""
+    parts = []  # (weight, 0..1 value)
+    if tier is not None:
+        parts.append((0.3, {1: 1.0, 2: 0.6, 3: 0.3}[tier]))
+    for key, weight, cap in (("funding_millions", 0.2, 100), ("growth_rate_pct", 0.3, 100),
+                             ("market_share_pct", 0.2, 50)):
+        v = c.get(key)
+        if is_num(v):
+            parts.append((weight, min(max(v, 0) / cap, 1.0)))
+    if tier is None or len(parts) < 2:
+        return None, len(parts)
+    total_w = sum(w for w, _ in parts)
+    return round(sum(w * v for w, v in parts) / total_w * 100, 1), len(parts)
 
 
-def find_whitespace(competitors, dimensions):
-    """Identify dimensions where no competitor scores above 7/10."""
-    whitespace = []
-    for dim in dimensions:
-        max_score = 0
-        for c in competitors:
-            score = c.get("scores", {}).get(dim, 0)
-            if score > max_score:
-                max_score = score
-        if max_score < 7:
-            whitespace.append({"dimension": dim, "max_competitor_score": max_score})
-    return whitespace
+def analyze(data):
+    comps = data["competitors"]
+    company = data.get("company_name") or "Your company"
+    cscores = data.get("company_scores", {})
+    dims = data.get("dimensions")
+    if dims is None:
+        dims = sorted({k for c in comps for k in c.get("scores", {})} | set(cscores))
+    findings = []
+    rows = []
+    for c in comps:
+        tier = classify_tier(c)
+        ts, used = threat_score(c, tier)
+        level = None if ts is None else ("High" if ts >= HIGH_THREAT else "Medium" if ts >= MEDIUM_THREAT else "Low")
+        vals = [c["scores"][d] for d in dims if d in c.get("scores", {})]
+        missing = [d for d in dims if d not in c.get("scores", {})]
+        rows.append({
+            "name": c["name"], "tier": tier, "threat_score": ts, "threat_level": level,
+            "average_score": round(sum(vals) / len(vals), 1) if vals else None,
+            "dimensions_scored": len(vals), "dimensions_missing": missing,
+        })
+        if tier is None:
+            findings.append({"rule": "tier-unknown", "quote": f"{c['name']}: icp_overlap={c.get('icp_overlap')!r}, same_problem={c.get('same_problem')!r}",
+                             "fix": f"set icp_overlap to one of {'/'.join(ICP_VALUES)} and same_problem to true/false for {c['name']}"})
+        if level == "High":
+            findings.append({"rule": "high-threat", "quote": f"{c['name']}: threat {ts}/100 (Tier {tier})",
+                             "fix": f"write or refresh the battlecard for {c['name']} and review it monthly (Tier {tier} cadence)"})
+        if not c.get("scores"):
+            findings.append({"rule": "no-scores", "quote": f"{c['name']}: no dimension scores",
+                             "fix": f"add 0-10 scores for {c['name']} on {', '.join(dims) or 'your dimensions'}"})
+    rows.sort(key=lambda r: (-1 if r["threat_score"] is None else r["threat_score"]), reverse=True)
 
-
-def calculate_threat_score(competitor):
-    """Calculate overall threat score based on tier, funding, growth, and market share."""
-    tier = competitor.get("tier", 3)
-    funding = min(competitor.get("funding_millions", 0) / 100, 1.0)
-    growth = min(competitor.get("growth_rate_pct", 0) / 100, 1.0)
-    market_share = min(competitor.get("market_share_pct", 0) / 50, 1.0)
-
-    tier_weight = {1: 1.0, 2: 0.6, 3: 0.3}.get(tier, 0.3)
-    score = (tier_weight * 0.3 + funding * 0.2 + growth * 0.3 + market_share * 0.2) * 100
-    return round(min(score, 100), 1)
-
-
-def get_threat_level(score):
-    """Convert threat score to label."""
-    if score >= 70:
-        return "High"
-    elif score >= 40:
-        return "Medium"
-    else:
-        return "Low"
-
-
-def analyze_landscape(data):
-    """Run full landscape analysis."""
-    competitors = data.get("competitors", [])
-    dimensions = data.get("dimensions", [
-        "product", "pricing", "market_share", "brand", "technology",
-        "customer_success", "integrations", "geographic_reach"
-    ])
-    company_name = data.get("company_name", "Your Company")
-    company_scores = data.get("company_scores", {})
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "company": company_name,
-        "dimensions_tracked": dimensions,
-        "competitor_count": len(competitors),
-        "competitors": [],
-        "tier_summary": {1: 0, 2: 0, 3: 0},
-        "whitespace_opportunities": [],
-        "top_threats": [],
-        "positioning_gaps": [],
+    whitespace, gaps = [], []
+    for d in dims:
+        comp_vals = [c["scores"][d] for c in comps if d in c.get("scores", {})]
+        if not comp_vals:
+            continue
+        mx = max(comp_vals)
+        if mx < WHITESPACE_CEILING:
+            whitespace.append({"dimension": d, "max_competitor_score": mx, "scored_by": len(comp_vals)})
+        if d not in cscores:
+            findings.append({"rule": "company-score-missing", "quote": f"{d}: {len(comp_vals)} competitor score(s), none for {company}",
+                             "fix": f"add company_scores.{d} (0-10) so the gap can be measured"})
+            continue
+        avg = sum(comp_vals) / len(comp_vals)
+        if avg - cscores[d] >= GAP_THRESHOLD:
+            gaps.append({"dimension": d, "company_score": cscores[d], "avg_competitor_score": round(avg, 1),
+                         "gap": round(avg - cscores[d], 1)})
+            findings.append({"rule": "positioning-gap", "quote": f"{d}: {company}={cscores[d]}, competitor avg={round(avg, 1)}",
+                             "fix": f"either raise {d} by {round(avg - cscores[d], 1)} points or stop competing on it and lead with a dimension where you score above average"})
+    gaps.sort(key=lambda g: -g["gap"])
+    return {
+        "company": company, "dimensions": dims, "competitors_read": len(comps),
+        "tier_summary": {str(t): sum(1 for r in rows if r["tier"] == t) for t in (1, 2, 3)},
+        "tier_unknown": sum(1 for r in rows if r["tier"] is None),
+        "competitors": rows, "whitespace": whitespace, "positioning_gaps": gaps,
+        "findings": findings,
+        "next_actions": [f["fix"] for f in sorted(findings, key=lambda f: {"positioning-gap": 0, "high-threat": 1}.get(f["rule"], 2))][:3],
+        "notes": f"threat score is a heuristic weighting of tier, funding, growth and share; gap >= {GAP_THRESHOLD} and whitespace < {WHITESPACE_CEILING}/10 are heuristic cut-offs",
     }
 
-    for comp in competitors:
-        tier = classify_tier(comp)
-        comp["tier"] = tier
-        results["tier_summary"][tier] += 1
 
-        dim_scores, avg_score = calculate_dimension_scores(comp, dimensions)
-        threat_score = calculate_threat_score(comp)
-
-        entry = {
-            "name": comp.get("name", "Unknown"),
-            "tier": tier,
-            "dimension_scores": dim_scores,
-            "average_score": avg_score,
-            "threat_score": threat_score,
-            "threat_level": get_threat_level(threat_score),
-            "icp_overlap": comp.get("icp_overlap", "unknown"),
-            "funding_millions": comp.get("funding_millions", 0),
-            "headcount": comp.get("headcount", 0),
-        }
-        results["competitors"].append(entry)
-
-    # Sort by threat score
-    results["competitors"].sort(key=lambda x: x["threat_score"], reverse=True)
-    results["top_threats"] = [
-        {"name": c["name"], "threat_score": c["threat_score"], "tier": c["tier"]}
-        for c in results["competitors"][:5]
-    ]
-
-    # Find whitespace
-    results["whitespace_opportunities"] = find_whitespace(competitors, dimensions)
-
-    # Positioning gaps (dimensions where company scores below average competitor)
-    for dim in dimensions:
-        company_val = company_scores.get(dim, 0)
-        comp_vals = [c.get("scores", {}).get(dim, 0) for c in competitors if c.get("scores", {}).get(dim)]
-        if comp_vals:
-            avg_comp = sum(comp_vals) / len(comp_vals)
-            if company_val < avg_comp:
-                results["positioning_gaps"].append({
-                    "dimension": dim,
-                    "company_score": company_val,
-                    "avg_competitor_score": round(avg_comp, 1),
-                    "gap": round(avg_comp - company_val, 1),
-                })
-
-    results["positioning_gaps"].sort(key=lambda x: x["gap"], reverse=True)
-
-    return results
-
-
-def format_text(results):
-    """Format results as human-readable text."""
-    lines = [
-        "=" * 60,
-        "COMPETITIVE LANDSCAPE MAP",
-        "=" * 60,
-        f"Company: {results['company']}",
-        f"Analysis Date: {results['timestamp'][:10]}",
-        f"Competitors Tracked: {results['competitor_count']}",
-        f"Dimensions: {', '.join(results['dimensions_tracked'])}",
-        "",
-        "TIER DISTRIBUTION",
-        f"  Tier 1 (Direct Threats):   {results['tier_summary'][1]}",
-        f"  Tier 2 (Adjacent Watch):   {results['tier_summary'][2]}",
-        f"  Tier 3 (Monitor Only):     {results['tier_summary'][3]}",
-        "",
-        "TOP THREATS",
-    ]
-
-    for t in results["top_threats"]:
-        lines.append(f"  {t['name']}: Threat Score {t['threat_score']}/100 (Tier {t['tier']})")
-
-    lines.append("")
-    lines.append("COMPETITOR DETAIL")
-    for c in results["competitors"]:
-        lines.append(f"\n  {c['name']} (Tier {c['tier']})")
-        lines.append(f"    Threat: {c['threat_level']} ({c['threat_score']}/100)")
-        lines.append(f"    ICP Overlap: {c['icp_overlap']}")
-        lines.append(f"    Avg Score: {c['average_score']}/10")
-        if c["dimension_scores"]:
-            for dim, score in c["dimension_scores"].items():
-                lines.append(f"      {dim}: {score}/10")
-
-    if results["whitespace_opportunities"]:
-        lines.append("")
-        lines.append("WHITESPACE OPPORTUNITIES (no competitor scores > 7/10)")
-        for w in results["whitespace_opportunities"]:
-            lines.append(f"  {w['dimension']}: max competitor score = {w['max_competitor_score']}/10")
-
-    if results["positioning_gaps"]:
-        lines.append("")
-        lines.append("POSITIONING GAPS (your score < competitor average)")
-        for g in results["positioning_gaps"]:
-            lines.append(
-                f"  {g['dimension']}: You={g['company_score']}, "
-                f"Competitors avg={g['avg_competitor_score']}, Gap={g['gap']}"
-            )
-
-    return "\n".join(lines)
+def render(r):
+    L = [f"LANDSCAPE: {r['company']} - read {r['competitors_read']} competitors across {len(r['dimensions'])} dimensions ({', '.join(r['dimensions'])})",
+         f"Tiers: 1={r['tier_summary']['1']} 2={r['tier_summary']['2']} 3={r['tier_summary']['3']} unknown={r['tier_unknown']}", ""]
+    L.append("COMPETITORS (by heuristic threat score)")
+    for c in r["competitors"]:
+        t = "unrated" if c["threat_score"] is None else f"{c['threat_level']} {c['threat_score']}/100"
+        avg = "n/a" if c["average_score"] is None else f"{c['average_score']}/10"
+        miss = f", missing: {', '.join(c['dimensions_missing'])}" if c["dimensions_missing"] else ""
+        L.append(f"  {c['name']}: Tier {c['tier'] or '?'}, threat {t}, avg score {avg}{miss}")
+    if r["whitespace"]:
+        L += ["", f"WHITESPACE (no competitor at {WHITESPACE_CEILING}/10 or above)"]
+        L += [f"  {w['dimension']}: best competitor {w['max_competitor_score']}/10 ({w['scored_by']} scored)" for w in r["whitespace"]]
+    if r["findings"]:
+        L += ["", "FINDINGS"]
+        for f in r["findings"]:
+            L += [f"  [{f['rule']}] {f['quote']}", f"    fix: {f['fix']}"]
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", f"note: {r['notes']}",
+          f"FIX {len(r['findings'])} issues" if r["findings"] else "PASS: no gaps, high threats or missing data"]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Map competitive landscape across configurable dimensions"
-    )
-    parser.add_argument("--input", required=True, help="Path to JSON file with competitor data")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Map the competitive landscape from a JSON file of competitors and 0-10 scores")
+    p.add_argument("input_pos", nargs="?", help="path to the JSON file (same as --input)")
+    p.add_argument("--input", help="path to the JSON file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input or a.input_pos
+    if not path:
+        print("error: give an input file (--input competitors.json)", file=sys.stderr)
+        return 2
     try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_landscape(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        r = analyze(load(path))
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

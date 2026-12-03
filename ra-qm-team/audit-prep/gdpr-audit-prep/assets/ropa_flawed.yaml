@@ -1,0 +1,15 @@
+activities:
+  - name: Wellness programme
+    purpose: Run employee wellness challenges
+    data_subjects: employees
+    data_categories: weight, heart rate
+    recipients: app vendor
+    international_transfers: United States
+    retention_period: as long as necessary
+    security_measures: password protected
+    lawful_basis: legitimate interest
+    special_category_data_flag: true
+    last_updated: 2023-01-10
+  - name: Website analytics
+    purpose: Measure traffic
+    lawful_basis: contract

@@ -1,247 +1,210 @@
 #!/usr/bin/env python3
 """
-roadmap_audience_translator.py — Translate a master roadmap into
-audience-appropriate format.
+roadmap_audience_translator.py - translate a master roadmap into one
+audience's format and flag over-promise / leak risks in the input.
 
-Reads a JSON master roadmap (themes + initiatives + confidence bands)
-and an audience tag; produces a tailored output for that audience.
-
-Stdlib only. JSON or markdown output.
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 
 Usage:
-    python3 roadmap_audience_translator.py --input roadmap.json --audience customer
-    python3 roadmap_audience_translator.py --input roadmap.json --audience board --format markdown
+    python3 roadmap_audience_translator.py roadmap.json --audience customer
+    python3 roadmap_audience_translator.py --input roadmap.json --audience board --format json
 
 Audiences: board, customer, sales, engineering, partner, internal
-
-Input schema:
-{
-  "as_of": "2026-05-27",
-  "company": "Acme",
-  "quarter": "Q3-2026",
-  "themes": [
-      {
-          "name": "Better collaboration",
-          "outcome_metric": "Multi-user file editing rate",
-          "rationale": "Customer-validated as top differentiator",
-          "initiatives": [
-              {
-                  "name": "Real-time editing",
-                  "outcome": "Multiple users can edit a file simultaneously",
-                  "ship_window": "Now",
-                  "confidence": "commit",
-                  "target_date": "2026-06-15",
-                  "internal_feature_name": "WS-edit-v2",
-                  "ticket_id": "PROJ-1234",
-                  "customer_visible": true,
-                  "api_change": false
-              }
-          ]
-      }
-  ]
-}
+Input: {"company","quarter","themes":[{"name","outcome_metric","rationale",
+  "initiatives":[{"name","outcome","ship_window":Now|Next|Later,
+  "confidence":commit|plan|aspire|strategic intent,"target_date":YYYY-MM-DD,
+  "internal_feature_name","ticket_id","customer_visible","api_change"}]}]}
 """
-
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from pathlib import Path
 from typing import Any
 
+from roadmap_io import InputError, WINDOWS, emit, load_roadmap, norm_band, parse_date
 
-WINDOW_ORDER = {"Now": 0, "Next": 1, "Later": 2}
-
-
-def visible_initiatives(theme: dict[str, Any], audience: str) -> list[dict[str, Any]]:
-    """Filter initiatives appropriate for audience."""
-    inits = theme.get("initiatives", []) or []
-    out = []
-    for i in inits:
-        if audience == "customer" and not i.get("customer_visible", True):
-            continue
-        if audience == "partner" and not i.get("api_change", False) and not i.get("partner_relevant", False):
-            continue
-        if audience == "sales" and not i.get("customer_visible", True):
-            continue
-        out.append(i)
-    return out
+AUDIENCES = ["board", "customer", "sales", "engineering", "partner", "internal"]
+WINDOW_LABEL = {"Now": "Now shipping", "Next": "In development", "Later": "Exploring"}
 
 
-def render_board(roadmap: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Product Roadmap — {roadmap.get('company','')} {roadmap.get('quarter','')}\n")
-    lines.append("## Strategic themes")
-    for t in roadmap.get("themes", []):
-        outcome = t.get("outcome_metric", "")
-        lines.append(f"\n### {t.get('name','')}")
-        if outcome:
-            lines.append(f"_KPI: {outcome}_")
-        rationale = t.get("rationale", "")
-        if rationale:
-            lines.append(f"\n**Why:** {rationale}")
-        lines.append("\n**Initiatives:**")
-        for i in t.get("initiatives", []):
-            conf = i.get("confidence", "")
-            window = i.get("ship_window", "")
-            lines.append(f"- {i.get('outcome', i.get('name',''))} — *{conf}*, {window}")
-    lines.append("")
-    return "\n".join(lines)
+def conf(i: dict[str, Any]) -> str:
+    return norm_band(i.get("confidence")) or "unrated"
 
 
-def render_customer(roadmap: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# What's Coming in {roadmap.get('company','')}\n")
-    lines.append("_We update this regularly. Have a request? Reach out to your account team._\n")
-    by_window: dict[str, list[str]] = {"Now": [], "Next": [], "Later": []}
-    for t in roadmap.get("themes", []):
-        for i in visible_initiatives(t, "customer"):
-            window = i.get("ship_window", "Later")
-            line = f"- **{i.get('outcome', i.get('name',''))}** — {t.get('name','')}"
-            by_window.setdefault(window, []).append(line)
-    for window in ("Now", "Next", "Later"):
-        items = by_window.get(window, [])
-        if not items:
-            continue
-        label = {"Now": "Now shipping", "Next": "In development",
-                "Later": "Exploring"}[window]
-        lines.append(f"\n## {label}")
-        for it in items:
-            lines.append(it)
-    lines.append("")
-    return "\n".join(lines)
+def win(i: dict[str, Any], none: str = "no window") -> str:
+    w = i.get("ship_window")
+    return w if w in WINDOWS else none
 
 
-def render_sales(roadmap: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Sales-Facing Roadmap — {roadmap.get('quarter','')}\n")
-    lines.append("## What you CAN promise (confidence: commit, Now)")
-    for t in roadmap.get("themes", []):
-        for i in visible_initiatives(t, "sales"):
-            if i.get("confidence") == "commit" and i.get("ship_window") == "Now":
-                lines.append(f"- **{i.get('outcome', i.get('name',''))}** "
-                            f"({t.get('name','')}) — target {i.get('target_date','TBD')}")
-    lines.append("\n## What you can mention with caveats (plan, Next)")
-    for t in roadmap.get("themes", []):
-        for i in visible_initiatives(t, "sales"):
-            if i.get("confidence") == "plan" and i.get("ship_window") == "Next":
-                lines.append(f"- {i.get('outcome', i.get('name',''))} "
-                            f"({t.get('name','')}) — planning {i.get('target_date','TBD')}")
-    lines.append("\n## DO NOT commit to customers (aspire, Later)")
-    for t in roadmap.get("themes", []):
-        for i in visible_initiatives(t, "sales"):
-            if i.get("confidence") in ("aspire", "strategic"):
-                lines.append(f"- {i.get('outcome', i.get('name',''))} "
-                            f"({t.get('name','')}) — exploring; no commit")
-    lines.append("")
-    return "\n".join(lines)
+def label(i: dict[str, Any]) -> str:
+    return str(i.get("outcome") or i.get("name") or "(unnamed)")
 
 
-def render_engineering(roadmap: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Engineering Roadmap — {roadmap.get('quarter','')}\n")
-    for t in roadmap.get("themes", []):
-        outcome = t.get("outcome_metric", "")
-        lines.append(f"## Theme: {t.get('name','')}")
-        if outcome:
-            lines.append(f"_Outcome metric: {outcome}_")
-        for i in t.get("initiatives", []):
-            internal_name = i.get("internal_feature_name", i.get("name", ""))
-            ticket = i.get("ticket_id", "")
-            conf = i.get("confidence", "")
-            window = i.get("ship_window", "")
-            target = i.get("target_date", "")
-            lines.append(f"\n### {internal_name}")
-            lines.append(f"- Status: *{conf}*, ship window: {window}, target: {target}")
-            if ticket:
-                lines.append(f"- Ticket: {ticket}")
-            if i.get("outcome"):
-                lines.append(f"- User outcome: {i.get('outcome')}")
-    lines.append("")
-    return "\n".join(lines)
+def visible(i: dict[str, Any], audience: str) -> bool:
+    """External views include only initiatives explicitly marked for them."""
+    if audience in ("customer", "sales"):
+        return i.get("customer_visible") is True
+    if audience == "partner":
+        return i.get("api_change") is True or i.get("partner_relevant") is True
+    return True
 
 
-def render_partner(roadmap: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Partner Roadmap — {roadmap.get('quarter','')}\n")
-    lines.append("## API + integration-relevant changes")
-    found = False
-    for t in roadmap.get("themes", []):
-        for i in visible_initiatives(t, "partner"):
-            found = True
-            lines.append(f"- **{i.get('outcome', i.get('name',''))}** "
-                        f"({t.get('name','')}, {i.get('ship_window','')}, *{i.get('confidence','')}*)")
-    if not found:
-        lines.append("_No API or integration-relevant changes this quarter._")
-    lines.append("")
-    return "\n".join(lines)
+def audit(rm: dict[str, Any], audience: str) -> list[dict[str, str]]:
+    f: list[dict[str, str]] = []
+
+    def add(where: str, quote: str, rule: str, fix: str) -> None:
+        f.append({"where": where, "quote": quote, "rule": rule, "fix": fix})
+
+    for t in rm["themes"]:
+        tn = str(t.get("name", "(unnamed theme)"))
+        if audience == "board" and not t.get("outcome_metric"):
+            add(tn, "outcome_metric missing", "Board view needs a KPI per theme",
+                f'Add "outcome_metric" to theme "{tn}", e.g. the metric this theme should move.')
+        for i in t.get("initiatives") or []:
+            n = str(i.get("name") or "(unnamed)")
+            where = f"{tn} / {n}"
+            raw = i.get("confidence")
+            band = norm_band(raw)
+            win = i.get("ship_window")
+            if band is None:
+                add(where, f"confidence={raw!r}", "Every item needs a band: commit, plan, aspire or strategic intent",
+                    f'Set "confidence" on "{n}"; without one every line reads as a commit.')
+            if win not in WINDOWS:
+                add(where, f"ship_window={win!r}", "ship_window must be Now, Next or Later",
+                    f'Set "ship_window" on "{n}" to one of Now, Next, Later.')
+            if band == "commit" and win == "Later":
+                add(where, f"commit + {win}", "A commit this far out is not credible (Later = 2-4 quarters)",
+                    f'Downgrade "{n}" to plan, or move it to Next.')
+            if band in ("aspire", "strategic intent") and win == "Now":
+                add(where, f"{raw} + Now", "Work in progress this quarter contradicts an aspire band",
+                    f'Raise "{n}" to plan/commit or move it out of Now.')
+            if i.get("target_date") and parse_date(i.get("target_date")) is None:
+                add(where, f"target_date={i.get('target_date')!r}", "target_date must be YYYY-MM-DD",
+                    f'Rewrite the date for "{n}" as YYYY-MM-DD.')
+            if audience in ("customer", "sales") and i.get("customer_visible") is None:
+                add(where, "customer_visible missing", "External views exclude items not explicitly marked visible",
+                    f'Set "customer_visible": true or false on "{n}"; it is excluded until you do.')
+            if audience in ("customer", "partner", "board"):
+                text = label(i).lower()
+                for k in ("ticket_id", "internal_feature_name"):
+                    v = i.get(k)
+                    if v and str(v).lower() in text:
+                        add(where, f"{k} {v!r} appears in outcome text", "Internal identifiers must not reach this audience",
+                            f'Rewrite the outcome of "{n}" as what the user can now do, without "{v}".')
+            if audience in ("customer", "board") and not i.get("outcome") and visible(i, audience):
+                add(where, "outcome missing (name used instead)", "This audience reads outcomes, not feature names",
+                    f'Add an "outcome" to "{n}": "You can <verb> <result>".')
+    return f
 
 
-def render_internal(roadmap: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Company-Wide Roadmap — {roadmap.get('quarter','')}\n")
-    for t in roadmap.get("themes", []):
-        lines.append(f"## {t.get('name','')}")
-        rationale = t.get("rationale", "")
-        if rationale:
-            lines.append(f"_{rationale}_")
-        for i in t.get("initiatives", []):
-            lines.append(f"- {i.get('outcome', i.get('name',''))} — "
-                        f"*{i.get('confidence','')}*, {i.get('ship_window','')}")
-    lines.append("")
-    return "\n".join(lines)
-
-
-RENDERERS = {
-    "board": render_board,
-    "customer": render_customer,
-    "sales": render_sales,
-    "engineering": render_engineering,
-    "partner": render_partner,
-    "internal": render_internal,
-}
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Translate roadmap for a specific audience",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON master roadmap")
-    p.add_argument("--audience", required=True,
-                  choices=["board", "customer", "sales", "engineering", "partner", "internal"])
-    p.add_argument("--format", choices=["json", "markdown"], default="markdown")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def render(rm: dict[str, Any], audience: str) -> str:
+    co, q = rm.get("company", ""), rm.get("quarter", "")
+    L: list[str] = []
+    themes = rm["themes"]
+    if audience == "board":
+        L.append(f"# Product Roadmap - {co} {q}".replace("  ", " ").strip())
+        for t in themes:
+            L.append(f"\n## {t.get('name','')}")
+            if t.get("outcome_metric"):
+                L.append(f"_KPI: {t['outcome_metric']}_")
+            if t.get("rationale"):
+                L.append(f"\n**Why:** {t['rationale']}")
+            for i in t.get("initiatives") or []:
+                L.append(f"- {label(i)} - *{conf(i)}*, {win(i)}")
+    elif audience == "customer":
+        L.append(f"# What's coming in {co}".strip())
+        L.append("_We update this regularly. Have a request? Reach out to your account team._")
+        for w in WINDOWS:
+            rows = [f"- **{label(i)}** - {t.get('name','')}" for t in themes
+                    for i in t.get("initiatives") or []
+                    if visible(i, "customer") and i.get("ship_window") == w]
+            if rows:
+                L.append(f"\n## {WINDOW_LABEL[w]}")
+                L += rows
+    elif audience == "sales":
+        L.append(f"# Sales-facing roadmap - {q}".strip())
+        groups = [("What you CAN promise (commit)", ("commit",), "target {d}"),
+                  ("What you can mention with caveats (plan)", ("plan",), "planning window {d}"),
+                  ("DO NOT commit to customers (aspire / strategic intent)", ("aspire", "strategic intent"), "exploring; no commitment")]
+        for title, bands, tmpl in groups:
+            L.append(f"\n## {title}")
+            n0 = len(L)
+            for t in themes:
+                for i in t.get("initiatives") or []:
+                    if visible(i, "sales") and norm_band(i.get("confidence")) in bands:
+                        d = i.get("target_date") if parse_date(i.get("target_date")) else (win(i, "TBD"))
+                        L.append(f"- **{label(i)}** ({t.get('name','')}) - {tmpl.format(d=d)}")
+            if len(L) == n0:
+                L.append("_None._")
+    elif audience == "engineering":
+        L.append(f"# Engineering roadmap - {q}".strip())
+        for t in themes:
+            L.append(f"\n## Theme: {t.get('name','')}")
+            if t.get("outcome_metric"):
+                L.append(f"_Outcome metric: {t['outcome_metric']}_")
+            for i in t.get("initiatives") or []:
+                L.append(f"\n### {i.get('internal_feature_name') or i.get('name','')}")
+                L.append(f"- Status: *{conf(i)}*, window: {win(i, 'none')}, "
+                         f"target: {i.get('target_date') if parse_date(i.get('target_date')) else 'none'}")
+                if i.get("ticket_id"):
+                    L.append(f"- Ticket: {i['ticket_id']}")
+                if i.get("outcome"):
+                    L.append(f"- User outcome: {i['outcome']}")
+    elif audience == "partner":
+        L.append(f"# Partner roadmap - {q}".strip())
+        L.append("\n## API and integration-relevant changes")
+        rows = [f"- **{label(i)}** ({t.get('name','')}, {win(i, '')}, *{conf(i)}*)"
+                for t in themes for i in t.get("initiatives") or [] if visible(i, "partner")]
+        L += rows or ["_No initiative is marked api_change or partner_relevant._"]
+    else:
+        L.append(f"# Company-wide roadmap - {q}".strip())
+        for t in themes:
+            L.append(f"\n## {t.get('name','')}")
+            if t.get("rationale"):
+                L.append(f"_{t['rationale']}_")
+            for i in t.get("initiatives") or []:
+                L.append(f"- {label(i)} - *{conf(i)}*, {win(i, '')}")
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Translate a roadmap for one audience and flag over-promise risks",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("roadmap", nargs="?", help="master roadmap JSON (or use --input)")
+    p.add_argument("--input", help="master roadmap JSON")
+    p.add_argument("--audience", required=True, choices=AUDIENCES)
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write to file instead of stdout")
+    a = p.parse_args()
+    path = a.input or a.roadmap
     try:
-        roadmap = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        if not path:
+            raise InputError("no roadmap given (positional path or --input)")
+        rm = load_roadmap(path)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    renderer = RENDERERS[args.audience]
-    md = renderer(roadmap)
-
-    if args.format == "json":
-        out = json.dumps({"audience": args.audience, "markdown": md}, indent=2)
+    findings = audit(rm, a.audience)
+    md = render(rm, a.audience)
+    n_init = sum(len(t.get("initiatives") or []) for t in rm["themes"])
+    shown = sum(1 for t in rm["themes"] for i in t.get("initiatives") or [] if visible(i, a.audience))
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    if a.json or a.format == "json":
+        out = json.dumps({"verdict": verdict, "audience": a.audience,
+                          "read": {"themes": len(rm["themes"]), "initiatives": n_init, "included": shown},
+                          "findings": findings, "markdown": md}, indent=2)
     else:
-        out = md
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+        L = [f"{verdict} - {a.audience} view: read {len(rm['themes'])} themes, {n_init} initiatives, {shown} included"]
+        for k, x in enumerate(findings, 1):
+            L.append(f"\n{k}. [{x['where']}] {x['quote']}\n   rule: {x['rule']}\n   fix: {x['fix']}")
+        if findings:
+            L.append("\nNext: fix the findings above first, then re-run before sending.")
+        L.append("\n---\n" + md)
+        out = "\n".join(L)
+    emit(out, a.output)
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

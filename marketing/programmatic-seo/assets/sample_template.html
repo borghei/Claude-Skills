@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>{{ industry }} Payroll Software: {{ tools_tested }} Tested</title>
+  <meta name="description" content="We ran {{ tools_tested }} payroll tools on a real {{ industry_lower }} schedule. See which handled {{ hard_case }} and what they cost.">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Payroll software for {{ industry }}"}</script>
+</head>
+<body>
+  <nav aria-label="breadcrumb"><a href="/">Home</a> / <a href="/payroll-software/">Payroll software</a> / {{ industry }}</nav>
+  <h1>Payroll software for {{ industry }}</h1>
+  <p>Updated {{ updated }}. {{ intro }}</p>
+
+  <h2>How we tested payroll tools for {{ industry_lower }}</h2>
+  <p>Every tool on this page ran the same test. We built a payroll file that matches a typical {{ industry_lower }} business with {{ test_headcount }} people on staff, then ran two full pay periods through each product. We entered the hours, the edge cases and the deductions by hand, the way an office manager would, and we timed each step. Where a tool needed a support call to finish setup, we counted the call time too. We did not accept vendor demos or sample accounts. Each product was set up on a paid plan with our own company details, and we cancelled every plan after testing.</p>
+  <p>The hard part for {{ industry_lower }} is {{ hard_case }}. A tool passed only if it handled that case without a spreadsheet step outside the product. We also checked tax filing in every state where the test company had staff, the year-end forms, and whether the reports the owner actually reads came out right the first time.</p>
+
+  <h2>What we found</h2>
+  <p>{{ details }}</p>
+  <p>Out of {{ tools_tested }} tools, {{ tools_passed }} passed the full test. The table below lists them with the starting price we paid, the time it took us to finish setup, and the one thing each did better than the rest for a {{ industry_lower }} business.</p>
+  <table>
+    <thead><tr><th>Tool</th><th>From (per month)</th><th>Setup time</th><th>Best at</th></tr></thead>
+    <tbody>{% for tool in passed_tools %}<tr><td>{{ tool.name }}</td><td>${{ tool.price }}</td><td>{{ tool.setup_hours }} hours</td><td>{{ tool.best_at }}</td></tr>{% endfor %}</tbody>
+  </table>
+
+  <h2>What it costs</h2>
+  <p>Prices started at ${{ price_from }} a month plus a fee per person paid. Most tools charge more once you add time tracking, benefits or a second company. For a business your size, the total we would expect to pay is shown next to each tool above, with every add-on we needed to pass the test included. If a tool hid a required feature behind a higher plan, we used that higher plan and said so.</p>
+
+  <h2>Questions owners ask</h2>
+  <h3>Can I switch payroll tools in the middle of the year?</h3>
+  <p>Yes, but you will need your year-to-date totals for every employee. Six of the tools we tested import those totals from a file; the rest asked us to type them in. Switching at the start of a quarter keeps the tax filings simpler.</p>
+  <h3>Do I still need an accountant?</h3>
+  <p>For running payroll, usually not. For the first setup of {{ hard_case }}, an hour with someone who knows your state rules is cheaper than fixing a wrong filing later.</p>
+
+  <h2>Related guides</h2>
+  <ul>
+    <li><a href="/payroll-software/">All payroll software reviews</a></li>
+    <li><a href="/payroll-software/{{ related_1_slug }}/">Payroll software for {{ related_1 }}</a></li>
+    <li><a href="/payroll-software/{{ related_2_slug }}/">Payroll software for {{ related_2 }}</a></li>
+    <li><a href="/time-tracking/{{ slug }}/">Time tracking for {{ industry_lower }}</a></li>
+  </ul>
+  <p>We update this page when a tool changes its prices or features. If you run a {{ industry_lower }} business and your payroll tool handled {{ hard_case }} better than the ones above, tell us and we will add it to the next round of tests.</p>
+</body>
+</html>

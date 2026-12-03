@@ -1,0 +1,8 @@
+{
+  "campaigns": [
+    {"name": "Search - payroll software UK", "platform": "google", "spend": 4200, "impressions": 61000, "clicks": 2440,
+     "conversions": 61, "revenue": 18300, "target_cpa": 80, "target_roas": 3.0, "gross_margin_pct": 70},
+    {"name": "LinkedIn - finance leads", "platform": "linkedin", "spend": 3000, "impressions": 52000, "clicks": 390,
+     "conversions": 25, "leads": 25, "target_cpa": 150}
+  ]
+}

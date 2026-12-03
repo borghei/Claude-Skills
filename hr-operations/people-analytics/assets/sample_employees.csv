@@ -1,0 +1,9 @@
+employee_id,department,level,tenure_months,salary_ratio_to_market,performance_rating,months_since_promotion,engagement_score,manager_tenure_months,training_hours_ytd
+E001,Engineering,L3,48,1.08,3.5,10,4.4,36,45
+E002,Engineering,L4,72,1.1,4.2,9,4.6,40,50
+E003,Sales,L2,30,1.06,3.8,11,4.2,30,42
+E004,Sales,L3,90,1.12,3.0,10,4.5,60,48
+E005,Support,L2,150,1.07,3.6,12,4.3,48,41
+E006,Support,L3,130,1.09,3.9,8,4.7,50,44
+E007,Finance,L3,84,1.05,3.4,12,4.1,26,40
+E008,Finance,L4,110,1.11,4.0,6,4.5,70,55

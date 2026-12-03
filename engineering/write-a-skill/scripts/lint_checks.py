@@ -36,6 +36,50 @@ class Finding:
     pattern: str
     severity: str
     message: str
+    fix: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.fix:
+            self.fix = fix_for(self.message)
+
+
+FIX_RULES = (
+    ("no parseable YAML frontmatter", "start SKILL.md with a '---' block holding name, description, license and metadata, closed by '---'"),
+    ("missing required field", "add that key to the frontmatter (metadata fields go under 'metadata:')"),
+    ("disable-model-invocation", "set it to exactly true or false"),
+    ("does not match folder", "make the frontmatter name equal the folder name"),
+    ("description is", "shorten the description to the budget; keep the 'Use when' clause, drop adjectives"),
+    ("no 'Use when", "append 'Use when <phrase>, <phrase>, or <phrase>.' to the description"),
+    ("restates the skill name", "delete the skill name from the description and start with the verb"),
+    ("SKILL.md is", "move whole sections (frameworks, tables) to references/*.md and link them"),
+    ("missing required section", "add a heading containing that phrase"),
+    ("anti-patterns found", "add '### Name' blocks each with a '**Mistake:**' line until the minimum is met"),
+    ("no confidence tags", "tag claims with [PROVEN], [RECOMMENDED] or [EXPERIMENTAL]"),
+    ("stop rule", "add the line 'If the user wants a result straight away, produce it and state your assumptions at the top.'"),
+    ("no runnable bash block", "add a ```bash block that runs one of the skill's scripts on an assets/ sample"),
+    ("cross-skill dependency", "inline the needed content; only standards/ may be cited"),
+    ("no references/", "create references/ and move deep knowledge there"),
+    ("no assets/", "create assets/ with a sample_*.json input"),
+    ("has no sample_", "add assets/sample_<name>.json that the workflow commands read"),
+    ("nested subdirectories", "flatten the directory"),
+    ("lines (under", "fold the script into a sibling or make it do real analysis"),
+    ("lines (over", "split the script in two"),
+    ("no argparse CLI", "add an argparse CLI with --input"),
+    ("no --format", "add --format {text,json}"),
+    ("__main__ guard", "wrap the entry point in if __name__ == \"__main__\":"),
+    ("non-stdlib import", "replace it with a standard-library equivalent"),
+    ("relative import", "copy the helper into this skill's scripts/ directory"),
+    ("syntax error", "fix the syntax error"),
+    ("no scripts/", "add a scripts/ directory with at least one stdlib CLI tool"),
+)
+
+
+def fix_for(message: str) -> str:
+    """Return the concrete fix for a finding message, matched by phrase."""
+    for needle, fix in FIX_RULES:
+        if needle in message:
+            return fix
+    return "see references/pattern-checklist.md"
 
 
 def load_rules(path: Optional[str]) -> Dict[str, Any]:
@@ -51,6 +95,14 @@ def load_rules(path: Optional[str]) -> Dict[str, Any]:
         raise SystemExit(f"error: rules file is not valid JSON ({path}): {exc}")
     if not isinstance(overrides, dict):
         raise SystemExit("error: rules file must contain a JSON object")
+    for key, value in overrides.items():
+        if key not in DEFAULT_RULES:
+            raise SystemExit(f"error: unknown rule '{key}' in {path} (known: {', '.join(DEFAULT_RULES)})")
+        default = DEFAULT_RULES[key]
+        ok = (isinstance(value, list) and all(isinstance(v, str) for v in value)) if isinstance(default, list) \
+            else (isinstance(value, int) and not isinstance(value, bool) and value > 0)
+        if not ok:
+            raise SystemExit(f"error: rule '{key}' in {path} has the wrong type: {json.dumps(value)[:40]}")
     rules.update(overrides)
     return rules
 
@@ -187,7 +239,7 @@ def check_structure(skill: Path, rules: Dict[str, Any]) -> List[Finding]:
     if (skill / "assets").is_dir() and not any((skill / "assets").glob("sample_*.json")):
         out.append(Finding("P8", "warn", "assets/ has no sample_*.json — workflows are not runnable as written"))
     for nested in skill.iterdir():
-        if not nested.is_dir() or nested.name.startswith((".", "__")):
+        if not nested.is_dir() or nested.name.startswith((".", "__")) or nested.name == "assets":
             continue
         if any(c.is_dir() and not c.name.startswith((".", "__")) for c in nested.iterdir()):
             out.append(Finding("P8", "warn", f"{nested.name}/ has nested subdirectories — keep each directory flat"))

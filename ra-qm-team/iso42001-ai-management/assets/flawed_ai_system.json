@@ -1,0 +1,142 @@
+{
+  "system_info": {
+    "name": "Shift-scheduling optimiser",
+    "version": "2.3",
+    "description": "Ranks consumer loan applications for manual review",
+    "purpose": "Credit pre-screening",
+    "domain": "Financial services",
+    "deployment_status": "production",
+    "owner": "Credit Risk",
+    "assessment_date": "2026-11-30"
+  },
+  "model_details": {
+    "model_type": "gradient boosted trees",
+    "training_approach": "supervised",
+    "is_generative": false,
+    "is_foundation_model": false,
+    "is_fine_tuned": false,
+    "makes_autonomous_decisions": false,
+    "human_in_the_loop": true,
+    "decision_impact_level": "high",
+    "affected_population_size": 40000
+  },
+  "data_details": {
+    "training_data_sources": [
+      "internal loan history 2019-2024"
+    ],
+    "training_data_size": "1.2M rows",
+    "includes_personal_data": true,
+    "personal_data_categories": [
+      "income",
+      "employment"
+    ],
+    "includes_sensitive_data": false,
+    "sensitive_data_categories": [],
+    "data_consent_obtained": true,
+    "data_quality_assessed": true,
+    "bias_assessment_conducted": true,
+    "data_provenance_documented": true,
+    "data_retention_defined": true,
+    "anonymization_applied": true
+  },
+  "fairness": {
+    "protected_attributes_identified": true,
+    "protected_attributes_list": [
+      "age",
+      "sex"
+    ],
+    "bias_testing_conducted": false,
+    "demographic_parity_measured": false,
+    "equalized_odds_measured": true,
+    "disparate_impact_assessed": true,
+    "fairness_thresholds_defined": true,
+    "bias_mitigation_applied": false,
+    "ongoing_fairness_monitoring": true,
+    "redress_mechanism_available": true
+  },
+  "transparency": {
+    "model_documentation_exists": true,
+    "model_card_published": true,
+    "decision_explanation_available": true,
+    "explainability_method_used": "",
+    "users_informed_of_ai_use": true,
+    "limitations_documented": true,
+    "confidence_scores_provided": true,
+    "audit_trail_maintained": true,
+    "source_attribution_provided": true,
+    "algorithmic_logic_disclosed": true
+  },
+  "safety": {
+    "failure_modes_identified": true,
+    "failure_mode_count": 0,
+    "edge_cases_tested": true,
+    "robustness_testing_conducted": true,
+    "human_override_available": false,
+    "fallback_mechanism_exists": true,
+    "safety_critical_application": true,
+    "harm_potential_assessed": true,
+    "physical_harm_possible": false,
+    "psychological_harm_possible": false,
+    "financial_harm_possible": true,
+    "kill_switch_available": false,
+    "performance_degradation_monitoring": true,
+    "rollback_capability": true
+  },
+  "privacy": {
+    "privacy_impact_assessment_done": true,
+    "gdpr_applicable": true,
+    "ccpa_applicable": true,
+    "data_minimization_practiced": true,
+    "purpose_limitation_enforced": true,
+    "consent_mechanisms_implemented": true,
+    "data_subject_rights_supported": true,
+    "data_deletion_capability": true,
+    "encryption_at_rest": true,
+    "encryption_in_transit": true,
+    "access_controls_implemented": true,
+    "differential_privacy_used": false,
+    "federated_learning_used": false
+  },
+  "security": {
+    "threat_model_created": false,
+    "adversarial_testing_conducted": true,
+    "model_integrity_verified": true,
+    "input_validation_implemented": true,
+    "output_filtering_implemented": true,
+    "prompt_injection_mitigated": true,
+    "model_extraction_mitigated": false,
+    "data_poisoning_mitigated": true,
+    "access_management_implemented": true,
+    "api_rate_limiting": true,
+    "audit_logging_enabled": true,
+    "incident_response_plan": true,
+    "model_versioning_controlled": true
+  },
+  "accountability": {
+    "decision_ownership_defined": false,
+    "escalation_procedures_exist": true,
+    "audit_trail_complete": true,
+    "regulatory_compliance_verified": true,
+    "ethics_review_conducted": true,
+    "stakeholder_consultation_done": true,
+    "complaint_mechanism_available": true,
+    "liability_framework_defined": true,
+    "documentation_up_to_date": true,
+    "periodic_review_scheduled": true
+  },
+  "interested_parties": [
+    {
+      "party": "Loan applicants",
+      "relationship": "affected individuals",
+      "impact_type": "credit access",
+      "impact_severity": "high"
+    }
+  ],
+  "existing_controls": [],
+  "eu_ai_act_context": {
+    "risk_category": "high",
+    "is_high_risk": true,
+    "is_gpai": false,
+    "is_prohibited": false
+  }
+}

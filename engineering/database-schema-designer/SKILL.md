@@ -2,8 +2,9 @@
 name: database-schema-designer
 description: >
   Design a new relational schema from product requirements: tables, ORM models, RLS,
-  indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy
-  or soft deletes, or writing Drizzle/Prisma/Alembic schemas.
+  indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator.
+  Use when modelling a new feature, adding multi-tenancy or soft deletes, writing Drizzle/Prisma/Alembic
+  schemas, or checking a .sql schema for missing FK indexes before a migration.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -62,19 +63,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/schema_validator.py assets/sample_schema_v1.sql               # warnings only (exit 0)
-python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # new table without FK indexes (exit 1)
-python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL
-python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD
+python3 scripts/schema_validator.py assets/sample_schema_sound.sql            # clean (exit 0)
+python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # FK columns without indexes (exit 1)
+python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL (exit 1)
+python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD (exit 0)
+```
+
+Real output of the second command (excerpt):
+
+```text
+Read: 4 tables, 21 columns, 3 CREATE INDEX statements
+Findings: 2 errors, 7 warnings, 1 info
+
+[ERROR] task_comments: Foreign key column 'task_id' has no index.
+         -> CREATE INDEX idx_task_comments_task_id ON task_comments (task_id);
+...
+FIX 2 issues (2 errors, 7 warnings)
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `scripts/schema_validator.py <file.sql>` | Missing PK, sequential PK, FK without index, nullable FK, missing timestamps, soft deletes without a partial index, tables with no index, naming | `--json`, `--strict` (warnings fail too) | 0 clean, 1 errors (or warnings with `--strict`), 2 bad input |
-| `scripts/migration_diffr.py <old.sql> <new.sql>` | Added/removed tables and columns, type and nullability changes, index changes, with rollback | `--json`, `--no-rollback`, `-o <file>` | 0 no differences, 1 differences found, 2 bad input |
-| `scripts/erd_generator.py <file.sql>` | Mermaid `erDiagram` with PK/FK markers and a table summary | `-o <file.mmd>`, `--json` | 0, 2 bad input |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `scripts/schema_validator.py <file.sql>` | Missing PK, sequential PK, FK without index (inline and table-level `FOREIGN KEY`), nullable FK, missing timestamps, soft deletes without a partial index, tables with no index, naming | `--format text\|json` (`--json` alias), `--input`, `--strict` (warnings fail too) |
+| `scripts/migration_diffr.py <old.sql> <new.sql>` | Added/removed tables and columns, type and nullability changes, index changes, with rollback | `--format text\|json`, `--no-rollback`, `-o <file>` |
+| `scripts/erd_generator.py <file.sql>` | Mermaid `erDiagram` with PK/FK markers and a table summary | `--format text\|json`, `-o <file.mmd>` |
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `schema_validator.py` | no errors (warnings listed, `PASS`) | errors, or warnings with `--strict` (`FIX n issues`) | file missing/unreadable/not UTF-8, or no `CREATE TABLE` found |
+| `migration_diffr.py` | schemas identical | differences found (`REVIEW n changes`) | either file unreadable or without `CREATE TABLE` |
+| `erd_generator.py` | diagram produced | not used | file unreadable or without `CREATE TABLE` |
+
+Every run prints what it read (tables, columns, indexes). The parser reads `CREATE TABLE` and `CREATE INDEX` statements only; `ALTER TABLE` history and views are not parsed.
 
 ## Anti-Patterns
 
@@ -93,7 +116,7 @@ python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # 
 ## Files
 
 - `scripts/schema_validator.py`, `scripts/migration_diffr.py`, `scripts/erd_generator.py` — the tools above.
-- `assets/sample_schema_v1.sql` and `assets/sample_schema_v2.sql` — two versions of a small multi-tenant schema (v2 adds soft deletes, due dates and a comments table without FK indexes).
+- `assets/sample_schema_sound.sql` (clean), `assets/sample_schema_v1.sql` and `assets/sample_schema_v2.sql` (v2 adds soft deletes, due dates and a comments table without FK indexes; the flawed sample), `assets/malformed_schema.sql` (not SQL, exit 2), `assets/contract.json` (the runs `scripts/skill_contract_check.py` verifies).
 
 ## Reference Documentation
 

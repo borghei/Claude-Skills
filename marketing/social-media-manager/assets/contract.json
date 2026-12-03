@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/social_data.py"],
+  "runs": [
+    {"tool": "scripts/social_audit_scorer.py", "args": ["assets/sample_audit.json"], "exit": 0},
+    {"tool": "scripts/social_audit_scorer.py", "args": ["assets/flawed_audit.json"], "exit": 1},
+    {"tool": "scripts/social_audit_scorer.py", "args": ["assets/malformed_audit.json"], "exit": 2},
+    {"tool": "scripts/social_audit_scorer.py", "args": ["assets/flawed_audit.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/content_calendar_generator.py", "args": ["assets/sample_posts.csv"], "exit": 0},
+    {"tool": "scripts/content_calendar_generator.py", "args": ["assets/flawed_posts.csv"], "exit": 1},
+    {"tool": "scripts/content_calendar_generator.py", "args": ["assets/malformed_posts.csv"], "exit": 2},
+    {"tool": "scripts/content_calendar_generator.py", "args": ["assets/sample_posts.csv", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/growth_tracker.py", "args": ["assets/sample_weekly.json"], "exit": 0},
+    {"tool": "scripts/growth_tracker.py", "args": ["assets/flawed_weekly.json"], "exit": 1},
+    {"tool": "scripts/growth_tracker.py", "args": ["assets/malformed_weekly.json"], "exit": 2},
+    {"tool": "scripts/growth_tracker.py", "args": ["assets/flawed_weekly.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

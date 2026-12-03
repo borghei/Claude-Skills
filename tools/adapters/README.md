@@ -5,7 +5,7 @@ Thin Python scripts that pull data from Jira / Linear / Notion APIs and emit JSO
 **Why:** PM skills' Python tools (`status_generator.py`, `flow_metrics.py`, `dependency_graph.py`, `feedback_triage.py`) all need JSON input. Without these adapters, you'd have to extract the data manually. Now you can pipe:
 
 ```bash
-python tools/adapters/jira_to_json.py --jql "project = PROJ AND sprint in openSprints()" --format status-update \
+python3 tools/adapters/jira_to_json.py --jql "project = PROJ AND sprint in openSprints()" --format status-update \
   | python project-management/execution/status-update-generator/scripts/status_generator.py --input /dev/stdin
 ```
 

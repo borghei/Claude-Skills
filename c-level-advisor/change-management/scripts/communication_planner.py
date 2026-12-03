@@ -1,246 +1,154 @@
 #!/usr/bin/env python3
-"""
-Change Communication Planner - Generate sequenced communication plans.
+"""Change Communication Planner - dated, audience-sequenced plan plus a message draft.
 
-Creates audience-sequenced communication plans with templates, channel
-recommendations, and timing for organizational changes.
-"""
+Requires a go-live date (--date or "go_live_date" in the input file); nothing is assumed.
+Sequencing templates are internal heuristics (see SKILL.md). The message draft is built from
+the "message" fields you supply; any field left out is a finding, not filler text.
 
+Exit codes: 0 plan complete, 1 findings (missing message fields, past-due steps, Friday
+announcement), 2 unusable input.
+"""
 import argparse
 import json
-import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
+from _common import InputError, load_json, run
 
-CHANGE_COMM_TEMPLATES = {
-    "process": {
-        "phases": [
-            {"timing": "T-2 weeks", "audience": "Leadership team", "channel": "In-person meeting", "content_type": "Full context briefing"},
-            {"timing": "T-1 week", "audience": "Team leads", "channel": "Small group meeting", "content_type": "Heads-up with their role in rollout"},
-            {"timing": "T-0 (Go-live)", "audience": "All affected employees", "channel": "Email + all-hands", "content_type": "Announcement with FAQ"},
-            {"timing": "T+1 week", "audience": "All affected employees", "channel": "FAQ document + Slack", "content_type": "FAQ published, Q&A channel open"},
-            {"timing": "T+4 weeks", "audience": "All affected employees", "channel": "Team meeting", "content_type": "Adoption check + public wins"},
-            {"timing": "T+8 weeks", "audience": "All employees", "channel": "Email", "content_type": "Old system deprecated notice"},
-        ],
-    },
-    "org": {
-        "phases": [
-            {"timing": "T-1 week", "audience": "Most affected individuals", "channel": "1:1 with manager", "content_type": "Personal impact conversation"},
-            {"timing": "T-0", "audience": "All affected employees", "channel": "Synchronous meeting (in-person preferred)", "content_type": "WHY announcement with Q&A"},
-            {"timing": "T+1 day", "audience": "Directly affected", "channel": "Manager 1:1s", "content_type": "Individual impact and support"},
-            {"timing": "T+1 week", "audience": "All employees", "channel": "Written FAQ", "content_type": "Honest FAQ with what you CAN share"},
-            {"timing": "T+2-4 weeks", "audience": "New structure", "channel": "Team meetings", "content_type": "New structure operating"},
-            {"timing": "T+2 months", "audience": "All affected", "channel": "Retrospective", "content_type": "First retrospective"},
-            {"timing": "T+3-6 months", "audience": "All", "channel": "HR check-ins", "content_type": "Regular health check-ins"},
-        ],
-    },
-    "strategy": {
-        "phases": [
-            {"timing": "T-2 weeks", "audience": "Leadership team", "channel": "Off-site/meeting", "content_type": "Full alignment (everyone on same page)"},
-            {"timing": "T-0", "audience": "All employees", "channel": "All-hands (employees BEFORE press)", "content_type": "Internal announcement"},
-            {"timing": "T+1 week", "audience": "Each team", "channel": "Team-level meetings", "content_type": "'What does this mean for us' conversations"},
-            {"timing": "T+2 weeks", "audience": "All employees", "channel": "CEO update", "content_type": "Resource reallocation announced"},
-            {"timing": "T+1 month", "audience": "All employees", "channel": "Company update", "content_type": "First milestone of new direction visible"},
-            {"timing": "T+ ongoing", "audience": "All employees", "channel": "Regular updates", "content_type": "Progress on new direction"},
-        ],
-    },
-    "culture": {
-        "phases": [
-            {"timing": "T-8 weeks", "audience": "Representative sample", "channel": "Workshops", "content_type": "Input gathering on culture change"},
-            {"timing": "T-4 weeks", "audience": "Leadership team", "channel": "Workshop", "content_type": "Define observable behaviors"},
-            {"timing": "T-0", "audience": "All employees", "channel": "Story-based all-hands", "content_type": "Story-based announcement"},
-            {"timing": "T+2 weeks", "audience": "All employees", "channel": "Written + examples", "content_type": "Behavioral anchors published"},
-            {"timing": "T+1 month", "audience": "Leadership team", "channel": "Visible modeling", "content_type": "Leaders visibly model new behavior"},
-            {"timing": "T+next review", "audience": "All employees", "channel": "Performance system", "content_type": "Behaviors in performance reviews"},
-            {"timing": "T+ ongoing", "audience": "All employees", "channel": "Recognition", "content_type": "Public recognition of new behaviors"},
-        ],
-    },
+# (label, offset in days from go-live or None when open-ended, audience, channel, content)
+TEMPLATES = {
+    "process": [
+        ("T-2 weeks", -14, "Leadership team", "In-person meeting", "Full context briefing"),
+        ("T-1 week", -7, "Team leads", "Small group meeting", "Heads-up with their role in rollout"),
+        ("T-0 (go-live)", 0, "All affected employees", "Email + all-hands", "Announcement with FAQ"),
+        ("T+1 week", 7, "All affected employees", "FAQ document + chat channel", "FAQ published, Q&A channel open"),
+        ("T+4 weeks", 28, "All affected employees", "Team meeting", "Adoption check + public wins"),
+        ("T+8 weeks", 56, "All employees", "Email", "Old system deprecated notice"),
+    ],
+    "org": [
+        ("T-1 week", -7, "Most affected individuals", "1:1 with manager", "Personal impact conversation"),
+        ("T-0", 0, "All affected employees", "Synchronous meeting (in-person preferred)", "WHY announcement with Q&A"),
+        ("T+1 day", 1, "Directly affected", "Manager 1:1s", "Individual impact and support"),
+        ("T+1 week", 7, "All employees", "Written FAQ", "Honest FAQ, including what you cannot share yet"),
+        ("T+2 weeks", 14, "New structure", "Team meetings", "New structure operating (first of 2-4 weeks)"),
+        ("T+2 months", 60, "All affected", "Retrospective", "First retrospective"),
+        ("T+3 months", 90, "All", "HR check-ins", "Regular health check-ins (3-6 months)"),
+    ],
+    "strategy": [
+        ("T-2 weeks", -14, "Leadership team", "Off-site or meeting", "Full alignment, everyone on the same page"),
+        ("T-0", 0, "All employees", "All-hands (employees before press)", "Internal announcement"),
+        ("T+1 week", 7, "Each team", "Team-level meetings", "'What does this mean for us' conversations"),
+        ("T+2 weeks", 14, "All employees", "CEO update", "Resource reallocation announced"),
+        ("T+1 month", 30, "All employees", "Company update", "First milestone of the new direction visible"),
+        ("T+ongoing", None, "All employees", "Regular updates", "Progress on the new direction"),
+    ],
+    "culture": [
+        ("T-8 weeks", -56, "Representative sample", "Workshops", "Input gathering on culture change"),
+        ("T-4 weeks", -28, "Leadership team", "Workshop", "Define observable behaviors"),
+        ("T-0", 0, "All employees", "Story-based all-hands", "Story-based announcement"),
+        ("T+2 weeks", 14, "All employees", "Written + examples", "Behavioral anchors published"),
+        ("T+1 month", 30, "Leadership team", "Visible modeling", "Leaders visibly model the new behavior"),
+        ("T+ongoing", None, "All employees", "Recognition", "Public recognition of new behaviors; add to the next performance review"),
+    ],
 }
-
-MESSAGE_TEMPLATE = """
-COMMUNICATION: {title}
-
-1. WHAT IS CHANGING
-   {what_changing}
-
-2. WHY IT IS CHANGING
-   {why_changing}
-
-3. WHAT THIS MEANS FOR YOU
-   {impact}
-
-4. WHAT IS NOT CHANGING
-   {not_changing}
-
-5. TIMELINE
-   {timeline}
-
-6. HOW TO ASK QUESTIONS
-   {questions_channel}
-
-7. WHAT HAPPENS NEXT
-   {next_step}
-"""
+MESSAGE_FIELDS = [
+    ("what_changing", "WHAT IS CHANGING", "1-2 direct sentences naming the change"),
+    ("why_changing", "WHY IT IS CHANGING", "the honest business reason with one number or event"),
+    ("impact", "WHAT THIS MEANS FOR YOU", "practical impact on this audience"),
+    ("not_changing", "WHAT IS NOT CHANGING", "the stability anchors"),
+    ("timeline", "TIMELINE", "specific dates for each milestone, not 'soon'"),
+    ("questions_channel", "HOW TO ASK QUESTIONS", "a named person, channel and office-hours time"),
+    ("next_step", "WHAT HAPPENS NEXT", "the first concrete step and its date"),
+]
 
 
-def generate_plan(data: dict) -> dict:
-    """Generate a change communication plan."""
-    change_type = data.get("change_type", "process")
-    change_name = data.get("change_name", "Change Initiative")
-    go_live_date_str = data.get("go_live_date", "")
-    message_inputs = data.get("message", {})
-
+def parse_date(s, field):
     try:
-        go_live = datetime.strptime(go_live_date_str, "%Y-%m-%d")
+        return datetime.strptime(s, "%Y-%m-%d").date()
     except (ValueError, TypeError):
-        go_live = datetime.now() + timedelta(weeks=2)
-
-    template = CHANGE_COMM_TEMPLATES.get(change_type, CHANGE_COMM_TEMPLATES["process"])
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "change_name": change_name,
-        "change_type": change_type,
-        "go_live_date": go_live.strftime("%Y-%m-%d"),
-        "communication_phases": [],
-        "message_draft": "",
-        "anti_patterns": [
-            "Do NOT announce on Friday afternoon - people stew over the weekend",
-            "Do NOT say 'this is final, questions are not welcome' - creates underground resistance",
-            "Do NOT skip the FAQ - concerns go unaddressed",
-            "Do NOT let leaders be exempt from the change - destroys credibility",
-            "Do NOT communicate via email only for org changes - requires synchronous delivery",
-        ],
-        "quality_checklist": [
-            {"check": "Specific dates included (not 'soon')", "status": False},
-            {"check": "Named person for questions", "status": False},
-            {"check": "What is NOT changing explicitly stated", "status": False},
-            {"check": "FAQ prepared", "status": False},
-            {"check": "Leadership aligned before announcement", "status": False},
-            {"check": "Affected individuals told before general announcement", "status": False},
-            {"check": "Follow-up cadence defined", "status": False},
-        ],
-        "recommendations": [],
-    }
-
-    # Build phases with actual dates
-    for phase in template["phases"]:
-        timing_str = phase["timing"]
-        # Parse timing to compute date
-        if timing_str.startswith("T-"):
-            parts = timing_str.replace("T-", "").strip()
-            if "week" in parts:
-                weeks = int(parts.split()[0])
-                phase_date = go_live - timedelta(weeks=weeks)
-            elif "day" in parts:
-                days = int(parts.split()[0])
-                phase_date = go_live - timedelta(days=days)
-            else:
-                phase_date = go_live
-        elif timing_str.startswith("T+"):
-            parts = timing_str.replace("T+", "").strip()
-            if "week" in parts:
-                weeks = int(parts.split()[0])
-                phase_date = go_live + timedelta(weeks=weeks)
-            elif "day" in parts:
-                days = int(parts.split()[0])
-                phase_date = go_live + timedelta(days=days)
-            elif "month" in parts:
-                months = int(parts.split()[0])
-                phase_date = go_live + timedelta(weeks=months * 4)
-            else:
-                phase_date = go_live + timedelta(weeks=4)
-        else:
-            phase_date = go_live
-
-        results["communication_phases"].append({
-            "timing": timing_str,
-            "date": phase_date.strftime("%Y-%m-%d"),
-            "audience": phase["audience"],
-            "channel": phase["channel"],
-            "content_type": phase["content_type"],
-            "is_past_due": datetime.now() > phase_date,
-        })
-
-    # Generate message draft
-    results["message_draft"] = MESSAGE_TEMPLATE.format(
-        title=change_name,
-        what_changing=message_inputs.get("what_changing", "[What is changing - 1-2 sentences, direct]"),
-        why_changing=message_inputs.get("why_changing", "[The business reason - be honest]"),
-        impact=message_inputs.get("impact", "[Practical impact on the audience]"),
-        not_changing=message_inputs.get("not_changing", "[Stability anchor - what stays the same]"),
-        timeline=message_inputs.get("timeline", "[Specific dates for key milestones]"),
-        questions_channel=message_inputs.get("questions_channel", "[Channel, named person, office hours schedule]"),
-        next_step=message_inputs.get("next_step", "[The very first concrete step]"),
-    ).strip()
-
-    # Recommendations
-    past_due = [p for p in results["communication_phases"] if p["is_past_due"]]
-    if past_due:
-        results["recommendations"].append(f"{len(past_due)} communication phase(s) past due. Catch up immediately.")
-
-    return results
+        raise InputError(f"{field} must be a date as YYYY-MM-DD, got {s!r}")
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    lines = [
-        "=" * 65,
-        "CHANGE COMMUNICATION PLAN",
-        "=" * 65,
-        f"Change: {results['change_name']}",
-        f"Type: {results['change_type'].title()}  |  Go-Live: {results['go_live_date']}",
-        "",
-        "COMMUNICATION SEQUENCE:",
-        f"{'Timing':<14} {'Date':<12} {'Audience':<25} {'Channel':<22}",
-        "-" * 65,
-    ]
+def plan(data, today):
+    ctype = data.get("change_type", "process")
+    if ctype not in TEMPLATES:
+        raise InputError(f"change_type must be one of {', '.join(TEMPLATES)}, got {ctype!r}")
+    if not data.get("go_live_date"):
+        raise InputError("go_live_date is required (YYYY-MM-DD); it is never guessed")
+    go = parse_date(data["go_live_date"], "go_live_date")
+    msg = data.get("message", {})
+    if not isinstance(msg, dict):
+        raise InputError("message must be an object")
+    phases, findings = [], []
+    for label, off, aud, ch, content in TEMPLATES[ctype]:
+        d = go + timedelta(days=off) if off is not None else None
+        past = d is not None and d < today
+        phases.append({"timing": label, "date": d.isoformat() if d else None, "audience": aud, "channel": ch,
+                       "content": content, "past_due": past})
+        if past:
+            findings.append({"rule": "step-past-due", "quote": f"{label} ({d.isoformat()}): {aud} via {ch}",
+                             "threshold": f"date is before {today.isoformat()}",
+                             "fix": f"Do this step now, or move go_live_date to {(today + timedelta(days=abs(off) + 1)).isoformat()} or later so the lead time holds"})
+    if go.weekday() == 4:
+        findings.append({"rule": "friday-announcement", "quote": f"go-live {go.isoformat()} is a Friday",
+                         "threshold": "announcement on Friday leaves two days without a manager (heuristic)",
+                         "fix": f"Move go-live to {(go + timedelta(days=3)).isoformat()} (Monday) or announce Tuesday-Thursday"})
+    lines = [f"COMMUNICATION: {data.get('change_name', 'unnamed change')}"]
+    for i, (key, head, hint) in enumerate(MESSAGE_FIELDS, 1):
+        val = str(msg.get(key, "")).strip()
+        if not val:
+            findings.append({"rule": "message-field-missing", "quote": f"message.{key} is empty", "threshold": "all 7 sections required",
+                             "fix": f"Add message.{key}: {hint}"})
+            val = f"[MISSING: {hint}]"
+        lines += ["", f"{i}. {head}", f"   {val}"]
+    t = str(msg.get("timeline", ""))
+    if t.strip() and not any(ch.isdigit() for ch in t):
+        findings.append({"rule": "timeline-vague", "quote": f"message.timeline = {t!r}", "threshold": "must contain a date",
+                         "fix": f"Rewrite with dates, e.g. 'Go-live {go.isoformat()}; FAQ published {(go + timedelta(days=7)).isoformat()}'"})
+    return {"change_name": data.get("change_name", ""), "change_type": ctype, "go_live_date": go.isoformat(),
+            "as_of": today.isoformat(), "read": {"phases": len(phases), "message_fields_given": sum(1 for k, _, _ in MESSAGE_FIELDS if str(msg.get(k, "")).strip())},
+            "phases": phases, "message_draft": "\n".join(lines), "findings": findings,
+            "next_actions": [f["fix"] for f in findings[:3]],
+            "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"}
 
-    for p in results["communication_phases"]:
-        flag = " [PAST DUE]" if p["is_past_due"] else ""
-        lines.append(f"{p['timing']:<14} {p['date']:<12} {p['audience']:<25} {p['channel']:<22}{flag}")
-        lines.append(f"{'':>14} Content: {p['content_type']}")
 
-    lines.extend(["", "MESSAGE TEMPLATE:", "-" * 40, results["message_draft"], "-" * 40])
-
-    lines.extend(["", "ANTI-PATTERNS TO AVOID:"])
-    for ap in results["anti_patterns"]:
-        lines.append(f"  [X] {ap}")
-
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "=" * 65])
-    return "\n".join(lines)
+def to_text(r):
+    L = [f"COMMUNICATION PLAN: {r['change_name'] or 'unnamed'} ({r['change_type']}, go-live {r['go_live_date']}, as of {r['as_of']})",
+         f"Read: {r['read']['phases']} sequence steps, {r['read']['message_fields_given']}/7 message fields given", ""]
+    for p in r["phases"]:
+        L.append(f"{p['timing']:<14}{p['date'] or 'ongoing':<12}{p['audience']} | {p['channel']}" + ("  [PAST DUE]" if p["past_due"] else ""))
+        L.append(f"{'':<26}{p['content']}")
+    L += ["", "MESSAGE DRAFT:", "-" * 40, r["message_draft"], "-" * 40]
+    if r["findings"]:
+        L += ["", "FINDINGS:"] + [f"  - [{f['rule']}] {f['quote']} ({f['threshold']})\n      fix: {f['fix']}" for f in r["findings"]]
+        L += ["", "NEXT ACTIONS:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate change communication plan")
-    parser.add_argument("--input", "-i", help="JSON file with communication data")
-    parser.add_argument("--type", choices=["process", "org", "strategy", "culture"], default="process", help="Change type")
-    parser.add_argument("--name", help="Change name")
-    parser.add_argument("--date", help="Go-live date (YYYY-MM-DD)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
+    ap = argparse.ArgumentParser(description="Generate a dated change communication plan")
+    ap.add_argument("--input", "-i", help="JSON file with change_name, change_type, go_live_date, message{} ('-' for stdin)")
+    ap.add_argument("--type", choices=list(TEMPLATES), help="change type (overrides file)")
+    ap.add_argument("--name", help="change name (overrides file)")
+    ap.add_argument("--date", help="go-live date YYYY-MM-DD (overrides file)")
+    ap.add_argument("--today", help="reference date YYYY-MM-DD for past-due checks (default: today)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    if a.input:
+        data = load_json(a.input)
+    elif a.date:
+        data = {}
     else:
-        data = {
-            "change_type": args.type,
-            "change_name": args.name or "New CRM Rollout",
-            "go_live_date": args.date or (datetime.now() + timedelta(weeks=3)).strftime("%Y-%m-%d"),
-        }
-
-    results = generate_plan(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        raise InputError("no input: pass --input FILE.json or --date YYYY-MM-DD")
+    for k, v in (("change_type", a.type), ("change_name", a.name), ("go_live_date", a.date)):
+        if v:
+            data[k] = v
+    today = parse_date(a.today, "--today") if a.today else date.today()
+    r = plan(data, today)
+    print(json.dumps(r, indent=2) if a.json or a.format == "json" else to_text(r))
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

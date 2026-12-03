@@ -118,7 +118,7 @@ This guide covers the **74 production-ready project management skills** organize
 Tools built on `SHARED_OUTPUT_SCHEMA.md` (`flow_metrics.py`, `dependency_graph.py`, `status_generator.py`, `interview_synthesizer.py`, `metric_tree_builder.py`) take:
 
 ```bash
-python <tool>.py --input data.json --format <json|markdown|mermaid|confluence|notion|linear>
+python3 <tool>.py --input data.json --format <json|markdown|mermaid|confluence|notion|linear>
 ```
 
 The other PM tools offer `--format text|json` (some also `markdown`); run `--help` for each tool's exact flags.
@@ -286,45 +286,46 @@ status-update-generator → (weekly exec comms)
 ### Pattern 2: Sprint Planning (Data-Driven)
 
 ```bash
-python scrum-master/scripts/sprint_capacity_calculator.py team.json
-python scrum-master/scripts/velocity_analyzer.py sprints.json
-python execution/prioritization-frameworks/scripts/prioritization_scorer.py --input backlog.json --framework rice
-python execution/cycle-time-analyzer/scripts/flow_metrics.py --input issues.json
+python3 scrum-master/scripts/sprint_capacity_calculator.py scrum-master/assets/sample_team_data.json
+python3 scrum-master/scripts/velocity_analyzer.py scrum-master/assets/sample_sprint_data.json
+python3 execution/prioritization-frameworks/scripts/prioritization_scorer.py --input execution/prioritization-frameworks/assets/sample_rice_items.json --framework rice
+python3 execution/cycle-time-analyzer/scripts/flow_metrics.py --input execution/cycle-time-analyzer/assets/sample_issues.json
 # then, via the Atlassian Rovo MCP Server: manageJiraSprint (create "Sprint 23" on the team board)
 ```
 
 ### Pattern 3: Cross-Team Coordination
 
 ```bash
-python execution/dependency-map/scripts/dependency_graph.py --input deps.json --format mermaid
-python execution/daci-framework/...  # Document decision rights
-python execution/status-update-generator/scripts/status_generator.py --input status.json --format confluence
+python3 execution/dependency-map/scripts/dependency_graph.py --input execution/dependency-map/assets/sound-dependencies.json --format mermaid
+# Document decision rights: execution/daci-framework (guidance only, no script)
+python3 execution/status-update-generator/scripts/status_generator.py --input execution/status-update-generator/assets/sample_status.json --format confluence
 # then, via the Atlassian Rovo MCP Server: createConfluenceContent (space PROG, title "Weekly status")
 ```
 
 ### Pattern 4: Customer Discovery → Roadmap
 
 ```bash
-python discovery/interview-synthesis/scripts/interview_synthesizer.py --input interviews.json --format mermaid
-python discovery/identify-assumptions/scripts/assumption_tracker.py opportunities.json
-python execution/north-star-metric/scripts/metric_tree_builder.py --input nsm.json --format mermaid
-python execution/outcome-roadmap/scripts/roadmap_transformer.py --input roadmap.json
+python3 discovery/interview-synthesis/scripts/interview_synthesizer.py --input discovery/interview-synthesis/assets/sound_interviews.json --format mermaid
+python3 discovery/identify-assumptions/scripts/assumption_tracker.py discovery/identify-assumptions/assets/sample_assumptions.json
+python3 execution/north-star-metric/scripts/metric_tree_builder.py --input execution/north-star-metric/assets/sample_nsm_spec.json --format mermaid
+python3 execution/outcome-roadmap/scripts/roadmap_transformer.py --input execution/outcome-roadmap/assets/sample_roadmap.json
 ```
 
 ### Pattern 5: Push to Linear (instead of Jira)
 
 ```bash
-python execution/prioritization-frameworks/scripts/prioritization_scorer.py --input backlog.json \
+python3 execution/prioritization-frameworks/scripts/prioritization_scorer.py --input execution/prioritization-frameworks/assets/sample_rice_items.json \
   --framework rice --format json > ranked.json   # map ranked.json to Linear issues via linear-expert/ patterns
-python execution/status-update-generator/scripts/status_generator.py --input status.json \
+python3 execution/status-update-generator/scripts/status_generator.py --input execution/status-update-generator/assets/sample_status.json \
   --format linear > status.md
 ```
 
 ### Pattern 6: Push to Notion DB
 
 ```bash
-python execution/create-prd/scripts/prd_scaffolder.py \
-  --product-name "Shared Dashboards" --output prd.md
+python3 execution/create-prd/scripts/prd_scaffolder.py \
+  --product-name "Shared Dashboards" --objective "Cut time-to-first-result from 3 min to 1 min by Q3" \
+  --segments "Analysts,Managers" --output /tmp/prd.md
 # Then convert the markdown to Notion blocks and post via notion-pm/ patterns
 ```
 

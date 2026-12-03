@@ -1,9 +1,10 @@
 ---
 name: vendor-management
 description: >
-  Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and
-  notice-deadline tracking, spend concentration, and SLA credits. Use when
-  selecting a vendor, preparing a renewal, or reviewing a vendor portfolio.
+  Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and
+  notice-deadline tracking, spend concentration, and SLA credits, run on your own
+  JSON. Use when selecting a vendor, finding notice deadlines before a renewal,
+  reviewing a vendor portfolio, or claiming SLA credits.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -62,7 +63,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 business-operations/vendor-management/scripts/vendor_scorecard.py \
-  --input business-operations/vendor-management/assets/sample_vendor_candidates.json \
+  business-operations/vendor-management/assets/sample_vendor_candidates.json \
   --format text
 ```
 
@@ -76,7 +77,7 @@ python3 business-operations/vendor-management/scripts/vendor_scorecard.py \
 
 ```bash
 python3 business-operations/vendor-management/scripts/portfolio_analyzer.py \
-  --input business-operations/vendor-management/assets/sample_portfolio.json \
+  business-operations/vendor-management/assets/sample_portfolio.json \
   --format text
 ```
 
@@ -90,9 +91,36 @@ python3 business-operations/vendor-management/scripts/portfolio_analyzer.py \
 
 ```bash
 python3 business-operations/vendor-management/scripts/sla_report.py \
-  --input business-operations/vendor-management/assets/sample_sla.json \
+  business-operations/vendor-management/assets/sample_sla.json \
   --format json
 ```
+
+### Exit codes
+
+All three scripts: `0` clean, `1` findings to act on, `2` unusable input (one-line message on stderr,
+never a traceback). Input is a positional JSON path or `--input`; `--format text|json` (`--json` is an alias).
+Required fields are never defaulted: a missing `annual_spend`, `notice_days`, `data_classification`,
+`direction`, `annual_contract_value` or criterion `weight` is exit 2. Optional risk modifiers
+(`has_alternative: false`, `network_access`, `subprocessors`, `non_adequate_jurisdiction`, `small_vendor`)
+add points only when stated.
+
+### Real output
+
+The flawed portfolio sample (`assets/flawed_portfolio.json`) has a locked auto-renewal, an unowned
+contract and a 34% single-vendor share. Run it with `python3 business-operations/vendor-management/scripts/portfolio_analyzer.py business-operations/vendor-management/assets/flawed_portfolio.json`:
+
+```
+  2. Beacon Payroll: LOCKED — notice window missed, auto-renews (74,000/year, renews 2026-08-15, 60d notice).
+     Rule: notice deadline within 30 days or already passed (internal heuristic)
+     Fix:  Notice date 2026-06-16 has passed. Ask the vendor in writing for a short extension ...
+  5. Sentry Cloud Hosting is 34% of total vendor spend (420,000 of 1,247,000).
+     Rule: single-vendor share above 25% (internal heuristic)
+FIX 7 issue(s)            # exit code 1
+```
+
+The sound samples (`assets/sample_*.json`) print `PASS: no findings` and exit 0; the
+`assets/malformed_*.json` files exit 2. Thresholds (30-day notice window, 25% single-vendor share,
+HHI bands, 5% tie gap) are internal heuristics, labelled as such in each finding.
 
 ## Decision frameworks
 
@@ -197,9 +225,12 @@ contract lets you add seats mid-term and forbids reducing them.
 | `references/renewal-negotiation-leverage.md` | Renewal calendar, ranked leverage sources, terms beyond price, making SLAs bite, negotiation sequence, exit execution |
 | `assets/vendor-selection-scorecard.md` | Selection deliverable: must-haves, weighted criteria with anchors, stability check, risk tier, commercial position |
 | `assets/vendor-review-template.md` | Business review: SLA performance, usage vs entitlement, risk checks, renewal plan with milestone dates |
-| `assets/sample_vendor_candidates.json` | Four candidates including one disqualified on a must-have and a near-tie between the top two |
-| `assets/sample_portfolio.json` | Ten-vendor portfolio with a locked auto-renewal, an unowned contract, and a consolidation candidate |
-| `assets/sample_sla.json` | Five metrics in both directions with credit tiers, a capped credit total, and a degrading trend |
+| `assets/sample_*.json` | Sound inputs for each script (exit 0) |
+| `assets/flawed_vendor_candidates.json` | Four candidates: one disqualified on a must-have, a near-tie, a weight-sensitive leader (exit 1) |
+| `assets/flawed_portfolio.json` | Ten-vendor portfolio with a locked auto-renewal, an unowned contract, and a consolidation candidate (exit 1) |
+| `assets/flawed_sla.json` | Five metrics in both directions with credit tiers, a capped credit total, and a degrading trend (exit 1) |
+| `assets/malformed_*.json` | Inputs with missing required fields (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

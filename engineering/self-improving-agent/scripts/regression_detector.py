@@ -41,12 +41,13 @@ Usage:
 
 import argparse
 import json
-import os
 import sys
 from collections import defaultdict
 from datetime import datetime
 
-# Thresholds from the SKILL.md regression detection framework
+from common import add_format, as_number, die, finish, read_text
+
+# Internal heuristics from references/feedback-loop-patterns.md, not published benchmarks
 REGRESSION_THRESHOLDS = {
     "first_attempt_rate": {"direction": "higher_is_better", "warning": -0.05, "critical": -0.10},
     "success_rate": {"direction": "higher_is_better", "warning": -0.05, "critical": -0.10},
@@ -58,37 +59,45 @@ REGRESSION_THRESHOLDS = {
 
 
 def load_data(path: str) -> dict:
-    """Load comparison data from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+    """Load and validate comparison data; exit 2 on anything unusable."""
+    try:
+        data = json.loads(read_text(path))
+    except ValueError as exc:
+        die(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict):
+        die(f"{path}: expected a JSON object with 'baseline' and 'current'")
+    for period in ("baseline", "current"):
+        block = data.get(period)
+        sessions = block.get("sessions") if isinstance(block, dict) else None
+        if not isinstance(sessions, list) or not sessions:
+            die(f"{path}: '{period}.sessions' must be a non-empty list")
+        if not all(isinstance(x, dict) for x in sessions):
+            die(f"{path}: every entry in '{period}.sessions' must be an object")
+    if not isinstance(data.get("changes", []), list):
+        die(f"{path}: 'changes' must be a list")
+    return data
 
 
 def compute_metrics(sessions: list) -> dict:
-    """Compute aggregate metrics from a list of sessions."""
-    if not sessions:
-        return {}
-
+    """Aggregate metrics. A metric with no data behind it is None, never 0."""
     total = len(sessions)
     successes = sum(1 for s in sessions if s.get("outcome") == "SUCCESS")
-    first_attempt = sum(
-        1 for s in sessions
-        if s.get("outcome") == "SUCCESS" and s.get("corrections", 0) == 0
-    )
-    corrections = [s.get("corrections", 0) for s in sessions]
-    turns = [s.get("turns", 0) for s in sessions]
-    tool_calls = sum(s.get("tool_calls", 0) for s in sessions)
-    tool_errors = sum(s.get("tool_errors", 0) for s in sessions)
-    ctx_retrieved = sum(s.get("context_items_retrieved", 0) for s in sessions)
-    ctx_used = sum(s.get("context_items_used", 0) for s in sessions)
-
+    first_attempt = sum(1 for s in sessions
+                        if s.get("outcome") == "SUCCESS" and as_number(s.get("corrections")) == 0)
+    has = lambda key: [s for s in sessions if isinstance(s.get(key), (int, float)) and not isinstance(s.get(key), bool)]  # noqa: E731
+    corr, turns = has("corrections"), has("turns")
+    tool_calls = sum(s["tool_calls"] for s in has("tool_calls"))
+    tool_errors = sum(s["tool_errors"] for s in has("tool_errors"))
+    ctx_retrieved = sum(s["context_items_retrieved"] for s in has("context_items_retrieved"))
+    ctx_used = sum(as_number(s.get("context_items_used")) for s in has("context_items_retrieved"))
     return {
         "total_sessions": total,
-        "success_rate": round(successes / total, 4) if total else 0,
-        "first_attempt_rate": round(first_attempt / total, 4) if total else 0,
-        "avg_corrections": round(sum(corrections) / total, 3) if total else 0,
-        "avg_turns": round(sum(turns) / total, 2) if total else 0,
-        "tool_error_rate": round(tool_errors / tool_calls, 4) if tool_calls else 0,
-        "context_relevance": round(ctx_used / ctx_retrieved, 4) if ctx_retrieved else 0,
+        "success_rate": round(successes / total, 4),
+        "first_attempt_rate": round(first_attempt / total, 4) if corr else None,
+        "avg_corrections": round(sum(s["corrections"] for s in corr) / len(corr), 3) if corr else None,
+        "avg_turns": round(sum(s["turns"] for s in turns) / len(turns), 2) if turns else None,
+        "tool_error_rate": round(tool_errors / tool_calls, 4) if tool_calls else None,
+        "context_relevance": round(ctx_used / ctx_retrieved, 4) if ctx_retrieved else None,
         "outcome_distribution": {
             outcome: sum(1 for s in sessions if s.get("outcome") == outcome)
             for outcome in ["SUCCESS", "PARTIAL", "FAILURE", "REJECTION", "TIMEOUT", "ERROR"]
@@ -111,17 +120,55 @@ def classify_delta(metric_name: str, delta: float) -> str:
     if not threshold:
         return "unknown"
 
-    direction = threshold["direction"]
-    if direction == "higher_is_better":
-        effective_delta = delta  # negative = regression
-    else:
-        effective_delta = -delta  # positive = regression for lower-is-better
-
-    if effective_delta <= threshold["critical"]:
+    # Express every metric as "how much worse did it get" (positive = worse), then compare to the
+    # threshold magnitudes. (The old comparison treated any lower-is-better delta, even 0, as critical.)
+    worse_by = -delta if threshold["direction"] == "higher_is_better" else delta
+    if worse_by >= abs(threshold["critical"]):
         return "critical"
-    elif effective_delta <= threshold["warning"]:
+    if worse_by >= abs(threshold["warning"]):
         return "warning"
     return "ok"
+
+
+FIXES = {
+    "first_attempt_rate": "Find sessions that succeeded only after corrections and capture the correction as a rule.",
+    "success_rate": "Open the FAILURE/ERROR sessions in the current period and compare them with the baseline.",
+    "avg_corrections": "Check the rule added just before the current period; disable it with rule_manager.py demote.",
+    "tool_error_rate": "Find the tool calls that errored in the current period; a new rule may be steering calls wrongly.",
+    "avg_turns": "Check whether a new rule makes the agent ask or verify more; demote it if it adds turns without fewer corrections.",
+    "context_relevance": "Memory is retrieving items that go unused; run memory_health_checker.py and prune stale entries.",
+}
+
+
+def fix_for(metric):
+    return FIXES.get(metric, "")
+
+
+def small_sample_warnings(data):
+    """Heuristic: under 5 sessions in a period makes any delta noisy."""
+    return [f"{p}: only {len(data[p]['sessions'])} sessions; treat deltas as noise below 5 (internal heuristic)"
+            for p in ("baseline", "current") if len(data[p]["sessions"]) < 5]
+
+
+NUMERIC_FIELDS = ("corrections", "turns", "tool_calls", "tool_errors",
+                  "context_items_retrieved", "context_items_used")
+
+
+def malformed_warnings(data):
+    """Name every numeric field present with a non-numeric value; those values are excluded from the metrics."""
+    out = []
+    for period in ("baseline", "current"):
+        for i, s in enumerate(data[period]["sessions"], 1):
+            for key in NUMERIC_FIELDS:
+                if key in s and (isinstance(s[key], bool) or not isinstance(s[key], (int, float))):
+                    out.append(f"{period} session {i}: '{key}' is {json.dumps(s[key])}, not a number; "
+                               f"ignored, so the metric may show n/a. Fix the value in the input.")
+    return out
+
+
+def low_confidence(data):
+    """Heuristic: fewer than 5 sessions in either period cannot support a regression verdict."""
+    return any(len(data[p]["sessions"]) < 5 for p in ("baseline", "current"))
 
 
 def cmd_compare(args, data: dict) -> dict:
@@ -133,8 +180,12 @@ def cmd_compare(args, data: dict) -> dict:
     regressions = []
 
     for metric in REGRESSION_THRESHOLDS:
-        b_val = baseline_metrics.get(metric, 0)
-        c_val = current_metrics.get(metric, 0)
+        b_val = baseline_metrics.get(metric)
+        c_val = current_metrics.get(metric)
+        if b_val is None or c_val is None:
+            comparisons.append({"metric": metric, "baseline": b_val, "current": c_val, "delta": None,
+                                "severity": "not_measurable"})
+            continue
         delta = c_val - b_val
         severity = classify_delta(metric, delta)
 
@@ -144,6 +195,7 @@ def cmd_compare(args, data: dict) -> dict:
             "current": c_val,
             "delta": round(delta, 4),
             "severity": severity,
+            "fix": fix_for(metric),
         }
         comparisons.append(entry)
         if severity in ("warning", "critical"):
@@ -158,8 +210,10 @@ def cmd_compare(args, data: dict) -> dict:
     for tt in sorted(all_tasks):
         b = baseline_by_task.get(tt, {})
         c = current_by_task.get(tt, {})
-        b_rate = b.get("success_rate", 0)
-        c_rate = c.get("success_rate", 0)
+        if "success_rate" not in b or "success_rate" not in c:
+            continue  # task type present in only one period: nothing to compare
+        b_rate = b["success_rate"]
+        c_rate = c["success_rate"]
         delta = c_rate - b_rate
         if delta < -0.1:
             task_regressions.append({
@@ -179,6 +233,8 @@ def cmd_compare(args, data: dict) -> dict:
         "regressions": regressions,
         "task_regressions": task_regressions,
         "regression_detected": len(regressions) > 0,
+        "warnings": malformed_warnings(data) + small_sample_warnings(data),
+        "low_confidence": low_confidence(data),
         "changes_applied": data.get("changes", []),
     }
 
@@ -194,8 +250,10 @@ def cmd_diagnose(args, data: dict) -> dict:
     baseline_metrics = compute_metrics(baseline_sessions)
     current_metrics = compute_metrics(current_sessions)
 
-    b_val = baseline_metrics.get(metric, 0)
-    c_val = current_metrics.get(metric, 0)
+    b_val = baseline_metrics.get(metric)
+    c_val = current_metrics.get(metric)
+    if b_val is None or c_val is None:
+        die(f"metric '{metric}' cannot be measured: the sessions lack the fields it needs")
     delta = c_val - b_val
     severity = classify_delta(metric, delta)
 
@@ -205,8 +263,10 @@ def cmd_diagnose(args, data: dict) -> dict:
 
     contributing_tasks = []
     for tt in set(list(baseline_by_task.keys()) + list(current_by_task.keys())):
-        b = baseline_by_task.get(tt, {}).get(metric, 0)
-        c = current_by_task.get(tt, {}).get(metric, 0)
+        b = baseline_by_task.get(tt, {}).get(metric)
+        c = current_by_task.get(tt, {}).get(metric)
+        if b is None or c is None:
+            continue
         task_delta = c - b
         task_severity = classify_delta(metric, task_delta)
         if task_severity != "ok":
@@ -225,13 +285,14 @@ def cmd_diagnose(args, data: dict) -> dict:
     changes = data.get("changes", [])
 
     if severity == "critical":
-        recommendations.append("ROLLBACK: Consider reverting recent rule changes immediately")
+        recommendations.append("ROLLBACK: revert the most recent rule change (python3 scripts/rule_manager.py demote "
+                               "--id <rule-id> --reason \"regression in " + metric + "\" --retire)")
     if contributing_tasks:
         top = contributing_tasks[0]
-        recommendations.append(f"INVESTIGATE: '{top['task_type']}' tasks show largest regression ({top['delta']:+.2%})")
+        recommendations.append(f"INVESTIGATE: '{top['task_type']}' tasks show largest change in {metric} ({top['delta']:+.4g})")
     if changes:
         recommendations.append(f"REVIEW: {len(changes)} changes applied between periods -- test each in isolation")
-    recommendations.append(f"MONITOR: Track '{metric}' for next 3 sessions after any fix")
+    recommendations.append(f"MONITOR: re-run compare after the next 5 sessions following any fix")
 
     return {
         "action": "diagnose",
@@ -243,6 +304,7 @@ def cmd_diagnose(args, data: dict) -> dict:
         "contributing_tasks": contributing_tasks,
         "changes_between_periods": changes,
         "recommendations": recommendations,
+        "fix": fix_for(metric),
     }
 
 
@@ -265,6 +327,8 @@ def cmd_report(args, data: dict) -> dict:
     return {
         "action": "report",
         "overall_status": overall_status,
+        "warnings": compare_result["warnings"],
+        "low_confidence": compare_result["low_confidence"],
         "baseline_period": compare_result["baseline_period"],
         "current_period": compare_result["current_period"],
         "summary": {
@@ -281,6 +345,15 @@ def cmd_report(args, data: dict) -> dict:
     }
 
 
+def metric_row(c, indent, width):
+    tag = {"ok": "OK", "warning": "WARN", "critical": "CRIT", "not_measurable": "n/a"}.get(c["severity"], "?")
+    if c["delta"] is None:
+        cell = lambda v: f"{'n/a' if v is None else format(v, '.4f'):>10}"  # noqa: E731
+        return f"{indent}{c['metric']:<25} {cell(c['baseline'])} {cell(c['current'])} {'n/a':>10} {tag:>{width}}"
+    return (f"{indent}{c['metric']:<25} {c['baseline']:>10.4f} {c['current']:>10.4f} "
+            f"{c['delta']:>+10.4f} {tag:>{width}}")
+
+
 def format_human(result: dict) -> str:
     """Format result for human-readable output."""
     action = result.get("action", "unknown")
@@ -291,18 +364,19 @@ def format_human(result: dict) -> str:
 
     if action == "compare":
         status = "REGRESSION DETECTED" if result["regression_detected"] else "NO REGRESSION"
+        if result["regression_detected"] and result.get("low_confidence"):
+            status = (f"POSSIBLE REGRESSION, LOW CONFIDENCE (n={result['baseline_sessions']} vs "
+                      f"{result['current_sessions']} sessions; need 5+ per period to trust it)")
         lines.append(f"Regression Comparison: {status}")
+        for w in result.get("warnings", []):
+            lines.append(f"  note: {w}")
         lines.append(f"  Baseline: {result['baseline_period']} ({result['baseline_sessions']} sessions)")
         lines.append(f"  Current:  {result['current_period']} ({result['current_sessions']} sessions)")
         lines.append("")
         lines.append(f"{'Metric':<25} {'Baseline':>10} {'Current':>10} {'Delta':>10} {'Status':>10}")
         lines.append("-" * 70)
         for c in result["comparisons"]:
-            indicator = {"ok": "  OK", "warning": " WARN", "critical": " CRIT"}.get(c["severity"], "  ?")
-            lines.append(
-                f"{c['metric']:<25} {c['baseline']:>10.4f} {c['current']:>10.4f} "
-                f"{c['delta']:>+10.4f} {indicator:>10}"
-            )
+            lines.append(metric_row(c, "", 10))
         if result["task_regressions"]:
             lines.append("")
             lines.append("Task-Level Regressions:")
@@ -337,7 +411,10 @@ def format_human(result: dict) -> str:
 
     elif action == "report":
         lines.append(f"{'=' * 60}")
-        lines.append(f"  REGRESSION REPORT: {result['overall_status']}")
+        lines.append(f"  REGRESSION REPORT: {result['overall_status']}"
+                     + (" (LOW CONFIDENCE: under 5 sessions in a period)" if result.get("low_confidence") else ""))
+        for w in result.get("warnings", []):
+            lines.append(f"  note: {w}")
         lines.append(f"{'=' * 60}")
         lines.append(f"  Baseline: {result['baseline_period']}")
         lines.append(f"  Current:  {result['current_period']}")
@@ -354,11 +431,7 @@ def format_human(result: dict) -> str:
         lines.append(f"  {'Metric':<25} {'Baseline':>10} {'Current':>10} {'Delta':>10} {'Status':>8}")
         lines.append("  " + "-" * 66)
         for c in result["comparisons"]:
-            tag = {"ok": "OK", "warning": "WARN", "critical": "CRIT"}.get(c["severity"], "?")
-            lines.append(
-                f"  {c['metric']:<25} {c['baseline']:>10.4f} {c['current']:>10.4f} "
-                f"{c['delta']:>+10.4f} {tag:>8}"
-            )
+            lines.append(metric_row(c, "  ", 8))
         for diag in result.get("diagnoses", []):
             lines.append("")
             lines.append(f"  --- Diagnosis: {diag['metric']} [{diag['severity'].upper()}] ---")
@@ -376,49 +449,65 @@ def format_human(result: dict) -> str:
     return "\n".join(lines)
 
 
+def exit_code(result):
+    if result["action"] == "compare":
+        return 1 if result["regression_detected"] else 0
+    if result["action"] == "diagnose":
+        return 1 if result["severity"] in ("warning", "critical") else 0
+    return 1 if result["overall_status"] != "PASS" else 0
+
+
+def verdict_line(result):
+    if result["action"] == "compare":
+        n = len(result["regressions"])
+    elif result["action"] == "diagnose":
+        n = 1 if result["severity"] in ("warning", "critical") else 0
+    else:
+        n = result["summary"]["regressions_found"]
+    if n:
+        fixes = [c["fix"] for c in result.get("regressions", result.get("comparisons", []))
+                 if c.get("severity") in ("warning", "critical") and c.get("fix")]
+        if result["action"] == "diagnose" and result.get("fix"):
+            fixes = [result["fix"]]
+        lc = " (low confidence: fewer than 5 sessions in a period, collect more before acting)" \
+            if result.get("low_confidence") else ""
+        return f"\nFIX {n} regression{'s' if n != 1 else ''}{lc}" + "".join(f"\n  - {f}" for f in fixes[:3])
+    return "\nPASS: no regression beyond the thresholds"
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Regression Detector - Compare before/after performance metrics",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Exit codes: 0 no regression, 1 regression found, 2 unusable input.",
     )
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output in JSON format")
-
+    add_format(parser)
     sub = parser.add_subparsers(dest="command", help="Available commands")
 
-    p_compare = sub.add_parser("compare", help="Compare baseline vs current metrics")
-    p_compare.add_argument("--input", required=True, help="Path to metrics JSON file")
+    p = sub.add_parser("compare", help="Compare baseline vs current metrics")
+    p.add_argument("--input", required=True, help="Path to metrics JSON file")
+    add_format(p, nested=True)
 
-    p_diagnose = sub.add_parser("diagnose", help="Diagnose a specific metric regression")
-    p_diagnose.add_argument("--input", required=True, help="Path to metrics JSON file")
-    p_diagnose.add_argument("--metric", required=True, choices=list(REGRESSION_THRESHOLDS.keys()),
-                            help="Metric to diagnose")
+    p = sub.add_parser("diagnose", help="Diagnose a specific metric regression")
+    p.add_argument("--input", required=True, help="Path to metrics JSON file")
+    p.add_argument("--metric", required=True, choices=list(REGRESSION_THRESHOLDS.keys()), help="Metric to diagnose")
+    add_format(p, nested=True)
 
-    p_report = sub.add_parser("report", help="Generate full regression report")
-    p_report.add_argument("--input", required=True, help="Path to metrics JSON file")
+    p = sub.add_parser("report", help="Generate full regression report")
+    p.add_argument("--input", required=True, help="Path to metrics JSON file")
+    add_format(p, nested=True)
 
     args = parser.parse_args()
-
     if not args.command:
         parser.print_help()
         sys.exit(2)
 
-    if not os.path.exists(args.input):
-        print(f"Error: Input file '{args.input}' not found", file=sys.stderr)
-        sys.exit(2)
-
     data = load_data(args.input)
-    commands = {
-        "compare": cmd_compare,
-        "diagnose": cmd_diagnose,
-        "report": cmd_report,
-    }
-
+    commands = {"compare": cmd_compare, "diagnose": cmd_diagnose, "report": cmd_report}
     result = commands[args.command](args, data)
-
-    if args.json_output:
-        print(json.dumps(result, indent=2, default=str))
-    else:
-        print(format_human(result))
+    result["read"] = {"baseline_sessions": len(data["baseline"]["sessions"]),
+                      "current_sessions": len(data["current"]["sessions"])}
+    text = format_human(result) + "\n" + verdict_line(result)
+    finish(args, result, text, exit_code(result))
 
 
 if __name__ == "__main__":

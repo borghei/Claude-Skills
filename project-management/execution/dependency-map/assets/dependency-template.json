@@ -32,11 +32,11 @@
       "to_team": "Data",
       "description": "Event schema for new authentication telemetry",
       "needed_by": "2026-06-05",
-      "expected_delivery": "2026-06-12",
-      "status": "at_risk",
+      "expected_delivery": "2026-06-04",
+      "status": "in_progress",
       "criticality": "high",
       "owner": "Sam Park",
-      "notes": "Data team capacity constrained; consider scope reduction"
+      "notes": "Data team capacity tight; agreed scope cut"
     },
     {
       "id": "DEP-004",
@@ -56,11 +56,11 @@
       "to_team": "Platform",
       "description": "Push-notification certificate rotation",
       "needed_by": "2026-06-20",
-      "expected_delivery": "2026-06-30",
-      "status": "blocked",
+      "expected_delivery": "2026-06-18",
+      "status": "in_progress",
       "criticality": "critical",
       "owner": "Alex Lee",
-      "notes": "Blocked on AWS account access request (Security ticket SEC-44)"
+      "notes": "Access request SEC-44 approved; rotation scheduled"
     },
     {
       "id": "DEP-006",

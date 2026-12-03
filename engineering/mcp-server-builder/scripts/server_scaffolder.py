@@ -25,6 +25,8 @@ def load_config(config_path: str) -> dict:
     with open(path, "r", encoding="utf-8") as f:
         config = json.load(f)
 
+    if not isinstance(config, dict):
+        raise ValueError(f"Config must be a JSON object with a 'tools' array, got {type(config).__name__}")
     errors = []
     if "name" not in config and isinstance(config.get("source"), dict) and config["source"].get("title"):
         # openapi_converter.py output: derive the server name from the spec title
@@ -33,14 +35,24 @@ def load_config(config_path: str) -> dict:
         errors.append("Missing required field: 'name'")
     if "tools" not in config or not isinstance(config.get("tools"), list):
         errors.append("Missing or invalid 'tools' array")
+    elif not config["tools"]:
+        errors.append("'tools' array is empty: nothing to scaffold")
     else:
         for i, tool in enumerate(config["tools"]):
+            if not isinstance(tool, dict):
+                errors.append(f"Tool [{i}] is {type(tool).__name__}, expected an object")
+                continue
             if "name" not in tool:
                 errors.append(f"Tool [{i}] missing 'name'")
+            elif not isinstance(tool["name"], str):
+                errors.append(f"Tool [{i}] 'name' is {type(tool['name']).__name__}, expected a string")
+            sch = tool.get("inputSchema")
+            if sch is not None and (not isinstance(sch, dict) or not isinstance(sch.get("properties", {}), dict)):
+                errors.append(f"Tool [{i}] 'inputSchema' must be an object with object 'properties'")
             if "description" not in tool:
                 errors.append(f"Tool [{i}] missing 'description'")
     if errors:
-        raise ValueError("Config validation failed:\n  " + "\n  ".join(errors))
+        raise ValueError("Config validation failed: " + "; ".join(errors))
     return config
 
 
@@ -289,18 +301,28 @@ def main():
         help="Target language for server generation (default: typescript)",
     )
     parser.add_argument(
-        "--output", "-o", default="./mcp-server",
-        help="Output directory for generated files (default: ./mcp-server)",
+        "--output", "-o", default=None,
+        help="Output directory for generated files (required unless --dry-run)",
     )
     parser.add_argument(
         "--dry-run", action="store_true",
         help="Show what would be generated without writing files",
     )
     parser.add_argument(
+        "--format", choices=["text", "json"], default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json", action="store_true",
-        help="Output results as JSON instead of human-readable text",
+        help="Alias for --format json",
     )
     args = parser.parse_args()
+    args.json = args.json or args.format == "json"
+    if not args.output and not args.dry_run:
+        print("Error: pass --output DIR to write the server, or --dry-run to preview", file=sys.stderr)
+        sys.exit(2)
+    if not args.output:
+        args.output = "./mcp-server"
 
     try:
         config = load_config(args.config)
@@ -334,7 +356,7 @@ def main():
         action = "Would generate" if args.dry_run else "Generated"
         print(f"{action} {args.lang} MCP server: {config['name']}")
         print(f"Output directory: {output['output_dir']}")
-        print(f"Tools: {output['tools_count']}")
+        print(f"Tools read: {output['tools_count']}")
         print(f"\nFiles:")
         for f in results:
             print(f"  {f['path']} ({f['lines']} lines, {f['size_bytes']} bytes)")
@@ -343,6 +365,7 @@ def main():
                 print(f"\nNext steps:\n  cd {args.output}\n  npm install\n  npm run dev")
             else:
                 print(f"\nNext steps:\n  cd {args.output}\n  pip install -e .\n  python server.py")
+        print(f"\nDONE {action.lower()} {len(results)} files for {output['tools_count']} tools (handlers are stubs: implement each one)")
 
 
 if __name__ == "__main__":

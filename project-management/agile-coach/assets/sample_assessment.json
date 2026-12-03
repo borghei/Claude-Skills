@@ -3,16 +3,28 @@
   "teams_assessed": 5,
   "dimensions": {
     "values_and_mindset": {
-      "score": 2,
-      "evidence": "Retro actions rarely change how work is planned"
+      "score": 3,
+      "evidence": "Teams drop work when the sprint goal changes"
     },
     "team_practices": {
       "score": 3,
-      "evidence": "All 5 teams run sprint planning, review and retro"
+      "evidence": "All 5 teams run planning, review and retro"
     },
-    "technical_excellence": 2,
-    "product_ownership": 2,
-    "leadership_support": 3,
-    "continuous_improvement": 2
+    "technical_excellence": {
+      "score": 3,
+      "evidence": "CI runs on every merge; 2 of 5 teams deploy weekly"
+    },
+    "product_ownership": {
+      "score": 3,
+      "evidence": "Each team has a named PO with a ranked backlog"
+    },
+    "leadership_support": {
+      "score": 3,
+      "evidence": "Blockers raised in standup are cleared within 2 days"
+    },
+    "continuous_improvement": {
+      "score": 3,
+      "evidence": "Retro actions are reviewed at the next retro"
+    }
   }
 }

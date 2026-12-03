@@ -1,0 +1,4 @@
+customer_name,arr,renewal_date,health_score,previous_health,active_users,previous_usage,licensed_seats,open_tickets,escalations,avg_resolution_days,nps,meetings_attended,meetings_scheduled,avg_response_days,executive_change
+Acme Corp,120000,2027-06-30,86,84,92,90,100,1,0,1,9,4,4,1,false
+Northwind Retail,88000,2026-12-20,38,55,12,30,60,12,4,9,2,1,4,10,true
+Cedar Health,40000,,,,,,,,,,,,,,

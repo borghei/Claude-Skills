@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/gdpr_compliance_checker.py",
+      "args": [
+        "assets/sample_project"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gdpr_compliance_checker.py",
+      "args": [
+        "assets/flawed_project"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/gdpr_compliance_checker.py",
+      "args": [
+        "assets/malformed_project"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gdpr_compliance_checker.py",
+      "args": [
+        "assets/flawed_project",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dpia_generator.py",
+      "args": [
+        "assets/sample_processing_activity.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dpia_generator.py",
+      "args": [
+        "assets/flawed_processing_activity.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dpia_generator.py",
+      "args": [
+        "assets/malformed_processing_activity.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dpia_generator.py",
+      "args": [
+        "assets/flawed_processing_activity.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dpia_generator.py",
+      "args": [
+        "--template"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "report",
+        "--data-file",
+        "assets/sample_dsr_ledger.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "report",
+        "--data-file",
+        "assets/flawed_dsr_ledger.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "report",
+        "--data-file",
+        "assets/malformed_dsr_ledger.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "report",
+        "--data-file",
+        "assets/flawed_dsr_ledger.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "list",
+        "--data-file",
+        "assets/flawed_dsr_ledger.json",
+        "--overdue"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "status",
+        "--data-file",
+        "assets/sample_dsr_ledger.json",
+        "--id",
+        "DSR-202401-0001"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "template",
+        "--data-file",
+        "assets/sample_dsr_ledger.json",
+        "--id",
+        "DSR-202401-0001"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "add",
+        "--data-file",
+        "assets/new_ledger.json",
+        "--type",
+        "access",
+        "--subject",
+        "Jane Roe",
+        "--email",
+        "jane@example.org"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_subject_rights_tracker.py",
+      "args": [
+        "types"
+      ],
+      "exit": 0
+    }
+  ]
+}

@@ -1,11 +1,2 @@
-{
-  "message": {
-    "name": "Q3 restructure announcement",
-    "urgency": 4,
-    "complexity": 4,
-    "sensitivity": 5,
-    "audience_size": 240,
-    "needs_discussion": true,
-    "needs_record": true
-  }
-}
+{"message": {"name": "Expense tool cost-centre update", "urgency": 2, "complexity": 2,
+  "sensitivity": 1, "audience_size": 120, "needs_discussion": false, "needs_record": true}}

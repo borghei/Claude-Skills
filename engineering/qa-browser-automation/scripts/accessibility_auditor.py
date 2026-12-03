@@ -74,13 +74,13 @@ class AuditResult:
 
         total = self.total_elements_checked
         violation_count = len(self.violations)
-        compliance_pct = round((1 - violation_count / max(total, 1)) * 100, 1)
 
         return {
             "level_checked": self.level_checked,
             "total_elements_checked": total,
             "total_violations": violation_count,
-            "compliance_percentage": compliance_pct,
+            "elements_read": total,
+            "scope_note": "static HTML only: contrast, focus visibility and JavaScript-rendered content are not measured",
             "by_level": level_counts,
             "by_severity": severity_counts,
             "violations": [v.to_dict() for v in self.violations],
@@ -648,7 +648,6 @@ def format_human_readable(result: AuditResult) -> str:
     lines.append(f"  Level checked:       WCAG 2.1 {data['level_checked']}")
     lines.append(f"  Elements checked:    {data['total_elements_checked']}")
     lines.append(f"  Total violations:    {data['total_violations']}")
-    lines.append(f"  Compliance:          {data['compliance_percentage']}%")
     lines.append("")
 
     # By level
@@ -683,6 +682,11 @@ def format_human_readable(result: AuditResult) -> str:
             lines.append("")
 
     lines.append("=" * 60)
+    must = data["by_severity"].get("must-fix", 0)
+    if must:
+        lines.append(f"FIX {must} must-fix issue(s); {data['total_violations']} violation(s) in total at level {data['level_checked']}")
+    else:
+        lines.append(f"PASS no must-fix issues at level {data['level_checked']} (static HTML only: check contrast and keyboard in the browser)")
     return "\n".join(lines)
 
 
@@ -719,10 +723,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="WCAG conformance level to check (default: AA)",
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        dest="output_format",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         dest="json_output",
-        help="Output results as JSON",
+        help="Alias for --format json",
     )
     return parser
 
@@ -746,8 +757,13 @@ def main() -> None:
             print(f"Error: cannot read {args.html_file}: {exc}", file=sys.stderr)
             sys.exit(2)
 
+    if not re.search(r"<\s*(html|head|body|div|p|a|img|h[1-6]|form|input|main|nav|section|ul|span|title)\b", html_content, re.I):
+        print(f"Error: {args.html_file} has no HTML elements to audit ({len(html_content)} characters read)", file=sys.stderr)
+        sys.exit(2)
+
     # Run audit
     result = run_audit(html_content, level=args.level)
+    args.json_output = args.json_output or args.output_format == "json"
 
     # Output
     if args.json_output:

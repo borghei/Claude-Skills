@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/pr_body_lint.py",
+      "args": [
+        "--body",
+        "assets/sample_pr_body_good.md",
+        "--files",
+        "assets/sample_changed_files.json",
+        "--diff",
+        "assets/sample_migration.diff"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pr_body_lint.py",
+      "args": [
+        "--body",
+        "assets/sample_pr_body_twoway.md",
+        "--files",
+        "assets/sample_changed_files.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pr_body_lint.py",
+      "args": [
+        "--body",
+        "assets/sample_pr_body_flawed.md",
+        "--files",
+        "assets/sample_changed_files.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pr_body_lint.py",
+      "args": [
+        "--body",
+        "assets/sample_pr_body_flawed.md",
+        "--files",
+        "assets/sample_changed_files.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pr_body_lint.py",
+      "args": [
+        "--body",
+        "assets/malformed_pr_body.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pr_body_lint.py",
+      "args": [
+        "--body",
+        "assets/sample_pr_body_good.md",
+        "--files",
+        "assets/malformed_changed_files.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_classifier.py",
+      "args": [
+        "--files",
+        "assets/sample_changed_files.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_classifier.py",
+      "args": [
+        "--files",
+        "assets/sample_changed_files.json",
+        "--diff",
+        "assets/sample_migration.diff"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_classifier.py",
+      "args": [
+        "--files",
+        "assets/sample_changed_files.json",
+        "--fail-on",
+        "one-way"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_classifier.py",
+      "args": [
+        "--files",
+        "assets/sample_changed_files.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_classifier.py",
+      "args": [
+        "--files",
+        "assets/sample_changed_files.json",
+        "--emit-section"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_classifier.py",
+      "args": [
+        "--files",
+        "assets/malformed_changed_files.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_classifier.py",
+      "args": [
+        "--files",
+        "assets/malformed_changed_files.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

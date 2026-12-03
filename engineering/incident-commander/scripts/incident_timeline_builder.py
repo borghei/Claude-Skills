@@ -294,7 +294,8 @@ def calculate_metrics(analysis: TimelineAnalysis) -> None:
     first_ts = analysis.events[0].timestamp if analysis.events else None
 
     # MTTD: first event to first detection.
-    if first_ts and first_det:
+    # Needs an event before the first detection (e.g. a "trigger" event); otherwise it is unknown, not 0.
+    if first_ts and first_det and first_ts < first_det:
         m["mttd_minutes"] = round((first_det - first_ts).total_seconds() / 60.0, 1)
     else:
         m["mttd_minutes"] = None
@@ -369,7 +370,7 @@ def generate_communications(analysis: TimelineAnalysis) -> None:
         sp_subj = f"[Resolved] {title}"
         sp_body = (f"The incident affecting {svc} has been resolved.\n\n"
                    f"Duration: {dur}\nAll affected services ({affected}) are restored. "
-                   f"A post-incident review will be published within 48 hours.")
+                   f"We will share a post-incident review.")
     else:
         sp_subj = f"[Investigating] {title}"
         sp_body = (f"We are investigating degraded performance in {svc}. "
@@ -463,6 +464,8 @@ def format_text_output(analysis: TimelineAnalysis) -> str:
     L.append("KEY METRICS")
     L.append("-" * 32)
     L.append(f"  MTTD (Mean Time to Detect):   {_fmt_duration(analysis.metrics.get('mttd_minutes'))}")
+    if analysis.metrics.get('mttd_minutes') is None:
+        L.append("    (MTTD not computable: no event precedes the first detection. Fix: add a type \"trigger\" event for when it started)")
     L.append(f"  MTTR (Mean Time to Resolve):  {_fmt_duration(analysis.metrics.get('mttr_minutes'))}")
     L.append(f"  Total Events:                 {analysis.metrics.get('total_events', 0)}")
     L.append(f"  Decision Points:              {analysis.metrics.get('decision_point_count', 0)}")
@@ -497,7 +500,8 @@ def format_text_output(analysis: TimelineAnalysis) -> str:
         L.append("GAP ANALYSIS")
         L.append("-" * 32)
         for g in analysis.gaps:
-            L.append(f"  WARNING: {_fmt_duration(g.duration_minutes)} gap between {_fmt_ts(g.start)} and {_fmt_ts(g.end)}")
+            L.append(f"  WARNING: {_fmt_duration(g.duration_minutes)} gap between {_fmt_ts(g.start)} and {_fmt_ts(g.end)}"
+                     f" (threshold {GAP_THRESHOLD_MINUTES}m, internal heuristic). Fix: add the missing events from chat/deploy logs, or note why it was quiet")
         L.append("")
 
     # Decision points
@@ -633,7 +637,7 @@ def format_markdown_output(analysis: TimelineAnalysis) -> str:
                  f"These may represent blind spots where important activity was not recorded.")
         L.append("")
         for g in analysis.gaps:
-            L.append(f"- **{_fmt_duration(g.duration_minutes)}** gap from `{_fmt_ts(g.start)}` to `{_fmt_ts(g.end)}`")
+            L.append(f"- **{_fmt_duration(g.duration_minutes)}** gap from `{_fmt_ts(g.start)}` to `{_fmt_ts(g.end)}`. Fix: add the missing events or note why it was quiet")
         L.append("")
 
     # Decision points
@@ -682,7 +686,9 @@ def format_markdown_output(analysis: TimelineAnalysis) -> str:
 def main() -> int:
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        description="Build structured incident timelines with phase detection and communication templates."
+        description="Build structured incident timelines with phase detection and communication templates.",
+        epilog="Exit codes: 0 timeline built with no gaps over the threshold, 1 gaps found, 2 unusable input "
+               "(no events, bad JSON, wrong shape)."
     )
     parser.add_argument(
         "data_file", nargs="?", default=None,
@@ -692,6 +698,8 @@ def main() -> int:
         "--format", choices=["text", "json", "markdown"], default="text",
         help="Output format (default: text)",
     )
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json")
     args = parser.parse_args()
 
     try:
@@ -724,14 +732,24 @@ def main() -> int:
             return 2
 
         analysis = build_timeline(raw_data)
+        if not analysis.events:
+            detail = "; ".join(analysis.errors[:2]) or "'events' is missing or empty"
+            print(f"Error: no usable events in the input ({detail}).", file=sys.stderr)
+            return 2
 
+        n_gaps = len(analysis.gaps)
+        verdict = "PASS" if n_gaps == 0 else f"FIX {n_gaps} timeline gap{'s' if n_gaps != 1 else ''}"
         if args.format == "json":
-            print(json.dumps(format_json_output(analysis), indent=2))
+            doc = format_json_output(analysis)
+            doc["verdict"] = verdict
+            print(json.dumps(doc, indent=2))
         elif args.format == "markdown":
             print(format_markdown_output(analysis))
+            print("\n" + verdict)
         else:
             print(format_text_output(analysis))
-        return 0
+            print(verdict)
+        return 0 if n_gaps == 0 else 1
 
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

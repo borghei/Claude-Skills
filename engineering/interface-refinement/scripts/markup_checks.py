@@ -286,15 +286,14 @@ def scan_markup(text: str, path: str, cat: dict, ctx: dict) -> List[dict]:
 
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Run the structural interface rules over markup files.")
-    p.add_argument("--input", nargs="+", required=True, help="HTML/JSX/TSX/Vue/Svelte files")
+    R.add_inputs(p, what="HTML/JSX/TSX/Vue/Svelte file(s)")
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = p.parse_args(argv)
     findings: List[dict] = []
     try:
         cat = R.load_catalog()
-        for path in args.input:
-            with open(path, encoding="utf-8-sig") as fh:
-                text = fh.read()
+        for path in R.inputs(args, p):
+            text = R.read_usable(path)
             findings += scan_markup(text, path, cat, C.new_context(text))
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

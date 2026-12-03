@@ -10,7 +10,7 @@
   <meta property="og:description" content="Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGEN">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/workflow/session-retro.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Session Retro", "description": "Review a coding-agent session and turn its failures and waste into ranked fixes to the agent's environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md.", "applicationCategory": "Workflow", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/workflow/session-retro.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Session Retro", "description": "Review a coding-agent session and turn its failures and waste into ranked fixes to the agent's environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md. Run session_log_analyzer.py on the JSONL transcript and action_item_linter.py on the drafted action list.", "applicationCategory": "Workflow", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/workflow/session-retro.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Session Retro</h1>
-    <p class="page-subtitle">Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md.</p>
+    <p class="page-subtitle">Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md. Run session_log_analyzer.py on the JSONL transcript and action_item_linter.py on the drafted action list.</p>
     <div class="badge-bar"><span class="badge badge-domain">Workflow</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">retrospective</span><span class="tag">agent-session</span><span class="tag">claude-md</span><span class="tag">agents-md</span><span class="tag">tool-calls</span><span class="tag">developer-experience</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Session Retro (Workflow domain).
 
-Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md.
+Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md. Run session_log_analyzer.py on the JSONL transcript and action_item_linter.py on the drafted action list.
 
 A retrospective on one coding-agent session, aimed at the agent&#x27;s **environment** rather than at the people or the model. Every wasted call in a session has a cause outside the model that someone can edit: a file nobody pointed to, a test command written nowhere, a
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Session Retro (Workflow domain).
 
-Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md.
+Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md. Run session_log_analyzer.py on the JSONL transcript and action_item_linter.py on the drafted action list.
 
 A retrospective on one coding-agent session, aimed at the agent&#x27;s **environment** rather than at the people or the model. Every wasted call in a session has a cause outside the model that someone can edit: a file nobody pointed to, a test command written nowhere, a
 
@@ -516,6 +518,35 @@ python3 scripts/action_item_linter.py --input assets/sample_action_items.json
 
 Both sample runs exit 1 on purpose: the sample session is full of waste, and two of the
 six sample action items are deliberately malformed so you can see each rule fire.
+`assets/sound_session.jsonl` and `assets/sound_action_items.json` exit 0; the
+`malformed_*` files exit 2.
+
+Real output (first finding of the analyzer run above; `--format json` gives the same
+fields as `title`, `quote`, `evidence_calls`, `rule`, `suggested_fix`):
+
+```text
+Session: 22 tool calls, 7 failed
+Tools: Bash=12, Read=5, Grep=2, Edit=2, Glob=1
+
+1. [HIGH] missing-check: 5 failed shell commands
+   quote: Bash `pytest tests/exporter`
+   evidence: calls #8, #9, #10, #18, #22
+   rule: shell call returned an error or non-zero exit code (3+ is medium, 4+ high: heuristic)
+   fix: Document the working form of Bash `pytest tests/exporter` in the steering file, or wrap it in a script with --help.
+...
+FIX 7 findings (highest first); confirm each against the cited calls
+```
+
+## Exit Codes
+
+| Code | Analyzer | Linter |
+|------|----------|--------|
+| 0 | no finding at or above `--fail-on`; ends `PASS: N calls read` | no errors (warnings allowed unless `--strict`); ends `PASS` |
+| 1 | at least one finding at or above `--fail-on`; ends `FIX N findings` | errors, or warnings with `--strict`; ends `FIX N errors, M warnings` |
+| 2 | file unreadable, not JSONL, not objects, or no tool calls found | file unreadable, not JSON or a template table, or no action items found |
+
+Both tools accept `--format text|json` (`--json` is an alias). Errors on code 2 are one
+line on stderr.
 
 ## Workflow
 
@@ -541,8 +572,8 @@ Eight categories, each matching a value the linter accepts: `navigation`, `missi
 
 | Tool | Purpose | Exit codes |
 |------|---------|-----------|
-| `scripts/session_log_analyzer.py` | Detect retries, re-reads, failed commands, empty searches, permission blocks, oversized outputs, slow orientation and missed skills in a JSONL log | 0 clean, 1 finding at or above `--fail-on` (default medium), 2 unreadable input |
-| `scripts/action_item_linter.py` | Require category, imperative change, target file, evidence and severity per item; flag advice wording, long steering edits and mechanical rules routed to prose | 0 clean, 1 errors (or warnings with `--strict`), 2 unreadable input |
+| `scripts/session_log_analyzer.py` | Detect retries, re-reads, failed commands, empty searches, permission blocks, oversized outputs, slow orientation and missed skills in a JSONL log | 0 clean, 1 finding at or above `--fail-on` (default medium), 2 unreadable input or zero tool calls |
+| `scripts/action_item_linter.py` | Require category, imperative change, target file, evidence and severity per item; flag advice wording, long steering edits and mechanical rules routed to prose | 0 clean, 1 errors (or warnings with `--strict`), 2 unreadable input or zero items |
 
 ```bash
 # Real session, JSON for further processing, only fail on high-severity findings
@@ -630,6 +661,9 @@ Before presenting the retro, verify that:
 | `references/transcript-sources.md` | Where session logs live, the two accepted formats, call-number evidence, safe handling |
 | `assets/sample_session.jsonl` | Synthetic 22-call Claude Code session with typical waste, for the analyzer |
 | `assets/sample_action_items.json` | Sample action list: four good items and two deliberately flawed ones |
+| `assets/sound_session.jsonl`, `assets/malformed_session.jsonl` | Clean 9-call session (exit 0) and an unparseable log (exit 2) |
+| `assets/sound_action_items.json`, `assets/malformed_action_items.json` | Clean action list (exit 0) and a wrong-shape file (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/retro_template.md` | Retro document template with the action-item table the linter reads |
 
 ## Reference Documentation
@@ -684,7 +718,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Session Retro&quot;**
-   - Description: &quot;Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md.&quot;
+   - Description: &quot;Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md. Run session_log_analyzer.py on the JSONL transcript and action_item_linter.py on the drafted action list.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -756,6 +790,35 @@ python3 scripts/action_item_linter.py --input assets/sample_action_items.json
 
 Both sample runs exit 1 on purpose: the sample session is full of waste, and two of the
 six sample action items are deliberately malformed so you can see each rule fire.
+`assets/sound_session.jsonl` and `assets/sound_action_items.json` exit 0; the
+`malformed_*` files exit 2.
+
+Real output (first finding of the analyzer run above; `--format json` gives the same
+fields as `title`, `quote`, `evidence_calls`, `rule`, `suggested_fix`):
+
+```text
+Session: 22 tool calls, 7 failed
+Tools: Bash=12, Read=5, Grep=2, Edit=2, Glob=1
+
+1. [HIGH] missing-check: 5 failed shell commands
+   quote: Bash `pytest tests/exporter`
+   evidence: calls #8, #9, #10, #18, #22
+   rule: shell call returned an error or non-zero exit code (3+ is medium, 4+ high: heuristic)
+   fix: Document the working form of Bash `pytest tests/exporter` in the steering file, or wrap it in a script with --help.
+...
+FIX 7 findings (highest first); confirm each against the cited calls
+```
+
+## Exit Codes
+
+| Code | Analyzer | Linter |
+|------|----------|--------|
+| 0 | no finding at or above `--fail-on`; ends `PASS: N calls read` | no errors (warnings allowed unless `--strict`); ends `PASS` |
+| 1 | at least one finding at or above `--fail-on`; ends `FIX N findings` | errors, or warnings with `--strict`; ends `FIX N errors, M warnings` |
+| 2 | file unreadable, not JSONL, not objects, or no tool calls found | file unreadable, not JSON or a template table, or no action items found |
+
+Both tools accept `--format text|json` (`--json` is an alias). Errors on code 2 are one
+line on stderr.
 
 ## Workflow
 
@@ -781,8 +844,8 @@ Eight categories, each matching a value the linter accepts: `navigation`, `missi
 
 | Tool | Purpose | Exit codes |
 |------|---------|-----------|
-| `scripts/session_log_analyzer.py` | Detect retries, re-reads, failed commands, empty searches, permission blocks, oversized outputs, slow orientation and missed skills in a JSONL log | 0 clean, 1 finding at or above `--fail-on` (default medium), 2 unreadable input |
-| `scripts/action_item_linter.py` | Require category, imperative change, target file, evidence and severity per item; flag advice wording, long steering edits and mechanical rules routed to prose | 0 clean, 1 errors (or warnings with `--strict`), 2 unreadable input |
+| `scripts/session_log_analyzer.py` | Detect retries, re-reads, failed commands, empty searches, permission blocks, oversized outputs, slow orientation and missed skills in a JSONL log | 0 clean, 1 finding at or above `--fail-on` (default medium), 2 unreadable input or zero tool calls |
+| `scripts/action_item_linter.py` | Require category, imperative change, target file, evidence and severity per item; flag advice wording, long steering edits and mechanical rules routed to prose | 0 clean, 1 errors (or warnings with `--strict`), 2 unreadable input or zero items |
 
 ```bash
 # Real session, JSON for further processing, only fail on high-severity findings
@@ -870,6 +933,9 @@ Before presenting the retro, verify that:
 | `references/transcript-sources.md` | Where session logs live, the two accepted formats, call-number evidence, safe handling |
 | `assets/sample_session.jsonl` | Synthetic 22-call Claude Code session with typical waste, for the analyzer |
 | `assets/sample_action_items.json` | Sample action list: four good items and two deliberately flawed ones |
+| `assets/sound_session.jsonl`, `assets/malformed_session.jsonl` | Clean 9-call session (exit 0) and an unparseable log (exit 2) |
+| `assets/sound_action_items.json`, `assets/malformed_action_items.json` | Clean action list (exit 0) and a wrong-shape file (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/retro_template.md` | Retro document template with the action-item table the linter reads |
 
 ## Reference Documentation
@@ -924,7 +990,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Session Retro&quot;**
-   - Description: &quot;Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md.&quot;
+   - Description: &quot;Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s environment. Use when a session went slow or wrong, after a messy agent run, or to tune CLAUDE.md or AGENTS.md. Run session_log_analyzer.py on the JSONL transcript and action_item_linter.py on the drafted action list.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -993,7 +1059,24 @@ python3 scripts/action_item_linter.py --input assets/sample_action_items.json
 
 Both sample runs exit 1 on purpose: the sample session is full of waste, and two of the
 six sample action items are deliberately malformed so you can see each rule fire.
-  <h2>Related Skills in Workflow</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/workflow/handoff.html" class="skill-card" style="text-decoration:none"><h3>Handoff</h3><p>Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/workflow/skill-router.html" class="skill-card" style="text-decoration:none"><h3>Skill Router</h3><p>This skill should be used when the user has a vague or cross-domain request and asks &quot;which...</p></a></div>
+`assets/sound_session.jsonl` and `assets/sound_action_items.json` exit 0; the
+`malformed_*` files exit 2.
+
+Real output (first finding of the analyzer run above; `--format json` gives the same
+fields as `title`, `quote`, `evidence_calls`, `rule`, `suggested_fix`):
+
+<pre><code>Session: 22 tool calls, 7 failed
+Tools: Bash=12, Read=5, Grep=2, Edit=2, Glob=1
+
+1. [HIGH] missing-check: 5 failed shell commands
+   quote: Bash `pytest tests/exporter`
+   evidence: calls #8, #9, #10, #18, #22
+   rule: shell call returned an error or non-zero exit code (3+ is medium, 4+ high: heuristic)
+   fix: Document the working form of Bash `pytest tests/exporter` in the steering file, or wrap it in a script with --help.
+...
+FIX 7 findings (highest first); confirm each against the cited calls
+</code></pre>
+  <h2>Related Skills in Workflow</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/workflow/handoff.html" class="skill-card" style="text-decoration:none"><h3>Handoff</h3><p>Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/workflow/skill-router.html" class="skill-card" style="text-decoration:none"><h3>Skill Router</h3><p>Matches a free-text intent against the skills catalog and recommends the best-fit skill(s). Use...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/workflow/session-retro/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

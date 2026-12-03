@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/disclosure_checker.py",
+      "args": [
+        "assets/sound_content_manifest.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/disclosure_checker.py",
+      "args": [
+        "assets/flawed_content_manifest.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/disclosure_checker.py",
+      "args": [
+        "assets/malformed_content_manifest.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/disclosure_checker.py",
+      "args": [
+        "assets/flawed_content_manifest.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/disclosure_checker.py",
+      "args": [
+        "assets/flawed_content_manifest.json",
+        "--fail-on",
+        "medium"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/review_authenticity_linter.py",
+      "args": [
+        "assets/sound_reviews.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/review_authenticity_linter.py",
+      "args": [
+        "assets/flawed_reviews.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/review_authenticity_linter.py",
+      "args": [
+        "assets/malformed_reviews.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/review_authenticity_linter.py",
+      "args": [
+        "assets/flawed_reviews.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -3,7 +3,7 @@ name: ai-security
 description: >
   Static scan of AI/ML code for prompt injection, unsafe model loading, data poisoning, model
   extraction and insecure serving, plus an agent and tool-use threat checklist. Use when
-  reviewing an LLM app, model API or ML pipeline for security.
+  reviewing an LLM app, model API or ML pipeline for security, or gating a release on critical findings.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -44,23 +44,43 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # Scan a codebase for AI-specific security threats
-python scripts/ai_threat_scanner.py --path ./my-ai-project
+python3 scripts/ai_threat_scanner.py --path ./my-ai-project
 
 # Scan with JSON output
-python scripts/ai_threat_scanner.py --path ./my-ai-project --format json
+python3 scripts/ai_threat_scanner.py --path ./my-ai-project --format json
 
 # Scan only for prompt injection vulnerabilities
-python scripts/ai_threat_scanner.py --path ./src --category prompt-injection
+python3 scripts/ai_threat_scanner.py --path ./src --category prompt-injection
 
 # Scan with severity threshold, skipping tests and fixtures
-python scripts/ai_threat_scanner.py --path ./src --min-severity high --exclude 'tests/*' --exclude '*_fixture.py'
+python3 scripts/ai_threat_scanner.py --path ./src --min-severity high --exclude 'tests/*' --exclude '*_fixture.py'
 
-# Bundled vulnerable sample: 8 findings (2 critical), exit 1
-python scripts/ai_threat_scanner.py --path assets/sample_vulnerable_app.py
+# Bundled vulnerable sample: 8 findings (2 critical), exit 1; safe sample: exit 0
+python3 scripts/ai_threat_scanner.py --path assets/sample_vulnerable_app.py
 ```
 
-**Exit codes.** `0` no critical or high finding; `1` at least one critical or high finding; `2` the
-path does not exist.
+Real output (`python3 scripts/ai_threat_scanner.py --path assets/sample_vulnerable_app.py`, last lines):
+
+```
+[1] [CRITICAL] Pickle deserialization of untrusted data
+    File: assets/sample_vulnerable_app.py:15
+    Code: model = pickle.loads(request.data)
+    Recommendation: Never unpickle untrusted data. Use SafeTensors, JSON, or other safe formats.
+...
+FIX 8 findings
+```
+
+The hardened sample `assets/sample_safe_app.py` prints `PASS: no pattern matched (not proof of safety)`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No finding at or above `--min-severity` (still not proof of safety) |
+| 1 | At least one finding; `--min-severity high` makes this the critical/high gate |
+| 2 | Unusable input: path missing, unsupported file type, no scannable files, or all files empty (one-line message on stderr) |
+
+`--format text` is an alias of `human`; `--json` is an alias of `--format json` (adds a `verdict` field).
 
 ## Tools Overview
 
@@ -148,6 +168,8 @@ Check the current OWASP Top 10 for LLM Applications for the latest categories be
 ## Files
 
 - `scripts/ai_threat_scanner.py` — the regex scanner described above.
+- `assets/sample_safe_app.py` — hardened handler, exit 0. `assets/malformed_empty.py` — empty file, exit 2.
+- Exit 2 also covers a file that is unreadable (permissions) or not UTF-8 text (binary, NUL bytes): one-line error, never reported as scanned.
 - `assets/sample_vulnerable_app.py` — deliberately vulnerable Flask model API (pickle, CORS *, debug, prompt f-string, eval).
 - `references/ai-threat-landscape.md` — threats, attack vectors and mitigations in depth.
 

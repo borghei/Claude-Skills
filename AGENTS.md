@@ -2,7 +2,7 @@
 
 ## What This Repository Is
 
-This is the **universal AI skills library** — **403 production-ready skill packages across 21 professional domains** with **973 Python automation tools**, 76 agents (68 cs-* agents + 8 cross-domain personas), 26 slash commands, and 6 CI/CD workflows. It works with every major AI coding assistant: Claude Code, Cursor, Copilot, Codex / ChatGPT, Gemini CLI, Windsurf, Cline, Aider, Goose, and more.
+This is the **universal AI skills library** — **403 production-ready skill packages across 21 professional domains** with **1,044 Python automation tools**, 16 agents, 26 slash commands, and 6 CI/CD workflows. It works with every major AI coding assistant: Claude Code, Cursor, Copilot, Codex / ChatGPT, Gemini CLI, Windsurf, Cline, Aider, Goose, and more.
 
 **This is NOT a traditional application.** It's a library of self-contained skill packages meant to be extracted and deployed by users into their own workflows.
 
@@ -43,7 +43,7 @@ This is the **universal AI skills library** — **403 production-ready skill pac
 ├── research/               # 4 skills  — litreview, grants, patent, dossier
 ├── finance/                # 4 skills  — financial analysis, DCF, forecasting
 ├── workflow/               # 3 skills  — skill-router, handoff, session-retro (meta-skills)
-├── agents/                 # 68 cs-* domain agents + 8 cross-domain personas
+├── agents/                 # agent index + migration table (agents live in each domain's agents/ folder)
 ├── scripts/                # Manifest builder (build_manifest.py) + skill installer
 ├── standards/              # Best-practices library
 ├── templates/              # Reusable templates + sample workflows
@@ -68,21 +68,21 @@ Knowledge flows: `references/` → `SKILL.md` workflows → `scripts/` execution
 
 ```bash
 # Browse available skills
-python scripts/skill-installer.py list
+python3 scripts/skill-installer.py list
 
 # Install a skill
-python scripts/skill-installer.py install senior-fullstack --agent claude
-python scripts/skill-installer.py install content-creator --agent cursor
-python scripts/skill-installer.py install ceo-advisor --agent codex
+python3 scripts/skill-installer.py install senior-fullstack --agent claude
+python3 scripts/skill-installer.py install content-creator --agent cursor
+python3 scripts/skill-installer.py install ceo-advisor --agent codex
 
 # Keep skills up to date
-python scripts/skill-installer.py update
+python3 scripts/skill-installer.py update
 ```
 
 After adding/removing/renaming any skill, regenerate the manifest so every platform surface stays in sync:
 
 ```bash
-python scripts/build_manifest.py   # rewrites cli/skills.json + registry.json
+python3 scripts/build_manifest.py   # rewrites cli/skills.json + registry.json
 ```
 
 ## Code Style

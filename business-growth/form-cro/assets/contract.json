@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/form_scorer.py",
+      "args": [
+        "assets/sample_form.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/form_scorer.py",
+      "args": [
+        "assets/flawed_form.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/form_scorer.py",
+      "args": [
+        "assets/malformed_form.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/form_scorer.py",
+      "args": [
+        "assets/flawed_form.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/field_cost_analyzer.py",
+      "args": [
+        "assets/sample_fields.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/field_cost_analyzer.py",
+      "args": [
+        "assets/flawed_fields.json",
+        "--monthly-visitors",
+        "5000",
+        "--current-rate",
+        "20",
+        "--value-per-lead",
+        "80"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/field_cost_analyzer.py",
+      "args": [
+        "assets/malformed_fields.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/field_cost_analyzer.py",
+      "args": [
+        "assets/flawed_fields.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ab_test_calculator.py",
+      "args": [
+        "--baseline",
+        "25",
+        "--lift",
+        "10",
+        "--traffic",
+        "500"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ab_test_calculator.py",
+      "args": [
+        "--baseline",
+        "25",
+        "--lift",
+        "10",
+        "--traffic",
+        "60"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ab_test_calculator.py",
+      "args": [
+        "--baseline",
+        "95",
+        "--lift",
+        "10",
+        "--traffic",
+        "60"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ab_test_calculator.py",
+      "args": [
+        "--baseline",
+        "25",
+        "--lift",
+        "10",
+        "--traffic",
+        "60",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

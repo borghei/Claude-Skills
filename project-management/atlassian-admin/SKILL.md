@@ -67,28 +67,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-Each tool reads one JSON export and prints a text report (`--json` for machine output).
-`--example` prints the input shape; the same samples ship in `assets/`. Exit 0 on success,
-2 on bad input (missing file, invalid JSON, wrong shape) with a one-line error.
+Each tool reads one JSON export (positional path, or the legacy `--usage` / `--config` / `--health`).
+`--example` prints the input shape; `--format text|json` (`--json` is an alias).
+Samples ship in `assets/`: `sound_*` (exit 0), `flawed_*` (exit 1), `malformed_*` (exit 2).
+Missing fields are listed as "not assessed", never defaulted. The 90-day, 70% and threshold figures are
+internal heuristics, not Atlassian rules, and each finding says so.
 
 ```bash
-python3 project-management/atlassian-admin/scripts/license_analyzer.py --usage project-management/atlassian-admin/assets/sample_license_usage.json
-python3 project-management/atlassian-admin/scripts/permission_auditor.py --config project-management/atlassian-admin/assets/sample_permissions.json
-python3 project-management/atlassian-admin/scripts/system_health_checker.py --health project-management/atlassian-admin/assets/sample_health.json
+python3 project-management/atlassian-admin/scripts/license_analyzer.py project-management/atlassian-admin/assets/flawed_license_usage.json
+python3 project-management/atlassian-admin/scripts/permission_auditor.py project-management/atlassian-admin/assets/flawed_permissions.json
+python3 project-management/atlassian-admin/scripts/system_health_checker.py project-management/atlassian-admin/assets/flawed_health.json
+```
+
+Real output of the last command (trimmed):
+
+```text
+System Health: Acme Corp  (2 product(s))
+  [WARNING] Jira
+    storage             76.0%  WARNING
+    api_rate            72.0%  WARNING
+    response_time      1200ms  OK
+    error_rate           0.3%  OK
+...
+    automation          20.0%  OK
+
+[Medium] HEALTH-STORAGE (Jira)
+...
+FIX 3 issues
 ```
 
 | Tool | What it does |
 |------|--------------|
-| `license_analyzer.py` | Inactive (90d+) and never-active seats, recoverable cost, utilisation. "As of" is the file's `as_of`, else its latest `last_active`, so results do not drift. Give `licenses_in_use` from the admin console: without it, a user list under half the licence count is flagged as a partial export and no downsize is suggested |
-| `permission_auditor.py` | Compliance score and findings: MFA not enforced, admins without MFA, inactive users with access, individual grants, `everyone` with write access |
-| `system_health_checker.py` | Storage, API rate, response time, error rate and automation-allowance usage against warning thresholds |
+| `license_analyzer.py` | Inactive (over 90 days) and never-active seats, each with the user and the removal step; recoverable cost when `cost_per_user_month` is given. "As of" is the file's `as_of`, else its latest `last_active`. Give `licenses_in_use` from the admin console: without it, a user list under half the licence count is flagged as partial and no downsize is suggested |
+| `permission_auditor.py` | Findings (no score): MFA not enforced, SSO/audit logging off, admins without MFA, too many admins, inactive users with access, individual grants, public projects, `everyone` with write access |
+| `system_health_checker.py` | Storage, API rate, response time, error rate and automation-allowance usage against warning/critical thresholds |
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings (`FIX n issues`); each has the quoted input value and a fix |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, empty `{}` (one-line `error:` on stderr) |
 
 ## Anti-Patterns
 
 ### Admin rights as the default
 **Mistake:** Dozens of users hold org or site admin "because they sometimes need to change things."
 **Why it happens:** Granting admin is faster than working out the narrower permission someone needs.
-**Instead:** As a working heuristic (not an Atlassian rule), keep org admins to 5 or 1% of users, whichever is larger. Above that, audit and remove. Every extra admin widens the blast radius, and SOC 2 and ISO 27001 auditors will flag it.
+**Instead:** As a working heuristic (not an Atlassian rule), keep org admins to 5 or 1% of users, whichever is larger (what `permission_auditor.py` checks). Above that, audit and remove. Every extra admin widens the blast radius, and SOC 2 and ISO 27001 auditors will flag it.
 
 ### SSO with password login still on
 **Mistake:** SAML SSO is enabled, but Atlassian-account password login stays on "as a backup."
@@ -122,5 +149,5 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/license_analyzer.py`, `scripts/permission_auditor.py`, `scripts/system_health_checker.py` | See Tools |
-| `assets/sample_license_usage.json`, `assets/sample_permissions.json`, `assets/sample_health.json` | Runnable inputs for each tool |
+| `assets/{sound,flawed,malformed}_*.json`, `assets/contract.json` | Samples per tool and the checker contract |
 | `references/administration-playbook.md`, `references/red-flags.md` | See References |

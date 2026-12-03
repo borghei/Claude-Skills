@@ -1,15 +1,15 @@
 {
-  "space": "Engineering Team",
+  "space": "Platform Docs",
   "pages": [
     {
       "id": "1",
-      "title": "Overview",
+      "title": "Platform Overview",
       "parent_id": null
     },
     {
       "id": "2",
-      "title": "Team Members",
-      "parent_id": "1"
+      "title": "Runbooks",
+      "parent_id": null
     },
     {
       "id": "3",
@@ -18,38 +18,38 @@
     },
     {
       "id": "4",
-      "title": "Project Alpha",
-      "parent_id": "3"
-    },
-    {
-      "id": "5",
-      "title": "Design Docs",
-      "parent_id": "4"
-    },
-    {
-      "id": "6",
-      "title": "API Spec",
-      "parent_id": "5"
-    },
-    {
-      "id": "7",
-      "title": "v2 Changes",
-      "parent_id": "6"
-    },
-    {
-      "id": "8",
       "title": "Meeting Notes",
       "parent_id": null
     },
     {
+      "id": "5",
+      "title": "Database failover runbook",
+      "parent_id": "2"
+    },
+    {
+      "id": "6",
+      "title": "Cache flush runbook",
+      "parent_id": "2"
+    },
+    {
+      "id": "7",
+      "title": "Project Atlas",
+      "parent_id": "3"
+    },
+    {
+      "id": "8",
+      "title": "Atlas design decisions",
+      "parent_id": "7"
+    },
+    {
       "id": "9",
-      "title": "test",
-      "parent_id": null
+      "title": "Atlas API contract",
+      "parent_id": "8"
     },
     {
       "id": "10",
-      "title": "test",
-      "parent_id": null
+      "title": "Weekly sync notes",
+      "parent_id": "4"
     }
   ]
 }

@@ -1,0 +1,9 @@
+{"change_name": "Move support to the new help desk", "change_type": "process", "go_live_date": "2026-03-10",
+ "message": {
+  "what_changing": "From 10 March all customer tickets move from the shared inbox to the new help desk.",
+  "why_changing": "Tickets sent to the shared inbox were often answered late because nobody owned them.",
+  "impact": "You pick up tickets from the help desk queue; each one has an owner and a due time.",
+  "not_changing": "Team structure, working hours and the escalation rota stay the same.",
+  "timeline": "Training 3 March, go-live 10 March, shared inbox closed 7 April.",
+  "questions_channel": "Ask in the project channel or at the weekly office hours.",
+  "next_step": "Book a 30-minute training slot by 27 February."}}

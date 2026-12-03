@@ -503,7 +503,8 @@ cat SKILL.md
 
 # Check available scripts
 ls scripts/
-python scripts/regulatory_pathway_analyzer.py --help
+python3 scripts/regulatory_tracker.py --help   # every script documents its input file
+python3 scripts/regulatory_tracker.py assets/sound_submissions.json
 
 # Review reference materials
 ls references/
@@ -609,82 +610,84 @@ cat references/eu-mdr-submission-guide.md
 
 ### Workflow 1: New Product Regulatory Strategy
 
-```bash
-# Step 1: Analyze regulatory pathways
-cd regulatory-affairs-head
-python scripts/regulatory_pathway_analyzer.py --product "AI diagnostic tool" --markets "EU,US"
+Every tool reads a file; the sample inputs live in each skill's `assets/`. Exit codes: 0 clean, 1 findings, 2 bad input.
 
-# Step 2: Classify device
+```bash
+# Step 1: Track regulatory submissions
+cd regulatory-affairs-head
+python3 scripts/regulatory_tracker.py assets/sound_submissions.json
+
+# Step 2: Gap-analyse MDR classification and readiness
 cd ../mdr-745-specialist
-python scripts/classification_analyzer.py --device-type "software" --intended-use "diagnosis"
+python3 scripts/mdr_gap_analyzer.py assets/sample_status.json
 
 # Step 3: Assess risks
 cd ../risk-management-specialist
-python scripts/risk_register_manager.py --product "AI diagnostic tool" --init
+python3 scripts/risk_matrix_calculator.py assets/sample_register.csv
 
-# Step 4: Plan submission timeline
+# Step 4: Review submission status again for overdue items
 cd ../regulatory-affairs-head
-python scripts/submission_timeline_tracker.py --pathway "510k" --target-date "2026-06-01"
+python3 scripts/regulatory_tracker.py assets/sound_submissions.json --overdue
 ```
 
 ### Workflow 2: QMS Implementation
 
 ```bash
-# Step 1: Assess current state
+# Step 1: Check a completed ISO 13485 internal audit record
 cd quality-manager-qms-iso13485
-python scripts/qms_compliance_checker.py --organization-profile profile.yaml
+python3 scripts/qms_audit_checklist.py --results assets/sample_audit_results.json   # exit 1 = findings
 
-# Step 2: Implement document control
+# Step 2: Validate a controlled document
 cd ../quality-documentation-manager
-python scripts/document_version_control.py --setup --vault ./qms-docs
+python3 scripts/document_validator.py assets/sound_document.json
 
-# Step 3: Setup CAPA system
+# Step 3: Review the CAPA log
 cd ../capa-officer
-python scripts/capa_tracker.py --init --database capa.db
+python3 scripts/capa_tracker.py assets/sample_capas.json
 
 # Step 4: Plan internal audits
 cd ../qms-audit-expert
-python scripts/audit_planner.py --year 2026 --scope "all-processes"
+python3 scripts/audit_schedule_optimizer.py assets/sample_processes.json
 ```
 
 ### Workflow 3: EU MDR Submission
 
 ```bash
-# Step 1: Verify MDR compliance
+# Step 1: Gap-analyse MDR compliance
 cd mdr-745-specialist
-python scripts/mdr_compliance_checker.py --product-folder ./product-x
+python3 scripts/mdr_gap_analyzer.py assets/sample_status.json
 
-# Step 2: Build technical documentation
+# Step 2: Validate the technical documentation record
 cd ../quality-documentation-manager
-python scripts/technical_file_builder.py --standard mdr --output ./tech-file
+python3 scripts/document_validator.py assets/sound_document.json
 
-# Step 3: Generate UDI
-cd ../mdr-745-specialist
-python scripts/udi_generator.py --manufacturer "Company" --device "Product X"
+# Step 3: Check risk management inputs
+cd ../risk-management-specialist
+python3 scripts/risk_matrix_calculator.py assets/sample_register.csv
 
-# Step 4: Compile clinical evidence
+# Step 4: Track the submission
 cd ../regulatory-affairs-head
-python scripts/submission_timeline_tracker.py --pathway "mdr-ce-mark" --update "clinical-evaluation-complete"
+python3 scripts/regulatory_tracker.py assets/sound_submissions.json
 ```
 
 ### Workflow 4: Security & Privacy Compliance
 
 ```bash
-# Step 1: Assess ISMS compliance
+# Step 1: Assess ISO 27001 control status
 cd information-security-manager-iso27001
-python scripts/isms_compliance_checker.py --organization ./company-profile.yaml
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file assets/sample_controls.csv
 
 # Step 2: Conduct DPIA
 cd ../gdpr-dsgvo-expert
-python scripts/dpia_generator.py --processing-activity "patient-data-analytics"
+python3 scripts/dpia_generator.py assets/sample_processing_activity.json
 
-# Step 3: Audit security controls
+# Step 3: Plan the ISMS audit
 cd ../isms-audit-expert
-python scripts/security_controls_assessor.py --scope "all-controls"
+python3 scripts/isms_audit_scheduler.py assets/sample_controls.csv
 
-# Step 4: Track vulnerabilities
+# Step 4: Assess information-security risk
 cd ../information-security-manager-iso27001
-python scripts/vulnerability_tracker.py --scan-results ./security-scan.json
+python3 scripts/risk_assessment.py --assets assets/sample_assets.csv
 ```
 
 ---

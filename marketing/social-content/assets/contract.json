@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/engagement_calculator.py",
+      "args": [
+        "assets/sample_posts.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/engagement_calculator.py",
+      "args": [
+        "assets/flawed_posts.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/engagement_calculator.py",
+      "args": [
+        "assets/malformed_posts.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/engagement_calculator.py",
+      "args": [
+        "assets/flawed_posts.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/hashtag_analyzer.py",
+      "args": [
+        "assets/sample_post.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/hashtag_analyzer.py",
+      "args": [
+        "assets/flawed_post.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/hashtag_analyzer.py",
+      "args": [
+        "assets/malformed_post.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/hashtag_analyzer.py",
+      "args": [
+        "assets/flawed_post.txt",
+        "--platform",
+        "instagram",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/post_scheduler.py",
+      "args": [
+        "--config",
+        "assets/sample_schedule.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/post_scheduler.py",
+      "args": [
+        "--config",
+        "assets/malformed_schedule.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/post_scheduler.py",
+      "args": [
+        "--config",
+        "assets/sample_schedule.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

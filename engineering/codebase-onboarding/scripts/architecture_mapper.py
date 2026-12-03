@@ -109,12 +109,33 @@ def scan_top_dirs(root):
     return dirs
 
 
+CONTAINER_DIRS = ("src", "app", "lib", "internal", "pkg")
+
+
+def scan_container_dirs(root):
+    """Directories one level inside src/, app/, lib/ ... reported as 'src/api' so layers inside them are seen."""
+    root_path = Path(root).resolve()
+    out = []
+    for c in CONTAINER_DIRS:
+        base = root_path / c
+        if not base.is_dir():
+            continue
+        for sub in scan_top_dirs(base):
+            sub["name"] = f"{c}/{sub['name']}"
+            out.append(sub)
+    return out
+
+
+def _leaf(name):
+    return name.rsplit("/", 1)[-1].lower()
+
+
 def classify_layers(top_dirs):
     """Map top-level directories to architectural layers."""
     classified = {}
     unclassified = []
     for d in top_dirs:
-        name_lower = d["name"].lower()
+        name_lower = _leaf(d["name"])
         matched = False
         for layer_id, layer_info in LAYER_PATTERNS.items():
             if name_lower in layer_info["patterns"]:
@@ -133,7 +154,7 @@ def classify_layers(top_dirs):
 
 def detect_architecture_pattern(top_dirs):
     """Detect the dominant architecture pattern."""
-    dir_names = {d["name"].lower() for d in top_dirs}
+    dir_names = {_leaf(d["name"]) for d in top_dirs}
     detected = []
     for pattern_id, pattern_info in ARCHITECTURE_PATTERNS.items():
         matches = [s for s in pattern_info["signals"] if s in dir_names]
@@ -142,6 +163,7 @@ def detect_architecture_pattern(top_dirs):
                 "pattern": pattern_id,
                 "description": pattern_info["description"],
                 "signals": matches,
+                "signals_matched": f"{len(matches)}/{len(pattern_info['signals'])}",
                 "confidence": len(matches) / len(pattern_info["signals"]),
             })
     detected.sort(key=lambda x: -x["confidence"])
@@ -229,7 +251,7 @@ def generate_mermaid_diagram(layers, pattern):
     nodes = {}
     for dir_name, info in layers.items():
         layer = info["layer"]
-        node_id = f"{layer}_{dir_name}".replace("-", "_")
+        node_id = f"{layer}_{dir_name}".replace("-", "_").replace("/", "_")
         label = f"{dir_name}/ ({info['file_count']} files)"
         nodes[layer] = nodes.get(layer, [])
         nodes[layer].append((node_id, label))
@@ -257,8 +279,11 @@ def generate_report(root):
     """Generate the full architecture analysis report."""
     root_path = Path(root).resolve()
     top_dirs = scan_top_dirs(root)
-    layers, unclassified = classify_layers(top_dirs)
-    patterns = detect_architecture_pattern(top_dirs)
+    nested = scan_container_dirs(root)
+    layers, unclassified = classify_layers(top_dirs + nested)
+    # a container such as src/ is not itself "unclassified" when its children were read
+    unclassified = [u for u in unclassified if not any(n["name"].startswith(u + "/") for n in nested)]
+    patterns = detect_architecture_pattern(top_dirs + nested)
     deps = parse_dependencies(root)
     mermaid = generate_mermaid_diagram(layers, patterns[0] if patterns else None)
 
@@ -298,8 +323,7 @@ def format_human(report):
     lines.append(f"\n--- Detected Architecture Patterns ---")
     if report["architecture_patterns"]:
         for p in report["architecture_patterns"]:
-            conf = f"{p['confidence']:.0%}"
-            lines.append(f"  {p['pattern'].upper()} ({conf} confidence)")
+            lines.append(f"  {p['pattern'].upper()} (heuristic: {p['signals_matched']} signal directories present)")
             lines.append(f"    {p['description']}")
             lines.append(f"    Signals: {', '.join(p['signals'])}")
     else:
@@ -351,18 +375,44 @@ def format_human(report):
 
     # Mermaid diagram
     lines.append(f"\n--- Mermaid Architecture Diagram ---")
-    lines.append("  (Copy into a Mermaid-compatible renderer)\n")
+    lines.append("  (Boxes are the directories found; arrows are the ASSUMED typical flow ui>api>service>data, not read from imports. Verify before publishing.)\n")
     lines.append("```mermaid")
     lines.append(report["mermaid_diagram"])
     lines.append("```")
 
-    lines.append(f"\n{'=' * 60}")
+    lines.append("")
+    lines.append(verdict_text(report))
     return "\n".join(lines)
+
+
+def findings_for(report):
+    """Gaps in what the structure reveals, each with a concrete fix."""
+    out = []
+    if not report["layers"]:
+        names = ", ".join(d["name"] for d in report["directory_details"]) or "(none)"
+        out.append({"finding": f"no top-level directory matches a known layer name (found: {names})",
+                    "fix": "Document each directory's role in the README, or rename to api/, services/, models/ style names"})
+    if not report["architecture_patterns"]:
+        out.append({"finding": "no architecture pattern signal (packages/, services/, controllers+models+views, api+services+repositories)",
+                    "fix": "State the intended pattern in the README; do not infer one from this tool"})
+    if report["unclassified_directories"] and report["layers"]:
+        out.append({"finding": "unclassified directories: " + ", ".join(report["unclassified_directories"]),
+                    "fix": "Describe these by hand in the architecture overview"})
+    return out
+
+
+def verdict_text(report):
+    f = findings_for(report)
+    if not f:
+        return f"PASS structure read: {len(report['layers'])} layer directories, pattern {report['architecture_patterns'][0]['pattern']}"
+    lines = ["Findings:"] + [f"  - {x['finding']}\n    fix: {x['fix']}" for x in f]
+    return "\n".join(lines) + f"\nFIX {len(f)} architecture gaps"
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Analyze project structure and generate a high-level architecture map.",
+        description="Analyze project structure and generate a high-level architecture map. "
+                    "Exit 0 structure recognised, 1 gaps, 2 unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
@@ -377,25 +427,29 @@ def main():
         default=".",
         help="Project directory to analyze (default: current directory)",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON instead of human-readable format",
-    )
+    parser.add_argument("--format", choices=["text", "json"], default=None, help="text (default) or json")
+    parser.add_argument("--json", action="store_true", dest="json_output",
+                        help="Alias for --format json")
     args = parser.parse_args()
+    fmt = args.format or ("json" if args.json_output else "text")
 
     target = Path(args.directory).resolve()
     if not target.is_dir():
-        print(f"Error: '{args.directory}' is not a valid directory.", file=sys.stderr)
+        print(f"Error: '{args.directory}' is not a directory.", file=sys.stderr)
         sys.exit(2)
 
     report = generate_report(str(target))
+    if not report["directory_details"] and not report["root_files"]:
+        print(f"Error: '{args.directory}' contains no files or source directories to map.", file=sys.stderr)
+        sys.exit(2)
+    report["findings"] = findings_for(report)
+    report["verdict"] = "FIX" if report["findings"] else "PASS"
 
-    if args.json_output:
+    if fmt == "json":
         print(json.dumps(report, indent=2))
     else:
         print(format_human(report))
+    sys.exit(1 if report["findings"] else 0)
 
 
 if __name__ == "__main__":

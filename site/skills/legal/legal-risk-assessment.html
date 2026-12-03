@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Legal Risk Assessment - Claude Skills</title>
-  <meta name="description" content="Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.">
+  <meta name="description" content="Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to esc">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html">
   <meta property="og:title" content="Legal Risk Assessment - Claude Skills">
-  <meta property="og:description" content="Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.">
+  <meta property="og:description" content="Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to esc">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Legal Risk Assessment", "description": "Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Legal Risk Assessment", "description": "Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to escalate to outside counsel, or produce a risk assessment memo.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Legal Risk Assessment</h1>
-    <p class="page-subtitle">Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.</p>
+    <p class="page-subtitle">Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to escalate to outside counsel, or produce a risk assessment memo.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">legal-risk</span><span class="tag">risk-matrix</span><span class="tag">risk-register</span><span class="tag">escalation</span><span class="tag">compliance</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Legal Risk Assessment (Legal domain).
 
-Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.
+Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to escalate to outside counsel, or produce a risk assessment memo.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Structured legal risk assessment using a quantitat
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Legal Risk Assessment (Legal domain).
 
-Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.
+Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to escalate to outside counsel, or produce a risk assessment memo.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Structured legal risk assessment using a quantitat
 
@@ -512,18 +514,22 @@ Calculates risk scores from severity and likelihood inputs, assigns color-coded 
 
 ```bash
 # Score a single risk
-python scripts/risk_scorer.py --severity 4 --likelihood 3 \
+python3 scripts/risk_scorer.py --severity 4 --likelihood 3 \
   --category &quot;Contract&quot; --description &quot;Vendor SLA non-compliance&quot;
 
 # JSON output
-python scripts/risk_scorer.py --severity 4 --likelihood 3 \
-  --category &quot;Contract&quot; --description &quot;Vendor SLA breach&quot; --json
+python3 scripts/risk_scorer.py --severity 4 --likelihood 3 \
+  --category &quot;Contract&quot; --description &quot;Vendor SLA breach&quot; --format json
+
+# A mandatory trigger forces RED regardless of the score
+python3 scripts/risk_scorer.py --severity 2 --likelihood 2 \
+  --category &quot;Employment&quot; --description &quot;Contractor review&quot; --trigger government_investigation
 
 # Batch mode from risk register file
-python scripts/risk_scorer.py --input risks.json --json
+python3 scripts/risk_scorer.py --input assets/flawed_register.json --format json
 
 # Batch mode with human-readable output
-python scripts/risk_scorer.py --input risks.json
+python3 scripts/risk_scorer.py --input assets/flawed_register.json
 ```
 
 **Input JSON format (batch mode):**
@@ -535,6 +541,29 @@ python scripts/risk_scorer.py --input risks.json
   ]
 }
 ```
+Optional per-risk field `&quot;trigger&quot;`: `active_litigation`, `government_investigation` or `criminal_exposure` forces RED. Nothing is defaulted: a missing or out-of-range field makes the run exit 2.
+
+**Real output** (`python3 scripts/risk_scorer.py --input assets/flawed_register.json`, excerpt):
+```
+  Distribution:
+    RED         2  ##
+    ORANGE      1  #
+    YELLOW      0
+    GREEN       1  #
+
+  *** ESCALATION REQUIRED: RED-level risks detected ***
+```
+The Employment risk (score 4) is RED because its `government_investigation` trigger overrides the matrix.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No ORANGE or RED risk |
+| 1 | At least one ORANGE or RED risk (output is still printed) |
+| 2 | Unusable input: unreadable/empty file, bad JSON, missing or out-of-range field, unknown category or trigger, missing flags (one-line `error:` on stderr) |
+
+Both tools accept `--format text|json`; `--json` is kept as an alias.
 
 **Output includes:**
 - Risk score (Severity x Likelihood)
@@ -550,21 +579,21 @@ Generates a formatted risk assessment memo in markdown from a risk register JSON
 
 ```bash
 # Generate memo from risk register
-python scripts/risk_report_generator.py --input risk_register.json
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json
 
 # Save to file
-python scripts/risk_report_generator.py --input risk_register.json --output memo.md
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json --output memo.md
 
 # JSON metadata output
-python scripts/risk_report_generator.py --input risk_register.json --json
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json --format json
 ```
 
 **Report includes:**
 - ASCII risk matrix visualization
 - Risk distribution summary (counts and percentages per level)
 - Top risks ranked by score
-- Recommended actions per risk with owner assignments
-- Monitoring plan suggestions
+- Recommended actions for each ORANGE/RED risk
+- Monitoring plan (suggested cadence and owners by level)
 - Escalation recommendations
 
 ---
@@ -575,7 +604,7 @@ python scripts/risk_report_generator.py --input risk_register.json --json
 `references/risk_framework.md`
 
 Complete Severity x Likelihood matrix reference:
-- Severity levels 1-5 with financial exposure percentages
+- Severity levels 1-5 with heuristic financial exposure bands
 - Likelihood levels 1-5 with probability ranges
 - Risk matrix visualization
 - Risk classification (GREEN/YELLOW/ORANGE/RED) with actions
@@ -621,10 +650,10 @@ Step 5: Document in risk register
 
 ```
 Step 1: Load current risk register
-        → python scripts/risk_scorer.py --input register.json
+        → python scripts/risk_scorer.py --input assets/flawed_register.json
 
 Step 2: Generate assessment memo
-        → python scripts/risk_report_generator.py --input register.json --output memo.md
+        → python scripts/risk_report_generator.py --input assets/flawed_register.json --output memo.md
 
 Step 3: Review top risks and distribution
         → Focus on ORANGE and RED risks first
@@ -720,7 +749,8 @@ Calculates risk scores and assigns color-coded risk levels with recommended acti
 | `--category &lt;text&gt;` | Yes (single mode) | Risk category: Contract, Regulatory, Litigation, IP, Data Privacy, Employment, Corporate |
 | `--description &lt;text&gt;` | Yes (single mode) | Risk description |
 | `--input &lt;file&gt;` | Yes (batch mode) | Path to JSON file containing multiple risks |
-| `--json` | No | Output results in JSON format |
+| `--trigger &lt;name&gt;` | No | Mandatory trigger forcing RED (single mode) |
+| `--format text\|json` | No | Output format (`--json` is an alias) |
 
 ### risk_report_generator.py
 
@@ -730,7 +760,7 @@ Generates formatted risk assessment memo from a risk register JSON file.
 |------|----------|-------------|
 | `--input &lt;file&gt;` | Yes | Path to risk register JSON file |
 | `--output &lt;file&gt;` | No | Save memo to specified file path (markdown format) |
-| `--json` | No | Output report metadata in JSON format |
+| `--format text\|json` | No | `json` prints report metadata instead of the memo (`--json` is an alias) |
 
 ---
 
@@ -758,7 +788,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Legal Risk Assessment&quot;**
-   - Description: &quot;Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.&quot;
+   - Description: &quot;Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to escalate to outside counsel, or produce a risk assessment memo.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -822,18 +852,22 @@ Calculates risk scores from severity and likelihood inputs, assigns color-coded 
 
 ```bash
 # Score a single risk
-python scripts/risk_scorer.py --severity 4 --likelihood 3 \
+python3 scripts/risk_scorer.py --severity 4 --likelihood 3 \
   --category &quot;Contract&quot; --description &quot;Vendor SLA non-compliance&quot;
 
 # JSON output
-python scripts/risk_scorer.py --severity 4 --likelihood 3 \
-  --category &quot;Contract&quot; --description &quot;Vendor SLA breach&quot; --json
+python3 scripts/risk_scorer.py --severity 4 --likelihood 3 \
+  --category &quot;Contract&quot; --description &quot;Vendor SLA breach&quot; --format json
+
+# A mandatory trigger forces RED regardless of the score
+python3 scripts/risk_scorer.py --severity 2 --likelihood 2 \
+  --category &quot;Employment&quot; --description &quot;Contractor review&quot; --trigger government_investigation
 
 # Batch mode from risk register file
-python scripts/risk_scorer.py --input risks.json --json
+python3 scripts/risk_scorer.py --input assets/flawed_register.json --format json
 
 # Batch mode with human-readable output
-python scripts/risk_scorer.py --input risks.json
+python3 scripts/risk_scorer.py --input assets/flawed_register.json
 ```
 
 **Input JSON format (batch mode):**
@@ -845,6 +879,29 @@ python scripts/risk_scorer.py --input risks.json
   ]
 }
 ```
+Optional per-risk field `&quot;trigger&quot;`: `active_litigation`, `government_investigation` or `criminal_exposure` forces RED. Nothing is defaulted: a missing or out-of-range field makes the run exit 2.
+
+**Real output** (`python3 scripts/risk_scorer.py --input assets/flawed_register.json`, excerpt):
+```
+  Distribution:
+    RED         2  ##
+    ORANGE      1  #
+    YELLOW      0
+    GREEN       1  #
+
+  *** ESCALATION REQUIRED: RED-level risks detected ***
+```
+The Employment risk (score 4) is RED because its `government_investigation` trigger overrides the matrix.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No ORANGE or RED risk |
+| 1 | At least one ORANGE or RED risk (output is still printed) |
+| 2 | Unusable input: unreadable/empty file, bad JSON, missing or out-of-range field, unknown category or trigger, missing flags (one-line `error:` on stderr) |
+
+Both tools accept `--format text|json`; `--json` is kept as an alias.
 
 **Output includes:**
 - Risk score (Severity x Likelihood)
@@ -860,21 +917,21 @@ Generates a formatted risk assessment memo in markdown from a risk register JSON
 
 ```bash
 # Generate memo from risk register
-python scripts/risk_report_generator.py --input risk_register.json
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json
 
 # Save to file
-python scripts/risk_report_generator.py --input risk_register.json --output memo.md
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json --output memo.md
 
 # JSON metadata output
-python scripts/risk_report_generator.py --input risk_register.json --json
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json --format json
 ```
 
 **Report includes:**
 - ASCII risk matrix visualization
 - Risk distribution summary (counts and percentages per level)
 - Top risks ranked by score
-- Recommended actions per risk with owner assignments
-- Monitoring plan suggestions
+- Recommended actions for each ORANGE/RED risk
+- Monitoring plan (suggested cadence and owners by level)
 - Escalation recommendations
 
 ---
@@ -885,7 +942,7 @@ python scripts/risk_report_generator.py --input risk_register.json --json
 `references/risk_framework.md`
 
 Complete Severity x Likelihood matrix reference:
-- Severity levels 1-5 with financial exposure percentages
+- Severity levels 1-5 with heuristic financial exposure bands
 - Likelihood levels 1-5 with probability ranges
 - Risk matrix visualization
 - Risk classification (GREEN/YELLOW/ORANGE/RED) with actions
@@ -931,10 +988,10 @@ Step 5: Document in risk register
 
 ```
 Step 1: Load current risk register
-        → python scripts/risk_scorer.py --input register.json
+        → python scripts/risk_scorer.py --input assets/flawed_register.json
 
 Step 2: Generate assessment memo
-        → python scripts/risk_report_generator.py --input register.json --output memo.md
+        → python scripts/risk_report_generator.py --input assets/flawed_register.json --output memo.md
 
 Step 3: Review top risks and distribution
         → Focus on ORANGE and RED risks first
@@ -1030,7 +1087,8 @@ Calculates risk scores and assigns color-coded risk levels with recommended acti
 | `--category &lt;text&gt;` | Yes (single mode) | Risk category: Contract, Regulatory, Litigation, IP, Data Privacy, Employment, Corporate |
 | `--description &lt;text&gt;` | Yes (single mode) | Risk description |
 | `--input &lt;file&gt;` | Yes (batch mode) | Path to JSON file containing multiple risks |
-| `--json` | No | Output results in JSON format |
+| `--trigger &lt;name&gt;` | No | Mandatory trigger forcing RED (single mode) |
+| `--format text\|json` | No | Output format (`--json` is an alias) |
 
 ### risk_report_generator.py
 
@@ -1040,7 +1098,7 @@ Generates formatted risk assessment memo from a risk register JSON file.
 |------|----------|-------------|
 | `--input &lt;file&gt;` | Yes | Path to risk register JSON file |
 | `--output &lt;file&gt;` | No | Save memo to specified file path (markdown format) |
-| `--json` | No | Output report metadata in JSON format |
+| `--format text\|json` | No | `json` prints report metadata instead of the memo (`--json` is an alias) |
 
 ---
 
@@ -1068,7 +1126,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Legal Risk Assessment&quot;**
-   - Description: &quot;Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring, risk registers, escalation decisions, and risk memos.&quot;
+   - Description: &quot;Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes markdown risk memos. Use when you need to rate a legal risk, review a risk register, decide whether to escalate to outside counsel, or produce a risk assessment memo.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1129,7 +1187,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/legal-risk-assessment/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/legal-risk-assessment/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -121,7 +121,7 @@ If a theme has no associated KPI, it's decoration.
 
 ## 6. Initiative sizing within themes
 
-For each theme, distribute investment across:
+For each theme, distribute investment across these three kinds of work (the percentages are an illustrative starting split, not a benchmark; set your own):
 
 - **Sustaining (~50%):** improvements to existing capabilities
 - **Differentiating (~35%):** new capabilities that move the theme

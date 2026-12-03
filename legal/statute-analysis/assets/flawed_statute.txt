@@ -1,0 +1,3 @@
+Section 1. The operator shall take appropriate measures to protect records and/or logs.
+Section 2. Notwithstanding any other provision, the operator may disclose data to a regulator.
+Section 3. The operator must report incidents promptly and keep adequate documentation.

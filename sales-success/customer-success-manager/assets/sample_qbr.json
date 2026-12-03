@@ -1,0 +1,8 @@
+[
+  {"customer_name": "Acme Corp", "arr": "$120,000", "customer_since": "2024-02-01", "csm": "J. Rivera",
+   "health_score": 84, "active_users": 92, "licensed_seats": 100, "active_users_target": 90, "active_users_trend": "up",
+   "feature_adoption": 8, "nps_score": 9, "time_saved_hours": 310, "cost_reduction": "$18,000",
+   "achievements": ["Rolled out to the EMEA support team", "Cut report prep from 3 days to 1"],
+   "goal_1": "Raise feature adoption from 8/10 to 9/10 by end of Q1", "goal_2": "Onboard the finance team (25 seats) by March 31",
+   "risk_1": "Sponsor on leave in February"}
+]

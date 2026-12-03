@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
+        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
       
       
         <meta name="author" content="Amin Borghei">
@@ -66,7 +66,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Architecture - Claude Skills — Universal AI Skills Library" />
-<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="og:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/reference/architecture.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -74,7 +74,7 @@
 <meta property="og:url" content="https://borghei.github.io/Claude-Skills/reference/architecture/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Architecture - Claude Skills — Universal AI Skills Library" />
-<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="twitter:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/reference/architecture.png" />
 </head>
   
@@ -1234,7 +1234,7 @@
   <span class="md-ellipsis">
     
   
-    Personas
+    Personas (retired)
   
 
     
@@ -1746,21 +1746,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#task-agents-agents" class="md-nav__link">
+  <a href="#agents-domainagents" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Task Agents (agents/)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#personas-agentspersonas" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Personas (agents/personas/)
+        Agents (&lt;domain&gt;/agents/)
       
     </span>
   </a>
@@ -1976,21 +1965,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#task-agents-agents" class="md-nav__link">
+  <a href="#agents-domainagents" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Task Agents (agents/)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#personas-agentspersonas" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Personas (agents/personas/)
+        Agents (&lt;domain&gt;/agents/)
       
     </span>
   </a>
@@ -2061,38 +2039,32 @@
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── .claude/                  # Claude Code configuration
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   ├── agents/               # 6 subagents (code-reviewer, qa, docs, etc.)
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│   └── commands/             # 26 slash commands
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── agents/                   # 68 cs-* agents + 8 personas
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>│   ├── engineering/          # Tech lead, director, code auditor, etc.
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>│   ├── c-level/              # CEO, CTO, CFO advisors
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   ├── compliance/           # Compliance auditor, CISO advisor
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   ├── marketing/            # Content creator, demand gen, SEO
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│   ├── product/              # Product manager
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>│   └── personas/             # 8 cross-functional personas
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── engineering/              # 86 engineering skills + 245 tools
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── marketing/                # 38 marketing skills + 115 tools
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── c-level-advisor/          # 26 C-level skills + 73 tools
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── product-team/             # 8 product skills + 15 tools
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── project-management/       # 22 PM skills + 53 tools
-</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>│   ├── discovery/            # Brainstorming, assumption mapping
-</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>│   └── execution/            # PRDs, OKRs, roadmaps, release notes
-</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>├── ra-qm-team/              # 21 compliance skills + 38 tools
-</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>├── business-growth/          # 16 growth skills + 48 tools
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>├── finance/                  # 4 finance skills + 12 tools
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>├── data-analytics/           # 5 analytics skills + 16 tools
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>├── sales-success/            # 5 sales skills + 15 tools
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>├── hr-operations/            # 4 HR skills + 12 tools
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>├── standards/                # Best practices library
-</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>├── templates/                # Templates + 12 sample GitHub workflows
-</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>├── scripts/                  # Skill installer + utilities
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>├── docs/                     # MkDocs documentation site
-</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>├── skills.json               # Machine-readable skill catalog
-</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>├── CLAUDE.md                 # Claude Code config
-</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>├── AGENTS.md                 # Codex/Jules config
-</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>├── .cursorrules              # Cursor config
-</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>├── .windsurfrules            # Windsurf config
-</span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>├── .clinerules               # Cline config
-</span><span id="__span-0-35"><a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>├── .goosehints               # Goose config
-</span><span id="__span-0-36"><a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>└── GEMINI.md                 # Gemini config
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── agents/                   # guide + index only; the 16 agents live in each domain's agents/ folder
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── engineering/              # 86 engineering skills + 245 tools
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── marketing/                # 38 marketing skills + 115 tools
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>├── c-level-advisor/          # 26 C-level skills + 73 tools
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>├── product-team/             # 8 product skills + 15 tools
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── project-management/       # 22 PM skills + 53 tools
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>│   ├── discovery/            # Brainstorming, assumption mapping
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>│   └── execution/            # PRDs, OKRs, roadmaps, release notes
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── ra-qm-team/              # 21 compliance skills + 38 tools
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── business-growth/          # 16 growth skills + 48 tools
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── finance/                  # 4 finance skills + 12 tools
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── data-analytics/           # 5 analytics skills + 16 tools
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>├── sales-success/            # 5 sales skills + 15 tools
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>├── hr-operations/            # 4 HR skills + 12 tools
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>├── standards/                # Best practices library
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>├── templates/                # Templates + 12 sample GitHub workflows
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>├── scripts/                  # Skill installer + utilities
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>├── docs/                     # MkDocs documentation site
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>├── skills.json               # Machine-readable skill catalog
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>├── CLAUDE.md                 # Claude Code config
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>├── AGENTS.md                 # Codex/Jules config
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>├── .cursorrules              # Cursor config
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>├── .windsurfrules            # Windsurf config
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>├── .clinerules               # Cline config
+</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>├── .goosehints               # Goose config
+</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>└── GEMINI.md                 # Gemini config
 </span></code></pre></div>
 <h2 id="skill-package-pattern">Skill Package Pattern<a class="headerlink" href="#skill-package-pattern" title="Permanent link">&para;</a></h2>
 <p>Each skill is a self-contained folder:</p>
@@ -2106,10 +2078,8 @@
 <h2 id="agent-architecture">Agent Architecture<a class="headerlink" href="#agent-architecture" title="Permanent link">&para;</a></h2>
 <h3 id="subagents-claudeagents">Subagents (.claude/agents/)<a class="headerlink" href="#subagents-claudeagents" title="Permanent link">&para;</a></h3>
 <p>Subagents run autonomously within Claude Code. They have full tool access and can read/write files, run commands, and interact with git.</p>
-<h3 id="task-agents-agents">Task Agents (agents/)<a class="headerlink" href="#task-agents-agents" title="Permanent link">&para;</a></h3>
-<p>Task agents are markdown files that define a role, its skill dependencies, and structured workflows. They are loaded into the AI assistant's context on demand.</p>
-<h3 id="personas-agentspersonas">Personas (agents/personas/)<a class="headerlink" href="#personas-agentspersonas" title="Permanent link">&para;</a></h3>
-<p>Personas combine skills from multiple domains. They define a professional identity with decision frameworks and communication style.</p>
+<h3 id="agents-domainagents">Agents (<code>&lt;domain&gt;/agents/</code>)<a class="headerlink" href="#agents-domainagents" title="Permanent link">&para;</a></h3>
+<p>Sixteen <code>cs-*</code> Claude Code agents ship inside the domain plugin whose skills they preload, for example <code>marketing/agents/cs-growth-marketer.md</code>. Claude delegates to them from their description. See <code>agents/README.md</code> for the index and <code>agents/CLAUDE.md</code> for the authoring guide. The old personas were retired.</p>
 <h2 id="data-files">Data Files<a class="headerlink" href="#data-files" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

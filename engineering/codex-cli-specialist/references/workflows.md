@@ -15,13 +15,13 @@ npm install -g @openai/codex
 codex --version
 
 # Convert an existing Claude Code skill to Codex format
-python scripts/codex_skill_converter.py path/to/SKILL.md --output-dir ./converted
+python3 scripts/codex_skill_converter.py path/to/SKILL.md --output-dir ./converted
 
 # Validate a skill works on both Claude Code and Codex
-python scripts/cross_platform_validator.py path/to/skill-dir
+python3 scripts/cross_platform_validator.py path/to/skill-dir
 
 # Build a skills index from a directory of skills
-python scripts/skills_index_builder.py /path/to/skills --output skills-index.json
+python3 scripts/skills_index_builder.py /path/to/skills --output skills-index.json
 ```
 
 ---
@@ -38,13 +38,13 @@ Converts a Claude Code SKILL.md into Codex-compatible format by generating an `a
 **Usage:**
 ```bash
 # Convert a single skill
-python scripts/codex_skill_converter.py my-skill/SKILL.md
+python3 scripts/codex_skill_converter.py my-skill/SKILL.md
 
 # Specify output directory
-python scripts/codex_skill_converter.py my-skill/SKILL.md --output-dir ./codex-skills/my-skill
+python3 scripts/codex_skill_converter.py my-skill/SKILL.md --output-dir ./codex-skills/my-skill
 
 # JSON output for automation
-python scripts/codex_skill_converter.py my-skill/SKILL.md --json
+python3 scripts/codex_skill_converter.py my-skill/SKILL.md --json
 ```
 
 **What it does:**
@@ -66,13 +66,13 @@ Validates that a skill directory is compatible with both Claude Code and Codex C
 **Usage:**
 ```bash
 # Validate a skill directory
-python scripts/cross_platform_validator.py my-skill/
+python3 scripts/cross_platform_validator.py my-skill/
 
 # Strict mode - treat warnings as errors
-python scripts/cross_platform_validator.py my-skill/ --strict
+python3 scripts/cross_platform_validator.py my-skill/ --strict
 
 # JSON output
-python scripts/cross_platform_validator.py my-skill/ --json
+python3 scripts/cross_platform_validator.py my-skill/ --json
 ```
 
 **Checks performed:**
@@ -96,16 +96,16 @@ Builds a `skills-index.json` manifest from a directory of skills, useful for ski
 **Usage:**
 ```bash
 # Build index from skills directory
-python scripts/skills_index_builder.py /path/to/skills
+python3 scripts/skills_index_builder.py /path/to/skills
 
 # Custom output file
-python scripts/skills_index_builder.py /path/to/skills --output my-index.json
+python3 scripts/skills_index_builder.py /path/to/skills --output my-index.json
 
 # Human-readable output
-python scripts/skills_index_builder.py /path/to/skills --format human
+python3 scripts/skills_index_builder.py /path/to/skills --format human
 
 # Include only specific categories
-python scripts/skills_index_builder.py /path/to/skills --category engineering
+python3 scripts/skills_index_builder.py /path/to/skills --category engineering
 ```
 
 **Output includes:**
@@ -215,7 +215,7 @@ chmod +x my-skill/scripts/my_tool.py
 **Step 5: Validate the skill**
 
 ```bash
-python cross_platform_validator.py my-skill/
+python3 cross_platform_validator.py my-skill/
 ```
 
 ---
@@ -233,13 +233,13 @@ find engineering/ -name "SKILL.md" -type f
 
 ```bash
 # Convert a single skill
-python scripts/codex_skill_converter.py engineering/code-reviewer/SKILL.md \
+python3 scripts/codex_skill_converter.py engineering/code-reviewer/SKILL.md \
   --output-dir ./codex-ready/code-reviewer
 
 # Batch convert (shell loop)
 for skill_md in engineering/*/SKILL.md; do
   skill_name=$(basename $(dirname "$skill_md"))
-  python scripts/codex_skill_converter.py "$skill_md" \
+  python3 scripts/codex_skill_converter.py "$skill_md" \
     --output-dir "./codex-ready/$skill_name"
 done
 ```
@@ -254,7 +254,7 @@ The converter generates a baseline `agents/openai.yaml`. Review it for:
 **Step 4: Validate the converted skill**
 
 ```bash
-python scripts/cross_platform_validator.py ./codex-ready/code-reviewer
+python3 scripts/cross_platform_validator.py ./codex-ready/code-reviewer
 ```
 
 ---
@@ -263,10 +263,10 @@ python scripts/cross_platform_validator.py ./codex-ready/code-reviewer
 
 ```bash
 # Run validator on a skill (outputs PASS/WARN/FAIL for each check)
-python scripts/cross_platform_validator.py my-skill/
+python3 scripts/cross_platform_validator.py my-skill/
 
 # Strict mode (warnings become errors)
-python scripts/cross_platform_validator.py my-skill/ --strict --json
+python3 scripts/cross_platform_validator.py my-skill/ --strict --json
 ```
 
 The validator checks both Claude Code compatibility (SKILL.md, frontmatter, scripts) and Codex CLI compatibility (agents/openai.yaml, tool references), plus cross-platform checks (UTF-8 encoding, skill size, name consistency).
@@ -277,10 +277,10 @@ The validator checks both Claude Code compatibility (SKILL.md, frontmatter, scri
 
 ```bash
 # Build index from a directory of skills
-python scripts/skills_index_builder.py ./engineering --output skills-index.json
+python3 scripts/skills_index_builder.py ./engineering --output skills-index.json
 
 # Human-readable summary
-python scripts/skills_index_builder.py ./engineering --format human
+python3 scripts/skills_index_builder.py ./engineering --format human
 ```
 
 ---
@@ -291,8 +291,8 @@ python scripts/skills_index_builder.py ./engineering --format human
 
 ```bash
 # One-liner: convert and validate
-python scripts/codex_skill_converter.py skill/SKILL.md && \
-  python scripts/cross_platform_validator.py skill/
+python3 scripts/codex_skill_converter.py skill/SKILL.md && \
+  python3 scripts/cross_platform_validator.py skill/
 ```
 
 ### Pattern: Batch Validation
@@ -307,7 +307,7 @@ done
 ### Pattern: Generate Index for Registry
 
 ```bash
-python scripts/skills_index_builder.py . --output skills-index.json --format json
+python3 scripts/skills_index_builder.py . --output skills-index.json --format json
 ```
 
 ### Pattern: Codex Quick Task
@@ -341,7 +341,7 @@ See the complete production-grade template at [../assets/openai-yaml-template.ya
 
 **Usage:**
 ```bash
-python scripts/codex_skill_converter.py <skill_md> [--output-dir DIR] [--json]
+python3 scripts/codex_skill_converter.py <skill_md> [--output-dir DIR] [--json]
 ```
 
 **Parameters:**
@@ -354,7 +354,7 @@ python scripts/codex_skill_converter.py <skill_md> [--output-dir DIR] [--json]
 
 **Example:**
 ```bash
-python scripts/codex_skill_converter.py engineering/code-reviewer/SKILL.md \
+python3 scripts/codex_skill_converter.py engineering/code-reviewer/SKILL.md \
   --output-dir ./codex-ready/code-reviewer --json
 ```
 
@@ -370,7 +370,7 @@ python scripts/codex_skill_converter.py engineering/code-reviewer/SKILL.md \
 
 **Usage:**
 ```bash
-python scripts/cross_platform_validator.py <skill_dir> [--strict] [--json]
+python3 scripts/cross_platform_validator.py <skill_dir> [--strict] [--json]
 ```
 
 **Parameters:**
@@ -383,7 +383,7 @@ python scripts/cross_platform_validator.py <skill_dir> [--strict] [--json]
 
 **Example:**
 ```bash
-python scripts/cross_platform_validator.py engineering/codex-cli-specialist/ --strict --json
+python3 scripts/cross_platform_validator.py engineering/codex-cli-specialist/ --strict --json
 ```
 
 **Output Formats:**
@@ -398,7 +398,7 @@ python scripts/cross_platform_validator.py engineering/codex-cli-specialist/ --s
 
 **Usage:**
 ```bash
-python scripts/skills_index_builder.py <skills_dir> [--output FILE] [--format FORMAT] [--category CATEGORY]
+python3 scripts/skills_index_builder.py <skills_dir> [--output FILE] [--format FORMAT] [--category CATEGORY]
 ```
 
 **Parameters:**
@@ -412,7 +412,7 @@ python scripts/skills_index_builder.py <skills_dir> [--output FILE] [--format FO
 
 **Example:**
 ```bash
-python scripts/skills_index_builder.py ./engineering \
+python3 scripts/skills_index_builder.py ./engineering \
   --output skills-index.json --format json --category engineering
 ```
 

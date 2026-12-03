@@ -1,0 +1,14 @@
+# Example commercial policy: limits the compliance checker enforces
+max_discount_pct_no_approval:
+  lt_25k: 10
+  lt_100k: 15
+  lt_500k: 20
+  lt_2m: 25
+  ge_2m: 30
+absolute_max_discount_pct: 50
+standard_payment_terms_max_days: 30
+max_contract_length_months_no_approval: 12
+max_liability_cap_multiplier: 1.0
+mfn_requires_approval: yes
+custom_legal_requires_approval: yes
+custom_sla_requires_approval: yes

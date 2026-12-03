@@ -1,0 +1,11 @@
+{"form": {"type": "demo", "multi_step": false,
+  "fields": [{"label": "Email", "type": "email", "required": true},
+             {"label": "Phone number", "type": "phone", "required": true},
+             {"label": "Company", "type": "company", "required": true},
+             {"label": "Job title", "type": "job_title", "required": true},
+             {"label": "Company size", "type": "company_size", "required": true},
+             {"label": "Budget", "type": "budget", "required": true},
+             {"label": "Anything else?", "type": "message", "required": true}],
+  "cta": {"text": "Submit", "high_contrast": false},
+  "mobile_optimized": false, "single_column": true, "keyboard_types": false, "touch_targets_44px": false,
+  "trust_signals": [], "inline_validation": false, "error_messages_inline": false}}

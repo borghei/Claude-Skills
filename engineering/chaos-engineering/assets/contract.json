@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/chaos_experiment_designer.py", "args": ["--input", "assets/sample_experiment.json"], "exit": 0},
+    {"tool": "scripts/chaos_experiment_designer.py", "args": ["--input", "assets/flawed_experiment.json"], "exit": 1},
+    {"tool": "scripts/chaos_experiment_designer.py", "args": ["--input", "assets/malformed_experiment.json"], "exit": 2},
+    {"tool": "scripts/chaos_experiment_designer.py", "args": ["--input", "assets/flawed_experiment.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/chaos_experiment_designer.py", "args": ["--list-faults"], "exit": 0},
+    {"tool": "scripts/gameday_planner.py", "args": ["--input", "assets/sample_gameday.json"], "exit": 0},
+    {"tool": "scripts/gameday_planner.py", "args": ["--input", "assets/flawed_gameday.json"], "exit": 1},
+    {"tool": "scripts/gameday_planner.py", "args": ["--input", "assets/malformed_gameday.json"], "exit": 2},
+    {"tool": "scripts/gameday_planner.py", "args": ["--input", "assets/flawed_gameday.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/blast_radius_calculator.py", "args": ["--users", "100000", "--percent-targeted", "1", "--duration", "300", "--maturity-level", "L3", "--sessions-per-user-per-day", "2", "--revenue-per-session", "0.5"], "exit": 0},
+    {"tool": "scripts/blast_radius_calculator.py", "args": ["--users", "100000", "--percent-targeted", "8", "--duration", "900", "--maturity-level", "L3"], "exit": 1},
+    {"tool": "scripts/blast_radius_calculator.py", "args": ["--users", "0", "--percent-targeted", "1"], "exit": 2},
+    {"tool": "scripts/blast_radius_calculator.py", "args": ["--users", "100000", "--percent-targeted", "8", "--duration", "900", "--maturity-level", "L3", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

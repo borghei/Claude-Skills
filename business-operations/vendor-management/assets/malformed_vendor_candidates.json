@@ -1,0 +1,15 @@
+{
+  "decision": "x",
+  "criteria": [
+    {
+      "name": "Functional fit",
+      "weight": 30
+    }
+  ],
+  "vendors": [
+    {
+      "name": "A",
+      "scores": {}
+    }
+  ]
+}

@@ -10,6 +10,7 @@ Usage:
     python test_suite_generator.py src/ --include-a11y --scan-only
 """
 
+import contextlib
 import os
 import sys
 import json
@@ -503,9 +504,12 @@ class TestSuiteGenerator:
         components = scanner.scan()
 
         print(f"Found {len(components)} React components")
+        if not components:
+            raise ValueError(f"no components found under {self.source_path}")
 
         if self.scan_only:
             self._report_scan_results(components)
+            print(f"PASS scanned {len(components)} components (no files written)")
             return self.results
 
         # Generate tests
@@ -552,6 +556,7 @@ class TestSuiteGenerator:
 
         print('')
         print(f"Summary: {len(components)} test files, {total_tests} test cases")
+        print(f"PASS generated {len(components)} stub files in {self.output_path}; replace every TODO with a real assertion")
 
         return self.results
 
@@ -638,12 +643,19 @@ Examples:
         help='Enable verbose output'
     )
     parser.add_argument(
+        '--format', '-f',
+        choices=['text', 'json'],
+        default='text',
+        help='Output format (default: text)'
+    )
+    parser.add_argument(
         '--json',
         action='store_true',
-        help='Output results as JSON'
+        help='Alias for --format json'
     )
 
     args = parser.parse_args()
+    as_json = args.json or args.format == 'json'
 
     try:
         generator = TestSuiteGenerator(
@@ -655,9 +667,10 @@ Examples:
             template=args.template
         )
 
-        results = generator.run()
+        with contextlib.redirect_stdout(sys.stderr if as_json else sys.stdout):
+            results = generator.run()
 
-        if args.json:
+        if as_json:
             print(json.dumps(results, indent=2))
 
     except Exception as e:

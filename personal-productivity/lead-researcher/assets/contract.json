@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/lead_qualifier.py",
+      "args": [
+        "assets/sample_icp.json",
+        "assets/sample_leads.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/lead_qualifier.py",
+      "args": [
+        "assets/sample_icp.json",
+        "assets/flawed_leads.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/lead_qualifier.py",
+      "args": [
+        "assets/sample_icp.json",
+        "assets/malformed_leads.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/lead_qualifier.py",
+      "args": [
+        "assets/malformed_icp.json",
+        "assets/sample_leads.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/lead_qualifier.py",
+      "args": [
+        "assets/sample_icp.json",
+        "assets/flawed_leads.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

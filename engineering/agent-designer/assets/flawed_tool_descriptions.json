@@ -1,0 +1,22 @@
+{
+  "tools": [
+    {
+      "name": "misc_tool",
+      "purpose": "does stuff",
+      "inputs": [
+        {
+          "name": "input",
+          "type": "blob"
+        },
+        {
+          "name": "payload",
+          "type": "string",
+          "description": ""
+        }
+      ],
+      "side_effects": [
+        "writes records"
+      ]
+    }
+  ]
+}

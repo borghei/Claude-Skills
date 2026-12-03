@@ -1,0 +1,4 @@
+{"org_name":"Contoso Cloud","as_of":"2026-11-30",
+"instruments_in_use":{"nps_relationship":true,"nps_transactional":false,"csat_post_ticket":false,"churn_interviews":false,"win_loss_interviews":false,"product_analytics":true,"ces":false,"in_app_micro_surveys":false,"renewal_interviews":false,"behavioral_voc":false,"support_ticket_taxonomy":false,"community_listening":false,"advisory_board":false},
+"action_loop":{"closed_loop_pct":20,"synthesis_cadence_months":9,"synthesis_recipients_count":2,"detractor_followup_sla_days":21,"external_response_cadence_months":0},
+"governance":{"owner_named":false,"monthly_committee_active":false,"instrument_review_cadence_months":0}}

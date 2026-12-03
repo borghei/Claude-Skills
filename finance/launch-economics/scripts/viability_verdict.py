@@ -22,6 +22,9 @@ Usage:
     python3 viability_verdict.py --economics report.json --evidence evidence.json --format json
 
 Exit codes: 0 VIABLE or UNCONFIRMED, 1 NOT YET or INCOMPLETE, 2 bad input.
+The default thresholds (5% real conversion, 25% panel buy rate, 30 reached, 1.2x
+funding buffer) are internal heuristics, not published benchmarks; the evidence
+file may override them. Text output starts with the VERDICT line.
 
 Evidence schema (see assets/sample_evidence.json):
 {
@@ -39,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -60,6 +64,8 @@ def _read(path: str) -> Any:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except OSError as exc:
         raise InputError(f"cannot read {path}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise InputError(f"{path} is not text: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise InputError(f"{path} is not valid JSON: {exc}") from exc
 
@@ -104,7 +110,7 @@ def check_funding(econ: dict[str, Any], evidence: dict[str, Any],
     if have is None:
         return {"check": "funding covers the cash needed", "status": "missing",
                 "value": f"need {need:,.0f}; funding_available not given"}
-    if not isinstance(have, (int, float)) or isinstance(have, bool) or have < 0:
+    if not isinstance(have, (int, float)) or isinstance(have, bool) or not math.isfinite(have) or have < 0:
         raise InputError("funding_available must be a non-negative number")
     if have < need:
         status = "fail"
@@ -113,7 +119,9 @@ def check_funding(econ: dict[str, Any], evidence: dict[str, Any],
     else:
         status = "pass"
     return {"check": "funding covers the cash needed", "status": status,
-            "value": f"have {have:,.0f}, need {need:,.0f} (+{t['funding_buffer'] - 1:.0%} buffer)"}
+            "value": f"have {have:,.0f}, need {need:,.0f} (+{t['funding_buffer'] - 1:.0%} buffer)",
+            "fix": f"raise funding_available to at least {need * t['funding_buffer']:,.0f} "
+                   f"(cash trough {need:,.0f} x {t['funding_buffer']:g}) or cut startup spend"}
 
 
 def check_demand(evidence: dict[str, Any], t: dict[str, float]) -> dict[str, Any]:
@@ -121,9 +129,13 @@ def check_demand(evidence: dict[str, Any], t: dict[str, float]) -> dict[str, Any
     items = evidence.get("demand_evidence") or []
     if not isinstance(items, list):
         raise InputError("demand_evidence must be a list")
+    if not isinstance(items, list):
+        raise InputError("demand_evidence must be a list")
     real_pass, real_fail, panel_pass, notes = [], [], [], []
     for i, item in enumerate(items):
-        kind = item.get("kind") if isinstance(item, dict) else None
+        if not isinstance(item, dict):
+            raise InputError(f"demand_evidence[{i}] must be an object")
+        kind = item.get("kind")
         if kind not in KINDS:
             raise InputError(f"demand_evidence[{i}].kind must be one of {KINDS}")
         reached, converted = item.get("reached"), item.get("converted")
@@ -166,8 +178,18 @@ def verdict(econ: dict[str, Any], evidence: dict[str, Any]) -> dict[str, Any]:
         if k in DEFAULTS:
             try:
                 t[k] = float(v)
+                if not math.isfinite(t[k]) or t[k] < 0 or isinstance(v, bool):
+                    raise ValueError
             except (TypeError, ValueError):
                 raise InputError(f"threshold {k!r} must be a number, got {v!r}") from None
+    for k in ("contribution_per_unit", "year1_operating_profit", "cash_needed"):
+        v = econ[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise InputError(f"economics field {k!r} must be a finite number, got {v!r}")
+    if not isinstance(econ["what_ifs"], list) or not all(
+            isinstance(w, dict) and isinstance(w.get("year1_operating_profit"), (int, float))
+            for w in econ["what_ifs"]):
+        raise InputError("economics 'what_ifs' must be a list of rows with year1_operating_profit")
     rows = check_economics(econ) + [check_funding(econ, evidence, t), check_demand(evidence, t)]
     statuses = [r["status"] for r in rows]
     if "fail" in statuses:
@@ -179,15 +201,19 @@ def verdict(econ: dict[str, Any], evidence: dict[str, Any]) -> dict[str, Any]:
     else:
         result = "VIABLE"
     actions = []
+    econ_failed = any(r["status"] == "fail" for r in rows[:4])
+    concrete = [a for a in econ.get("next_actions") or [] if isinstance(a, str)] if econ_failed else []
     for r in rows:
+        if econ_failed and r in rows[:4]:
+            continue  # the economics report already carries a concrete fix for these
         if r["status"] in ("fail", "missing"):
-            actions.append(f"fix: {r['check']} ({r['value']})")
+            actions.append(r.get("fix") or f"fix: {r['check']} ({r['value']})")
         elif r["status"] == "unconfirmed":
             actions.append("run a priced real-world test (pre-sale, deposit or pilot) before committing money")
         elif r["status"] == "warn":
-            actions.append(f"watch: {r['check']} ({r['value']})")
+            actions.append(r.get("fix") or f"watch: {r['check']} ({r['value']})")
     return {"business": econ["business"], "verdict": result, "checks": rows,
-            "thresholds": t, "next_actions": actions,
+            "thresholds": t, "next_actions": (concrete + actions)[:3],
             "key_numbers": {k: econ.get(k) for k in (
                 "price", "contribution_per_unit", "margin_at_plan", "break_even_per_day",
                 "year1_operating_profit", "cash_needed", "payback_month")}}

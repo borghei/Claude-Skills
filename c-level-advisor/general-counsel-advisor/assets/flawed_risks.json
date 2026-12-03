@@ -1,0 +1,44 @@
+{
+  "as_of": "2026-12-03",
+  "org_name": "Northwind Health",
+  "risks": [
+    {
+      "id": "LR-001",
+      "title": "EU customer data residency",
+      "category": "privacy",
+      "severity": 5,
+      "likelihood": 5,
+      "velocity": 3,
+      "detection": 1,
+      "mitigation_strength": 0,
+      "current_controls": []
+    },
+    {
+      "id": "LR-002",
+      "title": "Patent troll demand letter",
+      "category": "ip",
+      "severity": 4,
+      "likelihood": 4,
+      "mitigation_strength": 2,
+      "current_controls": []
+    },
+    {
+      "id": "LR-003",
+      "title": "Export control screening gap",
+      "category": "trade",
+      "severity": 3,
+      "likelihood": 3,
+      "mitigation_strength": 1,
+      "current_controls": [
+        "Manual screening"
+      ]
+    },
+    {
+      "id": "LR-004",
+      "title": "Unrated item",
+      "category": "corporate",
+      "severity": "high",
+      "likelihood": 2
+    }
+  ]
+}

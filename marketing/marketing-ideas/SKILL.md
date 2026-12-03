@@ -1,10 +1,11 @@
 ---
 name: marketing-ideas
 description: >
-  Library of 139+ proven marketing strategies organized by category, stage,
-  budget, and timeline across content, SEO, paid, social, email, and growth. Use
-  when brainstorming marketing ideas, planning growth strategies, or ideating
-  campaigns.
+  Picks, scores and briefs marketing ideas: ranks your own idea list against
+  stage, budget, goal and timeline, rates trends from your 1-5 scores, and
+  writes a campaign brief from a config. Use when brainstorming marketing or
+  growth ideas, choosing which to run first, evaluating a trend, or turning a
+  chosen idea into a brief.
 license: MIT
 metadata:
   version: 1.1.0
@@ -77,11 +78,38 @@ marketing ideas, growth ideas, marketing strategies, marketing tactics, campaign
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/idea_scorer.py` | Score and prioritize marketing ideas by impact, effort, and alignment | `python scripts/idea_scorer.py ideas.json --stage growth --budget medium --goal leads` |
-| `scripts/campaign_brief_generator.py` | Generate structured campaign briefs from parameters | `python scripts/campaign_brief_generator.py config.json --demo` |
-| `scripts/trend_evaluator.py` | Evaluate marketing trends for relevance, risk, and actionability | `python scripts/trend_evaluator.py trends.json --demo` |
+All three read a JSON file you supply, support `--format text|json` (`--json` is an alias), and never invent defaults: a missing field is reported, not filled in. Samples are in `assets/`.
+
+| Script | Input | Command |
+|--------|-------|---------|
+| `scripts/idea_scorer.py` | list of ideas (`name`, `impact`, `effort`, `budget`; optional `stages`, `goals`, `timeline`, `category`) or `{"ideas": [...], "filters": {...}}` | `python3 scripts/idea_scorer.py assets/sample_ideas.json --stage growth --budget medium --goal leads` |
+| `scripts/trend_evaluator.py` | list of trends, each with `name` and `scores` (six 1-5 ratings; `risk` 5 = high risk, inverted) | `python3 scripts/trend_evaluator.py assets/sample_trends.json` |
+| `scripts/campaign_brief_generator.py` | config with `name`, `objective`, `audience`, `budget`, `duration_weeks`, `channels`, `start_date`; optional `channel_weights`, `kpis`, `objective_type`, `segments`, `creative_requirements`, `risks` | `python3 scripts/campaign_brief_generator.py assets/sample_campaign.json` |
+
+Real output (`python3 scripts/idea_scorer.py assets/sample_ideas.json`, excerpt):
+
+```
+PASS: read 5 ideas, ranked 5, 0 finding(s)
+Filters: stage=growth, budget=medium, goal=leads, timeline=quick
+| Rank | Idea | Impact | Effort | Budget | Score | Why |
+| 1 | Retargeting ads | high | low | low | 14.0 | stage fit; goal fit; timeline fit |
+| 2 | Founder newsletter | high | low | free | 11.0 | stage fit; timeline fit |
+Excluded as over budget: Programmatic SEO
+```
+
+Run it on `assets/flawed_ideas.json` to see findings such as `Viral loop: impact is "huge". Fix: use one of [...]`.
+
+### Exit codes
+
+- `0` clean (ideas/trends valid, brief written)
+- `1` findings: ideas or trends with missing or invalid fields (they are left out of the ranking), or no idea fits the budget
+- `2` unusable input: missing file, invalid JSON, wrong shape, or (brief generator) a missing or invalid required field
+
+### What the numbers mean
+
+- Idea score = impact x 2 / effort, plus fit bonuses for stage, goal, timeline and budget. It is an internal ranking heuristic for ordering your own list, not a forecast.
+- Trend percent = weighted average of your six ratings (weights 25/15/20/15/15/10, risk inverted). The 75/55/35 action thresholds are heuristics.
+- Brief budget split uses your `channel_weights`, otherwise an equal split, labelled as such. Phases are a generic scaffold scaled to duration.
 
 ## Integration Points
 

@@ -1,12 +1,13 @@
 ---
 name: referral-program
 description: >
-  Referral and affiliate program design covering referral loop architecture,
-  incentive design, trigger moment optimization, viral coefficient modeling,
-  affiliate program structure, and optimization playbook.
+  Referral and affiliate program design: referral loop, incentive sizing, trigger moments,
+  K-factor modeling, affiliate commission tiers, plus three scripts that check your own funnel,
+  reward economics and commission tiers. Use when designing, launching or diagnosing a
+  referral or affiliate program, or when a reward needs sizing against LTV and CAC.
 license: MIT + Commons Clause
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: borghei
   category: business-growth
   domain: referral-marketing
@@ -52,8 +53,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Pick the program type** — use the Referral vs Affiliate Decision table (enthusiastic/social customers → referral; team buyers → affiliate).
 2. **Build the loop in order** — trigger → share → convert → reward; a broken Stage 1 can't be fixed by a bigger reward at Stage 4.
 3. **Size the incentive** — cap reward at <30% of first payment; go double-sided if referral rate <1%.
-4. **Model and validate** — run the scripts (`referral_economics_calculator.py`, `referral_funnel_analyzer.py`, `affiliate_commission_modeler.py`) to size rewards, find the weakest stage, and model affiliate tiers.
+4. **Model and validate** — run the three scripts below on your own numbers to size rewards, find the weakest stage, and model affiliate tiers.
 5. **Optimize by priority** — fix awareness first, then share flow, then referred experience, then the incentive.
+
+## Tools
+
+All three read a JSON file (or `-` for stdin), take `--format text|json` (`--json` is an alias), and use only the standard library. Nothing is defaulted: a missing required field is reported, not guessed. Thresholds are internal heuristics and are labelled as such in the output; replace them with your own history when you have it.
+
+| Script | Input | Checks |
+|---|---|---|
+| `scripts/referral_funnel_analyzer.py funnel.json` | `stages` percentages (awareness, active_referrers, share_rate, referred_conversion, reward_redemption), optional `active_users`, `avg_invitations_per_referrer` | each stage against a "good" threshold, weakest stage, modelled impact of fixing it |
+| `scripts/referral_economics_calculator.py program.json` | `business` (LTV, first payment, other-channel CAC, users, revenue) and `program` (rewards, invitations, conversion) | K-factor, reward vs 15% of LTV and 30% of first payment, referral vs other-channel CAC, first-year revenue vs reward cost |
+| `scripts/affiliate_commission_modeler.py affiliate.json` | `business`, `program.tiers`, `program.commission_type`, optional `partners` | commission share of gross margin per tier, loss-making tiers, non-escalating tiers, partner payouts |
+
+Samples to copy: `assets/sample_*.json` (clean), `assets/flawed_*.json` (findings), `assets/malformed_*.json` (rejected).
+
+### Exit codes
+
+- `0` no findings
+- `1` findings: each quotes the input value, the threshold and a concrete fix; the first line is `FIX n issues`
+- `2` unusable input (missing file, empty file, invalid JSON, missing required field, non-numeric value): one `ERROR:` line on stderr, no traceback
+
+### Example
+
+```bash
+python3 scripts/referral_economics_calculator.py assets/flawed_program.json
+```
+
+```
+FIX 5 issues
+
+K-factor: 0.025 (negligible) = invitations per user x invitation conversion
+Referral CAC: $100.00 (assumed equal to total reward paid per converted referral)
+...
+FINDINGS
+  1. [reward too large vs LTV] referrer $60 + referred $40 = $100 per referral, LTV $300
+     threshold: total reward <= 15% of LTV = $45.00 (internal heuristic)
+     fix: Cut the total reward to $45.00 or less (e.g. referrer $27.00, referred $18.00).
+```
 
 ## References
 

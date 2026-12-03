@@ -2,11 +2,13 @@
 name: cycle-time-analyzer
 description: >
   Compute lead time, cycle time, throughput, WIP, aging WIP and a cumulative
-  flow diagram from issue status history. Use when diagnosing slow delivery,
-  setting WIP limits or preparing a flow review.
+  flow diagram from an exported issue status history, flag aging in-flight items
+  against the team's own 85th-percentile cycle time, and exit 1 when there are
+  findings. Use when diagnosing slow delivery, setting WIP limits, or preparing a
+  retro or flow review from a Jira, Linear or GitHub export.
 license: MIT + Commons Clause
 metadata:
-  version: 1.0.2
+  version: 1.1.0
   author: borghei
   category: project-management
   domain: pm-execution
@@ -26,7 +28,7 @@ metadata:
 
 Compute and visualize the four core Kanban flow metrics -- lead time, cycle time, throughput, and work-in-progress -- from issue history data exported from Jira, Linear, GitHub Projects, or any tracker that records status transitions. The output is a dashboard suitable for sprint retrospectives, executive reporting, and bottleneck analysis, plus a Mermaid cumulative flow diagram that visualizes work accumulation over time.
 
-Flow metrics are the most useful diagnostic for team and process health, far more so than velocity or story points. Daniel Vacanti's work (*Actionable Agile Metrics for Predictability*, 2015) shows that predictability and throughput are governed by Little's Law (`Throughput = WIP / Cycle Time`), and that the most reliable way to improve delivery is to lower WIP and stabilize cycle time -- not to estimate harder. This skill also reports aging WIP (in-flight work older than the team's 85th-percentile cycle time -- the items most at risk) and supports the shared `--format` schema (json, markdown, mermaid, confluence, notion, linear).
+Flow metrics are the most useful diagnostic for team and process health, far more so than velocity or story points. Daniel Vacanti's work (*Actionable Agile Metrics for Predictability*, 2015) shows that predictability and throughput are governed by Little's Law (`Throughput = WIP / Cycle Time`), and that the most reliable way to improve delivery is to lower WIP and stabilize cycle time -- not to estimate harder. This skill also reports aging WIP (in-flight work older than the team's 85th-percentile cycle time -- the items most at risk) and supports the shared `--format` schema (text, json, markdown, mermaid, confluence, notion, linear).
 
 ## Core Capabilities
 
@@ -66,10 +68,26 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. **Run the analysis:**
 
 ```bash
-python3 project-management/execution/cycle-time-analyzer/scripts/flow_metrics.py \
-  --input project-management/execution/cycle-time-analyzer/assets/sample_issues.json --format markdown
+python3 scripts/flow_metrics.py assets/flawed_issues.json
 # Live board: add --as-of YYYY-MM-DD (today) so aging WIP is measured to now
 ```
+
+Real output (first lines; the rest is the summary table, weekly throughput, aging WIP and CFD snapshot):
+
+```text
+FIX 2 finding(s)
+
+# Flow Metrics Report
+
+Read 10 issues: 7 completed (7 with cycle time, 7 with lead time), 3 in flight.
+
+_As of 2026-05-18; window 60 days._
+
+## Findings
+
+```
+
+Lead time here runs from first entering a ready state to done, cycle time from first in-progress state to done. To measure lead time from backlog entry, map your backlog column with `--ready-state`.
 
 4. **Read the distribution, not the average:** quote p85 cycle time and p85 lead time, flag aging WIP above p85, read throughput as a 6-8 week trend.
 5. **Verify** before sharing: completed-in-window is not zero, WIP matches the board, and the as-of date in the header is the date you meant. Re-run weekly.
@@ -80,9 +98,11 @@ python3 project-management/execution/cycle-time-analyzer/scripts/flow_metrics.py
 
 | Tool | Purpose | Key flags |
 |------|---------|---------|
-| `flow_metrics.py` | Lead time, cycle time, throughput, WIP, aging WIP, CFD | `--input F` or `--demo`, `--format json\|markdown\|mermaid\|confluence\|notion\|linear`, `--type`, `--window-days 60`, `--as-of`, `--ignore-missing`, `--output` |
+| `flow_metrics.py` | Lead time, cycle time, throughput, WIP, aging WIP, CFD | `FILE` or `--input F`, `--demo` (labelled DEMO DATA), `--format text\|json\|markdown\|mermaid\|confluence\|notion\|linear`, `--type`, `--window-days 60`, `--as-of`, `--ignore-missing`, `--output` |
 
-**Exit codes:** 0 report written; 2 missing file, invalid JSON, empty or wrong-shape `issues`, bad `--as-of`, or malformed issue data. Full flags and schemas: `references/metrics-and-tool-reference.md`.
+**Exit codes:** 0 no findings; 1 findings (aging WIP above the team's p85 cycle time, status names the tool does not recognise, fewer than 5 completed items so percentiles are shown as `n/a`, out-of-order or missing history); 2 unusable input (missing file, invalid JSON, empty or wrong-shape `issues`, bad `--as-of` or timestamps, `--window-days` below 1). Every finding quotes the item, the threshold and a fix. The 5-item minimum is a heuristic, not a published benchmark. `--demo` also exits 1 because its sample has an aging item. Full flags and schemas: `references/metrics-and-tool-reference.md`.
+
+Samples: `assets/sound_issues.json` (exit 0), `assets/flawed_issues.json` (exit 1), `assets/malformed_issues.json` (exit 2).
 
 ## Anti-Patterns
 
@@ -109,8 +129,9 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 |---|---|
 | `scripts/flow_metrics.py` | The analyzer |
 | `assets/sample_issues.json` | 10-issue history (same as `--demo`) |
+| `assets/sound_issues.json`, `flawed_issues.json`, `malformed_issues.json` | Exit 0 / 1 / 2 samples, listed in `assets/contract.json` |
 | `assets/flow-metrics-dashboard.md` | Dashboard template |
-| `examples/wayfinder-flow-analysis.md` | Worked analysis |
+| `examples/sample-flow-analysis.md` | Worked analysis: real output on the sample |
 
 ## References
 
@@ -128,7 +149,7 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 - Lead time, cycle time, throughput, WIP, aging WIP calculation
 - Cumulative flow diagram generation (Mermaid)
 - Per-type filtering (bug, feature, spike)
-- All six output formats per `SHARED_OUTPUT_SCHEMA.md`
+- Output formats: text (default), json, markdown, mermaid, confluence, notion, linear
 
 **Out of Scope:**
 - Monte Carlo delivery forecasting (use `scrum-master/velocity_analyzer.py`)

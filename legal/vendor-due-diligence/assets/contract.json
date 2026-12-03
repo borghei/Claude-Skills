@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/vendor_scoring.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/vendor_risk_scorer.py",
+      "args": [
+        "assets/sample_vendor_sound.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vendor_risk_scorer.py",
+      "args": [
+        "assets/flawed_vendor.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/vendor_risk_scorer.py",
+      "args": [
+        "assets/partial_vendor.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/vendor_risk_scorer.py",
+      "args": [
+        "assets/malformed_vendor.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/vendor_risk_scorer.py",
+      "args": [
+        "assets/flawed_vendor.json",
+        "--critical",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/vendor_comparison.py",
+      "args": [
+        "assets/sample_vendor_sound.json",
+        "assets/mid_vendor.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vendor_comparison.py",
+      "args": [
+        "assets/sample_vendor_sound.json",
+        "assets/flawed_vendor.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/vendor_comparison.py",
+      "args": [
+        "assets/sample_vendor_sound.json",
+        "assets/malformed_vendor.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/vendor_comparison.py",
+      "args": [
+        "assets/sample_vendor_sound.json",
+        "assets/flawed_vendor.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

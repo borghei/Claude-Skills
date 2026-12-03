@@ -220,6 +220,9 @@ class RiskAnalysisResult:
         self.mitigation_analysis: Dict[str, Any] = {}
         self.trend_analysis: Dict[str, Any] = {}
         self.recommendations: List[str] = []
+        self.findings: List[Dict[str, str]] = []
+        self.unscored: List[Dict[str, Any]] = []
+        self.read: Dict[str, int] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -395,7 +398,7 @@ def generate_risk_recommendations(risks: List[Risk], analysis_results: Dict[str,
     
     if highest_categories:
         top_category = highest_categories[0]
-        recommendations.append(f"Focus mitigation efforts on {top_category} risks - highest concentration of risk exposure.")
+        pass  # a category ranking is not a recommendation; findings carry the actions
     
     # Mitigation coverage recommendations
     mitigation_analysis = analysis_results.get("mitigation_analysis", {})
@@ -478,6 +481,37 @@ def resolve_as_of(data: Dict[str, Any], override: Optional[str]) -> datetime:
     return meta or (max(dates) if dates else datetime.now())
 
 
+def _valid_scale(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 5
+
+
+def build_findings(risks: List[Risk]) -> List[Dict[str, str]]:
+    """Findings that quote the register entry, name the rule and give the fix."""
+    out = []
+
+    def add(r, rule, evidence, fix):
+        out.append({"risk": r.id or r.title, "title": r.title, "rule": rule, "evidence": evidence, "fix": fix})
+
+    for r in sorted((x for x in risks if x.is_active), key=lambda x: -x.risk_score):
+        ev = (f"{r.id} '{r.title}': probability {r.probability} x impact {r.impact} x {r.category} weight "
+              f"{RISK_CATEGORIES.get(r.category, {}).get('weight', 1.0)} = {r.risk_score:.1f} ({r.risk_level})")
+        if r.risk_level == "critical":
+            add(r, "score >20 is critical (internal heuristic)", ev,
+                f"Escalate to the sponsor this week and apply '{r.suggested_approach}': "
+                f"{MITIGATION_STRATEGIES[r.suggested_approach].lower()}.")
+        if r.risk_score > RISK_TOLERANCE_THRESHOLDS["low"] and not r.mitigation_actions:
+            cat = RISK_CATEGORIES.get(r.category, RISK_CATEGORIES["technical"])
+            add(r, "active risk scoring above 8 needs at least one mitigation action", ev + "; mitigation_actions is empty",
+                f"Add at least one action to mitigation_actions for {r.id or r.title} that carries out its "
+                f"'{r.suggested_approach}' approach ({MITIGATION_STRATEGIES[r.suggested_approach].lower()}), with an owner and a date.")
+        if not r.owner:
+            add(r, "every active risk needs a named owner", ev + "; owner is empty", "Set 'owner' to one named person.")
+        if r.is_overdue:
+            add(r, f"target_resolution is before the as-of date {AS_OF:%Y-%m-%d}", ev + f"; target_resolution {r.target_resolution}",
+                "Close the risk, or set a new target_resolution with the owner's agreement.")
+    return out
+
+
 def analyze_risks(data: Dict[str, Any]) -> RiskAnalysisResult:
     """Perform comprehensive risk analysis."""
     result = RiskAnalysisResult()
@@ -485,10 +519,28 @@ def analyze_risks(data: Dict[str, Any]) -> RiskAnalysisResult:
     try:
         # Parse risk data
         risk_records = data.get("risks", [])
-        risks = [Risk(record) for record in risk_records]
-        
+        if not isinstance(risk_records, list):
+            raise ValueError("'risks' must be a list")
+        risks, unscored = [], []
+        for rec in risk_records:
+            if not isinstance(rec, dict):
+                unscored.append({"risk": repr(rec)[:40], "missing": ["a risk object"]})
+                continue
+            gaps = [k for k in ("probability", "impact") if not _valid_scale(rec.get(k))]
+            if not (rec.get("id") or rec.get("title")):
+                gaps.append("id or title")
+            if gaps:
+                unscored.append({"risk": rec.get("id") or rec.get("title") or "?", "missing": [
+                    g + " (integer 1-5)" if g in ("probability", "impact") else g for g in gaps]})
+            else:
+                risks.append(Risk(rec))
+        result.unscored = unscored
+        result.read = {"risks_read": len(risk_records), "risks_scored": len(risks)}
+
         if not risks:
-            raise ValueError("No risk data found")
+            raise ValueError("no risk has an id/title with integer probability and impact (1-5)"
+                             if risk_records else "No risk data found")
+        result.findings = build_findings(risks)
         
         # Basic summary
         active_risks = [r for r in risks if r.is_active]
@@ -545,6 +597,11 @@ def format_text_output(result: RiskAnalysisResult) -> str:
         lines.append(f"ERROR: {result.summary['error']}")
         return "\n".join(lines)
     
+    lines.append(f"Read: {result.read.get('risks_read', 0)} risks ({result.read.get('risks_scored', 0)} scored). "
+                 f"As of {result.summary.get('as_of', '?')}. Scores and category weights are internal heuristics.")
+    for u in result.unscored:
+        lines.append(f"NOT SCORED: {u['risk']} is missing {', '.join(u['missing'])}")
+    lines.append("")
     # Executive Summary
     summary = result.summary
     lines.append("EXECUTIVE SUMMARY")
@@ -626,7 +683,17 @@ def format_text_output(result: RiskAnalysisResult) -> str:
         lines.append("-"*30)
         for i, rec in enumerate(result.recommendations, 1):
             lines.append(f"{i}. {rec}")
-    
+        lines.append("")
+    if result.findings:
+        lines.append("FINDINGS (value, rule, fix)")
+        lines.append("-"*30)
+        for f in result.findings:
+            lines.append(f"- {f['evidence']}")
+            lines.append(f"    rule: {f['rule']}")
+            lines.append(f"    fix: {f['fix']}")
+        lines.append("")
+    n = len(result.findings) + len(result.unscored)
+    lines.append("PASS: no risk needs action" if not n else f"FIX {n} issue{'s' if n != 1 else ''}")
     return "\n".join(lines)
 
 
@@ -659,7 +726,11 @@ def format_json_output(result: RiskAnalysisResult) -> Dict[str, Any]:
         "category_analysis": result.category_analysis,
         "mitigation_analysis": result.mitigation_analysis,
         "trend_analysis": result.trend_analysis,
-        "recommendations": result.recommendations
+        "recommendations": result.recommendations,
+        "read": result.read,
+        "unscored": result.unscored,
+        "findings": result.findings,
+        "verdict": "PASS" if not (result.findings or result.unscored) else "FIX",
     })
 
 
@@ -683,8 +754,11 @@ def main() -> int:
         help="Output format (default: text)"
     )
     
+    parser.add_argument("--json", dest="as_json", action="store_true", help="alias for --format json")
     parser.add_argument("--as-of", help="Date for overdue checks, YYYY-MM-DD (default: portfolio_metadata.generated_on, else latest date in the data)")
     args = parser.parse_args()
+    if args.as_json:
+        args.format = "json"
     global AS_OF
     try:
         with open(args.data_file, 'r') as f:
@@ -705,7 +779,7 @@ def main() -> int:
             output = format_text_output(result)
             print(output)
         
-        return 0
+        return 1 if (result.findings or result.unscored) else 0
         
     except (OSError, json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError) as e:
         print(f"Error: cannot analyze '{args.data_file}': {e}", file=sys.stderr)

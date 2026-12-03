@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/soc2_readiness_checker.py",
+      "args": [
+        "--config",
+        "assets/sample_controls.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/soc2_readiness_checker.py",
+      "args": [
+        "--config",
+        "assets/flawed_controls.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/soc2_readiness_checker.py",
+      "args": [
+        "--config",
+        "assets/malformed_controls.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/soc2_readiness_checker.py",
+      "args": [
+        "--config",
+        "assets/flawed_controls.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/soc2_readiness_checker.py",
+      "args": [
+        "--generate-sample"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/soc2_infrastructure_auditor.py",
+      "args": [
+        "--config",
+        "assets/sample_infra.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/soc2_infrastructure_auditor.py",
+      "args": [
+        "--config",
+        "assets/flawed_infra.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/soc2_infrastructure_auditor.py",
+      "args": [
+        "--config",
+        "assets/malformed_infra.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/soc2_infrastructure_auditor.py",
+      "args": [
+        "--config",
+        "assets/flawed_infra.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/soc2_infrastructure_auditor.py",
+      "args": [
+        "--generate-template"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/evidence_collector.py",
+      "args": [
+        "--dashboard",
+        "assets/sample_tracker.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/evidence_collector.py",
+      "args": [
+        "--dashboard",
+        "assets/flawed_tracker.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/evidence_collector.py",
+      "args": [
+        "--dashboard",
+        "assets/malformed_tracker.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evidence_collector.py",
+      "args": [
+        "--status",
+        "assets/flawed_tracker.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/evidence_collector.py",
+      "args": [
+        "--generate-checklist",
+        "--categories",
+        "security",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

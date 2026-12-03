@@ -2,6 +2,9 @@
 """
 azure_cost_estimator.py — Rough Azure monthly cost estimate from a workload spec YAML.
 
+Exit codes: 0 fully priced, nothing flagged; 1 optimisation found or items unpriced; 2 unusable input.
+Missing quantities or unknown SKUs are listed as NOT PRICED, never defaulted.
+
 Stdlib only; uses a built-in pricing table (approximate, list prices as of early 2026,
 no commitment discounts). For accurate quotes, always cross-check with Azure Pricing
 Calculator. This tool is designed for relative comparison + spotting big-ticket items
@@ -208,196 +211,269 @@ class CostLine:
     optimization: str = ""
 
 
-def cost_app_service(c: dict[str, Any]) -> CostLine:
-    sku = c.get("sku", "P1v3")
-    instances = c.get("instances", 1)
-    rate = PRICING["app_service"].get(sku, 130)
+# Things the spec names but cannot be priced (missing quantity, unknown SKU). Reported, never guessed.
+UNPRICED: list[str] = []
+
+
+def need(c: dict[str, Any], key: str, label: str, kind=(int, float)):
+    """Return c[key] if present and numeric/str as asked, else record it as unpriced and return None."""
+    v = c.get(key)
+    if v is None or isinstance(v, bool) or not isinstance(v, kind):
+        UNPRICED.append(f"{label}: '{key}' missing or invalid (got {v!r})")
+        return None
+    return v
+
+
+def rate_for(table: dict, sku: Any, label: str):
+    if sku not in table:
+        UNPRICED.append(f"{label}: SKU {sku!r} not in the built-in price table ({', '.join(table)})")
+        return None
+    return table[sku]
+
+
+def cost_app_service(c: dict[str, Any]) -> CostLine | None:
+    sku = need(c, "sku", "App Service", str)
+    instances = need(c, "instances", "App Service")
+    if sku is None or instances is None:
+        return None
+    rate = rate_for(PRICING["app_service"], sku, "App Service")
+    if rate is None:
+        return None
     opt = ""
     if sku.startswith("P") and "v3" not in sku:
-        opt = "Consider P*v3 — newer, often cheaper for equivalent specs"
+        opt = "Consider P*v3 (newer generation, often cheaper for equivalent specs; heuristic)"
     return CostLine("App Service", sku, instances, rate * instances, opt)
 
 
 def cost_aks(c: dict[str, Any]) -> list[CostLine]:
     lines: list[CostLine] = []
-    tier = c.get("sku_tier", "standard").lower()
-    if tier == "free":
-        cp_cost = 0
-    elif tier == "premium":
-        cp_cost = PRICING["aks_control_plane_premium"]
+    tier = c.get("sku_tier")
+    if tier is None:
+        UNPRICED.append("AKS control plane: 'sku_tier' missing (free|standard|premium)")
     else:
-        cp_cost = PRICING["aks_control_plane_standard"]
-    lines.append(CostLine("AKS Control Plane", tier, 1, cp_cost))
-    node_pool = c.get("node_pool", {})
-    node_sku = node_pool.get("sku", "D4s_v5")
-    node_count = node_pool.get("count", 3)
-    rate = PRICING["vm"].get(node_sku, 190)
-    monthly = rate * node_count
-    opt = ""
-    if not node_pool.get("reserved"):
-        opt = "Consider 1-yr or 3-yr Reserved Instances for steady node pools — up to 40-60% off"
-    lines.append(CostLine("AKS Worker Nodes", f"{node_sku} × {node_count}", node_count, monthly, opt))
+        tier = str(tier).lower()
+        if tier not in ("free", "standard", "premium"):
+            UNPRICED.append(f"AKS control plane: sku_tier {tier!r} is not free|standard|premium")
+        else:
+            cp_cost = PRICING[f"aks_control_plane_{tier}"]
+            lines.append(CostLine("AKS Control Plane", tier, 1, cp_cost))
+    node_pool = c.get("node_pool") or {}
+    node_sku = need(node_pool, "sku", "AKS nodes", str)
+    node_count = need(node_pool, "count", "AKS nodes")
+    if node_sku is not None and node_count is not None:
+        rate = rate_for(PRICING["vm"], node_sku, "AKS nodes")
+        if rate is not None:
+            opt = ""
+            if not node_pool.get("reserved"):
+                opt = ("Consider 1-yr or 3-yr Reserved Instances for steady node pools "
+                       "(discount varies by SKU and term; check the Azure Pricing Calculator)")
+            lines.append(CostLine("AKS Worker Nodes", f"{node_sku} x {node_count}", node_count, rate * node_count, opt))
     return lines
 
 
-def cost_sql_db(c: dict[str, Any]) -> CostLine:
-    tier = c.get("tier", "general-purpose").lower()
-    vcores = c.get("vcores", 2)
+def cost_sql_db(c: dict[str, Any]) -> CostLine | None:
+    tier = need(c, "tier", "Azure SQL DB", str)
+    vcores = need(c, "vcores", "Azure SQL DB")
+    if tier is None or vcores is None:
+        return None
+    tier = tier.lower()
     if tier in ("business-critical", "bc"):
         rate = PRICING["sqldb_bc_vcore_per_month"]
     elif tier == "hyperscale":
         rate = PRICING["sqldb_hyperscale_vcore_per_month"]
-    else:
+    elif tier in ("general-purpose", "gp"):
         rate = PRICING["sqldb_gp_vcore_per_month"]
+    else:
+        UNPRICED.append(f"Azure SQL DB: tier {tier!r} is not general-purpose|business-critical|hyperscale")
+        return None
     monthly = rate * vcores
     opt = ""
     if tier in ("business-critical", "bc") and vcores >= 8:
-        opt = "Verify Business Critical features (in-mem OLTP, local SSD) are needed — GP is much cheaper"
+        opt = "Verify Business Critical features (in-memory OLTP, local SSD) are needed; General Purpose costs less"
     if c.get("dtu_model"):
-        opt = "Migrate from DTU to vCore model for flexibility + Hybrid Benefit"
+        opt = "Migrate from DTU to vCore model for flexibility and Hybrid Benefit"
     return CostLine("Azure SQL DB", f"{tier} {vcores}vCore", vcores, monthly, opt)
 
 
 def cost_cosmos(c: dict[str, Any]) -> list[CostLine]:
     lines: list[CostLine] = []
-    mode = c.get("mode", "autoscale")
+    mode = need(c, "mode", "Cosmos DB", str)
+    if mode is None:
+        return lines
     if mode == "serverless":
-        # Approximation: $0.30 per million RUs consumed
-        rus = c.get("monthly_ru_millions", 10)
-        monthly = rus * 0.30
-        lines.append(CostLine("Cosmos DB", "serverless", rus, monthly, ""))
+        rus = need(c, "monthly_ru_millions", "Cosmos DB serverless")
+        if rus is not None:
+            lines.append(CostLine("Cosmos DB", "serverless", rus, rus * 0.30, ""))
+    elif mode in ("autoscale", "manual"):
+        max_ru = need(c, "max_ru_per_sec", "Cosmos DB")
+        util = c.get("avg_utilization")
+        if max_ru is not None and mode == "autoscale" and not isinstance(util, (int, float)):
+            UNPRICED.append("Cosmos DB autoscale: 'avg_utilization' (0-1) missing")
+            max_ru = None
+        if max_ru is not None:
+            if mode == "autoscale":
+                billed_ru = max(max_ru * util, max_ru * 0.1)  # pays max(consumed, 10% of ceiling)
+            else:
+                billed_ru = max_ru
+            monthly = (billed_ru / 100) * PRICING["cosmos_ru_per_month_per_100"]
+            opt = ""
+            if mode == "manual" and isinstance(util, (int, float)) and util < 0.5:
+                opt = (f"avg_utilization={util} on manual throughput: switch to autoscale "
+                       "(billed at max(used, 10% of ceiling))")
+            lines.append(CostLine("Cosmos DB", f"{mode} {max_ru}RU/s", max_ru, monthly, opt))
     else:
-        max_ru = c.get("max_ru_per_sec", 1000)
-        # Autoscale pays for max(consumed, 10% of ceiling); manual pays for full
-        if mode == "autoscale":
-            billed_ru = max_ru * c.get("avg_utilization", 0.5)
-            billed_ru = max(billed_ru, max_ru * 0.1)
-        else:
-            billed_ru = max_ru
-        monthly = (billed_ru / 100) * PRICING["cosmos_ru_per_month_per_100"]
-        opt = ""
-        if mode == "manual" and c.get("avg_utilization", 0.5) < 0.5:
-            opt = "Switch to autoscale — pays for max(used, 10% ceiling), often cheaper"
-        lines.append(CostLine("Cosmos DB", f"{mode} {max_ru}RU/s", max_ru, monthly, opt))
-    storage_gb = c.get("storage_gb", 50)
-    lines.append(CostLine("Cosmos DB Storage", "GB", storage_gb, storage_gb * PRICING["cosmos_storage_gb"]))
+        UNPRICED.append(f"Cosmos DB: mode {mode!r} is not manual|autoscale|serverless")
+    storage_gb = need(c, "storage_gb", "Cosmos DB storage")
+    if storage_gb is not None:
+        lines.append(CostLine("Cosmos DB Storage", "GB", storage_gb, storage_gb * PRICING["cosmos_storage_gb"]))
     return lines
 
 
-def cost_storage(c: dict[str, Any]) -> CostLine:
-    tier = c.get("tier", "hot")
-    gb = c.get("size_gb", 100)
-    rate = PRICING.get(f"storage_{tier}_gb", PRICING["storage_hot_gb"])
-    monthly = gb * rate
+def cost_storage(c: dict[str, Any]) -> CostLine | None:
+    tier = need(c, "tier", "Storage", str)
+    gb = need(c, "size_gb", "Storage")
+    if tier is None or gb is None:
+        return None
+    rate = PRICING.get(f"storage_{tier}_gb")
+    if rate is None:
+        UNPRICED.append(f"Storage: tier {tier!r} is not hot|cool|cold|archive")
+        return None
     opt = ""
-    if tier == "hot" and c.get("avg_access_days", 0) > 30:
-        opt = "Move to Cool tier if avg access > 30 days; large savings"
-    return CostLine("Storage Account", f"{tier} {gb}GB", gb, monthly, opt)
+    if tier == "hot" and isinstance(c.get("avg_access_days"), (int, float)) and c["avg_access_days"] > 30:
+        opt = f"avg_access_days={c['avg_access_days']} on Hot tier: move to Cool (heuristic cut-over: 30 days)"
+    return CostLine("Storage Account", f"{tier} {gb}GB", gb, gb * rate, opt)
 
 
-def cost_log_analytics(c: dict[str, Any]) -> CostLine:
-    gb_per_day = c.get("ingest_gb_per_day", 1)
+def cost_log_analytics(c: dict[str, Any]) -> CostLine | None:
+    gb_per_day = need(c, "ingest_gb_per_day", "Log Analytics")
+    if gb_per_day is None:
+        return None
     monthly_gb = gb_per_day * 30
-    rate = PRICING["log_analytics_gb"]
-    monthly = monthly_gb * rate
     opt = ""
     if gb_per_day >= 100:
-        opt = "Switch to commitment tier — at 100GB/day saves ~15%, at 500GB/day saves ~30%"
-    return CostLine("Log Analytics", "ingestion", monthly_gb, monthly, opt)
+        opt = "At 100 GB/day or more, compare a commitment tier against pay-as-you-go in the Pricing Calculator"
+    return CostLine("Log Analytics", "ingestion", monthly_gb, monthly_gb * PRICING["log_analytics_gb"], opt)
 
 
-def cost_redis(c: dict[str, Any]) -> CostLine:
-    sku = c.get("sku", "C1")
-    rate = PRICING["redis"].get(sku, 80)
-    return CostLine("Cache for Redis", sku, 1, rate)
+def cost_redis(c: dict[str, Any]) -> CostLine | None:
+    sku = need(c, "sku", "Redis", str)
+    if sku is None:
+        return None
+    rate = rate_for(PRICING["redis"], sku, "Redis")
+    return None if rate is None else CostLine("Cache for Redis", sku, 1, rate)
 
 
-def cost_front_door(c: dict[str, Any]) -> CostLine:
+def cost_front_door(c: dict[str, Any]) -> CostLine | None:
+    request_millions = need(c, "request_millions_per_month", "Front Door")
+    if request_millions is None:
+        return None
     base = PRICING["front_door_premium_base"]
-    request_millions = c.get("request_millions_per_month", 50)
     req_cost = request_millions * PRICING["front_door_premium_request_per_million"]
     return CostLine("Front Door Premium", "incl WAF", request_millions, base + req_cost)
 
 
-def cost_app_gateway(c: dict[str, Any]) -> CostLine:
-    cu = c.get("capacity_units", 4)
+def cost_app_gateway(c: dict[str, Any]) -> CostLine | None:
+    cu = need(c, "capacity_units", "Application Gateway")
+    if cu is None:
+        return None
     monthly = PRICING["app_gateway_waf_v2_fixed_per_month"] + cu * PRICING["app_gateway_waf_v2_capacity_unit_per_month"]
     return CostLine("Application Gateway WAF v2", f"{cu}CU", cu, monthly)
 
 
-def cost_pg_flex(c: dict[str, Any]) -> CostLine:
-    tier = c.get("tier", "general_d4ds_v4")
-    rate = PRICING.get(f"pg_{tier}", 350)
+def cost_pg_flex(c: dict[str, Any]) -> CostLine | None:
+    tier = need(c, "tier", "PG Flexible Server", str)
+    if tier is None:
+        return None
+    rate = PRICING.get(f"pg_{tier}")
+    if not isinstance(rate, (int, float)):
+        UNPRICED.append(f"PG Flexible Server: tier {tier!r} not priced (use burstable_b1ms, burstable_b2s, "
+                        "general_d2ds_v4, general_d4ds_v4 or general_d8ds_v4)")
+        return None
     return CostLine("PG Flexible Server", tier, 1, rate)
 
 
-def cost_egress(c: dict[str, Any]) -> CostLine:
-    gb = c.get("egress_gb_per_month", 100)
-    free = 100
-    billable = max(0, gb - free)
-    monthly = billable * PRICING["storage_egress_gb"]
+def cost_egress(c: dict[str, Any]) -> CostLine | None:
+    gb = need(c, "egress_gb_per_month", "Egress")
+    if gb is None:
+        return None
+    billable = max(0, gb - 100)  # first 100 GB/month free (as in the price table below)
     opt = ""
     if gb > 5000:
-        opt = "Egress > 5TB/mo — use Front Door/CDN, private peering, or compression"
-    return CostLine("Bandwidth Egress", f"{gb}GB", gb, monthly, opt)
+        opt = f"egress_gb_per_month={gb}: use Front Door/CDN, private peering or compression (heuristic: above 5 TB/month)"
+    return CostLine("Bandwidth Egress", f"{gb}GB", gb, billable * PRICING["storage_egress_gb"], opt)
 
 
 def estimate(spec: dict[str, Any]) -> tuple[list[CostLine], list[str]]:
     lines: list[CostLine] = []
 
-    compute = spec.get("compute", {}) or {}
-    compute_type = compute.get("type", "").lower()
-    if compute_type == "app-service":
-        lines.append(cost_app_service(compute))
-    elif compute_type == "aks":
-        lines.extend(cost_aks(compute))
-    elif compute_type == "vmss":
-        sku = compute.get("sku", "D4s_v5")
-        count = compute.get("count", 3)
-        rate = PRICING["vm"].get(sku, 190)
-        lines.append(CostLine("VMSS", f"{sku} × {count}", count, rate * count,
-                              "Consider Reserved Instances or Savings Plans for steady workloads"))
+    def add(x):
+        if isinstance(x, list):
+            lines.extend(x)
+        elif x is not None:
+            lines.append(x)
 
-    for ds in spec.get("data", []) or []:
+    compute = spec.get("compute") or {}
+    compute_type = str(compute.get("type", "")).lower()
+    if compute_type == "app-service":
+        add(cost_app_service(compute))
+    elif compute_type == "aks":
+        add(cost_aks(compute))
+    elif compute_type == "vmss":
+        sku = need(compute, "sku", "VMSS", str)
+        count = need(compute, "count", "VMSS")
+        if sku is not None and count is not None:
+            rate = rate_for(PRICING["vm"], sku, "VMSS")
+            if rate is not None:
+                lines.append(CostLine("VMSS", f"{sku} x {count}", count, rate * count,
+                                      "Consider Reserved Instances or Savings Plans for steady workloads"))
+    elif compute_type:
+        UNPRICED.append(f"compute.type {compute_type!r} is not priced (app-service|aks|vmss)")
+
+    for ds in spec.get("data") or []:
         if not isinstance(ds, dict):
             continue
-        svc = ds.get("service", "").lower()
+        svc = str(ds.get("service", "")).lower()
         if svc == "sql-db":
-            lines.append(cost_sql_db(ds))
+            add(cost_sql_db(ds))
         elif svc == "cosmos":
-            lines.extend(cost_cosmos(ds))
+            add(cost_cosmos(ds))
         elif svc == "storage":
-            lines.append(cost_storage(ds))
+            add(cost_storage(ds))
         elif svc == "pg-flex":
-            lines.append(cost_pg_flex(ds))
+            add(cost_pg_flex(ds))
         elif svc == "redis":
-            lines.append(cost_redis(ds))
+            add(cost_redis(ds))
+        elif svc:
+            UNPRICED.append(f"data service {svc!r} is not priced (sql-db|cosmos|storage|pg-flex|redis)")
 
-    obs = spec.get("observability", {}) or {}
+    obs = spec.get("observability") or {}
     if obs.get("log_analytics"):
-        lines.append(cost_log_analytics(obs))
+        add(cost_log_analytics(obs))
 
-    network = spec.get("network", {}) or {}
-    if network.get("front_door"):
-        lines.append(cost_front_door(network.get("front_door", {})))
-    if network.get("app_gateway"):
-        lines.append(cost_app_gateway(network.get("app_gateway", {})))
+    network = spec.get("network") or {}
+    if isinstance(network.get("front_door"), dict):
+        add(cost_front_door(network["front_door"]))
+    if isinstance(network.get("app_gateway"), dict):
+        add(cost_app_gateway(network["app_gateway"]))
     if network.get("egress_gb_per_month"):
-        lines.append(cost_egress(network))
+        add(cost_egress(network))
 
     suggestions: list[str] = []
     total = sum(l.monthly_usd for l in lines)
     if total > 10000:
-        suggestions.append("[HIGH] Workload > $10k/mo — investigate Reserved Instances and Savings Plans across services")
-    for l in lines:
+        suggestions.append("Workload is above $10,000/mo (heuristic threshold): investigate Reserved Instances and Savings Plans across services")
+    for l in sorted(lines, key=lambda l: -l.monthly_usd):
         if l.optimization:
-            suggestions.append(f"[{l.service}] {l.optimization} (current: ${l.monthly_usd:,.0f}/mo)")
+            suggestions.append(f"{l.service} ({l.sku}, ${l.monthly_usd:,.0f}/mo): {l.optimization}")
 
     return lines, suggestions
 
 
 def render_human(lines: list[CostLine], suggestions: list[str]) -> str:
-    out = ["=" * 72, "AZURE MONTHLY COST ESTIMATE (approximate, list prices)", "=" * 72]
+    total = sum(l.monthly_usd for l in lines)
+    verdict = ("INCOMPLETE: %d item(s) could not be priced" % len(UNPRICED)) if UNPRICED else \
+              ("FIX: %d optimisation(s) found" % len(suggestions) if suggestions else "PASS: priced, no optimisation flagged")
+    out = ["=" * 72, "AZURE MONTHLY COST ESTIMATE (approximate, list prices)", "=" * 72, verdict]
     out.append("")
     out.append(f"{'SERVICE':<28} {'SKU':<28} {'MONTHLY USD':>12}")
     out.append("-" * 72)
@@ -407,12 +483,17 @@ def render_human(lines: list[CostLine], suggestions: list[str]) -> str:
     total = sum(l.monthly_usd for l in lines)
     out.append(f"{'TOTAL':<28} {'':<28} {'$' + format(total, ',.0f'):>12}")
     out.append("")
+    if UNPRICED:
+        out.append(f"NOT PRICED, so the total is incomplete ({len(UNPRICED)}):")
+        for u in UNPRICED:
+            out.append(f"  - {u}")
+        out.append("")
     if suggestions:
-        out.append("Optimization opportunities:")
-        for s in suggestions:
-            out.append(f"  {s}")
-    out.append("")
-    out.append("NOTE: Price table = approximate list prices as of early 2026, no discounts. For procurement,")
+        out.append("Next actions (largest line first, max 3):")
+        for i, s in enumerate(suggestions[:3], 1):
+            out.append(f"  {i}. {s}")
+        out.append("")
+    out.append("NOTE: Price table = approximate list prices as of early 2026, no discounts (heuristic table, not a quote). For procurement,")
     out.append("always validate with Azure Pricing Calculator and apply reservations/discounts.")
     return "\n".join(out)
 
@@ -423,30 +504,40 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    p.add_argument("--workload-config", required=True, help="Path to workload YAML spec")
-    p.add_argument("--format", choices=["human", "json"], default="human")
+    p.add_argument("workload", nargs="?", help="Path to workload YAML spec (same as --workload-config)")
+    p.add_argument("--workload-config", help="Path to workload YAML spec")
+    p.add_argument("--format", choices=["text", "human", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    path = args.workload_config or args.workload
+    if not path:
+        print("error: give a workload YAML spec (positional or --workload-config)", file=sys.stderr)
+        return 2
     try:
-        spec = parse_yaml(Path(args.workload_config).read_text())
+        spec = parse_yaml(Path(path).read_text())
     except (OSError, ValueError, IndexError) as e:
-        print(f"error: cannot read {args.workload_config}: {e}", file=sys.stderr)
+        print(f"error: cannot read {path}: {e}", file=sys.stderr)
         return 2
     if not isinstance(spec, dict) or not spec:
-        print(f"error: {args.workload_config} is not a workload spec (expected a YAML mapping)", file=sys.stderr)
+        print(f"error: {path} is not a workload spec (expected a YAML mapping)", file=sys.stderr)
         return 2
     lines, suggestions = estimate(spec)
     if not lines:
+        for u in UNPRICED:
+            print(f"unpriced: {u}", file=sys.stderr)
         print("error: no priced services found; set compute.type (app-service|aks|vmss) or data[].service "
               "(sql-db|cosmos|storage|pg-flex|redis) as in assets/sample_workload.yaml", file=sys.stderr)
         return 2
-    if args.format == "json":
+    if args.json or args.format == "json":
         out = json.dumps(
             {
+                "verdict": "INCOMPLETE" if UNPRICED else ("FIX" if suggestions else "PASS"),
+                "unpriced": UNPRICED,
                 "lines": [asdict(l) for l in lines],
                 "total_monthly_usd": sum(l.monthly_usd for l in lines),
                 "price_table": "approximate Azure list prices, early 2026, no discounts",
@@ -461,7 +552,8 @@ def main() -> int:
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    # 0 fully priced and nothing to optimise; 1 optimisation found or items unpriced
+    return 1 if (UNPRICED or suggestions) else 0
 
 
 if __name__ == "__main__":

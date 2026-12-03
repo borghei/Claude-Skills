@@ -1,0 +1,705 @@
+{
+  "team_info": {
+    "name": "Flawed Team",
+    "size": 6
+  },
+  "sprints": [
+    {
+      "sprint_number": 1,
+      "start_date": "2024-02-02",
+      "end_date": "2024-02-02",
+      "planned_points": 30,
+      "completed_points": 26,
+      "added_points": 6,
+      "removed_points": 2,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-10",
+          "title": "Story 1.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-11",
+          "title": "Story 1.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-12",
+          "title": "Story 1.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-13",
+          "title": "Story 1.3",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-14",
+          "title": "Story 1.4",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-15",
+          "title": "Story 1.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-10",
+          "description": "Blocker",
+          "resolution_days": 6
+        },
+        {
+          "id": "B-11",
+          "description": "Blocker",
+          "resolution_days": 8
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.8,
+          "engagement_score": 0.8
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.8,
+          "engagement_score": 0.8
+        },
+        "retrospective": {
+          "attendance_rate": 0.8,
+          "engagement_score": 0.8
+        }
+      }
+    },
+    {
+      "sprint_number": 2,
+      "start_date": "2024-02-16",
+      "end_date": "2024-02-16",
+      "planned_points": 30,
+      "completed_points": 20,
+      "added_points": 9,
+      "removed_points": 3,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-20",
+          "title": "Story 2.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-21",
+          "title": "Story 2.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-22",
+          "title": "Story 2.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-23",
+          "title": "Story 2.3",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-24",
+          "title": "Story 2.4",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-25",
+          "title": "Story 2.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-20",
+          "description": "Blocker",
+          "resolution_days": 9
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.7,
+          "engagement_score": 0.7
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.7,
+          "engagement_score": 0.7
+        },
+        "retrospective": {
+          "attendance_rate": 0.7,
+          "engagement_score": 0.7
+        }
+      }
+    },
+    {
+      "sprint_number": 3,
+      "start_date": "2024-03-01",
+      "end_date": "2024-03-01",
+      "planned_points": 32,
+      "completed_points": 14,
+      "added_points": 12,
+      "removed_points": 4,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-30",
+          "title": "Story 3.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-31",
+          "title": "Story 3.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-32",
+          "title": "Story 3.2",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-33",
+          "title": "Story 3.3",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-34",
+          "title": "Story 3.4",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-35",
+          "title": "Story 3.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-30",
+          "description": "Blocker",
+          "resolution_days": 7
+        },
+        {
+          "id": "B-31",
+          "description": "Blocker",
+          "resolution_days": 10
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.65,
+          "engagement_score": 0.65
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.65,
+          "engagement_score": 0.65
+        },
+        "retrospective": {
+          "attendance_rate": 0.65,
+          "engagement_score": 0.65
+        }
+      }
+    },
+    {
+      "sprint_number": 4,
+      "start_date": "2024-03-15",
+      "end_date": "2024-03-15",
+      "planned_points": 30,
+      "completed_points": 22,
+      "added_points": 8,
+      "removed_points": 2,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-40",
+          "title": "Story 4.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-41",
+          "title": "Story 4.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-42",
+          "title": "Story 4.2",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-43",
+          "title": "Story 4.3",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-44",
+          "title": "Story 4.4",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-45",
+          "title": "Story 4.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-40",
+          "description": "Blocker",
+          "resolution_days": 12
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.6,
+          "engagement_score": 0.6
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.6,
+          "engagement_score": 0.6
+        },
+        "retrospective": {
+          "attendance_rate": 0.6,
+          "engagement_score": 0.6
+        }
+      }
+    },
+    {
+      "sprint_number": 5,
+      "start_date": "2024-03-29",
+      "end_date": "2024-03-29",
+      "planned_points": 32,
+      "completed_points": 9,
+      "added_points": 14,
+      "removed_points": 5,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-50",
+          "title": "Story 5.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-51",
+          "title": "Story 5.1",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-52",
+          "title": "Story 5.2",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-53",
+          "title": "Story 5.3",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-54",
+          "title": "Story 5.4",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-55",
+          "title": "Story 5.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-50",
+          "description": "Blocker",
+          "resolution_days": 9
+        },
+        {
+          "id": "B-51",
+          "description": "Blocker",
+          "resolution_days": 11
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.6,
+          "engagement_score": 0.6
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.6,
+          "engagement_score": 0.6
+        },
+        "retrospective": {
+          "attendance_rate": 0.6,
+          "engagement_score": 0.6
+        }
+      }
+    },
+    {
+      "sprint_number": 6,
+      "start_date": "2024-04-12",
+      "end_date": "2024-04-12",
+      "planned_points": 30,
+      "completed_points": 16,
+      "added_points": 10,
+      "removed_points": 3,
+      "team_size": 5,
+      "stories": [
+        {
+          "id": "US-60",
+          "title": "Story 6.0",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-61",
+          "title": "Story 6.1",
+          "points": 3,
+          "status": "completed",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-62",
+          "title": "Story 6.2",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-63",
+          "title": "Story 6.3",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-64",
+          "title": "Story 6.4",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        },
+        {
+          "id": "US-65",
+          "title": "Story 6.5",
+          "points": 3,
+          "status": "in_progress",
+          "blocked_days": 0
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B-60",
+          "description": "Blocker",
+          "resolution_days": 14
+        }
+      ],
+      "ceremonies": {
+        "daily_standup": {
+          "attendance_rate": 0.55,
+          "engagement_score": 0.55
+        },
+        "sprint_planning": {
+          "attendance_rate": 0.55,
+          "engagement_score": 0.55
+        },
+        "retrospective": {
+          "attendance_rate": 0.55,
+          "engagement_score": 0.55
+        }
+      }
+    }
+  ],
+  "retrospectives": [
+    {
+      "sprint_number": 1,
+      "date": "2024-02-02",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Team morale good"
+      ],
+      "to_improve": [
+        "Process for estimation is unclear",
+        "Third-party API docs missing"
+      ],
+      "action_items": [
+        {
+          "id": "F1",
+          "description": "Run estimation workshop",
+          "owner": "Lead",
+          "due_date": "2024-02-16",
+          "status": "not started"
+        },
+        {
+          "id": "F2",
+          "description": "Chase the vendor about API docs",
+          "owner": "",
+          "due_date": "2024-02-16",
+          "status": "in progress"
+        }
+      ]
+    },
+    {
+      "sprint_number": 2,
+      "date": "2024-02-16",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Fixed one bug"
+      ],
+      "to_improve": [
+        "Planning process keeps slipping",
+        "Deployment pipeline broken again"
+      ],
+      "action_items": [
+        {
+          "id": "F3",
+          "description": "Document planning process",
+          "owner": "Lead",
+          "due_date": "2024-03-01",
+          "status": "not started"
+        },
+        {
+          "id": "F4",
+          "description": "Fix deployment pipeline",
+          "owner": "Dev A",
+          "due_date": "2024-03-01",
+          "status": "blocked"
+        },
+        {
+          "id": "F5",
+          "description": "Review capacity",
+          "owner": "Lead",
+          "due_date": "2024-03-01",
+          "status": "not started"
+        }
+      ]
+    },
+    {
+      "sprint_number": 3,
+      "date": "2024-03-01",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Customer demo went fine"
+      ],
+      "to_improve": [
+        "Estimation is off again",
+        "Vendor dependency blocks stories"
+      ],
+      "action_items": [
+        {
+          "id": "F6",
+          "description": "Estimation reference stories",
+          "owner": "Dev B",
+          "due_date": "2024-03-15",
+          "status": "not started"
+        },
+        {
+          "id": "F7",
+          "description": "Escalate vendor issue",
+          "owner": "Lead",
+          "due_date": null,
+          "status": "not started"
+        }
+      ]
+    },
+    {
+      "sprint_number": 4,
+      "date": "2024-03-15",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Some tests added"
+      ],
+      "to_improve": [
+        "Planning process unclear again",
+        "Pipeline deployment failing"
+      ],
+      "action_items": [
+        {
+          "id": "F8",
+          "description": "Planning checklist",
+          "owner": "Lead",
+          "due_date": "2024-03-29",
+          "status": "in progress"
+        },
+        {
+          "id": "F9",
+          "description": "Fix pipeline",
+          "owner": "Dev A",
+          "due_date": "2024-03-29",
+          "status": "blocked"
+        },
+        {
+          "id": "F10",
+          "description": "More tests",
+          "owner": "Dev C",
+          "due_date": "2024-03-29",
+          "status": "not started"
+        },
+        {
+          "id": "F11",
+          "description": "Pairing rota",
+          "owner": "Dev B",
+          "due_date": "2024-03-29",
+          "status": "not started"
+        },
+        {
+          "id": "F12",
+          "description": "Backlog cleanup",
+          "owner": "PO",
+          "due_date": "2024-03-29",
+          "status": "not started"
+        },
+        {
+          "id": "F13",
+          "description": "Stakeholder sync",
+          "owner": "PO",
+          "due_date": "2024-03-29",
+          "status": "not started"
+        }
+      ]
+    },
+    {
+      "sprint_number": 5,
+      "date": "2024-03-29",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Nothing notable"
+      ],
+      "to_improve": [
+        "Estimation and planning process again",
+        "Customer requirement changes mid-sprint"
+      ],
+      "action_items": [
+        {
+          "id": "F14",
+          "description": "Freeze scope",
+          "owner": "PO",
+          "due_date": "2024-04-12",
+          "status": "not started"
+        }
+      ]
+    },
+    {
+      "sprint_number": 6,
+      "date": "2024-04-12",
+      "facilitator": "Rotating",
+      "attendees": [
+        "p0",
+        "p1",
+        "p2"
+      ],
+      "duration_minutes": 70,
+      "went_well": [
+        "Demo done"
+      ],
+      "to_improve": [
+        "Deployment still unreliable",
+        "Process for estimation still unclear"
+      ],
+      "action_items": [
+        {
+          "id": "F15",
+          "description": "New retro format",
+          "owner": "Lead",
+          "due_date": "2024-04-26",
+          "status": "not started"
+        }
+      ]
+    }
+  ]
+}

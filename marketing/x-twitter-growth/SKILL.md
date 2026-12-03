@@ -1,9 +1,10 @@
 ---
 name: x-twitter-growth
 description: >
-  This skill should be used when the user asks to "analyze tweets", "grow on Twitter",
-  "build Twitter threads", "optimize X posting schedule", "track follower growth",
-  "improve tweet engagement", or "create a Twitter content strategy".
+  Audits an exported X/Twitter analytics CSV against your own median, turns a long-form draft
+  into a checked thread, and flags follower and engagement drops period over period. Use when
+  the user asks to analyze tweets, build a Twitter thread, track follower growth, find posting
+  times, or improve tweet engagement.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -33,23 +34,47 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Analyze tweet performance patterns from exported data
-python scripts/tweet_analyzer.py tweets.csv
-
-# Structure long-form content into optimal Twitter threads
-python scripts/thread_builder.py content.txt --target-tweets 8
-
-# Track follower growth, engagement rates, and best posting times
-python scripts/growth_tracker.py analytics.csv --period monthly
+python3 scripts/tweet_analyzer.py assets/flawed_tweets.csv
+python3 scripts/thread_builder.py assets/sample_thread.txt --target-tweets 8
+python3 scripts/growth_tracker.py assets/flawed_analytics.csv --period weekly
 ```
+
+Real output of the first command (excerpt):
+
+```text
+Read assets/flawed_tweets.csv: 24 tweets analyzed, 0 skipped (missing text, impressions or engagement).
+Median engagement rate 3.46% | pooled 2.6% | median impressions 6,688
+Findings:
+  1. under-engaged: "Ship the boring fix first. It usually pays back fastest. https://example.com/p/9" got ...
+     rule: below 50% of your median 3.46% with at least median reach (heuristic)
+     fix: Ship the boring fix first. It usually pays back fastest.
+[reply 1: https://example.com/p/9]
+FIX 5 issues
+```
+
+Every tool takes a file, accepts `--format text|json` (legacy `--json` works), and prints a verdict line
+(`PASS` or `FIX n issues`). Each finding quotes your input, names the rule and threshold, and gives a fix.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on |
+| 2 | Unusable input (missing file, empty, missing columns, fewer than 5 tweets or 7 days, draft under 200 characters); one-line `BLOCKED:` message on stderr |
+
+## Samples
+
+`assets/` holds a sound, flawed and malformed input for each tool (`sample_*`, `flawed_*`, `malformed_*`),
+listed in `assets/contract.json`. They are synthetic test data, not benchmarks.
 
 ## Tools Overview
 
 | Tool | Purpose | Input | Output |
 |------|---------|-------|--------|
-| `tweet_analyzer.py` | Performance pattern analysis | CSV with tweet data | Engagement patterns + insights |
-| `thread_builder.py` | Thread structuring | Text file or JSON | Formatted thread + hooks |
-| `growth_tracker.py` | Growth & engagement tracking | CSV with analytics data | Growth report + best times |
+| `tweet_analyzer.py` | Tweets below your own median, habits that drag, best days/hours | CSV with tweet data | Findings + rewrites |
+| `thread_builder.py` | Splits a draft into hook/body/closer and checks it | Text file or JSON | Thread + findings |
+| `growth_tracker.py` | Period-over-period growth, engagement, volume | Daily analytics CSV | Report + findings |
 
 ## Workflows
 
@@ -67,7 +92,7 @@ python scripts/growth_tracker.py analytics.csv --period monthly
 2. Run `thread_builder.py` to split into optimal thread structure
 3. Review hook tweet (tweet 1) for maximum engagement potential
 4. Add call-to-action and engagement hooks per recommendations
-5. Schedule using identified best posting times from `growth_tracker.py`
+5. Schedule using the best days and hours that `tweet_analyzer.py` prints under "Best days" and "Best hours"
 
 ### Workflow 3: Monthly Growth Review
 
@@ -89,11 +114,16 @@ See `references/x-growth-playbook.md` for comprehensive strategies covering:
 ## Common Patterns
 
 ### Pattern: Tweet Data CSV Format
+Required: `text` (or `content`), `impressions`, and `engagements` (or `likes`/`retweets`/`replies`, which are summed).
+Optional: `created_at` (or `date`), `type`, `has_media`, `tweet_id`. Lines starting with `#` are ignored.
 ```csv
-tweet_id,text,created_at,impressions,engagements,likes,retweets,replies,type,has_media
-T001,"Here's what I learned...",2025-06-15 09:30:00,15000,850,320,95,45,thread_start,no
-T002,"Check out this chart",2025-06-14 14:00:00,8500,420,180,35,22,single,yes
+tweet_id,text,created_at,impressions,engagements,type,has_media
+T001,"Here's what I learned...",2026-06-15 09:30:00,15000,850,thread,no
 ```
+
+### Pattern: Analytics CSV Format
+Required: `date`, `followers`. Optional: `impressions`, `engagements`, `tweets_posted`, `profile_visits`.
+Absent columns are reported as absent, never scored as zero.
 
 ### Pattern: Thread Content Input
 ```text
@@ -108,21 +138,18 @@ Most creators make the mistake of being too broad. Pick one topic and go deep...
 I built 3 content pillars that I rotate through each week...
 ```
 
-### Engagement Rate Benchmarks
+### Engagement benchmarks
 
-| Metric | Low | Average | Good | Excellent |
-|--------|-----|---------|------|-----------|
-| Engagement Rate | < 1% | 1-3% | 3-6% | > 6% |
-| Reply Rate | < 0.1% | 0.1-0.5% | 0.5-1% | > 1% |
-| Retweet Rate | < 0.2% | 0.2-1% | 1-3% | > 3% |
-| Thread Completion | < 20% | 20-40% | 40-60% | > 60% |
+The tools apply no outside benchmarks. They compare each tweet and period with your own median and
+previous period (thresholds are labelled heuristics in the output). Public engagement-rate ranges vary by
+niche and account size and have no single authoritative source, so use your own history as the baseline.
 
 ## Scope & Limitations
 
 **In Scope:**
 - Tweet performance pattern analysis from an exported CSV with `tweet_analyzer.py`, by content type, format and media
 - Splitting long-form text into a thread with a hook tweet, in numbered or clean style, with `thread_builder.py`
-- Follower growth, engagement rate and best posting time reports by day, week or month with `growth_tracker.py`
+- Follower growth, engagement rate and posting-volume comparisons by day, week or month with `growth_tracker.py` (partial periods are compared per day); best days and hours come from `tweet_analyzer.py`
 - A growth playbook covering ranking signals, the Hook-Value-CTA framework, thread writing, reply strategy and profile optimization
 
 **Out of Scope:**
@@ -134,4 +161,4 @@ I built 3 content pillars that I rotate through each week...
 **Important Caveats:**
 - All analysis runs on data you export from X Analytics or a third-party tool and save as CSV.
 - The ranking signal weights in the playbook come from X's 2023 open-source release and are historical. The content type multipliers are practitioner heuristics. X's ranker has changed since, so treat these as hypotheses to test.
-- The engagement benchmarks are general ranges. Rates vary by niche and account size, so your own past performance is the better baseline.
+- Pattern findings are correlations on your own small sample (at least 5 tweets per side), not causes.

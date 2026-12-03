@@ -187,6 +187,13 @@ def read_file(path: str) -> str:
 def load_page(html_path: str, css_path: str | None) -> tuple[str, str]:
     """Return (html, css): the CSS file plus every <style> block and inline style attribute."""
     html_content = read_file(html_path)
+    if not re.search(r"<\s*(html|body|div|section|main|header|footer|h[1-6]|p|a|button|nav|ul|style)\b", html_content, re.IGNORECASE):
+        print(f"Error: {html_path} has no HTML markup to analyze (empty or not an HTML file)", file=sys.stderr)
+        sys.exit(2)
+    visible = re.sub(r"<(script|style)\b.*?</\1\s*>|<!--.*?-->|<[^>]*>", " ", html_content, flags=re.DOTALL | re.IGNORECASE)
+    if len(re.findall(r"\w+", visible)) < 8:
+        print(f"Error: {html_path} has too little visible page content to grade (need at least 8 words of text outside tags, scripts and styles)", file=sys.stderr)
+        sys.exit(2)
     css_content = read_file(css_path) if css_path else ""
     style_blocks = re.findall(r"<style[^>]*>(.*?)</style>", html_content, re.DOTALL | re.IGNORECASE)
     inline_styles = re.findall(r"style=\"([^\"]+)\"", html_content, re.IGNORECASE)
@@ -221,7 +228,7 @@ Examples:
     if args.format == "json":
         print(json.dumps([f.to_dict() for f in findings], indent=2))
     else:
-        print(f"{len(findings)} finding(s)")
+        print(f"{'FIX' if findings else 'PASS:'} {len(findings)} finding(s)")
         for f in findings:
             line = f" (line {f.line})" if f.line else ""
             print(f"  [{f.confidence:.2f}] {f.pattern_type}{line}: {f.description}")

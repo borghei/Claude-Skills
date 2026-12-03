@@ -1,9 +1,10 @@
 ---
 name: md-slides
 description: >
-  Convert markdown into a self-contained HTML slide deck with layouts, speaker
-  notes, keyboard navigation, and a content-density linter. Use when building a
-  deck from markdown, cutting an overloaded deck, or timing a talk.
+  Converts markdown into a self-contained HTML slide deck, lints slides for
+  density (words, bullets, tables, code, image alt text) and builds a timed
+  runsheet from speaker notes. Use when building a deck from markdown, cutting
+  an overloaded deck, or timing a talk against its slot.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -204,11 +205,40 @@ toggles theme so this is decided in the room, not an hour before.
 | `references/slide-density-and-layout.md` | Thresholds and their rationale, layout patterns, deck length |
 | `references/deck-accessibility-and-delivery.md` | Focus management, keyboard interface, projection contrast, pre-flight |
 | `assets/sample_deck.md` | Working deck using every layout; passes the density gate |
+| `assets/flawed_deck.md`, `assets/malformed_deck.md`, `assets/contract.json` | Flawed and unusable samples, and the checker contract |
 | `assets/deck_theme.css` | Bundled deck theme — this skill's own copy |
 | `assets/deck_nav.js` | Inlined navigation: keyboard, hash routing, notes, theme toggle |
 | `assets/deck_outline_template.md` | Starting structure for a new deck |
 
-All scripts share one exit-code contract: **0** clean, **2** gate failed (findings at or above the threshold), **1** the tool itself errored. A CI job can therefore tell a real defect from a broken invocation.
+## Exit codes
+
+All three commands share one contract:
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: deck built, or every slide within budget, or talk fits the target |
+| `1` | Findings to act on: density findings at or above `--max-severity` (default `warning`), or a runsheet over `--target-minutes` |
+| `2` | Unusable input: missing file, empty file, or no markdown heading anywhere (not a deck); bad `--css`/`--js` path |
+
+Each command takes the deck as a positional argument or `--input`, and `--format text|json` (`--json` is an alias; the runsheet also accepts `--format markdown`). `--no-gate` on the linter forces exit 0.
+
+## Real output
+
+```bash
+python3 markdown-html/md-slides/scripts/slide_density_linter.py markdown-html/md-slides/assets/flawed_deck.md
+```
+
+```
+  [ERROR  ] slide  2 (line   6)  HEADING_LONG: heading "Everything we learned about storage, networking, observabili" is 108 characters (limit 60)
+                            fix: shorten to under 60 characters, e.g. "Everything we learned about storage, networking,"
+  [ERROR  ] slide  2 (line   6)  IMAGE_ALT_MISSING: image chart.png has empty or placeholder alt text: 'x'
+  ...
+4 error, 2 warning, 1 info
+GATE (warning+): FAIL
+FIX 6 issues
+```
+
+Samples: `assets/sample_deck.md` (exit 0), `assets/flawed_deck.md` (exit 1 for the linter; the runsheet exits 1 with `--target-minutes 1`), `assets/malformed_deck.md` (exit 2). Declared in `assets/contract.json`.
 
 **Three CLI tools, one module.** `slide_render.py` is a library, not a fourth
 command — it holds the parser and renderer that `md_to_slides.py` imports. A
@@ -236,5 +266,5 @@ the equivalent renderer rather than sharing this one.
 **Important Caveats:**
 - The renderer supports a subset of markdown: headings, emphasis, code spans and fences, flat lists, pipe tables, blockquotes, links and images. Raw HTML is escaped, not rendered.
 - The converter does not embed image files itself. A deck with relative image paths is a folder rather than a single file. For a single file, write each image as a base64 data URI (`data:image/png;base64,...`); the allowlist accepts PNG, JPEG, GIF, WebP and AVIF data URIs in an image source only. SVG data URIs, other `data:` types and `data:` link targets are replaced with `#blocked-url`.
-- Density budgets and the 4-second transition allowance are house heuristics. Durations for slides without notes are estimated from on-slide content and are the least reliable figures in the runsheet.
+- Density budgets, speaking rates and the 4-second transition allowance are house heuristics, not published benchmarks. Durations for slides without notes are estimated from on-slide content and are the least reliable figures in the runsheet.
 - Type scales with viewport width, so legibility depends on the display. The deck needs a full-screen check on the screen it will be shown on.

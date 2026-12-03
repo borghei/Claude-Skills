@@ -1,0 +1,114 @@
+[
+ {
+  "outcome": "won",
+  "competitor": "CompA",
+  "deal_size": 24000,
+  "segment": "mid_market",
+  "sales_cycle_days": 45,
+  "win_reason": "product_fit"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompA",
+  "deal_size": 36000,
+  "segment": "enterprise",
+  "sales_cycle_days": 90,
+  "loss_reason": "missing_feature"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompA",
+  "deal_size": 42000,
+  "segment": "enterprise",
+  "sales_cycle_days": 75,
+  "win_reason": "product_fit"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompA",
+  "deal_size": 20000,
+  "segment": "mid_market",
+  "sales_cycle_days": 40,
+  "win_reason": "ease_of_use"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompB",
+  "deal_size": 12000,
+  "segment": "smb",
+  "sales_cycle_days": 21,
+  "win_reason": "ease_of_use"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompB",
+  "deal_size": 18000,
+  "segment": "mid_market",
+  "sales_cycle_days": 30,
+  "win_reason": "ease_of_use"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompB",
+  "deal_size": 15000,
+  "segment": "smb",
+  "sales_cycle_days": 33,
+  "loss_reason": "timing"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompC",
+  "deal_size": 24000,
+  "segment": "mid_market",
+  "sales_cycle_days": 35,
+  "win_reason": "product_fit"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompC",
+  "deal_size": 30000,
+  "segment": "mid_market",
+  "sales_cycle_days": 60,
+  "loss_reason": "relationship"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompC",
+  "deal_size": 26000,
+  "segment": "mid_market",
+  "sales_cycle_days": 38,
+  "win_reason": "time_savings"
+ },
+ {
+  "outcome": "won",
+  "competitor": "status_quo",
+  "deal_size": 8000,
+  "segment": "smb",
+  "sales_cycle_days": 14,
+  "win_reason": "time_savings"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "status_quo",
+  "deal_size": 6000,
+  "segment": "smb",
+  "sales_cycle_days": 45,
+  "loss_reason": "no_budget"
+ },
+ {
+  "outcome": "won",
+  "competitor": "status_quo",
+  "deal_size": 9000,
+  "segment": "smb",
+  "sales_cycle_days": 16,
+  "win_reason": "time_savings"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompA",
+  "deal_size": 48000,
+  "segment": "enterprise",
+  "sales_cycle_days": 120,
+  "loss_reason": "price"
+ }
+]

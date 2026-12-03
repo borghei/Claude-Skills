@@ -1,0 +1,391 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/color_contrast_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_color_pairs_sound.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/color_contrast_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_color_pairs.json",
+        "--suggest-fixes"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/color_contrast_checker.py",
+      "args": [
+        "--input",
+        "assets/malformed_pairs.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/color_contrast_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_color_pairs.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/design_system_validator.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens.json",
+        "--input",
+        "assets/sample_page_sound.css",
+        "--min-compliance",
+        "80"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_system_validator.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens.json",
+        "--input",
+        "assets/sample_page.css",
+        "--min-compliance",
+        "80"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/design_system_validator.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens.json",
+        "--input",
+        "assets/malformed_page.css"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/design_system_validator.py",
+      "args": [
+        "--tokens",
+        "assets/malformed_tokens.json",
+        "--input",
+        "assets/sample_page.css"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/design_system_validator.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens.json",
+        "--input",
+        "assets/sample_page.css",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_slop_detector.py",
+      "args": [
+        "--input",
+        "assets/sample_page_sound.html",
+        "--css",
+        "assets/sample_page_sound.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_slop_detector.py",
+      "args": [
+        "--input",
+        "assets/sample_page.html",
+        "--css",
+        "assets/sample_page.css"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_slop_detector.py",
+      "args": [
+        "--input",
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_slop_detector.py",
+      "args": [
+        "--input",
+        "assets/sample_page.html",
+        "--css",
+        "assets/sample_page.css",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/slop_visual_checks.py",
+      "args": [
+        "--input",
+        "assets/sample_page_sound.html",
+        "--css",
+        "assets/sample_page_sound.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/slop_visual_checks.py",
+      "args": [
+        "--input",
+        "assets/sample_page.html",
+        "--css",
+        "assets/sample_page.css"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/slop_visual_checks.py",
+      "args": [
+        "--input",
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/slop_visual_checks.py",
+      "args": [
+        "--input",
+        "assets/sample_page.html",
+        "--css",
+        "assets/sample_page.css",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/slop_content_checks.py",
+      "args": [
+        "--input",
+        "assets/sample_page_sound.html",
+        "--css",
+        "assets/sample_page_sound.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/slop_content_checks.py",
+      "args": [
+        "--input",
+        "assets/sample_page.html",
+        "--css",
+        "assets/sample_page.css"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/slop_content_checks.py",
+      "args": [
+        "--input",
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/slop_content_checks.py",
+      "args": [
+        "--input",
+        "assets/sample_page.html",
+        "--css",
+        "assets/sample_page.css",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/design_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_audit_data_sound.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_audit_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/design_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_audit_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/design_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_audit_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/score_model.py",
+      "args": [
+        "--input",
+        "assets/sample_audit_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/score_model.py",
+      "args": [
+        "--input",
+        "assets/malformed_audit_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/score_model.py",
+      "args": [
+        "--input",
+        "assets/sample_audit_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/contrast_pairs.py",
+      "args": [
+        "--fg",
+        "#1f2933",
+        "--bg",
+        "#ffffff"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/contrast_pairs.py",
+      "args": [
+        "--fg",
+        "#93c5fd",
+        "--bg",
+        "#ffffff"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/contrast_pairs.py",
+      "args": [
+        "--fg",
+        "zz",
+        "--bg",
+        "#ffffff"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/contrast_pairs.py",
+      "args": [
+        "--fg",
+        "#93c5fd",
+        "--bg",
+        "#ffffff",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/color_parse.py",
+      "args": [
+        "--color",
+        "#777",
+        "--against",
+        "#fff"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/color_parse.py",
+      "args": [
+        "--color",
+        "zz"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/color_parse.py",
+      "args": [
+        "--color",
+        "#777",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/css_declarations.py",
+      "args": [
+        "--input",
+        "assets/sample_page.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/css_declarations.py",
+      "args": [
+        "--input",
+        "assets/malformed_page.css"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/css_declarations.py",
+      "args": [
+        "--input",
+        "assets/sample_page.css",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_slop_detector.py",
+      "args": [
+        "--input",
+        "assets/malformed_empty_page.html"
+      ],
+      "exit": 2
+    }
+  ]
+}

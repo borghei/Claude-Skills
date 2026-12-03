@@ -2,8 +2,10 @@
 name: edtech-advisor
 description: >
   Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed
-  vs L&D dynamics, district sales, and pricing. Use when scoping an edtech product or
-  navigating procurement, or mentioning edtech, K-12, FERPA, COPPA, or LMS.
+  vs L&D dynamics, district sales, and pricing. Includes a scanner that checks a product
+  description for FERPA/COPPA/GDPR-K/state-law exposure and missing safeguards. Use when
+  scoping an edtech product, preparing a district privacy review or navigating
+  procurement, or when edtech, K-12, FERPA, COPPA or LMS comes up.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -58,7 +60,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Core Workflows
 
 ### Workflow 1: Student Data Compliance Scoping
-1. Run: `python scripts/student_data_compliance_checker.py description.txt`
+1. Run: `python3 scripts/student_data_compliance_checker.py description.txt`
 2. Cross-reference with `references/student_data_privacy.md`
 3. Hand findings to counsel — FERPA / COPPA / GDPR-K + state laws
 4. Document scope and BAA / Student Data Privacy Agreement (SDPA) inventory
@@ -87,12 +89,30 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### student_data_compliance_checker.py
 
-Scans a product description for indicators of student-data handling and likely compliance regime exposure (FERPA, COPPA, GDPR-K, state laws).
+Reads a text description of your product, finds which student-data regimes it likely touches (FERPA, COPPA, GDPR-K, state laws, higher-ed/L&D), and checks that the description states a safeguard for each. A triggered regime with no stated safeguard is a finding: it quotes your sentence, names the rule and gives a fix. Matching is a keyword heuristic, not a legal determination.
 
 ```bash
-python scripts/student_data_compliance_checker.py description.txt
-python scripts/student_data_compliance_checker.py description.txt --json
+python3 scripts/student_data_compliance_checker.py assets/flawed_description.txt
+python3 scripts/student_data_compliance_checker.py assets/flawed_description.txt --format json
+cat description.txt | python3 scripts/student_data_compliance_checker.py -
 ```
+
+Real output (excerpt, `assets/flawed_description.txt`):
+
+```
+Student Data Compliance Scan (43 words, 4 sentences read)
+
+1. MISSING SAFEGUARD: FERPA (US Family Educational Rights and Privacy Act)
+   Quote: "ReadWell is a reading app for kids in elementary school."
+   Matched: district, elementary, grades, lms, student records
+   Fix: State in the description that the school or district is the controller ...
+...
+FIX 4 issue(s): triggered regime(s) without a stated safeguard
+```
+
+`assets/sample_description.txt` (safeguards stated) exits 0; `assets/malformed_description.txt` (no education terms) exits 2.
+
+**Exit codes:** `0` every triggered regime has a stated safeguard; `1` at least one regime lacks one; `2` unusable input (missing, unreadable, empty, not UTF-8, or no education terms), with a one-line `BLOCKED:` message on stderr.
 
 ---
 
@@ -135,7 +155,7 @@ python scripts/student_data_compliance_checker.py description.txt --json
 
 - Pairs with `legal/` for SDPA / DPA contract review
 - Pairs with `marketing/launch-strategy` for back-to-school launch timing
-- Pairs with `agents/c-level/cs-fundraising-advisor.md` (agent) for edtech-specific fundraising
+- Pairs with `c-level-advisor/agents/cs-ceo-advisor.md` (agent) for edtech-specific fundraising
 
 ## Best Practices
 

@@ -1,0 +1,42 @@
+{
+  "stories": [
+    {
+      "id": "S-1",
+      "title": "Export search results as CSV",
+      "why": "Power users export results to feed downstream workflows, which reduces support tickets from manual copy-paste.",
+      "what": "Users can download the current list as a file so they can use it in other tools.",
+      "acceptance_criteria": [
+        "Button is visible on the page when results exist",
+        "Downloaded file matches on-screen columns and order",
+        "Export is capped at 10K rows with a visible notice",
+        "Filename includes the export date in ISO format"
+      ],
+      "estimate_days": 3,
+      "dependencies": []
+    },
+    {
+      "id": "S-3",
+      "title": "Implement the new dashboard",
+      "why": "Customers want a better dashboard.",
+      "what": "Build the new dashboard with all the widgets.",
+      "acceptance_criteria": [
+        "It works",
+        "Users like it"
+      ],
+      "estimate_days": 18,
+      "dependencies": [
+        "S-0"
+      ]
+    },
+    {
+      "id": "S-4",
+      "title": "Refactor the auth module",
+      "why": "Code is messy.",
+      "what": "",
+      "acceptance_criteria": [
+        "Code is cleaner"
+      ],
+      "dependencies": []
+    }
+  ]
+}

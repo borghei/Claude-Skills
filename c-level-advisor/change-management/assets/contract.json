@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/change_readiness_assessor.py",
+      "args": [
+        "--input",
+        "assets/sample_readiness.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/change_readiness_assessor.py",
+      "args": [
+        "--input",
+        "assets/flawed_readiness.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/change_readiness_assessor.py",
+      "args": [
+        "--input",
+        "assets/malformed_readiness.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/change_readiness_assessor.py",
+      "args": [
+        "--input",
+        "assets/flawed_readiness.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/adoption_tracker.py",
+      "args": [
+        "--input",
+        "assets/sample_adoption.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/adoption_tracker.py",
+      "args": [
+        "--input",
+        "assets/flawed_adoption.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/adoption_tracker.py",
+      "args": [
+        "--input",
+        "assets/malformed_adoption.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/adoption_tracker.py",
+      "args": [
+        "--input",
+        "assets/flawed_adoption.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/communication_planner.py",
+      "args": [
+        "--input",
+        "assets/sample_comms.json",
+        "--today",
+        "2026-02-20"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/communication_planner.py",
+      "args": [
+        "--input",
+        "assets/flawed_comms.json",
+        "--today",
+        "2026-02-20"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/communication_planner.py",
+      "args": [
+        "--input",
+        "assets/malformed_comms.json",
+        "--today",
+        "2026-02-20"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/communication_planner.py",
+      "args": [
+        "--input",
+        "assets/flawed_comms.json",
+        "--format",
+        "json",
+        "--today",
+        "2026-02-20"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ],
+  "library": [
+    "scripts/_common.py"
+  ]
+}

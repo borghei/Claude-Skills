@@ -1,0 +1,22 @@
+{
+  "project": "Example Web App",
+  "url": "https://app.example.com",
+  "tier": "standard",
+  "routes_tested": 12,
+  "findings": [
+    {
+      "severity": "P3",
+      "category": "content_quality",
+      "title": "Pricing page footnote says \"Lorem ipsum dolor\"",
+      "location": "/pricing",
+      "fix": "Replace the placeholder footnote with the refund-policy sentence from the terms page"
+    },
+    {
+      "severity": "P4",
+      "category": "visual_consistency",
+      "title": "Card corner radius is 6px on /settings and 8px on /profile",
+      "location": "/settings",
+      "fix": "Set border-radius to 8px in the shared .card rule"
+    }
+  ]
+}

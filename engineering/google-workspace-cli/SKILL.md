@@ -21,7 +21,7 @@ Audit a Google Workspace tenant's security settings and email DNS against recomm
 
 ```bash
 python3 scripts/workspace_audit.py --generate-sample          # schema to fill in
-python3 scripts/workspace_audit.py --config assets/sample_workspace_config.json
+python3 scripts/workspace_audit.py --config assets/flawed_workspace_config.json
 python3 scripts/auth_setup_guide.py --list-scopes
 ```
 
@@ -65,12 +65,12 @@ Leave a key out rather than guessing. Missing settings are reported as **not pro
 
 ```bash
 # Security audit: the flawed sample fails 2SV, password, sharing and app checks (exit 1); the sound one passes (exit 0)
-python3 scripts/workspace_audit.py --config assets/sample_workspace_config.json
-python3 scripts/workspace_audit.py --config assets/sample_workspace_config_sound.json --format json
+python3 scripts/workspace_audit.py --config assets/flawed_workspace_config.json
+python3 scripts/workspace_audit.py --config assets/sound_workspace_config.json --format json
 
 # Diagnostics on DNS, email, security, integrations and conflicting settings
-python3 scripts/gws_doctor.py --config assets/sample_doctor_config.json --check all
-python3 scripts/gws_doctor.py --config assets/sample_doctor_config.json --check dns,email --format json
+python3 scripts/gws_doctor.py --config assets/flawed_doctor_config.json --check all
+python3 scripts/gws_doctor.py --config assets/flawed_doctor_config.json --check dns,email --format json
 
 # Auth setup guide for API access
 python3 scripts/auth_setup_guide.py --method service-account --scopes admin,drive --domain-delegation
@@ -86,9 +86,9 @@ python3 scripts/auth_setup_guide.py --method service-account --scopes admin,driv
 
 | Tool | What it checks | Exit codes |
 |------|----------------|------------|
-| `workspace_audit.py` | 2SV enforcement, password length/complexity, Drive external and link sharing, third-party app access, mobile management, admin recovery, session length, super admin count (2-5), API client scope count, spoofing protection, DMARC policy | 0 no critical/high finding, 1 critical or high finding, 2 bad input or nothing auditable |
+| `workspace_audit.py` | 2SV enforcement, password length/complexity, Drive external and link sharing, third-party app access, mobile management, admin recovery, session length, super admin count (2-5), API client scope count, spoofing protection, DMARC policy | 0 no critical/high finding, 1 critical or high finding or a non-numeric value that could not be assessed, 2 bad input or nothing auditable |
 | `gws_doctor.py` | `--check dns` (record values in the file: Google MX, SPF include, DKIM, DMARC policy), `email`, `security`, `integration` (SSO, directory sync), `consistency` (e.g. external sharing without 2SV) | 0 no failures, 1 a check failed, 2 bad input, unknown `--check`, or no checkable section |
-| `auth_setup_guide.py` | Step-by-step OAuth or service-account setup, scopes per API, domain-wide delegation, test steps (`--method oauth|service-account`, `--scopes admin,drive,gmail,calendar,sheets,reports`, `--domain-delegation`, `--list-scopes`) | 0, 2 on unknown scope or missing flags |
+| `auth_setup_guide.py` | Step-by-step OAuth or service-account setup, scopes per API, domain-wide delegation, test steps (`--method oauth\|service-account`, `--scopes admin,drive,gmail,calendar,sheets,reports`, `--domain-delegation`, `--list-scopes`) | 0, 2 on unknown scope or missing flags |
 
 The two config schemas differ: `workspace_audit.py --generate-sample` and `gws_doctor.py --generate-sample` each print their own.
 
@@ -109,7 +109,7 @@ The two config schemas differ: `workspace_audit.py --generate-sample` and `gws_d
 ## Files
 
 - `scripts/workspace_audit.py`, `scripts/gws_doctor.py`, `scripts/auth_setup_guide.py` — the three tools above.
-- `assets/sample_workspace_config.json` (flawed), `assets/sample_workspace_config_sound.json` (passes), `assets/sample_doctor_config.json` (doctor schema, fails 2SV and DMARC).
+- `assets/flawed_workspace_config.json` (exit 1), `assets/sound_workspace_config.json` (exit 0), `assets/malformed_workspace_config.json` (exit 2); `assets/flawed_doctor_config.json`, `assets/sound_doctor_config.json`, `assets/malformed_doctor_config.json` for the doctor schema; `assets/contract.json` lists the checked runs.
 
 ## Reference Documentation
 

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/meeting_prep_briefer.py",
+      "args": [
+        "assets/meeting_input.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/meeting_prep_briefer.py",
+      "args": [
+        "assets/flawed_meeting_input.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/meeting_prep_briefer.py",
+      "args": [
+        "assets/malformed_meeting_input.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/meeting_prep_briefer.py",
+      "args": [
+        "assets/flawed_meeting_input.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

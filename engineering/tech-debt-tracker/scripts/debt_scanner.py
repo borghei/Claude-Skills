@@ -38,6 +38,7 @@ class DebtScanner:
         
         # Compile regex patterns for performance
         self._compile_patterns()
+        self._source_lines = {}
     
     def _load_default_config(self) -> Dict[str, Any]:
         """Load default configuration for debt detection."""
@@ -106,10 +107,11 @@ class DebtScanner:
         if not directory_path.exists():
             raise ValueError(f"Directory does not exist: {directory}")
         
-        print(f"Scanning directory: {directory}")
-        print("=" * 50)
+        if not directory_path.is_dir():
+            raise ValueError(f"Not a directory: {directory}")
         
         # Reset state
+        self._source_lines = {}
         self.debt_items = []
         self.stats = defaultdict(int)
         self.file_stats = {}
@@ -129,7 +131,7 @@ class DebtScanner:
                 try:
                     self._scan_file(file_path, relative_path)
                 except Exception as e:
-                    print(f"Error scanning {relative_path}: {e}")
+                    print(f"Error scanning {relative_path}: {e}", file=sys.stderr)
                     self.stats["scan_errors"] += 1
         
         # Post-process results
@@ -155,10 +157,14 @@ class DebtScanner:
                 content = f.read()
                 lines = content.splitlines()
         except Exception as e:
-            print(f"Cannot read {relative_path}: {e}")
+            print(f"Cannot read {relative_path}: {e}", file=sys.stderr)
             return
         
         file_ext = Path(file_path).suffix.lower()
+        if self._detect_language(file_ext) == "unknown":
+            self.stats["files_skipped_unsupported"] += 1
+            return
+        self._source_lines[relative_path] = lines
         file_info = {
             "path": relative_path,
             "lines": len(lines),
@@ -384,8 +390,41 @@ class DebtScanner:
         if file_path in self.file_stats:
             self.file_stats[file_path]["debt_count"] += 1
     
+    FIX_BY_TYPE = {
+        "large_function": ("function longer than max_function_length", "Split it into helpers of at most {max_function_length} lines; start by extracting the longest independent block."),
+        "high_complexity": ("cyclomatic complexity above max_complexity", "Reduce branches to at most {max_complexity}: replace nested if/elif chains with early returns or a lookup table, and extract each branch body."),
+        "too_many_parameters": ("more than 5 parameters", "Group related parameters into one dataclass or dict argument and pass that instead."),
+        "missing_docstring": ("public class/function without a docstring", "Add a one-line docstring stating what it returns or does."),
+        "todo_comment": ("TODO/FIXME/HACK/XXX/BUG marker left in code", "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."),
+        "long_line": ("line longer than 120 characters (heuristic)", "Wrap the line at 120 characters or less; break long expressions into named variables."),
+        "empty_catch": ("exception swallowed with a bare pass", "Catch the specific exception and log or re-raise it; never leave `except: pass`."),
+        "hardcoded_paths": ("string literal that looks like a hardcoded path or route", "Move it to a named constant or config value."),
+        "print_debug": ("debug print left in code", "Replace with the logging module at debug level, or delete it."),
+        "sql_injection_risk": ("SQL built by string formatting", "Use parameterized queries (placeholders plus an argument tuple)."),
+        "duplicate_code": ("identical block of at least min_duplicate_lines lines in several places", "Extract the block into one shared function and call it from each location."),
+        "large_file": ("file longer than max_file_size_lines", "Split the file by responsibility into modules of at most {max_file_size_lines} lines."),
+        "deep_nesting": ("brace nesting deeper than max_nesting_depth", "Flatten with early returns or extract the inner block into a function."),
+        "syntax_error": ("file does not parse", "Fix the syntax error at the reported line; nothing else in the file was analysed."),
+    }
+
+    def _finalize_items(self):
+        """Give every item a unique id, a line number, quoted evidence, a rule and a fix."""
+        for n, item in enumerate(self.debt_items, 1):
+            item["id"] = f"DEBT-{n:04d}"
+            meta = item.get("metadata", {})
+            line_no = item.get("line_number") or meta.get("line_number") or meta.get("line")
+            if line_no:
+                item["line_number"] = line_no
+                src = self._source_lines.get(item["file_path"], [])
+                if 0 < line_no <= len(src):
+                    item["evidence"] = src[line_no - 1].strip()[:160]
+            rule, fix = self.FIX_BY_TYPE.get(item["type"], ("scanner rule " + item["type"], "Review and refactor the flagged code."))
+            item["rule"] = rule
+            item["fix"] = fix.format(**self.config)
+
     def _generate_report(self, directory: str) -> Dict[str, Any]:
         """Generate the final debt report."""
+        self._finalize_items()
         # Sort debt items by priority score
         self.debt_items.sort(key=lambda x: x.get("priority_score", 0), reverse=True)
         
@@ -423,6 +462,8 @@ class DebtScanner:
             "recommendations": self._generate_recommendations()
         }
         
+        report["summary"]["files_skipped_unsupported"] = self.stats.get("files_skipped_unsupported", 0)
+        report["summary"]["health_score_note"] = "heuristic: 100 minus severity-weighted items per 1,000 lines (critical 5, high 3, medium 1, low 0.5); compare scans of the same code, not different projects"
         return report
     
     def _generate_recommendations(self) -> List[str]:
@@ -461,15 +502,15 @@ class DebtScanner:
             )
         
         # General recommendations
-        total_files = self.stats.get("files_scanned", 1)
+        total_files = self.stats.get("files_scanned", 1) or 1
         if len(self.debt_items) / total_files > 2:
             recommendations.append(
                 "High debt density detected. Consider establishing coding standards "
                 "and regular code review processes to prevent debt accumulation."
             )
         
-        if not recommendations:
-            recommendations.append("Code quality looks good! Continue current practices.")
+        if not recommendations and self.debt_items:
+            recommendations.append("No single category dominates; work the top items by priority score.")
         
         return recommendations
 
@@ -620,7 +661,9 @@ def format_human_readable_report(report: Dict[str, Any]) -> str:
     output.append(f"Files Scanned: {summary['total_files_scanned']}")
     output.append(f"Lines Scanned: {summary['total_lines_scanned']:,}")
     output.append(f"Total Debt Items: {summary['total_debt_items']}")
-    output.append(f"Health Score: {summary['health_score']}/100")
+    output.append(f"Health Score: {summary['health_score']}/100 (heuristic, severity-weighted items per 1,000 lines)")
+    if summary.get("files_skipped_unsupported"):
+        output.append(f"Skipped (unsupported extension): {summary['files_skipped_unsupported']} files")
     output.append(f"Debt Density: {summary['debt_density']} items/file")
     output.append("")
     
@@ -636,18 +679,24 @@ def format_human_readable_report(report: Dict[str, Any]) -> str:
     output.append("-" * 30)
     top_items = report["debt_items"][:10]
     for i, item in enumerate(top_items, 1):
-        output.append(f"{i}. [{item['priority'].upper()}] {item['description']}")
-        output.append(f"   File: {item['file_path']}")
-        if 'line_number' in item:
-            output.append(f"   Line: {item['line_number']}")
+        output.append(f"{i}. [{item['priority'].upper()}] {item['id']} {item['description']}")
+        loc = item['file_path'] + (f":{item['line_number']}" if 'line_number' in item else "")
+        output.append(f"   Where: {loc}")
+        if item.get("evidence"):
+            output.append(f"   Quote: {item['evidence']}")
+        output.append(f"   Rule: {item['rule']}")
+        output.append(f"   Fix: {item['fix']}")
         output.append("")
     
     # Recommendations
     output.append("RECOMMENDATIONS")
     output.append("-" * 30)
-    for i, rec in enumerate(report["recommendations"], 1):
+    for i, rec in enumerate(report["recommendations"][:3], 1):
         output.append(f"{i}. {rec}")
         output.append("")
+    n = summary["total_debt_items"]
+    output.append(f"FIX {n} debt items in {summary['total_files_scanned']} files" if n else
+                  f"PASS no debt signals in {summary['total_files_scanned']} files")
     
     return "\n".join(output)
 
@@ -658,10 +707,13 @@ def main():
     parser.add_argument("directory", help="Directory to scan")
     parser.add_argument("--config", help="Configuration file (JSON)")
     parser.add_argument("--output", help="Output file path")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--format", choices=["json", "text", "both"], 
-                       default="both", help="Output format")
+                       default="text", help="Output format")
     
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
     
     # Load configuration
     config = None
@@ -670,7 +722,7 @@ def main():
             with open(args.config, 'r') as f:
                 config = json.load(f)
         except Exception as e:
-            print(f"Error loading config: {e}")
+            print(f"error: cannot load config {args.config}: {e}", file=sys.stderr)
             sys.exit(2)
     
     # Run scan
@@ -679,6 +731,10 @@ def main():
         report = scanner.scan_directory(args.directory)
     except Exception as e:
         print(f"error: scan failed: {e}", file=sys.stderr)
+        sys.exit(2)
+    
+    if report["summary"]["total_files_scanned"] == 0:
+        print(f"error: no supported source files found in {args.directory}", file=sys.stderr)
         sys.exit(2)
     
     # Output results
@@ -690,8 +746,6 @@ def main():
                 f.write(json_output)
             print(f"JSON report written to: {output_path}")
         else:
-            print("\nJSON REPORT:")
-            print("=" * 50)
             print(json_output)
     
     if args.format in ["text", "both"]:
@@ -702,9 +756,9 @@ def main():
                 f.write(text_output)
             print(f"Text report written to: {output_path}")
         else:
-            print("\nTEXT REPORT:")
-            print("=" * 50)
             print(text_output)
+    
+    sys.exit(1 if report["summary"]["total_debt_items"] else 0)
 
 
 if __name__ == "__main__":

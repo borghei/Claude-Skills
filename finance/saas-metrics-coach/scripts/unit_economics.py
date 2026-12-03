@@ -1,368 +1,231 @@
 #!/usr/bin/env python3
-"""
-Unit Economics Calculator
+"""Unit Economics Calculator.
 
-Calculates LTV, CAC, LTV:CAC ratio, payback period, and related unit economics
-metrics from SaaS business data.
+LTV (simple, gross-margin adjusted, discounted), CAC, LTV:CAC and CAC payback
+from a JSON file of your own figures. Nothing is assumed: gross margin and
+churn must be supplied (churn may be derived from churned_customers).
 
-Expected JSON input with fields:
-  total_customers, new_customers, churned_customers, total_mrr,
-  arpu, gross_margin, sales_marketing_spend, monthly_churn_rate
+Input JSON fields:
+  required: total_customers, new_customers, total_mrr, sales_marketing_spend,
+            gross_margin (0-1)
+  churn:    monthly_churn_rate (0-1) OR churned_customers (churn is then
+            churned_customers / total_customers; pass total_customers as the
+            customers at the START of the period for a true rate)
+  optional: arpu (default total_mrr / total_customers), period, net_new_mrr
+            (adds the magic number), churned_customers
+
+All money is per month for ARPU and per period for sales_marketing_spend,
+so CAC = spend / new_customers must cover the same period as new_customers.
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 
 Usage:
-    python unit_economics.py metrics.json
-    python unit_economics.py metrics.json --format json
-    python unit_economics.py metrics.json --discount-rate 0.10
-    python unit_economics.py --interactive
+    python3 unit_economics.py metrics.json
+    python3 unit_economics.py metrics.json --format json --discount-rate 0.10
+    python3 unit_economics.py --interactive
 """
 
 import argparse
 import json
-import math
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
 
 
-REQUIRED_FIELDS = [
-    "total_customers",
-    "new_customers",
-    "total_mrr",
-    "sales_marketing_spend",
-]
+class InputError(Exception):
+    pass
 
 
-def validate_input(data: Dict[str, Any]) -> List[str]:
-    """Validate input data and return list of errors."""
-    errors = []
-    for field in REQUIRED_FIELDS:
-        if field not in data:
-            errors.append(f"Missing required field: {field}")
-
-    if "total_customers" in data and data["total_customers"] <= 0:
-        errors.append("total_customers must be positive")
-    if "new_customers" in data and data["new_customers"] < 0:
-        errors.append("new_customers cannot be negative")
-    if "sales_marketing_spend" in data and data["sales_marketing_spend"] < 0:
-        errors.append("sales_marketing_spend cannot be negative")
-
-    return errors
+def num(d: Dict[str, Any], k: str, lo=None, hi=None, hi_inc=True) -> float:
+    v = d[k]
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"{k} must be a number, got {v!r}")
+    if lo is not None and v < lo:
+        raise InputError(f"{k}={v} is below the allowed minimum {lo}")
+    if hi is not None and (v > hi if hi_inc else v >= hi):
+        raise InputError(f"{k}={v} is above the allowed maximum {hi}")
+    return float(v)
 
 
-def derive_missing_fields(data: Dict[str, Any]) -> Dict[str, Any]:
-    """Derive fields that can be calculated from other fields."""
-    d = dict(data)
-
-    # Derive ARPU if not provided
-    if "arpu" not in d and "total_mrr" in d and "total_customers" in d:
-        d["arpu"] = d["total_mrr"] / d["total_customers"] if d["total_customers"] > 0 else 0
-
-    # Derive monthly churn rate if not provided
-    if "monthly_churn_rate" not in d:
-        if "churned_customers" in d and "total_customers" in d and d["total_customers"] > 0:
-            d["monthly_churn_rate"] = d["churned_customers"] / d["total_customers"]
-        else:
-            d["monthly_churn_rate"] = 0.05  # Default assumption
-
-    # Default gross margin if not provided
-    if "gross_margin" not in d:
-        d["gross_margin"] = 0.80  # SaaS typical default
-
-    return d
-
-
-def calculate_ltv_simple(arpu: float, churn_rate: float) -> float:
-    """Simple LTV = ARPU / churn rate."""
-    if churn_rate <= 0:
-        return arpu * 120  # Cap at 10 years if no churn
-    return arpu / churn_rate
-
-
-def calculate_ltv_gross_margin(arpu: float, gross_margin: float, churn_rate: float) -> float:
-    """Gross margin adjusted LTV = (ARPU * GM) / churn rate."""
-    if churn_rate <= 0:
-        return arpu * gross_margin * 120
-    return (arpu * gross_margin) / churn_rate
+def validate(d: Any) -> Dict[str, Any]:
+    if not isinstance(d, dict) or not d:
+        raise InputError("input must be a non-empty JSON object")
+    miss = [k for k in ("total_customers", "new_customers", "total_mrr", "sales_marketing_spend", "gross_margin") if k not in d]
+    if "monthly_churn_rate" not in d and "churned_customers" not in d:
+        miss.append("monthly_churn_rate (or churned_customers)")
+    if miss:
+        raise InputError("missing required field(s): " + ", ".join(miss) + ". No defaults are assumed for margin or churn; supply your own.")
+    v = {}
+    v["total_customers"] = num(d, "total_customers", 0)
+    if v["total_customers"] <= 0:
+        raise InputError("total_customers must be positive")
+    v["new_customers"] = num(d, "new_customers", 0)
+    v["total_mrr"] = num(d, "total_mrr", 0)
+    v["sales_marketing_spend"] = num(d, "sales_marketing_spend", 0)
+    v["gross_margin"] = num(d, "gross_margin", 0, 1)
+    if "monthly_churn_rate" in d:
+        v["monthly_churn_rate"] = num(d, "monthly_churn_rate", 0, 1)
+        v["churn_source"] = "monthly_churn_rate as supplied"
+    else:
+        ch = num(d, "churned_customers", 0)
+        if ch > v["total_customers"]:
+            raise InputError(f"churned_customers={ch:g} exceeds total_customers={v['total_customers']:g}")
+        v["monthly_churn_rate"] = ch / v["total_customers"]
+        v["churn_source"] = f"churned_customers {ch:g} / total_customers {v['total_customers']:g}"
+    if "churned_customers" in d:
+        v["churned_customers"] = num(d, "churned_customers", 0)
+    v["arpu"] = num(d, "arpu", 0) if "arpu" in d else v["total_mrr"] / v["total_customers"]
+    if "net_new_mrr" in d:
+        v["net_new_mrr"] = num(d, "net_new_mrr")
+    v["period"] = str(d.get("period", "unspecified"))
+    return v
 
 
-def calculate_ltv_dcf(
-    arpu: float, gross_margin: float, churn_rate: float, monthly_discount_rate: float, months: int = 60
-) -> float:
-    """DCF-based LTV calculation over projected lifetime."""
-    ltv = 0.0
-    survival_rate = 1.0
-    for month in range(1, months + 1):
-        survival_rate *= (1 - churn_rate)
-        monthly_value = arpu * gross_margin * survival_rate
-        discount_factor = 1 / ((1 + monthly_discount_rate) ** month)
-        ltv += monthly_value * discount_factor
-    return ltv
-
-
-def calculate_cac(sales_marketing_spend: float, new_customers: int) -> float:
-    """Calculate Customer Acquisition Cost."""
-    if new_customers <= 0:
-        return 0.0
-    return sales_marketing_spend / new_customers
-
-
-def calculate_payback_months(cac: float, arpu: float, gross_margin: float) -> float:
-    """Calculate CAC payback period in months."""
-    monthly_contribution = arpu * gross_margin
-    if monthly_contribution <= 0:
-        return float("inf")
-    return cac / monthly_contribution
-
-
-def calculate_unit_economics(data: Dict[str, Any], annual_discount_rate: float = 0.10) -> Dict[str, Any]:
-    """Calculate comprehensive unit economics."""
-    d = derive_missing_fields(data)
-
-    arpu = d["arpu"]
-    churn = d["monthly_churn_rate"]
-    gm = d["gross_margin"]
-    monthly_dr = (1 + annual_discount_rate) ** (1 / 12) - 1
-
-    # LTV calculations (three methods)
-    ltv_simple = calculate_ltv_simple(arpu, churn)
-    ltv_gm = calculate_ltv_gross_margin(arpu, gm, churn)
-    ltv_dcf = calculate_ltv_dcf(arpu, gm, churn, monthly_dr)
-
-    # CAC
-    cac = calculate_cac(d["sales_marketing_spend"], d["new_customers"])
-
-    # Ratios
-    ltv_cac_simple = ltv_simple / cac if cac > 0 else float("inf")
-    ltv_cac_gm = ltv_gm / cac if cac > 0 else float("inf")
-    ltv_cac_dcf = ltv_dcf / cac if cac > 0 else float("inf")
-
-    # Payback
-    payback = calculate_payback_months(cac, arpu, gm)
-
-    # Expected lifetime in months
-    avg_lifetime = 1 / churn if churn > 0 else 120
-
-    # Monthly contribution margin per customer
-    monthly_contribution = arpu * gm
-
-    # Annual unit profit (LTV GM - CAC, annualized)
-    annual_unit_profit = (ltv_gm - cac) / (avg_lifetime / 12) if avg_lifetime > 0 else 0
-
-    # Magic number: Net New ARR / Prior Quarter S&M Spend
-    magic_number = None
-    if "net_new_mrr" in d and d["sales_marketing_spend"] > 0:
-        magic_number = (d["net_new_mrr"] * 12) / (d["sales_marketing_spend"] * 3)
-
+def compute(v: Dict[str, Any], annual_dr: float) -> Dict[str, Any]:
+    arpu, gm, churn = v["arpu"], v["gross_margin"], v["monthly_churn_rate"]
+    mdr = (1 + annual_dr) ** (1 / 12) - 1
+    cac = v["sales_marketing_spend"] / v["new_customers"] if v["new_customers"] > 0 else None
+    contrib = arpu * gm
+    ltv_simple = arpu / churn if churn > 0 else None
+    ltv_gm = contrib / churn if churn > 0 else None
+    ltv_dcf = None
+    if churn > 0:
+        s, ltv_dcf = 1.0, 0.0
+        for mth in range(1, 61):
+            s *= (1 - churn)
+            ltv_dcf += contrib * s / (1 + mdr) ** mth
+    r = lambda x, k=2: None if x is None else round(x, k)
+    ratio = lambda l: None if (l is None or not cac) else round(l / cac, 2)
+    payback = cac / contrib if (cac is not None and contrib > 0) else None
+    magic = None
+    if "net_new_mrr" in v and v["sales_marketing_spend"] > 0:
+        magic = (v["net_new_mrr"] * 12) / v["sales_marketing_spend"]
     return {
-        "period": d.get("period", "current"),
-        "inputs": {
-            "total_customers": d["total_customers"],
-            "new_customers": d["new_customers"],
-            "churned_customers": d.get("churned_customers", "N/A"),
-            "total_mrr": round(d["total_mrr"], 2),
-            "arpu": round(arpu, 2),
-            "gross_margin": round(gm, 4),
-            "monthly_churn_rate": round(churn, 4),
-            "sales_marketing_spend": round(d["sales_marketing_spend"], 2),
-            "annual_discount_rate": annual_discount_rate,
-        },
-        "ltv": {
-            "simple": round(ltv_simple, 2),
-            "gross_margin_adjusted": round(ltv_gm, 2),
-            "dcf": round(ltv_dcf, 2),
-        },
-        "cac": round(cac, 2),
-        "ltv_cac_ratio": {
-            "simple": round(ltv_cac_simple, 2) if ltv_cac_simple != float("inf") else "infinite",
-            "gross_margin_adjusted": round(ltv_cac_gm, 2) if ltv_cac_gm != float("inf") else "infinite",
-            "dcf": round(ltv_cac_dcf, 2) if ltv_cac_dcf != float("inf") else "infinite",
-        },
-        "payback_months": round(payback, 1) if payback != float("inf") else "infinite",
-        "avg_customer_lifetime_months": round(avg_lifetime, 1),
-        "monthly_contribution_margin": round(monthly_contribution, 2),
-        "magic_number": round(magic_number, 2) if magic_number is not None else "N/A",
+        "period": v["period"],
+        "inputs": {"total_customers": v["total_customers"], "new_customers": v["new_customers"],
+                   "total_mrr": v["total_mrr"], "arpu": r(arpu), "gross_margin": gm,
+                   "monthly_churn_rate": round(churn, 4), "churn_source": v["churn_source"],
+                   "sales_marketing_spend": v["sales_marketing_spend"], "annual_discount_rate": annual_dr},
+        "ltv": {"simple": r(ltv_simple), "gross_margin_adjusted": r(ltv_gm), "dcf_60_months": r(ltv_dcf)},
+        "cac": r(cac),
+        "ltv_cac_ratio": {"simple": ratio(ltv_simple), "gross_margin_adjusted": ratio(ltv_gm), "dcf_60_months": ratio(ltv_dcf)},
+        "payback_months": r(payback, 1),
+        "avg_customer_lifetime_months": r(1 / churn, 1) if churn > 0 else None,
+        "monthly_contribution_margin": r(contrib),
+        "magic_number": r(magic),
     }
 
 
-def assess_health(results: Dict[str, Any]) -> List[Dict[str, str]]:
-    """Generate health assessment from unit economics."""
-    findings = []
-
-    # LTV:CAC assessment
-    ratio = results["ltv_cac_ratio"]["gross_margin_adjusted"]
-    if isinstance(ratio, (int, float)):
-        if ratio < 1:
-            findings.append({
-                "metric": "LTV:CAC",
-                "status": "CRITICAL",
-                "message": f"LTV:CAC is {ratio:.1f}x - losing money on every customer acquired",
-                "action": "Immediately reduce CAC or improve retention/pricing",
-            })
-        elif ratio < 3:
-            findings.append({
-                "metric": "LTV:CAC",
-                "status": "WARNING",
-                "message": f"LTV:CAC is {ratio:.1f}x - below the 3x healthy threshold",
-                "action": "Focus on reducing churn and optimizing acquisition spend",
-            })
-        elif ratio > 5:
-            findings.append({
-                "metric": "LTV:CAC",
-                "status": "OPPORTUNITY",
-                "message": f"LTV:CAC is {ratio:.1f}x - potentially under-investing in growth",
-                "action": "Consider increasing marketing spend to accelerate growth",
-            })
-        else:
-            findings.append({
-                "metric": "LTV:CAC",
-                "status": "HEALTHY",
-                "message": f"LTV:CAC is {ratio:.1f}x - within healthy 3-5x range",
-                "action": "Maintain current balance, optimize incrementally",
-            })
-
-    # Payback assessment
-    payback = results["payback_months"]
-    if isinstance(payback, (int, float)):
-        if payback > 24:
-            findings.append({
-                "metric": "CAC Payback",
-                "status": "CRITICAL",
-                "message": f"Payback period is {payback:.0f} months - strains cash flow severely",
-                "action": "Reduce CAC, increase prices, or improve gross margin",
-            })
-        elif payback > 18:
-            findings.append({
-                "metric": "CAC Payback",
-                "status": "WARNING",
-                "message": f"Payback period is {payback:.0f} months - above ideal range",
-                "action": "Target sub-18-month payback through pricing or efficiency",
-            })
-        elif payback <= 12:
-            findings.append({
-                "metric": "CAC Payback",
-                "status": "HEALTHY",
-                "message": f"Payback period is {payback:.0f} months - strong cash efficiency",
-                "action": "Healthy position, consider scaling spend",
-            })
-
-    # Churn assessment
-    churn = results["inputs"]["monthly_churn_rate"]
+def findings(res: Dict[str, Any]) -> List[Dict[str, str]]:
+    f = []
+    i = res["inputs"]
+    cac, ltv, ratio = res["cac"], res["ltv"]["gross_margin_adjusted"], res["ltv_cac_ratio"]["gross_margin_adjusted"]
+    gm, churn, arpu = i["gross_margin"], i["monthly_churn_rate"], i["arpu"]
+    if cac is None:
+        f.append({"rule": "no-new-customers", "quote": "new_customers = 0", "threshold": "CAC needs at least 1 new customer in the period",
+                  "fix": "Use a period with new customers, or sum S&M spend and new customers over a longer window."})
+    if churn == 0:
+        f.append({"rule": "zero-churn", "quote": f"monthly churn 0 ({i['churn_source']})",
+                  "threshold": "LTV = margin x ARPU / churn is undefined at 0 churn",
+                  "fix": "LTV and LTV:CAC are reported as n/a. Measure churn over 6-12 months of history instead of one month, or cap lifetime yourself (e.g. 36 months: LTV = ARPU x margin x 36)."})
+    if ratio is not None and ratio < 3:
+        need_cac = ltv / 3
+        need_churn = arpu * gm / (3 * cac)
+        sev = "loses money on each customer (below 1)" if ratio < 1 else "below 3"
+        f.append({"rule": "ltv-cac", "quote": f"LTV:CAC {ratio}x = LTV {ltv:,.2f} / CAC {cac:,.2f} ({sev})",
+                  "threshold": "3x (common rule of thumb, heuristic, varies by stage and segment)",
+                  "fix": f"Reach 3x by cutting CAC to {need_cac:,.2f} (now {cac:,.2f}) or cutting monthly churn to {need_churn*100:.2f}% (now {churn*100:.2f}%)."})
+    pb = res["payback_months"]
+    if pb is not None and pb > 18:
+        f.append({"rule": "payback", "quote": f"CAC payback {pb:.1f} months = CAC {cac:,.2f} / (ARPU {arpu:,.2f} x margin {gm:.2f})",
+                  "threshold": "18 months (heuristic; many teams target 12)",
+                  "fix": f"Get under 18 months with CAC at most {18*res['monthly_contribution_margin']:,.2f} (now {cac:,.2f}) or ARPU at least {cac/(18*gm):,.2f} (now {arpu:,.2f})."})
     if churn > 0.05:
-        findings.append({
-            "metric": "Monthly Churn",
-            "status": "CRITICAL",
-            "message": f"Monthly churn is {churn*100:.1f}% - losing >5% of customers monthly",
-            "action": "Prioritize retention: onboarding, engagement, customer success",
-        })
-    elif churn > 0.03:
-        findings.append({
-            "metric": "Monthly Churn",
-            "status": "WARNING",
-            "message": f"Monthly churn is {churn*100:.1f}% - above target range",
-            "action": "Investigate churn reasons, improve activation and engagement",
-        })
-
-    return findings
+        f.append({"rule": "churn", "quote": f"monthly churn {churn*100:.1f}% ({i['churn_source']})",
+                  "threshold": "5% a month (heuristic for SMB-priced SaaS)",
+                  "fix": f"Cutting churn to 3% lifts gross-margin LTV from {ltv:,.2f} to {arpu*gm/0.03:,.2f}; start with the first 90 days of customer life." if ltv is not None else "Reduce churn before scaling spend."})
+    return f
 
 
-def format_currency(amount: float) -> str:
-    return f"${amount:,.2f}"
+def n(v, suffix=""):
+    return "n/a" if v is None else f"{v:,.2f}{suffix}"
 
 
-def print_human(results: Dict[str, Any]) -> None:
-    """Print results in human-readable format."""
-    print("=" * 60)
-    print(f"  Unit Economics Dashboard - {results['period']}")
-    print("=" * 60)
-
-    inp = results["inputs"]
-    print(f"\n  --- Inputs ---")
-    print(f"  Total Customers:      {inp['total_customers']:,}")
-    print(f"  New Customers:        {inp['new_customers']:,}")
-    print(f"  ARPU:                 {format_currency(inp['arpu'])}")
-    print(f"  Gross Margin:         {inp['gross_margin']*100:.1f}%")
-    print(f"  Monthly Churn Rate:   {inp['monthly_churn_rate']*100:.2f}%")
-    print(f"  S&M Spend:            {format_currency(inp['sales_marketing_spend'])}")
-
-    print(f"\n  --- Lifetime Value ---")
-    ltv = results["ltv"]
-    print(f"  LTV (Simple):              {format_currency(ltv['simple'])}")
-    print(f"  LTV (Gross Margin Adj):    {format_currency(ltv['gross_margin_adjusted'])}")
-    print(f"  LTV (DCF, {inp['annual_discount_rate']*100:.0f}% discount):  {format_currency(ltv['dcf'])}")
-
-    print(f"\n  --- Acquisition ---")
-    print(f"  CAC:                  {format_currency(results['cac'])}")
-    print(f"  LTV:CAC (GM Adj):     {results['ltv_cac_ratio']['gross_margin_adjusted']}x")
-    pb = results['payback_months']
-    print(f"  Payback Period:       {pb} months")
-    print(f"  Avg Lifetime:         {results['avg_customer_lifetime_months']} months")
-    print(f"  Monthly Contribution: {format_currency(results['monthly_contribution_margin'])}")
-
-    if results["magic_number"] != "N/A":
-        print(f"  Magic Number:         {results['magic_number']}")
-
-    # Health assessment
-    findings = assess_health(results)
-    if findings:
-        print(f"\n  --- Health Assessment ---")
-        for f in findings:
-            status_icon = {"CRITICAL": "!!!", "WARNING": " ! ", "OPPORTUNITY": " * ", "HEALTHY": " + "}
-            icon = status_icon.get(f["status"], "   ")
-            print(f"  [{icon}] {f['metric']}: {f['message']}")
-            print(f"        Action: {f['action']}")
-
-    print()
+def render(res, fnd, actions, verdict):
+    i, l, rt = res["inputs"], res["ltv"], res["ltv_cac_ratio"]
+    L = [f"Unit economics, period {res['period']}",
+         f"Read: customers {i['total_customers']:g}, new {i['new_customers']:g}, MRR {i['total_mrr']:,.2f}, ARPU {i['arpu']:,.2f}, "
+         f"gross margin {i['gross_margin']*100:.1f}%, S&M {i['sales_marketing_spend']:,.2f}",
+         f"Churn used: {i['monthly_churn_rate']*100:.2f}% ({i['churn_source']})", "",
+         f"CAC                    {n(res['cac'])}",
+         f"LTV simple             {n(l['simple'])}   (LTV:CAC {n(rt['simple'], 'x')})",
+         f"LTV gross-margin adj.  {n(l['gross_margin_adjusted'])}   (LTV:CAC {n(rt['gross_margin_adjusted'], 'x')})",
+         f"LTV discounted 60 mo   {n(l['dcf_60_months'])}   (LTV:CAC {n(rt['dcf_60_months'], 'x')}, {i['annual_discount_rate']*100:.0f}% a year)",
+         f"CAC payback            {n(res['payback_months'], ' months')}",
+         f"Avg lifetime           {n(res['avg_customer_lifetime_months'], ' months')}",
+         f"Monthly contribution   {n(res['monthly_contribution_margin'])}"]
+    if res["magic_number"] is not None:
+        L.append(f"Magic number           {res['magic_number']} (annualised net new MRR / S&M spend for the period)")
+    L.append("")
+    for k, x in enumerate(fnd, 1):
+        L.append(f"{k}. [{x['rule']}] {x['quote']}\n   threshold: {x['threshold']}\n   fix: {x['fix']}")
+    if actions:
+        L.append("\nNext actions:")
+        L += [f"  {k}. {a}" for k, a in enumerate(actions, 1)]
+    L.append(verdict)
+    return "\n".join(L)
 
 
-def interactive_mode() -> Dict[str, Any]:
-    """Collect metrics interactively from stdin."""
-    print("Unit Economics Calculator - Interactive Mode")
-    print("-" * 40)
-    data = {}
-    data["total_customers"] = int(input("Total active customers: "))
-    data["new_customers"] = int(input("New customers this period: "))
-    data["churned_customers"] = int(input("Churned customers this period: "))
-    data["total_mrr"] = float(input("Total MRR ($): "))
-    data["gross_margin"] = float(input("Gross margin (0.0-1.0): "))
-    data["sales_marketing_spend"] = float(input("Sales & marketing spend ($): "))
-    data["period"] = input("Period label (e.g., 2025-Q4): ") or "current"
-    return data
+def interactive() -> Dict[str, Any]:
+    ask = lambda q: input(q)
+    try:
+        return {"total_customers": float(ask("Customers at start of period: ")),
+                "new_customers": float(ask("New customers this period: ")),
+                "churned_customers": float(ask("Churned customers this period: ")),
+                "total_mrr": float(ask("Total MRR: ")), "gross_margin": float(ask("Gross margin (0-1): ")),
+                "sales_marketing_spend": float(ask("Sales & marketing spend for the period: ")),
+                "period": ask("Period label: ") or "unspecified"}
+    except (ValueError, EOFError):
+        raise InputError("interactive answers must be numbers")
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Calculate LTV, CAC, LTV:CAC ratio, and payback period"
-    )
-    parser.add_argument("file", nargs="?", help="JSON file with unit economics data")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument(
-        "--discount-rate", type=float, default=0.10, help="Annual discount rate for DCF LTV (default: 0.10)"
-    )
-    parser.add_argument("--interactive", action="store_true", help="Enter data interactively")
-    args = parser.parse_args()
-
-    if args.interactive:
-        data = interactive_mode()
-    elif args.file:
-        with open(args.file, "r", encoding="utf-8") as f:
-            data = json.load(f)
+def main() -> int:
+    ap = argparse.ArgumentParser(description="LTV, CAC, LTV:CAC and payback from your own figures. Exit 0 clean, 1 findings, 2 unusable input.")
+    ap.add_argument("file", nargs="?", help="JSON file (see module docstring for fields)")
+    ap.add_argument("--format", choices=["text", "human", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--discount-rate", type=float, default=0.10, help="annual discount rate for discounted LTV (default 0.10, an assumption you should set)")
+    ap.add_argument("--interactive", action="store_true", help="type the figures in instead of passing a file")
+    a = ap.parse_args()
+    fmt = "json" if a.json else a.format
+    try:
+        if a.interactive:
+            raw = interactive()
+        elif a.file:
+            try:
+                with open(a.file, encoding="utf-8") as fh:
+                    raw = json.load(fh)
+            except (OSError, UnicodeDecodeError) as e:
+                raise InputError(f"cannot read {a.file}: {e}")
+            except json.JSONDecodeError as e:
+                raise InputError(f"{a.file} is not valid JSON: {e}")
+        else:
+            raise InputError("give a JSON file or --interactive")
+        if not -0.99 < a.discount_rate < 5:
+            raise InputError("--discount-rate must be a fraction such as 0.10")
+        res = compute(validate(raw), a.discount_rate)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    fnd = findings(res)
+    order = ["no-new-customers", "zero-churn", "ltv-cac", "payback", "churn"]
+    actions = [x["fix"] for r in order for x in fnd if x["rule"] == r][:3]
+    verdict = f"FIX {len(fnd)} issue{'s' if len(fnd) != 1 else ''}" if fnd else "PASS"
+    if fmt == "json":
+        print(json.dumps({"unit_economics": res, "findings": fnd, "next_actions": actions, "verdict": verdict}, indent=2))
     else:
-        print("Error: Provide a JSON file or use --interactive mode", file=sys.stderr)
-        sys.exit(1)
-
-    errors = validate_input(data)
-    if errors:
-        for e in errors:
-            print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = calculate_unit_economics(data, args.discount_rate)
-
-    if args.format == "json":
-        output = {"unit_economics": results, "assessment": assess_health(results)}
-        print(json.dumps(output, indent=2, default=str))
-    else:
-        print_human(results)
+        print(render(res, fnd, actions, verdict))
+    return 1 if fnd else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,8 @@
+{"quarter": "Q1 2027",
+ "company_rocks": [
+  {"description": "Reach $3M ARR by Mar 31", "owner": "CRO", "status": "on_track", "due_date": "2027-03-31"},
+  {"description": "Launch enterprise tier by Mar 15", "owner": "CPO", "status": "on_track", "due_date": "2027-03-15"},
+  {"description": "Achieve SOC 2 Type I by Mar 31", "owner": "CISO", "status": "complete", "due_date": "2027-03-31"}],
+ "individual_rocks": [
+  {"description": "Close 3 enterprise deals by Mar 31", "owner": "CRO", "status": "on_track", "due_date": "2027-03-31"},
+  {"description": "Cut MTTR to under 4 hours", "owner": "CTO", "status": "complete", "due_date": "2027-03-31"}]}

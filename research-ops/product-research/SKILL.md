@@ -1,9 +1,10 @@
 ---
 name: product-research
 description: >
-  Continuous product discovery research operations — picking the method that
-  fits the question, recruiting and screening participants, building interview
-  guides, and scoring evidence into insights. Use when planning or running discovery.
+  Continuous product discovery research operations: picks the method that fits
+  the question, validates a recruiting screener, and scores insight confidence
+  from evidence. Use when planning a discovery study, drafting a screener before
+  recruiting opens, or deciding which synthesis claims are strong enough to act on.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -92,8 +93,23 @@ python3 research-ops/product-research/scripts/method_recommender.py \
 
 ```bash
 python3 research-ops/product-research/scripts/screener_validator.py \
-  --input research-ops/product-research/assets/sample_screener.json \
-  --format text
+  --input research-ops/product-research/assets/flawed_screener.json
+```
+
+Real output (excerpt):
+
+```
+Verdict: NOT READY TO FIELD
+
+Findings: 6 fail, 7 warn
+  [FAIL] C2: criterion 'Handles 200+ tickets a week' is not tested by any item — it will not be enforced
+         input: "Handles 200+ tickets a week"
+         fix: write a screener item for C2 and list its id in tested_by, or delete the criterion
+  [FAIL] Q1: item text reveals that it is a trap item — remove the hint
+         input: "Do you use a helpdesk daily? This is a decoy question."
+         fix: reword the question so it does not say it is a decoy or invented
+...
+FIX 6 fail, 7 warn
 ```
 
 ### Workflow 3 — Score insight confidence during synthesis
@@ -113,19 +129,37 @@ python3 research-ops/product-research/scripts/insight_confidence_scorer.py \
   --format text
 ```
 
+## Exit codes
+
+All three scripts share one contract; every command also accepts `--format text|json`
+(`--json` is a legacy alias) and `--output FILE`.
+
+| Code | Meaning |
+|------|---------|
+| 0 | `method_recommender`: a method fits. `screener_validator`: no `fail` findings (warnings allowed; `--strict` makes warnings exit 1). `insight_confidence_scorer`: every insight meets `--min-band`. |
+| 1 | Findings to act on: no method fits the constraints, the screener has `fail` findings, or at least one insight is still a hypothesis. |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, missing required field. One-line message on stderr, no traceback. |
+
+Evidence items must carry an explicit `kind` (observed, artefact, reported, inferred);
+nothing is defaulted. Scoring weights, the 300 sessions-per-week experiment floor and the
+200 incentive threshold are internal heuristics, not published benchmarks.
+
 ## Decision frameworks
 
 ### Method by question type
 
+The mappings and sample sizes below are practitioner heuristics, not sourced benchmarks.
+
+
 | Question type | Example | Primary method | Minimum sample |
 |---------------|---------|----------------|----------------|
-| Generative — what is going on | "How do support agents currently triage tickets?" | **[PROVEN]** Contextual inquiry or semi-structured interview | 6-8 |
-| Evaluative — does this work | "Can users complete onboarding unaided?" | **[PROVEN]** Moderated usability test | 5-8 |
-| Comparative — which is better | "Which of two flows converts?" | **[PROVEN]** A/B experiment | Powered by traffic |
-| Descriptive — how many, how often | "What share of accounts hit this limit?" | **[PROVEN]** Instrumentation or log analysis | Full population |
-| Prioritisation — which matters most | "Which of five problems is most acute?" | **[RECOMMENDED]** Survey with forced trade-offs | 100+ |
-| Desirability — would people want this | "Would customers use X?" | **[RECOMMENDED]** Painted-door or pre-commitment test | Traffic-dependent |
-| Diagnostic — why did this drop | "Why did activation fall 12%?" | **[RECOMMENDED]** Funnel analysis first, then targeted interviews | 5-6 after analysis |
+| Generative — what is going on | "How do support agents currently triage tickets?" | Contextual inquiry or semi-structured interview | 6-8 |
+| Evaluative — does this work | "Can users complete onboarding unaided?" | Moderated usability test | 5-8 |
+| Comparative — which is better | "Which of two flows converts?" | A/B experiment | Powered by traffic |
+| Descriptive — how many, how often | "What share of accounts hit this limit?" | Instrumentation or log analysis | Full population |
+| Prioritisation — which matters most | "Which of five problems is most acute?" | Survey with forced trade-offs | 100+ |
+| Desirability — would people want this | "Would customers use X?" | Painted-door or pre-commitment test | Traffic-dependent |
+| Diagnostic — why did this drop | "Why did activation fall 12%?" | Funnel analysis first, then targeted interviews | 5-6 after analysis |
 
 The pattern worth internalising: **quantitative methods tell you what and how
 many; qualitative methods tell you why and how.** Reaching for interviews to
@@ -141,7 +175,7 @@ most common and most expensive method error in product research.
 | **Costly to reverse** — pricing, data model, public API | Mixed methods; qual for the why, quant for the size | 1-3 weeks |
 | **One-way door** — platform, contract, market entry | Triangulated across 3+ independent sources | Weeks, and worth it |
 
-**[PROVEN]** Match evidence spend to reversibility, not to how interesting the
+Match evidence spend to reversibility, not to how interesting the
 question is. The most common research-ops failure is not too little research —
 it is expensive research on reversible decisions while one-way doors get decided
 on intuition.
@@ -225,9 +259,10 @@ the one-way doors that are currently being decided on nothing at all.
 | `references/method-selection-guide.md` | Every method with cost, sample, output, and the questions it cannot answer |
 | `references/interview-craft.md` | Guide construction, probing technique, moderator failure modes, synthesis mechanics |
 | `assets/interview-guide-template.md` | The structure a semi-structured discovery guide ships in |
-| `assets/sample_research_question.json` | Runnable input for the method recommender |
-| `assets/sample_screener.json` | Runnable input for the screener validator |
-| `assets/sample_evidence.json` | Runnable input for the insight confidence scorer |
+| `assets/sample_*.json` | Sound inputs for each tool (exit 0) |
+| `assets/flawed_*.json` | Deliberately flawed inputs (exit 1) |
+| `assets/malformed_*.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

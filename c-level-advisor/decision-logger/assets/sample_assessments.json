@@ -1,0 +1,4 @@
+{"organization": "Acme", "assessments": [
+ {"title": "Adopt usage-based pricing", "date": "2026-04-10", "scores": {"framing": 8, "alternatives": 8, "information": 7, "reasoning": 8, "commitment": 9, "metacognition": 7}, "outcome": {"success": true}},
+ {"title": "Hire second backend engineer", "date": "2026-05-02", "scores": {"framing": 7, "alternatives": 7, "information": 8, "reasoning": 7, "commitment": 8, "metacognition": 8}}
+]}

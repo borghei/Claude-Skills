@@ -27,7 +27,7 @@ SOURCE_SUFFIXES = {".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rb", ".java", "
 
 
 def is_test_path(path: Path) -> bool:
-    """Return True when a path looks like test code rather than production code."""
+    """Return True when a path (relative to the scanned root) looks like test code."""
     lowered = str(path).lower()
     return any(hint in lowered for hint in TEST_HINTS)
 
@@ -52,7 +52,7 @@ def scan_code(root: str, max_files: int) -> Dict[str, Any]:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        target = test_refs if is_test_path(path) else source_refs
+        target = test_refs if is_test_path(path.relative_to(base)) else source_refs
         for req_id in set(REQ_RE.findall(text)):
             target.setdefault(req_id, []).append(str(path))
     return {"source": source_refs, "tests": test_refs, "files_scanned": scanned}
@@ -179,8 +179,16 @@ def main() -> None:
         raise
     except OSError as exc:
         print(f"error: could not read inputs: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     failed = report["mandatory_coverage_ratio"] < args.min_coverage or report["orphan_annotations"]
+    if args.format == "text":
+        if failed:
+            print(f"\nFIX: mandatory coverage {report['mandatory_coverage_ratio']:.0%} "
+                  f"(required {args.min_coverage:.0%}), {len(report['orphan_annotations'])} orphan annotation(s). "
+                  "Next: annotate each non-covered mandatory requirement ID in code and in a test "
+                  "(a comment containing the REQ-ID); re-point or delete orphans.")
+        else:
+            print(f"\nPASS: mandatory coverage {report['mandatory_coverage_ratio']:.0%}, no orphan annotations")
     sys.exit(1 if failed else 0)
 
 

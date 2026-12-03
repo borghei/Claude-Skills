@@ -1,0 +1,67 @@
+{
+ "total_budget": 600000,
+ "optimization_goal": "roi",
+ "target_cac": 20000,
+ "channels": [
+  {
+   "name": "Paid Search",
+   "current_spend": 159500,
+   "pipeline_generated": 860889,
+   "customers_won": 14,
+   "revenue_attributed": 430444,
+   "saturation_pct": 60,
+   "min_spend": 50000,
+   "max_spend": 250000
+  },
+  {
+   "name": "Content",
+   "current_spend": 199500,
+   "pipeline_generated": 1251241,
+   "customers_won": 21,
+   "revenue_attributed": 625621,
+   "saturation_pct": 30,
+   "min_spend": 40000,
+   "max_spend": 200000
+  },
+  {
+   "name": "LinkedIn Ads",
+   "current_spend": 124500,
+   "pipeline_generated": 489818,
+   "customers_won": 8,
+   "revenue_attributed": 244909,
+   "saturation_pct": 45,
+   "min_spend": 30000,
+   "max_spend": 200000
+  },
+  {
+   "name": "Events",
+   "current_spend": 36500,
+   "pipeline_generated": 266067,
+   "customers_won": 4,
+   "revenue_attributed": 133033,
+   "saturation_pct": 70,
+   "min_spend": 20000,
+   "max_spend": 150000
+  },
+  {
+   "name": "Outbound",
+   "current_spend": 30000,
+   "pipeline_generated": 155185,
+   "customers_won": 3,
+   "revenue_attributed": 51728,
+   "saturation_pct": 40,
+   "min_spend": 30000,
+   "max_spend": 150000
+  },
+  {
+   "name": "Referral",
+   "current_spend": 50000,
+   "pipeline_generated": 1739471,
+   "customers_won": 29,
+   "revenue_attributed": 1159647,
+   "saturation_pct": 20,
+   "min_spend": 5000,
+   "max_spend": 50000
+  }
+ ]
+}

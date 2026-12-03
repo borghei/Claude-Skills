@@ -42,5 +42,6 @@
       "allocation_percent": 50,
       "planned_pto_days": 0
     }
-  ]
+  ],
+  "historical_net_hours": 190
 }

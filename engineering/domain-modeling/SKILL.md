@@ -1,9 +1,10 @@
 ---
 name: domain-modeling
 description: >
-  Keep a project glossary of domain terms and lightweight decision records, and
-  catch banned synonyms in docs and code. Use when terms are used inconsistently,
-  writing a GLOSSARY.md, or recording a design decision.
+  Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate
+  domain terms from transcripts, and lint numbered decision records (ADRs).
+  Use when the same concept has several names, when starting or auditing a
+  GLOSSARY.md, or when recording a design decision.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -64,6 +65,29 @@ python3 engineering/domain-modeling/scripts/adr_lint.py \
   --input engineering/domain-modeling/assets/sample_adr_set.json \
   --next-title "Publish events for billing"
 ```
+
+Real output of the first command (excerpt; exits 1):
+
+```
+Glossary: engineering/domain-modeling/assets/sample_GLOSSARY.md  (11 terms)
+  [ERROR] line 75   Plan: duplicate term (first defined on line 31)
+          fix: Merge the two entries into one, or rename one if they are different concepts.
+  [ERROR] line 9    Customer: avoided alias 'Account' is itself a canonical term; the two meanings collide
+          fix: Remove the alias from Avoid, or split the concepts and cross-reference both definitions.
+...
+Banned aliases in scanned files: 14
+Verdict: FAIL  (4 error(s), 5 warning(s))
+```
+
+Every finding carries a `fix:` line (and a `fix` key under `--format json`).
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no errors and no banned aliases (`glossary_lint`, `adr_lint`); no new candidate terms (`term_extract`). Warnings do not change the code. |
+| 1 | Findings to act on: lint errors or banned-alias uses; new candidate terms needing a decision (`term_extract` prints `Verdict: REVIEW n new candidate(s)`). |
+| 2 | Unusable input, one-line message on stderr: missing or unreadable file, binary or non-UTF-8 text, glossary with no `### Term` entries, empty ADR folder, JSON of the wrong shape, no content words to count, no term reaching `--min-count`, empty `--scan` file, `--min-count` or `--top` below 1. |
 
 ## Workflows
 
@@ -193,7 +217,7 @@ Split into per-context glossaries when a term keeps two definitions that both su
 | `scripts/term_extract.py` | Count content words and two-word phrases in transcripts, docs and code; classify as defined, avoided alias or new; list glossary terms never used | 0 no new candidates, 1 candidates need a decision, 2 input error |
 | `scripts/adr_lint.py` | Check numbering, title/file match, status values, two-way supersession links, required sections, decisive wording, recorded alternatives; `--next-title` prints the next file name | 0 clean, 1 errors, 2 input error |
 
-All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bundle via `--input`.
+All take `--format text|json` (`--json` is a legacy alias). `adr_lint.py` reads `--dir docs/adr` or a JSON bundle via `--input`.
 
 ### Reference Documentation
 
@@ -207,6 +231,9 @@ All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bu
 | `assets/sample_feature_notes.md` | Feature note and code using banned aliases — `--scan` reports 14 uses |
 | `assets/sample_conversation.txt` | Design-session transcript for term extraction |
 | `assets/sample_adr_set.json` | Five decision records with numbering and supersession defects — linter exits 1 |
+| `assets/sound_GLOSSARY.md`, `sound_feature_notes.md`, `sound_adr_set.json`, `sound_notes.txt` | Clean inputs: every tool exits 0 |
+| `assets/malformed_GLOSSARY.md`, `malformed_adr_set.json`, `malformed_notes.txt` | Unusable inputs: every tool exits 2 |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` verifies |
 
 ## Scope & Limitations
 
@@ -222,6 +249,7 @@ All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bu
 - Full domain-driven design facilitation such as event-storming workshops.
 
 **Important Caveats:**
+- Words occurring fewer than `--min-count` times (default 2) are not reported, so a short note can pass with unlisted terms.
 - Extraction is frequency-based with stop-word lists; it surfaces candidates, it does not understand meaning. Person names and everyday verbs can slip through — triage is a human decision.
 - The alias scan matches whole words after splitting identifiers; a banned word inside an unrelated compound (e.g. "billboard" is safe, "billFor" is not) is handled, but quoted text that mentions a banned word on purpose will still be reported.
 - The linters check structure and consistency, not whether a definition is correct.

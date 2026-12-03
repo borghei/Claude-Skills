@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/sample_node_project",
+        "--branches",
+        "main"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/sample_node_project",
+        "--detect-only"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/sample_node_project",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/malformed_project"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pipeline_linter.py",
+      "args": [
+        "assets/sample_workflows/sound-ci.yml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_linter.py",
+      "args": [
+        "assets/sample_workflows/flawed-ci.yml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pipeline_linter.py",
+      "args": [
+        "assets/sample_workflows/malformed-ci.yml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pipeline_linter.py",
+      "args": [
+        "assets/sample_workflows/flawed-ci.yml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/cache_optimizer.py",
+      "args": [
+        "assets/sample_workflows/sound-ci.yml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cache_optimizer.py",
+      "args": [
+        "assets/sample_workflows/flawed-ci.yml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cache_optimizer.py",
+      "args": [
+        "assets/sample_workflows/malformed-ci.yml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cache_optimizer.py",
+      "args": [
+        "assets/sample_workflows/flawed-ci.yml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

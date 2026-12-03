@@ -1,0 +1,8 @@
+{"tests": [
+ {"name": "Exit modal discount copy",
+  "control": {"impressions": 420, "conversions": 12},
+  "variant": {"impressions": 410, "conversions": 17}},
+ {"name": "Full-width banner",
+  "control": {"impressions": 9000, "conversions": 270, "bounce_rate_pct": 38},
+  "variant": {"impressions": 9000, "conversions": 345, "bounce_rate_pct": 49}}
+]}

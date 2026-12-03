@@ -6,9 +6,12 @@ line drift, and changed anchor bodies, and suggests relocations by searching for
 anchor elsewhere in the tree.
 
 Usage:
-  python3 tour_validate.py --tour assets/sample_tour.json --repo .
-  python3 tour_validate.py --tour assets/sample_tour.json --repo . --format json
-  python3 tour_validate.py --tour assets/sample_tour.json --repo . --update > fixed.json
+  python3 tour_validate.py --tour assets/sound_tour.json --repo .
+  python3 tour_validate.py --tour assets/flawed_tour.json --repo . --format json
+  python3 tour_validate.py --tour assets/flawed_tour.json --repo . --update > fixed.json
+
+Exit codes: 0 every anchor resolves (line shifts are cosmetic), 1 deleted/moved/missing/drifted
+stops, 2 unusable tour or repo. With --update: 0 after printing the refreshed tour, 2 on bad input.
 """
 
 from __future__ import annotations
@@ -38,8 +41,12 @@ def load_tour(path: str) -> Dict[str, Any]:
     if not isinstance(stops, list) or not stops:
         raise SystemExit("error: tour must be an object with a non-empty 'stops' list")
     for index, stop in enumerate(stops, start=1):
-        if not isinstance(stop, dict) or not stop.get("path"):
-            raise SystemExit(f"error: stop {index} is missing a 'path' field")
+        if not isinstance(stop, dict):
+            raise SystemExit(f"error: stop {index} must be an object, got {type(stop).__name__}")
+        if not isinstance(stop.get("path"), str) or not stop["path"].strip():
+            raise SystemExit(f"error: stop {index} is missing a string 'path' field")
+        if isinstance(stop.get("line"), bool) or not isinstance(stop.get("line", 0), int):
+            raise SystemExit(f"error: stop {index} has a non-integer 'line': {stop['line']!r}")
     return tour
 
 
@@ -119,10 +126,15 @@ def validate_stop(stop: Dict[str, Any], root: Path, max_files: int) -> Dict[str,
         "fingerprint": stop.get("fingerprint"),
         "suggestions": [],
     }
+    if not target.resolve().is_relative_to(root.resolve()):
+        raise SystemExit(f"error: stop path escapes the repository: {rel}")
     if not target.is_file():
         result["status"] = "deleted"
         result["detail"] = "file does not exist at the recorded path"
         result["suggestions"] = search_relocation(root, anchor, rel, max_files)
+        result["fix"] = (f"change 'path' to {result['suggestions'][0]} and re-run with --update"
+                         if result["suggestions"] else
+                         f"remove stop '{result['title']}' or point it at the file that replaced {rel}")
         return result
     if not anchor:
         result["detail"] = "file exists; no anchor recorded, so drift cannot be detected"
@@ -136,6 +148,9 @@ def validate_stop(stop: Dict[str, Any], root: Path, max_files: int) -> Dict[str,
         if not result["suggestions"]:
             result["status"] = "missing-anchor"
             result["detail"] = f"anchor '{anchor}' not found anywhere in the tree — renamed or deleted"
+            result["fix"] = f"set 'anchor' to the symbol's new name in {rel}, or remove the stop"
+        else:
+            result["fix"] = f"change 'path' to {result['suggestions'][0]} and re-run with --update"
         return result
 
     start, _, body = span
@@ -144,7 +159,8 @@ def validate_stop(stop: Dict[str, Any], root: Path, max_files: int) -> Dict[str,
     recorded = stop.get("fingerprint")
     if recorded and recorded != current:
         result["status"] = "drifted"
-        result["detail"] = "anchor body changed since the tour was written — re-read the note"
+        result["detail"] = f"anchor body changed (fingerprint {recorded} -> {current}) — re-read the note"
+        result["fix"] = "re-read the stop's note against the current code, edit it if the reasoning changed, then run --update"
     elif stop.get("line") and abs(int(stop["line"]) - start) > 0:
         result["status"] = "shifted"
         result["detail"] = f"anchor moved from line {stop['line']} to {start} (content unchanged)"
@@ -162,12 +178,14 @@ def validate_tour(tour: Dict[str, Any], repo: str, max_files: int) -> Dict[str, 
     for item in results:
         counts[item["status"]] = counts.get(item["status"], 0) + 1
     broken = sum(count for status, count in counts.items() if status not in ("ok", "shifted"))
+    unanchored = sum(1 for r in results if not r["anchor"] and r["status"] == "ok")
     return {
         "tour": tour.get("title", "untitled tour"),
         "repo": str(root),
         "total_stops": len(results),
         "status_counts": counts,
         "broken_stops": broken,
+        "unanchored_stops": unanchored,
         "health": round(counts.get("ok", 0) / len(results), 2) if results else 0.0,
         "stops": sorted(results, key=lambda r: STATUS_ORDER[r["status"]]),
     }
@@ -201,8 +219,13 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(f"                 {item['detail']}")
         for suggestion in item["suggestions"][:3]:
             print(f"                 -> maybe now at: {suggestion}")
-    if report["broken_stops"] == 0:
-        print("Every anchor resolves. Line shifts, if any, are cosmetic.")
+        if item.get("fix"):
+            print(f"                 fix: {item['fix']}")
+    if report["unanchored_stops"]:
+        print(f"note: {report['unanchored_stops']} stop(s) have no anchor, so their drift cannot be detected")
+    n = report["broken_stops"]
+    print("PASS: every anchor resolves; line shifts, if any, are cosmetic." if n == 0
+          else f"FIX {n} broken stop{'s' if n != 1 else ''}")
 
 
 def main() -> None:
@@ -230,6 +253,10 @@ def main() -> None:
     except OSError as exc:
         print(f"error: could not validate tour: {exc}", file=sys.stderr)
         sys.exit(2)
+    if args.update:
+        if report["broken_stops"]:
+            print(f"note: {report['broken_stops']} stop(s) could not be refreshed and are unchanged", file=sys.stderr)
+        sys.exit(0)
     sys.exit(1 if report["broken_stops"] else 0)
 
 

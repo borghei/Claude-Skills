@@ -1,0 +1,29 @@
+{
+  "stages": [
+    "Visit",
+    "Signup",
+    "Activation",
+    "Trial",
+    "Paid"
+  ],
+  "segments": {
+    "organic": {
+      "counts": [
+        5000,
+        2800,
+        1600,
+        850,
+        420
+      ]
+    },
+    "paid": {
+      "counts": [
+        3000,
+        1500,
+        850,
+        450,
+        40
+      ]
+    }
+  }
+}

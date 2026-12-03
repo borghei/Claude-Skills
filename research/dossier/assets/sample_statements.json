@@ -1,0 +1,6 @@
+{"dossier_subject": "Northwind Freight (sample)",
+ "statements": [
+  {"id": "S-001", "text": "Northwind Freight was founded in 2011 and is headquartered in Rotterdam.", "claimed_category": "fact", "sources_count": 2},
+  {"id": "S-002", "text": "Inference: Hiring of three enterprise account executives indicates a move upmarket.", "claimed_category": "inference", "explicitly_labeled": true, "sources_count": 1},
+  {"id": "S-003", "text": "Speculation: Northwind may pursue an acquisition of a regional carrier.", "claimed_category": "speculation", "explicitly_labeled": true}
+ ]}

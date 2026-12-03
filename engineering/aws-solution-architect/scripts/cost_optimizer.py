@@ -6,6 +6,16 @@ Provides cost-saving recommendations for startup budgets.
 from typing import Dict, List, Any, Optional
 
 
+def _label(kind, item):
+    """'Bucket logs' when the item has a name, else just 'Bucket' (no placeholder text)."""
+    name = item.get("name")
+    return f"{kind} {name}" if name else kind
+
+
+def _named(item):
+    return f" {item['name']}" if item.get("name") else ""
+
+
 class CostOptimizer:
     """Analyze AWS costs and provide optimization recommendations."""
 
@@ -69,12 +79,15 @@ class CostOptimizer:
             # Check for idle instances
             idle_count = sum(1 for inst in ec2_instances if inst.get('cpu_utilization', 100) < 10)
             if idle_count > 0:
-                idle_cost = idle_count * 50  # Assume $50/month per idle instance
+                idle_cost = sum(inst.get('monthly_cost', 0) * 0.5 for inst in ec2_instances
+                                if inst.get('cpu_utilization', 100) < 10)  # heuristic: downsizing halves cost
                 savings += idle_cost
                 self.recommendations.append({
                     'service': 'EC2',
                     'type': 'Idle Resources',
-                    'issue': f'{idle_count} EC2 instances with <10% CPU utilization',
+                    'issue': 'EC2 instances with <10% CPU utilization: ' + ', '.join(
+                        f"{i.get('type') or 'instance'} ({i.get('cpu_utilization')}% CPU)" for i in ec2_instances
+                        if i.get('cpu_utilization', 100) < 10),
                     'recommendation': 'Stop or terminate idle instances, or downsize to smaller instance types',
                     'potential_savings': idle_cost,
                     'priority': 'high'
@@ -83,7 +96,8 @@ class CostOptimizer:
             # Check for Savings Plans / Reserved Instances
             on_demand_count = sum(1 for inst in ec2_instances if inst.get('pricing', 'on-demand') == 'on-demand')
             if on_demand_count >= 2:
-                ri_savings = on_demand_count * 50 * 0.30  # 30% savings with RIs
+                ri_savings = sum(i.get('monthly_cost', 0) for i in ec2_instances
+                                 if i.get('pricing', 'on-demand') == 'on-demand') * 0.30  # heuristic 30%; AWS lists higher for longer terms
                 savings += ri_savings
                 self.recommendations.append({
                     'service': 'EC2',
@@ -99,7 +113,7 @@ class CostOptimizer:
         if lambda_functions:
             oversized = sum(1 for fn in lambda_functions if fn.get('memory_mb', 128) > 512 and fn.get('avg_memory_used_mb', 0) < 256)
             if oversized > 0:
-                lambda_savings = oversized * 5  # Assume $5/month per oversized function
+                lambda_savings = 0.0  # cost per function is not in the input; not estimated
                 savings += lambda_savings
                 self.recommendations.append({
                     'service': 'Lambda',
@@ -128,7 +142,7 @@ class CostOptimizer:
                 self.recommendations.append({
                     'service': 'S3',
                     'type': 'Lifecycle Policy',
-                    'issue': f'Bucket {bucket.get("name", "unknown")} ({size_gb} GB) has no lifecycle policy',
+                    'issue': f'{_label("Bucket", bucket)} ({size_gb} GB) has no lifecycle policy',
                     'recommendation': 'Implement lifecycle policy: Transition to IA after 30 days, Glacier after 90 days',
                     'potential_savings': lifecycle_savings,
                     'priority': 'medium'
@@ -141,7 +155,7 @@ class CostOptimizer:
                 self.recommendations.append({
                     'service': 'S3',
                     'type': 'Storage Class',
-                    'issue': f'Large bucket ({size_gb} GB) using STANDARD storage',
+                    'issue': f'Large bucket{_named(bucket)} ({size_gb} GB) using STANDARD storage',
                     'recommendation': 'Enable S3 Intelligent-Tiering for automatic cost optimization',
                     'potential_savings': tiering_savings,
                     'priority': 'high'
@@ -162,7 +176,7 @@ class CostOptimizer:
                 self.recommendations.append({
                     'service': 'RDS',
                     'type': 'Idle Resource',
-                    'issue': f'Database {db.get("name", "unknown")} has <10 connections/day',
+                    'issue': f'{_label("Database", db)} has <10 connections/day',
                     'recommendation': 'Stop database if not needed, or take final snapshot and delete',
                     'potential_savings': db_cost * 0.8,
                     'priority': 'high'
@@ -175,7 +189,7 @@ class CostOptimizer:
                 self.recommendations.append({
                     'service': 'RDS Aurora',
                     'type': 'Serverless Migration',
-                    'issue': f'Aurora instance {db.get("name", "unknown")} has low utilization (<30%)',
+                    'issue': f'{_label("Aurora instance", db)} has low utilization (<30%)',
                     'recommendation': 'Migrate to Aurora Serverless v2 for auto-scaling and pay-per-use',
                     'potential_savings': serverless_savings,
                     'priority': 'medium'
@@ -195,7 +209,7 @@ class CostOptimizer:
                     self.recommendations.append({
                         'service': 'DynamoDB',
                         'type': 'Billing Mode',
-                        'issue': f'Table {table.get("name", "unknown")} has low utilization with provisioned capacity',
+                        'issue': f'{_label("Table", table)} has low utilization with provisioned capacity',
                         'recommendation': 'Switch to On-Demand billing mode for variable workloads',
                         'potential_savings': on_demand_savings,
                         'priority': 'medium'
@@ -211,12 +225,12 @@ class CostOptimizer:
         if len(nat_gateways) > 1:
             multi_az = self.resources.get('multi_az_required', False)
             if not multi_az:
-                nat_savings = (len(nat_gateways) - 1) * 45  # $45/month per NAT Gateway
+                nat_savings = sum(n.get('monthly_cost', 0) for n in nat_gateways[1:])
                 savings += nat_savings
                 self.recommendations.append({
                     'service': 'NAT Gateway',
                     'type': 'Resource Consolidation',
-                    'issue': f'{len(nat_gateways)} NAT Gateways deployed (multi-AZ not required)',
+                    'issue': f'{len(nat_gateways)} NAT Gateways deployed, multi_az_required=false',
                     'recommendation': 'Use single NAT Gateway in dev/staging, or consider VPC endpoints for AWS services',
                     'potential_savings': nat_savings,
                     'priority': 'high'
@@ -246,14 +260,14 @@ class CostOptimizer:
         # Check for CloudWatch Logs retention
         log_groups = self.resources.get('cloudwatch_log_groups', [])
         for log in log_groups:
-            if log.get('retention_days', 1) == -1:  # Never expire
+            if log.get('retention_days') in (-1, 0, None):  # CloudWatch never-expire; 0/null in exports
                 log_size_gb = log.get('size_gb', 1)
                 retention_savings = log_size_gb * 0.50 * 0.7  # 70% savings with 7-day retention
                 savings += retention_savings
                 self.recommendations.append({
                     'service': 'CloudWatch Logs',
                     'type': 'Retention Policy',
-                    'issue': f'Log group {log.get("name", "unknown")} has infinite retention',
+                    'issue': f'{_label("Log group", log)} ({log.get("size_gb", "?")} GB) has retention_days={log.get("retention_days")} (never expires)',
                     'recommendation': 'Set retention to 7 days for non-compliance logs, 30 days for production',
                     'potential_savings': retention_savings,
                     'priority': 'low'
@@ -362,48 +376,114 @@ EXAMPLE_RESOURCES = {
 }
 
 
+def _fail(msg):
+    import sys
+    print(f"Error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+KNOWN_KEYS = {"ec2_instances", "lambda_functions", "s3_buckets", "rds_instances", "dynamodb_tables",
+              "nat_gateways", "vpc_endpoints", "s3_data_transfer_gb", "cloudwatch_log_groups",
+              "elastic_ips", "has_budget_alerts", "has_cost_explorer", "multi_az_required"}
+
+
+LIST_KEYS = ("ec2_instances", "lambda_functions", "s3_buckets", "rds_instances", "dynamodb_tables",
+             "nat_gateways", "cloudwatch_log_groups", "elastic_ips", "vpc_endpoints")
+NUM_FIELDS = ("monthly_cost", "cpu_utilization", "size_gb", "memory_mb", "avg_memory_used_mb",
+              "connections_per_day", "utilization", "read_capacity_units", "write_capacity_units",
+              "utilization_percentage", "retention_days")
+
+
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _validate(resources, path):
+    """Exit 2 with a one-line message when a known key has the wrong shape."""
+    for k in LIST_KEYS:
+        if k not in resources:
+            continue
+        v = resources[k]
+        if not isinstance(v, list):
+            _fail(f"{path}: '{k}' must be a list, got {type(v).__name__}")
+        for n, item in enumerate(v):
+            if k == "vpc_endpoints":
+                continue
+            if not isinstance(item, dict):
+                _fail(f"{path}: {k}[{n}] must be an object, got {type(item).__name__}")
+            for f in NUM_FIELDS:
+                if f in item and item[f] is not None and not _is_num(item[f]):
+                    _fail(f"{path}: {k}[{n}].{f} must be a number, got {item[f]!r}")
+    if "s3_data_transfer_gb" in resources and not _is_num(resources["s3_data_transfer_gb"]):
+        _fail(f"{path}: 's3_data_transfer_gb' must be a number, got {resources['s3_data_transfer_gb']!r}")
+
+
 def main():
     import argparse
     import json
+    import sys
 
-    parser = argparse.ArgumentParser(description="Find AWS cost savings in a description of current resources.")
+    parser = argparse.ArgumentParser(
+        description="Find AWS cost savings in a description of current resources. "
+                    "Exit 0 = nothing to fix, 1 = savings or hygiene findings, 2 = unusable input.")
+    parser.add_argument("resources_pos", nargs="?", metavar="RESOURCES", help="Resources JSON (same as --resources)")
     parser.add_argument("--resources", help="Current resources JSON (see --example for the shape)")
     parser.add_argument("--monthly-spend", type=float, help="Current monthly AWS spend in USD")
     parser.add_argument("--example", action="store_true", help="Print an example resources file and exit")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
 
     if args.example:
         print(json.dumps(EXAMPLE_RESOURCES, indent=2))
         return
-    if not args.resources or args.monthly_spend is None:
-        parser.error("--resources and --monthly-spend are required (or use --example)")
+    path = args.resources or args.resources_pos
+    if not path or args.monthly_spend is None:
+        _fail("a resources file and --monthly-spend are required (or use --example for the shape)")
+    if args.monthly_spend <= 0:
+        _fail(f"--monthly-spend must be positive, got {args.monthly_spend}")
     try:
-        with open(args.resources) as f:
+        with open(path) as f:
             resources = json.load(f)
     except (OSError, ValueError) as e:
-        parser.error(f"cannot read {args.resources}: {e}")
+        _fail(f"cannot read {path}: {e}")
     if not isinstance(resources, dict):
-        parser.error(f"{args.resources} must contain a JSON object (see --example)")
+        _fail(f"{path} must contain a JSON object (see --example)")
+    recognised = sorted(set(resources) & KNOWN_KEYS)
+    if not recognised:
+        _fail(f"{path} has none of the expected keys ({', '.join(sorted(KNOWN_KEYS))})")
+    unknown = sorted(set(resources) - KNOWN_KEYS)
+    _validate(resources, path)
+    listed = sum(i.get("monthly_cost", 0) for k in ("ec2_instances", "rds_instances", "nat_gateways")
+                 for i in resources.get(k, []))
+    if listed > args.monthly_spend:
+        _fail(f"listed resource costs (${listed:,.0f}) exceed --monthly-spend (${args.monthly_spend:,.0f}); check the inputs")
 
     optimizer = CostOptimizer(resources, args.monthly_spend)
     result = optimizer.analyze_and_optimize()
-    checklist = optimizer.generate_optimization_checklist()
-    if args.format == "json":
-        print(json.dumps({"analysis": result, "checklist": checklist}, indent=2, default=str))
-        return
-    for key, value in result.items():
-        if isinstance(value, list):
-            print(f"{key}:")
-            for item in value:
-                if isinstance(item, dict):
-                    title = item.get("recommendation") or item.get("title") or item.get("action") or json.dumps(item, default=str)
-                    saving = item.get("potential_savings") or item.get("savings")
-                    print(f"  - {title}" + (f" (saves ~${saving:,.0f}/month)" if isinstance(saving, (int, float)) else ""))
-                else:
-                    print(f"  - {item}")
-        else:
-            print(f"{key}: {value}")
+    recs = result["recommendations"]
+    verdict = f"FIX {len(recs)} finding{'s' if len(recs) != 1 else ''}" if recs else "PASS"
+    actions = sorted(recs, key=lambda r: -r.get("potential_savings", 0))[:3]
+    code = 1 if recs else 0
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "read": {"keys": recognised, "ignored_keys": unknown},
+                          "analysis": result, "next_actions": [r["recommendation"] for r in actions],
+                          "checklist": optimizer.generate_optimization_checklist()}, indent=2, default=str))
+        sys.exit(code)
+    print(f"{verdict}: potential savings ${result['potential_monthly_savings']:,.2f}/month "
+          f"of ${args.monthly_spend:,.2f} ({result['savings_percentage']}%)")
+    print(f"Read: {', '.join(recognised)}" + (f"; ignored unknown keys: {', '.join(unknown)}" if unknown else ""))
+    print("Savings are heuristics (flat percentages of the costs you supplied), not AWS quotes.")
+    for r in recs:
+        sv = r.get("potential_savings", 0)
+        print(f"- [{r['priority']}] {r['service']}: {r['issue']}\n    Fix: {r['recommendation']}"
+              + (f" (saves ~${sv:,.0f}/month)" if sv else ""))
+    if actions:
+        print("Next actions:")
+        for n, r in enumerate(actions, 1):
+            print(f"  {n}. {r['recommendation']}")
+    sys.exit(code)
 
 
 if __name__ == "__main__":

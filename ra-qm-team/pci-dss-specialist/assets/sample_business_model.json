@@ -1,0 +1,38 @@
+{
+  "organization": "Acme Webshop",
+  "business_type": "e-commerce",
+  "payment_channels": [
+    "web"
+  ],
+  "card_present": false,
+  "card_not_present": true,
+  "stores_pan": false,
+  "processes_pan": false,
+  "transmits_pan": false,
+  "payment_processor": "Hosted PSP",
+  "uses_iframe_redirect": true,
+  "uses_p2pe": false,
+  "network_segmentation_implemented": true,
+  "annual_transactions": 500000,
+  "card_brands": [
+    "visa",
+    "mastercard"
+  ],
+  "systems": [
+    {
+      "name": "web-frontend",
+      "type": "web_server",
+      "handles_cardholder_data": false,
+      "connected_to_cde": false,
+      "security_impacting": true,
+      "description": "Shop front end embedding the PSP iframe"
+    },
+    {
+      "name": "hr-wiki",
+      "type": "saas",
+      "handles_cardholder_data": false,
+      "connected_to_cde": false,
+      "security_impacting": false
+    }
+  ]
+}

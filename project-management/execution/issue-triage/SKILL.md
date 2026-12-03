@@ -2,8 +2,9 @@
 name: issue-triage
 description: >
   Move engineering issues and external PRs through a triage state machine and
-  write agent-ready briefs. Use when clearing a triage queue, deciding if a
-  report is real or wanted, or handing an issue to a coding agent.
+  write agent-ready briefs; two scripts audit a triage export and lint briefs.
+  Use when clearing a triage queue, deciding if a report is real or wanted,
+  auditing label/state hygiene, or handing an issue to a coding agent.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -48,22 +49,30 @@ Audit a triage export against the state machine (exit 1 = violations):
 
 ```bash
 python3 project-management/execution/issue-triage/scripts/triage_state_validator.py \
-  --input project-management/execution/issue-triage/assets/sample_triage_history_clean.json --today 2026-11-08
-# assets/sample_triage_history.json is the flawed export: exits 1 with 10 errors
+  project-management/execution/issue-triage/assets/sample_triage_history.json
 ```
+
+Real output (excerpt; the flawed sample exits 1 with 10 errors, each with a fix line):
+
+```text
+Triage state validation: FAIL  (7 items, as of 2026-11-03)
+Queue: accepted=1, already-implemented=1, duplicate=1, needs-info=1, out-of-scope=1, ready-for-agent=1, ready-for-human=1
+Errors: 10  Warnings: 0
+  [error] #231       skipped-repro        bug accepted with no reproduction on record
+               fix: reproduce the bug (or verify the PR diff) and record a 'reproduced' transition before 'accepted'
+  [error] #235       stale-needs-info     in needs-info 32 days (close policy 21); close as stale-closed
+```
+
+`assets/sample_triage_history_clean.json` exits 0 and ends with `PASS`. Pass `--today YYYY-MM-DD` to fix the reference date (default: newest transition in the file, never the clock).
 
 Lint briefs before an item moves to `ready-for-*` (exit 1 = not hand-off ready):
 
 ```bash
 python3 project-management/execution/issue-triage/scripts/agent_brief_linter.py \
-  --input project-management/execution/issue-triage/assets/sample_agent_brief_clean.md --format json
+  project-management/execution/issue-triage/assets/sample_agent_briefs.json --format json
 ```
 
-A clean export prints:
-
-```text
-Triage state validation: PASS  (5 items, as of 2026-11-08)
-```
+Input is positional or `--input`; `--format text|json` (`--json` is an alias). Both tools print a `fix:` line per finding.
 
 ## Tools Overview
 
@@ -78,7 +87,7 @@ Triage state validation: PASS  (5 items, as of 2026-11-08)
 |---|---|
 | 0 | No error findings (warnings allowed) |
 | 1 | Gate failed: at least one error finding — the flawed samples exit 1 by design |
-| 2 | Input missing, unreadable, or not the expected shape |
+| 2 | Input missing, unreadable, empty, or not the expected shape (one-line `error:` on stderr, no traceback). Samples: `assets/malformed_*` |
 
 ## Workflow
 
@@ -131,6 +140,8 @@ Triage state validation: PASS  (5 items, as of 2026-11-08)
 | `scripts/*.py` | The two gates above |
 | `assets/sample_triage_history*.json` | Flawed (exit 1) and `_clean` (exit 0) exports |
 | `assets/sample_agent_briefs.json`, `sample_agent_brief_clean.md` | Flawed (exit 1) and clean (exit 0) briefs |
+| `assets/malformed_*` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/*_template.md` | Agent brief, triage notes, register entry, label scheme |
 
 ## Reference Documentation

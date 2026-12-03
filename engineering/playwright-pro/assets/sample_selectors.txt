@@ -1,0 +1,4 @@
+# type:value:propertyName[:roleName]
+role:button:submitButton:Place order
+label:Card number:cardNumberInput
+testid:order-summary:orderSummary

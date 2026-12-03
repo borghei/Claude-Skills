@@ -14,7 +14,11 @@ Usage:
 import argparse
 import json
 import statistics
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sprint_io import InputError, clean_sprints, finding, load_object, number, render_findings, verdict  # noqa: E402
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -128,6 +132,7 @@ class SprintHealthData:
         self.team_size: int = data.get("team_size", 0)
         self.working_days: int = data.get("working_days", 10)
         
+        self._raw = data
         # Commitment and delivery
         self.planned_points: int = data.get("planned_points", 0)
         self.completed_points: int = data.get("completed_points", 0)
@@ -139,10 +144,11 @@ class SprintHealthData:
         self.stories: List[Story] = [Story(story) for story in story_data]
         
         # Blockers
-        self.blockers: List[Dict[str, Any]] = data.get("blockers", [])
+        self.blockers_reported: bool = isinstance(data.get("blockers"), list)
+        self.blockers: List[Dict[str, Any]] = data.get("blockers") if self.blockers_reported else []
         
         # Ceremonies
-        self.ceremonies: Dict[str, Any] = data.get("ceremonies", {})
+        self.ceremonies: Dict[str, Any] = data.get("ceremonies") if isinstance(data.get("ceremonies"), dict) else {}
         
         # Calculate derived metrics
         self._calculate_derived_metrics()
@@ -156,7 +162,8 @@ class SprintHealthData:
         
         # Scope change
         total_scope_change = self.added_points + self.removed_points
-        self.scope_change_ratio = total_scope_change / max(self.planned_points, 1)
+        has_scope = number(self._raw.get("added_points")) is not None and number(self._raw.get("removed_points")) is not None
+        self.scope_change_ratio = total_scope_change / max(self.planned_points, 1) if has_scope else None
         
         # Story completion distribution
         total_stories = len(self.stories)
@@ -182,16 +189,24 @@ class HealthScoreResult:
         self.trend_analysis: Dict[str, Any] = {}
         self.recommendations: List[str] = []
         self.detailed_metrics: Dict[str, Any] = {}
+        self.findings: List[Dict[str, str]] = []
+        self.data_read: Dict[str, Any] = {}
+        self.weight_scored: float = 0.0
 
 
 # ---------------------------------------------------------------------------
 # Scoring Functions
 # ---------------------------------------------------------------------------
 
+def _missing(reason: str) -> Dict[str, Any]:
+    """A dimension with no usable data: not scored, excluded from the overall score."""
+    return {"score": None, "grade": "not_scored", "details": f"not scored: {reason}"}
+
+
 def score_commitment_reliability(sprints: List[SprintHealthData]) -> Dict[str, Any]:
     """Score commitment reliability across sprints."""
     if not sprints:
-        return {"score": 0, "grade": "insufficient_data"}
+        return _missing("no sprints")
     
     commitment_ratios = [sprint.commitment_ratio for sprint in sprints]
     avg_commitment = statistics.mean(commitment_ratios)
@@ -218,9 +233,11 @@ def score_commitment_reliability(sprints: List[SprintHealthData]) -> Dict[str, A
 def score_scope_stability(sprints: List[SprintHealthData]) -> Dict[str, Any]:
     """Score scope stability (low scope change is better)."""
     if not sprints:
-        return {"score": 0, "grade": "insufficient_data"}
+        return _missing("no sprints")
     
-    scope_change_ratios = [sprint.scope_change_ratio for sprint in sprints]
+    scope_change_ratios = [sprint.scope_change_ratio for sprint in sprints if sprint.scope_change_ratio is not None]
+    if not scope_change_ratios:
+        return _missing("no sprint has both added_points and removed_points")
     avg_scope_change = statistics.mean(scope_change_ratios)
     
     # For scope change, lower is better, so invert the scoring
@@ -249,29 +266,29 @@ def score_scope_stability(sprints: List[SprintHealthData]) -> Dict[str, Any]:
 def score_blocker_resolution(sprints: List[SprintHealthData]) -> Dict[str, Any]:
     """Score blocker resolution efficiency."""
     if not sprints:
-        return {"score": 0, "grade": "insufficient_data"}
+        return _missing("no sprints")
     
+    if not any(sprint.blockers_reported for sprint in sprints):
+        return _missing("no 'blockers' field in any sprint (use an empty list if there were none)")
+
     all_blockers = []
     for sprint in sprints:
-        all_blockers.extend(sprint.blockers)
-    
+        all_blockers.extend(b for b in sprint.blockers if isinstance(b, dict))
+
     if not all_blockers:
         return {
             "score": 100,
             "grade": "excellent",
             "average_resolution_time": 0,
-            "details": "No blockers reported"
+            "details": "No blockers reported (empty blockers list in the data)"
         }
-    
-    # Calculate average resolution time
-    resolution_times = []
-    for blocker in all_blockers:
-        resolution_time = blocker.get("resolution_days", 0)
-        if resolution_time > 0:
-            resolution_times.append(resolution_time)
-    
+
+    # Average resolution time over blockers that carry resolution_days (0 days counts)
+    resolution_times = [number(b.get("resolution_days")) for b in all_blockers
+                        if number(b.get("resolution_days")) is not None]
+
     if not resolution_times:
-        return {"score": 50, "grade": "fair", "details": "No resolution time data"}
+        return _missing(f"{len(all_blockers)} blocker(s) but none has resolution_days")
     
     avg_resolution_time = statistics.mean(resolution_times)
     
@@ -293,14 +310,14 @@ def score_blocker_resolution(sprints: List[SprintHealthData]) -> Dict[str, Any]:
         "average_resolution_time": avg_resolution_time,
         "total_blockers": len(all_blockers),
         "resolved_blockers": len(resolution_times),
-        "details": f"Average resolution: {avg_resolution_time:.1f} days from {len(all_blockers)} blockers"
+        "details": f"Average resolution: {avg_resolution_time:.1f} days over {len(resolution_times)} of {len(all_blockers)} blockers with resolution_days"
     }
 
 
 def score_ceremony_engagement(sprints: List[SprintHealthData]) -> Dict[str, Any]:
     """Score team engagement in scrum ceremonies."""
     if not sprints:
-        return {"score": 0, "grade": "insufficient_data"}
+        return _missing("no sprints")
     
     ceremony_scores = []
     ceremony_details = {}
@@ -311,11 +328,15 @@ def score_ceremony_engagement(sprints: List[SprintHealthData]) -> Dict[str, Any]
         
         for ceremony_name, ceremony_data in ceremonies.items():
             if isinstance(ceremony_data, dict):
-                attendance_rate = ceremony_data.get("attendance_rate", 0)
-                engagement_score = ceremony_data.get("engagement_score", 0)
-                
-                # Weight attendance more heavily than engagement
-                ceremony_score = (attendance_rate * 0.7) + (engagement_score * 0.3)
+                attendance_rate = number(ceremony_data.get("attendance_rate"))
+                engagement_score = number(ceremony_data.get("engagement_score"))
+                if attendance_rate is None:
+                    continue  # no attendance recorded: skip, do not score as 0
+                # Weight attendance more heavily than engagement (heuristic 70/30)
+                if engagement_score is None:
+                    ceremony_score = attendance_rate
+                else:
+                    ceremony_score = (attendance_rate * 0.7) + (engagement_score * 0.3)
                 sprint_ceremony_scores.append(ceremony_score)
                 
                 if ceremony_name not in ceremony_details:
@@ -331,7 +352,7 @@ def score_ceremony_engagement(sprints: List[SprintHealthData]) -> Dict[str, Any]
             ceremony_scores.append(statistics.mean(sprint_ceremony_scores))
     
     if not ceremony_scores:
-        return {"score": 50, "grade": "fair", "details": "No ceremony data available"}
+        return _missing("no ceremonies with attendance_rate")
     
     avg_ceremony_score = statistics.mean(ceremony_scores)
     
@@ -350,7 +371,7 @@ def score_ceremony_engagement(sprints: List[SprintHealthData]) -> Dict[str, Any]
 def score_story_completion_distribution(sprints: List[SprintHealthData]) -> Dict[str, Any]:
     """Score how well stories are completed vs. partially done."""
     if not sprints:
-        return {"score": 0, "grade": "insufficient_data"}
+        return _missing("no sprints")
     
     completion_ratios = []
     story_analysis = {
@@ -370,7 +391,7 @@ def score_story_completion_distribution(sprints: List[SprintHealthData]) -> Dict
             story_analysis["blocked_stories"] += sum(1 for s in sprint.stories if s.is_blocked)
     
     if not completion_ratios:
-        return {"score": 50, "grade": "fair", "details": "No story data available"}
+        return _missing("no stories listed")
     
     avg_completion_ratio = statistics.mean(completion_ratios)
     
@@ -395,7 +416,7 @@ def score_story_completion_distribution(sprints: List[SprintHealthData]) -> Dict
 def score_velocity_predictability(sprints: List[SprintHealthData]) -> Dict[str, Any]:
     """Score velocity predictability based on coefficient of variation."""
     if len(sprints) < 2:
-        return {"score": 50, "grade": "fair", "details": "Insufficient sprints for predictability analysis"}
+        return _missing("needs at least 2 sprints")
     
     velocities = [sprint.completed_points for sprint in sprints]
     mean_velocity = statistics.mean(velocities)
@@ -463,56 +484,81 @@ def _score_to_grade(score: float) -> str:
 # ---------------------------------------------------------------------------
 
 def analyze_sprint_health(data: Dict[str, Any]) -> HealthScoreResult:
-    """Perform comprehensive sprint health analysis."""
+    """Score sprint health on validated input. Raises InputError for unusable input."""
     result = HealthScoreResult()
-    
-    try:
-        # Parse sprint data
-        sprint_records = data.get("sprints", [])
-        sprints = [SprintHealthData(record) for record in sprint_records]
-        
-        if not sprints:
-            raise ValueError("No sprint data found")
-        
-        # Sort by sprint number
-        sprints.sort(key=lambda s: s.sprint_number)
-        
-        # Calculate dimension scores
-        dimensions = {
-            "commitment_reliability": score_commitment_reliability,
-            "scope_stability": score_scope_stability,
-            "blocker_resolution": score_blocker_resolution,
-            "ceremony_engagement": score_ceremony_engagement,
-            "story_completion_distribution": score_story_completion_distribution,
-            "velocity_predictability": score_velocity_predictability,
-        }
-        
-        weighted_scores = []
-        
-        for dimension_name, scoring_func in dimensions.items():
-            dimension_result = scoring_func(sprints)
-            result.dimension_scores[dimension_name] = dimension_result
-            
-            # Calculate weighted contribution
-            weight = HEALTH_DIMENSIONS[dimension_name]["weight"]
-            weighted_score = dimension_result["score"] * weight
-            weighted_scores.append(weighted_score)
-        
-        # Calculate overall score
-        result.overall_score = sum(weighted_scores)
-        result.health_grade = _score_to_grade(result.overall_score)
-        
-        # Generate detailed metrics
-        result.detailed_metrics = _generate_detailed_metrics(sprints)
-        
-        # Generate recommendations
-        result.recommendations = _generate_health_recommendations(result)
-        
-    except Exception as e:
-        result.dimension_scores = {"error": str(e)}
-        result.overall_score = 0
-    
+    records, notes = clean_sprints(data)
+    sprints = [SprintHealthData(record) for record in records]
+    sprints.sort(key=lambda s: s.sprint_number)
+    result.data_read = {"sprints_in_file": len(data["sprints"]), "sprints_used": len(sprints), "skipped": notes}
+
+    dimensions = {
+        "commitment_reliability": score_commitment_reliability,
+        "scope_stability": score_scope_stability,
+        "blocker_resolution": score_blocker_resolution,
+        "ceremony_engagement": score_ceremony_engagement,
+        "story_completion_distribution": score_story_completion_distribution,
+        "velocity_predictability": score_velocity_predictability,
+    }
+    weighted, weight_sum = 0.0, 0.0
+    for name, func in dimensions.items():
+        dim = func(sprints)
+        result.dimension_scores[name] = dim
+        if dim["score"] is not None:
+            weight = HEALTH_DIMENSIONS[name]["weight"]
+            weighted += dim["score"] * weight
+            weight_sum += weight
+    # Weights are renormalised over the dimensions that had data.
+    result.overall_score = weighted / weight_sum if weight_sum else None
+    result.health_grade = _score_to_grade(result.overall_score) if weight_sum else "not_scored"
+    result.weight_scored = weight_sum
+    result.detailed_metrics = _generate_detailed_metrics(sprints)
+    result.findings = _build_findings(result, sprints)
+    if weight_sum < 0.5:
+        missing = [n for n, d in result.dimension_scores.items() if d["score"] is None]
+        result.health_grade = "insufficient_data"
+        result.findings.insert(0, finding(
+            "too-little-data", f"only {weight_sum:.0%} of the score weight had data; not scored: {', '.join(missing) or 'none'}",
+            "at least 50% of the weight must be scoreable (heuristic)",
+            "Add the missing fields per sprint (added_points, removed_points, blockers with resolution_days, "
+            "ceremonies with attendance_rate, stories with status) and at least 2 sprints, then rerun."))
+        result.overall_score = None  # a score over under half the weight is not shown
     return result
+
+
+def _build_findings(result: HealthScoreResult, sprints: List[SprintHealthData]) -> List[Dict[str, str]]:
+    """One finding per dimension scoring below 70 ("good"), worst first."""
+    out = []
+    fixes = {
+        "commitment_reliability": lambda: (
+            "delivered/planned per sprint: " + ", ".join(f"S{s.sprint_number} {s.completed_points:g}/{s.planned_points:g}" for s in sprints),
+            "below 85% average delivery is not good (heuristic)",
+            f"Commit to the average of recent completed points ({statistics.mean(s.completed_points for s in sprints):.0f}) instead of the planned figure."),
+        "scope_stability": lambda: (
+            "scope change (added+removed)/planned: " + ", ".join(f"S{s.sprint_number} {s.scope_change_ratio:.0%}" for s in sprints if s.scope_change_ratio is not None),
+            "above 15% average scope change is not good (heuristic)",
+            "Freeze the sprint backlog after planning: new work goes to the next sprint unless the PO swaps out an equal number of points."),
+        "blocker_resolution": lambda: (
+            result.dimension_scores["blocker_resolution"]["details"],
+            "average above 3 days is not good (heuristic)",
+            "Escalate any blocker open more than 2 working days at the next stand-up and name an owner for each."),
+        "ceremony_engagement": lambda: (
+            result.dimension_scores["ceremony_engagement"]["details"],
+            "below 85% weighted attendance/engagement is not good (heuristic)",
+            "Ask the team which ceremony they skip most and shorten or reschedule that one first."),
+        "story_completion_distribution": lambda: (
+            "stories done per sprint: " + ", ".join(f"S{s.sprint_number} {s.story_completion_ratio:.0%}" for s in sprints if s.stories),
+            "below 65% of stories fully done is not good (heuristic)",
+            "Cap work in progress at the team size minus one and finish started stories before pulling new ones."),
+        "velocity_predictability": lambda: (
+            result.dimension_scores["velocity_predictability"]["details"],
+            "CV above 20% is not good (heuristic)",
+            "Re-estimate against two reference stories and split anything above 8 points."),
+    }
+    scored = [(n, d) for n, d in result.dimension_scores.items() if d["score"] is not None and d["score"] < 70]
+    for name, dim in sorted(scored, key=lambda x: x[1]["score"]):
+        quote, threshold, fix = fixes[name]()
+        out.append(finding(name, f"{dim['score']:.0f}/100 - {quote}", threshold, fix))
+    return out
 
 
 def _generate_detailed_metrics(sprints: List[SprintHealthData]) -> Dict[str, Any]:
@@ -559,7 +605,7 @@ def _generate_detailed_metrics(sprints: List[SprintHealthData]) -> Dict[str, Any
         all_blockers.extend(sprint.blockers)
     
     if all_blockers:
-        resolution_times = [b.get("resolution_days", 0) for b in all_blockers if b.get("resolution_days", 0) > 0]
+        resolution_times = [number(b.get("resolution_days")) for b in all_blockers if number(b.get("resolution_days")) is not None]
         metrics["blocker_metrics"] = {
             "total_blockers": len(all_blockers),
             "resolved_blockers": len(resolution_times),
@@ -569,179 +615,74 @@ def _generate_detailed_metrics(sprints: List[SprintHealthData]) -> Dict[str, Any
     return metrics
 
 
-def _generate_health_recommendations(result: HealthScoreResult) -> List[str]:
-    """Generate actionable recommendations based on health scores."""
-    recommendations = []
-    
-    # Overall health recommendations
-    if result.overall_score < OVERALL_HEALTH_THRESHOLDS["poor"]:
-        recommendations.append("CRITICAL: Sprint health is poor across multiple dimensions. Immediate intervention required.")
-    elif result.overall_score < OVERALL_HEALTH_THRESHOLDS["fair"]:
-        recommendations.append("Sprint health needs improvement. Focus on top 2-3 problem areas.")
-    elif result.overall_score >= OVERALL_HEALTH_THRESHOLDS["excellent"]:
-        recommendations.append("Excellent sprint health! Maintain current practices and share learnings with other teams.")
-    
-    # Dimension-specific recommendations
-    for dimension, scores in result.dimension_scores.items():
-        if isinstance(scores, dict) and "score" in scores:
-            score = scores["score"]
-            grade = scores["grade"]
-            
-            if score < 50:  # Poor performance
-                if dimension == "commitment_reliability":
-                    recommendations.append("Improve sprint planning accuracy and realistic capacity estimation.")
-                elif dimension == "scope_stability":
-                    recommendations.append("Reduce mid-sprint scope changes. Strengthen backlog refinement process.")
-                elif dimension == "blocker_resolution":
-                    recommendations.append("Implement faster blocker escalation and resolution processes.")
-                elif dimension == "ceremony_engagement":
-                    recommendations.append("Improve ceremony facilitation and team engagement strategies.")
-                elif dimension == "story_completion_distribution":
-                    recommendations.append("Focus on completing stories fully rather than starting many partially.")
-                elif dimension == "velocity_predictability":
-                    recommendations.append("Work on consistent estimation and delivery patterns.")
-            
-            elif score >= 85:  # Excellent performance
-                dimension_name = dimension.replace("_", " ").title()
-                recommendations.append(f"Excellent {dimension_name}! Document and share best practices.")
-    
-    return recommendations
-
-
 # ---------------------------------------------------------------------------
 # Output Formatting
 # ---------------------------------------------------------------------------
 
 def format_text_output(result: HealthScoreResult) -> str:
-    """Format results as readable text report."""
-    lines = []
-    lines.append("="*60)
-    lines.append("SPRINT HEALTH ANALYSIS REPORT")
-    lines.append("="*60)
+    lines = ["=" * 60, "SPRINT HEALTH ANALYSIS REPORT", "=" * 60, ""]
+    dr = result.data_read
+    lines.append(f"Read {dr['sprints_used']} of {dr['sprints_in_file']} sprints.")
+    lines += [f"  {n}" for n in dr["skipped"]]
     lines.append("")
-    
-    if "error" in result.dimension_scores:
-        lines.append(f"ERROR: {result.dimension_scores['error']}")
-        return "\n".join(lines)
-    
-    # Overall health summary
-    lines.append("OVERALL HEALTH SUMMARY")
-    lines.append("-"*30)
-    lines.append(f"Health Score: {result.overall_score:.1f}/100")
-    lines.append(f"Health Grade: {result.health_grade.title()}")
-    lines.append("")
-    
-    # Dimension scores
-    lines.append("DIMENSION SCORES")
-    lines.append("-"*30)
-    
+    lines += ["OVERALL", "-" * 30]
+    if result.overall_score is None:
+        lines.append(f"Health Score: not scored (only {result.weight_scored:.0%} of the weight had data; at least 50% needed)")
+    else:
+        lines.append(f"Health Score: {result.overall_score:.1f}/100 ({result.health_grade.replace('_', ' ').title()}) "
+                     f"over {result.weight_scored:.0%} of the weight that had data")
+    lines += ["Scale and weights are heuristics, not a benchmark.", ""]
+    lines += ["DIMENSIONS", "-" * 30]
     for dimension, scores in result.dimension_scores.items():
-        if isinstance(scores, dict) and "score" in scores:
-            dimension_name = dimension.replace("_", " ").title()
-            weight = HEALTH_DIMENSIONS[dimension]["weight"]
-            lines.append(f"{dimension_name} (Weight: {weight:.0%})")
-            lines.append(f"  Score: {scores['score']:.1f}/100 ({scores['grade'].title()})")
-            lines.append(f"  Details: {scores['details']}")
-            lines.append("")
-    
-    # Detailed metrics
-    metrics = result.detailed_metrics
-    if metrics:
-        lines.append("DETAILED METRICS")
-        lines.append("-"*30)
-        lines.append(f"Sprints Analyzed: {metrics.get('sprint_count', 0)}")
-        
-        if "team_metrics" in metrics and metrics["team_metrics"]:
-            team = metrics["team_metrics"]
-            lines.append(f"Average Team Size: {team.get('average_team_size', 0):.1f}")
-        
-        if "story_metrics" in metrics and metrics["story_metrics"]:
-            stories = metrics["story_metrics"]
-            lines.append(f"Total Stories: {stories.get('total_stories', 0)}")
-            lines.append(f"Completed Stories: {stories.get('completed_stories', 0)}")
-            lines.append(f"Blocked Stories: {stories.get('blocked_stories', 0)}")
-        
-        if "blocker_metrics" in metrics and metrics["blocker_metrics"]:
-            blockers = metrics["blocker_metrics"]
-            lines.append(f"Total Blockers: {blockers.get('total_blockers', 0)}")
-            lines.append(f"Average Resolution Time: {blockers.get('average_resolution_days', 0):.1f} days")
-        
-        lines.append("")
-    
-    # Recommendations
-    if result.recommendations:
-        lines.append("RECOMMENDATIONS")
-        lines.append("-"*30)
-        for i, rec in enumerate(result.recommendations, 1):
-            lines.append(f"{i}. {rec}")
-    
+        name = dimension.replace("_", " ").title()
+        weight = HEALTH_DIMENSIONS[dimension]["weight"]
+        score = "n/a" if scores["score"] is None else f"{scores['score']:.0f}/100"
+        lines.append(f"{name} (weight {weight:.0%}): {score}  {scores['details']}")
+    lines.append("")
+    m = result.detailed_metrics
+    lines += ["DETAILED METRICS", "-" * 30, f"Sprints analyzed: {m.get('sprint_count', 0)}"]
+    if m.get("story_metrics"):
+        sm = m["story_metrics"]
+        lines.append(f"Stories: {sm['total_stories']} total, {sm['completed_stories']} completed, {sm['blocked_stories']} blocked")
+    if m.get("blocker_metrics"):
+        bm = m["blocker_metrics"]
+        lines.append(f"Blockers: {bm['total_blockers']} total, {bm['resolved_blockers']} with resolution_days")
+    lines.append("")
+    lines += render_findings(result.findings)
+    lines += ["", verdict(result.findings)]
     return "\n".join(lines)
 
 
 def format_json_output(result: HealthScoreResult) -> Dict[str, Any]:
-    """Format results as JSON."""
     return {
+        "verdict": verdict(result.findings),
+        "data_read": result.data_read,
         "overall_score": result.overall_score,
         "health_grade": result.health_grade,
         "dimension_scores": result.dimension_scores,
         "detailed_metrics": result.detailed_metrics,
-        "recommendations": result.recommendations,
+        "findings": result.findings,
+        "next_actions": [f["fix"] for f in result.findings[:3]],
     }
 
 
-# ---------------------------------------------------------------------------
-# CLI Interface
-# ---------------------------------------------------------------------------
-
 def main() -> int:
-    """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        description="Analyze sprint health across multiple dimensions"
-    )
-    parser.add_argument(
-        "data_file", 
-        help="JSON file containing sprint health data"
-    )
-    parser.add_argument(
-        "--format", 
-        choices=["text", "json"], 
-        default="text",
-        help="Output format (default: text)"
-    )
-    
+        description="Score sprint health across six dimensions. Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("data_file", help="JSON file with a 'sprints' list (see assets/sample_sprint_data.json)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = parser.parse_args()
-    
     try:
-        # Load and validate data
-        with open(args.data_file, 'r') as f:
-            data = json.load(f)
-        
-        # Perform analysis
-        if not isinstance(data, dict):
-            raise ValueError("top level must be a JSON object (see assets/sample_sprint_data.json)")
-        result = analyze_sprint_health(data)
-        if isinstance(result.dimension_scores, dict) and "error" in result.dimension_scores:
-            raise ValueError(result.dimension_scores["error"])
-        
-        # Output results
-        if args.format == "json":
-            output = format_json_output(result)
-            print(json.dumps(output, indent=2))
-        else:
-            output = format_text_output(result)
-            print(output)
-        
-        return 0
-        
-    except FileNotFoundError:
-        print(f"Error: File '{args.data_file}' not found", file=sys.stderr)
+        result = analyze_sprint_health(load_object(args.data_file))
+    except InputError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in '{args.data_file}': {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        return 2
+    if args.format == "json":
+        print(json.dumps(format_json_output(result), indent=2, default=str))
+    else:
+        print(format_text_output(result))
+    return 1 if result.findings else 0
 
 
 if __name__ == "__main__":

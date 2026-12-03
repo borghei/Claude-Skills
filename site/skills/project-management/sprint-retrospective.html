@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sprint Retrospective - Claude Skills</title>
-  <meta name="description" content="Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a">
+  <meta name="description" content="Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint r">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/sprint-retrospective.html">
   <meta property="og:title" content="Sprint Retrospective - Claude Skills">
-  <meta property="og:description" content="Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a">
+  <meta property="og:description" content="Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint r">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/sprint-retrospective.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sprint Retrospective", "description": "Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a retro report from commit history.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/sprint-retrospective.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sprint Retrospective", "description": "Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint retrospective, analyzing team throughput or cycle time from commits, finding churn hotspots or bus-factor risks, or checking follow-through on a previous retro's action items.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/sprint-retrospective.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Sprint Retrospective</h1>
-    <p class="page-subtitle">Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a retro report from commit history.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v2.0.1</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint retrospective, analyzing team throughput or cycle time from commits, finding churn hotspots or bus-factor risks, or checking follow-through on a previous retro&#x27;s action items.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v2.0.2</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 5 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">retrospective</span><span class="tag">agile</span><span class="tag">continuous-improvement</span><span class="tag">team</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Sprint Retrospective (Project Management domain).
 
-Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a retro report from commit history.
+Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint retrospective, analyzing team throughput or cycle time from commits, finding churn hotspots or bus-factor risks, or checking follow-through on a previous retro&#x27;s action items.
 
 The agent acts as a data-driven retrospective facilitator that mines git history, PR metadata, and commit patterns to generate comprehensive sprint retrospective reports. It goes beyond simple commit counts — analyzing velocity trends, contributor work patterns, code health indicators, and team coll
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Sprint Retrospective (Project Management domain).
 
-Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a retro report from commit history.
+Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint retrospective, analyzing team throughput or cycle time from commits, finding churn hotspots or bus-factor risks, or checking follow-through on a previous retro&#x27;s action items.
 
 The agent acts as a data-driven retrospective facilitator that mines git history, PR metadata, and commit patterns to generate comprehensive sprint retrospective reports. It goes beyond simple commit counts — analyzing velocity trends, contributor work patterns, code health indicators, and team coll
 
@@ -497,19 +499,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`: each takes `--days N` or `--since/--until YYYY-MM-DD`, `--repo PATH`, `-f text|json`). `retro_report_generator.py` reads their JSON output and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot).
+Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`). Each takes `--days N` (default 7) or `--since/--until YYYY-MM-DD`, `--repo PATH` (a repository, or a `.bundle` file made with `git bundle create`), and `--format text|json` (`--json` is an alias). `retro_report_generator.py` reads their JSON and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot; `--format json` for a summary plus the markdown).
+
+Real command, on the bundled sample repository (10 commits, one merged branch):
 
 ```bash
-# Try the report without a repo: the samples are the three tools&#x27; JSON for a 3-person sprint
-python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
-  -v project-management/sprint-retrospective/assets/sample_velocity.json \
-  -c project-management/sprint-retrospective/assets/sample_contributors.json \
-  -u project-management/sprint-retrospective/assets/sample_churn.json \
-  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s &quot;Sprint 23&quot;
+python3 project-management/sprint-retrospective/scripts/velocity_analyzer.py \
+  --repo project-management/sprint-retrospective/assets/sample_repo.bundle \
+  --since 2026-03-01 --until 2026-03-15
 ```
 
+```text
+Sprint Velocity Report (2026-03-01 to 2026-03-15)
+=======================================================
+Read: 9 commits, 1 merge commits, 3 authors
+
+  Throughput:       0.6 commits/day
+  LOC Net:          +10 lines (added: 10, removed: 0)
+  PRs Merged:       1
+  Avg PR Size:      2 LOC
+  Cycle Time:       30.0 hours
+  Deploy Frequency: 0.1/day
+```
+
+Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo):
+
 ```bash
-# Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo)
 S=project-management/sprint-retrospective/scripts; OUT=$(mktemp -d)
 python3 $S/velocity_analyzer.py --days 14 --repo . -f json &gt; $OUT/v.json
 python3 $S/contributor_insights.py --days 14 --repo . -f json &gt; $OUT/c.json
@@ -517,9 +532,28 @@ python3 $S/code_churn_analyzer.py --days 14 --repo . -f json &gt; $OUT/ch.json
 python3 $S/retro_report_generator.py -v $OUT/v.json -c $OUT/c.json -u $OUT/ch.json -s &quot;Sprint 23&quot; -o $OUT/retro.md
 ```
 
-On the sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas, one single-owner directory, and two of three previous action items still open.
+Report without a repo, from the sample JSON (a fictional 3-person sprint):
 
-**Exit codes:** `0` report produced · `2` not a repository, an invalid `--since`/`--until` date, or a report input that is missing, unreadable or not the tools&#x27; JSON. The tools report; they do not gate.
+```bash
+python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
+  -v project-management/sprint-retrospective/assets/sample_velocity.json \
+  -c project-management/sprint-retrospective/assets/sample_contributors.json \
+  -u project-management/sprint-retrospective/assets/sample_churn.json \
+  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s &quot;Sprint 23&quot;
+```
+
+On that sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas (cut-offs are this skill&#x27;s heuristics, not an industry standard), one single-owner directory, and two of three previous action items still open.
+
+Missing data stays missing: with no merge commits (squash or rebase history) cycle time and PR size print `n/a` and are `null` in JSON, and the report says so. A report run without `-u` says code health was not assessed instead of calling it healthy.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Analysis or report produced. The tools report; they do not gate, so findings do not change the exit code |
+| `2` | Unusable input: not a repository or bundle, invalid or reversed `--since/--until`, `--days` below 1, **no commits in the window**, or a report input that is missing, unreadable, empty of commits, or not the matching tool&#x27;s JSON. One-line message on stderr, no traceback |
+
+Exit `1` is not used.
 
 ## Anti-Patterns
 
@@ -576,8 +610,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/velocity_analyzer.py` | Throughput, cycle/lead time, commit types, sessions |
 | `scripts/contributor_insights.py` | Specialization, sessions, collaboration and bus-factor data |
 | `scripts/code_churn_analyzer.py` | Hotspots, directory churn, health indicators, refactoring candidates |
+| `scripts/repo_source.py` | Library: lets `--repo` accept a `.bundle` file |
 | `scripts/retro_report_generator.py` | Markdown retro report from the three JSON outputs |
 | `assets/sample_velocity.json`, `assets/sample_contributors.json`, `assets/sample_churn.json` | Tool-shaped outputs for a sample sprint |
+| `assets/sample_repo.bundle` | 10-commit git bundle for trying the three git tools |
+| `assets/malformed_repo.bundle`, `assets/malformed_velocity.json` | Deliberately unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_previous_retro.md` | Previous retro with action items for carry-over |
 | `assets/retro_report_template.md` | Report template |
 
@@ -607,7 +645,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sprint Retrospective&quot;**
-   - Description: &quot;Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a retro report from commit history.&quot;
+   - Description: &quot;Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint retrospective, analyzing team throughput or cycle time from commits, finding churn hotspots or bus-factor risks, or checking follow-through on a previous retro&#x27;s action items.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -666,19 +704,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`: each takes `--days N` or `--since/--until YYYY-MM-DD`, `--repo PATH`, `-f text|json`). `retro_report_generator.py` reads their JSON output and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot).
+Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`). Each takes `--days N` (default 7) or `--since/--until YYYY-MM-DD`, `--repo PATH` (a repository, or a `.bundle` file made with `git bundle create`), and `--format text|json` (`--json` is an alias). `retro_report_generator.py` reads their JSON and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot; `--format json` for a summary plus the markdown).
+
+Real command, on the bundled sample repository (10 commits, one merged branch):
 
 ```bash
-# Try the report without a repo: the samples are the three tools&#x27; JSON for a 3-person sprint
-python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
-  -v project-management/sprint-retrospective/assets/sample_velocity.json \
-  -c project-management/sprint-retrospective/assets/sample_contributors.json \
-  -u project-management/sprint-retrospective/assets/sample_churn.json \
-  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s &quot;Sprint 23&quot;
+python3 project-management/sprint-retrospective/scripts/velocity_analyzer.py \
+  --repo project-management/sprint-retrospective/assets/sample_repo.bundle \
+  --since 2026-03-01 --until 2026-03-15
 ```
 
+```text
+Sprint Velocity Report (2026-03-01 to 2026-03-15)
+=======================================================
+Read: 9 commits, 1 merge commits, 3 authors
+
+  Throughput:       0.6 commits/day
+  LOC Net:          +10 lines (added: 10, removed: 0)
+  PRs Merged:       1
+  Avg PR Size:      2 LOC
+  Cycle Time:       30.0 hours
+  Deploy Frequency: 0.1/day
+```
+
+Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo):
+
 ```bash
-# Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo)
 S=project-management/sprint-retrospective/scripts; OUT=$(mktemp -d)
 python3 $S/velocity_analyzer.py --days 14 --repo . -f json &gt; $OUT/v.json
 python3 $S/contributor_insights.py --days 14 --repo . -f json &gt; $OUT/c.json
@@ -686,9 +737,28 @@ python3 $S/code_churn_analyzer.py --days 14 --repo . -f json &gt; $OUT/ch.json
 python3 $S/retro_report_generator.py -v $OUT/v.json -c $OUT/c.json -u $OUT/ch.json -s &quot;Sprint 23&quot; -o $OUT/retro.md
 ```
 
-On the sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas, one single-owner directory, and two of three previous action items still open.
+Report without a repo, from the sample JSON (a fictional 3-person sprint):
 
-**Exit codes:** `0` report produced · `2` not a repository, an invalid `--since`/`--until` date, or a report input that is missing, unreadable or not the tools&#x27; JSON. The tools report; they do not gate.
+```bash
+python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
+  -v project-management/sprint-retrospective/assets/sample_velocity.json \
+  -c project-management/sprint-retrospective/assets/sample_contributors.json \
+  -u project-management/sprint-retrospective/assets/sample_churn.json \
+  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s &quot;Sprint 23&quot;
+```
+
+On that sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas (cut-offs are this skill&#x27;s heuristics, not an industry standard), one single-owner directory, and two of three previous action items still open.
+
+Missing data stays missing: with no merge commits (squash or rebase history) cycle time and PR size print `n/a` and are `null` in JSON, and the report says so. A report run without `-u` says code health was not assessed instead of calling it healthy.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Analysis or report produced. The tools report; they do not gate, so findings do not change the exit code |
+| `2` | Unusable input: not a repository or bundle, invalid or reversed `--since/--until`, `--days` below 1, **no commits in the window**, or a report input that is missing, unreadable, empty of commits, or not the matching tool&#x27;s JSON. One-line message on stderr, no traceback |
+
+Exit `1` is not used.
 
 ## Anti-Patterns
 
@@ -745,8 +815,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/velocity_analyzer.py` | Throughput, cycle/lead time, commit types, sessions |
 | `scripts/contributor_insights.py` | Specialization, sessions, collaboration and bus-factor data |
 | `scripts/code_churn_analyzer.py` | Hotspots, directory churn, health indicators, refactoring candidates |
+| `scripts/repo_source.py` | Library: lets `--repo` accept a `.bundle` file |
 | `scripts/retro_report_generator.py` | Markdown retro report from the three JSON outputs |
 | `assets/sample_velocity.json`, `assets/sample_contributors.json`, `assets/sample_churn.json` | Tool-shaped outputs for a sample sprint |
+| `assets/sample_repo.bundle` | 10-commit git bundle for trying the three git tools |
+| `assets/malformed_repo.bundle`, `assets/malformed_velocity.json` | Deliberately unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_previous_retro.md` | Previous retro with action items for carry-over |
 | `assets/retro_report_template.md` | Report template |
 
@@ -776,7 +850,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sprint Retrospective&quot;**
-   - Description: &quot;Data-driven sprint retrospectives from git history — velocity, cycle/lead time, contributor insights, and churn hotspots. Use to run a retrospective, analyze team velocity or throughput, or generate a retro report from commit history.&quot;
+   - Description: &quot;Data-driven sprint retrospectives from git history: velocity, cycle/lead time, contributor insights, churn hotspots and a markdown retro report with action-item carry-over. Use when running a sprint retrospective, analyzing team throughput or cycle time from commits, finding churn hotspots or bus-factor risks, or checking follow-through on a previous retro&#x27;s action items.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -836,27 +910,48 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python project-management/sprint-retrospective/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`: each takes `--days N` or `--since/--until YYYY-MM-DD`, `--repo PATH`, `-f text|json`). `retro_report_generator.py` reads their JSON output and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot).
+  <h2>Quick Start</h2>Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`). Each takes `--days N` (default 7) or `--since/--until YYYY-MM-DD`, `--repo PATH` (a repository, or a `.bundle` file made with `git bundle create`), and `--format text|json` (`--json` is an alias). `retro_report_generator.py` reads their JSON and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot; `--format json` for a summary plus the markdown).
 
-<pre><code># Try the report without a repo: the samples are the three tools&#x27; JSON for a 3-person sprint
-python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
-  -v project-management/sprint-retrospective/assets/sample_velocity.json \
-  -c project-management/sprint-retrospective/assets/sample_contributors.json \
-  -u project-management/sprint-retrospective/assets/sample_churn.json \
-  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s &quot;Sprint 23&quot;
+Real command, on the bundled sample repository (10 commits, one merged branch):
+
+<pre><code>python3 project-management/sprint-retrospective/scripts/velocity_analyzer.py \
+  --repo project-management/sprint-retrospective/assets/sample_repo.bundle \
+  --since 2026-03-01 --until 2026-03-15
 </code></pre>
 
-<pre><code># Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo)
-S=project-management/sprint-retrospective/scripts; OUT=$(mktemp -d)
+<pre><code>Sprint Velocity Report (2026-03-01 to 2026-03-15)
+=======================================================
+Read: 9 commits, 1 merge commits, 3 authors
+
+  Throughput:       0.6 commits/day
+  LOC Net:          +10 lines (added: 10, removed: 0)
+  PRs Merged:       1
+  Avg PR Size:      2 LOC
+  Cycle Time:       30.0 hours
+  Deploy Frequency: 0.1/day
+</code></pre>
+
+Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo):
+
+<pre><code>S=project-management/sprint-retrospective/scripts; OUT=$(mktemp -d)
 python3 $S/velocity_analyzer.py --days 14 --repo . -f json &gt; $OUT/v.json
 python3 $S/contributor_insights.py --days 14 --repo . -f json &gt; $OUT/c.json
 python3 $S/code_churn_analyzer.py --days 14 --repo . -f json &gt; $OUT/ch.json
 python3 $S/retro_report_generator.py -v $OUT/v.json -c $OUT/c.json -u $OUT/ch.json -s &quot;Sprint 23&quot; -o $OUT/retro.md
 </code></pre>
 
-On the sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas, one single-owner directory, and two of three previous action items still open.
+Report without a repo, from the sample JSON (a fictional 3-person sprint):
 
-**Exit codes:** `0` report produced · `2` not a repository, an invalid `--since`/`--until` date, or a report input that is missing, unreadable or not the tools' JSON. The tools report; they do not gate.
+<pre><code>python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
+  -v project-management/sprint-retrospective/assets/sample_velocity.json \
+  -c project-management/sprint-retrospective/assets/sample_contributors.json \
+  -u project-management/sprint-retrospective/assets/sample_churn.json \
+  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s &quot;Sprint 23&quot;
+</code></pre>
+
+On that sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas (cut-offs are this skill's heuristics, not an industry standard), one single-owner directory, and two of three previous action items still open.
+
+Missing data stays missing: with no merge commits (squash or rebase history) cycle time and PR size print `n/a` and are `null` in JSON, and the report says so. A report run without `-u` says code health was not assessed instead of calling it healthy.
   <h2>Related Skills in Project Management</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/project-management/agile-coach.html" class="skill-card" style="text-decoration:none"><h3>Agile Coach</h3><p>Expert agile coaching: framework selection, maturity assessment, retrospective facilitation,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-admin.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Admin</h3><p>Plans and audits Atlassian Cloud or Data Center administration: users, SSO, permissions,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-templates.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Templates</h3><p>Builds, validates and retires reusable Jira issue and Confluence page templates. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-1on1s.html" class="skill-card" style="text-decoration:none"><h3>Pm 1on1s</h3><p>Builds 1:1 agendas and kickoff scripts for a PM&#x27;s manager, EM, designer, reports and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-career-ladder.html" class="skill-card" style="text-decoration:none"><h3>Pm Career Ladder</h3><p>Scores a PM against level rubrics from APM to VP/CPO, then builds a gap analysis, 6-month growth...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-interview-prep.html" class="skill-card" style="text-decoration:none"><h3>Pm Interview Prep</h3><p>Plans PM interview prep across product sense, execution, strategy, behavioral and technical...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/project-management/sprint-retrospective/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>

@@ -2,8 +2,9 @@
 name: pptx-toolkit
 description: >
   Audit PowerPoint (.pptx) decks for slide count, text density, embedded images
-  and fonts, hidden slides, speaker notes, and animation density. Use when
-  reviewing a board deck, sales deck, or conference talk before sending.
+  hidden slides, speaker notes, and animation effects, with a fix per finding.
+  Use when reviewing a board deck, sales deck, or conference talk before sending
+  or presenting it.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -59,10 +60,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/pptx_auditor.py deck.pptx
+python3 scripts/pptx_auditor.py assets/flawed_deck.pptx --purpose board
 ```
 
-Outputs: slide count, hidden slide count, slides with speaker notes, words per slide (with per-slide breakdown), image and embedded-media count, animation node count, theme name.
+Real output (excerpt):
+
+```
+Audit: assets/flawed_deck.pptx  (purpose: board)
+Read 6 slides (0 unparsed). Theme: Office Theme
+  Words/slide: mean 21.2, max 120 (cap 50)
+  Speaker notes: 0/6 (0.0%)
+- [density] slide 2 (slide2.xml) has 120 words, over the 50-word cap; starts "word0 word1 ..."
+    fix: Split into 3 slides of at most 50 words, or move detail to speaker notes.
+- [hidden] slide 3 (slide3.xml) is hidden; starts "Old backup version"
+...
+FIX 4 issues
+```
+
+Options: `--purpose talk|investor|board|sales|internal|training` (sets the caps from
+`references/deck_density_rubric.md`; omit for generic caps of 60 words, 70% notes, 1 effect per slide),
+`--format text|json` (`--json` is an alias).
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings (density, hidden slides, notes coverage, animation, unreadable slides) |
+| 2 | Unusable input: file missing, not a zip, not a PowerPoint deck, or no slides |
+
+Thresholds are internal heuristics from the rubric, not a published study. Animation effects are
+timing nodes that carry a preset class (entrance, exit, emphasis, motion path).
 
 ---
 
@@ -74,10 +102,10 @@ Outputs: slide count, hidden slide count, slides with speaker notes, words per s
 
 **Steps:**
 1. Run audit
-2. Slides with > 50 words → flag for content reduction
+2. Density findings (words over the purpose cap) → split or move text to notes
 3. Slides without speaker notes for a board / investor deck → add notes or mark "intentionally bare"
 4. Hidden slides → confirm they should ship hidden, or delete
-5. Animation count > 100 across deck → likely over-animated; trim
+5. Animation findings → trim builds that do not narrate a number
 
 **Time Estimate:** 5-10 minutes per deck.
 
@@ -100,7 +128,7 @@ Outputs: slide count, hidden slide count, slides with speaker notes, words per s
 **Steps:**
 1. Audit; ensure slide count matches dry-run timing budget
 2. Speaker notes coverage > 90% (for talks where you'll deliver from notes)
-3. Animations under 50 across the talk (more invites timing accidents on stage)
+3. Run with `--purpose talk`; keep animation effects at or below 1 per slide
 4. Embedded video / audio: confirm present and play locally
 
 **Time Estimate:** 15 minutes pre-rehearsal.
@@ -114,8 +142,8 @@ Outputs: slide count, hidden slide count, slides with speaker notes, words per s
 Reads a `.pptx` file as a ZIP archive and parses OOXML directly. No external dependencies.
 
 ```bash
-python scripts/pptx_auditor.py deck.pptx
-python scripts/pptx_auditor.py deck.pptx --json
+python3 scripts/pptx_auditor.py deck.pptx
+python3 scripts/pptx_auditor.py deck.pptx --purpose board --format json
 ```
 
 **Reports:**
@@ -124,7 +152,7 @@ python scripts/pptx_auditor.py deck.pptx --json
 - Words per slide (mean, max, full distribution)
 - Top-N densest slides
 - Image / embedded-media count
-- Animation timing node count
+- Animation effect count
 - Theme name
 
 ---
@@ -166,7 +194,7 @@ python scripts/pptx_auditor.py deck.pptx --json
 
 **Important Caveats:**
 - The auditor does not render slides. Layout, overlap, contrast, font use and brand compliance are not checked.
-- Word counts and animation counts measure density, not quality. The thresholds in the workflows, such as 50 words per slide, are rules of thumb; the rubric sets different targets by deck purpose.
+- Word counts and animation counts measure density, not quality. The thresholds are rules of thumb; the rubric sets different targets by deck purpose.
 - It counts embedded media but cannot confirm that video or audio plays; the talk workflow says to test playback locally.
 
 ---
@@ -175,4 +203,4 @@ python scripts/pptx_auditor.py deck.pptx --json
 
 - Pairs with `c-level-advisor/board-deck-builder` for board / investor decks
 - Pairs with `marketing/launch-strategy` for launch-deck reviews
-- Used by `cs-pr-comms-lead` for press / partner decks
+- Used by `cs-marketing-lead` for press and partner decks

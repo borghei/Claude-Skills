@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/meeting_load_auditor.py",
+      "args": [
+        "assets/sound_calendar.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/meeting_load_auditor.py",
+      "args": [
+        "assets/flawed_calendar.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/meeting_load_auditor.py",
+      "args": [
+        "assets/malformed_calendar.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/meeting_load_auditor.py",
+      "args": [
+        "assets/flawed_calendar.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/channel_router.py",
+      "args": [
+        "assets/sound_messages.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/channel_router.py",
+      "args": [
+        "assets/flawed_messages.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/channel_router.py",
+      "args": [
+        "assets/malformed_messages.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/channel_router.py",
+      "args": [
+        "assets/flawed_messages.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/status_update_scorer.py",
+      "args": [
+        "assets/sound_status_update.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/status_update_scorer.py",
+      "args": [
+        "assets/flawed_status_update.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/status_update_scorer.py",
+      "args": [
+        "assets/malformed_status_update.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/status_update_scorer.py",
+      "args": [
+        "assets/flawed_status_update.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

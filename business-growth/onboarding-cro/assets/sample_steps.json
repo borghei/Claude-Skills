@@ -1,0 +1,6 @@
+{"steps": [
+  {"name": "Sign up with Google", "estimated_minutes": 0.5},
+  {"name": "Pick a template", "estimated_minutes": 1},
+  {"name": "Edit the template", "estimated_minutes": 1.5},
+  {"name": "Share the result", "estimated_minutes": 1}
+]}

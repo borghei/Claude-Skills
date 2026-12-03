@@ -349,6 +349,19 @@ Incident Commander: {incident_commander}
                 phase_risk = "medium"
             
             rollback_steps = self._generate_rollback_steps(phase_name, migration_type, i)
+            tasks = phase.get("tasks", []) if isinstance(phase, dict) else []
+            final = rollback_steps.pop() if rollback_steps else None
+            for n, task in enumerate(reversed(tasks), 1):
+                rollback_steps.append(RollbackStep(
+                    step_id=f"rb_task_{i}_{n:02d}", name=f"Reverse: {task}",
+                    description=f"Undo the plan task '{task}' from phase {phase_name}",
+                    script_type="manual", script_content=f"-- Reverse plan task: {task}",
+                    estimated_duration_minutes=10, dependencies=[],
+                    validation_commands=[], success_criteria=[f"Effects of '{task}' removed"],
+                    failure_escalation="Escalate to the technical lead", rollback_order=50 + n))
+            if final:
+                final.dependencies = [st.step_id for st in rollback_steps]
+                rollback_steps.append(final)
             
             rollback_phase = RollbackPhase(
                 phase_name=f"rollback_{phase_name}",
@@ -357,7 +370,7 @@ Incident Commander: {incident_commander}
                 estimated_duration_minutes=phase_duration // 2,  # Rollback typically faster
                 prerequisites=self._get_rollback_prerequisites(phase_name, i),
                 steps=rollback_steps,
-                validation_checkpoints=self._get_validation_checkpoints(phase_name, migration_type),
+                validation_checkpoints=self._get_validation_checkpoints(phase_name, migration_type, phase.get("validation_criteria") if isinstance(phase, dict) else None),
                 communication_requirements=self._get_communication_requirements(phase_name, phase_risk),
                 risk_level=phase_risk
             )
@@ -372,7 +385,7 @@ Incident Commander: {incident_commander}
         templates = self.rollback_templates.get(migration_type, {})
         
         if migration_type == "database":
-            if "migration" in phase_name.lower() or "cutover" in phase_name.lower():
+            if "migrat" in phase_name.lower() or "cutover" in phase_name.lower():
                 # Data rollback steps
                 steps.extend([
                     RollbackStep(
@@ -493,7 +506,7 @@ Incident Commander: {incident_commander}
                 script_content="Execute validation checklist for this phase",
                 estimated_duration_minutes=10,
                 dependencies=[step.step_id for step in steps],
-                validation_commands=self.validation_templates.get(migration_type, []),
+                validation_commands=[c for c in self.validation_templates.get(migration_type, []) if "{" not in c],
                 success_criteria=[f"{phase_name} fully rolled back", "All validation checks pass"],
                 failure_escalation=f"Investigate {phase_name} rollback failures",
                 rollback_order=99
@@ -826,45 +839,31 @@ Executive On-Call: {executive_on_call}
         ]
     
     def _generate_emergency_contacts(self, migration_plan: Dict[str, Any]) -> List[Dict[str, str]]:
-        """Generate emergency contact list"""
-        return [
-            {
-                "role": "Incident Commander",
-                "name": "TBD - Assigned during migration",
-                "primary_phone": "+1-XXX-XXX-XXXX",
-                "email": "incident.commander@company.com",
-                "backup_contact": "backup.commander@company.com"
-            },
-            {
-                "role": "Technical Lead",
-                "name": "TBD - Migration technical owner",
-                "primary_phone": "+1-XXX-XXX-XXXX",
-                "email": "tech.lead@company.com",
-                "backup_contact": "senior.engineer@company.com"
-            },
-            {
-                "role": "Business Owner",
-                "name": "TBD - Business stakeholder",
-                "primary_phone": "+1-XXX-XXX-XXXX",
-                "email": "business.owner@company.com",
-                "backup_contact": "product.manager@company.com"
-            },
-            {
-                "role": "On-Call Engineer",
-                "name": "Current on-call rotation",
-                "primary_phone": "+1-XXX-XXX-XXXX",
-                "email": "oncall@company.com",
-                "backup_contact": "backup.oncall@company.com"
-            },
-            {
-                "role": "Executive Escalation",
-                "name": "CTO/VP Engineering",
-                "primary_phone": "+1-XXX-XXX-XXXX",
-                "email": "cto@company.com",
-                "backup_contact": "vp.engineering@company.com"
-            }
-        ]
-    
+        """Emergency contacts come only from the plan's "contacts" map (role -> details).
+
+        Roles with no supplied contact are reported as UNASSIGNED with empty fields;
+        the tool never invents phone numbers or addresses.
+        """
+        supplied = migration_plan.get("contacts")
+        supplied = supplied if isinstance(supplied, dict) else {}
+        roles = ["Incident Commander", "Technical Lead", "Business Owner",
+                 "On-Call Engineer", "Executive Escalation"]
+        for role in supplied:
+            if role not in roles:
+                roles.append(role)
+        contacts = []
+        for role in roles:
+            info = supplied.get(role)
+            info = info if isinstance(info, dict) else {}
+            contacts.append({
+                "role": role,
+                "name": str(info.get("name") or "UNASSIGNED"),
+                "primary_phone": str(info.get("phone") or info.get("primary_phone") or ""),
+                "email": str(info.get("email") or ""),
+                "backup_contact": str(info.get("backup") or info.get("backup_contact") or ""),
+            })
+        return contacts
+
     def _calculate_urgency(self, risk_level: str) -> str:
         """Calculate rollback urgency based on risk level"""
         risk_to_urgency = {
@@ -903,7 +902,7 @@ Executive On-Call: {executive_on_call}
         
         return prerequisites
     
-    def _get_validation_checkpoints(self, phase_name: str, migration_type: str) -> List[str]:
+    def _get_validation_checkpoints(self, phase_name: str, migration_type: str, criteria=None) -> List[str]:
         """Get validation checkpoints for rollback phase"""
         checkpoints = [
             f"{phase_name} rollback steps completed",
@@ -912,8 +911,8 @@ Executive On-Call: {executive_on_call}
             "Key metrics within acceptable ranges"
         ]
         
-        validation_commands = self.validation_templates.get(migration_type, [])
-        checkpoints.extend([f"Validation command passed: {cmd[:50]}..." for cmd in validation_commands[:3]])
+        if isinstance(criteria, list):
+            checkpoints.extend(f"Plan criterion for {phase_name} still holds: {c}" for c in criteria)
         
         return checkpoints
     
@@ -951,10 +950,13 @@ Executive On-Call: {executive_on_call}
         output.append("EMERGENCY CONTACTS")
         output.append("-" * 40)
         for contact in runbook.emergency_contacts:
+            if contact['name'] == "UNASSIGNED":
+                output.append(f"{contact['role']}: UNASSIGNED - supply via --contacts before use")
+                continue
             output.append(f"{contact['role']}: {contact['name']}")
-            output.append(f"  Phone: {contact['primary_phone']}")
-            output.append(f"  Email: {contact['email']}")
-            output.append(f"  Backup: {contact['backup_contact']}")
+            output.append(f"  Phone: {contact['primary_phone'] or 'not supplied'}")
+            output.append(f"  Email: {contact['email'] or 'not supplied'}")
+            output.append(f"  Backup: {contact['backup_contact'] or 'not supplied'}")
             output.append("")
         
         # Escalation Matrix
@@ -1048,29 +1050,45 @@ Executive On-Call: {executive_on_call}
 
 def main():
     """Main function with command line interface"""
-    parser = argparse.ArgumentParser(description="Generate comprehensive rollback runbooks from migration plans")
-    parser.add_argument("--input", "-i", required=True, help="Input migration plan file (JSON)")
-    parser.add_argument("--output", "-o", help="Output file for rollback runbook (JSON)")
-    parser.add_argument("--format", "-f", choices=["json", "text", "both"], default="both", help="Output format")
-    
+    parser = argparse.ArgumentParser(description="Generate a rollback runbook from a migration plan (the JSON written by migration_planner.py)")
+    parser.add_argument("--input", "-i", required=True, help="Migration plan file (JSON) from migration_planner.py")
+    parser.add_argument("--contacts", help="JSON file mapping role -> {name, phone, email, backup}")
+    parser.add_argument("--output", "-o", help="Output file for rollback runbook (JSON); text goes to the .txt beside it")
+    parser.add_argument("--format", "-f", choices=["json", "text", "both"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", dest="as_json", action="store_true", help="Alias for --format json")
+
     args = parser.parse_args()
-    
+    if args.as_json:
+        args.format = "json"
+
     try:
-        # Load migration plan
         with open(args.input, 'r') as f:
             migration_plan = json.load(f)
-        
-        # Validate required fields
-        if "migration_id" not in migration_plan and "source" not in migration_plan:
-            print("Error: Migration plan must contain migration_id or source field", file=sys.stderr)
+        if not isinstance(migration_plan, dict):
+            print("Error: plan must be a JSON object", file=sys.stderr)
             return 2
-        
-        # Generate rollback runbook
+        phases = migration_plan.get("phases")
+        if not isinstance(phases, list) or not phases:
+            print("Error: input has no 'phases' list; pass the plan written by migration_planner.py, not the spec", file=sys.stderr)
+            return 2
+        if "migration_id" not in migration_plan:
+            print("Error: input has no 'migration_id'; pass the plan written by migration_planner.py", file=sys.stderr)
+            return 2
+        if args.contacts:
+            with open(args.contacts, 'r') as f:
+                contacts = json.load(f)
+            if not isinstance(contacts, dict):
+                print("Error: contacts file must be a JSON object of role -> details", file=sys.stderr)
+                return 2
+            migration_plan["contacts"] = contacts
+
         generator = RollbackGenerator()
         runbook = generator.generate_rollback_runbook(migration_plan)
-        
-        # Output results
-        if args.format in ["json", "both"]:
+        unassigned = [c["role"] for c in runbook.emergency_contacts if c["name"] == "UNASSIGNED"]
+        verdict = (f"OK: runbook for {len(runbook.rollback_phases)} phases; "
+                   f"{len(unassigned)} contact role(s) UNASSIGNED" + (f" ({', '.join(unassigned)})" if unassigned else ""))
+
+        if args.format == "json":
             runbook_dict = asdict(runbook)
             if args.output:
                 with open(args.output, 'w') as f:
@@ -1078,30 +1096,32 @@ def main():
                 print(f"Rollback runbook saved to {args.output}")
             else:
                 print(json.dumps(runbook_dict, indent=2))
-        
-        if args.format in ["text", "both"]:
-            human_runbook = generator.generate_human_readable_runbook(runbook)
-            text_output = args.output.replace('.json', '.txt') if args.output else None
-            if text_output:
+        if args.format in ("text", "both"):
+            if args.format == "both" and args.output:
+                with open(args.output, 'w') as f:
+                    json.dump(asdict(runbook), f, indent=2)
+                print(f"Rollback runbook saved to {args.output}")
+            human = generator.generate_human_readable_runbook(runbook)
+            if args.output:
+                text_output = args.output[:-5] + ".txt" if args.output.endswith(".json") else args.output + ".txt"
                 with open(text_output, 'w') as f:
-                    f.write(human_runbook)
+                    f.write(human)
                 print(f"Human-readable runbook saved to {text_output}")
             else:
-                print("\n" + "="*80)
-                print("HUMAN-READABLE ROLLBACK RUNBOOK")
-                print("="*80)
-                print(human_runbook)
-        
-    except FileNotFoundError:
-        print(f"Error: Input file '{args.input}' not found", file=sys.stderr)
+                print(human)
+        if args.format != "json":
+            print(verdict)
+        else:
+            print(verdict, file=sys.stderr)
+    except FileNotFoundError as e:
+        print(f"Error: file not found: {e.filename}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in input file: {e}", file=sys.stderr)
+        print(f"Error: invalid JSON: {e}", file=sys.stderr)
         return 2
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2
-    
     return 0
 
 

@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/attribution_analyzer.py",
+      "args": [
+        "assets/sample_journeys.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/attribution_analyzer.py",
+      "args": [
+        "assets/flawed_journeys.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/attribution_analyzer.py",
+      "args": [
+        "assets/malformed_journeys.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/attribution_analyzer.py",
+      "args": [
+        "assets/flawed_journeys.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/campaign_roi_calculator.py",
+      "args": [
+        "assets/sample_campaigns.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/campaign_roi_calculator.py",
+      "args": [
+        "assets/flawed_campaigns.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/campaign_roi_calculator.py",
+      "args": [
+        "assets/malformed_campaigns.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/campaign_roi_calculator.py",
+      "args": [
+        "assets/flawed_campaigns.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/sample_funnel.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/malformed_funnel.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/sample_segments.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/flawed_segments.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/attribution_analyzer.py",
+      "args": [
+        "assets/sample_journeys.json",
+        "--model",
+        "time-decay",
+        "--half-life",
+        "14"
+      ],
+      "exit": 0
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{"vendor_name":"Meridian SaaS","service_description":"HR ticketing",
+ "financial":{"annual_revenue":60000000,"years_in_business":8,"profitability":"break_even","audited_financials":true,"insurance_coverage":true},
+ "operational":{"employee_count":300,"disaster_recovery_plan":true,"business_continuity_tested":false,"geographic_redundancy":false,"key_person_dependency":false,"dedicated_support":true},
+ "compliance":{"certifications":["ISO 27001"],"compliance_team_exists":true,"audit_frequency":"annual","breach_history":false},
+ "security":{"encryption_at_rest":true,"encryption_in_transit":true,"mfa_enforced":true,"pen_test_frequency":"annual","incident_response_plan":true,"soc2_type2":false,"zero_trust_architecture":false},
+ "reputational":{"public_breaches":1,"litigation_history":false,"negative_press":false,"glassdoor_rating":3.6,"client_references_available":true},
+ "strategic":{"market_position":"established","product_roadmap_alignment":"moderate","lock_in_risk":"moderate","exit_strategy_feasible":true}}

@@ -57,20 +57,45 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-Each tool prints a text report (`--json` for machine output). `--example` prints the input
-shape; samples ship in `assets/`. Exit 0 on success, 2 on bad input (missing file, invalid
-JSON, wrong shape, or no input given) with a one-line error.
+Each tool reads your file, prints a text report ending in a verdict line (`--format json` for machine
+output; `--json` still works) and has `--example` (idea_scorer, opportunity_tree_builder) to print the
+input shape. Run from the repository root:
 
 ```bash
-python3 project-management/discovery/brainstorm-ideas/scripts/opportunity_tree_builder.py --tree project-management/discovery/brainstorm-ideas/assets/sample_opportunity_tree.json
-python3 project-management/discovery/brainstorm-ideas/scripts/idea_scorer.py --ideas project-management/discovery/brainstorm-ideas/assets/sample_ideas.json
+python3 project-management/discovery/brainstorm-ideas/scripts/opportunity_tree_builder.py --tree project-management/discovery/brainstorm-ideas/assets/flawed_tree.json
+python3 project-management/discovery/brainstorm-ideas/scripts/idea_scorer.py --ideas project-management/discovery/brainstorm-ideas/assets/flawed_ideas.json
 python3 project-management/discovery/brainstorm-ideas/scripts/scamper_generator.py --feature "team calendar"
 ```
 
+Real output of the `idea_scorer.py` command above (excerpt):
+
+```text
+Read 3 ideas: 2 fully scored, 1 not ranked (missing scores).
+     1 Guided Onboarding Wizard      7.50 M      differentiation
+     2 Smart Defaults Engine         6.25 L      speed_to_validate
+     - Interactive Demo Mode          n/a S      customer_impact
+Findings:
+  - Interactive Demo Mode: missing score [scores has no "differentiation"]
+      Fix: add "differentiation": a 1-10 integer; the idea is not ranked until all 5 criteria are scored
+FIX 3 issues
+```
+
+An idea with a missing criterion is never ranked (no default score is invented); fix the input and re-run.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (`PASS`), or the SCAMPER checklist was generated |
+| 1 | Findings to act on (`FIX n issues`): missing scores, missing/low confidence, no riskiest assumption, opportunities without evidence or with fewer than 3 solutions |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, empty list, feature name under 3 letters. One-line message on stderr |
+
+The 3-solution and confidence-below-5 thresholds are internal heuristics, not published benchmarks.
+
 | Tool | What it does |
 |------|--------------|
-| `opportunity_tree_builder.py` | Renders outcome -> opportunities -> solutions; flags opportunities with no evidence or no solutions and trees with under 3 solutions per opportunity |
-| `idea_scorer.py` | Weighted score over impact (0.30), alignment (0.25), feasibility (0.20), speed to validate (0.15), differentiation (0.10); override with `"weights"`. Classifies each riskiest assumption as value, usability, feasibility or viability risk (or takes `assumption_type`) and suggests the matching test; flags missing or low (<5) `confidence` |
+| `opportunity_tree_builder.py` | Renders outcome -> opportunities -> solutions; flags a non-measurable outcome, opportunities with no evidence, none or fewer than 3 solutions, duplicates and unknown statuses |
+| `idea_scorer.py` | Weighted score over impact (0.30), alignment (0.25), feasibility (0.20), speed to validate (0.15), differentiation (0.10); override with `"weights"`. Classifies each riskiest assumption as value, usability, feasibility or viability risk (or takes `assumption_type`) and suggests the matching test; flags missing criteria (idea left unranked), missing or low (<5) `confidence` and a missing assumption; weights are normalised to sum to 1 |
 | `scamper_generator.py` | Prints the 35 SCAMPER question prompts with the feature name filled in. It is a checklist only: the ideas themselves must come from you, specific to the product |
 
 ## Anti-Patterns
@@ -119,7 +144,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/idea_scorer.py`, `scripts/opportunity_tree_builder.py`, `scripts/scamper_generator.py` | See Tools |
-| `assets/sample_ideas.json`, `assets/sample_opportunity_tree.json` | Runnable inputs |
+| `assets/sound_*.json` (exit 0), `assets/flawed_*.json` (exit 1), `assets/malformed_*.json` (exit 2), `assets/contract.json` | Runnable inputs and the contract run by `scripts/skill_contract_check.py` |
 | `assets/ideation_workshop_template.md` | Session template to fill in |
 | `examples/b2b-onboarding-redesign-trio-session.md` | Worked trio session |
 | `references/*.md` | See References |

@@ -1,8 +1,9 @@
 ---
 name: copywriting
 description: >
-  Write persuasive marketing copy for homepages, landing, pricing, feature, and
-  product pages using headline formulas, CTA frameworks, and objection handling.
+  Write and audit conversion copy for homepages, landing, pricing, feature and
+  product pages: headline formulas, CTA rewrites and objection handling, with tools
+  that quote each weak line and rewrite it from the page's own words.
   Use when writing page copy, improving headlines, crafting CTAs, or conversion
   copy.
 license: MIT
@@ -21,6 +22,49 @@ metadata:
 ---
 # Copywriting
 
+## What you get
+
+Paste your page HTML; get each weak line quoted with a rewrite built from your own product words.
+
+**Before** (`assets/flawed_page.html`):
+
+```html
+<h2>Welcome to Ledgerline</h2>
+<p>We provide innovative solutions for modern finance teams that want to reconcile Stripe payouts.</p>
+<a class="btn" href="/info">Learn more</a>
+```
+
+**After running `page_copy_auditor.py`** (exit 1):
+
+```
+FIX 7 issues
+Read assets/flawed_page.html: 82 words, 10 sentences, 0 H1, 2 CTA(s); product phrase: 'Stripe payouts', offer: trial
+
+1. [high] headline-missing (line 6)
+   Quote: "Welcome to Ledgerline"
+   Fix:   <h1>Reconcile Stripe payouts [in N minutes / without the pain you remove]</h1>
+2. [high] cta-vague (line 9)
+   Quote: "Learn more"
+   Fix:   'See how Ledgerline handles Stripe payouts'
+4. [medium] buzzwords+company-first (line 7)
+   Quote: "We provide innovative solutions for modern finance teams that want to reconcile Stripe payouts."
+   Fix:   'For modern finance teams that want to reconcile Stripe payouts.'
+```
+
+Apply the rewrites and `assets/sample_page.html` prints `PASS` (112 words, 1 H1, risk reversal found).
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/page_copy_auditor.py assets/flawed_page.html
+python3 scripts/cta_optimizer.py --file assets/flawed_ctas.txt --product "invoice tool"
+python3 scripts/headline_scorer.py --file assets/flawed_headlines.txt
+```
+
+For the whole job end to end, use the `cs-content-strategist` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-content-strategist`).
+
+---
+
 Conversion-focused marketing copy that is clear, compelling, and drives action across every page type.
 
 ---
@@ -30,14 +74,13 @@ Conversion-focused marketing copy that is clear, compelling, and drives action a
 - [Keywords](#keywords)
 - [Quick Start](#quick-start)
 - [Core Principles](#core-principles)
-- [Copywriting Frameworks](#copywriting-frameworks)
-- [Page Structure by Type](#page-structure-by-type)
-- [Headline Formula Library](#headline-formula-library)
+- [Frameworks, Page Structures and Headline Formulas](#frameworks-page-structures-and-headline-formulas)
 - [CTA Framework](#cta-framework)
 - [Objection Handling in Copy](#objection-handling-in-copy)
 - [Voice and Tone Calibration](#voice-and-tone-calibration)
 - [Best Practices](#best-practices)
 - [Integration Points](#integration-points)
+- [Python Tools](#python-tools)
 
 ---
 
@@ -118,203 +161,9 @@ Never fabricate statistics, testimonials, or claims. Exaggeration erodes trust. 
 
 ---
 
-## Copywriting Frameworks
+## Frameworks, Page Structures and Headline Formulas
 
-### PAS: Problem > Agitate > Solution
-
-Best for: landing pages, email subject lines, ad copy, product pages
-
-```
-[Problem]: Name the pain in the reader's language
-[Agitate]: Show what happens if they don't fix it
-[Solution]: Introduce your product as the answer
-```
-
-Example:
-> Your team spends 4 hours every week manually compiling reports. That is 200 hours a year — the equivalent of losing a full-time employee to spreadsheets. [Product] automates your reporting in 10 minutes. Set it once, get reports delivered every Monday morning.
-
-### AIDA: Attention > Interest > Desire > Action
-
-Best for: homepage, awareness campaigns, long-form sales pages
-
-```
-[Attention]: Bold statement or surprising claim
-[Interest]: Expand with relevant details
-[Desire]: Show proof and paint the transformation
-[Action]: Clear CTA
-```
-
-### BAB: Before > After > Bridge
-
-Best for: case studies, testimonial framing, email sequences
-
-```
-[Before]: Current painful state
-[After]: Desired future state
-[Bridge]: How your product gets them there
-```
-
-### 4 Ps: Promise > Picture > Proof > Push
-
-Best for: sales pages, feature pages, product launches
-
-```
-[Promise]: State the key benefit
-[Picture]: Help them visualize the outcome
-[Proof]: Show evidence it works
-[Push]: Call to action with urgency
-```
-
-### QUEST: Qualify > Understand > Educate > Stimulate > Transition
-
-Best for: long-form content, webinar scripts, nurture sequences
-
-```
-[Qualify]: Identify the right audience
-[Understand]: Show you get their problem
-[Educate]: Teach them something valuable
-[Stimulate]: Create excitement about the solution
-[Transition]: Move to the ask
-```
-
----
-
-## Page Structure by Type
-
-### Homepage Structure
-
-The homepage serves multiple audiences. Lead with the broadest value proposition.
-
-| Section | Purpose | Guidelines |
-|---------|---------|------------|
-| Hero | Communicate core value in 5 seconds | Headline + subheadline + primary CTA + visual |
-| Social proof bar | Build instant credibility | Customer logos, review scores, or customer count |
-| Problem statement | Show you understand their pain | 2-3 pain points in their language |
-| Solution overview | Present your answer (3-5 key benefits) | Benefit-first, not feature-first |
-| How it works | Reduce perceived complexity | 3-4 steps maximum |
-| Use cases | Help different audiences see themselves | 2-3 use case tabs or sections |
-| Testimonials | Proof from real customers | Named, specific, with measurable outcomes |
-| Objection handling | Remove barriers | FAQ or guarantee section |
-| Final CTA | Repeat the ask | Recap value + CTA + risk reversal |
-
-### Landing Page Structure
-
-Single message, single CTA. Everything on the page serves one conversion goal.
-
-| Section | Purpose | Guidelines |
-|---------|---------|------------|
-| Hero | Match headline to traffic source | Exact message match with ad or email |
-| Value proposition | One clear benefit | Subheadline expands on headline |
-| Problem / Pain | Why they need this now | 2-3 bullet points of pain |
-| Solution | What they get | Feature > Benefit mapping |
-| Social proof | Relevant proof | Testimonial from similar customer |
-| CTA | The one ask | Action verb + what they get |
-| Risk reversal | Remove hesitation | Guarantee, no CC, cancel anytime |
-
-### Pricing Page Structure
-
-Help visitors choose the right plan. Reduce comparison anxiety.
-
-| Section | Purpose | Guidelines |
-|---------|---------|------------|
-| Value summary | Remind them why before asking for money | One line connecting price to value |
-| Plan comparison | Help them choose | 2-4 tiers, recommended plan highlighted |
-| Feature matrix | Detailed comparison | Checkmarks with tooltips for complex features |
-| FAQ | Address pricing objections | "Can I switch plans?", "What happens after trial?" |
-| Social proof | Proof near the buy button | Testimonial or customer count |
-| Enterprise CTA | Catch high-value prospects | "Need custom pricing? Talk to us" |
-
-### Feature Page Structure
-
-Connect every feature to a business outcome.
-
-| Section | Purpose | Guidelines |
-|---------|---------|------------|
-| Feature hero | What it does + why it matters | Headline = outcome, subheadline = mechanism |
-| Visual demo | Show it in action | Screenshot, GIF, or video |
-| Benefits | Why this feature matters | 3-4 benefits with "which means..." bridges |
-| Use case | Concrete scenario | "When [situation], you can [action] to [outcome]" |
-| Technical details | For evaluators | Expandable section for technical specs |
-| Related features | Cross-sell | Links to complementary features |
-| CTA | Drive trial or demo | "Try [feature] free" or "See it in action" |
-
----
-
-## Headline Formula Library
-
-### Outcome-First Formulas
-
-```
-[Achieve outcome] without [pain point]
-```
-- "Build landing pages in minutes without writing code"
-- "Hire senior engineers without the 4-month wait"
-
-```
-[Achieve outcome] in [timeframe]
-```
-- "Get your first 1,000 customers in 90 days"
-- "Set up analytics tracking in under 10 minutes"
-
-### Problem-First Formulas
-
-```
-Stop [pain point]. Start [desired state].
-```
-- "Stop guessing what's working. Start knowing."
-- "Stop chasing approvals. Start shipping."
-
-```
-[Pain point] is costing you [specific cost]
-```
-- "Manual reporting is costing you 200 hours per year"
-- "Slow page loads are costing you 23% of mobile visitors"
-
-### Category-Definition Formulas
-
-```
-The [category] for [specific audience]
-```
-- "The analytics platform for product teams"
-- "The CRM for founders who hate CRMs"
-
-```
-[Category], but [key differentiator]
-```
-- "Project management, but built for remote teams"
-- "Email marketing, but with deliverability built in"
-
-### Social Proof Formulas
-
-```
-[Number] [people/companies] [outcome]
-```
-- "2,847 teams ship faster with [Product]"
-- "Join 40,000 marketers who read this newsletter"
-
-```
-[Specific customer] [specific result] with [Product]
-```
-- "How Stripe reduced onboarding time by 60% with [Product]"
-
-### Question Formulas
-
-```
-[Question that highlights pain]?
-```
-- "Still spending your Sunday nights on reporting?"
-- "What if your analytics actually told you what to do next?"
-
-### Generating Headline Options
-
-For every page, generate minimum 5 headline options across different formula types:
-1. One outcome-first headline
-2. One problem-first headline
-3. One category-definition headline
-4. One social proof headline
-5. One question or bold claim headline
-
-Select the strongest. Test the top 2-3 if possible.
+PAS, AIDA, BAB, 4 Ps and QUEST; homepage, landing, pricing and feature page structures; and the outcome-first, problem-first, category, proof and question headline formulas live in [references/frameworks-and-headlines.md](references/frameworks-and-headlines.md). Load it when drafting a page from scratch.
 
 ---
 
@@ -481,28 +330,56 @@ Position risk reversals near CTAs:
 
 ---
 
-## Python Automation Tools
+## Python Tools
 
-### 1. Headline Scorer (`scripts/headline_scorer.py`)
-Scores marketing headlines for clarity, benefit strength, specificity, and conversion potential.
-
-```bash
-python scripts/headline_scorer.py "Build landing pages in minutes without writing code"
-python scripts/headline_scorer.py --file headlines.txt --json
-```
-
-### 2. CTA Optimizer (`scripts/cta_optimizer.py`)
-Analyzes and scores CTA text for action strength, specificity, ownership language, and friction level.
+Three stdlib-only tools plus a shared module (`scripts/copy_rules.py`). All read your copy, quote the line they judge, and rewrite it from your own words. Facts only you know (a number, a customer name) stay in `[brackets]`; nothing is invented. All take `--format text|json` (`--json` still works).
 
 ```bash
-python scripts/cta_optimizer.py "Start my free trial"
-python scripts/cta_optimizer.py --file ctas.txt --json
+# Audit a whole page (HTML, markdown or text)
+python3 scripts/page_copy_auditor.py assets/flawed_page.html
+python3 scripts/page_copy_auditor.py page.md --product "payout matching" --offer trial --format json
+
+# Judge CTA labels: as arguments, from a file, or read from a page
+python3 scripts/cta_optimizer.py "Learn more" "Submit" --product "payout matching" --offer trial
+python3 scripts/cta_optimizer.py --file assets/flawed_ctas.txt --product "payout matching"
+python3 scripts/cta_optimizer.py --page assets/flawed_page.html
+
+# Check headlines
+python3 scripts/headline_scorer.py "We provide innovative solutions for finance teams" --product "payout matching"
+python3 scripts/headline_scorer.py --file assets/flawed_headlines.txt --format json
 ```
 
-### 3. Page Copy Auditor (`scripts/page_copy_auditor.py`)
-Audits marketing page copy for customer focus, specificity, social proof, CTA presence, objection handling, and readability.
+What each checks:
 
-```bash
-python scripts/page_copy_auditor.py page.txt
-python scripts/page_copy_auditor.py page.html --json
+- **`page_copy_auditor.py`**: H1 present and single; every button and CTA-like link (vague labels get a rewrite from the page's product phrase and offer); buzzword lines; company-first lines when we/our outnumbers you/your; sentences over 30 words (internal heuristic). Risk reversal ("Cancel anytime", "cancel any time", "No credit card needed", money-back, refund policy, free trial) and social proof (counts, ratings, attributed quotes) are read from the page in any casing and listed under "Already on the page". If they are missing the tool says so, but this never sets the exit code: the fix is your real terms or your real customer, or nothing.
+- **`cta_optimizer.py`**: a label passes when it starts with an action verb and says what the visitor gets. "Learn more", "Submit", "Click here", "Get started" and non-words fail and get a rewrite such as "Start my free 14-day trial" or "See how Ledgerline handles Stripe payouts".
+- **`headline_scorer.py`**: no 0-100 score (a pattern score could not separate a headline from keyword soup). It reports failed checks: no outcome, buzzwords, We/Our opening, length outside 4-14 words (internal heuristic), non-words.
+
+Real run (excerpt):
+
 ```
+$ python3 scripts/page_copy_auditor.py assets/flawed_page.html
+FIX 7 issues
+Read assets/flawed_page.html: 82 words, 10 sentences, 0 H1, 2 CTA(s); product phrase: 'Stripe payouts', offer: trial
+...
+2. [high] cta-vague (line 9)
+   Quote: "Learn more"
+   Why:   vague label: it names an action but not what the visitor gets
+   Fix:   'See how Ledgerline handles Stripe payouts'
+...
+Already on the page (no action)
+  + risk reversal (cancel anytime): "CANCEL ANYTIME."
+  + risk reversal (free trial): "Try it with a free 14-day trial."
+```
+
+### Exit codes
+
+| Script | 0 | 1 | 2 |
+|---|---|---|---|
+| `page_copy_auditor.py` | no findings | missing/duplicate H1, no CTA, vague CTA, buzzword, company-first or run-on lines | missing, unreadable or binary file; under 10 words; mostly non-words |
+| `cta_optimizer.py` | every label is specific | at least one weak label | no labels given, unreadable file, page without buttons |
+| `headline_scorer.py` | every headline passes | at least one fails a check | no headlines given or unreadable file |
+
+### Samples
+
+`assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2 for each tool; `assets/contract.json` lists the runs.

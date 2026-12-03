@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/workspace.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/package_analyzer.py",
+      "args": [
+        "assets/sound_monorepo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/package_analyzer.py",
+      "args": [
+        "assets/sample_monorepo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/package_analyzer.py",
+      "args": [
+        "assets/flawed_monorepo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/package_analyzer.py",
+      "args": [
+        "assets/malformed_monorepo"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/package_analyzer.py",
+      "args": [
+        "assets/flawed_monorepo",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dependency_graph.py",
+      "args": [
+        "assets/sound_monorepo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dependency_graph.py",
+      "args": [
+        "assets/flawed_monorepo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dependency_graph.py",
+      "args": [
+        "assets/malformed_monorepo"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dependency_graph.py",
+      "args": [
+        "assets/sound_monorepo",
+        "--focus",
+        "@acme/nope"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dependency_graph.py",
+      "args": [
+        "assets/sound_monorepo",
+        "--focus",
+        "@acme/utils",
+        "--direction",
+        "dependents",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/impact_detector.py",
+      "args": [
+        "assets/sound_monorepo",
+        "--files",
+        "apps/web/src/page.tsx"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/impact_detector.py",
+      "args": [
+        "assets/sound_monorepo",
+        "--files",
+        "packages/utils/src/index.ts"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/impact_detector.py",
+      "args": [
+        "assets/sound_monorepo"
+      ],
+      "exit": 2,
+      "stdin": "assets/empty_changes.txt"
+    },
+    {
+      "tool": "scripts/impact_detector.py",
+      "args": [
+        "assets/malformed_monorepo",
+        "--files",
+        "a.ts"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/impact_detector.py",
+      "args": [
+        "assets/sound_monorepo",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "stdin": "assets/changed_files.txt",
+      "json": true
+    }
+  ]
+}

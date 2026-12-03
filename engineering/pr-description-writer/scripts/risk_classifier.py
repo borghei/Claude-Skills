@@ -17,7 +17,7 @@ Usage:
 Exit codes:
   0  classified (and below the --fail-on threshold, if given)
   1  door is at or above --fail-on (one-way | conditional)
-  2  usage error (missing or unreadable input)
+  2  unusable input (missing, unreadable, empty, or not a list of paths)
 """
 
 from __future__ import annotations
@@ -93,8 +93,8 @@ def read_files(arg: str) -> List[str]:
     """Load changed paths from '-', a .json list / {"files": [...]}, or a newline text file."""
     try:
         raw = sys.stdin.read() if arg == "-" else Path(arg).read_text(encoding="utf-8")
-    except OSError as exc:
-        print(f"error: cannot read files list: {exc}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"error: cannot read files list (needs UTF-8 text): {exc}", file=sys.stderr)
         sys.exit(2)  # unusable input; exit 1 is reserved for the --fail-on gate
     text = raw.strip()
     if text.startswith(("[", "{")):
@@ -104,8 +104,36 @@ def read_files(arg: str) -> List[str]:
             print(f"error: files list looks like JSON but is invalid: {exc}", file=sys.stderr)
             sys.exit(2)
         items = data.get("files", []) if isinstance(data, dict) else data
-        return [str(i).strip() for i in items if str(i).strip()]
+        if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
+            print('error: JSON files list must be a list of path strings or {"files": [..]}', file=sys.stderr)
+            sys.exit(2)
+        return [i.strip() for i in items if i.strip()]
     return [line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")]
+
+
+def looks_like_path(line: str) -> bool:
+    """A changed path has a slash or a dot, or is a single token such as 'Dockerfile'."""
+    return "/" in line or "." in line or not re.search(r"\s", line)
+
+
+def load_paths(arg: str) -> Tuple[List[str], List[str]]:
+    """Read a files list and split it into (paths, skipped non-path lines); exit 2 when no path remains."""
+    raw = read_files(arg)
+    paths = [x for x in raw if looks_like_path(x)]
+    if not paths:
+        print("error: no changed file paths found (expected one path per line, a JSON list, "
+              "or the output of git diff --name-only)", file=sys.stderr)
+        sys.exit(2)
+    return paths, [x for x in raw if not looks_like_path(x)]
+
+
+def read_diff(arg: str) -> str:
+    """Read a unified diff as strict UTF-8; exit 2 with one line when unreadable."""
+    try:
+        return Path(arg).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"error: cannot read diff (needs UTF-8 text): {exc}", file=sys.stderr)
+        sys.exit(2)
 
 
 def classify_files(paths: List[str]) -> List[Dict[str, Any]]:
@@ -199,19 +227,16 @@ def main() -> None:
     p.add_argument("--fail-on", choices=["one-way", "conditional"], help="exit 1 when the door is at least this")
     p.add_argument("--emit-section", action="store_true", help="print a draft '## Merge risk' markdown section")
     p.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    p.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     args = p.parse_args()
-    paths = read_files(args.files)
-    if not paths:
-        print("error: no changed files supplied", file=sys.stderr)
-        sys.exit(2)
-    diff_hits: List[Dict[str, Any]] = []
-    if args.diff:
-        try:
-            diff_hits = scan_diff(Path(args.diff).read_text(encoding="utf-8", errors="replace"))
-        except OSError as exc:
-            print(f"error: cannot read diff: {exc}", file=sys.stderr)
-            sys.exit(2)
+    paths, skipped = load_paths(args.files)
+    diff_hits: List[Dict[str, Any]] = scan_diff(read_diff(args.diff)) if args.diff else []
     report = summarize(classify_files(paths), diff_hits)
+    report["skipped_lines"] = skipped
+    threshold: Optional[str] = args.fail_on
+    blocked = bool(threshold and DOOR_RANK[report["door"]] >= DOOR_RANK[threshold])
+    report["verdict"] = (f"BLOCKED: door is {report['door']}, --fail-on {threshold}" if blocked
+                         else f"CLASSIFIED: {report['door']} door, {report['blast_radius']} blast radius")
     if args.format == "json":
         print(json.dumps(report, indent=2))
     elif args.emit_section:
@@ -224,8 +249,10 @@ def main() -> None:
             print(f"  diff: {hit['file']}:{hit['line']} {hit['signal']} -> {hit['text']}")
         for g in report["guidance"]:
             print(f"\n  [{g['category']}] {g['rollback']}")
-    threshold: Optional[str] = args.fail_on
-    sys.exit(1 if threshold and DOOR_RANK[report["door"]] >= DOOR_RANK[threshold] else 0)
+        if skipped:
+            print(f"\n  skipped {len(skipped)} line(s) that are not paths, e.g. {skipped[0]!r}")
+        print(f"\n{report['verdict']}")
+    sys.exit(1 if blocked else 0)
 
 
 if __name__ == "__main__":

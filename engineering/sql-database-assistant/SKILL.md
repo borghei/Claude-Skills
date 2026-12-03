@@ -41,31 +41,53 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Review a file of queries (bundled sample: 8 findings; --strict exits 1 on any finding)
-python scripts/query_optimizer.py --file examples/queries.sql --strict
+# Review a file of queries (bundled flawed sample: 2 critical, 4 warnings, 2 info)
+python3 scripts/query_optimizer.py --file assets/flawed_queries.sql
 
 # Review one inline query
-python scripts/query_optimizer.py --query "SELECT * FROM users WHERE name LIKE '%john%'"
+python3 scripts/query_optimizer.py --query "SELECT * FROM users WHERE name LIKE '%john%'"
 
 # Document a schema
-python scripts/schema_explorer.py --file examples/schema.sql --format markdown
+python3 scripts/schema_explorer.py --file assets/sample_schema.sql --format markdown
 
 # Diff two schemas: additive change exits 0, drops exit 1 until reviewed
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_additive.sql
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_v2.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/sample_schema_additive.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/flawed_schema_drops.sql
+```
+
+Real output (`python3 scripts/query_optimizer.py --query "SELECT id FROM users WHERE LOWER(email) = 'a' AND deleted = NULL"`):
+
+```text
+Read: 1 statement(s)
+Findings: 1 critical, 1 warnings, 0 info
+[CRITICAL]
+  [correctness] Using = or != with NULL always evaluates to NULL (unknown), not TRUE/FALSE.
+    Query: deleted = NULL
+    Fix: Write deleted IS NULL (or deleted IS NOT NULL for the negated forms).
+[WARNING]
+  [index] LOWER() wraps column email in the filter, so a plain index on email is not used.
+    Query: WHERE LOWER(email)
+    Fix: CREATE INDEX idx_users_email_lower ON users (LOWER(email));  or compare the bare column against a computed value / range.
+FIX 2 issue(s)
 ```
 
 ## Tools Overview
 
 | Tool | What it checks or produces | Key flags |
 |------|---------------------------|-----------|
-| `query_optimizer.py` | `SELECT *`, leading-wildcard `LIKE`, missing `WHERE`, correlated subqueries, join and `OR` patterns, `DISTINCT`, unbounded `ORDER BY`, `= NULL`; comments are ignored | `--file` or `--query`, `--format text/json`, `--strict` |
-| `schema_explorer.py` | Table catalog, columns with types/nullability/defaults, indexes, foreign keys | `--file`, `--format text/json/markdown` |
-| `migration_generator.py` | UP and commented DOWN SQL for added/dropped tables and columns and type changes, with a destructive-change banner | `--from`, `--to`, `--format`, `--allow-destructive` |
+| `query_optimizer.py` | `SELECT *`, leading-wildcard `LIKE`, missing `WHERE`, correlated subqueries, join and `OR` patterns, functions on filtered columns, `DISTINCT`, unbounded `ORDER BY`, large `OFFSET`, `= NULL`; comments are ignored. Each finding quotes the query text and gives a concrete fix | `--file` or `--query`, `--format text/json`, `--strict` |
+| `schema_explorer.py` | Table catalog, columns with types/nullability/defaults, indexes, foreign keys (table-level and inline `REFERENCES`), plus heuristic notes (no primary key, foreign key without a leading index, reference to an undefined table) | `--file`, `--format text/json/markdown` |
+| `migration_generator.py` | UP and commented DOWN SQL for added/dropped tables and columns and type/nullability changes. Column and table constraints are carried over as written. Destructive-change banner | `--from`, `--to`, `--format text/json`, `--allow-destructive` |
 
-Exit codes: `0` ok; `1` `query_optimizer.py --strict` found something, or
-`migration_generator.py` produced destructive steps (drops or type changes) without
-`--allow-destructive`; `2` bad input (file not found). Index changes are not diffed.
+## Exit Codes
+
+| Code | `query_optimizer.py` | `schema_explorer.py` | `migration_generator.py` |
+|------|----------------------|----------------------|--------------------------|
+| 0 | no critical or warning findings (info only counts with `--strict`) | schema documented | no destructive step, or `--allow-destructive` given |
+| 1 | critical or warning findings (any finding with `--strict`) | not used | drops or type/nullability changes present without `--allow-destructive` |
+| 2 | unreadable file, or no SELECT/INSERT/UPDATE/DELETE/WITH statement found | unreadable file, or no `CREATE TABLE` found | unreadable file, or no `CREATE TABLE` in either file |
+
+Every tool prints a one-line verdict (`PASS`, `FIX n issue(s)`, `BLOCKED`, `DONE`) and what it read. Index changes are not diffed.
 
 The optimizer reads query text only. For a real diagnosis ask for the plan
 (`EXPLAIN (ANALYZE, BUFFERS)` in PostgreSQL, `EXPLAIN ANALYZE` in MySQL 8) and trust it over
@@ -103,11 +125,11 @@ errors and sorts or hashes spilling to disk.
 ```bash
 # Lint SQL queries (--file takes one file, so loop over the directory)
 for f in queries/*.sql; do
-  python scripts/query_optimizer.py --file "$f" --format json --strict || exit 1
+  python3 scripts/query_optimizer.py --file "$f" --format json --strict || exit 1
 done
 
 # Generate schema docs
-python scripts/schema_explorer.py --file schema.sql --format markdown > SCHEMA.md
+python3 scripts/schema_explorer.py --file assets/sample_schema.sql --format markdown > SCHEMA.md
 ```
 
 ## Scope & Limitations
@@ -186,7 +208,9 @@ python scripts/schema_explorer.py --file schema.sql --format markdown > SCHEMA.m
 | `scripts/query_optimizer.py` | Static SQL query review |
 | `scripts/schema_explorer.py` | Schema documentation from DDL |
 | `scripts/migration_generator.py` | Schema diff to UP/DOWN migration with destructive flags |
-| `examples/queries.sql` | Queries with deliberate anti-patterns |
-| `examples/schema.sql` | Six-table e-commerce schema |
-| `examples/schema_additive.sql`, `schema_v2.sql` | Target schemas: additive (exit 0) and destructive (exit 1) |
+| `assets/sample_queries.sql`, `flawed_queries.sql`, `malformed_queries.sql` | Optimizer inputs: exit 0, 1, 2 |
+| `assets/sample_schema.sql`, `sample_schema_additive.sql` | Six-table schema and an additive target (exit 0) |
+| `assets/flawed_schema_drops.sql`, `malformed_schema.sql` | Destructive target (exit 1) and non-DDL input (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
+| `examples/` | Original example schemas and queries |
 | `references/sql-optimization.md` | Index strategies, query patterns, anti-patterns |

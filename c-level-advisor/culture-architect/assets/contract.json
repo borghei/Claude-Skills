@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/culture_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/culture_survey_analyzer.py",
+      "args": [
+        "assets/sample_survey.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/culture_survey_analyzer.py",
+      "args": [
+        "assets/flawed_survey.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/culture_survey_analyzer.py",
+      "args": [
+        "assets/malformed_survey.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/culture_survey_analyzer.py",
+      "args": [
+        "assets/flawed_survey.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/culture_survey_analyzer.py",
+      "args": [
+        "--input",
+        "assets/sample_survey.json",
+        "--json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/values_alignment_scorer.py",
+      "args": [
+        "assets/sample_values.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/values_alignment_scorer.py",
+      "args": [
+        "assets/flawed_values.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/values_alignment_scorer.py",
+      "args": [
+        "assets/malformed_values.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/values_alignment_scorer.py",
+      "args": [
+        "assets/flawed_values.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/values_alignment_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_values.json",
+        "--json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/engagement_tracker.py",
+      "args": [
+        "assets/sample_engagement.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/engagement_tracker.py",
+      "args": [
+        "assets/flawed_engagement.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/engagement_tracker.py",
+      "args": [
+        "assets/malformed_engagement.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/engagement_tracker.py",
+      "args": [
+        "assets/flawed_engagement.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/engagement_tracker.py",
+      "args": [
+        "--input",
+        "assets/sample_engagement.json",
+        "--json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/sample_subjects.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/flawed_subjects.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/malformed_subjects.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/flawed_subjects.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/sequence_mapper.py",
+      "args": [
+        "assets/sample_sequence.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/sequence_mapper.py",
+      "args": [
+        "assets/flawed_sequence.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/sequence_mapper.py",
+      "args": [
+        "assets/malformed_sequence.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/sequence_mapper.py",
+      "args": [
+        "assets/flawed_sequence.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/sample_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/flawed_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/flawed_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "asdf qwer zxcv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "Quick question",
+        "--about",
+        "your March export",
+        "--json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

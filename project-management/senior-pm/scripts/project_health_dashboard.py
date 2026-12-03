@@ -258,6 +258,9 @@ class PortfolioHealthResult:
     """Complete portfolio health analysis results."""
     
     def __init__(self):
+        self.findings: List[Dict[str, str]] = []
+        self.unscored: List[Dict[str, Any]] = []
+        self.read: Dict[str, int] = {}
         self.summary: Dict[str, Any] = {}
         self.project_scores: List[Dict[str, Any]] = []
         self.dimension_analysis: Dict[str, Any] = {}
@@ -542,8 +545,7 @@ def generate_portfolio_recommendations(analysis_results: Dict[str, Any]) -> List
     dimension_analysis = analysis_results.get("dimension_analysis", {})
     weakest_dimension = dimension_analysis.get("weakest_dimension", "")
     
-    if weakest_dimension:
-        recommendations.append(f"Focus improvement efforts on {weakest_dimension} - weakest portfolio dimension.")
+    # the weakest dimension is reported in the analysis; it is not a recommendation on its own
     
     # Intervention recommendations
     intervention_list = analysis_results.get("intervention_list", [])
@@ -624,6 +626,72 @@ def normalize_project(rec: Dict[str, Any], risks: List[Dict[str, Any]], as_of: d
     }
 
 
+
+def missing_fields(rec: Dict[str, Any]) -> List[str]:
+    """Fields a project needs before it can be scored. Absent data is never scored as perfect."""
+    missing = []
+    if "project_id" in rec:  # flat schema
+        for k in ("planned_budget", "planned_start", "planned_end"):
+            if not rec.get(k):
+                missing.append(k)
+        if not any(k in rec for k in ("completion_percentage", "completed_features", "spent_to_date")):
+            missing.append("completion_percentage")
+        return missing
+    budget, timeline = rec.get("budget"), rec.get("timeline")
+    budget = budget if isinstance(budget, dict) else {}
+    timeline = timeline if isinstance(timeline, dict) else {}
+    if not budget.get("planned"):
+        missing.append("budget.planned")
+    if "spent" not in budget:
+        missing.append("budget.spent")
+    if not rec.get("start_date"):
+        missing.append("start_date")
+    if not rec.get("planned_end_date"):
+        missing.append("planned_end_date")
+    if "progress_percentage" not in timeline:
+        missing.append("timeline.progress_percentage")
+    return missing
+
+
+def build_findings(project: "ProjectMetrics", scores: Dict[str, Any]) -> List[Dict[str, str]]:
+    """One finding per dimension below green, quoting the input value, the rule and a concrete fix."""
+    out = []
+    dims = scores["dimension_scores"]
+    # A green project is only flagged on a red dimension; a non-green project on every non-green one.
+    cut = 60 if scores["rag_status"] == "green" else 90
+
+    def add(dim, evidence, rule, fix):
+        out.append({"project": project.project_name or project.project_id, "dimension": dim,
+                    "evidence": evidence, "rule": rule, "fix": fix})
+
+    if dims["timeline"]["score"] < cut:
+        v = project.timeline_health
+        add("timeline", f"planned_end {project.planned_end}, forecast {project.forecasted_end or 'as-of date'}: "
+            f"{v:.0%} of planned duration late",
+            "green <=5% late, amber 5-15%, red >15% (internal heuristic)",
+            f"Re-baseline the end date or cut scope; ask the owner for a recovery plan dated "
+            f"before {project.forecasted_end or project.planned_end}.")
+    if dims["budget"]["score"] < cut:
+        over = project.budget_health
+        eac = project.forecasted_total_cost or project.spent_to_date
+        add("budget", f"planned {project.planned_budget:,.0f}, forecast {eac:,.0f}: {over:.0%} over",
+            "green <=5% over, amber 5-15%, red >15% (internal heuristic)",
+            f"Approve an extra {max(0, eac - project.planned_budget):,.0f} or cut scope worth that amount.")
+    if dims["scope"]["score"] < cut:
+        add("scope", f"{project.scope_health:.0%} of due scope delivered (after scope-change penalty)",
+            "green >=90%, amber 75-90%, red <75% (internal heuristic)",
+            "List the overdue milestones, then recover or formally move them with the sponsor.")
+    if "quality" in dims and dims["quality"]["score"] < cut:
+        add("quality", f"quality index {project.quality_health:.0%} (0.7 x test pass rate + 0.3 x coverage)",
+            "green >=95%, amber 85-95%, red <85% (internal heuristic)",
+            "Fix failing tests first; set a release gate of 95% pass rate before the next milestone.")
+    if dims["risk"]["score"] < cut:
+        add("risk", f"open-risk exposure {project.risk_score:.0f} points (sum of probability x impact)",
+            "green <=15, amber 15-25, red >25 (internal heuristic)",
+            "Assign an owner and a dated mitigation to every open risk above 12 points.")
+    return out
+
+
 def analyze_portfolio_health(data: Dict[str, Any], as_of: Optional[datetime] = None) -> PortfolioHealthResult:
     """Perform comprehensive portfolio health analysis."""
     result = PortfolioHealthResult()
@@ -634,14 +702,29 @@ def analyze_portfolio_health(data: Dict[str, Any], as_of: Optional[datetime] = N
                 not isinstance(r, dict) or not (r.get("project_id") or r.get("id")) for r in project_records):
             raise ValueError("every entry in 'projects' needs a 'project_id' or 'id'")
         risks = data.get("risks", []) if isinstance(data.get("risks"), list) else []
-        projects = [ProjectMetrics(normalize_project(r, risks, as_of), as_of) for r in project_records]
-        
-        if not projects:
+        if not project_records:
             raise ValueError("No project data found")
+        projects, unscored = [], []
+        for r in project_records:
+            gaps = missing_fields(r)
+            if gaps:
+                unscored.append({"project": r.get("project_name") or r.get("name") or r.get("project_id") or r.get("id"),
+                                 "missing": gaps})
+            else:
+                projects.append(ProjectMetrics(normalize_project(r, risks, as_of), as_of))
+        result.unscored = unscored
+        result.read = {"projects_read": len(project_records), "projects_scored": len(projects),
+                       "risks_read": len(risks)}
+        if not projects:
+            raise ValueError("no project has the fields needed to score it; missing: " +
+                             "; ".join(f"{u['project']}: {', '.join(u['missing'])}" for u in unscored))
         
         # Calculate health scores for each project
         project_scores = [calculate_project_health_score(project) for project in projects]
         result.project_scores = project_scores
+        for proj, sc in zip(projects, project_scores):
+            sc["findings"] = build_findings(proj, sc) if proj.is_active else []
+            result.findings.extend(sc["findings"])
         
         # Filter active projects for portfolio analysis
         active_scores = [score for i, score in enumerate(project_scores) if projects[i].is_active]
@@ -705,6 +788,11 @@ def format_text_output(result: PortfolioHealthResult) -> str:
         lines.append(f"ERROR: {result.summary['error']}")
         return "\n".join(lines)
     
+    lines.append(f"Read: {result.read.get('projects_read', 0)} projects ({result.read.get('projects_scored', 0)} scored), "
+                 f"{result.read.get('risks_read', 0)} risks. As of {result.summary.get('as_of', '?')}.")
+    for u in result.unscored:
+        lines.append(f"NOT SCORED: {u['project']} is missing {', '.join(u['missing'])}")
+    lines.append("")
     # Executive Summary
     summary = result.summary
     lines.append("PORTFOLIO OVERVIEW")
@@ -783,13 +871,23 @@ def format_text_output(result: PortfolioHealthResult) -> str:
             lines.append(f"{status_emoji} {project['project_name']}: {project['composite_score']:.0f}/100")
         lines.append("")
     
+    if result.findings:
+        lines.append("FINDINGS (value, rule, fix)")
+        lines.append("-"*30)
+        for f in result.findings:
+            lines.append(f"- {f['project']} / {f['dimension']}: {f['evidence']}")
+            lines.append(f"    rule: {f['rule']}")
+            lines.append(f"    fix: {f['fix']}")
+        lines.append("")
     # Recommendations
     if result.recommendations:
         lines.append("PORTFOLIO RECOMMENDATIONS")
         lines.append("-"*30)
         for i, rec in enumerate(result.recommendations, 1):
             lines.append(f"{i}. {rec}")
-    
+        lines.append("")
+    n = len(result.findings) + len(result.unscored)
+    lines.append("PASS: every scored project is green" if not n else f"FIX {n} issue{'s' if n != 1 else ''}")
     return "\n".join(lines)
 
 
@@ -802,7 +900,11 @@ def format_json_output(result: PortfolioHealthResult) -> Dict[str, Any]:
         "rag_status": result.rag_status,
         "intervention_list": result.intervention_list,
         "portfolio_trends": result.portfolio_trends,
-        "recommendations": result.recommendations
+        "recommendations": result.recommendations,
+        "read": result.read,
+        "unscored": result.unscored,
+        "findings": result.findings,
+        "verdict": "PASS" if not (result.findings or result.unscored) else "FIX",
     }
 
 
@@ -830,8 +932,11 @@ def main() -> int:
         help="Output format (default: text)"
     )
     
+    parser.add_argument("--json", dest="as_json", action="store_true", help="alias for --format json")
     parser.add_argument("--as-of", help="Evaluation date YYYY-MM-DD (default: portfolio_metadata.generated_on, else latest date in the data)")
     args = parser.parse_args()
+    if args.as_json:
+        args.format = "json"
 
     try:
         with open(args.data_file, 'r') as f:
@@ -849,7 +954,7 @@ def main() -> int:
             output = format_text_output(result)
             print(output)
         
-        return 0
+        return 1 if (result.findings or result.unscored) else 0
         
     except (OSError, json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError) as e:
         print(f"Error: cannot analyze '{args.data_file}': {e}", file=sys.stderr)

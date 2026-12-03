@@ -1,0 +1,6 @@
+{"ideas": [
+  {"name": "Pixel unit converter", "type": "converter", "monthly_searches": 90,
+   "scores": {"search_volume": 1, "competition": 1, "build_effort": 5, "lead_capture": 1, "seo_value": 2, "viral_potential": 2}},
+  {"name": "Brand name generator", "type": "generator",
+   "scores": {"search_volume": 4, "competition": 3, "build_effort": 3}}
+]}

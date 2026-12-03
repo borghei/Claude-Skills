@@ -100,16 +100,24 @@ def get_rotation_frequency(entry: SecretEntry, policy: Optional[Dict] = None) ->
     return freq
 
 
-def create_schedule(entry: SecretEntry, policy: Optional[Dict] = None) -> RotationSchedule:
+def create_schedule(entry: SecretEntry, policy: Optional[Dict] = None, as_of: Optional[datetime] = None) -> RotationSchedule:
     """Create a rotation schedule for a secret."""
     freq = get_rotation_frequency(entry, policy)
-    now = datetime.now()
+    now = as_of or datetime.now()
 
     try:
         last = datetime.fromisoformat(entry.last_rotated.replace("Z", "+00:00").replace("+00:00", ""))
     except (ValueError, AttributeError):
-        # If date can't be parsed, assume never rotated
-        last = now - timedelta(days=freq * 2)
+        # Unknown rotation date: report it as unknown, never invent one
+        return RotationSchedule(
+            name=entry.name, classification=entry.classification, secret_type=entry.secret_type,
+            owner=entry.owner, last_rotated=str(entry.last_rotated), next_rotation="unknown",
+            days_until_rotation=0, overdue=True, rotation_frequency_days=freq,
+            auto_rotation=entry.auto_rotation, priority="urgent",
+            action_required=(f"last_rotated {entry.last_rotated!r} is missing or not an ISO date. "
+                             f"Rotate now, then record the real date (YYYY-MM-DD) in the inventory."),
+            compliance_tags=entry.compliance_tags,
+        )
 
     next_rotation = last + timedelta(days=freq)
     days_until = (next_rotation - now).days
@@ -160,16 +168,28 @@ def load_inventory(path: Path) -> List[SecretEntry]:
     if not isinstance(items, list) or not all(isinstance(i, dict) and i.get("name") for i in items):
         print(f"Error: {path} must hold a 'secrets' list of objects, each with a 'name'", file=sys.stderr)
         sys.exit(2)
+    if not items:
+        print(f"Error: {path} lists no secrets", file=sys.stderr)
+        sys.exit(2)
     entries = []
-    for item in data.get("secrets", data if isinstance(data, list) else []):
+    for item in items:
+        cls = item.get("classification")
+        if cls not in DEFAULT_FREQUENCIES:
+            print(f"Error: secret {item['name']!r} has classification {cls!r}; "
+                  f"expected one of {', '.join(DEFAULT_FREQUENCIES)}", file=sys.stderr)
+            sys.exit(2)
+        tags = item.get("compliance_tags", [])
+        if not isinstance(tags, list):
+            print(f"Error: secret {item['name']!r}: compliance_tags must be a list", file=sys.stderr)
+            sys.exit(2)
         entries.append(SecretEntry(
             name=item["name"],
-            classification=item.get("classification", "medium"),
+            classification=cls,
             secret_type=item.get("secret_type", item.get("type", "password")),
             owner=item.get("owner", "unknown"),
-            last_rotated=item.get("last_rotated", "2025-01-01"),
+            last_rotated=item.get("last_rotated", ""),
             auto_rotation=item.get("auto_rotation", False),
-            compliance_tags=item.get("compliance_tags", []),
+            compliance_tags=tags,
             description=item.get("description", ""),
         ))
     return entries
@@ -276,6 +296,8 @@ def format_human(schedules: List[RotationSchedule]) -> str:
         lines.append("")
 
     lines.append("=" * 70)
+    n = len(urgent)
+    lines.append(f"FIX {n} overdue secret(s): rotate them first" if n else "PASS: nothing overdue")
     return "\n".join(lines)
 
 
@@ -306,8 +328,9 @@ def main():
     parser.add_argument("--filter-priority", choices=["urgent", "upcoming", "scheduled", "ok"],
                         help="Show only secrets with this priority")
     parser.add_argument("--filter-owner", help="Show only secrets owned by this team")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
-                        help="Output format (default: human)")
+    parser.add_argument("--as-of", help="Plan as of this date (YYYY-MM-DD); default is today")
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
+                        help="Output format (default: text; legacy alias: human)")
 
     args = parser.parse_args()
 
@@ -326,11 +349,26 @@ def main():
 
     entries = load_inventory(inv_path)
 
+    as_of = None
+    if args.as_of:
+        try:
+            as_of = datetime.strptime(args.as_of, "%Y-%m-%d")
+        except ValueError:
+            print(f"Error: --as-of must be YYYY-MM-DD (got {args.as_of!r})", file=sys.stderr)
+            sys.exit(2)
+
     policy = None
     if args.policy:
-        policy = json.loads(Path(args.policy).read_text(encoding="utf-8"))
+        try:
+            policy = json.loads(Path(args.policy).read_text(encoding="utf-8"))
+            if not isinstance(policy, dict):
+                raise ValueError("policy must be a JSON object of classification/type -> days")
+            policy = {k: int(v) for k, v in policy.items()}
+        except (OSError, ValueError, TypeError) as e:
+            print(f"Error: cannot use policy {args.policy}: {e}", file=sys.stderr)
+            sys.exit(2)
 
-    schedules = [create_schedule(e, policy) for e in entries]
+    schedules = [create_schedule(e, policy, as_of) for e in entries]
 
     if args.filter_priority:
         schedules = [s for s in schedules if s.priority == args.filter_priority]

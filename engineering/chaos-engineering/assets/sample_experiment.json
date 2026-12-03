@@ -1,0 +1,13 @@
+{
+  "target": "payments-svc",
+  "fault": "dependency-timeout",
+  "inject_value": "2000ms response time",
+  "duration": "5m",
+  "maturity_level": "L2",
+  "hypothesis": "With the card-gateway answering in 2000ms, payments-svc trips its circuit breaker within 20 requests, serves the cached-price fallback, and checkout error rate stays under 0.5%.",
+  "steady_state": {
+    "checkout error rate": "0.05%",
+    "p99 latency": "380ms",
+    "request rate": "420 rps"
+  }
+}

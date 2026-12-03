@@ -1,0 +1,63 @@
+{
+  "review_date": "2026-01-20",
+  "review_type": "Semi-annual",
+  "period_start": "2025-07-01",
+  "period_end": "2025-12-31",
+  "inputs": [
+    {
+      "topic": "Audit Results",
+      "responsible": "QA Manager",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Customer Feedback",
+      "responsible": "Customer Quality",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Process Performance",
+      "responsible": "Operations",
+      "status": "In Progress",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Product Conformity",
+      "responsible": "QC Manager",
+      "status": "Not Collected",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "CAPA Status",
+      "responsible": "CAPA Officer",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    },
+    {
+      "topic": "Previous Actions",
+      "responsible": "QMR",
+      "status": "Complete",
+      "data_period": "H2 2025"
+    }
+  ],
+  "actions": [
+    {
+      "action_id": "MR-2024-004",
+      "description": "Update complaint handling SOP",
+      "owner": "RA Manager",
+      "due_date": "2025-09-30",
+      "priority": "High",
+      "status": "In Progress"
+    }
+  ],
+  "metrics": {
+    "complaint_rate": 0.31,
+    "capa_overdue": 3,
+    "capa_effectiveness": 72.0,
+    "first_pass_yield": 91.5,
+    "training_compliance": 97.0,
+    "audit_findings_major": 1
+  },
+  "targets": {}
+}

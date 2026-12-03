@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "validate",
+        "--input",
+        "assets/sample_coco_valid"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "validate",
+        "--input",
+        "assets/sample_coco_flawed"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "validate",
+        "--input",
+        "assets/sample_coco_malformed"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "validate",
+        "--input",
+        "assets/sample_coco_flawed",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/sample_coco_images"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/sample_coco_images",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "analyze",
+        "--input",
+        "assets/sample_yolo_malformed"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "split",
+        "--input",
+        "assets/sample_coco_images",
+        "--output",
+        "split_out",
+        "--stratify"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "split",
+        "--input",
+        "assets/sample_coco_valid"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "convert",
+        "--input",
+        "assets/sample_coco_images",
+        "--output",
+        "yolo_out",
+        "--format",
+        "yolo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dataset_pipeline_builder.py",
+      "args": [
+        "augment-config",
+        "--task",
+        "detection",
+        "--intensity",
+        "heavy"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vision_model_trainer.py",
+      "args": [
+        "assets/sample_coco_valid",
+        "--analyze-only"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vision_model_trainer.py",
+      "args": [
+        "assets/sample_coco_valid",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/vision_model_trainer.py",
+      "args": [
+        "assets/sample_coco_malformed",
+        "--analyze-only"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/inference_optimizer.py",
+      "args": [
+        "assets/sample_model.pt",
+        "--recommend",
+        "--target",
+        "edge"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/inference_optimizer.py",
+      "args": [
+        "assets/sample_model.pt",
+        "--recommend",
+        "--target",
+        "edge",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/inference_optimizer.py",
+      "args": [
+        "assets/malformed_model.onnx",
+        "--analyze"
+      ],
+      "exit": 2
+    }
+  ]
+}

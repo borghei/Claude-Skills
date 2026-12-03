@@ -1,0 +1,13 @@
+{
+  "jurisdiction": "EU",
+  "headcount": 300,
+  "sector": "financial",
+  "channels": ["internal", "external"],
+  "designated_person": true,
+  "confidentiality": true,
+  "gdpr_measures": true,
+  "dissemination": true,
+  "acknowledgment_timeline": true,
+  "feedback_timeline": true,
+  "sector_measures": ["aml-integration", "regulator-notification", "market-abuse-separation"]
+}

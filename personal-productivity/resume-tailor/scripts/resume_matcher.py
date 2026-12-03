@@ -3,8 +3,11 @@
 Resume Matcher — score keyword match between a resume and a job description.
 
 Usage:
-    python resume_matcher.py resume.txt jd.txt
-    python resume_matcher.py resume.txt jd.txt --json
+    python3 resume_matcher.py resume.txt jd.txt
+    python3 resume_matcher.py resume.txt jd.txt --format json --threshold 70
+
+Exit codes: 0 coverage >= threshold, 1 coverage below threshold (findings),
+2 unusable input (missing/unreadable/too short).
 """
 
 import argparse
@@ -37,7 +40,17 @@ FILLER = {
     "year", "years", "months", "month", "day", "days", "person", "people",
     "ideal", "great", "strong", "good", "excellent", "best", "looking",
     "join", "help", "ensure", "support",
+    "hiring", "hire", "required", "require", "build", "run", "own", "write",
+    "senior", "junior", "need", "needs", "seeking", "responsible", "including",
 }
+
+
+def stem(t: str) -> str:
+    """Crude suffix strip so mentor/mentored/mentoring and API/APIs match (heuristic)."""
+    for suf in ("ing", "ers", "ed", "er", "es", "s"):
+        if t.endswith(suf) and len(t) - len(suf) >= 4:
+            return t[: -len(suf)]
+    return t
 
 
 def tokenize(text: str) -> list:
@@ -73,35 +86,33 @@ def score(resume_text: str, jd_text: str) -> dict:
     resume_tokens = tokenize(resume_text)
     jd_tokens = tokenize(jd_text)
 
-    resume_kw = keyword_set(resume_tokens)
+    resume_kw = Counter()
+    for k, v in keyword_set(resume_tokens).items():
+        resume_kw[stem(k)] += v
+        resume_kw[k] += v
     jd_kw = keyword_set(jd_tokens)
 
     # JD keywords that survive filler filter — these are what we score against
     jd_signal = Counter({k: v for k, v in jd_kw.items() if k not in FILLER})
 
-    if not jd_signal:
-        return {
-            "score": 0,
-            "kept": [],
-            "missing": [],
-            "resume_only": [],
-            "note": "Job description is empty or contains only filler words.",
-        }
+    if len(jd_signal) < MIN_JD_KEYWORDS:
+        return {"score": None, "kept": [], "missing": [], "resume_only": [],
+                "note": f"Job description has {len(jd_signal)} distinct keyword(s); need at least {MIN_JD_KEYWORDS} to be a real job description."}
 
     # Weight each JD keyword by its JD frequency (capped to avoid one term dominating)
     weights = {k: min(v, 3) for k, v in jd_signal.items()}
     total_weight = sum(weights.values())
 
-    kept_weight = sum(w for k, w in weights.items() if k in resume_kw)
+    kept_weight = sum(w for k, w in weights.items() if k in resume_kw or stem(k) in resume_kw)
 
     raw_score = (kept_weight / total_weight) * 100 if total_weight else 0
 
     kept = sorted(
-        [k for k in jd_signal if k in resume_kw],
+        [k for k in jd_signal if k in resume_kw or stem(k) in resume_kw],
         key=lambda k: -weights[k],
     )
     missing = sorted(
-        [k for k in jd_signal if k not in resume_kw],
+        [k for k in jd_signal if k not in resume_kw and stem(k) not in resume_kw],
         key=lambda k: -weights[k],
     )
     resume_only = sorted(
@@ -112,57 +123,120 @@ def score(resume_text: str, jd_text: str) -> dict:
     return {
         "score": round(raw_score, 1),
         "kept": kept[:50],
-        "missing": missing[:50],
+        "missing": missing,
         "resume_only": resume_only,
+        "jd_keywords": len(jd_signal),
+        "weights": weights,
     }
 
 
-def render_human(result: dict) -> str:
-    lines = []
-    lines.append(f"Match score: {result['score']}%")
-    if "note" in result:
-        lines.append(f"Note: {result['note']}")
-        return "\n".join(lines)
-    lines.append("")
-    lines.append(f"Kept keywords ({len(result['kept'])}):")
-    lines.append("  " + ", ".join(result["kept"]) if result["kept"] else "  (none)")
-    lines.append("")
-    lines.append(f"Missing keywords ({len(result['missing'])}):")
-    lines.append("  " + ", ".join(result["missing"]) if result["missing"] else "  (none)")
-    lines.append("")
-    lines.append(f"Resume-only keywords (top {len(result['resume_only'])}):")
-    lines.append("  " + ", ".join(result["resume_only"]) if result["resume_only"] else "  (none)")
-    lines.append("")
-    if result["score"] >= 80:
-        lines.append("Verdict: strong match — submit and tailor cover letter.")
-    elif result["score"] >= 60:
-        lines.append("Verdict: moderate match — close 3-5 of the missing keywords first.")
-    else:
-        lines.append("Verdict: weak match — either rewrite significantly or skip the role.")
-    return "\n".join(lines)
+MIN_JD_KEYWORDS = 5    # heuristic: fewer distinct keywords is not a real job description
+MIN_JD_WORDS = 15      # heuristic: shorter text is not a job description
+MIN_RESUME_WORDS = 20  # heuristic: shorter text is not a resume
+DEFAULT_THRESHOLD = 70.0  # heuristic cut-off, not an ATS rule; override with --threshold
+
+
+def jd_line_for(keyword: str, jd_text: str) -> str:
+    for line in jd_text.splitlines():
+        if keyword in tokenize(line) or keyword in [stem(t) for t in tokenize(line)]:
+            return re.sub(r"\s+", " ", line).strip()[:160]
+    return ""
+
+
+def build_report(resume_text: str, jd_text: str, threshold: float, top: int) -> dict:
+    r = score(resume_text, jd_text)
+    if r["score"] is None:
+        return {"verdict": "BLOCKED", "reason": r["note"], "findings": [], "score": None}
+    findings = []
+    for kw in r["missing"][:top]:
+        quote = jd_line_for(kw, jd_text)
+        findings.append({
+            "keyword": kw,
+            "jd_mentions": r["weights"][kw],
+            "jd_quote": quote,
+            "rule": "JD keyword absent from resume",
+            "fix": (f"If you have done this, name '{kw}' in your Skills line and in one bullet "
+                    f"(CAR: challenge, action using {kw}, measured result). If you have not, leave it out."),
+        })
+    below = r["score"] < threshold
+    verdict = "FIX" if below else "PASS"
+    actions = []
+    if findings:
+        actions.append(f"Cover the top missing keywords, if truthfully yours: {', '.join(f['keyword'] for f in findings[:3])}.")
+    if below:
+        actions.append(f"Coverage {r['score']}% is under the {threshold:g}% heuristic cut-off: re-run after edits.")
+    return {
+        "verdict": verdict,
+        "coverage_percent": r["score"],
+        "threshold_percent": threshold,
+        "threshold_basis": "internal heuristic, not an ATS rule",
+        "read": {"resume_words": len(tokenize(resume_text)), "jd_words": len(tokenize(jd_text)),
+                 "jd_keywords_scored": r["jd_keywords"]},
+        "kept": r["kept"],
+        "missing_count": len(r["missing"]),
+        "findings": findings,
+        "next_actions": actions[:3],
+    }
+
+
+def render_human(rep: dict) -> str:
+    if rep["verdict"] == "BLOCKED":
+        return f"BLOCKED: {rep['reason']}"
+    rd = rep["read"]
+    out = [f"Read: resume {rd['resume_words']} tokens, job description {rd['jd_words']} tokens, "
+           f"{rd['jd_keywords_scored']} JD keywords scored (filler words excluded)",
+           f"Keyword coverage: {rep['coverage_percent']}% (cut-off {rep['threshold_percent']:g}%, {rep['threshold_basis']})",
+           f"Matched: {', '.join(rep['kept'][:15]) or '(none)'}", ""]
+    for f in rep["findings"]:
+        out.append(f"- MISSING '{f['keyword']}' (x{f['jd_mentions']} in JD): \"{f['jd_quote']}\"")
+        out.append(f"  Fix: {f['fix']}")
+    if rep["missing_count"] > len(rep["findings"]):
+        out.append(f"  ... {rep['missing_count'] - len(rep['findings'])} more missing (see --top / --format json)")
+    if rep["next_actions"]:
+        out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(rep["next_actions"], 1)]
+    out.append("")
+    out.append("PASS" if rep["verdict"] == "PASS" else f"FIX {rep['missing_count']} missing keywords")
+    return "\n".join(out)
+
+
+def print_exit(msg: str):
+    print(msg)
+    raise SystemExit(2)
+
+
+def read(path: str, label: str, minimum: int) -> str:
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print_exit(f"BLOCKED: cannot read {label} '{path}': {exc.__class__.__name__}")
+    if len(text.split()) < minimum:
+        print_exit(f"BLOCKED: {label} '{path}' has {len(text.split())} words; need at least {minimum} to be a real {label}")
+    return text
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Score resume vs. job description match.")
+    parser = argparse.ArgumentParser(description="Keyword coverage of a resume against a job description, with a fix per missing keyword.")
     parser.add_argument("resume", help="Path to resume text file")
     parser.add_argument("jd", help="Path to job description text file")
-    parser.add_argument("--json", action="store_true", help="Output JSON instead of human-readable")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD, help="coverage percent below which exit is 1 (default 70)")
+    parser.add_argument("--top", type=int, default=10, help="max missing keywords to report with fixes (default 10)")
     args = parser.parse_args()
+    if not (0 <= args.threshold <= 100):  # also rejects NaN
+        print_exit(f"BLOCKED: --threshold must be between 0 and 100, got {args.threshold}")
 
-    try:
-        resume_text = Path(args.resume).read_text(encoding="utf-8")
-        jd_text = Path(args.jd).read_text(encoding="utf-8")
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+    resume_text = read(args.resume, "resume", MIN_RESUME_WORDS)
+    jd_text = read(args.jd, "job description", MIN_JD_WORDS)
+    rep = build_report(resume_text, jd_text, args.threshold, args.top)
 
-    result = score(resume_text, jd_text)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    if args.json or args.format == "json":
+        print(json.dumps(rep, indent=2))
     else:
-        print(render_human(result))
-    return 0
+        print(render_human(rep))
+    if rep["verdict"] == "BLOCKED":
+        return 2
+    return 1 if rep["verdict"] == "FIX" else 0
 
 
 if __name__ == "__main__":

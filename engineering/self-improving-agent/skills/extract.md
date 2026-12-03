@@ -21,7 +21,7 @@ Collect recent session outcomes:
 
 Run `pattern_extractor.py` on session logs:
 ```bash
-python scripts/pattern_extractor.py --input session-log.jsonl --min-occurrences 2
+python3 scripts/pattern_extractor.py --input session-log.jsonl --min-occurrences 2
 ```
 
 Pattern categories:

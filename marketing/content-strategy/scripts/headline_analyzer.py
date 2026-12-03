@@ -2,14 +2,26 @@
 """
 Headline Analyzer
 
-Analyzes headlines for SEO effectiveness, click-worthiness, emotional
-impact, and readability. Scores headlines 0-100 and provides specific
-improvement recommendations.
+Checks headlines against a short list of concrete rules and, for every
+finding, quotes the offending text and proposes a fix. No score or grade is
+reported: a pass/fail checklist cannot rank headlines honestly, so the
+verdict is the list of findings.
+
+Rules (all internal heuristics unless a source is named):
+  - length: titles longer than about 60 characters are commonly truncated in
+    search results (display is pixel-based, so 60 is an approximation)
+  - word count 5-14
+  - weak filler words
+  - no specific hook (no number, no "how to"/"why"/question form, no power word)
+  - starts lowercase
+  - target keyword missing or not in the first 40% (only with --keyword)
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python headline_analyzer.py --headline "10 Ways to Reduce Cloud Costs in 2026"
-    python headline_analyzer.py --headlines headlines.txt --json
-    python headline_analyzer.py --headline "My Title" --keyword "cloud costs"
+    python3 headline_analyzer.py --headline "How to Cut Cloud Costs by 30% in 90 Days"
+    python3 headline_analyzer.py --headlines headlines.txt --keyword "cloud costs"
+    python3 headline_analyzer.py headlines.txt --format json
 """
 
 import argparse
@@ -18,180 +30,155 @@ import re
 import sys
 from pathlib import Path
 
-
 POWER_WORDS = {
-    "urgency": ["now", "today", "immediately", "hurry", "fast", "quick", "instant"],
-    "exclusivity": ["secret", "insider", "exclusive", "hidden", "little-known", "underground"],
+    "urgency": ["now", "today", "immediately", "fast", "quick", "instant"],
+    "exclusivity": ["secret", "insider", "exclusive", "hidden", "little-known"],
     "value": ["free", "save", "proven", "guaranteed", "essential", "ultimate", "complete"],
-    "curiosity": ["surprising", "unexpected", "strange", "weird", "shocking", "bizarre"],
-    "authority": ["expert", "research", "study", "data", "science", "official", "definitive"],
-    "emotion": ["amazing", "brilliant", "terrible", "devastating", "incredible", "powerful"],
+    "curiosity": ["surprising", "unexpected", "strange", "weird", "shocking"],
+    "authority": ["expert", "research", "study", "data", "official", "definitive"],
+    "emotion": ["brilliant", "devastating", "powerful"],
 }
 
-WEAK_WORDS = [
-    "things", "stuff", "nice", "good", "bad", "great", "awesome", "cool",
-    "interesting", "important", "very", "really", "basically",
-]
-
-HEADLINE_FORMULAS = {
-    "number_list": r'^\d+\s+',
-    "how_to": r'^how\s+to\b',
-    "question": r'\?$',
-    "why": r'^why\s+',
-    "what": r'^what\s+',
-    "guide": r'\bguide\b',
-    "vs_comparison": r'\bvs\.?\b|\bversus\b',
-    "year": r'\b202[4-9]\b|\b203\d\b',
+WEAK_WORDS = {
+    "things": "name the actual things (e.g. 'tools', 'mistakes', 'steps')",
+    "stuff": "name the actual subject",
+    "nice": "state the concrete benefit",
+    "good": "state how good: a number or an outcome",
+    "bad": "state what goes wrong",
+    "great": "state the concrete benefit",
+    "awesome": "state the concrete benefit",
+    "cool": "state the concrete benefit",
+    "interesting": "say what the reader learns",
+    "important": "say what is at stake",
+    "very": "delete it or use a stronger word",
+    "really": "delete it",
+    "basically": "delete it",
 }
+
+FORMULAS = {
+    "number": r"\d",
+    "how_to": r"^how\s+to\b",
+    "question": r"\?\s*$",
+    "why": r"^why\b",
+    "what": r"^what\b",
+    "versus": r"\bvs\.?\b|\bversus\b",
+}
+
+
+def tokens(text):
+    return re.findall(r"[a-z0-9][a-z0-9'\-]*", text.lower())
 
 
 def analyze_headline(headline, keyword=None):
-    """Analyze a single headline."""
     hl = headline.strip()
-    hl_lower = hl.lower()
-    words = hl_lower.split()
-    word_count = len(words)
-    char_count = len(hl)
+    low = hl.lower()
+    toks = tokens(hl)
+    findings = []
 
-    checks = {}
+    def add(rule, quote, threshold, fix):
+        findings.append({"rule": rule, "quote": quote, "threshold": threshold, "fix": fix})
 
-    # Length (characters)
-    checks["char_length"] = {
-        "value": char_count,
-        "pass": 40 <= char_count <= 65,
-        "detail": f"{char_count} chars (target: 50-60 for SEO, max 65)",
-    }
+    n = len(hl)
+    if n > 60:
+        add("length", hl, "<= 60 chars (heuristic: longer titles are commonly truncated in search results)",
+            f"Cut {n - 60} characters; drop the last clause: \"{hl[:57].rsplit(' ', 1)[0]}\"")
+    elif n < 25:
+        add("length", hl, ">= 25 chars (heuristic: too short to carry a promise)",
+            "Add the audience or the outcome, e.g. \"<headline> for <audience>\" or \"<headline>: <result>\"")
 
-    # Word count
-    checks["word_count"] = {
-        "value": word_count,
-        "pass": 6 <= word_count <= 12,
-        "detail": f"{word_count} words (optimal: 6-12)",
-    }
+    wc = len(toks)
+    if wc < 5 or wc > 14:
+        add("word_count", f"{wc} words", "5-14 words (heuristic)",
+            "Expand to state who it is for and what they get" if wc < 5 else "Trim to the single main promise")
 
-    # Number presence
-    has_number = bool(re.search(r'\d+', hl))
-    checks["has_number"] = {
-        "pass": has_number,
-        "detail": "Contains a number" if has_number else "No number — numbered headlines get 36% higher CTR",
-    }
+    for w in toks:
+        if w in WEAK_WORDS:
+            add("weak_word", w, "no filler words", f"Replace \"{w}\": {WEAK_WORDS[w]}")
 
-    # Power words
-    found_power = []
-    for category, pw_list in POWER_WORDS.items():
-        for word in pw_list:
-            if word in hl_lower:
-                found_power.append(f"{word} ({category})")
-    checks["power_words"] = {
-        "pass": len(found_power) >= 1,
-        "count": len(found_power),
-        "found": found_power[:5],
-        "detail": f"{len(found_power)} power words found" + (f": {', '.join(found_power[:3])}" if found_power else ""),
-    }
+    has_formula = [k for k, p in FORMULAS.items() if re.search(p, low)]
+    power = sorted({w for cat in POWER_WORDS.values() for w in cat if w in toks})
+    if not has_formula and not power:
+        add("no_hook", hl, "a number, how-to/why/question form, comparison or one power word",
+            f"Add a specific number or outcome, e.g. \"7 {hl}\" or \"{hl} in 30 days\"")
 
-    # Weak words
-    found_weak = [w for w in WEAK_WORDS if w in words]
-    checks["no_weak_words"] = {
-        "pass": len(found_weak) == 0,
-        "found": found_weak,
-        "detail": f"{len(found_weak)} weak words" + (f": {', '.join(found_weak)}" if found_weak else " — clean"),
-    }
+    if hl and hl[0].islower():
+        add("capitalization", hl[:12], "starts with a capital letter", f"\"{hl[0].upper() + hl[1:]}\"")
 
-    # Formula match
-    matched_formula = None
-    for name, pattern in HEADLINE_FORMULAS.items():
-        if re.search(pattern, hl_lower):
-            matched_formula = name
-            break
-    checks["proven_formula"] = {
-        "pass": matched_formula is not None,
-        "formula": matched_formula,
-        "detail": f"Matches '{matched_formula}' formula" if matched_formula else "No proven headline formula detected",
-    }
-
-    # Front-loaded keyword
     if keyword:
-        kw = keyword.lower()
-        in_headline = kw in hl_lower
-        front_loaded = hl_lower.startswith(kw) or hl_lower.find(kw) < char_count * 0.4
-        checks["keyword_placement"] = {
-            "pass": in_headline and front_loaded,
-            "in_headline": in_headline,
-            "front_loaded": front_loaded,
-            "detail": f"Keyword {'front-loaded' if front_loaded else 'present but not front-loaded' if in_headline else 'MISSING'}",
-        }
+        kw = keyword.strip().lower()
+        pos = low.find(kw)
+        if pos < 0:
+            add("keyword_missing", keyword, "target keyword appears in the headline",
+                f"Work \"{keyword}\" into the first half: \"{keyword.title()}: {hl}\"")
+        elif pos > n * 0.4:
+            add("keyword_late", keyword, "keyword starts within the first 40% of the headline (heuristic)",
+                f"Move \"{keyword}\" to the front: \"{keyword.title()}: {hl}\"")
 
-    # Emotional score (based on power words + formula)
-    emotional_score = len(found_power) * 15 + (20 if has_number else 0) + (15 if matched_formula else 0)
-    emotional_score = min(emotional_score, 100)
-    checks["emotional_impact"] = {
-        "value": emotional_score,
-        "pass": emotional_score >= 30,
-        "detail": f"Emotional impact: {emotional_score}/100",
-    }
+    return {"headline": hl, "chars": n, "words": wc, "hooks": has_formula + power, "findings": findings}
 
-    # Capitalization
-    is_title_case = hl[0].isupper()
-    checks["proper_case"] = {
-        "pass": is_title_case,
-        "detail": "Proper capitalization" if is_title_case else "Starts with lowercase",
-    }
 
-    # Calculate score
-    passed = sum(1 for c in checks.values() if c.get("pass", False))
-    score = round((passed / len(checks)) * 100, 1)
-
-    # Grade
-    grade = "A" if score >= 80 else "B" if score >= 65 else "C" if score >= 50 else "D" if score >= 35 else "F"
-
-    return {
-        "headline": hl,
-        "score": score,
-        "grade": grade,
-        "checks": checks,
-    }
+def read_headlines(args):
+    if args.headline is not None:
+        return [args.headline] if args.headline.strip() else []
+    path = args.headlines or args.input
+    if not path:
+        return None
+    fp = Path(path)
+    if not fp.is_file():
+        raise ValueError(f"cannot read {path}")
+    try:
+        text = fp.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError) as e:
+        raise ValueError(f"cannot read {path} as text ({e.__class__.__name__})")
+    return [l.strip() for l in text.splitlines() if l.strip()]
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze headlines for SEO and CTR")
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--headline", help="Single headline to analyze")
-    group.add_argument("--headlines", help="File with headlines (one per line)")
-    parser.add_argument("--keyword", help="Target keyword for placement check")
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
+    p = argparse.ArgumentParser(description="Check headlines for length, filler, hook and keyword placement")
+    p.add_argument("input", nargs="?", help="file with headlines, one per line")
+    p.add_argument("--headline", help="single headline")
+    p.add_argument("--headlines", help="file with headlines, one per line")
+    p.add_argument("--keyword", help="target keyword for placement check")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    args = p.parse_args()
+    fmt = "json" if args.json else args.format
 
-    headlines = []
-    if args.headline:
-        headlines = [args.headline]
-    else:
-        fp = Path(args.headlines)
-        if not fp.exists():
-            print(f"Error: {fp} not found", file=sys.stderr)
-            sys.exit(1)
-        headlines = [l.strip() for l in fp.read_text().splitlines() if l.strip()]
+    try:
+        headlines = read_headlines(args)
+    except ValueError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    if headlines is None:
+        print("ERROR: give a headline file or --headline", file=sys.stderr)
+        return 2
+    if not headlines:
+        print("ERROR: no headlines found (empty input)", file=sys.stderr)
+        return 2
+    if not any(re.search(r"[A-Za-z]{2}", h) for h in headlines):
+        print("ERROR: input contains no words", file=sys.stderr)
+        return 2
 
     results = [analyze_headline(h, args.keyword) for h in headlines]
+    total = sum(len(r["findings"]) for r in results)
+    flagged = sum(1 for r in results if r["findings"])
+    verdict = "PASS" if total == 0 else f"FIX {total} issue{'s' if total != 1 else ''} in {flagged} of {len(results)} headlines"
 
-    if args.json:
-        print(json.dumps({"headlines": results, "total": len(results)}, indent=2))
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "read": {"headlines": len(results)},
+                          "headlines": results, "total_findings": total}, indent=2))
     else:
+        print(f"Read {len(results)} headline(s).")
         for r in results:
-            print(f"\n{'='*60}")
-            print(f"  HEADLINE: {r['headline']}")
-            print(f"  Score: {r['score']}/100 (Grade: {r['grade']})")
-            print(f"{'='*60}")
-            for key, check in r["checks"].items():
-                status = "PASS" if check.get("pass") else "FAIL"
-                print(f"  [{status}] {key}: {check['detail']}")
-
-        if len(results) > 1:
-            avg = round(sum(r["score"] for r in results) / len(results), 1)
-            best = max(results, key=lambda r: r["score"])
-            print(f"\n  Average score: {avg}/100")
-            print(f"  Best: \"{best['headline']}\" ({best['score']}/100)")
-        print()
+            print(f"\n{r['headline']}  ({r['chars']} chars, {r['words']} words)")
+            if not r["findings"]:
+                print("  ok")
+            for f in r["findings"]:
+                print(f"  [{f['rule']}] \"{f['quote']}\" - needs: {f['threshold']}")
+                print(f"      fix: {f['fix']}")
+        print(f"\n{verdict}")
+    return 0 if total == 0 else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

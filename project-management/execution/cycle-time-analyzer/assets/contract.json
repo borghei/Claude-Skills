@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/flow_metrics.py",
+      "args": [
+        "assets/sound_issues.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/flow_metrics.py",
+      "args": [
+        "assets/flawed_issues.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/flow_metrics.py",
+      "args": [
+        "assets/malformed_issues.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/flow_metrics.py",
+      "args": [
+        "assets/flawed_issues.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/flow_metrics.py",
+      "args": [
+        "--demo",
+        "--format",
+        "mermaid"
+      ],
+      "exit": 1
+    }
+  ]
+}

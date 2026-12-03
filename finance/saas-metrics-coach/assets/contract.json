@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/mrr_calculator.py",
+      "args": [
+        "assets/sample_subscriptions.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/mrr_calculator.py",
+      "args": [
+        "assets/flawed_subscriptions.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/mrr_calculator.py",
+      "args": [
+        "assets/malformed_subscriptions.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/mrr_calculator.py",
+      "args": [
+        "assets/flawed_subscriptions.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/unit_economics.py",
+      "args": [
+        "assets/sample_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/unit_economics.py",
+      "args": [
+        "assets/flawed_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/unit_economics.py",
+      "args": [
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/unit_economics.py",
+      "args": [
+        "assets/flawed_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/sample_cohorts.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/flawed_cohorts.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/malformed_cohorts.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/flawed_cohorts.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/mrr_calculator.py",
+      "args": [
+        "assets/sample_subscriptions.csv",
+        "--breakdown",
+        "--all-periods"
+      ],
+      "exit": 0
+    }
+  ]
+}

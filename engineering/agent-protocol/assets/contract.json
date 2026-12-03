@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/protocol_validator.py",
+      "args": [
+        "assets/sample_mcp_tool.json",
+        "assets/sample_openai_tool.json",
+        "assets/sample_agent_card.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/protocol_validator.py",
+      "args": [
+        "assets/sample_mcp_tool_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/protocol_validator.py",
+      "args": [
+        "assets/malformed_tool.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/protocol_validator.py",
+      "args": [
+        "assets/malformed_empty.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/protocol_validator.py",
+      "args": [
+        "assets/sample_mcp_tool_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/capability_mapper.py",
+      "args": [
+        "assets/sample_mcp_tool.json",
+        "assets/sample_openai_tool.json",
+        "assets/sample_agent_card.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/capability_mapper.py",
+      "args": [
+        "assets/sample_mcp_tool.json",
+        "assets/duplicate_mcp_tool.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/capability_mapper.py",
+      "args": [
+        "assets/malformed_tool.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/capability_mapper.py",
+      "args": [
+        "assets/sample_mcp_tool.json",
+        "assets/duplicate_mcp_tool.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/schema_generator.py",
+      "args": [
+        "--name",
+        "search_docs",
+        "--desc",
+        "Search internal docs by keyword and return the top matches.",
+        "--param",
+        "query:string:required:Search terms",
+        "--protocol",
+        "openai",
+        "--strict",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/schema_generator.py",
+      "args": [
+        "--from-config",
+        "assets/sample_config.json",
+        "--protocol",
+        "mcp"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/schema_generator.py",
+      "args": [
+        "--name",
+        "Research Agent",
+        "--desc",
+        "Finds sources.",
+        "--protocol",
+        "a2a",
+        "--url",
+        "https://agents.acme.test/r",
+        "--org",
+        "Acme",
+        "--auth",
+        "Bearer",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/schema_generator.py",
+      "args": [
+        "--name",
+        "search_docs"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/schema_generator.py",
+      "args": [
+        "--from-config",
+        "assets/malformed_config.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

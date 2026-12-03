@@ -288,7 +288,32 @@ def load_spec(spec_path: str) -> dict:
     if not isinstance(spec, dict) or "openapi" not in spec and "swagger" not in spec:
         print("Error: not an OpenAPI/Swagger spec", file=sys.stderr)
         sys.exit(2)
+    _check_structure(spec)
     return spec
+
+
+def _check_structure(spec: dict) -> None:
+    """Exit 2 with one line when paths/operations/responses are not objects."""
+    def bad(where):
+        print(f"Error: malformed spec: {where} must be an object", file=sys.stderr)
+        sys.exit(2)
+    paths = spec.get("paths", {})
+    if not isinstance(paths, dict):
+        bad("paths")
+    for p, item in paths.items():
+        if not isinstance(item, dict):
+            bad(f"paths[{p}]")
+        for m, op in item.items():
+            if m not in ("get", "post", "put", "patch", "delete", "head", "options"):
+                continue
+            if not isinstance(op, dict):
+                bad(f"paths[{p}].{m}")
+            resps = op.get("responses", {})
+            if not isinstance(resps, dict):
+                bad(f"paths[{p}].{m}.responses")
+            for s, r in resps.items():
+                if not isinstance(r, dict):
+                    bad(f"paths[{p}].{m}.responses[{s}]")
 
 
 def extract_response_schemas(spec: dict) -> dict:
@@ -452,9 +477,34 @@ def _paths_match(spec_path: str, sample_path: str) -> bool:
     return True
 
 
+def fix_for(message: str, path: str) -> str:
+    """Concrete next step for a violation message."""
+    m = re.match(r"required field '(.+)' is missing", message)
+    if m:
+        return f"return '{m.group(1)}' from the handler, or drop it from 'required' in the spec"
+    m = re.match(r"expected type '(\w+)', got '(\w+)'", message)
+    if m:
+        return f"serialize {path} as {m.group(1)} (now {m.group(2)}), or change the schema type"
+    m = re.match(r"additional property '(.+)' not allowed", message)
+    if m:
+        return f"stop returning '{m.group(1)}', or add it to the schema properties"
+    if "not in enum" in message:
+        return f"return one of the enum values for {path}, or extend the enum in the spec"
+    if "unresolvable" in message:
+        return "fix the $ref so it points at an existing components entry"
+    if "could not determine endpoint" in message:
+        return "rename the file METHOD_path_STATUS.json (GET_users_200.json) or add a _meta block"
+    if "no schema found" in message:
+        return "document that response in the spec, or fix the method/path/status in the sample name"
+    if "invalid JSON" in message:
+        return "re-record the response; the file is not valid JSON"
+    return f"make {path} satisfy the schema rule above, or relax the rule in the spec"
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate API response samples against OpenAPI schema contracts.",
+        description="Validate API response samples against OpenAPI schema contracts. "
+                    "Exit 0 all validated samples conform, 1 violations, 2 unusable input.",
         epilog="Example: python contract_validator.py openapi.json samples/ --strict",
     )
     parser.add_argument("spec", help="Path to OpenAPI/Swagger JSON spec file")
@@ -464,13 +514,10 @@ def main():
         action="store_true",
         help="Enable strict mode: reject unexpected properties even if additionalProperties is not false",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON",
-    )
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
     args = parser.parse_args()
+    as_json = args.json_output or args.format == "json"
 
     spec = load_spec(args.spec)
     samples = load_samples(args.samples_dir)
@@ -480,62 +527,52 @@ def main():
         sys.exit(2)
 
     results = validate_samples(spec, samples, strict=args.strict)
+    for r in results:
+        for e in r["errors"]:
+            e["fix"] = fix_for(e["message"], e["path"])
 
     passed = sum(1 for r in results if r["status"] == "pass")
     failed = sum(1 for r in results if r["status"] == "fail")
     errored = sum(1 for r in results if r["status"] == "error")
     skipped = sum(1 for r in results if r["status"] == "skip")
 
-    if args.json_output:
-        output = {
-            "summary": {
-                "total": len(results),
-                "passed": passed,
-                "failed": failed,
-                "errored": errored,
-                "skipped": skipped,
-            },
+    if passed + failed == 0:
+        print(f"Error: none of the {len(results)} sample file(s) could be matched to a spec "
+              "response (name them METHOD_path_STATUS.json or add _meta); nothing was validated.",
+              file=sys.stderr)
+        sys.exit(2)
+
+    bad = failed + errored
+    verdict = "PASS" if bad == 0 else f"FIX {sum(len(r['errors']) for r in results if r['status'] in ('fail','error'))} violations in {bad} sample(s)"
+
+    if as_json:
+        print(json.dumps({
+            "verdict": verdict,
+            "summary": {"total": len(results), "passed": passed, "failed": failed,
+                        "errored": errored, "skipped": skipped},
             "strict_mode": args.strict,
             "results": results,
-        }
-        print(json.dumps(output, indent=2))
+        }, indent=2))
     else:
         print("=== Contract Validation Report ===")
         print(f"Strict mode: {'ON' if args.strict else 'OFF'}")
+        print(f"Read {len(results)} sample file(s): {passed} passed, {failed} failed, "
+              f"{errored} unreadable, {skipped} skipped (could not be matched to a spec response)")
         print()
-        print(f"Total samples: {len(results)}")
-        print(f"  Passed:  {passed}")
-        print(f"  Failed:  {failed}")
-        print(f"  Errors:  {errored}")
-        print(f"  Skipped: {skipped}")
-        print()
-
-        # Show failures and errors
         for r in results:
-            if r["status"] == "pass":
-                symbol = "[PASS]"
-            elif r["status"] == "fail":
-                symbol = "[FAIL]"
-            elif r["status"] == "error":
-                symbol = "[ERR ]"
-            else:
-                symbol = "[SKIP]"
-
-            filename = Path(r["file"]).name
+            symbol = {"pass": "[PASS]", "fail": "[FAIL]", "error": "[ERR ]"}.get(r["status"], "[SKIP]")
             meta_str = ""
             if r["meta"]:
                 meta_str = f" ({r['meta']['method']} {r['meta']['path']} {r['meta']['status']})"
-
-            print(f"  {symbol} {filename}{meta_str}")
-
-            if r["status"] in ("fail", "error"):
+            print(f"  {symbol} {Path(r['file']).name}{meta_str}")
+            if r["status"] != "pass":
                 for err in r["errors"]:
                     print(f"         {err['path']}: {err['message']}")
-
+                    print(f"           fix: {err['fix']}")
         print()
+        print(verdict)
 
-    if failed > 0 or errored > 0:
-        sys.exit(1)
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":

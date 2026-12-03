@@ -140,6 +140,13 @@ def scan(files: List[Path], cat: dict, system: Optional[dict] = None) -> dict:
             unreadable.append(f"{f}: {exc.__class__.__name__}")
     if not texts:
         raise InputError("no file could be read as UTF-8: " + "; ".join(unreadable))
+    empty = {f: R.unusable(tx, str(f)) for f, tx in texts.items() if R.unusable(tx, str(f))}
+    for f in empty:
+        del texts[f]
+    if not texts:
+        raise InputError("nothing to scan: " + "; ".join(f"{f} {why}" for f, why in empty.items()))
+    skipped = [f"{f} {why}" for f, why in empty.items()]
+    lines_read = sum(tx.count("\n") + 1 for tx in texts.values())
     joined = "\n".join(texts.values())
     focus_visible = ":focus-visible" in joined or "focus-visible:" in joined
     ground = page_ground(list(texts.values()))
@@ -186,7 +193,7 @@ def scan(files: List[Path], cat: dict, system: Optional[dict] = None) -> dict:
         S.escalate(findings, system["refusals"])
     findings.sort(key=lambda x: (x["file"], x["line"], -R.SEVERITY_RANK[x["severity"]]))
     return {"files_scanned": len(texts), "findings": findings, "ignored": ignored, "rejected_waivers": rejected,
-            "unreadable": unreadable}
+            "unreadable": unreadable, "skipped_empty": skipped, "lines_read": lines_read}
 
 
 def summarise(report: dict, fail_on: str) -> dict:
@@ -194,7 +201,8 @@ def summarise(report: dict, fail_on: str) -> dict:
     cmd = Counter(f["command"] for f in report["findings"])
     floor = R.SEVERITY_RANK[fail_on]
     blocking = sum(1 for f in report["findings"] if R.SEVERITY_RANK[f["severity"]] >= floor)
-    return {"files_scanned": report["files_scanned"], "findings": len(report["findings"]),
+    return {"files_scanned": report["files_scanned"], "lines_read": report["lines_read"],
+            "skipped_empty": len(report["skipped_empty"]), "findings": len(report["findings"]),
             "by_severity": {k: sev.get(k, 0) for k in ("high", "medium", "advisory")},
             "by_command": dict(cmd.most_common()), "fail_on": fail_on, "blocking": blocking,
             "ignored": report["ignored"], "rejected_waivers": len(report["rejected_waivers"]),
@@ -211,12 +219,14 @@ def render_text(report: dict, summary: dict) -> str:
             out.append(f"\n{current}")
         out.append(f"  {f['line']:>5}  {f['severity']:<8} {f['rule']:<24} {f['evidence']}")
         out.append(f"         fix: {f['fix']}  [run: {f['command']}]")
+    for u in report["skipped_empty"]:
+        out.append(f"\n  skipped, nothing to judge: {u}")
     for u in report["unreadable"]:
         out.append(f"\n  skipped unreadable file {u}")
     for r in report["rejected_waivers"]:
         out.append(f"\n  waiver rejected {r['file']}:{r['line']}  {r['reason']}")
     s = summary
-    out.append(f"\n{s['verdict']}  {s['findings']} finding(s) in {s['files_scanned']} file(s): "
+    out.append(f"\n{s['verdict']}  {s['findings']} finding(s) in {s['files_scanned']} file(s), {s['lines_read']} line(s): "
                f"{s['by_severity']['high']} high, {s['by_severity']['medium']} medium, "
                f"{s['by_severity']['advisory']} advisory; {s['blocking']} at or above '{s['fail_on']}'; "
                f"{s['ignored']} waived")

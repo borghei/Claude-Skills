@@ -9,9 +9,10 @@ information sharing arrangements. Generates per-pillar scoring and gap analysis.
 
 Usage:
     python dora_readiness_checker.py --template > assessment.json
-    python dora_readiness_checker.py --config assessment.json
-    python dora_readiness_checker.py --config assessment.json --pillars 1 3 4 --json
-    python dora_readiness_checker.py --config assessment.json --output readiness_report.json --json
+    python dora_readiness_checker.py assessment.json
+    python dora_readiness_checker.py assessment.json --pillars 1 3 4 --format json
+
+Exit codes: 0 all answered controls compliant, 1 gaps or unanswered controls, 2 unusable input.
 """
 
 import argparse
@@ -381,15 +382,39 @@ def generate_template() -> Dict[str, Any]:
     return template
 
 
+VALID_RESPONSES = ("yes", "partial", "no", "not_applicable")
+
+
 def score_response(response: str) -> Optional[float]:
-    """Convert response to numeric score."""
-    mapping = {
-        "yes": 1.0,
-        "partial": 0.5,
-        "no": 0.0,
-        "not_applicable": None,
-    }
-    return mapping.get(response.lower().strip(), 0.0)
+    """Convert response to numeric score. Caller must validate the value first."""
+    return {"yes": 1.0, "partial": 0.5, "no": 0.0, "not_applicable": None}[response.lower().strip()]
+
+
+class InputError(Exception):
+    pass
+
+
+def validate_responses(responses: Any, pillar_filter: Optional[List[int]]) -> int:
+    """Raise InputError on a wrong shape or invalid answers; return number of answers found."""
+    if not isinstance(responses, dict) or not isinstance(responses.get("pillars"), dict):
+        raise InputError("expected a JSON object with a 'pillars' object (see --template)")
+    found = 0
+    for p_num in (pillar_filter or list(PILLARS)):
+        block = responses["pillars"].get(f"pillar_{p_num}", {})
+        ctrls = block.get("controls", {}) if isinstance(block, dict) else {}
+        if not isinstance(ctrls, dict):
+            raise InputError(f"pillar_{p_num}.controls must be an object")
+        known = {c["id"] for c in PILLARS[p_num]["controls"]}
+        for cid, val in ctrls.items():
+            if cid not in known:
+                raise InputError(f"unknown control id {cid!r} in pillar_{p_num} (valid: {', '.join(sorted(known))})")
+            r = val.get("response") if isinstance(val, dict) else None
+            if not isinstance(r, str) or r.lower().strip() not in VALID_RESPONSES:
+                raise InputError(f"{cid}: response {r!r} must be one of {', '.join(VALID_RESPONSES)}")
+            found += 1
+    if found == 0:
+        raise InputError("no control answers found in the selected pillars")
+    return found
 
 
 def _compliance_level(score: float) -> str:
@@ -416,7 +441,8 @@ def assess_pillar(pillar_num: int, responses: Dict[str, Any]) -> Dict[str, Any]:
         "title": pillar_data["title"],
         "chapter": pillar_data["chapter"],
         "controls": [],
-        "score": 0,
+        "score": None,
+        "unanswered": [],
         "gaps": [],
         "recommendations": [],
     }
@@ -428,10 +454,11 @@ def assess_pillar(pillar_num: int, responses: Dict[str, Any]) -> Dict[str, Any]:
 
     for control in pillar_data["controls"]:
         control_resp = pillar_responses.get(control["id"], {})
-        response_value = control_resp.get("response", "no") if isinstance(control_resp, dict) else "no"
+        answered = isinstance(control_resp, dict) and "response" in control_resp
+        response_value = control_resp["response"] if answered else None
         notes = control_resp.get("notes", "") if isinstance(control_resp, dict) else ""
 
-        score = score_response(response_value)
+        score = score_response(response_value) if answered else None
 
         control_result = {
             "id": control["id"],
@@ -443,7 +470,10 @@ def assess_pillar(pillar_num: int, responses: Dict[str, Any]) -> Dict[str, Any]:
             "iso27001_map": control["iso27001_map"],
         }
 
-        if score is None:
+        if not answered:
+            control_result["status"] = "unanswered"
+            result["unanswered"].append(control["id"])
+        elif score is None:
             control_result["status"] = "not_applicable"
         else:
             weighted = score * control["weight"]
@@ -469,6 +499,8 @@ def assess_pillar(pillar_num: int, responses: Dict[str, Any]) -> Dict[str, Any]:
                     "article": control["article"],
                     "iso27001_map": control["iso27001_map"],
                     "priority": priority,
+                    "your_answer": response_value,
+                    "your_notes": notes,
                 }
                 result["gaps"].append(gap)
                 result["recommendations"].append({
@@ -483,7 +515,7 @@ def assess_pillar(pillar_num: int, responses: Dict[str, Any]) -> Dict[str, Any]:
     if total_weight > 0:
         result["score"] = round((total_weighted / total_weight) * 100, 1)
 
-    result["compliance_level"] = _compliance_level(result["score"])
+    result["compliance_level"] = _compliance_level(result["score"]) if result["score"] is not None else "not_assessed"
     return result
 
 
@@ -496,47 +528,33 @@ def run_full_assessment(
         "organization": responses.get("organization", {}),
         "summary": {},
         "pillars": [],
-        "overall_score": 0,
+        "overall_score": None,
         "overall_readiness_level": "",
         "critical_gaps": [],
         "remediation_priorities": [],
     }
 
     pillars_to_check = pillar_filter if pillar_filter else list(PILLARS.keys())
-    pillar_scores = []
-
     for p_num in pillars_to_check:
-        if p_num in PILLARS:
-            pillar_result = assess_pillar(p_num, responses)
-            result["pillars"].append(pillar_result)
-            pillar_scores.append(pillar_result["score"])
+        result["pillars"].append(assess_pillar(p_num, responses))
+    scored = [p for p in result["pillars"] if p["score"] is not None]
+    pillar_scores = [p["score"] for p in scored]
+    # Overall = plain mean of pillars that have answers (no invented pillar weights).
+    result["overall_score"] = round(sum(pillar_scores) / len(pillar_scores), 1) if pillar_scores else None
+    result["overall_readiness_level"] = _compliance_level(result["overall_score"]) if pillar_scores else "not_assessed"
+    result["unanswered_controls"] = [c for p in result["pillars"] for c in p["unanswered"]]
 
-    # Overall score
-    if pillar_scores:
-        # Weight pillars differently: Pillar 1 and 4 are most impactful
-        weights = {1: 30, 2: 20, 3: 15, 4: 25, 5: 10}
-        weighted_sum = 0.0
-        weight_total = 0
-        for pillar_result in result["pillars"]:
-            w = weights.get(pillar_result["pillar"], 20)
-            weighted_sum += pillar_result["score"] * w
-            weight_total += w
-        if weight_total > 0:
-            result["overall_score"] = round(weighted_sum / weight_total, 1)
-
-    result["overall_readiness_level"] = _compliance_level(result["overall_score"])
-
-    # Summary
     result["summary"] = {
-        "total_pillars_assessed": len(pillars_to_check),
-        "pillars_compliant": sum(1 for s in pillar_scores if s >= 90),
-        "pillars_partial": sum(1 for s in pillar_scores if 50 <= s < 90),
-        "pillars_non_compliant": sum(1 for s in pillar_scores if s < 50),
+        "total_pillars_assessed": len(scored),
+        "pillars_not_assessed": [p["title"] for p in result["pillars"] if p["score"] is None],
+        "pillars_compliant": sum(1 for s_ in pillar_scores if s_ >= 90),
+        "pillars_partial": sum(1 for s_ in pillar_scores if 50 <= s_ < 90),
+        "pillars_non_compliant": sum(1 for s_ in pillar_scores if s_ < 50),
         "overall_score": result["overall_score"],
         "readiness_level": result["overall_readiness_level"],
-        "pillar_scores": {
-            p["title"]: p["score"] for p in result["pillars"]
-        },
+        "pillar_scores": {p["title"]: p["score"] for p in result["pillars"]},
+        "scoring_note": "Internal heuristic: yes=1, partial=0.5, no=0, weighted by control weight; "
+                        "unanswered and not_applicable controls are excluded, not scored as zero.",
     }
 
     # Critical gaps
@@ -566,6 +584,14 @@ def run_full_assessment(
     return result
 
 
+def verdict_line(result: Dict[str, Any]) -> str:
+    gaps = sum(len(p["gaps"]) for p in result["pillars"])
+    un = len(result.get("unanswered_controls", []))
+    if gaps == 0 and un == 0:
+        return "PASS: all answered controls are compliant"
+    return f"FIX {gaps} gap(s), {un} unanswered control(s)"
+
+
 def format_text_report(result: Dict[str, Any]) -> str:
     """Format assessment as human-readable text."""
     lines = []
@@ -578,14 +604,14 @@ def format_text_report(result: Dict[str, Any]) -> str:
     if org:
         lines.append(f"Organization: {org.get('name', 'N/A')}")
         lines.append(f"Entity type:  {org.get('entity_type', 'N/A')}")
-        lines.append(f"Simplified framework: {'Yes' if org.get('simplified_framework') else 'No'}")
+        lines.append(f"Simplified framework (Art. 16): {'Yes' if org.get('simplified_framework') else 'No'}")
     lines.append("")
 
     # Summary
     summary = result.get("summary", {})
     lines.append("EXECUTIVE SUMMARY")
     lines.append("-" * 40)
-    lines.append(f"  Overall Score:        {summary.get('overall_score', 0)}/100")
+    lines.append(f"  Overall Score:        {summary.get('overall_score')}/100 (mean of assessed pillars)")
     lines.append(f"  Readiness Level:      {summary.get('readiness_level', 'N/A').upper()}")
     lines.append(f"  Pillars Assessed:     {summary.get('total_pillars_assessed', 0)}")
     lines.append(f"  Compliant (>=90):     {summary.get('pillars_compliant', 0)}")
@@ -598,6 +624,9 @@ def format_text_report(result: Dict[str, Any]) -> str:
     lines.append("-" * 40)
     for pillar_result in result.get("pillars", []):
         score = pillar_result["score"]
+        if score is None:
+            lines.append(f"  P{pillar_result['pillar']}. {pillar_result['title']}: NOT ASSESSED (no answers)")
+            continue
         level = pillar_result["compliance_level"]
         bar = "#" * int(score / 5) + "." * (20 - int(score / 5))
         lines.append(f"  P{pillar_result['pillar']}. {pillar_result['title']:<45s}")
@@ -614,21 +643,22 @@ def format_text_report(result: Dict[str, Any]) -> str:
             lines.append(f"  {marker} {gap['control_id']}: {gap['question']}")
             lines.append(f"        Pillar: {gap.get('pillar_title', '')}")
             lines.append(f"        Article: {gap.get('article', '')}")
-            lines.append(f"        Action: {gap['guidance']}")
+            lines.append(f"        You answered: {gap.get('your_answer')!r}" + (f" ({gap['your_notes']})" if gap.get('your_notes') else ""))
+            lines.append(f"        Fix: {gap['guidance']}")
             lines.append("")
 
-    # Top remediation priorities
     priorities = result.get("remediation_priorities", [])
     if priorities:
-        lines.append("REMEDIATION PRIORITIES (Top 10)")
+        lines.append("NEXT ACTIONS (top 3 by priority)")
         lines.append("-" * 40)
-        for i, rec in enumerate(priorities[:10], 1):
-            lines.append(f"  {i}. [{rec['priority'].upper()}] {rec['control_id']} (Pillar {rec['pillar']})")
+        for i, rec in enumerate(priorities[:3], 1):
+            lines.append(f"  {i}. [{rec['priority'].upper()}] {rec['control_id']} (Pillar {rec['pillar']}, {rec['article']})")
             lines.append(f"     {rec['action']}")
-            lines.append(f"     Ref: {rec['article']}")
-            lines.append("")
-
-    lines.append("=" * 70)
+        lines.append("")
+    if result.get("unanswered_controls"):
+        lines.append("UNANSWERED (not scored): " + ", ".join(result["unanswered_controls"]))
+        lines.append("")
+    lines.append(verdict_line(result))
     return "\n".join(lines)
 
 
@@ -645,47 +675,53 @@ Examples:
         """,
     )
 
+    parser.add_argument("input", nargs="?", help="assessment JSON file (same as --config)")
     parser.add_argument("--config", help="Path to JSON assessment file (use --template to generate)")
     parser.add_argument("--template", action="store_true", help="Generate assessment input template")
     parser.add_argument("--pillars", nargs="+", type=int, help="Assess specific pillars only (e.g., 1 3 4)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument("--output", help="Write output to file")
 
     args = parser.parse_args()
 
     if args.template:
-        template = generate_template()
-        print(json.dumps(template, indent=2))
+        print(json.dumps(generate_template(), indent=2))
         return
 
-    if not args.config:
-        parser.error("--config is required for assessment (use --template to generate input file)")
+    def fail(msg):
+        print(f"error: {msg}", file=sys.stderr)
+        sys.exit(2)
 
+    path = args.input or args.config
+    if not path:
+        fail("give an assessment file (use --template to generate one)")
     try:
-        with open(args.config) as f:
+        with open(path, encoding="utf-8") as f:
             responses = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading config file: {e}", file=sys.stderr)
-        sys.exit(1)
+    except OSError as e:
+        fail(f"cannot read {path}: {e.strerror}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        fail(f"{path} is not valid JSON: {e}")
 
     if args.pillars:
         invalid = [p for p in args.pillars if p not in PILLARS]
         if invalid:
-            parser.error(f"Invalid pillar numbers: {invalid}. Valid: 1-5")
+            fail(f"invalid pillar numbers {invalid}; valid: 1-5")
+    try:
+        validate_responses(responses, args.pillars)
+    except InputError as e:
+        fail(str(e))
 
     result = run_full_assessment(responses, pillar_filter=args.pillars)
-
-    if args.json:
-        output = json.dumps(result, indent=2)
-    else:
-        output = format_text_report(result)
-
+    output = json.dumps(result, indent=2) if (args.format == "json" or args.json) else format_text_report(result)
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
-        print(f"Report written to {args.output}")
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(output + "\n")
+        print(f"written to {args.output}")
     else:
         print(output)
+    sys.exit(0 if verdict_line(result).startswith("PASS") else 1)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+id,section,requirement,priority,response,owner,detail
+1,Security,SAML 2.0 single sign-on,mandatory,gap,,
+2,Security,SOC 2 Type II report on request,mandatory,roadmap,,
+3,Technical,Public REST API,important,partial,Marco,
+4,Integration,Salesforce connector,important,gap,,
+5,Support,24x7 phone support,optional,gap,Lee,
+6,Company,Three customer references,optional,tbd,Lee,

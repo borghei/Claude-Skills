@@ -1,0 +1,7 @@
+{"items": [
+  {"name": "User authentication", "category": "must", "effort": 5},
+  {"name": "Payment processing", "category": "must", "effort": 8},
+  {"name": "Search", "category": "must", "effort": 6},
+  {"name": "Data export", "category": "should", "effort": 2},
+  {"name": "Dark mode", "category": "could", "effort": 1}
+]}

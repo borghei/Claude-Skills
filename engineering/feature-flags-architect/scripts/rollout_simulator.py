@@ -7,11 +7,18 @@ Given a user count, traffic profile, and a ramp profile (aggressive / standard /
 cautious / conservative / phased), emits per-step blast-radius metrics and a
 schedule the team can follow.
 
-Stdlib only. JSON or human-readable output.
+The ramp profiles are heuristic templates, not benchmarks. Blast-radius and
+alert-threshold figures are computed only from values you pass; anything you
+omit is reported as not computed, never defaulted.
+
+Exit codes: 0 plan produced, 1 custom ramp has problems (plan still printed),
+2 unusable input.
+
+Stdlib only. Text or JSON output.
 
 Usage:
     python3 rollout_simulator.py --users 1000000 --profile standard
-    python3 rollout_simulator.py --users 5000000 --profile cautious --sessions-per-user-per-day 4 --time-to-detect 5 --format json
+    python3 rollout_simulator.py --users 5000000 --profile cautious --sessions-per-user-per-day 4 --time-to-detect 5 --time-to-mitigate 10 --format json
     python3 rollout_simulator.py --users 10000000 --profile custom --custom-steps "0.01,0.05,0.25,0.5,1.0"
 """
 
@@ -22,6 +29,7 @@ import json
 import sys
 from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 
 @dataclass
@@ -132,8 +140,8 @@ class StepResult:
     percent: float
     hold_hours: int
     exposed_users: int
-    exposed_sessions_per_day: int
-    sessions_at_risk_during_detection: int
+    exposed_sessions_per_day: int | None
+    sessions_at_risk_during_detection: int | None
     cumulative_runtime_hours: int
     cumulative_runtime_days: float
     target_date: str | None
@@ -142,43 +150,52 @@ class StepResult:
     recommended_alert_thresholds: dict[str, str]
 
 
-def compute_recommended_thresholds(baseline_error_rate: float, baseline_latency_p99_ms: float, severity: str) -> dict[str, str]:
-    """Suggest stop-condition thresholds based on baseline metrics."""
-    multipliers = {
-        "low": {"error": 3.0, "latency": 2.0},
-        "medium": {"error": 2.0, "latency": 1.5},
-        "high": {"error": 1.5, "latency": 1.3},
-    }
-    m = multipliers.get(severity, multipliers["medium"])
-    return {
-        "error_rate_stop": f">{baseline_error_rate * m['error']:.4f} ({m['error']}× baseline) for 5 min",
-        "latency_p99_stop": f">{baseline_latency_p99_ms * m['latency']:.0f}ms ({m['latency']}× baseline) for 10 min",
-        "business_kpi_stop": "<95% of baseline conversion sustained for 1h",
-        "cost_stop": ">2× baseline cost/request for 30 min",
-        "support_volume_stop": ">5 tickets tagged with feature name in 1h",
-    }
+# Heuristic stop-condition multipliers (not an external benchmark): tighter for riskier changes.
+MULTIPLIERS = {
+    "low": {"error": 3.0, "latency": 2.0},
+    "medium": {"error": 2.0, "latency": 1.5},
+    "high": {"error": 1.5, "latency": 1.3},
+}
+
+
+def compute_recommended_thresholds(baseline_error_rate: float | None, baseline_latency_p99_ms: float | None, severity: str) -> dict[str, str]:
+    """Stop-conditions as multiples of YOUR baseline. Absolute values only when the baseline was given."""
+    m = MULTIPLIERS[severity]
+    out: dict[str, str] = {}
+    if baseline_error_rate is not None:
+        out["error_rate_stop"] = f">{baseline_error_rate * m['error']:.4f} ({m['error']}x your baseline {baseline_error_rate}) for 5 min"
+    else:
+        out["error_rate_stop"] = f"not computed: pass --baseline-error-rate (rule: {m['error']}x baseline for 5 min)"
+    if baseline_latency_p99_ms is not None:
+        out["latency_p99_stop"] = f">{baseline_latency_p99_ms * m['latency']:.0f}ms ({m['latency']}x your baseline {baseline_latency_p99_ms:g}ms) for 10 min"
+    else:
+        out["latency_p99_stop"] = f"not computed: pass --baseline-latency-p99-ms (rule: {m['latency']}x baseline for 10 min)"
+    return out
 
 
 def simulate(
     profile: RampProfile,
     total_users: int,
-    sessions_per_user_per_day: float,
-    time_to_detect_min: int,
-    time_to_mitigate_min: int,
-    baseline_error_rate: float,
-    baseline_latency_p99_ms: float,
+    sessions_per_user_per_day: float | None,
+    time_to_detect_min: float | None,
+    time_to_mitigate_min: float | None,
+    baseline_error_rate: float | None,
+    baseline_latency_p99_ms: float | None,
     severity: str,
     start_date: datetime | None = None,
 ) -> list[StepResult]:
     start = start_date or datetime.now(timezone.utc)
     cumulative_hours = 0
     out: list[StepResult] = []
+    can_risk = None not in (sessions_per_user_per_day, time_to_detect_min, time_to_mitigate_min)
+    thresholds = compute_recommended_thresholds(baseline_error_rate, baseline_latency_p99_ms, severity)
     for step in profile.steps:
         exposed = int(total_users * step.percent)
-        sessions = int(exposed * sessions_per_user_per_day)
-        # blast radius during detect+mitigate window
-        window_h = (time_to_detect_min + time_to_mitigate_min) / 60.0
-        at_risk = int(exposed * sessions_per_user_per_day * (window_h / 24.0))
+        sessions = int(exposed * sessions_per_user_per_day) if sessions_per_user_per_day is not None else None
+        at_risk = None
+        if can_risk:
+            window_h = (time_to_detect_min + time_to_mitigate_min) / 60.0
+            at_risk = int(exposed * sessions_per_user_per_day * (window_h / 24.0))
         cumulative_hours += step.hold_hours
         target_date = (start + timedelta(hours=cumulative_hours)).date().isoformat()
         out.append(
@@ -194,21 +211,45 @@ def simulate(
                 target_date=target_date,
                 exit_criteria=step.exit_criteria,
                 watch_metrics=step.watch_metrics,
-                recommended_alert_thresholds=compute_recommended_thresholds(
-                    baseline_error_rate, baseline_latency_p99_ms, severity
-                ),
+                recommended_alert_thresholds=thresholds,
             )
         )
     return out
 
 
+def lint_ramp(percents: list[float]) -> list[str]:
+    """Problems in a custom ramp. Thresholds (10x jump, 5% first step) are heuristics."""
+    probs: list[str] = []
+    exposed = [p for p in percents if p > 0]
+    for a, b in zip(percents, percents[1:]):
+        if b < a:
+            probs.append(f"step {b:g} follows {a:g}: the ramp goes down. Fix: order steps ascending, or model the rollback separately.")
+    for a, b in zip(exposed, exposed[1:]):
+        if a > 0 and b / a > 10:
+            mid = (a * b) ** 0.5
+            probs.append(f"jump from {a:g} to {b:g} is {b / a:.0f}x (> 10x, heuristic). Fix: insert a step at {mid:.3g}.")
+    if exposed and exposed[0] > 0.05:
+        probs.append(f"first exposed step is {exposed[0]:g} (> 5%, heuristic) with no canary. Fix: start at 0.01 (1%) and hold before widening.")
+    if percents and percents[-1] < 1.0:
+        probs.append(f"ramp ends at {percents[-1]:g}, not 1.0. Fix: add a final 1.0 step or the flag never completes.")
+    return probs
+
+
+class _OneLineParser(argparse.ArgumentParser):
+    """Argument errors print one line and exit 2 (no usage dump)."""
+
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
+    p = _OneLineParser(
         description="Simulate a feature flag rollout: blast radius + schedule",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    p.add_argument("--users", type=int, required=True, help="Total user/customer count")
+    p.add_argument("--users", type=int, required=True, help="Total user/customer count (> 0)")
     p.add_argument(
         "--profile",
         choices=list(PROFILES.keys()) + ["custom"],
@@ -228,32 +269,32 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--sessions-per-user-per-day",
         type=float,
-        default=2.0,
-        help="Average sessions per user per day (default: 2)",
+        default=None,
+        help="Average sessions per user per day (needed for blast radius)",
     )
     p.add_argument(
         "--time-to-detect",
-        type=int,
-        default=5,
-        help="Minutes to detect a regression via monitoring (default: 5)",
+        type=float,
+        default=None,
+        help="Minutes to detect a regression via monitoring (needed for blast radius)",
     )
     p.add_argument(
         "--time-to-mitigate",
-        type=int,
-        default=10,
-        help="Minutes to mitigate (flip flag, verify) (default: 10)",
+        type=float,
+        default=None,
+        help="Minutes to mitigate: flip flag, verify (needed for blast radius)",
     )
     p.add_argument(
         "--baseline-error-rate",
         type=float,
-        default=0.001,
-        help="Current baseline error rate (e.g. 0.001 = 0.1%%) (default: 0.001)",
+        default=None,
+        help="Your current error rate, e.g. 0.001 = 0.1%% (needed for absolute stop thresholds)",
     )
     p.add_argument(
         "--baseline-latency-p99-ms",
         type=float,
-        default=200,
-        help="Current baseline p99 latency in ms (default: 200)",
+        default=None,
+        help="Your current p99 latency in ms (needed for absolute stop thresholds)",
     )
     p.add_argument(
         "--severity",
@@ -262,7 +303,8 @@ def parse_args() -> argparse.Namespace:
         help="Change severity — shapes alert thresholds (default: medium)",
     )
     p.add_argument("--start-date", help="Ramp start date (ISO 8601). Default: today.")
-    p.add_argument("--format", choices=["json", "human"], default="human")
+    p.add_argument("--format", choices=["text", "json", "human"], default="text", help="Output format (default: text; 'human' is an alias)")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
@@ -270,7 +312,7 @@ def parse_args() -> argparse.Namespace:
 def build_custom_profile(percents: list[float], hold_hours: int) -> RampProfile:
     steps: list[RampStep] = [
         RampStep(
-            name=f"step_{i+1}_{int(p*100)}pct" if p < 1 else "full",
+            name=f"step_{i+1}_{p * 100:g}pct" if p < 1 else "full",
             percent=p,
             hold_hours=hold_hours,
             watch_metrics=["error_rate", "latency_p99", "business_kpi"],
@@ -289,13 +331,17 @@ def render_human(profile: RampProfile, results: list[StepResult], args: argparse
     out.append(f"Description: {profile.description}")
     out.append(f"Use when:    {profile.use_when}")
     out.append("")
+    nc = "not given"
     out.append(f"Total users:        {args.users:,}")
-    out.append(f"Sessions/user/day:  {args.sessions_per_user_per_day}")
-    out.append(f"Time to detect:     {args.time_to_detect} min")
-    out.append(f"Time to mitigate:   {args.time_to_mitigate} min")
-    out.append(f"Baseline error rt:  {args.baseline_error_rate}")
-    out.append(f"Baseline p99 lat:   {args.baseline_latency_p99_ms} ms")
+    out.append(f"Sessions/user/day:  {args.sessions_per_user_per_day if args.sessions_per_user_per_day is not None else nc}")
+    out.append(f"Time to detect:     {f'{args.time_to_detect:g} min' if args.time_to_detect is not None else nc}")
+    out.append(f"Time to mitigate:   {f'{args.time_to_mitigate:g} min' if args.time_to_mitigate is not None else nc}")
+    out.append(f"Baseline error rt:  {args.baseline_error_rate if args.baseline_error_rate is not None else nc}")
+    out.append(f"Baseline p99 lat:   {f'{args.baseline_latency_p99_ms:g} ms' if args.baseline_latency_p99_ms is not None else nc}")
     out.append(f"Severity:           {args.severity}")
+    out.append("Ramp holds and stop multipliers are heuristic templates, not benchmarks.")
+    if results and results[0].sessions_at_risk_during_detection is None:
+        out.append("AT_RISK not computed: pass --sessions-per-user-per-day, --time-to-detect and --time-to-mitigate.")
     out.append("")
     out.append("-" * 72)
     out.append(f"{'STEP':<22} {'%':>7} {'EXPOSED':>10} {'AT_RISK':>10} {'HOLD':>6} {'DAY':>6}")
@@ -303,7 +349,7 @@ def render_human(profile: RampProfile, results: list[StepResult], args: argparse
     for r in results:
         pct_str = f"{r.percent*100:.2f}%" if r.percent < 1 else "100%"
         out.append(
-            f"{r.step_name:<22} {pct_str:>7} {r.exposed_users:>10,} {r.sessions_at_risk_during_detection:>10,} {r.hold_hours:>5}h {r.cumulative_runtime_days:>6.1f}"
+            f"{r.step_name:<22} {pct_str:>7} {r.exposed_users:>10,} {(f"{r.sessions_at_risk_during_detection:,}" if r.sessions_at_risk_during_detection is not None else "n/a"):>10} {r.hold_hours:>5}h {r.cumulative_runtime_days:>6.1f}"
         )
     out.append("")
     if results:
@@ -311,7 +357,7 @@ def render_human(profile: RampProfile, results: list[StepResult], args: argparse
         out.append(f"Total ramp duration: {last.cumulative_runtime_days:.1f} days")
         out.append(f"Final target date:   {last.target_date}")
     out.append("")
-    out.append("Recommended alert thresholds (apply per step):")
+    out.append("Stop thresholds (apply per step):")
     if results:
         for metric, thresh in results[0].recommended_alert_thresholds.items():
             out.append(f"  {metric:<22} {thresh}")
@@ -326,30 +372,49 @@ def render_human(profile: RampProfile, results: list[StepResult], args: argparse
 
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
+    if args.format == "human":
+        args.format = "text"
 
+    def fail(msg: str) -> int:
+        print(f"error: {msg}", file=sys.stderr)
+        return 2
+
+    if args.users <= 0:
+        return fail("--users must be greater than 0")
+    for name in ("sessions_per_user_per_day", "time_to_detect", "time_to_mitigate", "baseline_error_rate", "baseline_latency_p99_ms"):
+        v = getattr(args, name)
+        if v is not None and v < 0:
+            return fail(f"--{name.replace('_', '-')} must not be negative")
+    if args.custom_hold_hours <= 0:
+        return fail("--custom-hold-hours must be greater than 0")
+
+    problems: list[str] = []
     if args.profile == "custom":
         if not args.custom_steps:
-            print("error: --custom-steps required when --profile=custom", file=sys.stderr)
-            return 2
+            return fail("--custom-steps required when --profile=custom")
         try:
-            percents = [float(s.strip()) for s in args.custom_steps.split(",")]
+            percents = [float(x.strip()) for x in args.custom_steps.split(",")]
         except ValueError:
-            print("error: --custom-steps must be comma-separated floats", file=sys.stderr)
-            return 2
+            return fail("--custom-steps must be comma-separated numbers, e.g. 0.01,0.05,0.25,1.0")
         if any(p < 0 or p > 1 for p in percents):
-            print("error: each custom step must be in [0, 1]", file=sys.stderr)
-            return 2
+            return fail("each custom step must be a fraction in [0, 1] (0.05 means 5%)")
         profile = build_custom_profile(percents, args.custom_hold_hours)
+        problems = lint_ramp(percents)
     else:
+        if args.custom_steps:
+            return fail("--custom-steps only applies with --profile custom")
         profile = PROFILES[args.profile]
 
     start_date = None
     if args.start_date:
         try:
             start_date = datetime.fromisoformat(args.start_date.replace("Z", "+00:00"))
+            if start_date.tzinfo is None:
+                start_date = start_date.replace(tzinfo=timezone.utc)
         except ValueError:
-            print(f"error: invalid --start-date: {args.start_date}", file=sys.stderr)
-            return 2
+            return fail(f"invalid --start-date: {args.start_date}")
 
     results = simulate(
         profile=profile,
@@ -362,11 +427,17 @@ def main() -> int:
         severity=args.severity,
         start_date=start_date,
     )
+    total_days = results[-1].cumulative_runtime_days
+    verdict = (f"FIX {len(problems)} problem{'s' if len(problems) != 1 else ''} in the custom ramp" if problems
+               else f"PASS: {profile.name} ramp, {len(results)} steps, {total_days:.1f} days")
 
     if args.format == "json":
         out = json.dumps(
             {
-                "profile": {"name": profile.name, "description": profile.description, "use_when": profile.use_when},
+                "verdict": verdict,
+                "problems": problems,
+                "profile": {"name": profile.name, "description": profile.description, "use_when": profile.use_when,
+                            "note": "heuristic template, not a benchmark"},
                 "inputs": {
                     "users": args.users,
                     "sessions_per_user_per_day": args.sessions_per_user_per_day,
@@ -377,21 +448,24 @@ def main() -> int:
                     "severity": args.severity,
                 },
                 "steps": [asdict(r) for r in results],
-                "total_duration_days": results[-1].cumulative_runtime_days if results else 0,
+                "total_duration_days": total_days,
             },
             indent=2,
             default=str,
         )
     else:
         out = render_human(profile, results, args)
+        if problems:
+            out += "\n\nProblems:\n" + "\n".join(f"  - {x}" for x in problems)
+        out += "\n\n" + verdict
 
     if args.output:
-        from pathlib import Path
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out, encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
+        print(verdict)
     else:
         print(out)
-    return 0
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

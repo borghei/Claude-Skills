@@ -1,0 +1,40 @@
+{
+  "study_name": "Onboarding interviews Q2",
+  "research_question": "Why are trial users not activating?",
+  "headline_answer": "Users miss the import option because it is hidden in a sub-menu.",
+  "methodology": {
+    "n": 8,
+    "dates": "Apr 12 - May 6, 2026",
+    "segments": [
+      "SMB trial users"
+    ],
+    "format": "60-minute semi-structured interviews"
+  },
+  "insights": [
+    {
+      "id": "INS-001",
+      "statement": "Users abandon onboarding when the import option is hidden.",
+      "evidence": "6 of 8 users",
+      "confidence": "high",
+      "quote": "I looked everywhere for an Import button."
+    }
+  ],
+  "recommendations": [
+    {
+      "action": "Surface import on the first onboarding step",
+      "owner": "Onboarding PM",
+      "priority": "high"
+    }
+  ],
+  "open_questions": [
+    "Does this affect enterprise accounts too?"
+  ],
+  "quote_bank": [
+    {
+      "quote": "I looked everywhere for an Import button.",
+      "source": "P-007",
+      "segment": "SMB",
+      "theme": "import-hidden"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+name,reach,impact,confidence,effort,evidence,description
+Onboarding checklist,20000,massive,80,s,"12 interviews; funnel shows 41% drop at step 2",Guide new users through setup
+Search improvements,15000,high,80,m,"Support tickets: 210 search complaints in Q3",Better ranking and filters
+Social login,12000,high,50,m,,Sign in with an existing account
+Push notifications,10000,medium,50,m,,Mobile reminders for due tasks
+Dark mode,8000,low,80,s,"Survey: 18% asked for it",Theme toggle
+Analytics dashboard,6000,high,80,l,"6 customer calls",Advanced usage reports
+Export to PDF,3000,medium,100,xs,"Shipped behind a flag to 5% of users; 22% used it",Export reports as PDF

@@ -1,0 +1,5 @@
+id,hazard,probability,severity,residual_probability,residual_severity,controls
+H1,Infusion over-delivery from unit error,4,5,1,5,Hard dose limit in firmware; verified by test TC-12
+H2,Alarm not heard in noisy ward,3,4,1,4,Visual alarm plus escalation tone; usability study UT-3
+H3,Label peels in sterilisation,2,2,,,Adhesive qualified to 20 cycles; ALARP accepted
+H4,Cosmetic housing scratch,1,1,,,Accepted

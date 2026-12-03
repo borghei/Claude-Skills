@@ -1,9 +1,11 @@
 ---
 name: meeting-analyzer
 description: >
-  Turns meeting notes into an accountable register and diagnoses recurring
-  meetings. Use when commitments get dropped or a series decides nothing; for
-  a single meeting's recap use summarize-meeting.
+  Extracts decisions, actions and open questions from meeting notes, flags
+  actions with no owner or date, tracks follow-through across a register, and
+  diagnoses recurring meetings. Use when commitments get dropped, notes need an
+  action register, or a recurring meeting seems to decide nothing; for a single
+  meeting's recap use summarize-meeting.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -81,13 +83,12 @@ Ask about the two or three inputs that matter most for this request, not the who
    remembers, and the answer becomes whoever feels most guilty.
 4. Never infer a missing owner or date. A flagged gap is the deliverable — it is
    the thing that gets fixed.
-5. Add `--strict` in CI over a notes directory to fail the build when a meeting
+5. In CI, run it over each notes file: exit 1 fails the build when a meeting
    lands actions with no owner or date.
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
-  --input project-management/meeting-analyzer/assets/sample_notes.md \
-  --format text --strict
+  project-management/meeting-analyzer/assets/sample_notes.md
 ```
 
 ### Workflow 2 — Track follow-through across a series
@@ -106,7 +107,7 @@ python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/commitment_tracker.py \
-  --input project-management/meeting-analyzer/assets/sample_commitments.json \
+  project-management/meeting-analyzer/assets/sample_commitments.json \
   --as-of 2026-07-21 --format text
 ```
 
@@ -126,13 +127,13 @@ python3 project-management/meeting-analyzer/scripts/commitment_tracker.py \
 
 ```bash
 python3 project-management/meeting-analyzer/scripts/meeting_series_diagnostic.py \
-  --input project-management/meeting-analyzer/assets/sample_series.json \
+  project-management/meeting-analyzer/assets/sample_series.json \
   --churn-threshold 3 --format text
 ```
 
 ## Decision frameworks
 
-### The action-item completeness gate [PROVEN]
+### The action-item completeness gate [heuristic]
 
 | Has owner | Has date | Verdict |
 |-----------|----------|---------|
@@ -145,7 +146,9 @@ python3 project-management/meeting-analyzer/scripts/meeting_series_diagnostic.py
 they occupy the grammatical slot. Accepting them launders the gap instead of
 surfacing it.
 
-### Follow-through benchmarks [RECOMMENDED]
+### Follow-through thresholds [heuristic]
+
+These bands are this skill's own rules of thumb, not a published benchmark; adjust them to your team.
 
 | Metric | Healthy | Warning | Broken |
 |--------|---------|---------|--------|
@@ -158,7 +161,9 @@ surfacing it.
 Carry-over predicts abandonment better than age. An item carried three times has
 usually been silently deprioritised by its owner but never formally dropped.
 
-### Decision density verdicts [PROVEN]
+### Decision density verdicts [heuristic]
+
+The 0.15 and 0.35 lines are internal heuristics, not a published benchmark.
 
 Density = decisions produced / person-hours consumed.
 
@@ -209,13 +214,46 @@ interpretation guidance in `references/accountability-and-series-health.md`.
 **Why it happens:** The density number is damning and cancellation is a satisfying, visible action.
 **Instead:** Fix hygiene first — agenda-or-cancel plus published notes — and re-measure over four occurrences. A series at 30% agenda compliance has not been tried as a well-run meeting yet, and cancelling it moves the same unresolved topics somewhere less visible.
 
-**Exit codes (all three tools):** `0` report produced · `1` `meeting_notes_parser.py --strict` only: an action has no owner or no date · `2` missing or unreadable file, invalid JSON, or the wrong shape. CI can tell a broken input (2) from a failed check (1).
+## Example output
+
+```bash
+python3 project-management/meeting-analyzer/scripts/meeting_notes_parser.py \
+  project-management/meeting-analyzer/assets/sample_notes.md
+```
+
+```
+MEETING NOTES EXTRACTION - assets/sample_notes.md
+==================================================================
+Read 61 lines: decisions 3 | actions 6 (33.3% fully specified) | open questions 4
+
+FIX 4 action(s): 4 of 6 lack an owner or a date (33.3% fully specified; 60% is this tool's heuristic line for 'intentions, not commitments').
+...
+        gap: no owner — an action owned by 'the team' is owned by nobody
+        gap: no due date — reads as 'someday'
+        fix: ACTION: <owner name> to tell Treasury we are unblocking ourselves by <YYYY-MM-DD>
+  !! L41   Lena will produce a weekday-only p95 breakdown soon
+        owner: Lena           due: (none)
+        gap: due date is vague ('soon', 'next sprint') — pin a calendar date
+...
+```
+
+Every finding quotes the line and ends in a paste-ready `ACTION: <owner> to ... by <date>` rewrite. Add `--format json` for the same content as JSON (`findings`, `next_actions`).
+
+## Exit codes (all three tools)
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: every action has an owner and a date / no follow-through findings / series is KEEP with no hygiene issues |
+| `1` | Findings to act on (missing owner or date, overdue or stale actions, weak decision density, nothing extractable from the notes) |
+| `2` | Unusable input: missing or unreadable file, empty file, invalid JSON, wrong shape, unknown `status`, or an occurrence missing `attended`, `duration_min` or `decisions` (never guessed) |
+
+Input is positional or `--input`; `--format text|json` (`--json` is an alias). Missing data is reported as missing, never defaulted.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `scripts/meeting_notes_parser.py` | Extracts decisions, actions and questions from notes; detects owners and dates; flags gaps; `--strict` exits 1 |
+| `scripts/meeting_notes_parser.py` | Extracts decisions, actions and questions from notes; detects owners and dates; flags gaps with a rewrite; exits 1 on any gap |
 | `scripts/commitment_tracker.py` | Ageing, completion and on-time rates, carry-over, per-owner and per-meeting breakdowns, deterministic `--as-of` |
 | `scripts/meeting_series_diagnostic.py` | Decision density, churning topics, attendance decay, hygiene compliance, KEEP/RESTRUCTURE/ASYNC/KILL verdict |
 | `references/extraction-rules-and-note-conventions.md` | Cue catalogue, owner/date detection, reflow, source-format handling, deduplication, note conventions, failure modes |
@@ -224,4 +262,7 @@ interpretation guidance in `references/accountability-and-series-health.md`.
 | `assets/sample_notes.md` | Wrapped markdown notes, mixed-quality actions (extracts at 33% completeness) |
 | `assets/sample_notes_transcript.txt` | Labelled transcript (extracts at 100%) — the contrast shows what note conventions buy |
 | `assets/sample_commitments.json` | 18-action register across 5 meetings and 7 weeks |
-| `assets/sample_series.json` | 10 occurrences of a weekly alignment meeting |
+| `assets/sample_series.json` | 10 occurrences of a weekly alignment meeting (flawed: exit 1) |
+| `assets/sound_commitments.json`, `assets/sound_series.json` | Healthy inputs (exit 0) |
+| `assets/malformed_*` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |

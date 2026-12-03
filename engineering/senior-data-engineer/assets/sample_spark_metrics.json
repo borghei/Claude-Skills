@@ -1,0 +1,3 @@
+{"jobId": "job_ok", "duration": 300000, "numStages": 5, "numTasks": 200, "shuffleReadBytes": 1000000000,
+ "shuffleWriteBytes": 1000000000, "inputBytes": 10737418240, "outputBytes": 1073741824, "gcTime": 9000,
+ "failedTasks": 0, "speculativeTasks": 2, "skewRatio": 1.5}

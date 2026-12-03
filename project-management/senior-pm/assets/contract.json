@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/project_health_dashboard.py",
+      "args": [
+        "assets/sound_portfolio.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/project_health_dashboard.py",
+      "args": [
+        "assets/flawed_portfolio.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/project_health_dashboard.py",
+      "args": [
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/project_health_dashboard.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_matrix_analyzer.py",
+      "args": [
+        "assets/sound_portfolio.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_matrix_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_matrix_analyzer.py",
+      "args": [
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_matrix_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/resource_capacity_planner.py",
+      "args": [
+        "assets/sound_portfolio.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/resource_capacity_planner.py",
+      "args": [
+        "assets/flawed_portfolio.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/resource_capacity_planner.py",
+      "args": [
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/resource_capacity_planner.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/stakeholder_mapper.py",
+      "args": [
+        "assets/sound_stakeholders.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/stakeholder_mapper.py",
+      "args": [
+        "assets/flawed_stakeholders.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/stakeholder_mapper.py",
+      "args": [
+        "assets/malformed_stakeholders.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/stakeholder_mapper.py",
+      "args": [
+        "assets/flawed_stakeholders.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/stakeholder_mapper.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 1
+    }
+  ]
+}

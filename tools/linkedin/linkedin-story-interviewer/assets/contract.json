@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/story_bank_rules.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/story_bank_audit.py",
+      "args": [
+        "assets/sample_story_bank.json",
+        "--today",
+        "2026-10-07"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/story_bank_audit.py",
+      "args": [
+        "assets/flawed_story_bank.json",
+        "--today",
+        "2026-10-07"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/story_bank_audit.py",
+      "args": [
+        "assets/malformed_story_bank.json",
+        "--today",
+        "2026-10-07"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/story_bank_audit.py",
+      "args": [
+        "assets/flawed_story_bank.json",
+        "--format",
+        "json",
+        "--today",
+        "2026-10-07"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

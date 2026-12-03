@@ -1,353 +1,217 @@
 #!/usr/bin/env python3
-"""
-Financial Health Scorer - Comprehensive SaaS financial health assessment.
+"""Financial Health Scorer - SaaS efficiency metrics scored against heuristic thresholds.
 
-Calculates Rule of 40, burn multiple, magic number, CAC payback, LTV:CAC,
-NRR, and composite financial health score with investor-grade benchmarks.
+Reads a JSON file (positional or --input, '-' for stdin) and/or flags. A metric whose
+inputs are missing is reported as not computed, never defaulted. The composite score is
+shown only when at least 6 of 9 metrics could be computed.
+Exit codes: 0 no metric rated Poor/Below Average, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
+import os
 import sys
-from datetime import datetime
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cfo_common import InputError, load_object, money, num, run  # noqa: E402
 
+# Thresholds are widely repeated SaaS rules of thumb; they are internal heuristics here,
+# not a sourced benchmark study. Treat them as conversation starters for non-SaaS models.
 BENCHMARKS = {
-    "rule_of_40": {"excellent": 60, "good": 40, "acceptable": 20, "poor": 0},
-    "burn_multiple": {"excellent": 1.0, "good": 1.5, "acceptable": 2.0, "poor": 3.0},
-    "ltv_cac_ratio": {"excellent": 5.0, "good": 3.0, "acceptable": 2.0, "poor": 1.0},
-    "cac_payback_months": {"excellent": 6, "good": 12, "acceptable": 18, "poor": 24},
-    "nrr_pct": {"excellent": 130, "good": 115, "acceptable": 100, "poor": 90},
-    "gross_margin_pct": {"excellent": 85, "good": 75, "acceptable": 65, "poor": 50},
-    "magic_number": {"excellent": 1.5, "good": 1.0, "acceptable": 0.75, "poor": 0.5},
-    "arr_per_employee": {"excellent": 250000, "good": 180000, "acceptable": 120000, "poor": 80000},
-    "runway_months": {"excellent": 24, "good": 18, "acceptable": 12, "poor": 6},
+    "rule_of_40": (60, 40, 20, 0), "burn_multiple": (1.0, 1.5, 2.0, 3.0),
+    "ltv_cac_ratio": (5.0, 3.0, 2.0, 1.0), "cac_payback_months": (6, 12, 18, 24),
+    "nrr_pct": (130, 115, 100, 90), "gross_margin_pct": (85, 75, 65, 50),
+    "magic_number": (1.5, 1.0, 0.75, 0.5), "arr_per_employee": (250000, 180000, 120000, 80000),
+    "runway_months": (24, 18, 12, 6),
 }
-
-WEIGHTS = {
-    "rule_of_40": 0.15,
-    "burn_multiple": 0.15,
-    "ltv_cac_ratio": 0.12,
-    "cac_payback_months": 0.10,
-    "nrr_pct": 0.15,
-    "gross_margin_pct": 0.10,
-    "magic_number": 0.08,
-    "arr_per_employee": 0.07,
-    "runway_months": 0.08,
-}
+WEIGHTS = {"rule_of_40": .15, "burn_multiple": .15, "ltv_cac_ratio": .12, "cac_payback_months": .10,
+           "nrr_pct": .15, "gross_margin_pct": .10, "magic_number": .08, "arr_per_employee": .07,
+           "runway_months": .08}
+LOWER_BETTER = {"burn_multiple", "cac_payback_months"}
+DEMO = {"company": "SaaSCo", "arr": 3000000, "prev_quarter_arr": 2700000, "revenue_growth_pct": 95,
+        "profit_margin_pct": -40, "net_burn_monthly": 350000, "net_new_arr_quarterly": 540000,
+        "sales_marketing_spend_quarterly": 450000, "new_customers_quarterly": 20, "arpu_monthly": 2500,
+        "gross_margin_pct": 78, "customer_lifetime_months": 36, "nrr_pct": 115, "headcount": 35,
+        "cash_balance": 5200000}
 
 
-def score_metric(value: float, metric_name: str) -> dict:
-    """Score a single metric against benchmarks."""
-    bench = BENCHMARKS.get(metric_name, {})
-    if not bench:
-        return {"score": 50, "rating": "N/A", "benchmark_note": "No benchmark available"}
-
-    # Determine if higher or lower is better
-    lower_is_better = metric_name in ["burn_multiple", "cac_payback_months"]
-
-    if lower_is_better:
-        if value <= bench["excellent"]:
-            score, rating = 100, "Excellent"
-        elif value <= bench["good"]:
-            pct = (bench["good"] - value) / (bench["good"] - bench["excellent"])
-            score, rating = 75 + pct * 25, "Good"
-        elif value <= bench["acceptable"]:
-            pct = (bench["acceptable"] - value) / (bench["acceptable"] - bench["good"])
-            score, rating = 50 + pct * 25, "Acceptable"
-        elif value <= bench["poor"]:
-            pct = (bench["poor"] - value) / (bench["poor"] - bench["acceptable"])
-            score, rating = 25 + pct * 25, "Below Average"
-        else:
-            score, rating = max(0, 25 * bench["poor"] / value), "Poor"
+def score_metric(v, name):
+    ex, good, acc, poor = BENCHMARKS[name]
+    if name in LOWER_BETTER:
+        if v <= ex: s, r = 100, "Excellent"
+        elif v <= good: s, r = 75 + (good - v) / (good - ex) * 25, "Good"
+        elif v <= acc: s, r = 50 + (acc - v) / (acc - good) * 25, "Acceptable"
+        elif v <= poor: s, r = 25 + (poor - v) / (poor - acc) * 25, "Below Average"
+        else: s, r = 25 * poor / v, "Poor"
     else:
-        if value >= bench["excellent"]:
-            score, rating = 100, "Excellent"
-        elif value >= bench["good"]:
-            pct = (value - bench["good"]) / (bench["excellent"] - bench["good"])
-            score, rating = 75 + pct * 25, "Good"
-        elif value >= bench["acceptable"]:
-            pct = (value - bench["acceptable"]) / (bench["good"] - bench["acceptable"])
-            score, rating = 50 + pct * 25, "Acceptable"
-        elif value >= bench["poor"]:
-            pct = (value - bench["poor"]) / (bench["acceptable"] - bench["poor"])
-            score, rating = 25 + pct * 25, "Below Average"
+        if v >= ex: s, r = 100, "Excellent"
+        elif v >= good: s, r = 75 + (v - good) / (ex - good) * 25, "Good"
+        elif v >= acc: s, r = 50 + (v - acc) / (good - acc) * 25, "Acceptable"
+        elif v >= poor: s, r = 25 + (v - poor) / (acc - poor) * 25, "Below Average"
+        else: s, r = (max(0, 25 * v / poor) if poor else 0), "Poor"
+    return {"score": round(min(100, max(0, s)), 1), "rating": r, "target_good": good}
+
+
+def fix_for(name, v, d, ctx):
+    """Concrete corrected value for a weak metric."""
+    good = BENCHMARKS[name][1]
+    if name == "burn_multiple":
+        return f"cut net burn to <= {money(good * ctx['nna_q'] / 3)}/month at the current {money(ctx['nna_q'])} quarterly net new ARR, or raise net new ARR to >= {money(ctx['burn_q'] / good)}/quarter"
+    if name == "cac_payback_months":
+        return f"CAC must fall from {money(ctx['cac'])} to <= {money(good * ctx['contrib'])} (or monthly gross profit per customer rise to >= {money(ctx['cac'] / good)})"
+    if name == "ltv_cac_ratio":
+        return f"raise LTV to >= {money(good * ctx['cac'])} (longer lifetime, higher ARPU) or cut CAC to <= {money(ctx['ltv'] / good)}"
+    if name == "rule_of_40":
+        return f"add {good - v:.0f} points: growth + margin must reach {good}% (e.g. margin {ctx['margin'] + good - v:.0f}% at current growth)"
+    if name == "nrr_pct":
+        return f"lift NRR from {v:.0f}% to >= {good}% via expansion and churn reduction on existing accounts"
+    if name == "gross_margin_pct":
+        return f"raise gross margin from {v:.0f}% to >= {good}% (cost of revenue per {money(ctx['arr'])} ARR must fall by {(good - v) / 100 * ctx['arr']:,.0f})" if ctx.get("arr") else f"raise gross margin to >= {good}%"
+    if name == "magic_number":
+        return f"S&M of {money(ctx['sm_q'])}/quarter must yield >= {money(good * ctx['sm_q'])} new ARR/quarter (now {money(ctx['nna_q'])})"
+    if name == "arr_per_employee":
+        return f"reach {money(good)} ARR per employee: at {money(ctx['arr'])} ARR that is <= {ctx['arr'] / good:.0f} staff (now {ctx['headcount']:.0f})"
+    if name == "runway_months":
+        return f"hold >= {good} months: net burn <= {money(ctx['cash'] / good)}/month at {money(ctx['cash'])} cash, or raise {money(good * ctx['burn'] - ctx['cash'])}"
+    return "n/a"
+
+
+def calculate(data):
+    g = lambda k, **kw: num(data, k, **kw)  # noqa: E731
+    arr, growth, margin = g("arr", minimum=0), g("revenue_growth_pct", minimum=-100), g("profit_margin_pct", minimum=-1000, maximum=100)
+    burn, nna_q = g("net_burn_monthly"), g("net_new_arr_quarterly")
+    sm_q, new_c = g("sales_marketing_spend_quarterly", minimum=0), g("new_customers_quarterly", minimum=0)
+    arpu, gm = g("arpu_monthly", minimum=0), g("gross_margin_pct", minimum=-100, maximum=100)
+    life, nrr = g("customer_lifetime_months", minimum=0), g("nrr_pct", minimum=0)
+    hc, cash, prev = g("headcount", minimum=0), g("cash_balance", minimum=0), g("prev_quarter_arr", minimum=0)
+    known = ("arr", "revenue_growth_pct", "profit_margin_pct", "net_burn_monthly", "net_new_arr_quarterly",
+             "sales_marketing_spend_quarterly", "new_customers_quarterly", "arpu_monthly", "gross_margin_pct",
+             "customer_lifetime_months", "nrr_pct", "headcount", "cash_balance", "prev_quarter_arr")
+    if not any(data.get(k) is not None for k in known):
+        raise InputError("no recognised financial fields; expected e.g. arr, revenue_growth_pct, net_burn_monthly, cash_balance")
+
+    if nna_q is None and arr is not None and prev:
+        nna_q = arr - prev
+    cac = sm_q / new_c if sm_q is not None and new_c else None
+    contrib = arpu * gm / 100 if arpu is not None and gm is not None else None
+    ltv = contrib * life if contrib is not None and life is not None else None
+
+    raw, missing = {}, {}
+    def put(name, val, formula, need):
+        if val is None:
+            missing[name] = need
         else:
-            score, rating = max(0, 25 * value / bench["poor"]) if bench["poor"] != 0 else 0, "Poor"
-
-    return {
-        "score": round(min(100, max(0, score)), 1),
-        "rating": rating,
-        "benchmark_excellent": bench["excellent"],
-        "benchmark_good": bench["good"],
-    }
-
-
-def calculate_health(data: dict) -> dict:
-    """Calculate comprehensive financial health score."""
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "company": data.get("company", "Company"),
-        "stage": data.get("stage", "Unknown"),
-        "composite_score": 0,
-        "composite_rating": "",
-        "metrics": {},
-        "alerts": [],
-        "investor_readiness": {},
-        "recommendations": [],
-    }
-
-    # Calculate derived metrics
-    arr = data.get("arr", 0)
-    revenue_growth_pct = data.get("revenue_growth_pct", 0)
-    profit_margin_pct = data.get("profit_margin_pct", 0)
-    net_burn = data.get("net_burn_monthly", 0)
-    net_new_arr = data.get("net_new_arr_quarterly", 0)
-    sales_marketing_spend = data.get("sales_marketing_spend_quarterly", 0)
-    new_customers = data.get("new_customers_quarterly", 0)
-    arpu_monthly = data.get("arpu_monthly", 0)
-    gross_margin_pct = data.get("gross_margin_pct", 0)
-    customer_lifetime_months = data.get("customer_lifetime_months", 36)
-    nrr_pct = data.get("nrr_pct", 100)
-    headcount = data.get("headcount", 1)
-    cash = data.get("cash_balance", 0)
-    prev_quarter_arr = data.get("prev_quarter_arr", 0)
-
-    # Rule of 40
-    rule_of_40 = revenue_growth_pct + profit_margin_pct
-    results["metrics"]["rule_of_40"] = {
-        "value": round(rule_of_40, 1),
-        "formula": f"{revenue_growth_pct}% growth + {profit_margin_pct}% margin",
-        **score_metric(rule_of_40, "rule_of_40"),
-    }
-
-    # Burn Multiple
-    burn_multiple = (net_burn * 3 / net_new_arr) if net_new_arr > 0 else 99
-    results["metrics"]["burn_multiple"] = {
-        "value": round(burn_multiple, 2),
-        "formula": f"${net_burn * 3:,.0f} quarterly burn / ${net_new_arr:,.0f} net new ARR",
-        **score_metric(burn_multiple, "burn_multiple"),
-    }
-
-    # LTV:CAC
-    cac = (sales_marketing_spend / new_customers) if new_customers > 0 else 0
-    ltv = arpu_monthly * (gross_margin_pct / 100) * customer_lifetime_months
-    ltv_cac = (ltv / cac) if cac > 0 else 0
-    results["metrics"]["ltv_cac_ratio"] = {
-        "value": round(ltv_cac, 1),
-        "cac": round(cac),
-        "ltv": round(ltv),
-        "formula": f"${ltv:,.0f} LTV / ${cac:,.0f} CAC",
-        **score_metric(ltv_cac, "ltv_cac_ratio"),
-    }
-
-    # CAC Payback
-    monthly_contribution = arpu_monthly * (gross_margin_pct / 100)
-    cac_payback = (cac / monthly_contribution) if monthly_contribution > 0 else 99
-    results["metrics"]["cac_payback_months"] = {
-        "value": round(cac_payback, 1),
-        "formula": f"${cac:,.0f} CAC / ${monthly_contribution:,.0f} monthly contribution",
-        **score_metric(cac_payback, "cac_payback_months"),
-    }
-
-    # NRR
-    results["metrics"]["nrr_pct"] = {
-        "value": round(nrr_pct, 1),
-        **score_metric(nrr_pct, "nrr_pct"),
-    }
-
-    # Gross Margin
-    results["metrics"]["gross_margin_pct"] = {
-        "value": round(gross_margin_pct, 1),
-        **score_metric(gross_margin_pct, "gross_margin_pct"),
-    }
-
-    # Magic Number
-    arr_growth_quarterly = arr - prev_quarter_arr if prev_quarter_arr > 0 else net_new_arr
-    magic_number = (arr_growth_quarterly / sales_marketing_spend) if sales_marketing_spend > 0 else 0
-    results["metrics"]["magic_number"] = {
-        "value": round(magic_number, 2),
-        "formula": f"${arr_growth_quarterly:,.0f} ARR growth / ${sales_marketing_spend:,.0f} S&M spend",
-        **score_metric(magic_number, "magic_number"),
-    }
-
-    # ARR per Employee
-    arr_per_emp = arr / headcount if headcount > 0 else 0
-    results["metrics"]["arr_per_employee"] = {
-        "value": round(arr_per_emp),
-        "formula": f"${arr:,.0f} ARR / {headcount} employees",
-        **score_metric(arr_per_emp, "arr_per_employee"),
-    }
-
-    # Runway
-    runway = (cash / net_burn) if net_burn > 0 else 999
-    results["metrics"]["runway_months"] = {
-        "value": round(runway, 1),
-        "formula": f"${cash:,.0f} cash / ${net_burn:,.0f} monthly burn",
-        **score_metric(runway, "runway_months"),
-    }
-
-    # Composite score
-    composite = 0
-    for metric_name, weight in WEIGHTS.items():
-        if metric_name in results["metrics"]:
-            composite += results["metrics"][metric_name]["score"] * weight
-    results["composite_score"] = round(composite, 1)
-
-    if composite >= 80:
-        results["composite_rating"] = "Strong"
-    elif composite >= 65:
-        results["composite_rating"] = "Healthy"
-    elif composite >= 50:
-        results["composite_rating"] = "Acceptable"
-    elif composite >= 35:
-        results["composite_rating"] = "Needs Attention"
+            raw[name] = (val, formula)
+    put("rule_of_40", growth + margin if growth is not None and margin is not None else None,
+        f"{growth}% growth + {margin}% margin", "revenue_growth_pct, profit_margin_pct")
+    if burn is not None and burn <= 0:
+        missing["burn_multiple"] = "n/a: net burn <= 0 (cash generative)"
+        missing["runway_months"] = "n/a: net burn <= 0 (cash generative)"
     else:
-        results["composite_rating"] = "Critical"
+        put("burn_multiple", burn * 3 / nna_q if burn and nna_q and nna_q > 0 else None,
+            f"{money(burn or 0)}*3 quarterly burn / {money(nna_q or 0)} net new ARR", "net_burn_monthly, net_new_arr_quarterly (> 0)")
+        put("runway_months", cash / burn if cash is not None and burn else None,
+            f"{money(cash or 0)} cash / {money(burn or 0)} monthly burn", "cash_balance, net_burn_monthly")
+    put("ltv_cac_ratio", ltv / cac if ltv is not None and cac else None, f"{money(ltv or 0)} LTV / {money(cac or 0)} CAC",
+        "arpu_monthly, gross_margin_pct, customer_lifetime_months, sales_marketing_spend_quarterly, new_customers_quarterly (> 0)")
+    put("cac_payback_months", cac / contrib if cac and contrib else None, f"{money(cac or 0)} CAC / {money(contrib or 0)} monthly gross profit",
+        "sales_marketing_spend_quarterly, new_customers_quarterly, arpu_monthly, gross_margin_pct")
+    put("nrr_pct", nrr, "reported", "nrr_pct")
+    put("gross_margin_pct", gm, "reported", "gross_margin_pct")
+    put("magic_number", nna_q / sm_q if nna_q is not None and sm_q else None,
+        f"{money(nna_q or 0)} net new ARR / {money(sm_q or 0)} S&M (same quarter)", "net_new_arr_quarterly (or arr + prev_quarter_arr), sales_marketing_spend_quarterly (> 0)")
+    put("arr_per_employee", arr / hc if arr is not None and hc else None, f"{money(arr or 0)} ARR / {hc or 0:.0f} staff", "arr, headcount (> 0)")
 
-    # Alerts
-    for name, metric in results["metrics"].items():
-        if metric["rating"] == "Poor":
-            results["alerts"].append(f"CRITICAL: {name} = {metric['value']} (rated Poor)")
-        elif metric["rating"] == "Below Average":
-            results["alerts"].append(f"WARNING: {name} = {metric['value']} (Below Average)")
+    metrics = {}
+    for name, (val, formula) in raw.items():
+        metrics[name] = {"value": round(val, 2), "formula": formula, **score_metric(val, name)}
+    if len(metrics) < 3:
+        raise InputError(f"only {len(metrics)} metric(s) computable; need at least 3 (missing inputs listed: {sorted(missing)})")
 
-    if runway < 6:
-        results["alerts"].insert(0, f"URGENT: Runway is {runway:.0f} months. Extend immediately.")
+    ctx = {"nna_q": nna_q or 0, "burn_q": (burn or 0) * 3, "cac": cac or 0, "contrib": contrib or 0, "ltv": ltv or 0,
+           "margin": margin or 0, "arr": arr or 0, "sm_q": sm_q or 0, "headcount": hc or 0, "cash": cash or 0, "burn": burn or 0}
+    findings = []
+    for name, m in metrics.items():
+        if m["rating"] in ("Poor", "Below Average"):
+            findings.append({"metric": name, "rule": f"{m['rating']} vs heuristic target {m['target_good']}",
+                             "quote": f"{name} = {m['value']} ({m['formula']})", "threshold": f"good >= {m['target_good']}" if name not in LOWER_BETTER else f"good <= {m['target_good']}",
+                             "fix": fix_for(name, m["value"], data, ctx), "weight": WEIGHTS[name], "rating": m["rating"]})
+    findings.sort(key=lambda f: (f["rating"] != "Poor", -f["weight"]))
+    for f in findings:
+        f.pop("weight"), f.pop("rating")
 
-    # Investor readiness
-    investor_ready = sum(1 for m in results["metrics"].values() if m["rating"] in ["Excellent", "Good"])
-    total = len(results["metrics"])
-    results["investor_readiness"] = {
-        "metrics_at_benchmark": investor_ready,
-        "total_metrics": total,
-        "readiness_pct": round(investor_ready / total * 100) if total > 0 else 0,
-        "verdict": "Fundraise-ready" if investor_ready >= 6 else
-                   "Near-ready (fix 1-2 metrics)" if investor_ready >= 4 else
-                   "Not ready (improve fundamentals first)",
-    }
-
-    # Recommendations
-    poor_metrics = [(n, m) for n, m in results["metrics"].items() if m["rating"] in ["Poor", "Below Average"]]
-    poor_metrics.sort(key=lambda x: WEIGHTS.get(x[0], 0), reverse=True)
-    for name, metric in poor_metrics[:3]:
-        results["recommendations"].append(
-            f"Improve {name}: currently {metric['value']}, target {metric['benchmark_good']}+"
-        )
-
-    return results
+    res = {"company": data.get("company", "unnamed"), "stage": data.get("stage", "not given"),
+           "read": {"metrics_computed": len(metrics), "metrics_total": len(BENCHMARKS), "fields_used": sorted(k for k in known if data.get(k) is not None)},
+           "not_computed": missing, "metrics": metrics, "findings": findings}
+    if len(metrics) >= 6:
+        w = sum(WEIGHTS[n] for n in metrics)
+        comp = sum(m["score"] * WEIGHTS[n] for n, m in metrics.items()) / w
+        res["composite_score"] = round(comp, 1)
+        res["composite_rating"] = ("Strong" if comp >= 80 else "Healthy" if comp >= 65 else "Acceptable" if comp >= 50
+                                   else "Needs Attention" if comp >= 35 else "Critical")
+    else:
+        res["composite_score"] = None
+        res["composite_rating"] = f"not shown: only {len(metrics)} of {len(BENCHMARKS)} metrics computable (need 6)"
+    at = sum(1 for m in metrics.values() if m["rating"] in ("Excellent", "Good"))
+    res["investor_readiness"] = {"metrics_at_good_or_better": at, "of": len(metrics)}
+    res["next_actions"] = [f["fix"] for f in findings[:3]]
+    res["verdict"] = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    return res
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    lines = [
-        "=" * 65,
-        "FINANCIAL HEALTH SCORECARD",
-        "=" * 65,
-        f"Company: {results['company']}  |  Stage: {results['stage']}",
-        f"Date: {results['timestamp'][:10]}",
-        f"COMPOSITE SCORE: {results['composite_score']}/100 ({results['composite_rating']})",
-        "",
-        f"{'Metric':<22} {'Value':>10} {'Score':>7} {'Rating':<15}",
-        "-" * 65,
-    ]
-
-    for name, m in results["metrics"].items():
-        val = m["value"]
-        if name in ["gross_margin_pct", "nrr_pct", "rule_of_40"]:
-            val_str = f"{val:.1f}%"
-        elif name in ["burn_multiple", "ltv_cac_ratio", "magic_number"]:
-            val_str = f"{val:.2f}x"
-        elif name in ["cac_payback_months", "runway_months"]:
-            val_str = f"{val:.0f} mo"
-        elif name == "arr_per_employee":
-            val_str = f"${val:,.0f}"
-        else:
-            val_str = f"{val}"
-        lines.append(f"{name:<22} {val_str:>10} {m['score']:>6.0f}/100 {m['rating']:<15}")
-
-    if results["alerts"]:
-        lines.extend(["", "ALERTS:"])
-        for a in results["alerts"]:
-            lines.append(f"  {a}")
-
-    ir = results["investor_readiness"]
-    lines.extend([
-        "",
-        f"INVESTOR READINESS: {ir['readiness_pct']}% ({ir['metrics_at_benchmark']}/{ir['total_metrics']} metrics at benchmark)",
-        f"  Verdict: {ir['verdict']}",
-    ])
-
-    if results["recommendations"]:
-        lines.extend(["", "TOP RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "=" * 65])
-    return "\n".join(lines)
+def format_text(r, demo=False):
+    L = ["FINANCIAL HEALTH SCORECARD" + ("  [DEMO DATA]" if demo else ""), "=" * 66,
+         f"Company: {r['company']}  |  Stage: {r['stage']}",
+         f"Read {r['read']['metrics_computed']} of {r['read']['metrics_total']} metrics",
+         "COMPOSITE: " + (f"{r['composite_score']}/100 ({r['composite_rating']})" if r["composite_score"] is not None else r["composite_rating"]),
+         "", f"{'Metric':<22}{'Value':>12}{'Score':>9}  Rating", "-" * 66]
+    for n, m in r["metrics"].items():
+        L.append(f"{n:<22}{m['value']:>12,.2f}{m['score']:>7.0f}/100  {m['rating']}")
+    for n, why in r["not_computed"].items():
+        L.append(f"{n:<22}{'not computed':>12}   needs: {why}")
+    if r["findings"]:
+        L += ["", "FINDINGS (thresholds are internal heuristics)"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"  {i}. {f['quote']} [{f['rule']}]", f"     Fix: {f['fix']}"]
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", f"{r['investor_readiness']['metrics_at_good_or_better']}/{r['investor_readiness']['of']} computed metrics at Good or better", r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Calculate SaaS financial health score")
-    parser.add_argument("--input", "-i", help="JSON file with financial data")
-    parser.add_argument("--arr", type=float, help="Annual Recurring Revenue")
-    parser.add_argument("--revenue-growth", type=float, help="Revenue growth rate (%%)")
-    parser.add_argument("--profit-margin", type=float, help="Profit margin (%%)")
-    parser.add_argument("--burn", type=float, help="Monthly net burn")
-    parser.add_argument("--cash", type=float, help="Cash balance")
-    parser.add_argument("--nrr", type=float, help="Net Revenue Retention (%%)")
-    parser.add_argument("--gross-margin", type=float, help="Gross margin (%%)")
-    parser.add_argument("--headcount", type=int, help="Total headcount")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    elif args.arr:
-        data = {
-            "company": "Company",
-            "stage": "Growth",
-            "arr": args.arr,
-            "revenue_growth_pct": args.revenue_growth or 50,
-            "profit_margin_pct": args.profit_margin or -20,
-            "net_burn_monthly": args.burn or 0,
-            "net_new_arr_quarterly": args.arr * 0.08,
-            "sales_marketing_spend_quarterly": args.arr * 0.12,
-            "new_customers_quarterly": 25,
-            "arpu_monthly": args.arr / 12 / 100,
-            "gross_margin_pct": args.gross_margin or 75,
-            "nrr_pct": args.nrr or 110,
-            "headcount": args.headcount or 50,
-            "cash_balance": args.cash or 5000000,
-        }
+    p = argparse.ArgumentParser(description="SaaS financial health scorecard")
+    p.add_argument("input", nargs="?", help="JSON file ('-' for stdin)")
+    p.add_argument("--input", "-i", dest="input_opt", help="JSON file (same as positional)")
+    for flag, key, h in [("--arr", "arr", "ARR"), ("--revenue-growth", "revenue_growth_pct", "growth %%"),
+                         ("--profit-margin", "profit_margin_pct", "profit margin %%"), ("--burn", "net_burn_monthly", "monthly net burn"),
+                         ("--cash", "cash_balance", "cash"), ("--nrr", "nrr_pct", "NRR %%"),
+                         ("--gross-margin", "gross_margin_pct", "gross margin %%"), ("--headcount", "headcount", "headcount")]:
+        p.add_argument(flag, type=float, dest=key, help=h)
+    p.add_argument("--demo", action="store_true", help="built-in sample (labelled DEMO DATA)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    keys = ["arr", "revenue_growth_pct", "profit_margin_pct", "net_burn_monthly", "cash_balance", "nrr_pct", "gross_margin_pct", "headcount"]
+    flags = {k: getattr(a, k) for k in keys if getattr(a, k) is not None}
+    if a.demo:
+        data = dict(DEMO)
+    elif path:
+        data = load_object(path)
+    elif flags:
+        data = {}
     else:
-        # Demo data
-        data = {
-            "company": "SaaSCo",
-            "stage": "Series A",
-            "arr": 3000000,
-            "prev_quarter_arr": 2700000,
-            "revenue_growth_pct": 95,
-            "profit_margin_pct": -40,
-            "net_burn_monthly": 350000,
-            "net_new_arr_quarterly": 540000,
-            "sales_marketing_spend_quarterly": 450000,
-            "new_customers_quarterly": 20,
-            "arpu_monthly": 2500,
-            "gross_margin_pct": 78,
-            "customer_lifetime_months": 36,
-            "nrr_pct": 115,
-            "headcount": 35,
-            "cash_balance": 5200000,
-        }
-
-    results = calculate_health(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
+        raise InputError("no input: give a JSON file, flags (--arr ...), or --demo")
+    data.update(flags)
+    r = calculate(data)
+    if a.json or a.format == "json":
+        if a.demo:
+            r["demo"] = True
+        print(json.dumps(r, indent=2))
     else:
-        print(format_text(results))
+        print(format_text(r, a.demo))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

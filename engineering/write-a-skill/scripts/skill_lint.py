@@ -141,7 +141,7 @@ def run_selftest() -> Dict[str, Any]:
 
 def lint_skill(skill_path: str, rules: Dict[str, Any]) -> Dict[str, Any]:
     """Run every pattern check against a skill folder and return a structured report."""
-    skill = Path(skill_path)
+    skill = Path(skill_path).resolve()
     if not skill.is_dir():
         raise SystemExit(f"error: not a directory: {skill_path}")
     doc = skill / "SKILL.md"
@@ -160,7 +160,7 @@ def lint_skill(skill_path: str, rules: Dict[str, Any]) -> Dict[str, Any]:
 
     errors = sum(1 for f in findings if f.severity == "error")
     return {
-        "skill": skill.name, "path": str(skill), "passed": errors == 0, "errors": errors,
+        "skill": skill.name, "path": skill_path, "passed": errors == 0, "errors": errors,
         "warnings": sum(1 for f in findings if f.severity == "warn"),
         "findings": [asdict(f) for f in findings],
     }
@@ -172,12 +172,16 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(json.dumps(report, indent=2))
         return
     status = "PASS" if report["passed"] else "FAIL"
-    print(f"{status}  {report['skill']}  ({report['errors']} errors, {report['warnings']} warnings)")
+    issues = report["errors"] + report["warnings"]
+    verdict = "PASS" if report["passed"] and not issues else (f"FIX {issues} issues" if issues else "FIX")
+    print(f"{verdict}  {report['skill']}  ({report['errors']} errors, {report['warnings']} warnings)")
     if not report["findings"]:
         print("  clean — every pattern check passed")
         return
     for item in report["findings"]:
         print(f"  [{item['severity']:5}] {item['pattern']}  {item['message']}")
+        if item.get("fix"):
+            print(f"           fix: {item['fix']}")
 
 
 def main() -> None:
@@ -186,6 +190,7 @@ def main() -> None:
     parser.add_argument("--skill", help="path to the skill folder containing SKILL.md")
     parser.add_argument("--rules", help="optional JSON file overriding the default thresholds")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
     parser.add_argument("--selftest", action="store_true", help="lint built-in fixtures instead of a skill folder")
     args = parser.parse_args()

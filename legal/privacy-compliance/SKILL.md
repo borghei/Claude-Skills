@@ -1,9 +1,10 @@
 ---
 name: privacy-compliance
 description: >
-  Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD,
-  POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments,
-  DPA reviews, and data subject request management.
+  Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy
+  Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization
+  and which practices are missing, to log data subject requests and track their deadlines, or to
+  review a DPA.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -55,14 +56,14 @@ Determines which privacy regulations apply to an organization based on its locat
 
 ```bash
 # Basic check — organization in Germany processing EU and US data
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location DE \
   --data-subjects EU,US \
   --data-types personal,sensitive,financial \
   --processing-activities marketing,analytics,hr
 
 # JSON output for integration
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location SG \
   --data-subjects SG,AU,CN \
   --data-types personal,health \
@@ -70,7 +71,7 @@ python scripts/privacy_regulation_checker.py \
   --json
 
 # Include gap analysis against current practices
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location US-CA \
   --data-subjects EU,US,BR \
   --data-types personal,biometric \
@@ -78,18 +79,31 @@ python scripts/privacy_regulation_checker.py \
   --current-practices consent_mechanism,breach_process,retention_policy
 ```
 
-**Determines:**
-- Which of 9 regulations apply based on territorial scope rules
-- Key obligations per applicable regulation
-- Data subject rights required per regulation
-- Response timelines per regulation
-- Gap analysis when current practices are provided
+Input: flags, or a JSON profile as the positional argument (`assets/flawed_profile.json` shows the keys). Flags override the profile. Unknown locations, data types, activities or practices are rejected (exit 2) rather than silently ignored.
 
-**Output:**
-- Applicable regulations list with confidence level
-- Per-regulation obligations matrix
-- Gap analysis with risk ratings
-- Recommended priority actions
+Real output (`python3 scripts/privacy_regulation_checker.py assets/flawed_profile.json`, excerpt):
+
+```
+PRIVACY REGULATION CHECK: org in US-CA, subjects in EU, US, BR; read 2 data type(s), 2 activity(ies)
+...
+GAPS (risk = how many applicable regulations require it; internal heuristic)
+  [CRITICAL] Breach notification process: MISSING, required by GDPR (EU), CCPA/CPRA (California), LGPD (Brazil)
+    Fix: Write a breach runbook: triage owner, 72-hour regulator clock (GDPR/UK GDPR/PDPA) and a notification template
+...
+FIX 8 gap(s)
+```
+
+Without `--current-practices` the tool prints the obligations matrix only and says the gap analysis was not run. Scope thresholds (CCPA revenue, AU turnover) are not tested; each regulation prints its "Verify scope" line. Penalty and deadline figures are statutory summaries to verify against current law.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no gaps (checker) / no overdue requests (tracker), or an obligations-only run |
+| 1 | Findings: gaps found (checker) / overdue requests (tracker `list`, `dashboard`) |
+| 2 | Unusable input: unknown code or practice, unreadable or wrong-shape JSON, missing data file, unknown request id, bad email, extension not allowed |
+
+Both tools accept `--format text|json` (`--json` is an alias) and end text output with a verdict line.
 
 ---
 
@@ -99,30 +113,42 @@ Manages Data Subject Request lifecycle across multiple regulations with deadline
 
 ```bash
 # Add a new GDPR access request
-python scripts/dsr_tracker.py add \
+python3 scripts/dsr_tracker.py add \
   --type access --regulation gdpr \
   --subject "Jane Smith" --email "jane@example.com"
 
 # Add CCPA deletion request
-python scripts/dsr_tracker.py add \
+python3 scripts/dsr_tracker.py add \
   --type deletion --regulation ccpa \
   --subject "John Doe" --email "john@example.com"
 
 # List all open requests
-python scripts/dsr_tracker.py list
+python3 scripts/dsr_tracker.py list
 
 # List overdue requests only
-python scripts/dsr_tracker.py list --overdue
+python3 scripts/dsr_tracker.py list --overdue
 
 # Update request status
-python scripts/dsr_tracker.py update --id DSR-0001 --status verified
+python3 scripts/dsr_tracker.py update --id DSR-0001 --status verified
 
 # Dashboard view with time remaining
-python scripts/dsr_tracker.py dashboard
+python3 scripts/dsr_tracker.py dashboard
 
-# Export as JSON
-python scripts/dsr_tracker.py dashboard --json
+# Export as JSON; --today pins the clock for repeatable runs
+python3 scripts/dsr_tracker.py dashboard --format json --today 2026-12-03
 ```
+
+Real output (`python3 scripts/dsr_tracker.py dashboard --data-file assets/flawed_dsr.json --today 2026-12-03`, excerpt):
+
+```
+DSR DASHBOARD as of 2026-12-03: read 4 request(s), 4 open
+  Overdue: 2   Urgent (<=7d): 1   Completed: 0   Denied: 0
+OVERDUE DSR-0001 access (GDPR) for Ana Rivera: due 2026-10-20, 44 day(s) late, status processing
+  Fix: Answer Ana Rivera today, then run: dsr_tracker.py update --id DSR-0001 --status completed ...
+FIX 2 overdue
+```
+
+The data file (default `dsr_requests.json` in the current directory) is created by `add`; `list`, `dashboard` and `update` need it to exist. The tracker stores personal data (names, emails): keep the file access-controlled and delete it per your retention policy. `update --status extended` is refused when the regulation has no extension or the initial period has already passed.
 
 **Supported Request Types:**
 
@@ -137,7 +163,7 @@ python scripts/dsr_tracker.py dashboard --json
 | Automated Decision Opt-Out | Art. 22 | §1798.185 | Art. 20 |
 | Withdraw Consent | Art. 7(3) | — | Art. 18(IX) |
 
-**Deadline Calculation:**
+**Deadline Calculation** (each request records its basis: "statutory" or "heuristic"; POPIA, Privacy Act AU and PIPL set only "reasonable/timely", so their day counts are internal heuristics):
 
 | Regulation | Initial Deadline | Extension | Extension Deadline |
 |-----------|-----------------|-----------|-------------------|
@@ -202,7 +228,7 @@ Step 1: Identify organization parameters
         → Location, data subjects, data types, processing activities
 
 Step 2: Run regulation checker
-        → python scripts/privacy_regulation_checker.py --org-location [LOC] ...
+        → python3 scripts/privacy_regulation_checker.py --org-location [LOC] ...
 
 Step 3: Review applicable regulations and obligations
         → Prioritize by risk (penalties, data volume, enforcement activity)
@@ -218,23 +244,23 @@ Step 5: Build remediation roadmap
 
 ```
 Step 1: Receive and log request
-        → python scripts/dsr_tracker.py add --type [type] --regulation [reg] ...
+        → python3 scripts/dsr_tracker.py add --type [type] --regulation [reg] ...
 
 Step 2: Verify identity (proportionate to sensitivity)
         → See references/dsr_handling_guide.md for methods
-        → python scripts/dsr_tracker.py update --id [ID] --status verified
+        → python3 scripts/dsr_tracker.py update --id [ID] --status verified
 
 Step 3: Gather data from all systems
-        → python scripts/dsr_tracker.py update --id [ID] --status processing
+        → python3 scripts/dsr_tracker.py update --id [ID] --status processing
 
 Step 4: Apply exemptions if applicable
         → Check references/dsr_handling_guide.md exemptions table
 
 Step 5: Prepare and send response within deadline
-        → python scripts/dsr_tracker.py update --id [ID] --status completed
+        → python3 scripts/dsr_tracker.py update --id [ID] --status completed
 
 Step 6: Monitor dashboard for overdue requests
-        → python scripts/dsr_tracker.py dashboard
+        → python3 scripts/dsr_tracker.py dashboard
 ```
 
 ### Workflow 3: DPA Review
@@ -261,7 +287,7 @@ Step 5: Document findings and negotiate amendments
 
 ```
 Step 1: Run regulation checker for full scope
-        → python scripts/privacy_regulation_checker.py [params]
+        → python3 scripts/privacy_regulation_checker.py [params]
 
 Step 2: Map overlapping obligations across regulations
         → Use references/global_privacy_regulations.md comparison matrix
@@ -340,12 +366,13 @@ Determines applicable privacy regulations and maps obligations based on organiza
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--org-location <code>` | Yes | Organization headquarters (ISO country code, e.g., DE, US-CA, SG) |
-| `--data-subjects <list>` | Yes | Comma-separated locations of data subjects (EU, US, BR, ZA, CA, SG, AU, CN, UK) |
+| `--org-location <code>` | Yes (or profile) | Organization headquarters (ISO country code, e.g., DE, US-CA, SG) |
+| `--data-subjects <list>` | Yes | Comma-separated locations of data subjects (EU or an EU/EEA country code, US, US-CA, BR, ZA, CA, SG, AU, CN, UK/GB) |
 | `--data-types <list>` | Yes | Comma-separated data types (personal, sensitive, financial, health, biometric, children) |
 | `--processing-activities <list>` | Yes | Comma-separated activities (marketing, analytics, hr, ecommerce, profiling, healthcare, research) |
 | `--current-practices <list>` | No | Comma-separated current practices for gap analysis |
-| `--json` | No | Output in JSON format |
+| `--format text\|json` | No | Output format (`--json` alias) |
+| `<profile.json>` | No | Positional JSON profile; flags override it |
 
 ### dsr_tracker.py
 
@@ -367,5 +394,7 @@ Tracks Data Subject Request lifecycle with multi-regulation deadline calculation
 | `--id <id>` | Request ID (e.g., DSR-0001) |
 | `--status <status>` | Status: received, verified, processing, completed, denied, extended |
 | `--overdue` | Filter to overdue requests only |
-| `--json` | Output in JSON format |
+| `--format text\|json` | Output format (`--json` alias) |
+| `--today <YYYY-MM-DD>` | Treat this date as today (default: system date) |
+| `--note <text>` | Note stored with a status change |
 | `--data-file <path>` | Custom data file path (default: dsr_requests.json) |

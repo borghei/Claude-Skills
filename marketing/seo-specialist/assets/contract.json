@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/sample_article.md",
+        "--keyword",
+        "cloud cost optimization"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/flawed_article.md",
+        "--keyword",
+        "cloud cost optimization"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/malformed_article.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/content_scorer.py",
+      "args": [
+        "assets/flawed_article.md",
+        "--keyword",
+        "cloud cost optimization",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/sample_keywords.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/flawed_keywords.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/malformed_keywords.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "--keywords",
+        "assets/flawed_keywords.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--file",
+        "assets/sample_page.md",
+        "--url",
+        "/guides/cloud-cost",
+        "--keyword",
+        "cloud cost optimization"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--file",
+        "assets/flawed_page.md",
+        "--url",
+        "/guides/cloud_cost",
+        "--keyword",
+        "cloud cost optimization"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--file",
+        "assets/malformed_page.md",
+        "--url",
+        "/x"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/serp_simulator.py",
+      "args": [
+        "--file",
+        "assets/flawed_page.md",
+        "--url",
+        "/guides/cloud_cost",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

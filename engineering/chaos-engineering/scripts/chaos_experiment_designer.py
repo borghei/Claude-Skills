@@ -8,7 +8,7 @@ criteria, observation checklist, and the run/analyze/document loop.
 
 Designed to make "let's do a chaos experiment" turn into a real plan in 60 seconds.
 
-Stdlib only. Markdown or JSON output.
+Stdlib only. Text (markdown) or JSON output. Exit 0 clean, 1 findings, 2 unusable input.
 
 Usage:
     python3 chaos_experiment_designer.py --target payment-svc --fault dependency-timeout
@@ -208,20 +208,33 @@ FAULT_CATALOG: dict[str, dict[str, object]] = {
 }
 
 
+class Bad(Exception):
+    pass
+
+
 def parse_duration(s: str) -> int:
-    """Parse a duration like '5m', '300s', '1h' into seconds."""
-    if not s:
-        return 300
-    s = s.strip().lower()
-    if s.endswith("ms"):
-        return max(1, int(float(s[:-2]) / 1000))
-    if s.endswith("s"):
-        return int(float(s[:-1]))
-    if s.endswith("m"):
-        return int(float(s[:-1]) * 60)
-    if s.endswith("h"):
-        return int(float(s[:-1]) * 3600)
-    return int(float(s))
+    """Parse '5m', '300s', '1h', '500ms' into seconds. Raises Bad on anything else."""
+    t = str(s).strip().lower()
+    try:
+        if t.endswith("ms"):
+            v = max(1, int(float(t[:-2]) / 1000))
+        elif t.endswith("s"):
+            v = int(float(t[:-1]))
+        elif t.endswith("m"):
+            v = int(float(t[:-1]) * 60)
+        elif t.endswith("h"):
+            v = int(float(t[:-1]) * 3600)
+        else:
+            v = int(float(t))
+    except ValueError:
+        raise Bad(f"cannot read duration {s!r}; use forms like 90s, 5m, 1h")
+    if v <= 0:
+        raise Bad(f"duration must be positive, got {s!r}")
+    return v
+
+
+# Internal heuristics (same as blast_radius_calculator.py): max duration per maturity level.
+MAX_DURATION_SEC = {"L1": 1800, "L2": 3600, "L3": 600, "L4": 1800}
 
 
 @dataclass
@@ -244,17 +257,46 @@ class Experiment:
     pre_run_checklist: list[str] = field(default_factory=list)
     post_run_actions: list[str] = field(default_factory=list)
     metadata: dict[str, str] = field(default_factory=dict)
+    steady_state_values: dict[str, str] = field(default_factory=dict)
+    findings: list[dict[str, str]] = field(default_factory=list)
 
 
 def build_experiment(args: argparse.Namespace) -> Experiment:
-    fault = args.fault.lower()
+    fault = str(args.fault).lower()
     if fault not in FAULT_CATALOG:
-        raise ValueError(f"Unknown fault type: {fault}. Available: {', '.join(FAULT_CATALOG)}")
+        raise Bad(f"unknown fault type {fault!r}. Available: {', '.join(FAULT_CATALOG)}")
+    if not str(args.target).strip():
+        raise Bad("target service name is empty")
 
     cat = FAULT_CATALOG[fault]
     inject_value = args.inject_value or str(cat["default_inject_value"])
     duration = parse_duration(args.duration)
     hyp = str(cat["hypothesis_template"]).format(target=args.target, inject_value=inject_value)
+    findings: list[dict[str, str]] = []
+    user_hyp = getattr(args, "hypothesis", None)
+    if user_hyp is not None:
+        if not any(ch.isdigit() for ch in user_hyp):
+            findings.append({
+                "rule": "hypothesis must be falsifiable (contains a number)",
+                "found": user_hyp,
+                "fix": f"state a threshold, for example: {hyp}",
+            })
+        hyp = user_hyp
+    cap = MAX_DURATION_SEC[args.maturity_level]
+    if duration > cap:
+        findings.append({
+            "rule": f"{args.maturity_level} duration cap (internal heuristic)",
+            "found": f"duration {args.duration} = {duration}s",
+            "fix": f"use --duration {cap}s or shorter at {args.maturity_level}",
+        })
+    ss = getattr(args, "steady_state", None) or {}
+    for k, v in ss.items():
+        if not str(v).strip():
+            findings.append({"rule": "steady-state value is empty", "found": f"{k}: ''",
+                             "fix": f"capture the current {k} from your dashboard before the run"})
+    abort_over = getattr(args, "abort", None) or {}
+    abort = dict(cat["abort_thresholds"])
+    abort.update(abort_over)
 
     name = f"chaos-{args.target}-{fault}-{datetime.now(timezone.utc).strftime('%Y%m%d')}"
 
@@ -279,7 +321,7 @@ def build_experiment(args: argparse.Namespace) -> Experiment:
         ],
         watch_metrics=list(cat["watch"]),
         tools=list(cat["tools"]),
-        abort_thresholds=dict(cat["abort_thresholds"]),
+        abort_thresholds=abort,
         blast_radius=str(cat["blast_radius_default"]),
         common_bugs=list(cat["common_bugs"]),
         pre_run_checklist=[
@@ -301,8 +343,10 @@ def build_experiment(args: argparse.Namespace) -> Experiment:
         ],
         metadata={
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "designer_version": "1.0",
+            "designer_version": "2.0",
         },
+        steady_state_values={str(k): str(v) for k, v in ss.items()},
+        findings=findings,
     )
 
 
@@ -326,12 +370,17 @@ def render_markdown(exp: Experiment) -> str:
     out.append("")
     out.append(f"> {exp.hypothesis}")
     out.append("")
-    out.append("Edit this to match your specific SLOs and thresholds before running.")
+    out.append("Check these thresholds against your own SLOs before running (catalog defaults are heuristics).")
     out.append("")
     out.append("## Steady state (capture before injection)")
     out.append("")
-    for line in exp.steady_state_template:
-        out.append(f"- {line}")
+    if exp.steady_state_values:
+        for k, v in exp.steady_state_values.items():
+            out.append(f"- {k}: {v if v.strip() else 'MISSING'}")
+    else:
+        out.append("- NOT PROVIDED: pass steady_state in --input and re-run, or capture these before injection:")
+        for line in exp.steady_state_template:
+            out.append(f"  - {line}")
     out.append("")
     out.append("## Blast radius")
     out.append("")
@@ -408,60 +457,84 @@ def render_markdown(exp: Experiment) -> str:
     out.append("| ID | Action | Owner | Due | Priority | Ticket |")
     out.append("|----|--------|-------|-----|----------|--------|")
     out.append("| AI-1 |  |  |  | P? |  |")
+    if exp.findings:
+        out.append("")
+        out.append("## Findings")
+        out.append("")
+        for f in exp.findings:
+            out.append(f"- {f['rule']}: found `{f['found']}`. Fix: {f['fix']}")
+        out.append("")
+        out.append(f"FIX {len(exp.findings)} issue{'s' if len(exp.findings) != 1 else ''}")
+    else:
+        out.append("")
+        out.append("PASS")
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Scaffold a chaos experiment document",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--target", help="Target service name (e.g., payment-svc)")
-    p.add_argument(
-        "--fault",
-        choices=sorted(FAULT_CATALOG.keys()),
-        help="Fault type to inject. Run --list-faults for catalog.",
-    )
-    p.add_argument("--inject-value", help="Magnitude (e.g., '200ms' for latency, '1 pod' for pod-kill)")
-    p.add_argument("--duration", default="5m", help="Duration (e.g., 5m, 300s, 1h) (default: 5m)")
-    p.add_argument(
-        "--maturity-level",
-        choices=["L1", "L2", "L3", "L4"],
-        default="L2",
-        help="Target maturity level — informs blast radius caps (default: L2)",
-    )
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    p.add_argument("--list-faults", action="store_true", help="List all fault types in catalog")
-    args = p.parse_args()
-    if not args.list_faults and not (args.target and args.fault):
-        p.error("--target and --fault are required (or use --list-faults)")
-    return args
+def load_spec(path: str) -> dict:
+    try:
+        text = Path(path).read_text()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Bad(f"cannot read {path}: {e}")
+    try:
+        d = json.loads(text)
+    except ValueError as e:
+        raise Bad(f"{path} is not valid JSON: {e}")
+    if not isinstance(d, dict) or not d:
+        raise Bad(f"{path} must be a non-empty JSON object (target, fault, ...)")
+    for k in ("steady_state", "abort"):
+        if k in d and not isinstance(d[k], dict):
+            raise Bad(f"{k} must be an object")
+    return d
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Scaffold and sanity-check a chaos experiment document",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--input", help="JSON spec: target, fault, inject_value, duration, maturity_level, hypothesis, steady_state{}, abort{}")
+    p.add_argument("--target", help="target service name (e.g. payment-svc)")
+    p.add_argument("--fault", choices=sorted(FAULT_CATALOG), help="fault type; see --list-faults")
+    p.add_argument("--inject-value", help="magnitude, e.g. '200ms' or '1 pod'")
+    p.add_argument("--duration", help="e.g. 5m, 300s, 1h (default 5m)")
+    p.add_argument("--maturity-level", choices=["L1", "L2", "L3", "L4"], help="default L2")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the document to this file")
+    p.add_argument("--list-faults", action="store_true", help="list fault types")
+    try:
+        args = p.parse_args()
+    except SystemExit as e:
+        return 0 if e.code == 0 else 2
     if args.list_faults:
         print("Available fault types:\n")
         for k, v in FAULT_CATALOG.items():
             print(f"  {k:<22} {v['description']}")
         return 0
     try:
+        spec = load_spec(args.input) if args.input else {}
+        for k in ("target", "fault", "inject_value", "duration", "maturity_level"):
+            if getattr(args, k, None) is None and k in spec:
+                setattr(args, k, spec[k])
+        args.hypothesis = spec.get("hypothesis")
+        args.steady_state = spec.get("steady_state")
+        args.abort = spec.get("abort")
+        args.duration = args.duration or "5m"
+        args.maturity_level = args.maturity_level or "L2"
+        if args.maturity_level not in MAX_DURATION_SEC:
+            raise Bad(f"maturity_level must be L1-L4, got {args.maturity_level!r}")
+        if not args.target or not args.fault:
+            raise Bad("target and fault are required (flags or --input spec)")
         exp = build_experiment(args)
-    except ValueError as e:
+    except Bad as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if args.format == "json":
-        out = json.dumps(asdict(exp), indent=2, default=str)
-    else:
-        out = render_markdown(exp)
+    out = json.dumps(asdict(exp), indent=2, default=str) if (args.json or args.format == "json") else render_markdown(exp)
     if args.output:
-        Path(args.output).write_text(out)
-        print(f"wrote {args.output}", file=sys.stderr)
+        Path(args.output).write_text(out + "\n")
+        print(f"wrote {args.output}")
     else:
         print(out)
-    return 0
+    return 1 if exp.findings else 0
 
 
 if __name__ == "__main__":

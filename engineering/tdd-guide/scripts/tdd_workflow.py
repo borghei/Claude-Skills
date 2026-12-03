@@ -218,21 +218,22 @@ class TDDWorkflow:
                       else 'Tests broken by refactoring'
         })
 
-        # Check code was actually refactored
+        # Check code was actually refactored (optional: valid None does not block the cycle)
         code_changed = original_code != refactored_code
         validations.append({
-            'valid': code_changed,
+            'valid': True if code_changed else None,
             'message': 'Code was refactored' if code_changed
                       else 'No refactoring applied (optional)'
         })
 
-        # Check code quality improved
+        # Check code quality improved: True on a measurable signal, None when nothing is measurable
         quality_improved = self._check_quality_improvement(original_code, refactored_code)
         if code_changed:
             validations.append({
                 'valid': quality_improved,
-                'message': 'Code quality improved' if quality_improved
-                          else 'Consider further refactoring for better quality'
+                'message': 'Code quality improved (heuristic: more distinct lines or longer identifiers)'
+                          if quality_improved
+                          else 'No measurable improvement (heuristic: distinct lines, identifier length); review by hand'
             })
 
         all_valid = all(v['valid'] for v in validations if v.get('valid') is not None)
@@ -288,8 +289,12 @@ class TDDWorkflow:
         # Max nesting of 3 levels for simple implementation
         return max_depth <= 3
 
-    def _check_quality_improvement(self, original: str, refactored: str) -> bool:
-        """Check if refactoring improved code quality."""
+    def _check_quality_improvement(self, original: str, refactored: str) -> Optional[bool]:
+        """Check if refactoring improved code quality.
+
+        Returns True when a heuristic signal shows improvement, None when none is measurable
+        (the heuristics cannot tell a neutral refactor from a bad one, so they never return False).
+        """
         # Simple heuristics:
         # - Reduced duplication
         # - Better naming
@@ -310,8 +315,8 @@ class TDDWorkflow:
         if refactored_avg_identifier_length > original_avg_identifier_length:
             return True
 
-        # If no clear improvement detected, assume refactoring was beneficial
-        return True
+        # No measurable signal: report it as unknown rather than assuming improvement
+        return None
 
     def _avg_identifier_length(self, code: str) -> float:
         """Calculate average identifier length (proxy for naming quality)."""

@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/partner_evaluation_scorer.py",
+      "args": [
+        "assets/sample_partner.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/partner_evaluation_scorer.py",
+      "args": [
+        "assets/flawed_partner.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/partner_evaluation_scorer.py",
+      "args": [
+        "assets/malformed_partner.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/partner_evaluation_scorer.py",
+      "args": [
+        "assets/flawed_partner.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/partner_evaluation_scorer.py",
+      "args": [
+        "assets/sample_partner.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/partnership_roi_modeler.py",
+      "args": [
+        "assets/sample_partnership.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/partnership_roi_modeler.py",
+      "args": [
+        "assets/flawed_partnership.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/partnership_roi_modeler.py",
+      "args": [
+        "assets/malformed_partnership.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/partnership_roi_modeler.py",
+      "args": [
+        "assets/flawed_partnership.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/partnership_roi_modeler.py",
+      "args": [
+        "assets/sample_partnership.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/partner_program_designer.py",
+      "args": [
+        "assets/sample_org.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/partner_program_designer.py",
+      "args": [
+        "assets/flawed_org.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/partner_program_designer.py",
+      "args": [
+        "assets/malformed_org.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/partner_program_designer.py",
+      "args": [
+        "assets/flawed_org.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/partner_program_designer.py",
+      "args": [
+        "assets/sample_org.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

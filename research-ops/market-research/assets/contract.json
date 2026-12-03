@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/tam_sam_som_builder.py",
+      "args": [
+        "assets/sample_market_model.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tam_sam_som_builder.py",
+      "args": [
+        "assets/flawed_market_model.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tam_sam_som_builder.py",
+      "args": [
+        "assets/malformed_market_model.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tam_sam_som_builder.py",
+      "args": [
+        "assets/flawed_market_model.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/demand_signal_triangulator.py",
+      "args": [
+        "assets/sample_demand_signals.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/demand_signal_triangulator.py",
+      "args": [
+        "assets/flawed_demand_signals.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/demand_signal_triangulator.py",
+      "args": [
+        "assets/malformed_demand_signals.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/demand_signal_triangulator.py",
+      "args": [
+        "assets/flawed_demand_signals.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/survey_instrument_auditor.py",
+      "args": [
+        "assets/sample_survey.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/survey_instrument_auditor.py",
+      "args": [
+        "assets/flawed_survey.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/survey_instrument_auditor.py",
+      "args": [
+        "assets/malformed_survey.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/survey_instrument_auditor.py",
+      "args": [
+        "assets/flawed_survey.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

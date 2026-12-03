@@ -3,7 +3,8 @@ name: dependency-map
 description: >
   Track cross-team dependencies in one JSON file and get a risk-ranked blocker
   list, the longest hand-off chain and a Mermaid graph. Use when several teams
-  depend on each other and you need to know what to chase this week.
+  depend on each other, a launch has cross-team hand-offs, or you need to know
+  what to chase this week and who owns it.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.2
@@ -59,20 +60,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Workflow
 
 1. Copy `assets/dependency-template.json` and fill one entry per cross-team dependency (`from_team` needs, `to_team` owes). Set `"as_of"` to the date of the snapshot.
-2. Run the analyzer:
+2. Run the analyzer from the repository root:
 
 ```bash
 python3 project-management/execution/dependency-map/scripts/dependency_graph.py \
-  --input project-management/execution/dependency-map/assets/dependency-template.json --format markdown
-# --format mermaid for the graph; --criticality critical,high or --team Mobile to filter
+  --input project-management/execution/dependency-map/assets/flawed-dependencies.json
+# --format json|markdown|mermaid|confluence|notion|linear; --criticality critical,high or --team Mobile to filter
+```
+
+Real output (excerpt):
+
+```
+Read 8 dependencies (1 done, 1 blocked, 1 at_risk, 3 in_progress, 2 not_started)
+Findings
+1. [high] high-risk: DEP-003 "Event schema for new authentication telemetry" (Platform needs from Data, needed 2026-06-05, expected 2026-06-12, at_risk)
+   Why: negative slack -7 days (needed_by minus expected_delivery).
+   Fix: Expected delivery is 7 day(s) after needed_by. Either pull delivery in to 2026-06-05 ...
+2. [critical] blocked: DEP-005 "Push-notification certificate rotation" ...
+FIX 2 issues
 ```
 
 3. Give every critical-path and at-risk item a named owner and a next action; walk them weekly with `assets/weekly-sync-agenda.md`. Update the JSON before each sync.
-4. **Done when** no blocked or high-risk item lacks an owner and a date for its next conversation.
+4. **Done when** the tool prints `PASS` (no blocked, late, overdue or unowned open item).
 
-**As-of date:** `--as-of`, else the file's `as_of` field, else today. The template and `--demo` carry `as_of: 2026-05-25`, so they show the same risk mix on any day (1 blocked, 1 high, 3 medium, 2 low). Risk is driven by slack (needed-by minus expected delivery), status, and days left to the needed-by date.
+**Findings it raises** (each quotes the row and gives a fix): `blocked`; `high-risk` (negative slack, `at_risk` status, or `not_started` with 14 days or fewer left - an internal heuristic); `overdue` (needed-by before the as-of date and not done); `no-owner`; `self-dependency`; `duplicate-id`. Next actions are capped at three, blocked first.
 
-**Exit codes:** 0 report written; 2 missing file, invalid JSON, empty or wrong-shape `dependencies`, bad dates or an invalid `--criticality` value.
+**As-of date:** `--as-of`, else the file's `as_of` field, else today. Risk is driven by slack (needed-by minus expected delivery), status, and days left to the needed-by date. `--demo` runs built-in sample data and labels it `DEMO DATA` in every format (a `demo: true` field in JSON). An unknown `--format` prints a one-line error and exits 2.
+
+**Samples:** `assets/sound-dependencies.json` (exit 0), `assets/flawed-dependencies.json` (exit 1), `assets/malformed-dependencies.json` (exit 2). `assets/dependency-template.json` is the starter (sample rows, exit 0 as shipped; replace them with your own).
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No findings (`PASS`) |
+| 1 | Findings: blocked, high-risk, overdue, unowned or malformed-pair items (`FIX n issues`); the report is still written |
+| 2 | Unusable input: missing file, invalid JSON, empty or wrong-shape `dependencies`, bad dates, invalid status/criticality, filter that leaves nothing |
 
 ## Anti-Patterns
 
@@ -98,7 +121,8 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 | File | Purpose |
 |---|---|
 | `scripts/dependency_graph.py` | The analyzer |
-| `assets/dependency-template.json` | Starter file and sample: 8 dependencies, one per status |
+| `assets/dependency-template.json` | Starter file: 8 dependencies, one per status |
+| `assets/*-dependencies.json`, `assets/contract.json` | Sound / flawed / malformed samples and the run contract |
 | `assets/weekly-sync-agenda.md` | Agenda for the weekly cross-team sync |
 | `examples/q4-launch-cross-team-deps.md` | Worked program example |
 

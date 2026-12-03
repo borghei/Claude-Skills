@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tell_rules import fail, read_text, words  # noqa: E402
+from tell_rules import MIN_DRAFT_WORDS, fail, read_text, words  # noqa: E402
 
 _BASE = "[\U0001F300-\U0001FAFF☀-➿⬀-⯿\U0001F1E6-\U0001F1FF]"
 _MOD = "(?:️|[\U0001F3FB-\U0001F3FF])?"
@@ -172,7 +172,7 @@ def main() -> None:
     if args.cap <= 0 or args.usual < 0 or not 0 <= args.fail_under <= 100:
         fail("--cap must be above 0, --usual 0 or more, and --fail-under between 0 and 100.")
 
-    report = score(read_text(args.input), args.cap, args.usual)
+    report = score(read_text(args.input, MIN_DRAFT_WORDS), args.cap, args.usual)
     output(report, args.format, "stdin" if args.input == "-" else args.input, args.fail_under)
     sys.exit(0 if report["score"] >= args.fail_under else 1)
 

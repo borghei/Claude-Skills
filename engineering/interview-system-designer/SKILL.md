@@ -2,11 +2,12 @@
 name: interview-system-designer
 description: >
   Design interview loops, competency rubrics and question banks, and check interviewer
-  calibration. Use when designing an interview process, writing scorecards or questions,
-  or reviewing hiring-bar drift and interviewer bias.
+  calibration on exported interview results. Use when designing an interview process for a
+  role and level, writing scorecards or questions, or when interviewers' scores or hire rates
+  seem to drift or differ between groups.
 license: MIT + Commons Clause
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: borghei
   category: engineering
   domain: hiring
@@ -45,7 +46,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Loop.** Run `loop_designer.py` for the role and level to get rounds, durations and scorecards; adjust rounds to the competencies the user named. Each competency should be assessed in at least one round, and no round should assess more than two.
 2. **Questions.** Generate a first draft with `question_bank_generator.py`: it builds scenario questions from the role, competency and level (a senior engineer is asked about "the service you own", a staff engineer about "a system several teams depend on"), plus rubrics, follow-up probes and poor/good/great anchors. Then make each question specific to the team's real product and stack; a question about their actual scaling problem beats any stock scenario. Only competencies with no bundled scenarios fall back to templated questions, marked `"generic": true`; replace those.
 3. **Rubric.** For each question, write what a 1, 2, 3 and 4 answer looks like at this level, in observable behaviour. Validate that two interviewers reading the anchors would score the same answer the same way.
-4. **Calibrate** (after real interviews). Run `hiring_calibrator.py` on the results. Treat its bias figures as prompts for review, not findings: below about 50 records overall, or 30 per group, differences are noise, and the tool warns. Never use protected characteristics to score or rank candidates; analysing them for adverse impact may itself need legal sign-off.
+4. **Calibrate** (after real interviews). Run `hiring_calibrator.py` on the results. Treat its group gaps as prompts for review, not findings: it warns below 50 records overall and does not report a group gap unless each group has 30 records. Never use protected characteristics to score or rank candidates; analysing them for adverse impact may itself need legal sign-off.
 5. **Verify** the loop before it goes live: checklist of every competency covered, every question has anchors, interviewers are trained on the rubric, and the debrief follows [references/debrief_facilitation_guide.md](references/debrief_facilitation_guide.md).
 
 ## Quick Start
@@ -54,18 +55,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 python3 scripts/loop_designer.py --role "Senior Software Engineer" --level senior --team platform
 python3 scripts/question_bank_generator.py --role "Frontend Engineer" --competencies react,typescript,system-design --num-questions 9 --format json
 python3 scripts/scenario_stems.py --competency k8s --level staff     # preview the scenarios for one competency
-python3 scripts/hiring_calibrator.py --input assets/sample_interview_results.json --analysis-type comprehensive --trend-analysis
+python3 scripts/hiring_calibrator.py assets/flawed_interview_results.json
+```
+
+Real output of the last command (excerpt; it exits 1 because it has findings):
+
+```
+Read: 160 records, used 160, rejected 0
+Interview records: 160   Interviewers: 4
+Hire rate: 55.0%   Mean average score: 2.97 (sd 0.78)
+
+FINDINGS
+1. [high] Gap in outcomes by university tier
+   Evidence: university_tier: hire rate tier_1 85% (n=80) vs tier_2 25% (n=80), gap 60% > 10% (internal heuristic); mean score tier_1 3.32 vs tier_2 2.63
+   Fix: Pull the debriefs for the tier_2 group and check whether the gap starts in the scores or in the score-to-decision step; have two interviewers blind re-score 10 tier_2 and 10 tier_1 write-ups against the anchors. ...
+2. [medium] Recalibrate interviewer iv_d
+   Evidence: iv_d: 40 interviews, mean score 3.80, hire rate 70%, hire-vs-no-hire score gap 0.67; flagged for score_inflation
+...
+FIX 2 issues
 ```
 
 ## Tools Overview
 
 | Tool | What it produces | Key flags |
 |------|------------------|-----------|
-| `scripts/loop_designer.py` | Rounds, durations, interviewer requirements, scorecards, calibration notes | `--role`, `--level`, `--team`, `--competencies`, `--input <role.json>` (a list uses its first entry) |
-| `scripts/question_bank_generator.py` | Questions per competency with rubrics, probes and anchors; `--competencies` replaces the role defaults, duplicates and repeated questions are dropped; scenario questions come from `scripts/scenario_stems.py` (about 40 competencies plus aliases such as `ts`, `k8s`, `system_architecture`), and only competencies without stems get templated questions marked `"generic": true` | `--role`, `--level`, `--competencies`, `--question-types technical,behavioral,situational`, `--num-questions` |
-| `scripts/hiring_calibrator.py` | Interviewer consistency, score distribution vs target, pass-rate drift, group disparity, recommendations | `--input <results.json>` (array), `--analysis-type comprehensive|bias|calibration|interviewer|scoring`, `--trend-analysis`, `--period` |
+| `scripts/loop_designer.py` | Rounds, durations, interviewer requirements, scorecards, calibration notes. Role must match a known family (software, product, design, data, devops, engineering manager); an unknown role or level is rejected, not defaulted. Rounds with no predefined definition are built from the role template and flagged `"synthesized": true` | `INPUT` or `--role`, `--level`, `--team`, `--competencies`, `--input <role.json>` (a list uses its first entry) |
+| `scripts/question_bank_generator.py` | Questions per competency with rubrics, probes and anchors; `--competencies` replaces the role defaults, duplicates and repeated questions are dropped; scenario questions come from `scripts/scenario_stems.py` (about 40 competencies plus aliases such as `ts`, `k8s`), and only competencies without stems get templated questions marked `"generic": true`. Output is deterministic for the same input | `--role`, `--level`, `--competencies`, `--question-types technical,behavioral,situational`, `--num-questions` |
+| `scripts/hiring_calibrator.py` | What was read and rejected, interviewer outliers (score gap, hire rate beyond sampling noise, decisions that do not follow scores), agreement on shared candidates, group hire-rate/score gaps (only groups of 30+ interview records), score shares vs a reference shape, and findings with evidence and a fix. No composite score | `INPUT` or `--input <results.json>` (array), `--analysis-type comprehensive\|bias\|calibration\|interviewer\|scoring`, `--trend-analysis`, `--period` |
+| `scripts/scenario_stems.py` | Lists competencies with scenario stems, or prints the filled-in questions for one | `--competency`, `--level`, `--format text\|json` |
 
-All three print to stdout by default and write files only with `--output <dir-or-file>`; `--format json|text|both`. Exit codes: 0 success, 2 bad input (missing file, invalid JSON, missing `--role`). The calibrator also warns on stderr when there are fewer than 50 records.
+All print to stdout by default (`--format text`, or `--format json` / `--json`) and write files only with `--output <dir-or-file>`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success. For `hiring_calibrator.py`: no findings |
+| 1 | `hiring_calibrator.py` only: findings to act on (listed with evidence and fix) |
+| 2 | Unusable input: missing or unparsable file, wrong shape, unknown role/level/question type, fewer than 5 usable records, `--num-questions` below 1 |
+
+Calibrator input: a JSON array; each record needs `candidate_id`, `interviewer_id`, `scores` (competency to 1-4), `overall_recommendation` and an ISO `date`. Rejected records are listed with the reason. It warns on stderr below 50 records. Thresholds (10-point group gap, 0.5-point interviewer gap, the 2.8 reference mean and 10/25/45/20 score shares) are internal heuristics, not industry benchmarks: set your own bar before acting on the scoring-shape finding. A gap between groups is a prompt to review the debriefs, not proof of bias.
 
 ## Anti-Patterns
 
@@ -84,7 +113,7 @@ All three print to stdout by default and write files only with `--output <dir-or
 ## Files
 
 - `scripts/loop_designer.py`, `scripts/question_bank_generator.py`, `scripts/hiring_calibrator.py` — the tools above; `scripts/scenario_stems.py` — the scenario stems and level context the question bank fills in (add a competency there to stop it falling back to templated questions).
-- `assets/sample_role_definitions.json` (8 roles), `assets/sample_interview_results.json` (20 interview records).
+- `assets/sample_role_definition.json` (one role, for the generators), `assets/sample_role_definitions.json` (8 roles), `assets/sample_interview_results_sound.json` (60 records, exit 0), `assets/flawed_interview_results.json` (160 records, exit 1), `assets/malformed_*` (exit 2), `assets/sample_interview_results.json` (20 records: too few for group figures), `assets/contract.json`.
 - `expected_outputs/` — reference outputs; `README.md` — longer tool walkthrough.
 
 ## Reference Documentation

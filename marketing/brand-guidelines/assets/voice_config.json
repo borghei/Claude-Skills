@@ -1,0 +1,6 @@
+{
+  "preferred_terms": {"utilize": "use", "leverage": "use"},
+  "banned_words": ["revolutionize", "rockstar"],
+  "voice_attributes": {"formality": "medium", "energy": "medium"},
+  "style_rules": {"max_sentence_length": 25, "prefer_active_voice": true}
+}

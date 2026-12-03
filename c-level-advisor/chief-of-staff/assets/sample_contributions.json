@@ -1,0 +1,19 @@
+{
+  "topic": "Series B timing",
+  "contributions": {
+    "CFO": {
+      "recommendation": "Proceed with fundraising in Q2; metrics support it.",
+      "confidence": "High",
+      "key_points": ["Burn multiple at 1.8x is fundable", "Runway covers 15 months"],
+      "key_concern": "Market window may close if we wait",
+      "action_items": [{"action": "Engage 3 investment banks", "owner": "CFO", "deadline": "2026-12-20"}]
+    },
+    "CEO": {
+      "recommendation": "Proceed, and open board pre-conversations this month.",
+      "confidence": "High",
+      "key_points": ["Burn multiple at 1.8x is fundable", "Board relationships are warm"],
+      "key_concern": "Valuation expectations may not match current metrics",
+      "action_items": [{"action": "Schedule board member pre-conversations", "owner": "CEO", "deadline": "2026-12-12"}]
+    }
+  }
+}

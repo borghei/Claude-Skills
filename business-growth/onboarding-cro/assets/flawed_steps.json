@@ -1,0 +1,8 @@
+{"steps": [
+  {"name": "Create account", "estimated_minutes": 2},
+  {"name": "Verify email", "estimated_minutes": 4, "bottleneck_type": "verification_required"},
+  {"name": "Configure workspace", "estimated_minutes": 6, "bottleneck_type": "configuration"},
+  {"name": "Import CSV data", "estimated_minutes": 12, "bottleneck_type": "waiting_for_data"},
+  {"name": "Invite teammates", "estimated_minutes": 5, "can_be_deferred": true, "blocks_value": false},
+  {"name": "Build first report", "estimated_minutes": 5, "bottleneck_type": "content_creation"}
+]}

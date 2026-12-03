@@ -94,20 +94,37 @@ def load_service_definition(path):
     """Load and validate the service definition JSON (file path or '-' for stdin)."""
     try:
         data = json.load(sys.stdin) if path == "-" else json.load(open(path, encoding="utf-8"))
+    except UnicodeDecodeError:
+        fail(f"{path} is not UTF-8 text")
     except OSError as e:
         fail(f"cannot read {path}: {e.strerror}")
     except json.JSONDecodeError as e:
         fail(f"{path} is not valid JSON: {e}")
     if not isinstance(data, dict) or not data.get("name"):
         fail("service definition must be a JSON object with a non-empty 'name'")
-    stack = data.setdefault("stack", {})
-    if not isinstance(stack, dict) or not isinstance(data.setdefault("contacts", {}), dict):
+    stack = data.get("stack") if data.get("stack") is not None else {}
+    contacts = data.get("contacts") if data.get("contacts") is not None else {}
+    if not isinstance(stack, dict) or not isinstance(contacts, dict):
         fail("'stack' and 'contacts' must be objects")
-    for key, default in (("hosting", "kubernetes"), ("database", "postgresql"),
-                         ("ci_cd", "github-actions"), ("framework", "unknown")):
-        stack[key] = str(stack.get(key) or default).lower()
-    data.setdefault("dependencies", [])
-    data.setdefault("endpoints", [])
+    for key in ("dependencies", "endpoints", "config_files"):
+        val = data.get(key)
+        if val is not None and not isinstance(val, list):
+            fail(f"'{key}' must be a list")
+    data["stack"], data["contacts"] = stack, contacts
+    data["dependencies"] = [str(d) for d in data.get("dependencies") or []]
+    data["endpoints"] = data.get("endpoints") or []
+    for ep in data["endpoints"]:
+        if not isinstance(ep, (str, dict)):
+            fail(f"endpoint {ep!r} must be a string or an object with 'url' or 'path'")
+    # No invented defaults: a field the user did not give stays "unspecified" and the
+    # commands that depend on it become FILL IN lines.
+    data["unspecified"] = []
+    for key in ("hosting", "database", "ci_cd", "framework"):
+        val = str(stack.get(key) or "").strip().lower()
+        if not val:
+            val = "unspecified"
+            data["unspecified"].append(f"stack.{key}")
+        stack[key] = val
     return data
 
 
@@ -124,9 +141,11 @@ def step(n, title, minutes, cmd, verify):
 def urls(svc):
     out = []
     for ep in svc["endpoints"]:
-        u = ep if isinstance(ep, str) else (ep.get("url") or ep.get("path") or "/health")  # str or {url|path}
-        out.append(u if u.startswith("http") else f"https://$APP_HOST{u}")
-    return out or ["https://$APP_HOST/health"]
+        u = ep if isinstance(ep, str) else str(ep.get("url") or ep.get("path") or "")  # str or {url|path}
+        if not u:
+            continue
+        out.append(u if u.startswith("http") else f"https://$APP_HOST{u if u.startswith('/') else '/' + u}")
+    return out or ["https://$APP_HOST/FILL_IN_HEALTH_PATH  # FILL IN: no endpoints given"]
 
 
 def header(svc, kind, extra=()):
@@ -274,26 +293,35 @@ BUILDERS = {"deployment": build_deployment, "incident": build_incident, "databas
 def main():
     p = argparse.ArgumentParser(description="Generate a runbook markdown draft from a JSON service definition.",
                                 epilog="Example input: assets/sample_service.json. Exit codes: 0 ok, 2 bad input.")
-    p.add_argument("--input", "-i", required=True, help="JSON service definition (use - for stdin)")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="JSON service definition (positional form of --input)")
+    p.add_argument("--input", "-i", help="JSON service definition (use - for stdin)")
     p.add_argument("--output", "-o", help="Output file (default: stdout)")
     p.add_argument("--type", "-t", default="deployment", choices=RUNBOOK_TYPES, help="Runbook type")
     p.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Output format")
     p.add_argument("--json", action="store_true", help="Same as --format json")
     args = p.parse_args()
 
-    svc = load_service_definition(args.input)
+    src = args.input or args.input_pos
+    if not src:
+        fail("no input: give a service JSON file, or - for stdin")
+    svc = load_service_definition(src)
     content = BUILDERS[args.type](svc).replace("\n\n\n", "\n\n")
+    fill = content.count("FILL IN")
+    verdict = (f"DRAFT: {args.type} runbook for {svc['name']}; {fill} FILL IN to resolve, "
+               f"unspecified: {', '.join(svc['unspecified']) or 'none'}")
     if args.json or args.format == "json":
-        content = json.dumps({"service": svc["name"], "runbook_type": args.type,
+        content = json.dumps({"verdict": verdict, "unspecified": svc["unspecified"], "service": svc["name"], "runbook_type": args.type,
                               "generated_date": date.today().isoformat(), "stack": svc["stack"],
                               "content": content}, indent=2)
     if not args.output:
-        return print(content)
+        print(content)
+        print(verdict, file=sys.stderr)
+        return
     try:
         open(args.output, "w", encoding="utf-8").write(content + "\n")
     except OSError as e:
         fail(f"cannot write {args.output}: {e.strerror}")
-    print(f"Runbook written to {args.output}", file=sys.stderr)
+    print(f"Runbook written to {args.output}\n{verdict}", file=sys.stderr)
 
 
 if __name__ == "__main__":

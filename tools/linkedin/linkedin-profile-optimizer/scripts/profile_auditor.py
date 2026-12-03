@@ -11,9 +11,9 @@ Usage:
     python3 profile_auditor.py --input profile.json --fail-under 70
 
 Exit codes:
-    0  audit completed (and the score met --fail-under, if given)
-    1  overall score is below --fail-under
-    2  bad input: file missing, not valid JSON, or not a profile object
+    0  no findings (and the score met --fail-under, if given)
+    1  findings to act on, or overall score below --fail-under
+    2  bad input: file missing, not valid JSON, or no profile text to read
 """
 
 import argparse
@@ -49,10 +49,23 @@ def load_profile(path: Path) -> Dict[str, Any]:
         fail(f"cannot read {path}: {exc}")
     except json.JSONDecodeError as exc:
         fail(f"{path} is not valid JSON (line {exc.lineno}): {exc.msg}")
-    if not isinstance(data, dict) or not any(k in data for k in ("headline", "about", "experience")):
-        fail("profile must be a JSON object with at least one of 'headline', 'about', "
-             "'experience'. See assets/sample_profile.json for the expected shape.")
+    if not isinstance(data, dict) or not any(
+            data.get(k) for k in ("headline", "about", "experience")):
+        fail("profile must be a JSON object with non-empty text in at least one of "
+             "'headline', 'about', 'experience'. See assets/sample_profile.json for the shape.")
+    if not any(str(data.get(k) or "").strip() for k in ("headline", "about")) and not any(
+            isinstance(r, dict) and (r.get("title") or r.get("bullets") or r.get("description"))
+            for r in (data.get("experience") if isinstance(data.get("experience"), list) else [])):
+        fail("no readable profile text: headline, about and experience are all empty.")
     return data
+
+
+def supplied(p: Dict[str, Any]) -> Dict[str, bool]:
+    """Which sections the user actually gave. A missing key is 'not assessed', never scored."""
+    return {"headline": "headline" in p, "about": "about" in p, "experience": "experience" in p,
+            "skills": "skills" in p, "featured": "featured" in p,
+            "visuals": "photo" in p or "banner" in p,
+            "credibility": "custom_url" in p or "recommendations" in p}
 
 
 def audit_headline(p: Dict[str, Any], limit: int) -> List[Finding]:
@@ -223,8 +236,12 @@ def audit(profile: Dict[str, Any], goal: str, limits: Dict[str, int]) -> Dict[st
         "featured": audit_featured(profile, goal), "visuals": audit_visuals(profile),
         "credibility": audit_credibility(profile)}
     weights = GOAL_WEIGHTS[goal]
-    scorecard, fixes = [], []
+    scorecard, fixes, skipped = [], [], []
+    have = supplied(profile)
     for section in SECTIONS:
+        if not have[section]:
+            skipped.append(section)
+            continue
         found = by_section[section]
         score = max(0, 100 - sum(SEVERITY_PENALTY[f["severity"]] for f in found))
         status = "pass" if score >= 80 else "needs work" if score >= 50 else "fail"
@@ -233,8 +250,10 @@ def audit(profile: Dict[str, Any], goal: str, limits: Dict[str, int]) -> Dict[st
         fixes.extend({**f, "priority": SEVERITY_PENALTY[f["severity"]] * weights[section]}
                      for f in found)
     fixes.sort(key=lambda f: (-f["priority"], SEVERITY_RANK[f["severity"]], f["id"]))
-    overall = round(sum(s["score"] * s["weight"] for s in scorecard) / sum(weights.values()))
+    total = sum(s["weight"] for s in scorecard)
+    overall = round(sum(s["score"] * s["weight"] for s in scorecard) / total) if total else 0
     return {"name": profile.get("name", "unknown"), "goal": goal, "overall_score": overall,
+            "not_assessed": skipped, "verdict": (f"FIX {len(fixes)} issues" if fixes else "PASS"),
             "limits_used": limits, "scorecard": scorecard, "fixes": fixes}
 
 
@@ -245,7 +264,7 @@ def render(report: Dict[str, Any], fmt: str, top: int) -> None:
         print(json.dumps({**report, "fixes": shown}, indent=2))
         return
     print(f"Profile audit: {report['name']}   goal: {report['goal']}   "
-          f"overall: {report['overall_score']}/100")
+          f"overall: {report['overall_score']}/100 (assessed sections only)")
     print("=" * 72)
     for row in report["scorecard"]:
         print(f"  {row['section']:<12} {row['score']:>3}/100  {row['status']:<10} "
@@ -256,7 +275,10 @@ def render(report: Dict[str, Any], fmt: str, top: int) -> None:
         print(f"{n:>2}. [{f['severity'].upper():<6}] {f['id']}  {f['problem']}")
         print(f"      evidence: {f['evidence']}")
         print(f"      fix: {f['fix']}")
-    if not shown:
+    if report["not_assessed"]:
+        print("Not assessed (no data supplied): " + ", ".join(report["not_assessed"]))
+    print(report["verdict"])
+    if not shown and not report["fixes"]:
         print("  No findings. Re-check the visuals by eye; the tool only sees your answers.")
 
 
@@ -265,7 +287,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Score a LinkedIn profile JSON section by section and list fixes "
                     "in priority order. Offline: reads only the file you supply.",
-        epilog="Exit codes: 0 audit completed, 1 score below --fail-under, 2 bad input.")
+        epilog="Exit codes: 0 no findings, 1 findings (or score below --fail-under), 2 bad input.")
     parser.add_argument("--input", required=True, help="Path to the profile JSON.")
     parser.add_argument("--goal", choices=sorted(GOAL_WEIGHTS), default=None,
                         help="Profile goal; overrides the 'goal' field in the file "
@@ -292,7 +314,7 @@ def main() -> None:
     except (TypeError, ValueError, AttributeError) as exc:
         fail(f"a field has the wrong type ({exc}). Compare your file with assets/profile_template.json.")
     render(report, args.format, args.top)
-    if args.fail_under is not None and report["overall_score"] < args.fail_under:
+    if report["fixes"] or (args.fail_under is not None and report["overall_score"] < args.fail_under):
         sys.exit(1)
 
 

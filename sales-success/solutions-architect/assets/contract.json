@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/architecture_scorer.py",
+      "args": [
+        "assets/sample_architecture.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/architecture_scorer.py",
+      "args": [
+        "assets/flawed_architecture.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/architecture_scorer.py",
+      "args": [
+        "assets/malformed_architecture.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/architecture_scorer.py",
+      "args": [
+        "assets/flawed_architecture.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/migration_assessor.py",
+      "args": [
+        "assets/sample_migration.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/migration_assessor.py",
+      "args": [
+        "assets/flawed_migration.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/migration_assessor.py",
+      "args": [
+        "assets/malformed_migration.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/migration_assessor.py",
+      "args": [
+        "assets/flawed_migration.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/sizing_calculator.py",
+      "args": [
+        "assets/sample_workloads.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/sizing_calculator.py",
+      "args": [
+        "assets/flawed_workloads.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/sizing_calculator.py",
+      "args": [
+        "assets/malformed_workloads.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/sizing_calculator.py",
+      "args": [
+        "assets/flawed_workloads.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

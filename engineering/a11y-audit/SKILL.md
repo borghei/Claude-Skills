@@ -3,7 +3,7 @@ name: a11y-audit
 description: >
   Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour
   contrast checks for colour pairs or CSS. Use when auditing templates for accessibility,
-  checking contrast, or adding an a11y gate to CI.
+  checking whether a colour pair or stylesheet meets AA contrast, or adding an a11y gate to CI.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -43,29 +43,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # Scan HTML for WCAG 2.1 violations
-python scripts/a11y_scanner.py --file index.html
+python3 scripts/a11y_scanner.py --file index.html
 
 # Scan a directory of HTML files
-python scripts/a11y_scanner.py --dir ./src/templates
+python3 scripts/a11y_scanner.py --dir ./src/templates
 
 # Check color contrast
-python scripts/contrast_checker.py --foreground "#333333" --background "#ffffff"
+python3 scripts/contrast_checker.py --foreground "#333333" --background "#ffffff"
 
 # Parse CSS file for contrast issues
-python scripts/contrast_checker.py --css styles.css
+python3 scripts/contrast_checker.py --css styles.css
 
 # JSON output for CI
-python scripts/a11y_scanner.py --file index.html --format json
+python3 scripts/a11y_scanner.py --file index.html --format json
 
 # Bundled samples
-python scripts/a11y_scanner.py --file examples/sample-page.html              # many violations, exit 1
-python scripts/a11y_scanner.py --file examples/sample-page-accessible.html   # 0 findings, exit 0
+python3 scripts/a11y_scanner.py --file assets/flawed_page.html     # findings, exit 1
+python3 scripts/a11y_scanner.py --file assets/sample_page.html     # clean, exit 0
+python3 scripts/contrast_checker.py --css assets/flawed.css        # failing pairs, exit 1
+```
+
+Real output of `python3 scripts/contrast_checker.py --css assets/flawed.css` (excerpt):
+
+```
+Color pairs found: 3
+AA failures: 2
+[FAILURES]
+  .muted
+    #aaaaaa on #ffffff = 2.32:1
+    Suggested fix: #767676
+[NOT CHECKED: 1 rule(s); confirm visually]
+  .themed (color: var(--fg); background: #fff): colour value not resolvable (var(), gradient, keyword or unsupported function)
+FIX 2 pair(s) below AA 4.5:1 (suggested colours above)
 ```
 
 **Exit codes.** `a11y_scanner.py`: `0` no Level A (critical) finding, or with `--strict` no finding
-at all at the chosen `--level`; `1` otherwise; `2` missing file or directory, or a `--file` that is
-not HTML. `contrast_checker.py`: `0` all checked pairs pass AA normal text, `1` a pair fails, `2` bad
-input (invalid colour or unreadable CSS).
+at all at the chosen `--level`; `1` otherwise; `2` missing, empty or non-HTML file, or a directory with
+no `.html`/`.htm` files. `contrast_checker.py`: `0` all checked pairs pass AA normal text, `1` a pair fails, `2` bad
+input (invalid colour, missing or empty CSS, or CSS with no checkable colour pair). CSS rules whose
+colours cannot be resolved (`var()`, gradients, only one side declared) are listed under
+`NOT CHECKED`, never counted as passes. Both tools accept `--json` as an alias for `--format json`.
 
 ## Tools Overview
 
@@ -110,10 +127,10 @@ Checks color contrast ratios against the WCAG 2.1 AA and AAA thresholds.
 
 ```bash
 # Gate on Level A violations
-python scripts/a11y_scanner.py --dir ./templates --format json --level A --strict
+python3 scripts/a11y_scanner.py --dir ./templates --format json --level A --strict
 
 # Check CSS contrast
-python scripts/contrast_checker.py --css ./static/css/main.css --format json
+python3 scripts/contrast_checker.py --css ./static/css/main.css --format json
 ```
 
 ### Development Workflow
@@ -143,6 +160,7 @@ python scripts/contrast_checker.py --css ./static/css/main.css --format json
 ## Files
 
 - `scripts/a11y_scanner.py`, `scripts/contrast_checker.py` — the two CLIs above.
+- `assets/` — sound / flawed / malformed samples and `contract.json` (checked by `scripts/skill_contract_check.py`).
 - `examples/sample-page.html` (deliberate violations, including paste blocking) and `examples/sample-page-accessible.html` (clean).
 - `references/wcag-guidelines.md` — conformance levels, success criteria, fixes.
 

@@ -1,0 +1,4 @@
+{"next_id": 3, "goals": [
+ {"id": 1, "goal": "Delegate all operational decisions", "category": "delegation", "owner": "Jane", "status": "in-progress", "progress": 40, "deadline": "2099-06-01", "created": "2026-01-01", "updated": "2026-11-01", "notes": []},
+ {"id": 2, "goal": "Run a 360 review", "category": "self_awareness", "owner": "Jane", "status": "completed", "progress": 100, "deadline": "2026-09-30", "created": "2026-06-01", "updated": "2026-09-20", "notes": []}
+]}

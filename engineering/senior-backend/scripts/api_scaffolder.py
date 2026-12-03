@@ -15,6 +15,7 @@ import os
 import sys
 import json
 import argparse
+import contextlib
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -261,13 +262,16 @@ class APIScaffolder:
 
     def run(self) -> Dict:
         """Execute scaffolding process."""
+        self.validate()
+        self.load_spec()
+        if not isinstance(self.spec, dict) or not self.spec.get('paths'):
+            raise ValueError("spec has no 'paths': not an OpenAPI document (or it declares no operations)")
+        if not self.get_operations():
+            raise ValueError("spec 'paths' contains no get/post/put/patch/delete operations")
         print(f"API Scaffolder - {self.framework.capitalize()}")
         print(f"Spec: {self.spec_path}")
         print(f"Output: {self.output_dir}")
         print("-" * 50)
-
-        self.validate()
-        self.load_spec()
         self.ensure_output_dir()
 
         if self.types_only:
@@ -595,8 +599,8 @@ Examples:
     )
     parser.add_argument(
         '--output', '-o',
-        default='./generated',
-        help='Output directory (default: ./generated)'
+        required=True,
+        help='Output directory (required; created if missing)'
     )
     parser.add_argument(
         '--framework', '-f',
@@ -615,12 +619,19 @@ Examples:
         help='Enable verbose output'
     )
     parser.add_argument(
+        '--format',
+        choices=['text', 'json'],
+        default='text',
+        help='Output format (default: text)'
+    )
+    parser.add_argument(
         '--json',
         action='store_true',
-        help='Output results as JSON'
+        help='Alias for --format json'
     )
 
     args = parser.parse_args()
+    as_json = args.json or args.format == 'json'
 
     try:
         scaffolder = APIScaffolder(
@@ -631,15 +642,17 @@ Examples:
             verbose=args.verbose,
         )
 
-        results = scaffolder.run()
-
-        print("-" * 50)
-        print(f"Generated {results['routes_count']} route handlers")
-        print(f"Generated {results['types_count']} type definitions")
-        print(f"Output: {results['output']}")
-
-        if args.json:
+        if as_json:
+            with contextlib.redirect_stdout(sys.stderr):
+                results = scaffolder.run()
             print(json.dumps(results, indent=2))
+        else:
+            results = scaffolder.run()
+            print("-" * 50)
+            print(f"Generated {results['routes_count']} route handlers")
+            print(f"Generated {results['types_count']} type definitions")
+            print(f"Output: {results['output']}")
+            print(f"DONE: {len(results['generated_files'])} files written")
 
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

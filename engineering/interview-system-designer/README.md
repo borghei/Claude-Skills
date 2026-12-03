@@ -45,7 +45,7 @@ python3 scripts/loop_designer.py --role "Staff Data Scientist" --level staff --f
 - `--competencies`: Comma-separated list of specific competencies to focus on
 - `--input`: JSON file with role definition
 - `--output`: Output directory or file path
-- `--format`: Output format (json, text, both) - default: both
+- `--format`: Output format (json, text, both) - default: text
 
 **Example Output:**
 ```
@@ -99,7 +99,7 @@ python3 scripts/question_bank_generator.py --role "DevOps Engineer" --level seni
 - `--num-questions`: Number of questions to generate (default: 20)
 - `--input`: JSON file with role requirements
 - `--output`: Output directory or file path
-- `--format`: Output format (json, text, both) - default: both
+- `--format`: Output format (json, text, both) - default: text
 
 **Question Types:**
 - **Technical**: Coding problems, system design, domain-specific challenges
@@ -136,7 +136,7 @@ python3 scripts/hiring_calibrator.py --input historical_data.json --trend-analys
 - `--trend-analysis`: Enable trend analysis over time
 - `--period`: Time period for trends (daily, weekly, monthly, quarterly)
 - `--output`: Output file path
-- `--format`: Output format (json, text, both) - default: both
+- `--format`: Output format (json, text, both) - default: text
 
 **Analysis Types:**
 - **Comprehensive**: Full analysis including bias, calibration, and recommendations

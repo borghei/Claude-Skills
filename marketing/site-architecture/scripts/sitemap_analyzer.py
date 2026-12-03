@@ -1,289 +1,164 @@
 #!/usr/bin/env python3
 """
-Site Architecture Sitemap Analyzer
+Sitemap analyzer: URL depth, URL hygiene and duplicate-after-normalisation checks.
 
-Analyzes XML sitemaps for architectural issues including URL depth
-distribution, directory structure patterns, orphan detection signals,
-and crawl equity concentration.
+Reads an XML sitemap (or a plain list of URLs). URL depth is the number of path
+segments; it approximates, but is not, click depth from the homepage.
 
 Usage:
-    python sitemap_analyzer.py --file sitemap.xml
-    python sitemap_analyzer.py --file sitemap.xml --json
-    python sitemap_analyzer.py --file sitemap.xml --depth-report
-"""
+    python3 sitemap_analyzer.py sitemap.xml
+    python3 sitemap_analyzer.py --file sitemap.xml --format json --depth-report
 
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
+Thresholds are internal heuristics from SKILL.md (4+ levels deep, one trailing-slash
+convention, lowercase, hyphens), not measured Google limits.
+"""
 import argparse
 import json
-import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
-try:
-    import xml.etree.ElementTree as ET
-except ImportError:
-    print("Error: xml.etree.ElementTree not available", file=sys.stderr)
-    sys.exit(1)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from urlsource import load_urls, UsageError, fail  # noqa: E402
 
 
-SITEMAP_NS = {'sm': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+def nurl(n):
+    return f"{n} URL" + ("" if n == 1 else "s")
 
 
-def parse_sitemap(content):
-    """Parse sitemap XML and extract URLs."""
-    try:
-        root = ET.fromstring(content)
-    except ET.ParseError as e:
-        return [], f"XML parse error: {e}"
-
-    urls = []
-    # Try with namespace
-    for url_elem in root.findall('.//sm:url/sm:loc', SITEMAP_NS):
-        if url_elem.text:
-            urls.append(url_elem.text.strip())
-    # Try without namespace
-    if not urls:
-        for url_elem in root.findall('.//url/loc'):
-            if url_elem.text:
-                urls.append(url_elem.text.strip())
-    # Check for sitemap index
-    if not urls:
-        for loc in root.findall('.//sm:sitemap/sm:loc', SITEMAP_NS):
-            if loc.text:
-                urls.append(loc.text.strip())
-        if not urls:
-            for loc in root.findall('.//sitemap/loc'):
-                if loc.text:
-                    urls.append(loc.text.strip())
-
-    return urls, None
+def segs(url):
+    return [s for s in urlparse(url).path.split('/') if s]
 
 
-def analyze_depth(urls):
-    """Analyze URL depth distribution."""
-    depth_counts = Counter()
-    depth_urls = defaultdict(list)
-
-    for url in urls:
-        parsed = urlparse(url)
-        segments = [s for s in parsed.path.split('/') if s]
-        depth = len(segments)
-        depth_counts[depth] += 1
-        if len(depth_urls[depth]) < 5:  # Keep max 5 examples per depth
-            depth_urls[depth].append(url)
-
-    return dict(depth_counts), {k: v for k, v in depth_urls.items()}
+def fix_url(url):
+    """Lowercase path, hyphens for underscores, query dropped."""
+    p = urlparse(url)
+    path = p.path.lower().replace('_', '-')
+    return urlunparse((p.scheme, p.netloc, path, '', '', ''))
 
 
-def analyze_directories(urls):
-    """Analyze directory/section structure."""
-    directories = Counter()
-    for url in urls:
-        parsed = urlparse(url)
-        segments = [s for s in parsed.path.split('/') if s]
-        if segments:
-            directories[segments[0]] += 1
+def analyze(urls):
+    findings = []
+    depth = Counter(len(segs(u)) for u in urls)
+    examples = defaultdict(list)
+    for u in urls:
+        d = len(segs(u))
+        if len(examples[d]) < 3:
+            examples[d].append(u)
 
-    return dict(directories.most_common(20))
+    def add(rule, severity, offenders, detail, fix):
+        findings.append({"rule": rule, "severity": severity, "count": len(offenders),
+                         "quote": offenders[:3], "detail": detail, "fix": fix})
 
+    deep = [u for u in urls if len(segs(u)) >= 4]
+    if deep:
+        s = segs(deep[0])
+        flat = f"/{s[0]}/{s[-1]}"
+        add("deep-url", "High", deep,
+            f"{len(deep)} of {nurl(len(urls))} ({round(len(deep)/len(urls)*100,1)}%) are 4+ path levels deep (SKILL.md heuristic: 3 max)",
+            f"Flatten, e.g. {urlparse(deep[0]).path} -> {flat} (301 the old URL); keep a middle directory only if it is a real ranking page")
 
-def analyze_patterns(urls):
-    """Detect URL patterns and anomalies."""
-    issues = []
-    stats = {
-        "total_urls": len(urls),
-        "unique_domains": len(set(urlparse(u).netloc for u in urls)),
-        "with_params": 0,
-        "with_uppercase": 0,
-        "with_underscores": 0,
-        "inconsistent_trailing_slash": False,
-    }
+    upper = [u for u in urls if urlparse(u).path != urlparse(u).path.lower()]
+    if upper:
+        add("uppercase", "Medium", upper, f"uppercase path characters in {nurl(len(upper))}",
+            f"Lowercase and 301: {upper[0]} -> {fix_url(upper[0])}")
 
-    trailing_slash = {"with": 0, "without": 0}
+    under = [u for u in urls if '_' in urlparse(u).path]
+    if under:
+        add("underscore", "Low", under, f"underscores in {nurl(len(under))} (not word separators for Google)",
+            f"Use hyphens and 301: {under[0]} -> {fix_url(under[0])}")
 
-    for url in urls:
-        parsed = urlparse(url)
+    params = [u for u in urls if urlparse(u).query]
+    if params:
+        add("query-params", "Medium", params, f"query parameters on {nurl(len(params))}",
+            f"Add rel=canonical to the clean URL or drop from sitemap: {urlunparse(urlparse(params[0])._replace(query=''))}")
 
-        if parsed.query:
-            stats["with_params"] += 1
+    with_sl = [u for u in urls if urlparse(u).path.endswith('/') and urlparse(u).path != '/']
+    without = [u for u in urls if urlparse(u).path not in ('', '/') and not urlparse(u).path.endswith('/')]
+    if with_sl and without:
+        major, minor, want = (without, with_sl, "no trailing slash") if len(without) >= len(with_sl) else (with_sl, without, "trailing slash")
+        u = minor[0]
+        target = u.rstrip('/') if want == "no trailing slash" else u + '/'
+        add("trailing-slash", "Medium", minor,
+            f"{nurl(len(with_sl))} ending in '/', {len(without)} do not; majority convention is {want}",
+            f"Pick {want} and 301 the {len(minor)} others, e.g. {u} -> {target}")
 
-        if parsed.path != parsed.path.lower():
-            stats["with_uppercase"] += 1
+    hosts = Counter(urlparse(u).netloc.lower() for u in urls)
+    if len(hosts) > 1:
+        top = hosts.most_common(1)[0][0]
+        other = [u for u in urls if urlparse(u).netloc.lower() != top]
+        add("multiple-hosts", "High", other, f"URLs span {len(hosts)} hosts: {', '.join(sorted(hosts))}",
+            f"A sitemap should list one host; move the {nurl(len(other))} on other hosts to their own sitemap or remove them")
 
-        if '_' in parsed.path:
-            stats["with_underscores"] += 1
+    schemes = {urlparse(u).scheme for u in urls}
+    if 'http' in schemes and 'https' in schemes:
+        http = [u for u in urls if u.startswith('http://')]
+        add("mixed-scheme", "High", http, f"http:// on {nurl(len(http))} alongside https://",
+            f"Use https only: {http[0]} -> https://{http[0][7:]}")
 
-        if parsed.path.endswith('/') and parsed.path != '/':
-            trailing_slash["with"] += 1
-        elif parsed.path and parsed.path != '/':
-            trailing_slash["without"] += 1
-
-    # Check trailing slash consistency
-    if trailing_slash["with"] > 0 and trailing_slash["without"] > 0:
-        stats["inconsistent_trailing_slash"] = True
-        issues.append({
-            "type": "inconsistent_trailing_slash",
-            "severity": "Medium",
-            "detail": f"{trailing_slash['with']} URLs with trailing slash, {trailing_slash['without']} without — pick one convention",
-        })
-
-    if stats["with_params"] > 0:
-        issues.append({
-            "type": "parameterized_urls",
-            "severity": "Medium",
-            "detail": f"{stats['with_params']} URLs contain query parameters — verify canonical handling",
-        })
-
-    if stats["with_uppercase"] > 0:
-        issues.append({
-            "type": "uppercase_urls",
-            "severity": "Medium",
-            "detail": f"{stats['with_uppercase']} URLs contain uppercase characters",
-        })
-
-    if stats["with_underscores"] > 0:
-        issues.append({
-            "type": "underscore_urls",
-            "severity": "Low",
-            "detail": f"{stats['with_underscores']} URLs use underscores instead of hyphens",
-        })
-
-    if stats["unique_domains"] > 1:
-        issues.append({
-            "type": "multiple_domains",
-            "severity": "High",
-            "detail": f"Sitemap contains URLs from {stats['unique_domains']} domains",
-        })
-
-    return stats, issues
-
-
-def analyze_architecture_health(depth_counts, total_urls):
-    """Score architectural health based on depth distribution."""
-    issues = []
-
-    # Calculate percentage at each depth
-    depth_pcts = {}
-    for depth, count in depth_counts.items():
-        depth_pcts[depth] = round(count / max(total_urls, 1) * 100, 1)
-
-    # Deep pages check
-    deep_pages = sum(count for depth, count in depth_counts.items() if depth >= 4)
-    deep_pct = round(deep_pages / max(total_urls, 1) * 100, 1)
-
-    if deep_pct > 5:
-        issues.append({
-            "type": "excessive_depth",
-            "severity": "High",
-            "detail": f"{deep_pct}% of pages are 4+ levels deep — target <5%",
-        })
-
-    # Shallow concentration check
-    shallow = sum(count for depth, count in depth_counts.items() if depth <= 2)
-    shallow_pct = round(shallow / max(total_urls, 1) * 100, 1)
-
-    if shallow_pct < 50:
-        issues.append({
-            "type": "deep_heavy",
-            "severity": "Medium",
-            "detail": f"Only {shallow_pct}% of pages at depth 1-2 — architecture may be too deep",
-        })
-
-    # Score
-    score = 100
-    for issue in issues:
-        if issue["severity"] == "High":
-            score -= 20
-        elif issue["severity"] == "Medium":
-            score -= 10
-    score = max(0, score)
-
-    return {
-        "depth_distribution": depth_pcts,
-        "deep_page_percentage": deep_pct,
-        "shallow_page_percentage": shallow_pct,
-        "score": score,
-        "issues": issues,
-    }
+    norm = defaultdict(list)
+    for u in urls:
+        p = urlparse(u)
+        norm[(p.netloc.lower(), p.path.lower().rstrip('/') or '/')].append(u)
+    dups = [v for v in norm.values() if len(set(v)) > 1 or len(v) > 1]
+    if dups:
+        flat = [x for v in dups for x in v]
+        add("duplicates", "High", flat,
+            f"{len(dups)} URL groups differ only by case, trailing slash or are listed twice, e.g. {dups[0][0]} and {dups[0][1]}",
+            f"Keep one canonical form and remove the other from the sitemap: keep {dups[0][0]}")
+    return depth, examples, findings
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze sitemap for site architecture issues"
-    )
-    parser.add_argument("--file", required=True, help="XML sitemap file path")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument("--depth-report", action="store_true", help="Show detailed depth analysis")
-    args = parser.parse_args()
-
-    fp = Path(args.file)
-    if not fp.exists():
-        print(f"Error: {fp} not found", file=sys.stderr)
-        sys.exit(1)
-
-    content = fp.read_text(encoding="utf-8", errors="replace")
-    urls, error = parse_sitemap(content)
-
-    if error:
-        print(f"Error: {error}", file=sys.stderr)
-        sys.exit(1)
-
-    if not urls:
-        print("No URLs found in sitemap.", file=sys.stderr)
-        sys.exit(1)
-
-    depth_counts, depth_examples = analyze_depth(urls)
-    directories = analyze_directories(urls)
-    url_stats, url_issues = analyze_patterns(urls)
-    health = analyze_architecture_health(depth_counts, len(urls))
-
-    all_issues = url_issues + health["issues"]
-
-    result = {
-        "source": str(fp),
-        "total_urls": len(urls),
-        "depth_distribution": depth_counts,
-        "directories": directories,
-        "url_stats": url_stats,
-        "architecture_health": health,
-        "issues": all_issues,
-    }
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Analyze a sitemap (or URL list) for architecture issues")
+    ap.add_argument("input", nargs="?", help="sitemap.xml or URL list")
+    ap.add_argument("--file", "--input", dest="file", help="same as the positional argument")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--depth-report", action="store_true", help="include example URLs per depth")
+    a = ap.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.file or a.input
+    if not path:
+        fail("no input: pass a sitemap file")
+    try:
+        urls, notes = load_urls(path)
+    except UsageError as e:
+        fail(str(e))
+    depth, examples, findings = analyze(urls)
+    order = {"High": 0, "Medium": 1, "Low": 2}
+    findings.sort(key=lambda f: order[f["severity"]])
+    sections = Counter(segs(u)[0] for u in urls if segs(u))
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "read": {"urls": len(urls), "notes": notes},
+                          "depth_distribution": dict(sorted(depth.items())),
+                          "sections": dict(sections.most_common(20)), "findings": findings,
+                          "next_actions": [f["fix"] for f in findings[:3]]}, indent=2))
     else:
-        print(f"\n{'='*60}")
-        print(f"  SITE ARCHITECTURE ANALYSIS — {len(urls)} URLs")
-        print(f"{'='*60}")
-        print(f"  Architecture Score: {health['score']}/100")
-
-        print(f"\n  Depth Distribution:")
-        for depth in sorted(depth_counts.keys()):
-            count = depth_counts[depth]
-            pct = health["depth_distribution"].get(depth, 0)
-            bar = "#" * int(pct / 2)
-            print(f"    Depth {depth}: {count:>6} pages ({pct:>5.1f}%) {bar}")
-
-        if args.depth_report:
-            print(f"\n  Examples by Depth:")
-            for depth in sorted(depth_examples.keys()):
-                print(f"    Depth {depth}:")
-                for url in depth_examples[depth][:3]:
-                    print(f"      {url}")
-
-        print(f"\n  Top Directories:")
-        for dir_name, count in list(directories.items())[:10]:
-            print(f"    /{dir_name}/: {count} pages")
-
-        if all_issues:
-            print(f"\n  Issues ({len(all_issues)}):")
-            for issue in all_issues:
-                print(f"    [{issue['severity']}] {issue['detail']}")
-        else:
-            print(f"\n  No issues found.")
-
-        print()
+        print(f"Read {nurl(len(urls))} from {path}")
+        for n in notes:
+            print(f"  note: {n}")
+        print("URL depth (path segments; approximates, not click depth):")
+        for d in sorted(depth):
+            print(f"  depth {d}: {depth[d]} ({round(depth[d]/len(urls)*100,1)}%)")
+            if a.depth_report:
+                for u in examples[d]:
+                    print(f"      {u}")
+        print("Top sections: " + ", ".join(f"/{k}/ {v}" for k, v in sections.most_common(8)))
+        for f in findings:
+            print(f"\n[{f['severity']}] {f['rule']}: {f['detail']}")
+            for q in f["quote"]:
+                print(f"    {q}")
+            print(f"  Fix: {f['fix']}")
+        if findings:
+            print("\nNext actions:")
+            for i, f in enumerate(findings[:3], 1):
+                print(f"  {i}. {f['fix']}")
+        print(f"\n{verdict}")
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

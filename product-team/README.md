@@ -192,12 +192,12 @@ This product team skills collection provides comprehensive product management ca
 
 2. **Prioritize Your Backlog:**
    ```bash
-   python product-manager-toolkit/scripts/rice_prioritizer.py features.csv
+   python3 product-manager-toolkit/scripts/rice_prioritizer.py product-manager-toolkit/assets/sample_features.csv
    ```
 
 3. **Analyze Customer Interviews:**
    ```bash
-   python product-manager-toolkit/scripts/customer_interview_analyzer.py interview.txt
+   python3 product-manager-toolkit/scripts/customer_interview_analyzer.py product-manager-toolkit/assets/sample_interview.txt
    ```
 
 ### For Product Owners
@@ -209,12 +209,12 @@ This product team skills collection provides comprehensive product management ca
 
 2. **Generate User Stories:**
    ```bash
-   python agile-product-owner/scripts/user_story_generator.py
+   python3 agile-product-owner/scripts/user_story_generator.py agile-product-owner/assets/sample_epic.json
    ```
 
 3. **Plan Your Sprint:**
    ```bash
-   python agile-product-owner/scripts/user_story_generator.py sprint 30
+   python3 agile-product-owner/scripts/user_story_generator.py agile-product-owner/assets/sample_epic.json --capacity 30
    ```
 
 ### For Product Leaders
@@ -226,7 +226,7 @@ This product team skills collection provides comprehensive product management ca
 
 2. **Generate OKR Cascade:**
    ```bash
-   python product-strategist/scripts/okr_cascade_generator.py growth
+   python3 product-strategist/scripts/okr_cascade_generator.py product-strategist/assets/sample_okrs.json
    ```
 
 ### For UX Researchers
@@ -238,7 +238,7 @@ This product team skills collection provides comprehensive product management ca
 
 2. **Create Personas:**
    ```bash
-   python ux-researcher-designer/scripts/persona_generator.py
+   python3 ux-researcher-designer/scripts/persona_generator.py ux-researcher-designer/assets/sample_research.json
    ```
 
 ### For UI Designers
@@ -250,7 +250,7 @@ This product team skills collection provides comprehensive product management ca
 
 2. **Generate Design Tokens:**
    ```bash
-   python ui-design-system/scripts/design_token_generator.py "#0066CC" modern css
+   python3 ui-design-system/scripts/design_token_generator.py "#0066CC" modern css
    ```
 
 ---

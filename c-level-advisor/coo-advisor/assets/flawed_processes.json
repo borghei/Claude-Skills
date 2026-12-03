@@ -1,0 +1,8 @@
+{"organization": "Slow Co (flawed)", "processes": [{
+ "name": "Invoice approval", "owner": "Finance Ops", "volume_per_month": 300,
+ "metrics": {"cycle_time_hours": 96, "first_time_completion_pct": 62, "cost_per_transaction": 38, "automation_rate_pct": 10, "error_rate_pct": 9, "rework_pct": 18},
+ "targets": {"cycle_time_hours": 48, "first_time_completion_pct": 90, "cost_per_transaction": 30, "automation_rate_pct": 50, "error_rate_pct": 2, "rework_pct": 5},
+ "steps": [
+  {"name": "Receive invoice", "duration_hours": 0.5, "wait_time_hours": 1, "error_rate_pct": 2, "is_manual": true, "volume_per_month": 300, "automation_effort": 25},
+  {"name": "Three-way match", "duration_hours": 6, "wait_time_hours": 4, "error_rate_pct": 9, "is_manual": true, "volume_per_month": 300, "automation_effort": 60},
+  {"name": "Approval", "duration_hours": 1, "wait_time_hours": 30, "error_rate_pct": 1, "is_manual": false}]}]}

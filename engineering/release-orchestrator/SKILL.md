@@ -2,8 +2,8 @@
 name: release-orchestrator
 description: >
   Gates a release from a live git checkout: preflight checks, secret scan, tag-based SemVer
-  bump, changelog and GO/NO-GO score. Use when cutting a release from a repo (offline notes
-  and plans from text: release-manager).
+  bump, changelog and GO/NO-GO score. Use when cutting a release from a repo, before tagging
+  or deploying (offline notes and plans from text: release-manager).
 license: MIT + Commons Clause
 metadata:
   version: 2.3.0
@@ -21,10 +21,10 @@ The agent runs pre-flight validation, generates changelogs from conventional com
 
 ## Core Capabilities
 
-- **Pre-flight validation** — 7 automated checks: branch sync, merge conflicts, dirty tree, secret scanning (AWS/GCP/GitHub/Stripe/JWT), gitignore coverage, conventional commits, dependency lock consistency.
+- **Pre-flight validation** — 8 automated checks: branch sync, merge conflicts, dirty tree, secret scanning (AWS/GCP/GitHub/Stripe/JWT), gitignore coverage, conventional commits, dependency lock consistency.
 - **Version management** — auto-detect semver bump (PATCH/MINOR/MAJOR) from commit history across `package.json`, `pyproject.toml`, `Cargo.toml`, etc.; pre-release tags (`--pre alpha|beta|rc`).
 - **Changelog generation** — Keep a Changelog markdown grouped by type (Added/Changed/Fixed/Security/Breaking) with hashes and `@author` attribution.
-- **Deployment readiness** — weighted score across 7 categories (Tests, Code Quality, Docs, Security, Breaking Changes, Dependencies, Rollback) → GO (80+) / CONDITIONAL (60-79) / NO-GO (<60), with single-category blocker at <40.
+- **Deployment readiness** — 7 categories (Tests, Code Quality, Docs, Security, Breaking Changes, Dependencies, Rollback) with hard gates (failing tests, secrets, critical CVEs, ...) → GO / CONDITIONAL / NO-GO, or INCOMPLETE when data is missing.
 - **End-to-end pipeline** — chain all tools non-interactively; blocks on pre-flight failure, test failure, or NO-GO. CI/CD steps and pre-push git hook provided.
 - **Release types** — hotfix, patch, minor, major, and pre-release flows with branch patterns and bump rules.
 
@@ -42,7 +42,7 @@ Before orchestrating the release, settle the inputs below. When one is missing o
 
 - **Base branch & ref range:** what HEAD is compared against (drives pre-flight branch-sync and the changelog `--from`/`--to`).
 - **Release type:** hotfix / patch / minor / major / pre-release (sets the branch pattern and bump rule).
-- **Gate strictness:** block on CONDITIONAL (60-79) or only on NO-GO (<60) (decides whether the pipeline halts).
+- **Gate strictness:** block on CONDITIONAL (exit 1) or only on NO-GO (decides whether the pipeline halts).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
@@ -50,12 +50,57 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `preflight_checker.py` | Run 7 pre-release checks (sync, conflicts, secrets, commits, deps) | `python scripts/preflight_checker.py --repo . --base main --json` |
-| `changelog_generator.py` | Generate Keep a Changelog markdown from a ref range | `python scripts/changelog_generator.py --repo . --from v1.2.0 --to HEAD --output CHANGELOG.md` |
-| `version_bumper.py` | Auto-detect next semver from commits; write version files | `python scripts/version_bumper.py --repo . --dry-run --json` |
-| `release_readiness_scorer.py` | Score readiness 0-100 with GO/CONDITIONAL/NO-GO decision | `python scripts/release_readiness_scorer.py --input release_data.json --json` |
+| `preflight_checker.py` | 8 checks: repo, dirty tree, branch sync, merge conflicts, secrets, gitignore, commit format, lock files | `python3 scripts/preflight_checker.py --repo . --base main --format json` |
+| `changelog_generator.py` | Keep a Changelog markdown from a ref range | `python3 scripts/changelog_generator.py --repo . --from latest --to HEAD --output CHANGELOG.md` |
+| `version_bumper.py` | Next SemVer from commits since the last tag; writes version files unless `--dry-run` | `python3 scripts/version_bumper.py --repo . --dry-run --format json` |
+| `release_readiness_scorer.py` | GO / CONDITIONAL / NO-GO / INCOMPLETE from a release-data JSON | `python3 scripts/release_readiness_scorer.py release_data.json --format json` |
+| `make_sample_repo.py` | Build a sound or flawed throwaway git repo to try the tools on | `python3 scripts/make_sample_repo.py --kind flawed --out-dir demo` |
 
-All tools support `--json` for machine output. Exit code 0 = pass, 1 = fail (CI-friendly).
+All tools take `--format json` (legacy `--json` still works); the changelog tool also takes `--format text`, the scorer `--format summary`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all checks pass, bump computed, changelog written, scorer says GO |
+| 1 | Findings to act on: failed preflight check, disagreeing version files, empty changelog range, scorer says CONDITIONAL, NO-GO or INCOMPLETE |
+| 2 | Unusable input: not a git repository, no version found, unknown ref, bad or empty JSON, wrong field type. One-line message, no traceback |
+
+Version bumping needs a version source (`package.json`, `pyproject.toml`, `setup.py`, `setup.cfg`, `Cargo.toml`, `VERSION` or a git tag) and, without `--bump`, at least one commit since the last tag. Neither is invented: the tool exits 2 and names what is missing.
+
+## Readiness data
+
+`release_readiness_scorer.py` reads one JSON object with the keys `tests`, `code_quality`, `documentation`, `security`, `breaking_changes`, `dependencies`, `rollback_plan` (see `assets/sample_release_data.json` for every field). Rules:
+
+- A missing required field is reported as missing and the decision is `INCOMPLETE`; it is never scored as clean.
+- Hard gates force NO-GO regardless of score: any failing test, any secret, any critical CVE, any yanked package, undocumented breaking changes, no documented rollback.
+- The 0-100 score uses internal heuristic weights (tests 25, quality 20, docs 15, security 15, breaking 10, dependencies 10, rollback 5). It is shown only for complete input; below 60 is NO-GO.
+- Any remaining finding makes the result CONDITIONAL; GO means the data is complete and nothing is wrong.
+
+## Example
+
+```bash
+python3 scripts/release_readiness_scorer.py assets/flawed_release_data.json
+```
+
+```
+RELEASE READINESS 1.3.0
+Read 32 field(s); 0 required field(s) missing.
+Score: 90/100 (heuristic weights)
+
+  Tests               94/100  [HARD BLOCKER]
+  ...
+Hard blockers:
+  [!] tests.passed_tests = 340/342: every test must pass (hard gate)
+
+Findings (field = value: fix):
+  - tests.passed_tests = 340/342  [every test must pass (hard gate)]
+      fix: fix or remove the 2 failing test(s), then re-run
+  ...
+NO-GO: 1 hard blocker(s), 6 finding(s)
+```
+
+Try the git tools without touching a real repo: `python3 scripts/make_sample_repo.py --kind flawed --out-dir demo`, then `python3 scripts/preflight_checker.py --repo demo/flawed` (exit 1: uncommitted edit, credential-shaped string, non-conventional commit).
 
 ## Reference Documentation
 
@@ -88,7 +133,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/version_bumper.py` | SemVer bump from conventional commits since the last tag |
 | `scripts/changelog_generator.py` | Changelog from a git range |
 | `scripts/release_readiness_scorer.py` | Weighted GO/NO-GO score from release data |
-| `assets/sample_release_data.json` | Release data for the scorer (89/100, GO) |
+| `assets/sample_release_data.json` | Sound release data (GO, exit 0) |
+| `assets/flawed_release_data.json` | Two failing tests and other findings (NO-GO, exit 1) |
+| `assets/incomplete_release_data.json` | Most fields missing (INCOMPLETE, exit 1) |
+| `assets/malformed_release_data.json` | Wrong field type (exit 2) |
+| `scripts/make_sample_repo.py` | Sound / flawed sample git repos for the git tools |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

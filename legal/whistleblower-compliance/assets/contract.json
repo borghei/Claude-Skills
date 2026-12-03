@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/whistleblower_compliance_checker.py",
+      "args": [
+        "assets/sample_system.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/whistleblower_compliance_checker.py",
+      "args": [
+        "assets/flawed_system.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/whistleblower_compliance_checker.py",
+      "args": [
+        "assets/malformed_system.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/whistleblower_compliance_checker.py",
+      "args": [
+        "assets/flawed_system.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/whistleblower_compliance_checker.py",
+      "args": [
+        "--jurisdiction",
+        "UK",
+        "--headcount",
+        "50",
+        "--sector",
+        "technology",
+        "--channels",
+        "internal,external",
+        "--has-designated-person",
+        "--has-confidentiality",
+        "--has-gdpr-measures",
+        "--has-dissemination"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/whistleblower_compliance_checker.py",
+      "args": [
+        "--jurisdiction",
+        "EU",
+        "--headcount",
+        "-5",
+        "--sector",
+        "xx",
+        "--channels",
+        "foo"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/whistleblower_policy_scaffolder.py",
+      "args": [
+        "--jurisdiction",
+        "EU",
+        "--org-type",
+        "private",
+        "--headcount",
+        "500",
+        "--org-name",
+        "Acme Corp",
+        "--sector",
+        "financial"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/whistleblower_policy_scaffolder.py",
+      "args": [
+        "--jurisdiction",
+        "US",
+        "--org-type",
+        "public",
+        "--headcount",
+        "10000",
+        "--org-name",
+        "MegaCorp Inc",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/whistleblower_policy_scaffolder.py",
+      "args": [
+        "--jurisdiction",
+        "UK",
+        "--org-type",
+        "nonprofit",
+        "--headcount",
+        "0"
+      ],
+      "exit": 2
+    }
+  ]
+}

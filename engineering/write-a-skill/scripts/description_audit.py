@@ -67,33 +67,38 @@ def score_description(name: str, description: str) -> Dict[str, Any]:
         over = chars - MAX_CHARS
         penalty = min(40, 10 + over // 10)
         score -= penalty
-        findings.append(f"{chars} chars — {over} over the {MAX_CHARS}-char budget")
+        findings.append(f"{chars} chars — {over} over the {MAX_CHARS}-char budget. Fix: cut from the end, "
+                        f"which is now: \"...{description[-40:]}\"")
     elif chars < 60:
         score -= 15
-        findings.append(f"{chars} chars — too thin to distinguish this skill from neighbours")
+        findings.append(f"{chars} chars (\"{description}\") — too thin to distinguish this skill from neighbours. "
+                        "Fix: state what it produces, then add 'Use when <3 phrases a user would type>'")
 
     if "use when" not in description.lower():
         score -= 25
-        findings.append("no 'Use when ...' clause — assistants have nothing to match against")
+        findings.append("no 'Use when ...' clause — assistants have nothing to match against. "
+                        "Fix: append 'Use when <phrase 1>, <phrase 2>, or <phrase 3>.'")
 
     triggers = trigger_terms(description)
     if len(triggers) < 5:
         score -= 15
-        findings.append(f"only {len(triggers)} distinctive trigger terms (aim for 6+)")
+        findings.append(f"only {len(triggers)} distinctive trigger terms ({', '.join(triggers) or 'none'}); "
+                        "internal heuristic: aim for 6+. Fix: name the artifacts and verbs a user would type")
 
     hits = [w for w in FILLER_WORDS if w in description.lower()]
     if hits:
         score -= 5 * len(hits)
-        findings.append(f"marketing filler: {', '.join(hits)}")
+        findings.append(f"marketing filler: {', '.join(hits)}. Fix: delete these words; name the concrete output instead")
 
     readable = name.replace("-", " ").lower()
     if "-" in name and readable in description.lower():
         score -= 10
-        findings.append("restates the skill name — the name is already in context")
+        findings.append(f"restates the skill name (\"{readable}\") — the name is already in context. Fix: delete it and start with the verb")
 
     if re.search(r"\b(pairs with|distinct from|see also|complements)\b", description.lower()):
         score -= 10
-        findings.append("cross-skill routing prose belongs in the body, not the description")
+        findings.append("cross-skill routing prose (pairs with / distinct from / see also) belongs in the body. "
+                        "Fix: move that sentence to SKILL.md")
 
     return {
         "name": name,
@@ -134,11 +139,14 @@ def read_input(input_path: str) -> List[Tuple[str, str]]:
     records = data.get("skills") if isinstance(data, dict) else data
     if not isinstance(records, list):
         raise InputError("input must be a list of {name, description} objects")
+    if not records:
+        raise InputError("input has no records to audit (empty list)")
     pairs: List[Tuple[str, str]] = []
-    for record in records:
-        if not isinstance(record, dict) or "description" not in record:
-            raise InputError("every record needs 'name' and 'description' keys")
-        pairs.append((str(record.get("name", "unnamed")), str(record["description"])))
+    for i, record in enumerate(records):
+        if (not isinstance(record, dict) or not isinstance(record.get("name"), str) or not record["name"].strip()
+                or not isinstance(record.get("description"), str)):
+            raise InputError(f"record {i} needs a non-empty string 'name' and a string 'description'")
+        pairs.append((record["name"], record["description"]))
     return pairs
 
 
@@ -187,6 +195,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
+    verdict = "PASS" if not report["failing"] else f"FIX {report['failing']} of {len(report['skills'])} descriptions"
+    print(f"{verdict} (bar: {report['min_score']}/100, internal heuristic score)")
     print(f"Audited {len(report['skills'])} descriptions — {report['failing']} below the bar")
     print(f"Resident cost: {report['total_tokens']} tokens across all descriptions\n")
     for item in report["skills"]:
@@ -211,7 +221,11 @@ def main() -> None:
     parser.add_argument("--collision-threshold", type=float, default=0.5,
                         help="Jaccard overlap at which two skills are flagged as colliding (default: 0.5)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     args = parser.parse_args()
+    if not 0 <= args.min_score <= 100 or not 0 < args.collision_threshold <= 1:
+        print("error: --min-score must be 0-100 and --collision-threshold in (0, 1]", file=sys.stderr)
+        sys.exit(2)
     try:
         pairs = read_input(args.input) if args.input else read_domain(args.domain)
         scored = [score_description(name, desc) for name, desc in pairs]

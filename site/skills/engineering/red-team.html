@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Red Team - Claude Skills</title>
-  <meta name="description" content="This skill should be used when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;design a security assessment methodology&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversar">
+  <meta name="description" content="Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to &quot;plan a r">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/red-team.html">
   <meta property="og:title" content="Red Team - Claude Skills">
-  <meta property="og:description" content="This skill should be used when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;design a security assessment methodology&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversar">
+  <meta property="og:description" content="Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to &quot;plan a r">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/red-team.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Red Team", "description": "This skill should be used when the user asks to \"plan a red team engagement\", \"scope a penetration test\", \"design a security assessment methodology\", \"create rules of engagement\", or \"plan an adversary simulation\".", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/red-team.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Red Team", "description": "Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to \"plan a red team engagement\", \"scope a penetration test\", \"create rules of engagement\", or \"plan an adversary simulation\".", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/red-team.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Red Team</h1>
-    <p class="page-subtitle">This skill should be used when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;design a security assessment methodology&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.</p>
+    <p class="page-subtitle">Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">red-team</span><span class="tag">penetration-testing</span><span class="tag">security-assessment</span><span class="tag">adversary-simulation</span><span class="tag">engagement-planning</span></div>
   </div>
@@ -393,12 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Red Team (Engineering domain).
 
-This skill should be used when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;design a security assessment methodology&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.
+Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.
 
 &gt; **Category:** Engineering &gt; **Domain:** Offensive Security The **Red Team** skill provides tools for planning and scoping security engagements. It helps define rules of engagement, select methodologies, scope targets, plan attack phases, and generate engagement documentation.
 
 ## Your Key Capabilities
-- engagement_planner.py
+- Exit codes
 - Full Red Team Engagement
 - Compliance-Driven Pentest
 - Engagement Types
@@ -424,12 +426,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Red Team (Engineering domain).
 
-This skill should be used when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;design a security assessment methodology&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.
+Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.
 
 &gt; **Category:** Engineering &gt; **Domain:** Offensive Security The **Red Team** skill provides tools for planning and scoping security engagements. It helps define rules of engagement, select methodologies, scope targets, plan attack phases, and generate engagement documentation.
 
 ## Your Key Capabilities
-- engagement_planner.py
+- Exit codes
 - Full Red Team Engagement
 - Compliance-Driven Pentest
 - Engagement Types
@@ -486,31 +488,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Plan a red team engagement
-python3 scripts/engagement_planner.py --type red-team --target web-application --duration 2w
-
-# Plan a penetration test
-python3 scripts/engagement_planner.py --type pentest --target &quot;api,network&quot; --duration 1w --compliance pci-dss
-
-# Generate rules of engagement document
-python3 scripts/engagement_planner.py --type red-team --target &quot;full-org&quot; --output &quot;$(mktemp -d)/engagement_plan.json&quot; --format json
+python3 scripts/engagement_planner.py --type pentest --target &quot;api,network&quot; --duration 2w \
+  --start 2027-01-11 --compliance pci-dss \
+  --authorization-ref &quot;&lt;signed ROE id and date&gt;&quot; --emergency-contact &quot;&lt;defender on-call name, phone&gt;&quot;
 ```
+
+Excerpt of the real output:
+
+```
+ENGAGEMENT PLAN: Penetration Test - api, network
+Duration: 10 business days (2027-01-11 to 2027-01-25)
+Methodology: OWASP API Security Top 10, PTES + NIST SP 800-115
+Compliance: PCI-DSS v4.0
+    - 11.4.2: Internal penetration testing at least annually and after significant change
+...
+PASS: plan complete, authorization and contact recorded
+```
+
+A plan without `--authorization-ref` or `--emergency-contact`, shorter than 5 business days, or with more than 3 targets prints a `FINDINGS` block (input quoted, fix given) and ends `FIX n issues before this plan goes to sign-off`. Thresholds are internal heuristics, not published standards.
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `engagement_planner.py` | Plan red team engagements with scope, rules, and methodology | `--type`, `--target`, `--duration`, `--compliance` |
+| `engagement_planner.py` | Plan engagements with scope, ROE, methodology, phases | `--type`, `--target`, `--duration`, `--start`, `--compliance`, `--authorization-ref`, `--emergency-contact`, `--format text\|json`, `--output` |
 
-### engagement_planner.py
+Phases are laid out in business days (weekends skipped). With no `--start`, the plan starts 7 days from today, so pass `--start` for repeatable output.
 
-Generates comprehensive engagement plans including:
-- Scope definition and boundaries
-- Rules of engagement (ROE)
-- Methodology selection (MITRE ATT&amp;CK, OWASP, PTES, etc.)
-- Phase breakdown with timelines
-- Communication and escalation procedures
-- Deliverables checklist
+### Exit codes
+
+- `0`: plan complete, no findings
+- `1`: plan produced but has findings to resolve (missing authorization reference or contact, very short or many-target engagement, short red team)
+- `2`: unusable input, one line on stderr: unknown or empty `--target`, unreadable `--duration` (use `10d`, `2w`, `1m`) or `--start`, unwritable `--output`
+
+Samples: `assets/contract.json` holds one sound (0), one flawed (1) and one malformed (2) run plus JSON runs.
 
 ## Workflows
 
@@ -545,7 +556,7 @@ Generates comprehensive engagement plans including:
 
 **Important Caveats:**
 - The skill is for authorized engagements only. Confirmed authorization comes first, as Clarify First requires, and the generated rules of engagement are not a substitute for written sign-off from the asset owner.
-- Plans are built from fixed templates. Dates, phase lengths, contacts and test lists are defaults that need adjusting to the real engagement.
+- Plans are built from fixed templates. Phase lengths and test lists are generic and need adjusting to the real engagement; the contact and authorization reference come only from your flags.
 - An engagement covers only what was in scope during its time box. Its findings are not a guarantee that no other vulnerabilities exist.
 - Compliance mappings are a starting point. The assessor and the current version of the framework decide what evidence is required.
 
@@ -587,7 +598,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Red Team&quot;**
-   - Description: &quot;This skill should be used when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;design a security assessment methodology&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.&quot;
+   - Description: &quot;Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -633,31 +644,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Plan a red team engagement
-python3 scripts/engagement_planner.py --type red-team --target web-application --duration 2w
-
-# Plan a penetration test
-python3 scripts/engagement_planner.py --type pentest --target &quot;api,network&quot; --duration 1w --compliance pci-dss
-
-# Generate rules of engagement document
-python3 scripts/engagement_planner.py --type red-team --target &quot;full-org&quot; --output &quot;$(mktemp -d)/engagement_plan.json&quot; --format json
+python3 scripts/engagement_planner.py --type pentest --target &quot;api,network&quot; --duration 2w \
+  --start 2027-01-11 --compliance pci-dss \
+  --authorization-ref &quot;&lt;signed ROE id and date&gt;&quot; --emergency-contact &quot;&lt;defender on-call name, phone&gt;&quot;
 ```
+
+Excerpt of the real output:
+
+```
+ENGAGEMENT PLAN: Penetration Test - api, network
+Duration: 10 business days (2027-01-11 to 2027-01-25)
+Methodology: OWASP API Security Top 10, PTES + NIST SP 800-115
+Compliance: PCI-DSS v4.0
+    - 11.4.2: Internal penetration testing at least annually and after significant change
+...
+PASS: plan complete, authorization and contact recorded
+```
+
+A plan without `--authorization-ref` or `--emergency-contact`, shorter than 5 business days, or with more than 3 targets prints a `FINDINGS` block (input quoted, fix given) and ends `FIX n issues before this plan goes to sign-off`. Thresholds are internal heuristics, not published standards.
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `engagement_planner.py` | Plan red team engagements with scope, rules, and methodology | `--type`, `--target`, `--duration`, `--compliance` |
+| `engagement_planner.py` | Plan engagements with scope, ROE, methodology, phases | `--type`, `--target`, `--duration`, `--start`, `--compliance`, `--authorization-ref`, `--emergency-contact`, `--format text\|json`, `--output` |
 
-### engagement_planner.py
+Phases are laid out in business days (weekends skipped). With no `--start`, the plan starts 7 days from today, so pass `--start` for repeatable output.
 
-Generates comprehensive engagement plans including:
-- Scope definition and boundaries
-- Rules of engagement (ROE)
-- Methodology selection (MITRE ATT&amp;CK, OWASP, PTES, etc.)
-- Phase breakdown with timelines
-- Communication and escalation procedures
-- Deliverables checklist
+### Exit codes
+
+- `0`: plan complete, no findings
+- `1`: plan produced but has findings to resolve (missing authorization reference or contact, very short or many-target engagement, short red team)
+- `2`: unusable input, one line on stderr: unknown or empty `--target`, unreadable `--duration` (use `10d`, `2w`, `1m`) or `--start`, unwritable `--output`
+
+Samples: `assets/contract.json` holds one sound (0), one flawed (1) and one malformed (2) run plus JSON runs.
 
 ## Workflows
 
@@ -692,7 +712,7 @@ Generates comprehensive engagement plans including:
 
 **Important Caveats:**
 - The skill is for authorized engagements only. Confirmed authorization comes first, as Clarify First requires, and the generated rules of engagement are not a substitute for written sign-off from the asset owner.
-- Plans are built from fixed templates. Dates, phase lengths, contacts and test lists are defaults that need adjusting to the real engagement.
+- Plans are built from fixed templates. Phase lengths and test lists are generic and need adjusting to the real engagement; the contact and authorization reference come only from your flags.
 - An engagement covers only what was in scope during its time box. Its findings are not a guarantee that no other vulnerabilities exist.
 - Compliance mappings are a starting point. The assessor and the current version of the framework decide what evidence is required.
 
@@ -734,7 +754,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Red Team&quot;**
-   - Description: &quot;This skill should be used when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;design a security assessment methodology&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.&quot;
+   - Description: &quot;Builds an authorized-engagement plan (scope, rules of engagement, phases with dates, deliverables, compliance mapping) and flags gaps such as missing authorization. Use when the user asks to &quot;plan a red team engagement&quot;, &quot;scope a penetration test&quot;, &quot;create rules of engagement&quot;, or &quot;plan an adversary simulation&quot;.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -793,17 +813,25 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 </div>
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/red-team/scripts/tool_name.py --help</code></pre>
-  <h2>Python Tools</h2><div class="tool-item"><h4>engagement_planner.py</h4><p>Generates comprehensive engagement plans including:</p></div>
-  <h2>Quick Start</h2><pre><code># Plan a red team engagement
-python3 scripts/engagement_planner.py --type red-team --target web-application --duration 2w
-
-# Plan a penetration test
-python3 scripts/engagement_planner.py --type pentest --target &quot;api,network&quot; --duration 1w --compliance pci-dss
-
-# Generate rules of engagement document
-python3 scripts/engagement_planner.py --type red-team --target &quot;full-org&quot; --output &quot;$(mktemp -d)/engagement_plan.json&quot; --format json
+  <h2>Python Tools</h2><div class="tool-item"><h4>Exit codes</h4><p>`0`: plan complete, no findings</p></div>
+  <h2>Quick Start</h2><pre><code>python3 scripts/engagement_planner.py --type pentest --target &quot;api,network&quot; --duration 2w \
+  --start 2027-01-11 --compliance pci-dss \
+  --authorization-ref &quot;&lt;signed ROE id and date&gt;&quot; --emergency-contact &quot;&lt;defender on-call name, phone&gt;&quot;
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Excerpt of the real output:
+
+<pre><code>ENGAGEMENT PLAN: Penetration Test - api, network
+Duration: 10 business days (2027-01-11 to 2027-01-25)
+Methodology: OWASP API Security Top 10, PTES + NIST SP 800-115
+Compliance: PCI-DSS v4.0
+    - 11.4.2: Internal penetration testing at least annually and after significant change
+...
+PASS: plan complete, authorization and contact recorded
+</code></pre>
+
+A plan without `--authorization-ref` or `--emergency-contact`, shorter than 5 business days, or with more than 3 targets prints a `FINDINGS` block (input quoted, fix given) and ends `FIX n issues before this plan goes to sign-off`. Thresholds are internal heuristics, not published standards.
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/red-team/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

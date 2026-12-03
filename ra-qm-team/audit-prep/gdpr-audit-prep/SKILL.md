@@ -1,9 +1,10 @@
 ---
 name: gdpr-audit-prep
 description: >
-  GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry,
-  DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps
-  surface, or when ROPA (Records of Processing Activities) needs completion.
+  Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30,
+  quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook.
+  Use when a supervisory authority inquiry, customer DPA audit or internal GDPR audit is
+  4-12 weeks away, when readiness gaps surface, or when the ROPA needs completing.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -144,10 +145,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/gdpr_readiness_score.py --config gdpr-controls.yaml`
-2. **Check ROPA completeness**: `python3 scripts/ropa_completeness_checker.py --ropa ropa.yaml`
-3. **Engage DPO**: Walk through findings with DPO; finalize sprint scope
-4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md)
+Run from the skill folder. The `assets/` samples run as written; replace them with your own files.
+
+```bash
+cd ra-qm-team/audit-prep/gdpr-audit-prep
+python3 scripts/gdpr_readiness_score.py --config assets/controls_flawed.yaml
+python3 scripts/ropa_completeness_checker.py --ropa assets/ropa_flawed.yaml
+python3 scripts/gdpr_readiness_score.py assets/controls_sound.yaml --format json
+```
+
+1. **Readiness score**: copy `assets/controls_sound.yaml`, set each control to `true` or `false`, run the first command on your copy.
+2. **ROPA completeness**: copy `assets/ropa_sound.yaml`, one entry per processing activity, run the second command on your copy.
+3. **Engage DPO**: walk through the findings and finalize sprint scope.
+4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md).
+
+Real output (`ropa_completeness_checker.py assets/ropa_flawed.yaml`, trimmed):
+
+```
+**Verdict**: FIX 18 issues across 2 of 2 activities
+
+| Activity | Fields present | Findings |
+| Wellness programme | 77% | 7 |
+| Website analytics | 15% | 11 |
+
+- **Wellness programme / transfer_mechanism**: `international_transfers: United States; transfer_mechanism: <absent>`
+  - Rule: Art. 30(1)(e) and Chapter V: a transfer needs a safeguard
+  - Fix: Add transfer_mechanism: adequacy | SCCs-2021 | BCRs, per recipient country.
+```
+
+## Input format
+
+Both tools take one YAML file as a positional argument or via `--config` / `--ropa`.
+
+- **Controls** (`gdpr_readiness_score.py`): top-level `areas:` mapping of area name to control name to `true` / `false`. A control left out counts as "not reported", not as met. See `assets/controls_sound.yaml`.
+- **ROPA** (`ropa_completeness_checker.py`): top-level `activities:` list; each entry has `name`, `purpose`, `data_subjects`, `data_categories`, `recipients`, `international_transfers`, `transfer_mechanism`, `retention_period`, `security_measures`, `lawful_basis`, `dpia_reference`, `special_category_data_flag`, `controller_contact`, `dpo_contact`, `last_updated`. Lawful-basis names are normalised (`legitimate interest`, `legitimate-interests` and `legitimate_interests` are the same). See `assets/ropa_sound.yaml`.
+
+Options: `--format text|markdown|json` (`--json` is an alias), `--output FILE` to write the report.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all controls met / ROPA complete |
+| 1 | Findings: gaps reported, each with the quoted input and a fix |
+| 2 | Unusable input (missing file, empty, wrong shape): one-line error, no traceback |
+
+Samples in `assets/`: `*_sound.yaml` exits 0, `*_flawed.yaml` exits 1, `*_malformed.yaml` exits 2. `assets/contract.json` lists every run, checked by `python3 scripts/skill_contract_check.py --skill ra-qm-team/audit-prep/gdpr-audit-prep`.
 
 ---
 

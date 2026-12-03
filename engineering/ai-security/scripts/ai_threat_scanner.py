@@ -236,13 +236,19 @@ SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 SCAN_EXTENSIONS = {".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".go", ".rs", ".rb", ".yaml", ".yml", ".toml", ".json", ".cfg", ".ini"}
 
 
+class UnreadableFile(Exception):
+    """Raised when a file cannot be read as text; main() turns it into exit 2."""
+
+
 def scan_file(file_path: Path, categories: List[str]) -> List[Finding]:
     """Scan a single file for AI security patterns."""
     findings = []
     try:
-        content = file_path.read_text(encoding="utf-8", errors="ignore")
-    except (OSError, PermissionError):
-        return findings
+        content = file_path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise UnreadableFile(f"cannot read {file_path} as UTF-8 text ({type(exc).__name__})")
+    if "\x00" in content:
+        raise UnreadableFile(f"{file_path} looks binary (NUL bytes)")
 
     lines = content.split("\n")
 
@@ -381,8 +387,9 @@ def main():
                         help="Scan only a specific threat category")
     parser.add_argument("--min-severity", choices=["critical", "high", "medium", "low"],
                         default="low", help="Minimum severity to report (default: low)")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
-                        help="Output format (default: human)")
+    parser.add_argument("--format", choices=["human", "text", "json"], default="human",
+                        help="Output format (default: human; text is an alias)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                         help="Skip files matching this glob (relative path or name); repeatable")
 
@@ -392,17 +399,35 @@ def main():
         print(f"Error: Path not found: {args.path}", file=sys.stderr)
         sys.exit(2)
 
+    if path.is_file() and path.suffix not in SCAN_EXTENSIONS:
+        print(f"Error: {args.path} is not a scannable file type (supported: {', '.join(sorted(SCAN_EXTENSIONS))})", file=sys.stderr)
+        sys.exit(2)
     categories = [args.category] if args.category else list(CATEGORY_MAP.keys())
-    result = run_scan(path, categories, args.min_severity, args.exclude)
+    try:
+        result = run_scan(path, categories, args.min_severity, args.exclude)
+    except UnreadableFile as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(2)
 
-    if args.format == "json":
-        print(format_json(result))
+    if result.total_files_scanned == 0:
+        print(f"Error: no scannable files under {args.path}", file=sys.stderr)
+        sys.exit(2)
+    if all(f.stat().st_size == 0 for f in collect_files(path, args.exclude)):
+        print(f"Error: every scannable file under {args.path} is empty", file=sys.stderr)
+        sys.exit(2)
+
+    verdict = (f"FIX {result.total_findings} findings" if result.total_findings
+               else "PASS: no pattern matched (not proof of safety)")
+    if args.format == "json" or args.json:
+        data = json.loads(format_json(result))
+        data["verdict"] = verdict
+        print(json.dumps(data, indent=2))
     else:
         print(format_human(result))
+        print(verdict)
 
-    # 0 = no critical/high finding, 1 = at least one, 2 = bad input (above)
-    sev = result.findings_by_severity
-    sys.exit(1 if sev.get("critical", 0) or sev.get("high", 0) else 0)
+    # 0 = nothing reported, 1 = at least one finding at or above --min-severity, 2 = bad input
+    sys.exit(1 if result.total_findings else 0)
 
 
 if __name__ == "__main__":

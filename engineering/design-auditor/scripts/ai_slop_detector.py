@@ -184,9 +184,12 @@ Examples:
     parser.add_argument("--css", "-c", help="Path to CSS file (optional, will also extract inline styles from HTML)")
     parser.add_argument("--threshold", "-t", type=float, default=0.5, help="Confidence threshold (0.0-1.0, default: 0.5)")
     parser.add_argument("--output", "-o", help="Path to write report JSON (default: stdout)")
-    parser.add_argument("--format", "-f", choices=["json", "text"], default="json", help="Output format (default: json)")
+    parser.add_argument("--format", "-f", choices=["json", "text"], default="text", help="Output format (default: text)")
 
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     # Validate threshold
     if not 0.0 <= args.threshold <= 1.0:
@@ -201,7 +204,9 @@ Examples:
 
     # Output
     if args.format == "text":
-        output = format_text_report(report)
+        n = report["summary"]["above_threshold"]
+        output = format_text_report(report) + "\n" + (
+            f"FIX {n} pattern(s) at or above confidence {args.threshold}" if n else "PASS: no slop pattern at or above threshold")
     else:
         output = json.dumps(report, indent=2)
 

@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/insight_quality_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_insights.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/insight_quality_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_insights.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/insight_quality_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_insights.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/insight_quality_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_insights.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/research_synthesis_organizer.py",
+      "args": [
+        "--input",
+        "assets/sample_items.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/research_synthesis_organizer.py",
+      "args": [
+        "--input",
+        "assets/flawed_items.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/research_synthesis_organizer.py",
+      "args": [
+        "--input",
+        "assets/malformed_items.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/research_synthesis_organizer.py",
+      "args": [
+        "--input",
+        "assets/flawed_items.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/findings_brief_generator.py",
+      "args": [
+        "--input",
+        "assets/sample_findings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/findings_brief_generator.py",
+      "args": [
+        "--input",
+        "assets/flawed_findings.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/findings_brief_generator.py",
+      "args": [
+        "--input",
+        "assets/malformed_findings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/findings_brief_generator.py",
+      "args": [
+        "--input",
+        "assets/flawed_findings.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/findings_brief_generator.py",
+      "args": [
+        "--input",
+        "assets/sample_findings.json",
+        "--section",
+        "one-pager"
+      ],
+      "exit": 0
+    }
+  ]
+}

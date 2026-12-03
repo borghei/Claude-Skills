@@ -180,7 +180,7 @@ three renewals cost. In order of long-run value:
 ## Services and professional-services spend
 
 Software is the easier half. Services — agencies, contractors, consultancies, implementation
-partners, managed services — are typically 20-40% of external spend, are negotiated less
+partners, managed services — are often a large share of external spend (author rule of thumb, unsourced), are negotiated less
 rigorously, and lack the seat-utilisation signal that makes SaaS waste visible.
 
 ### Why services spend drifts
@@ -231,7 +231,7 @@ Any managed service running unchanged for 18+ months is a candidate. The origina
 work became routine.
 
 **Test:** what fraction of the engagement is genuinely novel work versus repeated operational
-tasks? If the routine share exceeds 70%, insourcing typically pays back inside a year even after
+tasks? If the routine share exceeds 70%, insourcing may pay back inside a year (author rule of thumb, unsourced) even after
 hiring costs. If it is under 40%, keep the vendor; you are buying real expertise.
 
 **Do not underestimate the transition.** Budget 3-6 months of parallel running. Insourcing

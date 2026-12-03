@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Board Meeting - Claude Skills</title>
-  <meta name="description" content="Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-fun">
+  <meta name="description" content="Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meetin">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html">
   <meta property="og:title" content="Board Meeting - Claude Skills">
-  <meta property="og:description" content="Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-fun">
+  <meta property="og:description" content="Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meetin">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Board Meeting", "description": "Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-functional disagreements.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Board Meeting", "description": "Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meeting's roster, phases and contributions, and audit a decision log. Use when making major strategic or irreversible decisions, resolving cross-functional disagreements, or auditing past board decisions.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Board Meeting</h1>
-    <p class="page-subtitle">Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-functional disagreements.</p>
+    <p class="page-subtitle">Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meeting&#x27;s roster, phases and contributions, and audit a decision log. Use when making major strategic or irreversible decisions, resolving cross-functional disagreements, or auditing past board decisions.</p>
     <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v2.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">board-meeting</span><span class="tag">strategic-decisions</span><span class="tag">multi-agent</span><span class="tag">deliberation</span><span class="tag">governance</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Board Meeting (C-Level Advisory domain).
 
-Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-functional disagreements.
+Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meeting&#x27;s roster, phases and contributions, and audit a decision log. Use when making major strategic or irreversible decisions, resolving cross-functional disagreements, or auditing past board decisions.
 
 Structured multi-agent deliberation that prevents groupthink, captures minority views, and produces clean, actionable decisions. Every phase has a purpose, a format, and rules that cannot be skipped. board meeting, executive deliberation, strategic decision, C-suite, multi-agent, founder review, dec
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Board Meeting (C-Level Advisory domain).
 
-Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-functional disagreements.
+Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meeting&#x27;s roster, phases and contributions, and audit a decision log. Use when making major strategic or irreversible decisions, resolving cross-functional disagreements, or auditing past board decisions.
 
 Structured multi-agent deliberation that prevents groupthink, captures minority views, and produces clean, actionable decisions. Every phase has a purpose, a format, and rules that cannot be skipped. board meeting, executive deliberation, strategic decision, C-suite, multi-agent, founder review, dec
 
@@ -785,56 +787,61 @@ Step 6: Confirm to founder:
 
 ## Tool Reference
 
-### meeting_simulator.py
+Run from the skill folder. All three tools read your input, say what they read, quote the offending value in every finding with a fix, and end with a verdict line. Add `--format json` for machine output (`--json` is an alias). Sample inputs live in `assets/` (`sound_*`, `flawed_*`, `malformed_*`).
 
-Validates role activation, contribution completeness, and phase sequencing.
+### Exit codes
 
-```bash
-# Simulate with defaults
-python scripts/meeting_simulator.py
-
-# Specify topic and complexity
-python scripts/meeting_simulator.py --topic &quot;Series B timing&quot; --type fundraising --complexity 9
-
-# Specify activated roles
-python scripts/meeting_simulator.py --type m_and_a --roles CEO CFO CTO CHRO
-
-# List all topic types and required roles
-python scripts/meeting_simulator.py --list-topics
-
-# JSON output
-python scripts/meeting_simulator.py --type strategy --json
-```
-
-### decision_tracker.py
-
-Tracks board decisions, detects conflicts, flags overdue reviews and actions.
-
-```bash
-# Track demo decisions
-python scripts/decision_tracker.py
-
-# From decision log file
-python scripts/decision_tracker.py --input decisions.json
-
-# JSON output
-python scripts/decision_tracker.py --json
-```
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: protocol satisfied, log clean, or decision routes to a single/dual advisor |
+| 1 | Findings to act on (complexity: routes to multi-advisor or full board so convene, or the input has an unknown factor name) |
+| 2 | Unusable input (missing file, bad JSON, missing factor, unknown role or topic type); one-line message on stderr |
 
 ### complexity_scorer.py
 
-Scores decision complexity to determine single/dual/multi-advisor or board routing.
+Scores a decision 0-10 and routes it. All five factors (0, 1 or 2) are required; a missing one is an error, not a default. Weights, modifier points and bands are an internal heuristic of this skill.
 
 ```bash
-# Score with CLI flags
-python scripts/complexity_scorer.py --topic &quot;Market expansion&quot; --domains 2 --reversibility 2 --financial 1 --team 2 --urgency 0
-
-# Add modifiers
-python scripts/complexity_scorer.py --topic &quot;Acquisition&quot; --domains 2 --reversibility 2 --financial 2 --team 2 --urgency 1 --modifiers cross_functional external_stakeholders sets_precedent
-
-# JSON output
-python scripts/complexity_scorer.py --topic &quot;Pricing change&quot; --json
+python3 scripts/complexity_scorer.py --topic &quot;Acquire a competitor&quot; --domains 2 --reversibility 2 --financial 2 --team 2 --urgency 1 --modifiers cross_functional external_stakeholders sets_precedent
+python3 scripts/complexity_scorer.py --input assets/flawed_complexity.json --format json
 ```
+
+`assets/flawed_complexity.json` has a misspelled factor (`reversability`). The score ignores it, so the tool reports it and exits 1 even though the decision routes to a single advisor.
+
+Real output (excerpt, `--input assets/flawed_complexity.json`):
+
+```
+DECISION COMPLEXITY: Switch the office coffee supplier
+Read: 5 factors, 0 modifiers
+Score: 0/10 (base 0.0 + modifiers 0)
+Routing: SINGLE ADVISOR - Route to primary domain expert. Return answer directly.
+FINDINGS:
+  - factors.reversability = 2 | rule: unknown factor name, ignored by the score (valid: domain_count, reversibility, ...)
+    fix: Rename &#x27;reversability&#x27; to &#x27;reversibility&#x27; or remove it.
+ROUTE: SINGLE ADVISOR (score 0/10)
+```
+
+### meeting_simulator.py
+
+Checks a meeting against the protocol. Roster mode (`--type` + `--roles`) checks only who is in the room; `--input` adds phase sequencing and Phase 2 contribution format (key points max 5, recommendation, confidence, key assumption, what would change my mind). Phases or contributions you do not supply are reported as &quot;not provided&quot;, never scored.
+
+```bash
+python3 scripts/meeting_simulator.py --list-topics
+python3 scripts/meeting_simulator.py --type m_and_a --roles CEO CFO CTO --complexity 9
+python3 scripts/meeting_simulator.py --input assets/sound_meeting.json
+```
+
+Input JSON: `topic`, `topic_type` (see `--list-topics`), `activated_roles`, optional `complexity_score`, `phase_status` (keys &quot;1&quot;..&quot;6&quot;, each `status` plus the required output flags), `contributions` (keyed by role), `cross_pollination_detected`.
+
+### decision_tracker.py
+
+Audits a decision log: overdue reviews and actions, duplicate active topics, topics logged 3+ times, missing owner/review date, malformed dates. `--today YYYY-MM-DD` makes an audit reproducible.
+
+```bash
+python3 scripts/decision_tracker.py --input assets/flawed_decisions.json --today 2026-12-03
+```
+
+Input JSON: `{&quot;decisions&quot;: [{&quot;id&quot;, &quot;topic&quot;, &quot;status&quot;, &quot;owner&quot;, &quot;decision_date&quot;, &quot;review_date&quot;, &quot;action_items&quot;: [{&quot;action&quot;, &quot;owner&quot;, &quot;due_date&quot;, &quot;status&quot;}], &quot;do_not_resurface&quot;, &quot;superseded_by&quot;}]}`. Conflict detection is exact topic match; semantic conflicts need human judgment.
 
 ---
 
@@ -910,7 +917,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Board Meeting&quot;**
-   - Description: &quot;Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-functional disagreements.&quot;
+   - Description: &quot;Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meeting&#x27;s roster, phases and contributions, and audit a decision log. Use when making major strategic or irreversible decisions, resolving cross-functional disagreements, or auditing past board decisions.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1257,56 +1264,61 @@ Step 6: Confirm to founder:
 
 ## Tool Reference
 
-### meeting_simulator.py
+Run from the skill folder. All three tools read your input, say what they read, quote the offending value in every finding with a fix, and end with a verdict line. Add `--format json` for machine output (`--json` is an alias). Sample inputs live in `assets/` (`sound_*`, `flawed_*`, `malformed_*`).
 
-Validates role activation, contribution completeness, and phase sequencing.
+### Exit codes
 
-```bash
-# Simulate with defaults
-python scripts/meeting_simulator.py
-
-# Specify topic and complexity
-python scripts/meeting_simulator.py --topic &quot;Series B timing&quot; --type fundraising --complexity 9
-
-# Specify activated roles
-python scripts/meeting_simulator.py --type m_and_a --roles CEO CFO CTO CHRO
-
-# List all topic types and required roles
-python scripts/meeting_simulator.py --list-topics
-
-# JSON output
-python scripts/meeting_simulator.py --type strategy --json
-```
-
-### decision_tracker.py
-
-Tracks board decisions, detects conflicts, flags overdue reviews and actions.
-
-```bash
-# Track demo decisions
-python scripts/decision_tracker.py
-
-# From decision log file
-python scripts/decision_tracker.py --input decisions.json
-
-# JSON output
-python scripts/decision_tracker.py --json
-```
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: protocol satisfied, log clean, or decision routes to a single/dual advisor |
+| 1 | Findings to act on (complexity: routes to multi-advisor or full board so convene, or the input has an unknown factor name) |
+| 2 | Unusable input (missing file, bad JSON, missing factor, unknown role or topic type); one-line message on stderr |
 
 ### complexity_scorer.py
 
-Scores decision complexity to determine single/dual/multi-advisor or board routing.
+Scores a decision 0-10 and routes it. All five factors (0, 1 or 2) are required; a missing one is an error, not a default. Weights, modifier points and bands are an internal heuristic of this skill.
 
 ```bash
-# Score with CLI flags
-python scripts/complexity_scorer.py --topic &quot;Market expansion&quot; --domains 2 --reversibility 2 --financial 1 --team 2 --urgency 0
-
-# Add modifiers
-python scripts/complexity_scorer.py --topic &quot;Acquisition&quot; --domains 2 --reversibility 2 --financial 2 --team 2 --urgency 1 --modifiers cross_functional external_stakeholders sets_precedent
-
-# JSON output
-python scripts/complexity_scorer.py --topic &quot;Pricing change&quot; --json
+python3 scripts/complexity_scorer.py --topic &quot;Acquire a competitor&quot; --domains 2 --reversibility 2 --financial 2 --team 2 --urgency 1 --modifiers cross_functional external_stakeholders sets_precedent
+python3 scripts/complexity_scorer.py --input assets/flawed_complexity.json --format json
 ```
+
+`assets/flawed_complexity.json` has a misspelled factor (`reversability`). The score ignores it, so the tool reports it and exits 1 even though the decision routes to a single advisor.
+
+Real output (excerpt, `--input assets/flawed_complexity.json`):
+
+```
+DECISION COMPLEXITY: Switch the office coffee supplier
+Read: 5 factors, 0 modifiers
+Score: 0/10 (base 0.0 + modifiers 0)
+Routing: SINGLE ADVISOR - Route to primary domain expert. Return answer directly.
+FINDINGS:
+  - factors.reversability = 2 | rule: unknown factor name, ignored by the score (valid: domain_count, reversibility, ...)
+    fix: Rename &#x27;reversability&#x27; to &#x27;reversibility&#x27; or remove it.
+ROUTE: SINGLE ADVISOR (score 0/10)
+```
+
+### meeting_simulator.py
+
+Checks a meeting against the protocol. Roster mode (`--type` + `--roles`) checks only who is in the room; `--input` adds phase sequencing and Phase 2 contribution format (key points max 5, recommendation, confidence, key assumption, what would change my mind). Phases or contributions you do not supply are reported as &quot;not provided&quot;, never scored.
+
+```bash
+python3 scripts/meeting_simulator.py --list-topics
+python3 scripts/meeting_simulator.py --type m_and_a --roles CEO CFO CTO --complexity 9
+python3 scripts/meeting_simulator.py --input assets/sound_meeting.json
+```
+
+Input JSON: `topic`, `topic_type` (see `--list-topics`), `activated_roles`, optional `complexity_score`, `phase_status` (keys &quot;1&quot;..&quot;6&quot;, each `status` plus the required output flags), `contributions` (keyed by role), `cross_pollination_detected`.
+
+### decision_tracker.py
+
+Audits a decision log: overdue reviews and actions, duplicate active topics, topics logged 3+ times, missing owner/review date, malformed dates. `--today YYYY-MM-DD` makes an audit reproducible.
+
+```bash
+python3 scripts/decision_tracker.py --input assets/flawed_decisions.json --today 2026-12-03
+```
+
+Input JSON: `{&quot;decisions&quot;: [{&quot;id&quot;, &quot;topic&quot;, &quot;status&quot;, &quot;owner&quot;, &quot;decision_date&quot;, &quot;review_date&quot;, &quot;action_items&quot;: [{&quot;action&quot;, &quot;owner&quot;, &quot;due_date&quot;, &quot;status&quot;}], &quot;do_not_resurface&quot;, &quot;superseded_by&quot;}]}`. Conflict detection is exact topic match; semantic conflicts need human judgment.
 
 ---
 
@@ -1382,7 +1394,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Board Meeting&quot;**
-   - Description: &quot;Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Use when making major strategic decisions or resolving cross-functional disagreements.&quot;
+   - Description: &quot;Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated C-suite contributions to prevent groupthink. Includes scripts to score decision complexity, validate a meeting&#x27;s roster, phases and contributions, and audit a decision log. Use when making major strategic or irreversible decisions, resolving cross-functional disagreements, or auditing past board decisions.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1443,7 +1455,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/board-meeting/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-customer-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Customer Officer Advisor</h3><p>Customer leadership advisor on CX strategy, retention and expansion, and voice-of-customer...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-customer-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Customer Officer Advisor</h3><p>Scores CX maturity, ranks at-risk accounts with matched save actions, and assesses a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/board-meeting/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

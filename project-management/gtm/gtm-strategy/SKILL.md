@@ -25,7 +25,7 @@ metadata:
 
 The agent produces one integrated plan across seven components: ICP, beachhead, motion, channels, messaging, metrics and launch sequence. Each choice has to fit the others; most stalled launches fail at a seam (a sales-led motion on a $4K ACV, channels with no budget, a message nobody tested).
 
-**Done looks like:** an ICP specific enough to build a list from, and one beachhead inside it; a motion that fits the ACV; 2-4 channels, each with budget and an owner; a hero message under 120 characters that names the differentiator and was tested with ICP buyers; 3-6 metrics with targets and owners; three or more lighthouse customers before launch; `gtm_strategy_validator.py` exits 0 with no warnings left unanswered.
+**Done looks like:** an ICP specific enough to build a list from, and one beachhead inside it; a motion that fits the ACV; 2-4 channels, each with budget and an owner; a hero message under 120 characters that names the differentiator and was tested with ICP buyers; 3-6 metrics with targets and owners; three or more lighthouse customers before launch; `gtm_strategy_validator.py` prints PASS (exit 0).
 
 ## When to Use
 
@@ -49,15 +49,15 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Mid-market sales-led launch: exit 0, no findings
+# Mid-market sales-led launch: prints PASS, exit 0
 python3 project-management/gtm/gtm-strategy/scripts/gtm_strategy_validator.py \
-  --input project-management/gtm/gtm-strategy/assets/sample_gtm.json --format markdown
+  project-management/gtm/gtm-strategy/assets/sample_gtm.json
 ```
 
 ```bash
 # "Everyone" ICP, sales-led at $4K ACV, seven unfunded channels, no metrics: exit 1
 python3 project-management/gtm/gtm-strategy/scripts/gtm_strategy_validator.py \
-  --input project-management/gtm/gtm-strategy/assets/sample_gtm_flawed.json --format markdown
+  project-management/gtm/gtm-strategy/assets/sample_gtm_flawed.json
 ```
 
 ```bash
@@ -69,7 +69,21 @@ python3 project-management/gtm/gtm-strategy/scripts/gtm_strategy_validator.py --
 
 `gtm_strategy_validator.py` is the quality gate for this skill. **What the validator checks:** an ICP with size, vertical, role, job and trigger; a beachhead; motion-ACV fit (sales-led under $10K, PLG over $100K); 1-6 channels with budget and owners; a hero message that exists (fail otherwise), is short and avoids generic terms; the self-reported `differentiator_named` / `tested_with_customers` flags; metrics present (fail otherwise) with targets and owners; lighthouse customers; alignment and budget. It checks that the parts exist and fit each other; it cannot judge whether the strategy will work, and the boolean flags are only as honest as whoever set them.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (no ICP, channels, hero message or metrics) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+**Exit codes:** `0` PASS (no fail or warn findings; info notes allowed) · `1` findings to act on (`FIX n issues`) · `2` unusable input (missing, empty or unreadable file, invalid JSON, not an object, no GTM keys, or a wrong type such as `"channels": "email"`), with a one-line message and no traceback. Input is a positional file or `--input`; output is text (findings table, at most three next actions, final verdict line) or `--format json` (`--json` and `--format markdown` are kept as aliases); `--output FILE`.
+
+Every finding quotes the offending input value, names the threshold and gives a fix. Thresholds (3+ lighthouse customers, 2-4 channels, $10K / $100K ACV bands, 120-character hero line) are internal heuristics, not market benchmarks. Missing values are reported as missing, never scored as zero.
+
+Real output (`assets/sample_gtm_flawed.json`, excerpt):
+
+```
+GTM Strategy Audit: Big launch (as of 2026-05-27)
+Read: 9 known key(s), 7 channel(s), 0 metric(s)
+Severity: fail 1 | warn 22 | info 3
+| fail | metrics | metrics = (missing or empty) | no success metrics defined | add 3-6 metrics as {"name", "target", "owner"} ... |
+| warn | icp | icp.vertical = "All industries" | "all industries" is not a segment you can build a list from (heuristic) | ... |
+...
+FIX 23 issues
+```
 
 ## Workflow
 
@@ -80,7 +94,7 @@ python3 project-management/gtm/gtm-strategy/scripts/gtm_strategy_validator.py --
 5. **Messaging.** Positioning: "[product] is [category] for [target] who [job], unlike [alternative]". A hero message about the outcome, a named differentiator, talk tracks per persona, tested with ICP buyers.
 6. **Metrics.** 3-6 covering pipeline, conversion and quality, each with a target and an owner, reviewed weekly.
 7. **Launch sequence.** T-90 ICP and positioning locked; T-60 collateral and pilots; T-30 training and lighthouse commitments; T-7 comms; T+30 and T+90 revisions. Detail: `references/launch-sequence-playbook.md`.
-8. **Audit.** Write the plan as JSON (schema in `--help`; `assets/sample_gtm.json` is a complete example) and run the validator. It must pass with no fail findings; then verify that each warning is fixed or has a stated reason.
+8. **Audit.** Write the plan as JSON (schema in `--help`; `assets/sample_gtm.json` is a complete example) and run the validator. It must print PASS; apply each finding's fix or record a reason.
 
 For a stalling GTM, audit the current plan first and fix the first broken seam (ICP, motion fit, channels, message, metrics) before touching the next.
 
@@ -132,6 +146,8 @@ More with fixes: `references/gtm-anti-patterns.md`.
 | `scripts/gtm_strategy_validator.py` | GTM plan audit |
 | `assets/sample_gtm.json` | Mid-market HR analytics launch; exits 0 |
 | `assets/sample_gtm_flawed.json` | Unfocused launch plan; exits 1 |
+| `assets/malformed_gtm.json` | Wrong types; exits 2 |
+| `assets/contract.json` | Runs checked by the skill contract checker |
 | `assets/gtm_strategy_template.md` | Fill-in template |
 
 ## Reference Documentation

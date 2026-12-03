@@ -1,0 +1,39 @@
+{
+  "positioning": {
+    "One-sentence value prop defined": true,
+    "Primary audience segment identified": true,
+    "Key differentiator documented": true,
+    "Competitive positioning clear": true
+  },
+  "assets": {
+    "Landing page live or ready to flip": true,
+    "Blog post drafted and reviewed": true,
+    "Product screenshots or demo video ready": true,
+    "Email announcement drafted": true,
+    "Social media posts created per platform": true,
+    "Press release or media pitch prepared": false,
+    "Internal FAQ created": true,
+    "Customer FAQ created": false
+  },
+  "channels": {
+    "Email sequences loaded and tested": true,
+    "Social posts scheduled": true,
+    "Product Hunt listing prepared": false,
+    "Community posts drafted (HN, Reddit)": true,
+    "Paid amplification budget allocated": true,
+    "Partner co-marketing confirmed": true
+  },
+  "team": {
+    "Team briefed on launch plan": true,
+    "Support team briefed on new feature": false,
+    "Talking points distributed": true,
+    "Launch day schedule shared": true,
+    "Escalation contacts identified": true
+  },
+  "tracking": {
+    "Analytics tracking configured": false,
+    "UTM parameters created": false,
+    "Conversion events defined": false,
+    "Launch metrics dashboard ready": true
+  }
+}

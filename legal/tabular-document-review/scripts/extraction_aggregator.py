@@ -2,14 +2,16 @@
 """
 Extraction Aggregator
 
-Takes multiple extraction result JSONs (from parallel processing agents)
-and aggregates into a unified comparison matrix with conflict detection,
-confidence scoring, and summary statistics.
+Merges extraction-result JSON files (one per reviewing agent or per document)
+into one comparison matrix, and checks the extractions themselves: conflicts,
+NOT FOUND cells, LOW confidence, values without a citation, bad confidence labels.
 
 Usage:
-    python extraction_aggregator.py --results extract_1.json extract_2.json
-    python extraction_aggregator.py --results-dir ./results/ --json
+    python extraction_aggregator.py --results a.json b.json
+    python extraction_aggregator.py --results-dir ./results/ --format json
     python extraction_aggregator.py --results-dir ./results/ --format markdown --output matrix.md
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -17,403 +19,252 @@ import glob
 import json
 import os
 import sys
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+# Expected input:
+# {"agent_id": "agent_1", "documents": [{"filename": "a.pdf", "extractions":
+#   {"Column": {"value": "...", "citation": "p.3, s.2.1", "confidence": "HIGH"}}}]}
+# A single {"filename": ..., "extractions": ...} object is also accepted.
 
-# Expected extraction result JSON schema:
-# {
-#   "agent_id": "agent_1",
-#   "documents": [
-#     {
-#       "filename": "contract_a.pdf",
-#       "extractions": {
-#         "Column Name": {
-#           "value": "extracted value",
-#           "citation": "p.3, Section 2.1",
-#           "confidence": "HIGH"  // HIGH, MEDIUM, LOW
-#         }
-#       }
-#     }
-#   ]
-# }
+LEVELS = {"HIGH": 3, "MEDIUM": 2, "LOW": 1, "NOT_FOUND": 0}
+NOT_FOUND = "NOT FOUND"
 
 
-CONFIDENCE_LEVELS = {"HIGH": 3, "MEDIUM": 2, "LOW": 1, "NOT_FOUND": 0}
-
-
-def load_result_file(filepath: str) -> Optional[Dict[str, Any]]:
-    """Load a single extraction result JSON file."""
-    try:
-        with open(filepath, "r") as f:
-            return json.load(f)
-    except (json.JSONDecodeError, IOError) as e:
-        return None
-
-
-def load_results(file_paths: List[str] = None,
-                 results_dir: str = None) -> Tuple[List[Dict], List[str]]:
-    """Load all extraction results from files or directory."""
-    results: List[Dict] = []
+def load_results(file_paths: Optional[List[str]], results_dir: Optional[str]
+                 ) -> Tuple[List[Dict[str, Any]], List[str], int]:
+    """Return (results, load_errors, files_attempted)."""
+    results: List[Dict[str, Any]] = []
     errors: List[str] = []
-
-    paths_to_load: List[str] = []
-
-    if file_paths:
-        paths_to_load.extend(file_paths)
-
+    paths: List[str] = list(file_paths or [])
     if results_dir:
         if os.path.isdir(results_dir):
-            json_files = sorted(glob.glob(os.path.join(results_dir, "*.json")))
-            paths_to_load.extend(json_files)
+            paths += sorted(glob.glob(os.path.join(results_dir, "*.json")))
         else:
             errors.append(f"Directory not found: {results_dir}")
-
-    for path in paths_to_load:
-        data = load_result_file(path)
-        if data is None:
-            errors.append(f"Failed to load: {path}")
+    for path in paths:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            errors.append(f"Cannot read {path}: {e}")
+            continue
+        if not isinstance(data, dict):
+            errors.append(f"Unexpected format (not an object): {path}")
+        elif isinstance(data.get("documents"), list):
+            data.setdefault("agent_id", os.path.basename(path))
+            results.append(data)
+        elif "filename" in data and isinstance(data.get("extractions"), dict):
+            results.append({"agent_id": os.path.basename(path), "documents": [data]})
         else:
-            # Handle both single-document and multi-document formats
-            if "documents" in data:
-                results.append(data)
-            elif "filename" in data and "extractions" in data:
-                # Single document wrapped in expected format
-                results.append({
-                    "agent_id": os.path.basename(path),
-                    "documents": [data],
-                })
-            else:
-                errors.append(f"Unexpected format: {path}")
-
-    return results, errors
+            errors.append(f"Unexpected format (need 'documents' or 'filename'+'extractions'): {path}")
+    return results, errors, len(paths)
 
 
-def aggregate_results(
-    results: List[Dict[str, Any]],
-    column_filter: Optional[List[str]] = None,
-) -> Dict[str, Any]:
-    """Aggregate extraction results into unified matrix."""
-
-    # Collect all documents and columns
-    doc_data: Dict[str, Dict[str, Dict[str, Any]]] = {}  # filename -> column -> extraction
-    all_columns: List[str] = []
-    column_set: set = set()
+def aggregate_results(results: List[Dict[str, Any]],
+                      column_filter: Optional[List[str]] = None) -> Dict[str, Any]:
+    doc_data: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    columns: List[str] = []
     conflicts: List[Dict[str, Any]] = []
+    findings: List[Dict[str, str]] = []
+    counts = {"HIGH": 0, "MEDIUM": 0, "LOW": 0, "NOT_FOUND": 0}
     total_extractions = 0
-    confidence_counts: Dict[str, int] = {"HIGH": 0, "MEDIUM": 0, "LOW": 0, "NOT_FOUND": 0}
+
+    def add(rule, doc, col, quote, fix):
+        findings.append({"rule": rule, "document": doc, "column": col,
+                         "quote": quote, "fix": fix})
 
     for result in results:
-        agent_id = result.get("agent_id", "unknown")
+        agent = str(result.get("agent_id", "unknown"))
         for doc in result.get("documents", []):
-            filename = doc.get("filename", "unknown")
-
-            if filename not in doc_data:
-                doc_data[filename] = {}
-
-            for col_name, extraction in doc.get("extractions", {}).items():
-                # Apply column filter
-                if column_filter and col_name not in column_filter:
+            if not isinstance(doc, dict) or not doc.get("filename"):
+                add("missing-filename", "?", "", json.dumps(doc)[:80],
+                    f"Give every document in agent '{agent}' a 'filename'.")
+                continue
+            fn = str(doc["filename"])
+            doc_data.setdefault(fn, {})
+            for col, ex in (doc.get("extractions") or {}).items():
+                if column_filter and col not in column_filter:
                     continue
-
-                if col_name not in column_set:
-                    column_set.add(col_name)
-                    all_columns.append(col_name)
-
+                if col not in columns:
+                    columns.append(col)
+                if not isinstance(ex, dict) or "value" not in ex:
+                    add("malformed-cell", fn, col, json.dumps(ex)[:80],
+                        f"Rewrite as {{\"value\": ..., \"citation\": ..., \"confidence\": \"HIGH|MEDIUM|LOW\"}} "
+                        f"(agent '{agent}').")
+                    continue
                 total_extractions += 1
-
-                value = extraction.get("value", "NOT FOUND")
-                citation = extraction.get("citation", "")
-                confidence = extraction.get("confidence", "LOW").upper()
-
-                if confidence not in CONFIDENCE_LEVELS:
-                    confidence = "LOW"
-
-                confidence_counts[confidence] = confidence_counts.get(confidence, 0) + 1
-
-                # Check for conflicts (same document, same column, different value)
-                if col_name in doc_data[filename]:
-                    existing = doc_data[filename][col_name]
-                    if existing["value"] != value and value != "NOT FOUND":
-                        conflicts.append({
-                            "document": filename,
-                            "column": col_name,
-                            "existing_value": existing["value"],
-                            "new_value": value,
-                            "existing_agent": existing.get("agent_id", "unknown"),
-                            "new_agent": agent_id,
-                        })
-                        # Keep higher confidence value
-                        if CONFIDENCE_LEVELS.get(confidence, 0) > CONFIDENCE_LEVELS.get(
-                                existing["confidence"], 0):
-                            doc_data[filename][col_name] = {
-                                "value": value,
-                                "citation": citation,
-                                "confidence": confidence,
-                                "agent_id": agent_id,
-                                "conflict": True,
-                            }
-                    continue
-
-                doc_data[filename][col_name] = {
-                    "value": value,
-                    "citation": citation,
-                    "confidence": confidence,
-                    "agent_id": agent_id,
-                    "conflict": False,
-                }
-
-    # Apply column filter ordering if specified
+                value = ex["value"]
+                is_nf = value is None or str(value).strip().upper() == NOT_FOUND or str(value).strip() == ""
+                value = NOT_FOUND if is_nf else value
+                citation = str(ex.get("citation") or "").strip()
+                raw_conf = str(ex.get("confidence", "")).strip().upper().replace(" ", "_")
+                if is_nf:
+                    conf = "NOT_FOUND"
+                elif raw_conf in LEVELS and raw_conf != "NOT_FOUND":
+                    conf = raw_conf
+                else:
+                    add("bad-confidence", fn, col, f"confidence={ex.get('confidence')!r}",
+                        "Set confidence to HIGH, MEDIUM or LOW (treated as LOW until fixed).")
+                    conf = "LOW"
+                counts[conf] += 1
+                if not is_nf and not citation:
+                    add("missing-citation", fn, col, f"value={str(value)[:60]!r}",
+                        "Add a page or section citation (e.g. \"p.3, s.2.1\"), or mark the cell NOT FOUND.")
+                cell = {"value": value, "citation": citation, "confidence": conf,
+                        "agent_id": agent, "conflict": False}
+                cur = doc_data[fn].get(col)
+                if cur is None or cur["value"] == NOT_FOUND:
+                    doc_data[fn][col] = cell
+                elif value != NOT_FOUND and str(cur["value"]).strip() != str(value).strip():
+                    conflicts.append({"document": fn, "column": col,
+                                      "existing_value": cur["value"], "new_value": value,
+                                      "existing_agent": cur["agent_id"], "new_agent": agent})
+                    keep = cell if LEVELS[conf] > LEVELS[cur["confidence"]] else cur
+                    keep["conflict"] = True
+                    doc_data[fn][col] = keep
     if column_filter:
-        all_columns = [c for c in column_filter if c in column_set]
+        columns = [c for c in column_filter if c in columns]
 
-    # Build matrix rows
-    matrix_rows: List[Dict[str, Any]] = []
-    not_found_count = 0
-    total_cells = 0
+    matrix: List[Dict[str, Any]] = []
+    not_found = 0
+    for fn in sorted(doc_data):
+        row = {"document": fn, "columns": {}}
+        for col in columns:
+            cell = doc_data[fn].get(col) or {"value": NOT_FOUND, "citation": "",
+                                             "confidence": "NOT_FOUND", "conflict": False}
+            row["columns"][col] = cell
+            if cell["value"] == NOT_FOUND:
+                not_found += 1
+                add("not-found", fn, col, "NOT FOUND",
+                    f"Re-read {fn} for '{col}' with column guidance, or confirm it is absent and record that.")
+            elif cell["confidence"] == "LOW":
+                add("low-confidence", fn, col, f"value={str(cell['value'])[:60]!r}",
+                    "Check the source passage by hand and upgrade to HIGH/MEDIUM or replace the value.")
+        matrix.append(row)
+    for c in conflicts:
+        add("conflict", c["document"], c["column"],
+            f"{c['existing_value']!r} ({c['existing_agent']}) vs {c['new_value']!r} ({c['new_agent']})",
+            "Open the source, decide which value is right, and delete the other extraction.")
 
-    for filename in sorted(doc_data.keys()):
-        row: Dict[str, Any] = {"document": filename, "columns": {}}
-        for col in all_columns:
-            total_cells += 1
-            if col in doc_data[filename]:
-                extraction = doc_data[filename][col]
-                row["columns"][col] = extraction
-                if extraction["value"] == "NOT FOUND":
-                    not_found_count += 1
-            else:
-                row["columns"][col] = {
-                    "value": "NOT FOUND",
-                    "citation": "",
-                    "confidence": "NOT_FOUND",
-                    "conflict": False,
-                }
-                not_found_count += 1
-
-        matrix_rows.append(row)
-
-    # Summary statistics
-    extraction_coverage = {}
-    for col in all_columns:
-        found = sum(1 for row in matrix_rows
-                    if row["columns"].get(col, {}).get("value", "NOT FOUND") != "NOT FOUND")
-        extraction_coverage[col] = {
-            "found": found,
-            "total": len(matrix_rows),
-            "coverage_pct": round((found / len(matrix_rows)) * 100, 1) if matrix_rows else 0,
-        }
-
-    high_count = confidence_counts.get("HIGH", 0)
-    med_count = confidence_counts.get("MEDIUM", 0)
-    total_with_value = high_count + med_count + confidence_counts.get("LOW", 0)
-    avg_confidence_pct = round(
-        ((high_count * 100 + med_count * 66 + confidence_counts.get("LOW", 0) * 33)
-         / total_with_value) if total_with_value > 0 else 0, 1
-    )
-
+    coverage = {}
+    for col in columns:
+        found = sum(1 for r in matrix if r["columns"][col]["value"] != NOT_FOUND)
+        coverage[col] = {"found": found, "total": len(matrix),
+                         "coverage_pct": round(100 * found / len(matrix), 1) if matrix else None}
+    cells = len(matrix) * len(columns)
     return {
-        "aggregation_date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "documents_processed": len(matrix_rows),
-        "columns": all_columns,
-        "column_count": len(all_columns),
-        "total_cells": total_cells,
-        "total_extractions": total_extractions,
-        "not_found_count": not_found_count,
-        "not_found_rate_pct": round((not_found_count / total_cells) * 100, 1) if total_cells else 0,
-        "average_confidence_pct": avg_confidence_pct,
-        "confidence_distribution": confidence_counts,
-        "conflicts": conflicts,
+        "documents_read": len(matrix),
+        "columns": columns,
+        "cells": cells,
+        "extractions_read": total_extractions,
+        "not_found_count": not_found,
+        "not_found_pct": round(100 * not_found / cells, 1) if cells else None,
+        "confidence_distribution": counts,
         "conflict_count": len(conflicts),
-        "extraction_coverage": extraction_coverage,
-        "matrix": matrix_rows,
+        "conflicts": conflicts,
+        "coverage": coverage,
+        "findings": findings,
+        "matrix": matrix,
     }
 
 
-def format_markdown(result: Dict[str, Any]) -> str:
-    """Format aggregated result as markdown table."""
-    lines = []
-    lines.append("# Document Review Matrix")
-    lines.append("")
-    lines.append(f"Generated: {result['aggregation_date']}")
-    lines.append(f"Documents: {result['documents_processed']} | "
-                 f"Columns: {result['column_count']} | "
-                 f"Avg Confidence: {result['average_confidence_pct']}%")
-    lines.append("")
+def esc(v: Any) -> str:
+    return str(v).replace("|", "\\|").replace("\n", " ")
 
-    columns = result["columns"]
-    if not columns or not result["matrix"]:
-        lines.append("*No data to display.*")
-        return "\n".join(lines)
 
-    # Header
-    header = "| Document |"
-    separator = "|----------|"
-    for col in columns:
-        col_display = col[:20] if len(col) > 20 else col
-        header += f" {col_display} |"
-        separator += f"{'---' * max(1, len(col_display) // 3 + 1)}|"
-    lines.append(header)
-    lines.append(separator)
-
-    # Rows
-    for row in result["matrix"]:
-        doc_name = row["document"]
-        if len(doc_name) > 25:
-            doc_name = doc_name[:22] + "..."
-        line = f"| {doc_name} |"
-        for col in columns:
-            cell = row["columns"].get(col, {})
-            value = cell.get("value", "NOT FOUND")
-            citation = cell.get("citation", "")
-            confidence = cell.get("confidence", "NOT_FOUND")
-
-            if value == "NOT FOUND":
-                display = "*Not found*"
+def format_markdown(r: Dict[str, Any]) -> str:
+    L = ["# Document Review Matrix", "",
+         f"{r['documents_read']} documents, {len(r['columns'])} columns", ""]
+    cols = r["columns"]
+    if not cols or not r["matrix"]:
+        return "\n".join(L + ["*No data.*"])
+    L.append("| Document | " + " | ".join(esc(c) for c in cols) + " |")
+    L.append("|---|" + "---|" * len(cols))
+    for row in r["matrix"]:
+        cells = []
+        for c in cols:
+            x = row["columns"][c]
+            if x["value"] == NOT_FOUND:
+                cells.append("*Not found*")
             else:
-                # Truncate long values
-                if len(str(value)) > 30:
-                    value = str(value)[:27] + "..."
-                if citation:
-                    display = f"{value} [{citation}]"
-                else:
-                    display = str(value)
-
-            line += f" {display} |"
-        lines.append(line)
-
-    # Summary section
-    lines.append("")
-    lines.append("## Summary")
-    lines.append("")
-    lines.append("| Metric | Value |")
-    lines.append("|--------|-------|")
-    lines.append(f"| Documents processed | {result['documents_processed']} |")
-    lines.append(f"| Columns extracted | {result['column_count']} |")
-    lines.append(f"| Average confidence | {result['average_confidence_pct']}% |")
-    lines.append(f"| Not found rate | {result['not_found_rate_pct']}% |")
-    lines.append(f"| Conflicts detected | {result['conflict_count']} |")
-
-    # Coverage per column
-    lines.append("")
-    lines.append("## Column Coverage")
-    lines.append("")
-    lines.append("| Column | Found | Total | Coverage |")
-    lines.append("|--------|-------|-------|----------|")
-    for col, cov in result["extraction_coverage"].items():
-        lines.append(f"| {col} | {cov['found']} | {cov['total']} | {cov['coverage_pct']}% |")
-
-    # Conflicts
-    if result["conflicts"]:
-        lines.append("")
-        lines.append("## Conflicts (Requires Manual Review)")
-        lines.append("")
-        lines.append("| Document | Column | Value 1 | Value 2 |")
-        lines.append("|----------|--------|---------|---------|")
-        for conflict in result["conflicts"]:
-            lines.append(f"| {conflict['document']} | {conflict['column']} | "
-                         f"{conflict['existing_value']} | {conflict['new_value']} |")
-
-    return "\n".join(lines)
+                t = esc(x["value"]) + (f" [{esc(x['citation'])}]" if x["citation"] else " [no citation]")
+                if x["confidence"] == "LOW":
+                    t += " (LOW)"
+                if x["conflict"]:
+                    t += " (CONFLICT)"
+                cells.append(t)
+        L.append(f"| {esc(row['document'])} | " + " | ".join(cells) + " |")
+    L += ["", "## Column coverage", "", "| Column | Found | Total |", "|---|---|---|"]
+    for c, cv in r["coverage"].items():
+        L.append(f"| {esc(c)} | {cv['found']} | {cv['total']} |")
+    L += ["", verdict(r)]
+    return "\n".join(L)
 
 
-def format_text(result: Dict[str, Any]) -> str:
-    """Format as plain text summary."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("EXTRACTION AGGREGATION REPORT")
-    lines.append("=" * 70)
-    lines.append(f"Date:               {result['aggregation_date']}")
-    lines.append(f"Documents:          {result['documents_processed']}")
-    lines.append(f"Columns:            {result['column_count']}")
-    lines.append(f"Total cells:        {result['total_cells']}")
-    lines.append(f"Avg confidence:     {result['average_confidence_pct']}%")
-    lines.append(f"Not found rate:     {result['not_found_rate_pct']}%")
-    lines.append(f"Conflicts:          {result['conflict_count']}")
-    lines.append("")
+def verdict(r: Dict[str, Any]) -> str:
+    n = len(r["findings"])
+    return f"FIX {n} issue(s)" if n else "PASS: every cell filled, cited and conflict-free"
 
-    dist = result["confidence_distribution"]
-    lines.append("CONFIDENCE DISTRIBUTION:")
-    lines.append(f"  HIGH:      {dist.get('HIGH', 0)}")
-    lines.append(f"  MEDIUM:    {dist.get('MEDIUM', 0)}")
-    lines.append(f"  LOW:       {dist.get('LOW', 0)}")
-    lines.append(f"  NOT FOUND: {dist.get('NOT_FOUND', 0)}")
 
-    if result.get("conflicts"):
-        lines.append("")
-        lines.append("CONFLICTS (Requires Manual Review):")
-        for c in result["conflicts"]:
-            lines.append(f"  {c['document']} / {c['column']}: "
-                         f"'{c['existing_value']}' vs '{c['new_value']}'")
-
-    lines.append("")
-    lines.append("=" * 70)
-    lines.append("Use --format markdown for full matrix output.")
-    return "\n".join(lines)
+def format_text(r: Dict[str, Any]) -> str:
+    d = r["confidence_distribution"]
+    L = [f"Read: {r['documents_read']} documents, {len(r['columns'])} columns, "
+         f"{r['extractions_read']} extractions ({r['cells']} cells)",
+         f"Not found: {r['not_found_count']} of {r['cells']} cells ({r['not_found_pct']}%)",
+         f"Confidence (as reported by the extractor, not verified): HIGH {d['HIGH']}, "
+         f"MEDIUM {d['MEDIUM']}, LOW {d['LOW']}", ""]
+    for f in r["findings"]:
+        L.append(f"[{f['rule']}] {f['document']} / {f['column']}: {f['quote']}\n    Fix: {f['fix']}")
+    L.append("")
+    L.append(verdict(r))
+    L.append("Use --format markdown for the paste-ready matrix.")
+    return "\n".join(L)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Aggregate extraction results into unified comparison matrix."
-    )
-    parser.add_argument("--json", action="store_true",
-                        help="Output in JSON format")
-    parser.add_argument("--results", nargs="+", default=None,
-                        help="One or more extraction result JSON files")
-    parser.add_argument("--results-dir", default=None,
-                        help="Directory containing extraction result JSON files")
-    parser.add_argument("--format", choices=["markdown", "json"], default=None,
-                        help="Output format (default: text summary)")
-    parser.add_argument("--columns", default=None,
-                        help="Comma-separated column names to include")
-    parser.add_argument("--output", default=None,
-                        help="Write output to file instead of stdout")
-
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(
+        description="Aggregate extraction results into one comparison matrix and check them. "
+                    "Exit 0 clean, 1 findings, 2 unusable input.")
+    p.add_argument("--results", nargs="+", default=None, help="Extraction result JSON files")
+    p.add_argument("--results-dir", default=None, help="Directory of extraction result JSON files")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    p.add_argument("--columns", default=None, help="Comma-separated columns to include")
+    p.add_argument("--output", default=None, help="Write output to this file")
+    args = p.parse_args()
     if not args.results and not args.results_dir:
-        parser.error("Must specify --results or --results-dir")
+        print("Error: give --results FILE... or --results-dir DIR", file=sys.stderr)
+        sys.exit(2)
 
-    try:
-        results, errors = load_results(args.results, args.results_dir)
-
-        if errors:
-            for err in errors:
-                print(f"Warning: {err}", file=sys.stderr)
-
-        if not results:
-            print("Error: No valid extraction results loaded.", file=sys.stderr)
-            sys.exit(1)
-
-        column_filter = None
-        if args.columns:
-            column_filter = [c.strip() for c in args.columns.split(",")]
-
-        aggregated = aggregate_results(results, column_filter)
-
-        # Determine output format
-        output_format = args.format
-        if args.json:
-            output_format = "json"
-
-        if output_format == "json":
-            output_text = json.dumps(aggregated, indent=2)
-        elif output_format == "markdown":
-            output_text = format_markdown(aggregated)
-        else:
-            output_text = format_text(aggregated)
-
-        if args.output:
-            with open(args.output, "w") as f:
-                f.write(output_text)
-            print(f"Output written to {args.output} "
-                  f"({aggregated['documents_processed']} documents, "
-                  f"{aggregated['column_count']} columns)")
-        else:
-            print(output_text)
-
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    results, errors, attempted = load_results(args.results, args.results_dir)
+    for e in errors:
+        print(f"Warning: {e}", file=sys.stderr)
+    if not results:
+        print(f"Error: no usable extraction results ({attempted} file(s) tried).", file=sys.stderr)
+        sys.exit(2)
+    cf = [c.strip() for c in args.columns.split(",") if c.strip()] if args.columns else None
+    agg = aggregate_results(results, cf)
+    if not agg["documents_read"] or not agg["columns"]:
+        print("Error: results contain no documents or no extraction columns.", file=sys.stderr)
+        sys.exit(2)
+    for e in errors:
+        agg["findings"].append({"rule": "unreadable-file", "document": "", "column": "",
+                                "quote": e, "fix": "Fix or remove that file and re-run."})
+    fmt = "json" if args.json else args.format
+    out = (json.dumps(agg, indent=2) if fmt == "json"
+           else format_markdown(agg) if fmt == "markdown" else format_text(agg))
+    if args.output:
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(out + "\n")
+        except OSError as e:
+            print(f"Error: cannot write {args.output}: {e}", file=sys.stderr)
+            sys.exit(2)
+        print(f"Wrote {args.output} ({agg['documents_read']} documents, {len(agg['columns'])} columns); "
+              f"{verdict(agg)}")
+    else:
+        print(out)
+    sys.exit(1 if agg["findings"] else 0)
 
 
 if __name__ == "__main__":

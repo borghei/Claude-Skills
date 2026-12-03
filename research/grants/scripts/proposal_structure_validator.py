@@ -6,13 +6,17 @@ funder-type expectations.
 Reads a JSON of proposal section list with page counts; checks for missing
 sections, page-limit violations, and funder-specific structural problems.
 
-Stdlib only. JSON or markdown output.
+Section lists and page limits are general patterns per funder type; the
+current solicitation always takes precedence.
+
+Exit codes: 0 no fail/warn findings, 1 at least one fail or warn finding,
+2 unusable input (missing, unreadable, not JSON, no sections).
 
 Usage:
-    python3 proposal_structure_validator.py --input proposal_structure.json \\
+    python3 proposal_structure_validator.py proposal_structure.json \\
         --funder-type nih
     python3 proposal_structure_validator.py --input proposal_structure.json \\
-        --funder-type nsf --format markdown
+        --funder-type nsf --format json
 
 Funder types: nih, nsf, sbir, foundation, darpa, generic
 
@@ -32,7 +36,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -85,8 +88,8 @@ FUNDER_EXPECTATIONS = {
         "recommended": ["Facilities", "Letters of Support"],
         "page_limits": {"Technical Narrative": 12, "Commercialization Plan": 12},
         "notes": [
-            "Commercialization Plan is 50% of the eval — invest accordingly",
-            "Phase I: ~6 months, ~$300K; Phase II: ~2 years, ~$1.5M",
+            "Commercialization Plan is evaluated alongside the technical merit; do not leave it thin",
+            "Check the solicitation for phase budget and duration limits",
         ],
     },
     "foundation": {
@@ -129,124 +132,116 @@ FUNDER_EXPECTATIONS = {
 }
 
 
-@dataclass
-class Issue:
-    severity: str
-    section: str
-    message: str
+class InputError(Exception):
+    pass
+
+
+def norm(s: str) -> str:
+    return " ".join(str(s).lower().replace("/", " ").split())
 
 
 def validate(structure: dict[str, Any], funder_type: str) -> dict[str, Any]:
-    spec = FUNDER_EXPECTATIONS.get(funder_type, FUNDER_EXPECTATIONS["generic"])
-    sections = structure.get("sections", []) or []
-    section_names = {s.get("name", "") for s in sections}
-    issues: list[Issue] = []
+    if not isinstance(structure, dict) or not isinstance(structure.get("sections"), list) or not structure["sections"]:
+        raise InputError("input must be a JSON object with a non-empty \"sections\" list")
+    secs = structure["sections"]
+    for i, s in enumerate(secs):
+        if not isinstance(s, dict) or not str(s.get("name", "")).strip():
+            raise InputError(f"sections[{i}]: needs a non-empty \"name\"")
+        pg = s.get("pages")
+        if pg is not None and (isinstance(pg, bool) or not isinstance(pg, (int, float)) or pg < 0):
+            raise InputError(f"sections[{i}] ({s['name']}): pages {pg!r} is not a number >= 0")
+    spec = FUNDER_EXPECTATIONS[funder_type]
+    have = {norm(s["name"]): s for s in secs}
+    F: list[dict[str, str]] = []
 
-    # Required sections present?
+    def add(sev, sec, quote, rule, fix):
+        F.append({"severity": sev, "section": sec, "input": quote, "rule": rule, "fix": fix})
+
     for req in spec["required"]:
-        if req not in section_names:
-            issues.append(Issue("fail", req, f"required section missing"))
-
-    # Recommended sections
+        if norm(req) not in have:
+            add("fail", req, "sections: " + ", ".join(s["name"] for s in secs[:6]) + ("..." if len(secs) > 6 else ""),
+                f"{funder_type} requires this section", f"Add a \"{req}\" section.")
     for rec in spec["recommended"]:
-        if rec not in section_names:
-            issues.append(Issue("warn", rec, f"recommended section not present"))
-
-    # Page limits
-    for s in sections:
-        name = s.get("name", "")
-        pages = float(s.get("pages", 0) or 0)
-        limit = spec["page_limits"].get(name)
-        if limit and pages > limit:
-            issues.append(Issue("fail", name,
-                              f"{pages} pages exceeds limit of {limit}"))
-        elif limit and pages == 0:
-            issues.append(Issue("info", name, "page count not declared"))
-
-    # Drafted status
-    undrafted = [s.get("name") for s in sections if not s.get("drafted", False)]
+        if norm(rec) not in have:
+            add("warn", rec, "(absent)", f"{funder_type} recommends this section", f"Add \"{rec}\" or confirm the call does not want it.")
+    limits = {norm(k): (k, v) for k, v in spec["page_limits"].items()}
+    for s in secs:
+        hit = limits.get(norm(s["name"]))
+        if not hit:
+            continue
+        name, lim = hit
+        pages = s.get("pages")
+        if pages is None:
+            add("warn", s["name"], "pages: (not declared)", f"limit is {lim} page(s)", f"Declare the page count; cut to {lim} or fewer.")
+        elif pages > lim:
+            add("fail", s["name"], f"pages: {pages:g}", f"general limit {lim} page(s); check the solicitation",
+                f"Cut {pages - lim:g} page(s) from {s['name']}.")
+    names = [norm(s["name"]) for s in secs]
+    for n in sorted({n for n in names if names.count(n) > 1}):
+        add("warn", n, "listed more than once", "duplicate section", "Merge or rename the duplicate sections.")
+    undrafted = [s["name"] for s in secs if s.get("drafted") is not True]
     if undrafted:
-        issues.append(Issue("info", "(all)",
-                          f"{len(undrafted)} sections marked not-drafted: "
-                          f"{', '.join(undrafted[:5])}{'...' if len(undrafted) > 5 else ''}"))
-
-    sev_counts = {"fail": 0, "warn": 0, "info": 0}
-    for i in issues:
-        sev_counts[i.severity] += 1
-
-    return {
-        "proposal_title": structure.get("proposal_title", ""),
-        "funder_type": funder_type,
-        "section_count": len(sections),
-        "issues": [
-            {"severity": i.severity, "section": i.section, "message": i.message}
-            for i in issues
-        ],
-        "severity_counts": sev_counts,
-        "funder_notes": spec["notes"],
-    }
+        add("info", "(all)", "not drafted: " + ", ".join(undrafted[:5]) + ("..." if len(undrafted) > 5 else ""),
+            f"{len(undrafted)} of {len(secs)} sections not marked drafted", "Set drafted to true as each section is written.")
+    sc = {k: sum(1 for f in F if f["severity"] == k) for k in ("fail", "warn", "info")}
+    rank = {"fail": 0, "warn": 1, "info": 2}
+    F.sort(key=lambda f: rank[f["severity"]])
+    return {"proposal_title": structure.get("proposal_title", ""), "funder_type": funder_type,
+            "read": {"sections": len(secs), "with_page_counts": sum(1 for s in secs if s.get("pages") is not None)},
+            "issues": F, "severity_counts": sc, "funder_notes": spec["notes"],
+            "next_actions": [f"{f['section']}: {f['fix']}" for f in F if f["severity"] != "info"][:3],
+            "exit_code": 1 if sc["fail"] or sc["warn"] else 0}
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Proposal Structure Validation — {report.get('proposal_title','(unnamed)')}\n")
-    lines.append(f"**Funder type:** {report['funder_type']}")
-    lines.append(f"**Sections declared:** {report['section_count']}")
-    sc = report["severity_counts"]
-    lines.append(f"**Severity:** fail {sc['fail']} | warn {sc['warn']} | info {sc['info']}\n")
-    if report["funder_notes"]:
-        lines.append("## Funder-specific notes")
-        for n in report["funder_notes"]:
-            lines.append(f"- {n}")
-        lines.append("")
-    sev_order = {"fail": 0, "warn": 1, "info": 2}
-    sorted_issues = sorted(report["issues"], key=lambda i: sev_order.get(i["severity"], 9))
-    lines.append("## Issues")
-    if not sorted_issues:
-        lines.append("_No issues detected._")
-    else:
-        lines.append("| Severity | Section | Message |")
-        lines.append("|----------|---------|---------|")
-        for i in sorted_issues:
-            lines.append(f"| {i['severity']} | {i['section']} | {i['message']} |")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Validate proposal structure against funder expectations",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of proposal structure")
-    p.add_argument("--funder-type",
-                  choices=["nih", "nsf", "sbir", "foundation", "darpa", "generic"],
-                  default="generic")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def render_text(r: dict[str, Any]) -> str:
+    sc = r["severity_counts"]
+    L = [f"# Structure check ({r['funder_type']}): {r['proposal_title'] or '(untitled)'}",
+         f"Read: {r['read']['sections']} sections, {r['read']['with_page_counts']} with page counts", ""]
+    for f in r["issues"]:
+        L.append(f"- [{f['severity']}] {f['section']}: {f['input']} ({f['rule']}) -> {f['fix']}")
+    if r["funder_notes"]:
+        L.append("\nFunder notes (general patterns; solicitation wins):")
+        L += [f"- {n}" for n in r["funder_notes"]]
+    if r["next_actions"]:
+        L.append("\nNext actions:")
+        L += [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L.append(f"\n{'PASS' if r['exit_code'] == 0 else 'FIX'}: fail {sc['fail']}, warn {sc['warn']}, info {sc['info']}")
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Validate proposal structure against funder-type expectations",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("path", nargs="?", help="JSON file of proposal sections")
+    p.add_argument("--input", dest="input_opt", help="same as the positional path")
+    p.add_argument("--funder-type", choices=list(FUNDER_EXPECTATIONS), default="generic")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write to file instead of stdout")
+    a = p.parse_args()
+    path = a.input_opt or a.path
+    if not path:
+        print("error: no input file given", file=sys.stderr)
+        return 2
     try:
-        structure = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        r = validate(data, a.funder_type)
     except OSError as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        print(f"error: input is not valid JSON: {e}", file=sys.stderr)
         return 2
-
-    report = validate(structure, args.funder_type)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    out = json.dumps(r, indent=2) if (a.json or a.format == "json") else render_text(r)
+    if a.output:
+        Path(a.output).write_text(out, encoding="utf-8")
+        print(f"wrote {a.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return r["exit_code"]
 
 
 if __name__ == "__main__":

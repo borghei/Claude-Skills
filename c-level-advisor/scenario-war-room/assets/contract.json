@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/scenario_builder.py",
+      "args": [
+        "--name",
+        "Concentration",
+        "--variable",
+        "Top customer churns:20%:25%:90:Renewal call slips past day 60",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "14",
+        "--monthly-burn",
+        "100000"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/scenario_builder.py",
+      "args": [
+        "--name",
+        "Squeeze",
+        "--variable",
+        "Top customer churns:0.4:1.2m:60",
+        "--variable",
+        "Key engineer leaves:0.15:150k:45",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "14",
+        "--monthly-burn",
+        "100000"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/scenario_builder.py",
+      "args": [
+        "--name",
+        "Bad",
+        "--variable",
+        "Top customer churns",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "14",
+        "--monthly-burn",
+        "100000"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/scenario_builder.py",
+      "args": [
+        "--name",
+        "Squeeze",
+        "--variable",
+        "Top customer churns:0.4:1.2m:60",
+        "--format",
+        "json",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "14",
+        "--monthly-burn",
+        "100000"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/impact_matrix_calculator.py",
+      "args": [
+        "--variables",
+        "churn:5%:0.1",
+        "delay:100k:0.15",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "24",
+        "--monthly-burn",
+        "80000"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/impact_matrix_calculator.py",
+      "args": [
+        "--variables",
+        "churn:25%:0.3",
+        "delay:300k:0.3",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "14",
+        "--monthly-burn",
+        "150000"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/impact_matrix_calculator.py",
+      "args": [
+        "--variables",
+        "churn:abc:0.3",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "14",
+        "--monthly-burn",
+        "150000"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/impact_matrix_calculator.py",
+      "args": [
+        "--variables",
+        "churn:25%:0.3",
+        "delay:300k:0.3",
+        "--arr",
+        "2000000",
+        "--runway-months",
+        "14",
+        "--monthly-burn",
+        "150000",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/decision_tree_analyzer.py",
+      "args": [
+        "--decision",
+        "Enter Japan",
+        "--option",
+        "Direct:0.8:2m:-200k",
+        "--option",
+        "Wait:1:0:0"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/decision_tree_analyzer.py",
+      "args": [
+        "--decision",
+        "Enter Japan",
+        "--option",
+        "Direct:0.3:500k:-2m",
+        "--option",
+        "Wait:1:0:0"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/decision_tree_analyzer.py",
+      "args": [
+        "--decision",
+        "Enter Japan",
+        "--option",
+        "Direct:0.6:abc:-2m",
+        "--option",
+        "Wait:1:0:0"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/decision_tree_analyzer.py",
+      "args": [
+        "--decision",
+        "Enter Japan",
+        "--option",
+        "Direct:0.3:500k:-2m",
+        "--option",
+        "Wait:1:0:0",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

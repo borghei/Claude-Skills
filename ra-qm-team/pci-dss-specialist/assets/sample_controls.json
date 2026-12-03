@@ -1,0 +1,127 @@
+{
+  "organization": "Acme Payments",
+  "assessment_date": "2026-03-09",
+  "merchant_level": 2,
+  "requirements": {
+    "1": {
+      "network_segmentation": true,
+      "firewall_rules_documented": true,
+      "waf_deployed": true,
+      "inbound_traffic_restricted": true,
+      "outbound_traffic_restricted": true,
+      "wireless_networks_segmented": true,
+      "firewall_rules_reviewed_6mo": true,
+      "internal_ip_not_disclosed": true,
+      "remote_device_security": true
+    },
+    "2": {
+      "config_standards_defined": true,
+      "default_credentials_changed": true,
+      "unnecessary_services_disabled": true,
+      "hardening_baselines_applied": true,
+      "admin_access_encrypted": true,
+      "single_primary_function": true
+    },
+    "3": {
+      "pan_storage_minimized": true,
+      "pan_masked_when_displayed": true,
+      "pan_encrypted_at_rest": true,
+      "encryption_algorithm": "AES-256",
+      "key_management_procedures": true,
+      "tokenization_implemented": true,
+      "sad_not_stored_after_auth": true,
+      "data_retention_policy": true
+    },
+    "4": {
+      "tls_12_or_higher": true,
+      "strong_cipher_suites": true,
+      "trusted_certificates": true,
+      "hsts_enabled": true,
+      "internal_transmission_encrypted": true,
+      "pan_not_sent_via_messaging": true
+    },
+    "5": {
+      "antimalware_deployed": true,
+      "realtime_scanning_enabled": true,
+      "definitions_current": true,
+      "antimalware_logs_enabled": true,
+      "antimalware_tamper_protected": true,
+      "antiphishing_deployed": true,
+      "removable_media_scanning": true
+    },
+    "6": {
+      "secure_sdlc": true,
+      "developer_training_annual": true,
+      "code_review_before_release": true,
+      "vulnerability_management_process": true,
+      "critical_patches_30_days": true,
+      "waf_blocking_mode": true,
+      "payment_page_scripts_managed": true,
+      "software_inventory": true
+    },
+    "7": {
+      "access_control_model_defined": true,
+      "rbac_implemented": true,
+      "access_approved_by_authorized": true,
+      "access_reviewed_6_months": true,
+      "query_access_restricted": true,
+      "service_account_least_privilege": true
+    },
+    "8": {
+      "unique_ids": true,
+      "no_shared_accounts": true,
+      "mfa_all_cde_access": true,
+      "mfa_admin_access": true,
+      "mfa_remote_access": true,
+      "password_12_chars": true,
+      "account_lockout": true,
+      "service_accounts_managed": true,
+      "mfa_replay_resistant": true
+    },
+    "9": {
+      "facility_entry_controls": true,
+      "visitor_management": true,
+      "physical_access_reviewed": true,
+      "media_physically_secured": true,
+      "media_destroyed": true,
+      "poi_tamper_protection": true,
+      "cctv_deployed": true
+    },
+    "10": {
+      "audit_logs_all_access": true,
+      "audit_logs_admin_actions": true,
+      "log_details_complete": true,
+      "logs_protected": true,
+      "logs_centralized": true,
+      "fim_on_logs": true,
+      "automated_log_review": true,
+      "logs_retained_12_months": true,
+      "ntp_synchronized": true,
+      "security_control_failure_detection": true
+    },
+    "11": {
+      "internal_vuln_scans_quarterly": true,
+      "external_asv_scans_quarterly": true,
+      "external_pen_test_annual": true,
+      "internal_pen_test_annual": true,
+      "segmentation_testing": true,
+      "ids_ips_deployed": true,
+      "fim_deployed": true,
+      "wireless_scanning_quarterly": true,
+      "payment_page_tamper_detection": true
+    },
+    "12": {
+      "security_policy": true,
+      "roles_responsibilities_defined": true,
+      "acceptable_use_policies": true,
+      "targeted_risk_analysis": true,
+      "scope_documented_annually": true,
+      "awareness_training": true,
+      "phishing_training": true,
+      "tpsp_managed": true,
+      "incident_response_plan": true,
+      "irp_includes_unexpected_pan": true,
+      "executive_responsibility": true
+    }
+  }
+}

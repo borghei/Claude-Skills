@@ -41,7 +41,7 @@ Example: If KR1 is "Increase sign-ups by 40%", a counter-metric is "Maintain act
 ### 4. Validate with Tool
 
 ```bash
-python scripts/okr_validator.py --input okrs.json
+python3 scripts/okr_validator.py --input okrs.json
 ```
 
 The validator scores each OKR set and surfaces quality issues: disguised tasks, missing metrics, output-framed key results, or missing counter-metrics.

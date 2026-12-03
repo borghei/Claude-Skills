@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/powershell_generator.py",
+    "scripts/user_management.py",
+    "scripts/tenant_setup.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "provision",
+        "--domain",
+        "contoso.com",
+        "--users",
+        "assets/sample_users.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "provision",
+        "--domain",
+        "contoso.com",
+        "--users",
+        "assets/flawed_users.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "provision",
+        "--domain",
+        "contoso.com",
+        "--users",
+        "assets/malformed_users.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "provision",
+        "--domain",
+        "contoso.com",
+        "--users",
+        "assets/flawed_users.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "audit",
+        "--domain",
+        "contoso.com"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "audit",
+        "--domain",
+        "not_a_domain"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "conditional-access",
+        "--domain",
+        "contoso.com",
+        "--exclude",
+        "breakglass@contoso.com"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "bulk-license",
+        "--domain",
+        "contoso.com",
+        "--csv",
+        "assets/sample_upn_list.csv",
+        "--sku",
+        "SPE_E3"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "bulk-license",
+        "--domain",
+        "contoso.com",
+        "--csv",
+        "assets/sample_users.csv",
+        "--sku",
+        "SPE_E3"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "offboard",
+        "--domain",
+        "contoso.com",
+        "--user",
+        "ada.lovelace@contoso.com"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "offboard",
+        "--domain",
+        "contoso.com",
+        "--user",
+        "bad"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "recommend-license",
+        "--role",
+        "Finance Director",
+        "--department",
+        "Finance",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "setup",
+        "--config",
+        "assets/sample_tenant.json",
+        "--part",
+        "dns",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "setup",
+        "--config",
+        "assets/sample_tenant.json",
+        "--part",
+        "checklist"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "setup",
+        "--config",
+        "assets/malformed_tenant.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "bulk-license",
+        "--domain",
+        "contoso.com",
+        "--csv",
+        "assets/malformed_upn_list.csv",
+        "--sku",
+        "SPE_E3"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "bulk-license",
+        "--domain",
+        "contoso.com",
+        "--csv",
+        "assets/flawed_upn_list.csv",
+        "--sku",
+        "SPE_E3"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "conditional-access",
+        "--domain",
+        "contoso.com",
+        "--exclude",
+        "nonsense"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "setup",
+        "--config",
+        "assets/malformed_tenant_domain.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ms365_cli.py",
+      "args": [
+        "recommend-license",
+        "--role",
+        "xyzzy qwerty"
+      ],
+      "exit": 1
+    }
+  ]
+}

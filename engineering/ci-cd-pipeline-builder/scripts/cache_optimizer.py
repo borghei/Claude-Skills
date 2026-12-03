@@ -107,6 +107,20 @@ def detect_package_managers(text):
     return found
 
 
+_PM_LINE = {"npm": r'npm\s+(ci|install)|package-lock', "pnpm": r'pnpm\s+install|pnpm-lock',
+            "yarn": r'yarn\s+install|yarn\.lock', "pip": r'pip\s+install|requirements',
+            "uv": r'uv\s+(sync|install)|uv\.lock', "poetry": r'poetry\s+install|poetry\.lock',
+            "go": r'go\s+(build|test|vet)|go\.sum', "cargo": r'cargo\s+(build|test)|Cargo\.lock'}
+
+
+def _evidence(text, pm):
+    """First pipeline line that revealed the package manager, with its line number."""
+    for n, line in enumerate(text.splitlines(), 1):
+        if re.search(_PM_LINE.get(pm, pm), line):
+            return f"L{n}: {line.strip()[:70]}"
+    return pm
+
+
 def check_missing_cache(text, platform, package_managers):
     """Identify package managers used without any caching."""
     suggestions = []
@@ -137,9 +151,9 @@ def check_missing_cache(text, platform, package_managers):
                 "type": "missing-cache",
                 "severity": SEVERITY_HIGH,
                 "package_manager": pm,
-                "message": f"No caching detected for {pm}. Dependencies are re-downloaded on every run.",
+                "message": f"No caching detected for {pm}: `{_evidence(text, pm)}`. Dependencies are re-downloaded on every run.",
                 "recommendation": strategy["preferred"],
-                "estimated_savings": "30-120 seconds per job",
+                "estimated_savings": "avoids re-downloading dependencies each run (heuristic; measure with your own run times)",
             })
 
     return suggestions
@@ -159,7 +173,7 @@ def check_cache_key_quality(text, platform):
                     "severity": SEVERITY_HIGH,
                     "message": "Cache key uses github.sha which changes every commit, causing 0% hit rate.",
                     "recommendation": "Use hashFiles('**/lockfile') for dependency caches.",
-                    "estimated_savings": "30-120 seconds per job",
+                    "estimated_savings": "avoids re-downloading dependencies each run (heuristic; measure with your own run times)",
                 })
             if "hashFiles" not in key_expr and "${{" not in key_expr and key_expr.strip().strip("'\""):
                 # Static string key - always same, never invalidated
@@ -168,7 +182,7 @@ def check_cache_key_quality(text, platform):
                     "severity": SEVERITY_MEDIUM,
                     "message": f"Cache key appears static: {key_expr.strip()[:60]}. Cache never invalidates.",
                     "recommendation": "Include hashFiles() of your lockfile so cache refreshes on dependency changes.",
-                    "estimated_savings": "Prevents stale dependency bugs",
+                    "estimated_savings": "prevents stale-dependency bugs (qualitative)",
                 })
 
     if platform == "gitlab-ci":
@@ -180,7 +194,7 @@ def check_cache_key_quality(text, platform):
                     "severity": SEVERITY_HIGH,
                     "message": "Cache key uses $CI_COMMIT_SHA which changes every commit.",
                     "recommendation": "Use $CI_COMMIT_REF_SLUG or Files(['lockfile']) for dependency caches.",
-                    "estimated_savings": "30-120 seconds per job",
+                    "estimated_savings": "avoids re-downloading dependencies each run (heuristic; measure with your own run times)",
                 })
 
     return suggestions
@@ -209,7 +223,7 @@ def check_redundant_installs(text, platform):
                         "Ensure caching is enabled so repeated installs are fast. "
                         "Consider a dedicated setup job with artifact passing for large dependency trees."
                     ),
-                    "estimated_savings": f"{(len(matches) - 1) * 20}-{(len(matches) - 1) * 60} seconds total",
+                    "estimated_savings": "fewer repeated installs (heuristic; measure with your own run times)",
                 })
 
     return suggestions
@@ -231,7 +245,7 @@ def check_docker_cache(text, platform):
             "severity": SEVERITY_MEDIUM,
             "message": "Using 'docker build' without BuildKit/Buildx. No layer caching between runs.",
             "recommendation": "Switch to docker/build-push-action with cache-from: type=gha, cache-to: type=gha,mode=max",
-            "estimated_savings": "1-10 minutes per build depending on image size",
+            "estimated_savings": "avoids re-downloading dependencies each run (heuristic; measure with your own run times)",
         })
     elif has_buildx and not has_cache_from:
         suggestions.append({
@@ -239,7 +253,7 @@ def check_docker_cache(text, platform):
             "severity": SEVERITY_HIGH,
             "message": "Using Buildx but no cache-from/cache-to configured. Docker layers rebuild from scratch.",
             "recommendation": "Add cache-from: type=gha and cache-to: type=gha,mode=max to build-push-action",
-            "estimated_savings": "1-10 minutes per build depending on image size",
+            "estimated_savings": "avoids re-downloading dependencies each run (heuristic; measure with your own run times)",
         })
 
     return suggestions
@@ -262,7 +276,7 @@ def check_missing_restore_keys(text, platform):
                 "    ${{ runner.os }}-npm-\n"
                 "This allows partial cache hits when only some deps change."
             ),
-            "estimated_savings": "10-60 seconds on lockfile changes",
+            "estimated_savings": "avoids re-downloading dependencies each run (heuristic; measure with your own run times)",
         })
 
     return suggestions
@@ -281,23 +295,23 @@ ALL_CHECKS = [
 ]
 
 
+class Unusable(Exception):
+    """Input that cannot be analysed (unreadable, empty, or not a CI pipeline)."""
+
+
 def analyze_file(filepath):
-    """Run all cache optimization checks on a single pipeline file."""
+    """Run all cache optimization checks on a single pipeline file; raises Unusable."""
     filepath = str(filepath)
     try:
         with open(filepath, "r", encoding="utf-8") as f:
             text = f.read()
     except (OSError, UnicodeDecodeError) as exc:
-        return {
-            "file": filepath,
-            "platform": "unknown",
-            "package_managers": [],
-            "suggestions": [{
-                "type": "file-read-error",
-                "severity": SEVERITY_HIGH,
-                "message": str(exc),
-            }],
-        }
+        raise Unusable(f"{filepath}: cannot read ({exc.__class__.__name__})")
+    if not text.strip():
+        raise Unusable(f"{filepath}: file is empty")
+    if detect_platform(filepath, text) == "unknown":
+        raise Unusable(f"{filepath}: not a recognisable GitHub Actions or GitLab CI pipeline "
+                       "(no `runs-on:`, or `stages:` + `script:`)")
 
     platform = detect_platform(filepath, text)
     package_managers = sorted(detect_package_managers(text))
@@ -318,6 +332,7 @@ def analyze_file(filepath):
         "file": filepath,
         "platform": platform,
         "package_managers": package_managers,
+        "lines_read": len(text.splitlines()),
         "suggestions": suggestions,
     }
 
@@ -350,11 +365,11 @@ def format_human(results):
 
     for result in results:
         lines.append(f"\n=== {result['file']} ===")
-        lines.append(f"Platform: {result['platform']}")
+        lines.append(f"Platform: {result['platform']} ({result['lines_read']} lines read)")
         lines.append(f"Package managers detected: {', '.join(result['package_managers']) or 'none'}")
 
         if not result["suggestions"]:
-            lines.append("\n  No optimization suggestions. Caching looks good!")
+            lines.append("\n  No optimization suggestions. No missing or weak caches found.")
             continue
 
         lines.append("")
@@ -370,12 +385,13 @@ def format_human(results):
             lines.append("")
             total_suggestions += 1
 
-    lines.append(f"Total suggestions: {total_suggestions}")
     high_count = sum(
         1 for r in results for s in r["suggestions"] if s["severity"] == SEVERITY_HIGH
     )
     if high_count:
-        lines.append(f"High-priority items: {high_count}")
+        lines.append(f"FIX {high_count} high-priority cache issue(s), {total_suggestions} suggestion(s) in total")
+    else:
+        lines.append(f"PASS (no high-priority cache issues, {total_suggestions} suggestion(s))")
 
     return "\n".join(lines)
 
@@ -386,7 +402,8 @@ def format_human(results):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Analyze CI/CD pipeline configs and suggest caching improvements.",
+        description="Analyze CI/CD pipeline configs and suggest caching improvements. "
+                    "Exit 0 = no high-severity item, 1 = at least one, 2 = unusable input.",
         epilog="Examples:\n"
                "  %(prog)s .github/workflows/ci.yml\n"
                "  %(prog)s --dir .github/workflows/ --json\n"
@@ -395,8 +412,10 @@ def main():
     )
     parser.add_argument("files", nargs="*", help="Pipeline YAML files to analyze")
     parser.add_argument("--dir", help="Directory to scan recursively for YAML files")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
     parser.add_argument("--severity", choices=["high", "medium", "low"],
                         default="low",
                         help="Minimum severity to report (default: low)")
@@ -404,27 +423,41 @@ def main():
 
     files_to_analyze = []
     for f in (args.files or []):
-        files_to_analyze.extend(collect_files(f))
+        found = collect_files(f)
+        if not found:
+            print(f"BLOCKED: '{f}' does not exist or holds no .yml/.yaml files", file=sys.stderr)
+            sys.exit(2)
+        files_to_analyze.extend(found)
     if args.dir:
-        files_to_analyze.extend(collect_files(args.dir))
-
+        found = collect_files(args.dir)
+        if not found:
+            print(f"BLOCKED: '{args.dir}' does not exist or holds no .yml/.yaml files", file=sys.stderr)
+            sys.exit(2)
+        files_to_analyze.extend(found)
     if not files_to_analyze:
-        parser.error("No files provided. Pass YAML files or use --dir.")
+        print("BLOCKED: no files given; pass YAML files or --dir", file=sys.stderr)
+        sys.exit(2)
 
     severity_rank = {"high": 3, "medium": 2, "low": 1}
     min_rank = severity_rank[args.severity]
 
     results = []
     for fpath in files_to_analyze:
-        result = analyze_file(fpath)
+        try:
+            result = analyze_file(fpath)
+        except Unusable as exc:
+            print(f"BLOCKED: {exc}", file=sys.stderr)
+            sys.exit(2)
         result["suggestions"] = [
             s for s in result["suggestions"]
             if severity_rank.get(s["severity"], 0) >= min_rank
         ]
         results.append(result)
 
-    if args.json_output:
-        print(json.dumps(results, indent=2))
+    if args.json_output or args.format == "json":
+        highs = sum(1 for r in results for x in r["suggestions"] if x["severity"] == SEVERITY_HIGH)
+        print(json.dumps({"verdict": "FIX" if highs else "PASS", "high": highs,
+                          "results": results}, indent=2))
     else:
         print(format_human(results))
 

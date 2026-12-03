@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/process_analyzer.py",
+      "args": [
+        "assets/sample_process.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/process_analyzer.py",
+      "args": [
+        "assets/flawed_process.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/process_analyzer.py",
+      "args": [
+        "assets/malformed_process.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/process_analyzer.py",
+      "args": [
+        "assets/flawed_process.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/handoff_analyzer.py",
+      "args": [
+        "assets/sample_process.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/handoff_analyzer.py",
+      "args": [
+        "assets/flawed_process.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/handoff_analyzer.py",
+      "args": [
+        "assets/malformed_process.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/handoff_analyzer.py",
+      "args": [
+        "assets/flawed_process.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/improvement_scorer.py",
+      "args": [
+        "assets/sample_opportunities.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/improvement_scorer.py",
+      "args": [
+        "assets/flawed_opportunities.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/improvement_scorer.py",
+      "args": [
+        "assets/malformed_opportunities.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/improvement_scorer.py",
+      "args": [
+        "assets/flawed_opportunities.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/capture_triage.py",
+      "args": [
+        "--input",
+        "assets/sound_capture_log.json",
+        "--today",
+        "2026-07-21"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/capture_triage.py",
+      "args": [
+        "--input",
+        "assets/flawed_capture_log.json",
+        "--today",
+        "2026-07-21"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/capture_triage.py",
+      "args": [
+        "--input",
+        "assets/malformed_capture_log.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/capture_triage.py",
+      "args": [
+        "--input",
+        "assets/flawed_capture_log.json",
+        "--today",
+        "2026-07-21",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/capture_audit.py",
+      "args": [
+        "--input",
+        "assets/sound_capture_log.json",
+        "--today",
+        "2026-07-21"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/capture_audit.py",
+      "args": [
+        "--input",
+        "assets/flawed_capture_log.json",
+        "--today",
+        "2026-07-21"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/capture_audit.py",
+      "args": [
+        "--input",
+        "assets/malformed_capture_log.json",
+        "--today",
+        "2026-07-21"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/capture_audit.py",
+      "args": [
+        "--input",
+        "assets/flawed_capture_log.json",
+        "--today",
+        "2026-07-21",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

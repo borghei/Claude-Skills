@@ -1,9 +1,10 @@
 ---
 name: cloud-security
 description: >
-  Cloud posture security across AWS, Azure, and GCP — IAM least privilege,
-  public exposure, encryption, logging coverage, landing-zone guardrails. Use
-  when auditing a cloud account, before a production launch, or after a scan.
+  Audits exported AWS, Azure and GCP inventories and IAM exports for public
+  exposure, open ports, missing encryption and logging, wildcard grants and
+  privilege-escalation paths, and exits non-zero on findings. Use when auditing
+  a cloud account, before a production launch, or after a scan.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -79,7 +80,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 python3 engineering/cloud-security/scripts/posture_auditor.py \
   --input engineering/cloud-security/assets/sample_inventory.json \
-  --min-severity high --fail-on critical
+  --min-severity high --fail-on critical   # exit 1 while a critical remains
 ```
 
 ### Workflow 2 — Review IAM for least privilege and escalation paths
@@ -114,11 +115,11 @@ python3 engineering/cloud-security/scripts/iam_least_privilege.py \
 ```bash
 python3 engineering/cloud-security/scripts/posture_auditor.py \
   --input engineering/cloud-security/assets/sample_inventory.json \
-  --format json > /tmp/posture.json
+  --format json > posture.json
 
 python3 engineering/cloud-security/scripts/iam_least_privilege.py \
   --input engineering/cloud-security/assets/sample_iam_export.json \
-  --format json > /tmp/iam.json
+  --format json > iam.json
 ```
 
 ## Decision frameworks
@@ -187,8 +188,9 @@ score below a threshold while one public database sits unremarked.
 |------|---------|
 | `scripts/posture_auditor.py` | Audits a normalized cloud inventory for public exposure, open ingress, unencrypted stores, missing logging, absent backups, and account guardrail gaps; severity-scored with provider-specific remediation |
 | `scripts/iam_least_privilege.py` | Reviews IAM principals for wildcard grants, privilege-escalation paths, over-broad trust, stale credentials, and missing MFA; ranks principals by risk with an effective-privilege tier |
-| `scripts/posture_rules.py` | Rule data behind the posture auditor — severity weights, sensitive-port and data-store vocabularies, account-level guardrail checks, and the provider-specific remediation catalog; `--list-rules` prints them |
-| `scripts/iam_rules.py` | Rule data behind the IAM review — severity weights, admin-grant and write-verb vocabularies, the privilege-escalation path catalog, and the policy-flattening and privilege-tier primitives; `--list-rules` prints them |
+| `scripts/posture_rules.py` | Library: severity weights, sensitive-port and data-store vocabularies, account-level guardrail checks, remediation catalog (not a command) |
+| `scripts/iam_rules.py` | Library: admin-grant and write-verb vocabularies, the privilege-escalation path catalog, policy-flattening and privilege-tier primitives (not a command) |
+| `assets/sound_*.json`, `assets/malformed_*.json` | Clean (exit 0) and unusable (exit 2) samples; `sample_*.json` are the flawed ones (exit 1); `assets/contract.json` declares the runs |
 | `references/cloud-control-catalog.md` | Controls mapped across AWS/Azure/GCP for identity, network, encryption, logging, and resilience, with passing thresholds and severity calibration |
 | `references/landing-zone-and-guardrails.md` | Account topology, preventive vs detective controls, the guardrail baseline per provider, and a five-level posture maturity model |
 | `assets/sample_inventory.json` | Seven-resource AWS inventory exercising every posture check |
@@ -196,10 +198,28 @@ score below a threshold while one public database sits unremarked.
 | `assets/posture_review_template.md` | Review report template structured around decisions rather than finding dumps |
 | `assets/inventory_export_guide.md` | Export schemas, field semantics, per-provider collection commands, and export hygiene rules |
 
-**Exit codes (`posture_auditor.py`, `iam_least_privilege.py`).** `0` no finding at or above the
-`--fail-on` severity (or no `--fail-on` given); `1` input error (missing file, invalid JSON, wrong
-shape); `2` the `--fail-on` threshold was hit. Gate failure is `2`, not `1`, so a launch gate can
-tell "the review found a blocker" from "the review could not run".
+**Exit codes (`posture_auditor.py`, `iam_least_privilege.py`).** `0` no findings (at or above
+`--min-severity`, or `--fail-on` when given); `1` findings the user must act on; `2` unusable input
+(missing file, invalid JSON, wrong shape, empty `resources`/`principals`). A launch gate can tell
+"blocker found" (1) from "review could not run" (2). Fields missing from the export are listed under
+`NOT ASSESSED`, never scored as failures. The 0-100 posture score is a heuristic (100 minus severity
+weights); gate on the critical count. `--list-rules` on either tool prints the tunable rule inputs.
+
+## Real output
+
+```bash
+python3 engineering/cloud-security/scripts/posture_auditor.py \
+  engineering/cloud-security/assets/sample_inventory.json --min-severity critical
+```
+
+```
+Cloud posture audit — AWS account 412900771003
+Read: 7 resources. Heuristic posture score: 0/100 (critical — do not treat this environment as production-ready)
+[CRITICAL] CS-001  acme-customer-exports
+           evidence: public=true, classification=confidential
+...
+FIX 5 findings
+```
 
 ## Scope & Limitations
 

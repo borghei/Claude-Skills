@@ -1,0 +1,14 @@
+{
+  "quarter": "Q1 2027",
+  "product_contribution": 1.5,
+  "teams": [{"name": "Growth", "keywords": ["signup"]}, {"name": "Mobile", "keywords": ["ios"]}],
+  "company": {"objectives": [
+    {"id": "CO-1", "title": "Grow", "key_results": [
+      {"id": "CO-1-KR1", "title": "Launch the new onboarding flow", "current": 0, "target": 1, "unit": "flow"},
+      {"id": "CO-1-KR2", "title": "Improve signup conversion", "current": 12, "target": 12, "unit": "%"}
+    ]},
+    {"id": "CO-2", "title": "Retain customers", "key_results": [
+      {"id": "CO-2-KR1", "title": "Reduce churn", "current": "high", "target": "low"}
+    ]}
+  ]}
+}

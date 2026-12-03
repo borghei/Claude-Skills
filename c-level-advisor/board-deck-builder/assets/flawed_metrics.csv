@@ -1,0 +1,5 @@
+name,actual,target,previous,direction,format,owner
+ARR,2000000,2300000,1970000,higher_is_better,currency,CRO
+Trial conversion,0.04,0.05,0.05,higher_is_better,percent,CMO
+Burn Multiple,2.9,2.0,2.1,lower_is_better,ratio,CFO
+Runway,10,18,19,higher_is_better,months,CFO

@@ -1,0 +1,14 @@
+{
+  "submission_type": "510k_traditional",
+  "device_name": "ExampleFlow infusion pump",
+  "product_code": "FRN",
+  "predicate_device": {"name": "Predicate pump", "k_number": "K000000"},
+  "milestones": {
+    "predicate_identified": "2026-01-10",
+    "testing_complete": "2026-02-20",
+    "documentation_complete": "2026-03-05",
+    "submission_sent": "2026-03-10",
+    "acknowledgment_received": "2026-03-12",
+    "acceptance_decision": "2026-03-25"
+  }
+}

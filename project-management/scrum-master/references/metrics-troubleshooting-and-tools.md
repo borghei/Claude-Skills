@@ -39,39 +39,44 @@ Read this when setting team targets, diagnosing a sprint-analytics problem, chec
 
 ## Tool Reference
 
+All four tools exit `0` (no findings), `1` (findings; each quotes the input, names the threshold and gives a fix) or `2` (unusable input, one-line message). Every tool takes `--format text|json` (`--json` is an alias). Thresholds are internal heuristics unless a source is named.
+
 ### velocity_analyzer.py
 
-Analyzes sprint velocity data with trend detection, Monte Carlo forecasting, and anomaly identification.
+Trend, volatility, outliers, delivered-vs-planned and a seeded Monte Carlo forecast. A forecast key such as `85%` is the total reached or beaten in 85% of runs, so higher confidence gives a lower total. Prints a paste-ready next-sprint commitment.
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `data_file` | positional | (required) | Path to JSON file containing sprint data |
-| `--format` | choice | `text` | Output format: `text` or `json` |
+| `data_file` | positional | (required) | JSON with `sprints[]` (`sprint_number`, `planned_points`, `completed_points` required) |
+| `--format` | choice | `text` | `text` or `json` |
+| `--sprints-ahead` | int | `6` | Sprints in the total forecast |
+| `--seed` | int | `42` | Monte Carlo seed, so output is repeatable |
 
 ### sprint_health_scorer.py
 
-Scores sprint health across 6 weighted dimensions with composite grading and recommendations.
+Six weighted dimensions (heuristic weights and thresholds). A dimension without data is reported as not scored and left out of the overall score; if under 50% of the weight has data the result is "insufficient data". One finding per dimension below 70.
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `data_file` | positional | (required) | Path to JSON file containing sprint health data |
-| `--format` | choice | `text` | Output format: `text` or `json` |
+| `data_file` | positional | (required) | JSON with `sprints[]`, optionally `stories`, `blockers` (with `resolution_days`), `ceremonies`, `added_points`/`removed_points` |
+| `--format` | choice | `text` | `text` or `json` |
 
 ### retrospective_analyzer.py
 
-Processes retrospective data to track action item completion, identify recurring themes, and assess team maturity.
+Action-item follow-through (items from the latest retro are not yet due), overdue items, missing owners or dates, and problems that recur in `to_improve`. No maturity score: it could not tell a good team from a bad one.
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `data_file` | positional | (required) | Path to JSON file containing retrospective data |
-| `--format` | choice | `text` | Output format: `text` or `json` |
+| `data_file` | positional | (required) | JSON with `retrospectives[]`; `team_info.size` enables attendance |
+| `--format` | choice | `text` | `text` or `json` |
+| `--as-of` | date | latest retro date | `YYYY-MM-DD` reference date for overdue items |
 
 ### sprint_capacity_calculator.py
 
-Calculates sprint capacity accounting for ceremony overhead, PTO, allocation percentages, and focus factor.
+Net hours from days, PTO, allocation and ceremony time; story points only when `historical_velocity` and `historical_net_hours` are both given.
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `data_file` | positional | (optional) | Path to JSON file containing team capacity data |
-| `--format` | choice | `text` | Output format: `text` or `json` |
-| `--demo` | flag | off | Run with built-in sample data |
+| `data_file` | positional | (optional) | JSON with `sprint_length_days` and `team_members[]` (all four numeric fields required) |
+| `--format` | choice | `text` | `text` or `json` |
+| `--demo` | flag | off | Built-in roster, output labelled DEMO DATA |

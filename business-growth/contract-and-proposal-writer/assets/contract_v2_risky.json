@@ -1,0 +1,20 @@
+{
+  "metadata": {
+    "version": "v3"
+  },
+  "clauses": {
+    "parties": "Acme GmbH, Berlin and Northwind Studio LLC, Wilmington DE",
+    "scope_of_work": "Build the customer portal described in Annex A: login, invoices, support tickets.",
+    "acceptance_criteria": "Client accepts in writing within 10 business days of delivery or lists defects.",
+    "payment_terms": "50% on signing, 25% at beta, 25% on acceptance; net 30.",
+    "ip_assignment": "On full payment Provider assigns all rights in the deliverables to Client.",
+    "confidentiality": "Three years after termination; trade secrets as long as they stay secret.",
+    "liability_cap": "Uncapped liability for Provider.",
+    "termination": "For cause after 14 days' cure notice; for convenience on 30 days' notice.",
+    "change_order": "Scope changes need a written change order signed by both parties.",
+    "governing_law": "Delaware law; AAA arbitration seated in Wilmington.",
+    "force_majeure": "Neither party is liable for delay from events beyond its reasonable control.",
+    "warranties": "Work conforms to Annex A for 90 days after acceptance.",
+    "non_compete": "Provider shall not work for any competitor worldwide for 5 years."
+  }
+}

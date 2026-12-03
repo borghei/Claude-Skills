@@ -1,0 +1,48 @@
+{
+  "stories": [
+    {
+      "id": "S-1",
+      "title": "Export search results as CSV",
+      "why": "Power users export results to feed downstream workflows, which reduces support tickets from manual copy-paste.",
+      "what": "Users can download the current result list as a CSV file so they can use it in other tools.",
+      "acceptance_criteria": [
+        "Button is visible on the page when results exist",
+        "Downloaded file matches on-screen columns and order",
+        "Export is capped at 10K rows with a visible notice",
+        "Filename follows search-results-YYYY-MM-DD.csv"
+      ],
+      "estimate_days": 3,
+      "dependencies": []
+    },
+    {
+      "id": "S-2",
+      "title": "Lock accounts after repeated failed logins",
+      "why": "Credential-stuffing attempts raise the risk of account takeover and increase customer support tickets after incidents.",
+      "what": "After repeated failed sign-ins the account is locked for a cooling-off period and the owner is told by email.",
+      "acceptance_criteria": [
+        "5th failed login in 10 minutes returns HTTP 423",
+        "Locked account unlocks automatically after 15 minutes",
+        "Owner receives lock notice email within 1 minute",
+        "Successful login resets the failure counter"
+      ],
+      "estimate_days": 4,
+      "dependencies": [
+        "S-1"
+      ]
+    },
+    {
+      "id": "S-3",
+      "title": "Show trial days remaining in the header",
+      "why": "Trial users who do not see their deadline convert less, so a visible countdown should lift conversion to paid plans.",
+      "what": "Trial accounts see a badge in the app header with the number of days left and a link to upgrade.",
+      "acceptance_criteria": [
+        "Badge shows N days left for trial accounts",
+        "Badge is hidden for paid accounts",
+        "Badge turns red at 3 days",
+        "Upgrade link opens the billing page"
+      ],
+      "estimate_days": 2,
+      "dependencies": []
+    }
+  ]
+}

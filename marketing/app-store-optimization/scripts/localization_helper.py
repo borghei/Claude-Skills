@@ -1,6 +1,24 @@
+#!/usr/bin/env python3
 """
-Localization helper module for App Store Optimization.
-Manages multi-language ASO optimization strategies.
+Localization checks for App Store Optimization.
+Validates your translated store metadata per locale (character limits, leftover placeholders,
+untranslated fields, excessive punctuation) and writes a translator brief with length budgets for
+locales you plan to add.
+
+Usage:
+    python3 localization_helper.py locales.json
+    python3 localization_helper.py locales.json --format json
+
+Input (JSON):
+    {"platform": "apple" | "google", "source_language": "en-US",
+     "source": {"title": "...", "subtitle": "...", "keywords": "...", "description": "..."},
+     "locales": {"de-DE": {"title": "...", ...}, "ja-JP": {...}},     # translations to check
+     "planned_locales": ["fr-FR", "pt-BR"]}                          # optional: translator brief
+
+The text-expansion multipliers (German x1.3, French x1.2, Japanese x0.7, ...) are internal
+heuristics for briefing translators, not measurements.
+
+Exit codes: 0 every translation fits and is complete, 1 findings, 2 unusable input.
 """
 
 from typing import Dict, List, Any, Optional, Tuple
@@ -586,3 +604,140 @@ def plan_localization_strategy(
         'target_markets': target_markets,
         'roi_analysis': roi_analysis
     }
+
+
+# --------------------------------------------------------------------------- command line
+
+LIMITS = {'apple': {'title': 30, 'subtitle': 30, 'description': 4000, 'keywords': 100},
+          'google': {'title': 50, 'short_description': 80, 'description': 4000}}
+
+
+def main() -> int:
+    import re
+    from aso_cli import InputError, base_parser, build_report, clip, emit, finding, load_input, require_object, trim_to_limit
+
+    parser = base_parser(
+        "Validate translated store metadata per locale and brief translators for planned locales.",
+        "locales JSON: {platform, source_language, source, locales, planned_locales}",
+    )
+    args = parser.parse_args()
+    data = require_object(load_input(args.input), 'input')
+    platform = {'ios': 'apple', 'android': 'google'}.get(str(data.get('platform', '')).lower(),
+                                                          str(data.get('platform', '')).lower())
+    if platform not in LIMITS:
+        raise InputError(f"platform must be apple or google, got {data.get('platform')!r}")
+    limits = LIMITS[platform]
+    source = data.get('source')
+    if not isinstance(source, dict) or not any(isinstance(source.get(f), str) for f in limits):
+        raise InputError(f"'source' must be an object with at least one of {', '.join(limits)}")
+    locales = data.get('locales') or {}
+    planned = data.get('planned_locales') or []
+    if not isinstance(locales, dict) or not isinstance(planned, list):
+        raise InputError("'locales' must be an object of locale: fields, 'planned_locales' a list")
+    if not locales and not planned:
+        raise InputError("nothing to check: give 'locales' (translations) and/or 'planned_locales'")
+    src_lang = str(data.get('source_language') or 'en-US')
+    code_re = re.compile(r'^[a-z]{2,3}(-[A-Za-z]{2,4})?$')
+
+    helper = LocalizationHelper(str(data.get('category', 'general')))
+    findings: List[Dict[str, Any]] = []
+    not_read: List[str] = []
+    src = {f: v for f, v in source.items() if f in limits and isinstance(v, str) and v.strip()}
+    for f in source:
+        if f not in limits:
+            not_read.append(f"source.{f}: not a {platform} field ({', '.join(limits)})")
+
+    checked = {}
+    for loc, fields in locales.items():
+        if not code_re.match(str(loc)):
+            not_read.append(f"locales.{loc}: not a locale code like de-DE")
+            continue
+        if not isinstance(fields, dict):
+            not_read.append(f"locales.{loc}: expected an object of field: text")
+            continue
+        texts = {f: v for f, v in fields.items() if f in limits and isinstance(v, str)}
+        for f in fields:
+            if f not in limits:
+                not_read.append(f"locales.{loc}.{f}: not a {platform} field")
+        val = helper.validate_translations(texts, loc, platform)
+        checked[loc] = {f: v['length'] for f, v in val['field_validations'].items()}
+        for f, v in val['field_validations'].items():
+            if not v['is_valid']:
+                cut = trim_to_limit(v['text'], v['limit'])
+                if '[' in v['text'] or '{' in v['text'] or 'TODO' in v['text'].upper():
+                    fix = (f"Have the {loc} translator write the final {f} in at most {v['limit']} chars "
+                           f"(the current text still holds a placeholder).")
+                else:
+                    fix = (f"Replace {loc} {f} with \"{clip(cut, 160)}\" ({len(cut)} chars) or ask the translator "
+                           f"for a shorter rendering.")
+                findings.append(finding(
+                    'over-limit', f"{loc}.{f}", f"{v['length']} chars: \"{clip(v['text'], 90)}\"",
+                    f"{platform} limit for {f} is {v['limit']} characters", fix, impact=5))
+        for f, text in texts.items():
+            if '[' in text or '{' in text or 'TODO' in text.upper():
+                token = re.search(r'\[[^\]]*\]|\{[^}]*\}|TODO', text, re.I)
+                findings.append(finding(
+                    'placeholder', f"{loc}.{f}", f"\"{token.group(0) if token else clip(text, 60)}\" in "
+                    f"\"{clip(text, 80)}\"", 'no brackets, braces or TODO left in store text',
+                    f"Replace {token.group(0) if token else 'the placeholder'} in {loc} {f} with the final text.",
+                    impact=4))
+            if text.count('!') > 3:
+                calmer = re.sub(r'!+', '.', text)
+                findings.append(finding(
+                    'excessive-punctuation', f"{loc}.{f}", f"{text.count('!')} exclamation marks",
+                    'more than 3 exclamation marks in one field (internal heuristic)',
+                    f"Use \"{clip(calmer, 120)}\" (exclamation marks replaced with full stops).", impact=1))
+        for f in src:
+            if f not in texts or not texts[f].strip():
+                findings.append(finding(
+                    'untranslated-field', f"{loc}.{f}", 'missing', f"every source field ({', '.join(src)}) "
+                    f"needs a {loc} version", f"Translate {f} for {loc}: source is \"{clip(src[f], 80)}\" "
+                    f"({len(src[f])} chars, limit {limits[f]}).", impact=3))
+
+    brief = []
+    for loc in planned:
+        if not code_re.match(str(loc)):
+            not_read.append(f"planned_locales: '{loc}' is not a locale code like fr-FR")
+            continue
+        est = helper.translate_metadata(src, src_lang, str(loc), platform)
+        mult = est['character_multiplier']
+        for f, info in est['localized_fields'].items():
+            budget = info['character_limit']
+            brief.append({'locale': loc, 'field': f, 'source_length': info['original_length'],
+                          'estimated_length': info['estimated_target_length'], 'limit': budget,
+                          'multiplier': mult})
+            if not info['fits_within_limit']:
+                findings.append(finding(
+                    'may-overflow', f"{loc}.{f}",
+                    f"source {info['original_length']} chars x {mult} = ~{info['estimated_target_length']} "
+                    f"(limit {budget})", f"estimated length over the {budget}-char limit",
+                    f"Brief the {loc} translator: {f} must stay under {budget} chars; aim for {budget - 3} and keep "
+                    f"the first keyword.", impact=2, heuristic=True))
+
+    result = {'platform': platform, 'limits': limits, 'checked_lengths': checked, 'translator_brief': brief}
+    report = build_report('localization_helper', args.input,
+                          {'platform': platform, 'source fields': len(src), 'locales checked': len(checked),
+                           'planned locales': len(planned)},
+                          not_read, findings, result)
+
+    def render(r: Dict[str, Any]) -> List[str]:
+        out = []
+        if r['checked_lengths']:
+            fields = list(r['limits'])
+            out += ['Lengths by locale:', '', '| Locale | ' + ' | '.join(f"{f} (max {r['limits'][f]})" for f in fields) + ' |',
+                    '|---|' + '---:|' * len(fields)]
+            for loc, lens in r['checked_lengths'].items():
+                out.append(f"| {loc} | " + ' | '.join(str(lens.get(f, '-')) for f in fields) + ' |')
+        if r['translator_brief']:
+            out += ['', 'Translator brief (paste-ready):', '', '| Locale | Field | Source chars | Est. chars | Limit |',
+                    '|---|---|---:|---:|---:|']
+            out.extend(f"| {b['locale']} | {b['field']} | {b['source_length']} | ~{b['estimated_length']} "
+                       f"(x{b['multiplier']}) | {b['limit']} |" for b in r['translator_brief'])
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

@@ -1,213 +1,149 @@
 #!/usr/bin/env python3
-"""Viral Coefficient Calculator - Calculate and forecast viral growth metrics.
+"""Viral Coefficient Calculator - K-factor from real referral counts, with a cohort forecast.
 
-Computes K-factor, viral cycle time, effective viral rate, and forecasts
-user growth from referral data.
+K = (invites sent / users) x (converted invites / invites sent). The forecast uses a cohort
+model: each cycle, the users acquired in the previous cycle send invites. It ignores churn.
+
+Exit codes: 0 K at or above the target, 1 K below target (findings), 2 unusable input.
 
 Usage:
-    python viral_coefficient_calculator.py referral_data.json
-    python viral_coefficient_calculator.py referral_data.json --json
-    python viral_coefficient_calculator.py --invites 5000 --conversions 800 --users 2000 --cycle-days 7
+    python3 viral_coefficient_calculator.py referral.json
+    python3 viral_coefficient_calculator.py --users 2000 --invites 5000 --conversions 800 --cycle-days 7
 """
-
 import argparse
+import math
 import json
 import sys
-import math
+
+# Heuristic bands of this tool (not an external benchmark): used only to label K.
+DEFAULT_TARGET = 0.5
 
 
-def calculate_viral_metrics(total_users, invites_sent, invite_conversions,
-                            cycle_time_days, time_period_days=30):
-    """Calculate comprehensive viral growth metrics."""
-    # K-factor = invites per user * conversion rate of invites
-    invites_per_user = invites_sent / max(total_users, 1)
-    invite_conversion_rate = invite_conversions / max(invites_sent, 1)
-    k_factor = invites_per_user * invite_conversion_rate
-
-    # Effective viral rate (accounts for cycle time)
-    cycles_per_period = time_period_days / max(cycle_time_days, 1)
-
-    # Branching factor (how many users each cohort eventually creates)
-    # For K < 1: total = 1 / (1 - K) [geometric series]
-    if k_factor < 1:
-        branching_factor = 1 / (1 - k_factor)
+def analyze(users, invites, conversions, cycle_days, target):
+    ipu = invites / users
+    conv = conversions / invites if invites else 0.0
+    k = ipu * conv
+    res = {"inputs": {"users": users, "invites": invites, "conversions": conversions,
+                      "cycle_days": cycle_days, "target_k": target},
+           "metrics": {"k_factor": round(k, 3), "invites_per_user": round(ipu, 3),
+                       "invite_conversion_rate": round(conv, 4),
+                       "branching_factor": round(1 / (1 - k), 2) if k < 1 else None}}
+    findings = []
+    if k < target:
+        need_ipu = target / conv if conv else None
+        need_conv = target / ipu if ipu else None
+        parts = []
+        if need_ipu:
+            parts.append(f"raise invites per user from {ipu:.2f} to {need_ipu:.2f} at the current {conv:.1%} conversion")
+        if need_conv and need_conv <= 1:
+            parts.append(f"or raise invite conversion from {conv:.1%} to {need_conv:.1%} at the current {ipu:.2f} invites per user")
+        findings.append({"rule": f"K below target {target} (target is a heuristic; amplification only)",
+                         "quote": f"K={k:.3f} = {ipu:.2f} invites/user x {conv:.1%} conversion "
+                                  f"({invites} invites, {conversions} converted, {users} users)",
+                         "fix": "To reach K=%s: %s." % (target, "; ".join(parts) or "no invites converted yet: fix the invite flow before modelling")})
+    if cycle_days:
+        cohort, rows, total = float(users), [], float(users)
+        milestones, last_mo = {}, 0
+        for c in range(1, 121):
+            cohort *= k
+            total += cohort
+            for m in (2, 5, 10):
+                if m not in milestones and total >= users * m:
+                    milestones[m] = c * cycle_days
+            mo = int(c * cycle_days // 30)
+            if mo > last_mo and mo <= 12:
+                rows.append({"month": mo, "total_users": int(total), "new_in_cycle": int(cohort)})
+                last_mo = mo
+        res["forecast"] = rows
+        res["milestones_days"] = {f"{m}x": milestones.get(m) for m in (2, 5, 10)}
+        res["forecast_note"] = "Cohort model, no churn, no paid acquisition; seed = all current users invite once."
+        if k < 1:
+            res["forecast_ceiling"] = int(users * 1 / (1 - k))
     else:
-        branching_factor = float("inf")  # True viral growth
+        res["forecast"] = None
+        res["forecast_note"] = "cycle_days not provided: forecast skipped (not defaulted)."
+    res["findings"] = findings
+    res["next_actions"] = ([f["fix"] for f in findings] + ["Instrument invite -> signup per channel to confirm conversion."])[:3]
+    res["verdict"] = "PASS" if not findings else f"FIX {len(findings)} issues"
+    return res
 
-    # Forecast: users after N cycles
-    forecast = []
-    users = total_users
-    for cycle in range(1, int(cycles_per_period * 12) + 1):
-        new_users = int(users * k_factor)
-        users += new_users
-        month = cycle * cycle_time_days / 30
-        if cycle % max(1, int(cycles_per_period)) == 0:
-            forecast.append({
-                "month": round(month),
-                "total_users": users,
-                "new_from_viral": new_users,
-            })
 
-    # Time to reach milestones
-    milestones = {}
-    if k_factor > 0:
-        for target_multiple in [2, 5, 10]:
-            target = total_users * target_multiple
-            if k_factor >= 1:
-                # Exponential growth
-                cycles_needed = math.log(target / total_users) / math.log(1 + k_factor)
-                days_needed = cycles_needed * cycle_time_days
-                milestones[f"{target_multiple}x_users"] = {
-                    "target": target,
-                    "estimated_days": round(days_needed),
-                    "estimated_months": round(days_needed / 30, 1),
-                }
-            elif k_factor > 0:
-                # Will the geometric series reach the target?
-                max_reachable = total_users * branching_factor
-                if max_reachable >= target:
-                    # Approximate time
-                    cycles_needed = math.log(1 - (target / max_reachable)) / math.log(k_factor)
-                    days_needed = abs(cycles_needed) * cycle_time_days
-                    milestones[f"{target_multiple}x_users"] = {
-                        "target": target,
-                        "estimated_days": round(days_needed),
-                        "estimated_months": round(days_needed / 30, 1),
-                    }
-                else:
-                    milestones[f"{target_multiple}x_users"] = {
-                        "target": target,
-                        "estimated_days": None,
-                        "note": f"K-factor too low. Max reachable: {int(max_reachable):,}",
-                    }
-
-    # Assessment
-    if k_factor >= 1.0:
-        assessment = "TRUE VIRAL GROWTH: Each user brings more than one new user. Growth is exponential."
-    elif k_factor >= 0.7:
-        assessment = "STRONG VIRAL BOOST: Significant viral amplification of paid/organic acquisition."
-    elif k_factor >= 0.4:
-        assessment = "MODERATE VIRAL EFFECT: Viral referrals supplement other channels meaningfully."
-    elif k_factor >= 0.1:
-        assessment = "WEAK VIRAL EFFECT: Minimal viral contribution. Focus on improving invite UX and conversion."
+def render(r):
+    m = r["metrics"]
+    out = ["VIRAL COEFFICIENT",
+           f"Read: {r['inputs']['users']} users, {r['inputs']['invites']} invites, {r['inputs']['conversions']} conversions",
+           f"K-factor {m['k_factor']} = {m['invites_per_user']} invites/user x {m['invite_conversion_rate']:.1%} conversion"]
+    if r.get("forecast"):
+        out.append(r["forecast_note"])
+        out += [f"  month {f['month']:>3}: {f['total_users']:>10,} users" for f in r["forecast"]]
+        out.append("  milestones (days): " + ", ".join(f"{k}={v or 'never in 120 cycles'}" for k, v in r["milestones_days"].items()))
+        if "forecast_ceiling" in r:
+            out.append(f"  ceiling without new seeding: {r['forecast_ceiling']:,}")
     else:
-        assessment = "NO MEANINGFUL VIRALITY: Consider implementing referral incentives or in-product sharing."
-
-    # Improvement scenarios
-    scenarios = []
-    for improve_invites in [1.0, 1.25, 1.5]:
-        for improve_conv in [1.0, 1.25, 1.5]:
-            if improve_invites == 1.0 and improve_conv == 1.0:
-                continue
-            new_ipu = invites_per_user * improve_invites
-            new_conv = min(1.0, invite_conversion_rate * improve_conv)
-            new_k = new_ipu * new_conv
-            scenarios.append({
-                "invites_per_user_change": f"+{int((improve_invites - 1) * 100)}%",
-                "conversion_change": f"+{int((improve_conv - 1) * 100)}%",
-                "new_k_factor": round(new_k, 3),
-                "improvement": f"+{round((new_k - k_factor) / max(k_factor, 0.001) * 100)}%",
-            })
-
-    return {
-        "metrics": {
-            "k_factor": round(k_factor, 3),
-            "invites_per_user": round(invites_per_user, 2),
-            "invite_conversion_rate": round(invite_conversion_rate, 4),
-            "cycle_time_days": cycle_time_days,
-            "branching_factor": round(branching_factor, 2) if branching_factor != float("inf") else "infinite",
-            "cycles_per_month": round(30 / max(cycle_time_days, 1), 1),
-        },
-        "assessment": assessment,
-        "is_truly_viral": k_factor >= 1.0,
-        "forecast": forecast[:12],
-        "milestones": milestones,
-        "improvement_scenarios": scenarios,
-    }
+        out.append(r["forecast_note"])
+    for f in r["findings"]:
+        out.append(f"Finding: {f['rule']}\n  input: {f['quote']}\n  fix: {f['fix']}")
+    out.append("Next actions:")
+    out += [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out.append(r["verdict"])
+    return "\n".join(out)
 
 
-def format_report(result):
-    """Format human-readable report."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("VIRAL COEFFICIENT ANALYSIS")
-    lines.append("=" * 60)
-
-    m = result["metrics"]
-    lines.append(f"K-Factor:                {m['k_factor']}")
-    lines.append(f"Invites per user:        {m['invites_per_user']}")
-    lines.append(f"Invite conversion rate:  {m['invite_conversion_rate']:.1%}")
-    lines.append(f"Cycle time:              {m['cycle_time_days']} days")
-    lines.append(f"Branching factor:        {m['branching_factor']}")
-    lines.append(f"Cycles per month:        {m['cycles_per_month']}")
-    lines.append("")
-    lines.append(f"Assessment: {result['assessment']}")
-    lines.append("")
-
-    # Forecast
-    if result["forecast"]:
-        lines.append("--- GROWTH FORECAST ---")
-        lines.append(f"{'Month':>6} {'Users':>12} {'New Viral':>12}")
-        lines.append("-" * 35)
-        for f in result["forecast"]:
-            lines.append(f"{f['month']:>6} {f['total_users']:>12,} {f['new_from_viral']:>12,}")
-        lines.append("")
-
-    # Milestones
-    if result["milestones"]:
-        lines.append("--- GROWTH MILESTONES ---")
-        for label, data in result["milestones"].items():
-            if data.get("estimated_days"):
-                lines.append(f"  {label}: ~{data['estimated_months']} months ({data['estimated_days']} days)")
-            elif data.get("note"):
-                lines.append(f"  {label}: {data['note']}")
-        lines.append("")
-
-    # Improvement scenarios
-    if result["improvement_scenarios"]:
-        lines.append("--- IMPROVEMENT SCENARIOS ---")
-        lines.append(f"{'Invites':>10} {'Conv':>10} {'New K':>8} {'Change':>10}")
-        for s in result["improvement_scenarios"]:
-            lines.append(f"{s['invites_per_user_change']:>10} {s['conversion_change']:>10} {s['new_k_factor']:>8} {s['improvement']:>10}")
-
-    return "\n".join(lines)
+class _OneLineParser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"Error: {message}", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Calculate viral growth metrics")
-    parser.add_argument("input", nargs="?", help="JSON file with referral data")
-    parser.add_argument("--invites", type=int, help="Total invites sent")
-    parser.add_argument("--conversions", type=int, help="Invites that converted")
-    parser.add_argument("--users", type=int, help="Total users who could invite")
-    parser.add_argument("--cycle-days", type=int, default=7, help="Viral cycle time in days")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    args = parser.parse_args()
-
-    if args.input:
+    p = _OneLineParser(description="Compute K-factor from referral data")
+    p.add_argument("input", nargs="?", help="JSON file: users, invites, conversions[, cycle_days]")
+    p.add_argument("--input", dest="input_opt")
+    p.add_argument("--users", type=int, help="users who could invite")
+    p.add_argument("--invites", type=int, help="invites sent")
+    p.add_argument("--conversions", type=int, help="invites that converted")
+    p.add_argument("--cycle-days", type=float, help="days per viral cycle (omit to skip forecast)")
+    p.add_argument("--target-k", type=float, default=DEFAULT_TARGET, help=f"K to compare against (default {DEFAULT_TARGET}, heuristic)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_const", const="json", dest="format")
+    a = p.parse_args()
+    d = {"users": a.users, "invites": a.invites, "conversions": a.conversions, "cycle_days": a.cycle_days}
+    path = a.input_opt or a.input
+    if path:
         try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-
-        result = calculate_viral_metrics(
-            data.get("total_users", 1000),
-            data.get("invites_sent", 0),
-            data.get("invite_conversions", 0),
-            data.get("cycle_time_days", 7),
-        )
-    elif args.invites and args.conversions and args.users:
-        result = calculate_viral_metrics(args.users, args.invites, args.conversions, args.cycle_days)
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_report(result))
+            if path == "-":
+                raw = json.load(sys.stdin)
+            else:
+                with open(path, encoding="utf-8") as fh:
+                    raw = json.load(fh)
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            print(f"Error: cannot read {path} as JSON: {e}", file=sys.stderr)
+            return 2
+        if not isinstance(raw, dict):
+            print("Error: JSON must be an object", file=sys.stderr)
+            return 2
+        for k in d:
+            if raw.get(k) is not None:
+                d[k] = raw[k]
+    missing = [k for k in ("users", "invites", "conversions") if d[k] is None]
+    if missing:
+        print("Error: missing " + ", ".join(missing) + " (give a JSON file or --users --invites --conversions)", file=sys.stderr)
+        return 2
+    for k in ("users", "invites", "conversions"):
+        if isinstance(d[k], bool) or not isinstance(d[k], (int, float)) or not math.isfinite(d[k]) or d[k] < 0:
+            print(f"Error: {k} must be a non-negative number, got {d[k]!r}", file=sys.stderr)
+            return 2
+    if d["users"] <= 0 or d["conversions"] > d["invites"]:
+        print("Error: need users > 0 and conversions <= invites", file=sys.stderr)
+        return 2
+    cd = d["cycle_days"]
+    if cd is not None and (isinstance(cd, bool) or not isinstance(cd, (int, float)) or cd <= 0):
+        print("Error: cycle_days must be > 0", file=sys.stderr)
+        return 2
+    r = analyze(d["users"], d["invites"], d["conversions"], cd, a.target_k)
+    print(json.dumps(r, indent=2) if a.format == "json" else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/investor_update_validator.py",
+      "args": [
+        "assets/sample_update.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/investor_update_validator.py",
+      "args": [
+        "assets/flawed_update.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/investor_update_validator.py",
+      "args": [
+        "assets/malformed_update.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/investor_update_validator.py",
+      "args": [
+        "assets/flawed_update.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/headline_analyzer.py", "args": ["assets/sample_headlines.txt"], "exit": 0},
+    {"tool": "scripts/headline_analyzer.py", "args": ["assets/flawed_headlines.txt"], "exit": 1},
+    {"tool": "scripts/headline_analyzer.py", "args": ["assets/malformed_headlines.txt"], "exit": 2},
+    {"tool": "scripts/headline_analyzer.py", "args": ["assets/flawed_headlines.txt", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/headline_analyzer.py", "args": ["--headline", "How to Cut Cloud Costs by 30% in 90 Days", "--keyword", "cloud bill"], "exit": 1},
+    {"tool": "scripts/content_brief_generator.py", "args": ["--keyword", "cloud cost optimization", "--audience", "FinOps leads"], "exit": 0},
+    {"tool": "scripts/content_brief_generator.py", "args": ["--keyword", "best CRM for startups", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/content_brief_generator.py", "args": ["--keyword", "  "], "exit": 2},
+    {"tool": "scripts/content_calendar_planner.py", "args": ["assets/sample_topics.csv", "--start", "2026-01-05", "--weeks", "8"], "exit": 0},
+    {"tool": "scripts/content_calendar_planner.py", "args": ["assets/flawed_topics.csv", "--start", "2026-01-05", "--weeks", "4"], "exit": 1},
+    {"tool": "scripts/content_calendar_planner.py", "args": ["assets/malformed_topics.csv"], "exit": 2},
+    {"tool": "scripts/content_calendar_planner.py", "args": ["assets/flawed_topics.csv", "--start", "2026-01-05", "--weeks", "4", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

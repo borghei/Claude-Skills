@@ -1,0 +1,4 @@
+{"parent_brand": "TechCorp", "brands": [
+ {"name": "TechCorp Analytics", "category": "analytics", "audiences": ["data_teams", "product_managers", "executives"]},
+ {"name": "TechCorp Insights", "category": "analytics", "audiences": ["data_teams", "product_managers", "executives", "analysts"]},
+ {"name": "TechCorp Dashboards", "category": "analytics", "audiences": ["data_teams", "product_managers", "executives"]}]}

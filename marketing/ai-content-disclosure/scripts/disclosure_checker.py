@@ -12,12 +12,13 @@ September 2026 — see references/regulation-summaries.md. Not legal advice.
 
 Exit codes:
     0  no unresolved findings at or above the --fail-on level
-    1  tool error (bad path, malformed JSON, missing fields)
-    2  gate failed: unresolved findings at or above the --fail-on level (default: high)
+    1  gate failed: unresolved findings at or above the --fail-on level (default: high)
+    2  unusable input (bad path, malformed JSON, missing or unknown field values)
 
 Usage:
-    python3 disclosure_checker.py assets/sample_content_manifest.json
+    python3 disclosure_checker.py assets/flawed_content_manifest.json
     python3 disclosure_checker.py manifest.json --format json --fail-on medium
+    cat manifest.json | python3 disclosure_checker.py -
 """
 
 from __future__ import annotations
@@ -64,7 +65,7 @@ def finding(asset: dict[str, Any], rule: str, juris: str, req: str, risk: str,
     """Build one finding; resolved when any accepted disclosure is present and the issue is fixable."""
     present = set(asset.get("disclosures_present", []))
     resolved = fixable and (not needs or bool(present.intersection(needs)))
-    return {"asset_id": asset.get("id", "?"), "rule": rule, "jurisdiction": juris,
+    return {"asset_id": asset.get("id", "?"), "asset_title": str(asset.get("title", "")), "rule": rule, "jurisdiction": juris,
             "requirement": req, "risk": risk, "needs_one_of": needs,
             "status": "resolved" if resolved else "unresolved",
             "suggested_wording": wording, "source": SOURCES[src]}
@@ -187,15 +188,53 @@ def platform_rules(a: dict[str, Any], regions: set[str]) -> list[dict[str, Any]]
     return out
 
 
+ENUMS = {
+    "type": {"image", "video", "audio", "text", "chatbot", "review", "testimonial", "endorsement"},
+    "channel": {"youtube", "tiktok", "meta", "facebook", "instagram", "threads", "google_ads", "website", "blog",
+                "press_release", "email", "marketplace", "linkedin", "x"},
+    "ai_involvement": {"none", "assistive", "partial", "generated"},
+    "material_connection": {"none", "employee", "paid", "free_product", "discount", "affiliate", "family"},
+}
+REGIONS = {"EU", "US", "US-NY", "UK", "IN"}
+DISCLOSURES = {"ai_label", "platform_ai_toggle", "ai_interaction_notice", "machine_readable_marking",
+               "synthetic_performer_disclosure", "material_connection", "ad_disclosure"}
+BOOLS = ["realistic", "depicts_real_people", "synthetic_performer", "virtual_influencer", "public_interest",
+         "human_review", "editorial_responsibility", "own_generator_offered_to_others", "political",
+         "is_paid_ad", "artistic_or_satirical"]
+
+
+def validate_asset(a: Any, n: int) -> None:
+    """Raise ValueError naming the asset and field when a value is missing or not one the rules know."""
+    if not isinstance(a, dict):
+        raise ValueError(f"asset #{n} is not an object")
+    if "id" not in a or "type" not in a:
+        raise ValueError(f"asset #{n} is missing 'id' or 'type'")
+    who = f"asset '{a['id']}'"
+    for key, allowed in ENUMS.items():
+        if key in a and a[key] not in allowed:
+            raise ValueError(f"{who}: {key}={a[key]!r} is not one of {sorted(allowed)}")
+    regions = a.get("regions")
+    if not isinstance(regions, list) or not regions:
+        raise ValueError(f"{who}: 'regions' is missing or empty; list the audience regions ({sorted(REGIONS)})")
+    bad = [r for r in regions if r not in REGIONS]
+    if bad:
+        raise ValueError(f"{who}: unknown region(s) {bad}; use {sorted(REGIONS)}")
+    dp = a.get("disclosures_present", [])
+    if not isinstance(dp, list) or [d for d in dp if d not in DISCLOSURES]:
+        raise ValueError(f"{who}: disclosures_present must be a list drawn from {sorted(DISCLOSURES)}")
+    for b in BOOLS:
+        if b in a and not isinstance(a[b], bool):
+            raise ValueError(f"{who}: {b} must be true or false, got {a[b]!r}")
+
+
 def check(manifest: dict[str, Any]) -> dict[str, Any]:
     """Run every rule over every asset and aggregate by risk and status."""
-    assets = manifest.get("assets")
+    assets = manifest.get("assets") if isinstance(manifest, dict) else None
     if not isinstance(assets, list) or not assets:
         raise ValueError("manifest must contain a non-empty 'assets' list")
     findings: list[dict[str, Any]] = []
     for a in assets:
-        if "id" not in a or "type" not in a:
-            raise ValueError(f"asset missing 'id' or 'type': {a}")
+        validate_asset(a, assets.index(a) + 1)
         regions = set(a.get("regions", []))
         if "US-NY" in regions:
             regions.add("US")
@@ -223,17 +262,26 @@ def render_text(result: dict[str, Any]) -> str:
     for aid in result["asset_ids"]:
         items = by_asset.get(aid, [])
         if not items:
-            lines += [f"[{aid}]", "  --  no disclosure rule triggered (check ai_involvement/regions are right)", ""]
+            lines += [f"[{aid}]", "  --  no disclosure rule triggered for the declared ai_involvement, type and regions", ""]
             continue
         lines.append(f"[{aid}]")
         for f in sorted(items, key=lambda x: -RISK_ORDER[x["risk"]]):
             mark = "OK  " if f["status"] == "resolved" else "FIX "
             lines.append(f"  {mark}{f['risk'].upper():6} {f['rule']} ({f['jurisdiction']})")
+            if f["asset_title"]:
+                lines.append(f"       Asset: \"{f['asset_title']}\"")
             lines.append(f"       {f['requirement']}")
-            if f["status"] == "unresolved" and f["suggested_wording"]:
-                lines.append(f"       Suggested: \"{f['suggested_wording']}\"")
+            if f["status"] == "unresolved":
+                if f["suggested_wording"]:
+                    lines.append(f"       Fix: add one of {f['needs_one_of']} to disclosures_present, wording: \"{f['suggested_wording']}\"")
+                else:
+                    lines.append("       Fix: remove this asset; a label does not cure it" if not f["needs_one_of"]
+                                 else f"       Fix: add one of {f['needs_one_of']} to disclosures_present")
         lines.append("")
+    g = result["gate"]
     lines.append(result["disclaimer"])
+    lines.append(("PASS" if g["passed"] else f"FIX {g['failing_findings']} unresolved finding(s) at or above "
+                  f"{g['fail_on']}") + f" ({result['assets_checked']} assets read)")
     return "\n".join(lines)
 
 
@@ -241,22 +289,23 @@ def main() -> None:
     """CLI entry point."""
     p = argparse.ArgumentParser(description="Check AI-content and endorsement disclosures in a content "
                                 "manifest (EU AI Act Art. 50, FTC, NY, UK, India, platform policies).")
-    p.add_argument("manifest", help="Path to content manifest JSON")
+    p.add_argument("manifest", help="Path to content manifest JSON, or - for stdin")
     p.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
     p.add_argument("--fail-on", choices=["high", "medium", "low"], default="high",
-                   help="Lowest unresolved risk level that fails the gate with exit 2 (default: high)")
+                   help="Lowest unresolved risk level that fails the gate with exit 1 (default: high)")
+    p.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     args = p.parse_args()
     try:
-        manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
-        result = check(manifest)
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        raw = sys.stdin.read() if args.manifest == "-" else Path(args.manifest).read_text(encoding="utf-8-sig")
+        result = check(json.loads(raw))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     threshold = RISK_ORDER[args.fail_on]
     failing = sum(v for k, v in result["unresolved_by_risk"].items() if RISK_ORDER[k] >= threshold)
     result["gate"] = {"fail_on": args.fail_on, "failing_findings": failing, "passed": failing == 0}
     print(json.dumps(result, indent=2) if args.format == "json" else render_text(result))
-    sys.exit(2 if failing else 0)
+    sys.exit(1 if failing else 0)
 
 
 if __name__ == "__main__":

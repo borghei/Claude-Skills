@@ -1,0 +1,7 @@
+{"vendor_name":"Northwind Cloud","service_description":"Managed payroll data hosting",
+ "financial":{"annual_revenue":240000000,"years_in_business":14,"profitability":"profitable","audited_financials":true,"insurance_coverage":true},
+ "operational":{"employee_count":1800,"disaster_recovery_plan":true,"business_continuity_tested":true,"geographic_redundancy":true,"key_person_dependency":false,"dedicated_support":true},
+ "compliance":{"certifications":["ISO 27001","SOC 2 Type II","ISO 27701"],"compliance_team_exists":true,"audit_frequency":"annual","breach_history":false},
+ "security":{"encryption_at_rest":true,"encryption_in_transit":true,"mfa_enforced":true,"pen_test_frequency":"quarterly","incident_response_plan":true,"soc2_type2":true,"zero_trust_architecture":true},
+ "reputational":{"public_breaches":0,"litigation_history":false,"negative_press":false,"glassdoor_rating":4.2,"client_references_available":true},
+ "strategic":{"market_position":"leader","product_roadmap_alignment":"high","lock_in_risk":"low","exit_strategy_feasible":true}}

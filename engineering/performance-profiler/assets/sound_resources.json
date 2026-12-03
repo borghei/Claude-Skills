@@ -1,0 +1,578 @@
+[
+  {
+    "timestamp": "2026-03-10T00:00:00Z",
+    "cpu": {
+      "percent": 35
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.0
+    }
+  },
+  {
+    "timestamp": "2026-03-10T00:30:00Z",
+    "cpu": {
+      "percent": 42
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.01
+    }
+  },
+  {
+    "timestamp": "2026-03-10T01:00:00Z",
+    "cpu": {
+      "percent": 40
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.02
+    }
+  },
+  {
+    "timestamp": "2026-03-10T01:30:00Z",
+    "cpu": {
+      "percent": 38
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.03
+    }
+  },
+  {
+    "timestamp": "2026-03-10T02:00:00Z",
+    "cpu": {
+      "percent": 36
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.04
+    }
+  },
+  {
+    "timestamp": "2026-03-10T02:30:00Z",
+    "cpu": {
+      "percent": 43
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.05
+    }
+  },
+  {
+    "timestamp": "2026-03-10T03:00:00Z",
+    "cpu": {
+      "percent": 41
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.06
+    }
+  },
+  {
+    "timestamp": "2026-03-10T03:30:00Z",
+    "cpu": {
+      "percent": 39
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.07
+    }
+  },
+  {
+    "timestamp": "2026-03-10T04:00:00Z",
+    "cpu": {
+      "percent": 37
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.08
+    }
+  },
+  {
+    "timestamp": "2026-03-10T04:30:00Z",
+    "cpu": {
+      "percent": 35
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.09
+    }
+  },
+  {
+    "timestamp": "2026-03-10T05:00:00Z",
+    "cpu": {
+      "percent": 42
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.1
+    }
+  },
+  {
+    "timestamp": "2026-03-10T05:30:00Z",
+    "cpu": {
+      "percent": 40
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.11
+    }
+  },
+  {
+    "timestamp": "2026-03-10T06:00:00Z",
+    "cpu": {
+      "percent": 38
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.12
+    }
+  },
+  {
+    "timestamp": "2026-03-10T06:30:00Z",
+    "cpu": {
+      "percent": 36
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.13
+    }
+  },
+  {
+    "timestamp": "2026-03-10T07:00:00Z",
+    "cpu": {
+      "percent": 43
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.14
+    }
+  },
+  {
+    "timestamp": "2026-03-10T07:30:00Z",
+    "cpu": {
+      "percent": 41
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.15
+    }
+  },
+  {
+    "timestamp": "2026-03-10T08:00:00Z",
+    "cpu": {
+      "percent": 39
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.16
+    }
+  },
+  {
+    "timestamp": "2026-03-10T08:30:00Z",
+    "cpu": {
+      "percent": 37
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.17
+    }
+  },
+  {
+    "timestamp": "2026-03-10T09:00:00Z",
+    "cpu": {
+      "percent": 35
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.18
+    }
+  },
+  {
+    "timestamp": "2026-03-10T09:30:00Z",
+    "cpu": {
+      "percent": 42
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.19
+    }
+  },
+  {
+    "timestamp": "2026-03-10T10:00:00Z",
+    "cpu": {
+      "percent": 40
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.2
+    }
+  },
+  {
+    "timestamp": "2026-03-10T10:30:00Z",
+    "cpu": {
+      "percent": 38
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.21
+    }
+  },
+  {
+    "timestamp": "2026-03-10T11:00:00Z",
+    "cpu": {
+      "percent": 36
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.22
+    }
+  },
+  {
+    "timestamp": "2026-03-10T11:30:00Z",
+    "cpu": {
+      "percent": 43
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.23
+    }
+  },
+  {
+    "timestamp": "2026-03-10T12:00:00Z",
+    "cpu": {
+      "percent": 41
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.24
+    }
+  },
+  {
+    "timestamp": "2026-03-10T12:30:00Z",
+    "cpu": {
+      "percent": 39
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.25
+    }
+  },
+  {
+    "timestamp": "2026-03-10T13:00:00Z",
+    "cpu": {
+      "percent": 37
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.26
+    }
+  },
+  {
+    "timestamp": "2026-03-10T13:30:00Z",
+    "cpu": {
+      "percent": 35
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.27
+    }
+  },
+  {
+    "timestamp": "2026-03-10T14:00:00Z",
+    "cpu": {
+      "percent": 42
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.28
+    }
+  },
+  {
+    "timestamp": "2026-03-10T14:30:00Z",
+    "cpu": {
+      "percent": 40
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.29
+    }
+  },
+  {
+    "timestamp": "2026-03-10T15:00:00Z",
+    "cpu": {
+      "percent": 38
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.3
+    }
+  },
+  {
+    "timestamp": "2026-03-10T15:30:00Z",
+    "cpu": {
+      "percent": 36
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.31
+    }
+  },
+  {
+    "timestamp": "2026-03-10T16:00:00Z",
+    "cpu": {
+      "percent": 43
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.32
+    }
+  },
+  {
+    "timestamp": "2026-03-10T16:30:00Z",
+    "cpu": {
+      "percent": 41
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.33
+    }
+  },
+  {
+    "timestamp": "2026-03-10T17:00:00Z",
+    "cpu": {
+      "percent": 39
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.34
+    }
+  },
+  {
+    "timestamp": "2026-03-10T17:30:00Z",
+    "cpu": {
+      "percent": 37
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.35
+    }
+  },
+  {
+    "timestamp": "2026-03-10T18:00:00Z",
+    "cpu": {
+      "percent": 35
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.36
+    }
+  },
+  {
+    "timestamp": "2026-03-10T18:30:00Z",
+    "cpu": {
+      "percent": 42
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.37
+    }
+  },
+  {
+    "timestamp": "2026-03-10T19:00:00Z",
+    "cpu": {
+      "percent": 40
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.38
+    }
+  },
+  {
+    "timestamp": "2026-03-10T19:30:00Z",
+    "cpu": {
+      "percent": 38
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.39
+    }
+  },
+  {
+    "timestamp": "2026-03-10T20:00:00Z",
+    "cpu": {
+      "percent": 36
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.4
+    }
+  },
+  {
+    "timestamp": "2026-03-10T20:30:00Z",
+    "cpu": {
+      "percent": 43
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.41
+    }
+  },
+  {
+    "timestamp": "2026-03-10T21:00:00Z",
+    "cpu": {
+      "percent": 41
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.42
+    }
+  },
+  {
+    "timestamp": "2026-03-10T21:30:00Z",
+    "cpu": {
+      "percent": 39
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.43
+    }
+  },
+  {
+    "timestamp": "2026-03-10T22:00:00Z",
+    "cpu": {
+      "percent": 37
+    },
+    "memory": {
+      "percent": 52
+    },
+    "disk": {
+      "percent": 62.44
+    }
+  },
+  {
+    "timestamp": "2026-03-10T22:30:00Z",
+    "cpu": {
+      "percent": 35
+    },
+    "memory": {
+      "percent": 53
+    },
+    "disk": {
+      "percent": 62.45
+    }
+  },
+  {
+    "timestamp": "2026-03-10T23:00:00Z",
+    "cpu": {
+      "percent": 42
+    },
+    "memory": {
+      "percent": 54
+    },
+    "disk": {
+      "percent": 62.46
+    }
+  },
+  {
+    "timestamp": "2026-03-10T23:30:00Z",
+    "cpu": {
+      "percent": 40
+    },
+    "memory": {
+      "percent": 55
+    },
+    "disk": {
+      "percent": 62.47
+    }
+  }
+]

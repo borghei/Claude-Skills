@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/prototype_plan.py",
+      "args": [
+        "--input",
+        "assets/hypotheses_sample.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prototype_plan.py",
+      "args": [
+        "--input",
+        "assets/hypotheses_untestable.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prototype_plan.py",
+      "args": [
+        "--input",
+        "assets/hypotheses_malformed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prototype_plan.py",
+      "args": [
+        "--input",
+        "assets/hypotheses_untestable.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prototype_handoff_checker.py",
+      "args": [
+        "--input",
+        "assets/handoff_complete.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prototype_handoff_checker.py",
+      "args": [
+        "--input",
+        "assets/handoff_incomplete.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prototype_handoff_checker.py",
+      "args": [
+        "--input",
+        "assets/handoff_malformed.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prototype_handoff_checker.py",
+      "args": [
+        "--input",
+        "assets/handoff_incomplete.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

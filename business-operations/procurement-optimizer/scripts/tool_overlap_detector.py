@@ -2,11 +2,18 @@
 """Detect overlapping SaaS tools and rank consolidation candidates.
 
 Usage:
+    python3 tool_overlap_detector.py assets/sample_spend.json
     python3 tool_overlap_detector.py --input spend.json [--format text|json]
 
 Input JSON shape: the same dataset consumed by license_utilization_analyzer.py.
+Required per tool: name, category, annual_cost, seats_purchased, seats_active_30d,
+criticality (critical|core|reference). Optional: has_alternative (true/false; when
+absent the tool is reported as "unverified", never assumed).
 Tools sharing a 'category' are treated as overlapping; the survivor is chosen by
 usage and criticality, not by cost alone.
+
+Exit codes: 0 no actionable overlap, 1 overlap or umbrella-label findings,
+2 unusable input (message on stderr).
 """
 
 import argparse
@@ -14,6 +21,11 @@ import json
 import sys
 from collections import defaultdict
 from typing import Any, Dict, List
+
+from procurement_common import (InputError, add_input_args, currency, load_inventory,
+                                resolve_input, wanted_format)
+
+REQUIRED = ["category", "annual_cost", "seats_purchased", "seats_active_30d", "criticality"]
 
 CRITICALITY_RANK = {"critical": 3, "core": 2, "reference": 1}
 
@@ -26,8 +38,10 @@ TOLERANT_CATEGORIES = {"developer-tools", "security"}
 BROAD_CATEGORIES = {"collaboration", "productivity", "other", "misc",
                     "general", "software", "saas", "operations"}
 
-# Realistic share of a displaced tool's cost actually recovered after
-# migration effort, data export, and retained read-only access.
+# HEURISTIC (skill author, not a published figure): share of a displaced tool's cost
+# recovered after migration effort, data export and retained read-only access.
+# Other heuristics below: survivor-score weights, migration-effort thresholds (>150 or
+# >40 active users) and the 50% haircut for tolerated categories.
 NET_RECOVERY_RATE = 0.80
 
 
@@ -62,7 +76,11 @@ def analyse_category(category: str, tools: List[Dict[str, Any]]) -> Dict[str, An
     candidates: List[Dict[str, Any]] = []
     for tool in displaced:
         cost = float(tool.get("annual_cost", 0) or 0)
-        blocked = not bool(tool.get("has_alternative", True))
+        alt = tool.get("has_alternative")
+        if alt is not None and not isinstance(alt, bool):
+            raise InputError(f"{tool['name']}: 'has_alternative' must be true or false, got {alt!r}")
+        blocked = alt is False
+        unverified = alt is None
         effort = migration_effort(tool)
         candidates.append({
             "tool": tool.get("name", "(unnamed)"),
@@ -72,11 +90,14 @@ def analyse_category(category: str, tools: List[Dict[str, Any]]) -> Dict[str, An
             "migration_effort": effort,
             "net_annual_recovery": round(cost * NET_RECOVERY_RATE, 2) if not blocked else 0.0,
             "blocked": blocked,
+            "alternative_unverified": unverified,
             "note": ("Marked has_alternative=false: capability is not covered by the "
                      "survivor. Verify before consolidating."
                      if blocked else
                      f"Migrate {tool.get('seats_active_30d', 0)} active users to "
-                     f"{survivor.get('name')} ({effort} effort)."),
+                     f"{survivor.get('name')} ({effort} effort)."
+                     + (" has_alternative not stated: confirm the survivor covers its "
+                        "capability first." if unverified else "")),
         })
 
     tolerant = category in TOLERANT_CATEGORIES
@@ -111,7 +132,9 @@ def analyse_category(category: str, tools: List[Dict[str, Any]]) -> Dict[str, An
         "survivor": survivor.get("name", "(unnamed)"),
         "survivor_rationale": (
             f"{survivor.get('seats_active_30d', 0)} active users, "
-            f"{survivor.get('criticality', 'core')} criticality - highest displacement cost"),
+            f"{survivor.get('criticality')} criticality, "
+            f"survivor score {survivor_score(survivor)} (active users + utilisation + "
+            "criticality, heuristic weights)"),
         "displacement_candidates": candidates,
         "net_annual_recovery": round(recovery, 2),
         "multi_tool_tolerated": tolerant,
@@ -122,23 +145,22 @@ def analyse_category(category: str, tools: List[Dict[str, Any]]) -> Dict[str, An
 
 def analyse(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Group the portfolio by category and assess each for redundancy."""
-    tools = payload.get("tools")
-    if not isinstance(tools, list) or not tools:
-        raise ValueError("input JSON must contain a non-empty 'tools' array")
+    tools = payload["tools"]
 
     grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for tool in tools:
-        grouped[str(tool.get("category", "other")).lower()].append(tool)
+        grouped[tool["category"].strip().lower()].append(tool)
 
     overlaps = [analyse_category(cat, group) for cat, group in sorted(grouped.items())
                 if len(group) > 1]
     overlaps.sort(key=lambda o: -o["net_annual_recovery"])
 
-    total_spend = sum(float(t.get("annual_cost", 0) or 0) for t in tools)
+    actionable = [o for o in overlaps if o["umbrella_category"] or o["net_annual_recovery"] > 0]
+    total_spend = sum(float(t["annual_cost"]) for t in tools)
     recovery = sum(o["net_annual_recovery"] for o in overlaps)
 
     return {
-        "currency": payload.get("currency", "USD"),
+        "currency": currency(payload),
         "tool_count": len(tools),
         "category_count": len(grouped),
         "overlapping_categories": len(overlaps),
@@ -147,6 +169,8 @@ def analyse(payload: Dict[str, Any]) -> Dict[str, Any]:
         "recovery_pct_of_spend": round(100.0 * recovery / total_spend, 1) if total_spend else 0.0,
         "single_tool_categories": sorted(c for c, g in grouped.items() if len(g) == 1),
         "overlaps": overlaps,
+        "findings": len(actionable),
+        "next_actions": [f"{o['category']}: {o['recommendation']}" for o in actionable[:3]],
     }
 
 
@@ -157,17 +181,18 @@ def output(result: Dict[str, Any], fmt: str) -> None:
         return
 
     cur = result["currency"]
-    print(f"Tool overlap across {result['tool_count']} tools in "
+    print(f"Read {result['tool_count']} tools. Tool overlap across {result['tool_count']} tools in "
           f"{result['category_count']} categories")
     print(f"  overlapping categories: {result['overlapping_categories']}")
     print(f"  net recoverable: {cur} {result['net_annual_recovery']:,.0f} "
           f"({result['recovery_pct_of_spend']}% of {cur} "
           f"{result['total_annual_spend']:,.0f} spend)")
-    print(f"  (net of an assumed {int((1 - NET_RECOVERY_RATE) * 100)}% migration and "
+    print(f"  (net of an assumed {round((1 - NET_RECOVERY_RATE) * 100)}% migration and "
           "retained-access cost)")
 
     if not result["overlaps"]:
         print("\nNo categories hold more than one tool.")
+        print("\nPASS: no overlapping tools")
         return
 
     print("\nOverlaps:")
@@ -191,36 +216,34 @@ def output(result: Dict[str, Any], fmt: str) -> None:
     if result["single_tool_categories"]:
         print(f"\nSingle-tool categories (no overlap): "
               f"{', '.join(result['single_tool_categories'])}")
+    if result["next_actions"]:
+        print("\nNext actions:")
+        for i, a in enumerate(result["next_actions"], 1):
+            print(f"  {i}. {a}")
+    n = result["findings"]
+    if n:
+        print(f"\nFIX {n} overlapping categor{'y' if n == 1 else 'ies'}: {cur} "
+              f"{result['net_annual_recovery']:,.0f} net recoverable (heuristic)")
+    else:
+        print("\nPASS: no actionable overlap")
 
 
-def main() -> None:
+def main() -> int:
     """Parse arguments, run the overlap analysis, and emit the report."""
     parser = argparse.ArgumentParser(
         description="Detect overlapping SaaS tools and rank consolidation candidates.")
-    parser.add_argument("--input", required=True,
-                        help="Path to a JSON file with a 'tools' array including 'category'")
-    parser.add_argument("--format", choices=["text", "json"], default="text",
-                        help="Output format (default: text)")
+    add_input_args(parser)
     args = parser.parse_args()
 
     try:
-        with open(args.input, "r", encoding="utf-8") as fh:
-            payload = json.load(fh)
-    except FileNotFoundError:
-        print(f"Error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"Error: {args.input} is not valid JSON ({exc})", file=sys.stderr)
-        sys.exit(1)
-
-    try:
+        payload = load_inventory(resolve_input(args), REQUIRED)
         result = analyse(payload)
-    except (ValueError, TypeError) as exc:
+    except InputError as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
-
-    output(result, args.format)
+        return 2
+    output(result, wanted_format(args))
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

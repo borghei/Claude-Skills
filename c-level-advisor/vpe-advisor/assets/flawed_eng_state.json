@@ -1,0 +1,7 @@
+{"org_name":"Flawed Co","as_of":"2026-11-30",
+ "structure":{"avg_squad_size":2,"platform_team_size_pct":0,"em_ic_ratio":14,"missions_published":false,"cross_team_dependency_friction":5},
+ "delivery":{"deploy_frequency_band":"low","lead_time_band":"medium","mttr_band":"low","change_fail_rate_pct":38,"release_safety_practices":[]},
+ "quality":{"slo_coverage_pct":20,"uptime_pct":99.2,"sev1_incidents_quarter":6,"blameless_postmortems_pct":30,"test_flake_rate_pct":9},
+ "productivity":{"ci_pipeline_median_minutes":45,"pr_review_median_hours":70,"devex_survey_score":38,"platform_adoption_pct":20,"meetings_per_week_per_engineer":16},
+ "culture":{"blameless_culture":false,"psych_safety_score":35,"code_review_norms_published":false,"career_ladder_published":false,"ic_track_real":false,"ladders_calibrated":false},
+ "talent":{"headcount":60,"open_reqs":25,"time_to_hire_days":130,"regrettable_attrition_pct_annual":22,"diverse_panel_pct":10,"promotion_cycle_run":false}}

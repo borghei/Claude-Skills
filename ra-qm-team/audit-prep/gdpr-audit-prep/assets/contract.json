@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/gdpr_readiness_score.py", "args": ["assets/controls_sound.yaml"], "exit": 0},
+    {"tool": "scripts/gdpr_readiness_score.py", "args": ["assets/controls_flawed.yaml"], "exit": 1},
+    {"tool": "scripts/gdpr_readiness_score.py", "args": ["assets/controls_malformed.yaml"], "exit": 2},
+    {"tool": "scripts/gdpr_readiness_score.py", "args": ["assets/controls_flawed.yaml", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/ropa_completeness_checker.py", "args": ["assets/ropa_sound.yaml"], "exit": 0},
+    {"tool": "scripts/ropa_completeness_checker.py", "args": ["assets/ropa_flawed.yaml"], "exit": 1},
+    {"tool": "scripts/ropa_completeness_checker.py", "args": ["assets/ropa_malformed.yaml"], "exit": 2},
+    {"tool": "scripts/ropa_completeness_checker.py", "args": ["assets/ropa_flawed.yaml", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

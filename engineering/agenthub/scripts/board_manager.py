@@ -52,6 +52,40 @@ STATE_ORDER = {
 }
 
 
+def check_agents(data, path, kind):
+    """Validate the agents map shape; exit 2 with one line on the first problem."""
+    def bad(msg):
+        print(f"Error: {path}: {msg}", file=sys.stderr)
+        sys.exit(2)
+
+    def is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    agents = data["agents"]
+    if kind == "session" and not (data.get("session_id") or data.get("workflow_name")):
+        bad("not a session file (needs 'session_id' or 'workflow_name')")
+    for aid, a in agents.items():
+        if not isinstance(a, dict):
+            bad(f"agent '{aid}' must be an object, got {type(a).__name__}")
+        for key in ("dependencies", "inputs"):
+            v = a.get(key)
+            if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                bad(f"agent '{aid}': '{key}' must be a list of strings")
+        if kind == "session":
+            if not isinstance(a.get("state"), str):
+                bad(f"agent '{aid}': 'state' must be a string")
+            if a.get("outputs") is not None and not isinstance(a["outputs"], (dict, list)):
+                bad(f"agent '{aid}': 'outputs' must be an object or list")
+            for key in ("duration_s", "eval_score"):
+                if a.get(key) is not None and not is_num(a[key]):
+                    bad(f"agent '{aid}': '{key}' must be a number")
+        else:
+            if a.get("outputs") is not None and not (isinstance(a["outputs"], list) and all(isinstance(x, str) for x in a["outputs"])):
+                bad(f"agent '{aid}': 'outputs' must be a list of strings")
+            if a.get("config") is not None and not isinstance(a["config"], dict):
+                bad(f"agent '{aid}': 'config' must be an object")
+
+
 def load_session(path):
     """Load session state from JSON file."""
     try:
@@ -63,6 +97,7 @@ def load_session(path):
     if not isinstance(data, dict) or not isinstance(data.get("agents"), dict):
         print(f"Error: {path} is not a session file (no 'agents' object)", file=sys.stderr)
         sys.exit(2)
+    check_agents(data, path, "session")
     return data
 
 
@@ -279,7 +314,10 @@ def main():
     parser.add_argument("--agent", help="Show detail for a specific agent")
     parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
 
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     session_path = Path(args.session)
     if not session_path.exists():
@@ -309,6 +347,13 @@ def main():
         print(render_timeline_view(session))
     elif args.view == "summary":
         print(render_summary_view(session))
+
+    failed = sorted(a for a, d in session.get("agents", {}).items() if d.get("state") == "FAILED")
+    if failed:
+        print(f"FIX {len(failed)} failed agent(s): {', '.join(failed)}. Retry each with "
+              f"`session_manager.py update --agent <id> --state RUNNING`, or mark it SKIPPED.",
+              file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

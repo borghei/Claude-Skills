@@ -1,5 +1,5 @@
 {
-  "_comment": "Edit these values for your business. All values per single order unless labeled otherwise. Run: python ../../scripts/ecom_unit_economics_calculator.py unit_economics_template.json",
+  "_comment": "Edit these values for your business. All values per single order unless labeled otherwise. Run: python3 ../scripts/ecom_unit_economics_calculator.py unit_economics_template.json",
   "channel": "DTC site",
   "average_order_value": 80.00,
   "units_per_order": 1,

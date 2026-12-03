@@ -1,0 +1,124 @@
+{
+  "nodes": {
+    "model.shop.stg_orders": {
+      "unique_id": "model.shop.stg_orders",
+      "name": "stg_orders",
+      "resource_type": "model",
+      "description": "Cleaned orders",
+      "columns": {
+        "order_id": {
+          "description": "PK"
+        },
+        "amount": {
+          "description": "USD"
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "source.shop.raw.orders"
+        ]
+      },
+      "raw_code": "-- join later\nselect id as order_id, amt as amount from {{ source('raw','orders') }}"
+    },
+    "model.shop.fct_orders": {
+      "unique_id": "model.shop.fct_orders",
+      "name": "fct_orders",
+      "resource_type": "model",
+      "description": "Order facts",
+      "columns": {
+        "order_id": {
+          "description": "PK"
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "model.shop.stg_orders"
+        ]
+      },
+      "raw_code": "select * from {{ ref('stg_orders') }}"
+    },
+    "model.shop.dim_customer": {
+      "unique_id": "model.shop.dim_customer",
+      "name": "dim_customer",
+      "resource_type": "model",
+      "description": "Customers",
+      "columns": {
+        "customer_id": {
+          "description": "PK"
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "model.shop.stg_orders"
+        ]
+      },
+      "raw_code": "select 1 as customer_id"
+    },
+    "model.shop.rpt_daily": {
+      "unique_id": "model.shop.rpt_daily",
+      "name": "rpt_daily",
+      "resource_type": "model",
+      "description": "Daily",
+      "columns": {
+        "d": {
+          "description": "day"
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "model.shop.fct_orders"
+        ]
+      },
+      "raw_code": "select 1 as d"
+    },
+    "test.shop.u_stg": {
+      "unique_id": "test.shop.u_stg",
+      "name": "u_stg",
+      "resource_type": "test",
+      "column_name": "order_id",
+      "test_metadata": {
+        "name": "unique"
+      }
+    },
+    "test.shop.n_stg": {
+      "unique_id": "test.shop.n_stg",
+      "name": "n_stg",
+      "resource_type": "test",
+      "column_name": "order_id",
+      "test_metadata": {
+        "name": "not_null"
+      }
+    },
+    "test.shop.u_fct": {
+      "unique_id": "test.shop.u_fct",
+      "name": "u_fct",
+      "resource_type": "test",
+      "column_name": "order_id",
+      "test_metadata": {
+        "name": "unique"
+      }
+    }
+  },
+  "child_map": {
+    "source.shop.raw.orders": [
+      "model.shop.stg_orders"
+    ],
+    "model.shop.stg_orders": [
+      "model.shop.fct_orders",
+      "model.shop.dim_customer",
+      "test.shop.u_stg",
+      "test.shop.n_stg"
+    ],
+    "model.shop.fct_orders": [
+      "model.shop.rpt_daily",
+      "test.shop.u_fct"
+    ],
+    "model.shop.dim_customer": [],
+    "model.shop.rpt_daily": []
+  },
+  "exposures": {
+    "exposure.shop.revenue_dashboard": {
+      "name": "revenue_dashboard"
+    }
+  }
+}

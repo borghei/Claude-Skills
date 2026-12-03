@@ -21,7 +21,9 @@ LEVELS = ["low", "medium", "high"]
 
 
 def normalize(value, allowed, name):
-    v = (value or "unknown").strip().lower()
+    if value is None:
+        return None  # not given: stays out of the score instead of being defaulted
+    v = value.strip().lower()
     if v not in allowed:
         sys.stderr.write(
             "error: --%s must be one of %s (got %r)\n" % (name, "/".join(allowed), value)
@@ -131,15 +133,22 @@ REC_NEXT = {
 }
 
 
+VERDICT = {
+    "use-api-mcp": "USE API/MCP: do not build a computer-use agent",
+    "use-computer-use": "COMPUTER-USE JUSTIFIED: GUI-only target",
+    "borderline": "BORDERLINE: investigate before committing",
+}
+
+
 def render_human(data):
-    lines = []
+    lines = [data["verdict"], ""]
     lines.append("Tool Choice Advisor")
     lines.append("=" * 40)
     lines.append("Inputs:")
     lines.append("  api_exists    : %s" % data["inputs"]["api_exists"])
-    lines.append("  gui_stability : %s" % data["inputs"]["gui_stability"])
-    lines.append("  volume        : %s" % data["inputs"]["volume"])
-    lines.append("  reversible    : %s" % data["inputs"]["reversible"])
+    lines.append("  gui_stability : %s" % (data["inputs"]["gui_stability"] or "not given"))
+    lines.append("  volume        : %s" % (data["inputs"]["volume"] or "not given"))
+    lines.append("  reversible    : %s" % (data["inputs"]["reversible"] or "not given"))
     lines.append("")
     lines.append("Recommendation : %s" % REC_LABEL[data["recommendation"]])
     lines.append("Confidence     : %s (score %+d)" % (data["confidence"], data["score"]))
@@ -147,6 +156,8 @@ def render_human(data):
     lines.append("Rationale:")
     for r in data["reasons"]:
         lines.append("  - %s" % r)
+    lines.append("")
+    lines.append("Basis: " + data["basis"])
     lines.append("")
     lines.append("Next steps:")
     for n in data["next_steps"]:
@@ -158,16 +169,19 @@ def main():
     p = argparse.ArgumentParser(
         description="Recommend computer-use vs a structured API/MCP tool for a target."
     )
-    p.add_argument("--api-exists", default="unknown",
+    p.add_argument("--api-exists", required=True,
                    help="Does a real API/SDK/CLI/MCP tool exist? yes|no|unknown")
-    p.add_argument("--gui-stability", default="medium",
+    p.add_argument("--gui-stability", default=None,
                    help="How stable is the GUI? low|medium|high")
-    p.add_argument("--volume", default="medium",
+    p.add_argument("--volume", default=None,
                    help="Expected run volume? low|medium|high")
-    p.add_argument("--reversible", default="unknown",
+    p.add_argument("--reversible", default=None,
                    help="Is the task reversible? yes|no|unknown")
-    p.add_argument("--json", action="store_true", help="Emit JSON instead of text")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
 
     api_exists = normalize(args.api_exists, TRI, "api-exists")
     gui_stability = normalize(args.gui_stability, LEVELS, "gui-stability")
@@ -179,6 +193,8 @@ def main():
     )
 
     data = {
+        "verdict": VERDICT[rec],
+        "basis": "internal heuristic weights (no external benchmark); factors not given are left out of the score",
         "inputs": {
             "api_exists": api_exists,
             "gui_stability": gui_stability,
@@ -193,7 +209,7 @@ def main():
         "next_steps": REC_NEXT[rec],
     }
 
-    if args.json:
+    if args.format == "json":
         print(json.dumps(data, indent=2))
     else:
         print(render_human(data))

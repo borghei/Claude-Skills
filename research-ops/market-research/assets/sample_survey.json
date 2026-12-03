@@ -3,8 +3,8 @@
   "population_size": 40000,
   "target_margin_of_error": 0.05,
   "confidence_level": 0.95,
-  "planned_sample": 300,
-  "expected_response_rate": 0.12,
+  "planned_sample": 400,
+  "expected_response_rate": 0.2,
   "items": [
     {
       "id": "Q1",
@@ -18,20 +18,7 @@
     },
     {
       "id": "Q3",
-      "text": "How valuable would an automated scheduling and billing feature be to your clinic?",
-      "type": "scale",
-      "scale_points": 5,
-      "options": [
-        "Not valuable",
-        "Slightly valuable",
-        "Moderately valuable",
-        "Very valuable",
-        "Extremely valuable"
-      ]
-    },
-    {
-      "id": "Q4",
-      "text": "Which system do you currently use for scheduling and for billing, and how satisfied are you with it overall?",
+      "text": "Which system do you use for scheduling today?",
       "type": "single_choice",
       "options": [
         "A single integrated system",
@@ -41,20 +28,21 @@
       ]
     },
     {
-      "id": "Q5",
-      "text": "Our clinic always completes end-of-day reconciliation before closing.",
+      "id": "Q4",
+      "text": "Our clinic completes end-of-day reconciliation before closing.",
       "type": "scale",
-      "scale_points": 5,
+      "scale_points": 6,
       "options": [
         "Strongly disagree",
         "Disagree",
-        "Neither",
+        "Neither agree nor disagree",
         "Agree",
-        "Strongly agree"
+        "Strongly agree",
+        "Don't know"
       ]
     },
     {
-      "id": "Q6",
+      "id": "Q5",
       "text": "What is the maximum monthly amount per chair your clinic would pay for a system that removed that admin time?",
       "type": "numeric"
     }

@@ -6,13 +6,13 @@ Read this when executing a containerize/deploy, Terraform IaC, or CI/CD pipeline
 
 ```bash
 # Generate CI/CD pipeline from project analysis
-python scripts/pipeline_generator.py <project-path> --platform github-actions --verbose
+python3 scripts/pipeline_generator.py <project-path> --platform github-actions --verbose
 
 # Scaffold a Terraform module with dev/staging/prod root modules and remote state
-python scripts/terraform_scaffolder.py <target-path> --provider aws --name app --envs dev,staging,prod
+python3 scripts/terraform_scaffolder.py <target-path> --provider aws --name app --envs dev,staging,prod
 
 # Plan a deployment from a JSON spec (strategy, steps, health checks, rollback)
-python scripts/deployment_manager.py assets/deploy-canary.json
+python3 scripts/deployment_manager.py assets/deploy-canary.json
 ```
 
 ## Workflow 1: Containerize and Deploy
@@ -87,7 +87,7 @@ spec:
 **Step 1 -- Scaffold the module structure.**
 
 ```bash
-python scripts/terraform_scaffolder.py ./infrastructure --provider aws --name platform --envs staging,production
+python3 scripts/terraform_scaffolder.py ./infrastructure --provider aws --name platform --envs staging,production
 ```
 
 The tool produces:
@@ -137,7 +137,7 @@ terraform plan -detailed-exitcode -out=plan.tfplan
 ## Workflow 3: CI/CD Pipeline Design
 
 ```bash
-python scripts/pipeline_generator.py /path/to/project --platform github-actions --json
+python3 scripts/pipeline_generator.py /path/to/project --platform github-actions --json
 ```
 
 The agent generates pipelines following these principles:

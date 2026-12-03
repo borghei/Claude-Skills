@@ -1,0 +1,24 @@
+{
+  "week_of": "last friday",
+  "energy_level_1_to_10": 14,
+  "wins": [],
+  "learnings": [],
+  "blockers_or_risks": [
+    "Budget over",
+    "Hiring slow"
+  ],
+  "okr_progress": [
+    {
+      "objective": "Improve activation rate to 60%",
+      "key_result": "Lift week-1 activation from 42% to 60%",
+      "status": "at risk"
+    }
+  ],
+  "next_week_priorities": [
+    "Email",
+    "Plan Q3 launch event logistics",
+    "Update CRM",
+    "Clean inbox",
+    "Book travel"
+  ]
+}

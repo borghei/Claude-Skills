@@ -185,7 +185,7 @@ app.use((req, res, next) => {
 | Vulnerability assessor misses a CVE for a listed dependency | The package or CVE is not in the built-in `KNOWN_CVES` database | Supplement with an external feed (Snyk, OSV, `npm audit`) and use the assessor for triage prioritization |
 | Compliance checker shows `CRITICAL_GAPS` despite controls being present | Pattern-based file search did not match the specific naming convention used in your codebase | Run with `--verbose` to see which checks fail, then verify the matching code patterns or filenames |
 | `--json` output is printed to stdout even when `--output` is specified | Both flags are set correctly; this is expected behavior (summary prints to stderr-style console, JSON to file) | Redirect stdout if you need a clean pipe: `python script.py . --json --output report.json > /dev/null` |
-| Exit code is 0 despite medium-severity findings | Exit code 1 triggers only on critical or high findings (exit 2 means bad input) | Use `--severity medium` to surface medium findings in the report, and parse the JSON output for CI/CD gating |
+| Exit code is 0 despite findings (check `--severity`) | Exit code 1 now triggers on any finding at or above `--severity` (default low); exit 2 means bad input | Use `--severity medium` to surface medium findings in the report, and parse the JSON output for CI/CD gating |
 | Scanner is slow on large monorepos | All files matching `SCAN_EXTENSIONS` are read in full | Narrow the target to a subdirectory, or exclude heavy vendor directories by placing them in `SKIP_DIRS` |
 | Compliance score appears inflated because many controls show `warning` | Warnings score 0.5 (partial credit) in the weighted calculation | Treat any control below `passed` as requiring remediation; filter the JSON output for `status != "passed"` |
 
@@ -193,7 +193,7 @@ app.use((req, res, next) => {
 
 - **Zero critical CVEs in production** -- all critical-severity vulnerabilities are patched or mitigated before deployment.
 - **Mean time to patch under 48 hours** -- critical and high-severity findings are remediated within two business days of detection.
-- **Compliance score at or above 90%** -- the compliance checker returns `COMPLIANT` status for every applicable framework before each release.
+- **Zero failed controls** -- the compliance checker reports no failed controls (exit 0) for every applicable framework before each release.
 - **100% of secrets externalized** -- the security scanner reports zero hardcoded secrets (API keys, passwords, private keys) across the entire codebase.
 - **CI/CD security gate pass rate above 95%** -- fewer than 5% of pull requests are blocked by security scans, indicating proactive secure coding practices.
 - **Incident response time under 15 minutes** -- security incidents are acknowledged and an incident commander assigned within the Phase 1 detection window.

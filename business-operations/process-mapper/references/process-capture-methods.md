@@ -45,7 +45,7 @@ and it is what you show the sponsor before spending two weeks on detail.
 
 ## 2. Capture techniques, ranked
 
-### [PROVEN] Go and observe
+### [HEURISTIC] Go and observe
 
 Watch the work happen, at the place it happens, with the person who does it.
 Nothing else surfaces the workaround spreadsheet, the second system nobody
@@ -55,11 +55,11 @@ Rules: observe, do not correct. Ask "what happens next?" not "why do you do it
 that way?" — the second question makes people defend the process instead of
 describing it. Watch at least three units, ideally including one that goes wrong.
 
-### [PROVEN] System timestamp extraction
+### [HEURISTIC] System timestamp extraction
 
 Pull actual timestamps from the systems of record. This is the only source that
 gives real wait times, and wait time is where the answer usually is. Self-report
-underestimates queue time by 40-70% because people remember the work, not the
+underestimates queue time because people remember the work, not the
 waiting.
 
 Extract: created, assigned, first-touched, completed, and reopened per step.
@@ -137,7 +137,7 @@ your map shows under 10%, you classified generously — re-run the three tests.
 |------|--------|
 | Use median and 85th percentile, not mean | Long right tails make means unrepresentative |
 | Record process time for one unit, uninterrupted | Otherwise you capture the interrupt, not the work |
-| Take wait time from timestamps, never self-report | Self-report understates queues by 40-70% |
+| Take wait time from timestamps, never self-report | Self-report understates queues |
 | Record rework rate from system data or a two-week tally | Recalled rates are optimistic by roughly half |
 | Note whether a step batches | A weekly batch step has up to 5 days of hidden wait |
 | Capture the same period for all steps | Mixing a quiet month with a peak month invents bottlenecks |

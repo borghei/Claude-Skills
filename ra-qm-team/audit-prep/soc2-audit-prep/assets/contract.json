@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "library": ["scripts/miniyaml.py"],
+  "runs": [
+    {"tool": "scripts/soc2_readiness_score.py", "args": ["assets/sample_controls.yaml"], "exit": 0},
+    {"tool": "scripts/soc2_readiness_score.py", "args": ["assets/flawed_controls.yaml"], "exit": 1},
+    {"tool": "scripts/soc2_readiness_score.py", "args": ["assets/malformed_controls.yaml"], "exit": 2},
+    {"tool": "scripts/soc2_readiness_score.py", "args": ["assets/flawed_controls.yaml", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/evidence_gap_finder.py", "args": ["assets/sample_evidence.yaml", "--as-of", "2026-12-01"], "exit": 0},
+    {"tool": "scripts/evidence_gap_finder.py", "args": ["assets/flawed_evidence.yaml", "--as-of", "2026-12-01"], "exit": 1},
+    {"tool": "scripts/evidence_gap_finder.py", "args": ["assets/malformed_evidence.yaml"], "exit": 2},
+    {"tool": "scripts/evidence_gap_finder.py", "args": ["assets/flawed_evidence.yaml", "--as-of", "2026-12-01", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

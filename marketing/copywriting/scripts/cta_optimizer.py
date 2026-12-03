@@ -2,175 +2,114 @@
 """
 CTA Optimizer
 
-Analyzes and scores call-to-action text for strength,
-friction level, and conversion potential.
+Judges call-to-action labels and rewrites weak ones from your product words.
+A label passes when it starts with an action verb and says what the visitor
+gets ("Start my free 14-day trial"). Vague labels ("Learn more", "Submit",
+"Get started") get a specific rewrite. Give the product and offer with
+--product/--offer, or pass --page to read them (and the CTAs) from a page.
 
 Usage:
-    python cta_optimizer.py "Start my free trial"
-    python cta_optimizer.py --file ctas.txt --json
+    python3 cta_optimizer.py "Learn more" "Submit" --product "payout matching" --offer trial
+    python3 cta_optimizer.py --file ctas.txt --product "payout matching"
+    python3 cta_optimizer.py --page landing.html --format json
+
+Exit codes: 0 every label is specific, 1 at least one weak label, 2 no usable input.
 """
 
 import argparse
 import json
-import re
 import sys
+from pathlib import Path
 
-STRONG_CTAS = {
-    "start": 90, "get": 85, "create": 85, "build": 85, "try": 80,
-    "discover": 80, "claim": 85, "unlock": 80, "see": 75, "join": 80,
-    "book": 75, "download": 75, "access": 80, "activate": 85,
-}
-
-WEAK_CTAS = {
-    "submit": 30, "click here": 25, "click": 30, "send": 35,
-    "go": 40, "enter": 35, "continue": 40,
-}
-
-MODERATE_CTAS = {
-    "learn more": 50, "sign up": 60, "get started": 65,
-    "contact us": 45, "request": 55, "register": 55,
-    "subscribe": 55, "buy now": 60, "order": 55,
-}
-
-FRICTION_REDUCERS = [
-    "free", "no credit card", "no card", "cancel anytime",
-    "2 minutes", "instant", "no commitment", "risk-free",
-    "money-back", "guarantee", "try", "no obligation",
-]
-
-OWNERSHIP_WORDS = ["my", "your", "our"]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import copy_rules as R  # noqa: E402
 
 
-def score_cta(cta: str) -> dict:
-    lower = cta.lower().strip()
-    words = lower.split()
-    result = {
-        "cta": cta,
-        "word_count": len(words),
-        "scores": {},
-        "analysis": {},
-        "improvements": [],
-    }
-
-    # Action strength
-    first_word = words[0] if words else ""
-    action_score = 50
-
-    if first_word in STRONG_CTAS:
-        action_score = STRONG_CTAS[first_word]
-        result["analysis"]["action_strength"] = "strong"
-    elif lower in WEAK_CTAS or first_word in WEAK_CTAS:
-        action_score = WEAK_CTAS.get(lower, WEAK_CTAS.get(first_word, 35))
-        result["analysis"]["action_strength"] = "weak"
-        result["improvements"].append(f"Replace '{first_word}' with a stronger verb (start, get, create, build).")
-    elif lower in MODERATE_CTAS or first_word in MODERATE_CTAS:
-        action_score = MODERATE_CTAS.get(lower, MODERATE_CTAS.get(first_word, 55))
-        result["analysis"]["action_strength"] = "moderate"
-    else:
-        action_score = 55
-        result["analysis"]["action_strength"] = "unknown"
-
-    result["scores"]["action_strength"] = action_score
-
-    # Specificity -- does it tell them what they get?
-    has_what = len(words) > 2
-    has_benefit_word = bool(re.search(r"(trial|demo|guide|report|analysis|dashboard|account|plan|checklist|template)", lower))
-
-    specificity = 40
-    if has_what and has_benefit_word:
-        specificity = 90
-        result["analysis"]["specificity"] = "high -- tells user what they receive"
-    elif has_what:
-        specificity = 65
-        result["analysis"]["specificity"] = "medium -- action but vague outcome"
-        result["improvements"].append("Add what they get: 'Start my free trial' > 'Start'")
-    else:
-        specificity = 35
-        result["analysis"]["specificity"] = "low -- too generic"
-        result["improvements"].append("Expand CTA: [Action Verb] + [What They Get]")
-
-    result["scores"]["specificity"] = specificity
-
-    # Ownership language
-    has_ownership = any(w in words for w in OWNERSHIP_WORDS)
-    if has_ownership:
-        result["scores"]["ownership"] = 85
-        result["analysis"]["ownership"] = "Uses ownership language ('my/your') -- increases click rate"
-    else:
-        result["scores"]["ownership"] = 50
-        result["improvements"].append("Try ownership: 'Start free trial' -> 'Start my free trial'")
-
-    # Friction assessment
-    friction_signals = [f for f in FRICTION_REDUCERS if f in lower]
-    if friction_signals:
-        result["scores"]["friction"] = 90
-        result["analysis"]["friction_level"] = "low -- friction reducers present"
-    elif any(w in lower for w in ["buy", "purchase", "pay", "subscribe", "commit"]):
-        result["scores"]["friction"] = 35
-        result["analysis"]["friction_level"] = "high -- purchase commitment"
-    else:
-        result["scores"]["friction"] = 60
-        result["analysis"]["friction_level"] = "medium"
-        result["improvements"].append("Add supporting text below CTA: 'No credit card required' or 'Free for 14 days'")
-
-    # Length
-    if 3 <= len(words) <= 6:
-        result["scores"]["length"] = 90
-    elif len(words) <= 2:
-        result["scores"]["length"] = 55
-        result["improvements"].append("CTA is too short. Aim for 3-6 words.")
-    else:
-        result["scores"]["length"] = 60
-        result["improvements"].append("CTA is long. Trim to 3-6 words.")
-
-    # Overall
-    weights = {"action_strength": 0.30, "specificity": 0.25, "ownership": 0.15, "friction": 0.15, "length": 0.15}
-    overall = sum(result["scores"].get(k, 50) * w for k, w in weights.items())
-    result["overall_score"] = round(overall)
-    result["grade"] = "A" if overall >= 85 else "B" if overall >= 70 else "C" if overall >= 55 else "D" if overall >= 40 else "F"
-
-    if not result["improvements"]:
-        result["improvements"].append("Strong CTA. A/B test against 2-3 variants.")
-
-    return result
-
-
-def format_human(results: list) -> str:
-    lines = ["\n" + "=" * 55, "  CTA OPTIMIZER", "=" * 55]
-    for r in results:
-        lines.append(f"\n  \"{r['cta']}\"")
-        lines.append(f"  Score: {r['overall_score']}/100 ({r['grade']})")
-        for k, v in r["analysis"].items():
-            lines.append(f"    {k.replace('_', ' ').title()}: {v}")
-        for imp in r["improvements"]:
-            lines.append(f"    > {imp}")
-        lines.append("-" * 55)
-    return "\n".join(lines)
+def analyse(labels, ctx):
+    out = []
+    for text, line, source in labels:
+        reasons = R.judge_cta(text)
+        item = {"cta": text, "source": source, "line": line, "status": "WEAK" if reasons else "OK",
+                "reasons": reasons}
+        if reasons:
+            item["rewrite"] = R.rewrite_cta(text, ctx)
+        out.append(item)
+    return out
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score and optimize CTA copy.")
-    parser.add_argument("cta", nargs="?")
-    parser.add_argument("--file", "-f")
-    parser.add_argument("--json", action="store_true", dest="json_output")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="Judge CTA labels and rewrite weak ones from your product words.")
+    ap.add_argument("cta", nargs="*", help="One or more CTA labels")
+    ap.add_argument("--file", "-f", help="Text file, one CTA label per line")
+    ap.add_argument("--page", help="HTML or markdown page: read its buttons/CTA links and product words")
+    ap.add_argument("--product", default="", help="Product phrase used in rewrites, e.g. 'payout matching'")
+    ap.add_argument("--offer", default="", help="What the CTA gives: trial, demo, guide, checklist, quote ...")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = ap.parse_args()
 
-    ctas = []
-    if args.file:
-        with open(args.file) as f:
-            ctas = [l.strip() for l in f if l.strip()]
-    elif args.cta:
-        ctas = [args.cta]
+    labels, blocks, brand = [], [], ""
+    for c in args.cta:
+        if c.strip():
+            labels.append((c.strip(), 0, "argument"))
+    for path, kind in ((args.file, "file"), (args.page, "page")):
+        if not path:
+            continue
+        try:
+            raw = Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            print(f"BLOCKED: cannot read {path}: {exc.strerror}", file=sys.stderr)
+            return 2
+        if kind == "file":
+            labels += [(ln.strip(), i, path) for i, ln in enumerate(raw.splitlines(), 1)
+                       if ln.strip() and not ln.lstrip().startswith("#")]
+        else:
+            page = R.parse_page(raw)
+            blocks = page["blocks"]
+            brand = R.brand_from_title(page["title"])
+            seen = set()
+            for text, line, _ in page["ctas"]:
+                if R.norm(text) not in seen:
+                    seen.add(R.norm(text))
+                    labels.append((text, line, path))
+    if not labels:
+        print("BLOCKED: no CTA labels given (pass labels, --file or a --page with buttons)", file=sys.stderr)
+        return 2
+    if not any(R.words(t) for t, _, _ in labels):
+        print("BLOCKED: the labels contain no words", file=sys.stderr)
+        return 2
+    ctx = R.page_context(blocks, args.product, args.offer, brand) if blocks else \
+        {"product": args.product, "offer": args.offer, "trial_days": "", "price": "", "metric": "", "brand": ""}
+    results = analyse(labels, ctx)
+    weak = [r for r in results if r["status"] == "WEAK"]
+    verdict = "PASS" if not weak else f"FIX {len(weak)} weak CTA{'s' if len(weak) != 1 else ''}"
+    report = {
+        "verdict": verdict,
+        "read": {"labels": len(results), "product": ctx["product"] or None, "offer": ctx["offer"] or None},
+        "ctas": results,
+        "next_actions": ([f"Replace '{w['cta']}' with '{w['rewrite']}'" for w in weak][:3]),
+    }
+    if not ctx["product"] and weak:
+        report["note"] = "No product phrase given: rewrites use [your product]. Pass --product to fill it."
+    if args.json or args.format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
-        parser.print_help()
-        sys.exit(1)
-
-    results = [score_cta(c) for c in ctas]
-    if args.json_output:
-        print(json.dumps(results if len(results) > 1 else results[0], indent=2))
-    else:
-        print(format_human(results))
+        L = [verdict, f"Read {len(results)} label(s); product: {ctx['product'] or 'not given'}; "
+                      f"offer: {ctx['offer'] or 'not given'}", ""]
+        for r in results:
+            where = f" ({r['source']} line {r['line']})" if r["line"] else ""
+            L.append(f"[{r['status']}] \"{r['cta']}\"{where}")
+            for why in r["reasons"]:
+                L.append(f"   Why: {why}")
+            if r.get("rewrite"):
+                L.append(f"   Fix: \"{r['rewrite']}\"")
+        if report.get("note"):
+            L += ["", report["note"]]
+        if weak:
+            L += ["", "Next actions"] + [f"{i}. {a}" for i, a in enumerate(report["next_actions"], 1)]
+        print("\n".join(L))
+    return 1 if weak else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

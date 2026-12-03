@@ -76,9 +76,29 @@ def load_workflow(path: str | None, use_stdin: bool) -> dict[str, Any]:
     except json.JSONDecodeError as e:
         raise ValueError(f"Invalid JSON: {e}")
 
-    if not isinstance(data, dict) or "steps" not in data:
+    if not isinstance(data, dict) or not isinstance(data.get("steps"), list):
         raise ValueError("Workflow must be a JSON object with a 'steps' array")
+
+    steps = data["steps"]
+    if not steps:
+        raise ValueError("'steps' is empty: nothing to read")
+    for i, st in enumerate(steps):
+        if not isinstance(st, dict):
+            raise ValueError(f"steps[{i}] must be an object, got {type(st).__name__}: {str(st)[:40]!r}")
+        if not isinstance(st.get("id"), str) or not st["id"].strip():
+            raise ValueError(f"steps[{i}] needs a non-empty string 'id'")
+    ids = [st["id"] for st in steps]
+    for i, st in enumerate(steps):
+        if ids.count(st["id"]) > 1 and ids.index(st["id"]) != i:
+            raise ValueError(f"steps[{i}] repeats id {st['id']!r}; ids must be unique")
+        deps = st.get("depends_on", [])
+        if not isinstance(deps, list):
+            raise ValueError(f"steps[{i}] ('{st['id']}') depends_on must be a list, got {deps!r}")
+        for d in deps:
+            if not isinstance(d, str) or d not in ids:
+                raise ValueError(f"steps[{i}] ('{st['id']}') depends on {d!r}, which is not a step id")
     return data
+
 
 
 def sanitize_id(step_id: str) -> str:
@@ -334,7 +354,8 @@ def main() -> int:
     parser.add_argument("file", nargs="?", help="Path to workflow JSON file")
     parser.add_argument("--stdin", action="store_true", help="Read workflow from stdin")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output full results as JSON (includes mermaid field)")
+                        help="Alias for --format json (includes mermaid field)")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
     parser.add_argument("--direction", choices=["TD", "LR", "BT", "RL"], default="TD",
                         help="Graph direction: TD (top-down), LR (left-right), etc. (default: TD)")
     parser.add_argument("--annotate-models", action="store_true",
@@ -344,13 +365,14 @@ def main() -> int:
     parser.add_argument("--raw", action="store_true",
                         help="Output only the raw Mermaid text (no wrapper)")
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     if not args.file and not args.stdin:
         parser.error("Provide a workflow file path or use --stdin")
 
     try:
         workflow = load_workflow(args.file, args.stdin)
-    except (ValueError, FileNotFoundError, PermissionError) as e:
+    except (ValueError, OSError) as e:
         if args.json_output:
             print(json.dumps({"error": str(e)}, indent=2))
         else:

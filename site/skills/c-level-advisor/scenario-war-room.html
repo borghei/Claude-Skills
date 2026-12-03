@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scenario War Room - Claude Skills</title>
-  <meta name="description" content="Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-vari">
+  <meta name="description" content="Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your num">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/scenario-war-room.html">
   <meta property="og:title" content="Scenario War Room - Claude Skills">
-  <meta property="og:description" content="Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-vari">
+  <meta property="og:description" content="Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your num">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/scenario-war-room.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Scenario War Room", "description": "Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/scenario-war-room.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Scenario War Room", "description": "Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your numbers. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/scenario-war-room.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Scenario War Room</h1>
-    <p class="page-subtitle">Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.</p>
+    <p class="page-subtitle">Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your numbers. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.</p>
     <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">scenario-planning</span><span class="tag">risk</span><span class="tag">what-if</span><span class="tag">contingency-planning</span><span class="tag">strategy</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Scenario War Room (C-Level Advisory domain).
 
-Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.
+Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your numbers. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.
 
 **Tier:** POWERFUL **Category:** C-Level Advisory **Tags:** scenario planning, war room, risk modeling, cascade effects, contingency planning, pre-mortem, crisis simulation
 
@@ -401,6 +403,7 @@ Cross-functional what-if modeling for compound adversity -- shows how one proble
 - Seed Stage
 - Series A
 - Series B+
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - - Routine project risk assessment (use project management risk frameworks)
@@ -425,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Scenario War Room (C-Level Advisory domain).
 
-Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.
+Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your numbers. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.
 
 **Tier:** POWERFUL **Category:** C-Level Advisory **Tags:** scenario planning, war room, risk modeling, cascade effects, contingency planning, pre-mortem, crisis simulation
 
@@ -433,6 +436,7 @@ Cross-functional what-if modeling for compound adversity -- shows how one proble
 - Seed Stage
 - Series A
 - Series B+
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - - Routine project risk assessment (use project management risk frameworks)
@@ -814,11 +818,55 @@ REVIEW DATE: [When to re-run this analysis — typically 90 days or after any va
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/scenario_builder.py` | Build structured scenarios with variables, probabilities, detection signals, and severity levels | `python scripts/scenario_builder.py --name &quot;Customer Concentration Risk&quot; --variable &quot;Top customer churns&quot; --probability 20 --impact 500000 --timeline 90 --json` |
-| `scripts/impact_matrix_calculator.py` | Calculate compound impact across multiple variables with severity matrix and cascade risk scoring | `python scripts/impact_matrix_calculator.py --variables &quot;churn:500000:0.2&quot; &quot;fundraise_delay:0:0.3&quot; &quot;key_departure:0:0.15&quot; --arr 2000000 --runway-months 14 --json` |
-| `scripts/decision_tree_analyzer.py` | Build and evaluate decision trees with expected value calculations for strategic options | `python scripts/decision_tree_analyzer.py --decision &quot;Enter Japan market&quot; --option &quot;Direct:0.6:2000000:-500000&quot; --option &quot;Partnership:0.75:1000000:-200000&quot; --option &quot;Wait:1.0:0:0&quot; --json` |
+All three tools are stdlib-only, take every number from you (no defaults for ARR, runway,
+burn, probability or impact) and support `--format text|json` (`--json` is an alias).
+Probability is a fraction (`0.2`) or has a percent sign (`20%`); a bare number above 1 such as `20` is rejected as ambiguous. Impact is dollars (`500000`, `500k`, `1.2m`) or a share
+of ARR (`25%`, or a bare `0.25`, which is read as 25% of ARR, not as $0.25). The 1.3 / 1.6
+cascade multipliers, the 6-month existential floor and the 25% probability flag are internal
+heuristics, not external benchmarks; the floor and multipliers can be overridden by flag.
+
+| Tool | Purpose |
+|------|---------|
+| `scripts/scenario_builder.py` | Severity matrix, cascade patterns, signals and hedges for 1-3 variables |
+| `scripts/impact_matrix_calculator.py` | Compound impact of 1-3 co-occurring risks, runway effect, risk score |
+| `scripts/decision_tree_analyzer.py` | Expected value, regret and sensitivity for 2+ options |
+
+```bash
+python3 scripts/scenario_builder.py --name &quot;Squeeze&quot; \
+  --variable &quot;Top customer churns:0.4:1.2m:60:Renewal call slips past day 60&quot; \
+  --variable &quot;Key engineer leaves:15%:150k:45&quot; \
+  --arr 2000000 --runway-months 14 --monthly-burn 100000
+
+python3 scripts/impact_matrix_calculator.py --variables &quot;churn:25%:0.3&quot; &quot;delay:300k:0.3&quot; \
+  --arr 2000000 --runway-months 14 --monthly-burn 150000 --format json
+
+python3 scripts/decision_tree_analyzer.py --decision &quot;Enter Japan&quot; \
+  --option &quot;Direct:0.6:2m:-500k&quot; --option &quot;Partner:0.75:1m:-200k&quot; --option &quot;Wait:1:0:0&quot;
+```
+
+Real output of the first command (excerpt):
+
+```
+SCENARIO: Squeeze  (review by 2027-03-03, 2 variables read)
+ARR $2,000,000  runway 14 mo  burn $100,000/mo
+
+[A] Top customer churns: P 40%  impact $1,200,000 (dollars)  within 60 days
+Base (first variable): -$1,200,000 (60.0% of ARR), runway 2.0 mo  EXISTENTIAL
+Stress (first two): -$1,350,000 (67.5% of ARR), runway 0.5 mo  EXISTENTIAL
+...
+FINDING: base scenario leaves runway below 6 months (internal heuristic)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings (`FIX n issue(s)`): runway below the floor, a variable above 25% probability, a missing early-warning signal, a zero-probability or zero-impact variable (scenario_builder), a zero-probability or zero-impact variable or HIGH/CRITICAL score (impact_matrix_calculator), no positive-EV option or a fragile leader (decision_tree_analyzer) |
+| 2 | Unusable input: missing field, unreadable number, probability outside 0-100%, wrong variable count; one-line message on stderr |
+
+Sample runs for every command, including flawed (exit 1) and malformed (exit 2) ones, are in
+`assets/contract.json`; verify with `python3 scripts/skill_contract_check.py --skill c-level-advisor/scenario-war-room`.
 
 ---
 
@@ -846,7 +894,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Scenario War Room&quot;**
-   - Description: &quot;Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.&quot;
+   - Description: &quot;Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your numbers. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1218,11 +1266,55 @@ REVIEW DATE: [When to re-run this analysis — typically 90 days or after any va
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/scenario_builder.py` | Build structured scenarios with variables, probabilities, detection signals, and severity levels | `python scripts/scenario_builder.py --name &quot;Customer Concentration Risk&quot; --variable &quot;Top customer churns&quot; --probability 20 --impact 500000 --timeline 90 --json` |
-| `scripts/impact_matrix_calculator.py` | Calculate compound impact across multiple variables with severity matrix and cascade risk scoring | `python scripts/impact_matrix_calculator.py --variables &quot;churn:500000:0.2&quot; &quot;fundraise_delay:0:0.3&quot; &quot;key_departure:0:0.15&quot; --arr 2000000 --runway-months 14 --json` |
-| `scripts/decision_tree_analyzer.py` | Build and evaluate decision trees with expected value calculations for strategic options | `python scripts/decision_tree_analyzer.py --decision &quot;Enter Japan market&quot; --option &quot;Direct:0.6:2000000:-500000&quot; --option &quot;Partnership:0.75:1000000:-200000&quot; --option &quot;Wait:1.0:0:0&quot; --json` |
+All three tools are stdlib-only, take every number from you (no defaults for ARR, runway,
+burn, probability or impact) and support `--format text|json` (`--json` is an alias).
+Probability is a fraction (`0.2`) or has a percent sign (`20%`); a bare number above 1 such as `20` is rejected as ambiguous. Impact is dollars (`500000`, `500k`, `1.2m`) or a share
+of ARR (`25%`, or a bare `0.25`, which is read as 25% of ARR, not as $0.25). The 1.3 / 1.6
+cascade multipliers, the 6-month existential floor and the 25% probability flag are internal
+heuristics, not external benchmarks; the floor and multipliers can be overridden by flag.
+
+| Tool | Purpose |
+|------|---------|
+| `scripts/scenario_builder.py` | Severity matrix, cascade patterns, signals and hedges for 1-3 variables |
+| `scripts/impact_matrix_calculator.py` | Compound impact of 1-3 co-occurring risks, runway effect, risk score |
+| `scripts/decision_tree_analyzer.py` | Expected value, regret and sensitivity for 2+ options |
+
+```bash
+python3 scripts/scenario_builder.py --name &quot;Squeeze&quot; \
+  --variable &quot;Top customer churns:0.4:1.2m:60:Renewal call slips past day 60&quot; \
+  --variable &quot;Key engineer leaves:15%:150k:45&quot; \
+  --arr 2000000 --runway-months 14 --monthly-burn 100000
+
+python3 scripts/impact_matrix_calculator.py --variables &quot;churn:25%:0.3&quot; &quot;delay:300k:0.3&quot; \
+  --arr 2000000 --runway-months 14 --monthly-burn 150000 --format json
+
+python3 scripts/decision_tree_analyzer.py --decision &quot;Enter Japan&quot; \
+  --option &quot;Direct:0.6:2m:-500k&quot; --option &quot;Partner:0.75:1m:-200k&quot; --option &quot;Wait:1:0:0&quot;
+```
+
+Real output of the first command (excerpt):
+
+```
+SCENARIO: Squeeze  (review by 2027-03-03, 2 variables read)
+ARR $2,000,000  runway 14 mo  burn $100,000/mo
+
+[A] Top customer churns: P 40%  impact $1,200,000 (dollars)  within 60 days
+Base (first variable): -$1,200,000 (60.0% of ARR), runway 2.0 mo  EXISTENTIAL
+Stress (first two): -$1,350,000 (67.5% of ARR), runway 0.5 mo  EXISTENTIAL
+...
+FINDING: base scenario leaves runway below 6 months (internal heuristic)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings (`FIX n issue(s)`): runway below the floor, a variable above 25% probability, a missing early-warning signal, a zero-probability or zero-impact variable (scenario_builder), a zero-probability or zero-impact variable or HIGH/CRITICAL score (impact_matrix_calculator), no positive-EV option or a fragile leader (decision_tree_analyzer) |
+| 2 | Unusable input: missing field, unreadable number, probability outside 0-100%, wrong variable count; one-line message on stderr |
+
+Sample runs for every command, including flawed (exit 1) and malformed (exit 2) ones, are in
+`assets/contract.json`; verify with `python3 scripts/skill_contract_check.py --skill c-level-advisor/scenario-war-room`.
 
 ---
 
@@ -1250,7 +1342,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Scenario War Room&quot;**
-   - Description: &quot;Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.&quot;
+   - Description: &quot;Cross-functional what-if modeling for compound adversity -- shows how one problem cascades into the next, with scripts that compute runway impact, compound risk and option expected value from your numbers. Use when facing complex risk scenarios, strategic decisions with major downside, or multi-variable threats.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1311,7 +1403,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/scenario-war-room/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/scenario-war-room/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

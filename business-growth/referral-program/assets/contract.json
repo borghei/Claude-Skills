@@ -1,0 +1,13 @@
+{"schema": 1, "library": ["scripts/refcommon.py"], "runs": [
+ {"tool": "scripts/referral_funnel_analyzer.py", "args": ["assets/sample_funnel.json"], "exit": 0},
+ {"tool": "scripts/referral_funnel_analyzer.py", "args": ["assets/flawed_funnel.json"], "exit": 1},
+ {"tool": "scripts/referral_funnel_analyzer.py", "args": ["assets/malformed_funnel.json"], "exit": 2},
+ {"tool": "scripts/referral_funnel_analyzer.py", "args": ["assets/flawed_funnel.json", "--format", "json"], "exit": 1, "json": true},
+ {"tool": "scripts/referral_economics_calculator.py", "args": ["assets/sample_program.json"], "exit": 0},
+ {"tool": "scripts/referral_economics_calculator.py", "args": ["assets/flawed_program.json"], "exit": 1},
+ {"tool": "scripts/referral_economics_calculator.py", "args": ["assets/malformed_program.json"], "exit": 2},
+ {"tool": "scripts/referral_economics_calculator.py", "args": ["assets/flawed_program.json", "--format", "json"], "exit": 1, "json": true},
+ {"tool": "scripts/affiliate_commission_modeler.py", "args": ["assets/sample_affiliate.json"], "exit": 0},
+ {"tool": "scripts/affiliate_commission_modeler.py", "args": ["assets/flawed_affiliate.json"], "exit": 1},
+ {"tool": "scripts/affiliate_commission_modeler.py", "args": ["assets/malformed_affiliate.json"], "exit": 2},
+ {"tool": "scripts/affiliate_commission_modeler.py", "args": ["assets/flawed_affiliate.json", "--format", "json"], "exit": 1, "json": true}]}

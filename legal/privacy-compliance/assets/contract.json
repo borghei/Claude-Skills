@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/privacy_regulation_checker.py",
+      "args": [
+        "assets/sound_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/privacy_regulation_checker.py",
+      "args": [
+        "assets/flawed_profile.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/privacy_regulation_checker.py",
+      "args": [
+        "assets/malformed_profile.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/privacy_regulation_checker.py",
+      "args": [
+        "assets/flawed_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/privacy_regulation_checker.py",
+      "args": [
+        "--org-location",
+        "SG",
+        "--data-subjects",
+        "SG,AU",
+        "--data-types",
+        "health",
+        "--processing-activities",
+        "healthcare"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/privacy_regulation_checker.py",
+      "args": [
+        "--org-location",
+        "ZZ",
+        "--data-subjects",
+        "EU",
+        "--data-types",
+        "personal",
+        "--processing-activities",
+        "hr"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "dashboard",
+        "--data-file",
+        "assets/sound_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "dashboard",
+        "--data-file",
+        "assets/flawed_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "dashboard",
+        "--data-file",
+        "assets/malformed_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "dashboard",
+        "--data-file",
+        "assets/flawed_dsr.json",
+        "--format",
+        "json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "list",
+        "--overdue",
+        "--data-file",
+        "assets/flawed_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "list",
+        "--data-file",
+        "assets/sound_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "add",
+        "--type",
+        "access",
+        "--regulation",
+        "gdpr",
+        "--subject",
+        "Eve Lind",
+        "--email",
+        "eve@example.com",
+        "--data-file",
+        "assets/sound_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "add",
+        "--type",
+        "access",
+        "--regulation",
+        "gdpr",
+        "--subject",
+        "Eve Lind",
+        "--email",
+        "not-an-email",
+        "--data-file",
+        "assets/sound_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "update",
+        "--id",
+        "DSR-0001",
+        "--status",
+        "extended",
+        "--data-file",
+        "assets/sound_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dsr_tracker.py",
+      "args": [
+        "update",
+        "--id",
+        "DSR-0002",
+        "--status",
+        "extended",
+        "--data-file",
+        "assets/flawed_dsr.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 2
+    }
+  ]
+}

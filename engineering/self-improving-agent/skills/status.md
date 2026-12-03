@@ -31,62 +31,38 @@ Collect data from all improvement system components:
 - Entries pruned in last 30 days
 - Net growth rate
 
-### Step 2: Compute Improvement Score
+### Step 2: Run the scripts that produce the numbers
 
+No composite "improvement score" is computed: a weighted blend of these inputs cannot be checked against anything. Report the measured values instead.
+
+```bash
+python3 scripts/memory_health_checker.py --memory ./MEMORY.md   # entries, lines vs limit, findings
+python3 scripts/feedback_analyzer.py trends --input feedback.jsonl                         # first-attempt success over time
+python3 scripts/rule_manager.py --db rules_kb.json list --status promoted                  # promoted rules
 ```
-Improvement Score = (
-  promoted_rules_30d * 0.3 +
-  (1 - stale_entry_ratio) * 0.2 +
-  first_attempt_success_delta * 0.3 +
-  memory_health_score * 0.2
-)
-```
 
-Where:
-- `promoted_rules_30d`: Rules promoted in last 30 days (normalized 0-1)
-- `stale_entry_ratio`: Fraction of entries classified as stale
-- `first_attempt_success_delta`: Change in first-attempt success rate
-- `memory_health_score`: 1.0 if under limits, decreasing with violations
+### Step 3: Display Dashboard
 
-### Step 3: Determine Maturity Level
-
-Map to the improvement maturity model:
-| Level | Name | Indicator |
-|-------|------|-----------|
-| 0 | Stateless | No MEMORY.md or empty |
-| 1 | Recording | Entries exist, no promotions |
-| 2 | Curating | Regular reviews, entries classified |
-| 3 | Promoting | Active rule promotion pipeline |
-| 4 | Extracting | Skills being extracted from patterns |
-| 5 | Meta-Learning | Capture strategy adapting based on value |
-
-### Step 4: Display Dashboard
+Fill every line from a script run; write "not measured" where no input was supplied.
 
 ```
 Self-Improvement Status
 ========================
-Maturity Level: 3 (Promoting)
-Improvement Score: 0.72
-
-Memory:    47 entries (187/200 lines)
-Rules:     12 promoted (3 this month)
-Velocity:  +8 entries, -3 pruned, +3 promoted (30d)
-
-Health:    GOOD (no constraint violations)
-Trend:     IMPROVING (first-attempt success +5% over 30d)
+Memory:    47 entries (187/200 lines)         <- memory_health_checker.py
+Rules:     12 promoted                        <- rule_manager.py list
+Trend:     DEGRADING: first-attempt success -8.6%   <- feedback_analyzer.py trends
+Next:      1. fix the broken pointer on line 5  2. promote "Use pnpm"  3. re-run trends after 5 sessions
 ```
 
 ## Inputs
 
 | Input | Required | Description |
 |-------|----------|-------------|
-| Memory path | No | Defaults to ./MEMORY.md |
+| Memory path | Yes | Path to MEMORY.md (no default; the tools exit 2 if it is missing) |
 | Feedback log | No | Path to feedback data for trend analysis |
 
 ## Outputs
 
 - Dashboard with current metrics
-- Maturity level classification
-- Improvement score with breakdown
 - Trend direction (improving / stable / degrading)
 - Recommended next actions

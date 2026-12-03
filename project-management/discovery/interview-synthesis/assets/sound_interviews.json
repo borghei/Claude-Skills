@@ -1,0 +1,42 @@
+{
+  "study": {
+    "title": "Onboarding discovery",
+    "outcome": "Raise week-1 activation from 30% to 45%",
+    "round": 1
+  },
+  "interviews": [
+    {
+      "participant": "P1",
+      "role": "Ops lead",
+      "segment": "smb",
+      "qa": [
+        {
+          "question": "Walk me through the last time.",
+          "answer": "Last Tuesday I imported the contacts and spent two hours fixing them by hand. I do not trust the import because I cannot see why rows were skipped."
+        }
+      ]
+    },
+    {
+      "participant": "P2",
+      "role": "Founder",
+      "segment": "smb",
+      "qa": [
+        {
+          "question": "Walk me through the last time.",
+          "answer": "Yesterday the import dropped half my rows and I ended up fixing them manually. It was unclear why anything was skipped."
+        }
+      ]
+    },
+    {
+      "participant": "P3",
+      "role": "Admin",
+      "segment": "mid-market",
+      "qa": [
+        {
+          "question": "Walk me through the last time.",
+          "answer": "Last week I had to clean the data by hand before anyone could use it. I don't trust the import to keep records intact."
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,7 @@ class Column:
     data_type: str
     nullable: bool
     default: Optional[str]
+    raw: str = ""  # the column definition as written, so PRIMARY KEY / REFERENCES / CHECK survive
 
 
 @dataclass
@@ -34,6 +35,7 @@ class Table:
     """A table definition."""
     name: str
     columns: Dict[str, Column] = field(default_factory=dict)
+    constraints: List[str] = field(default_factory=list)  # table-level PRIMARY KEY / FOREIGN KEY / UNIQUE / CHECK
 
 
 @dataclass
@@ -59,11 +61,17 @@ class SimpleDDLParser:
     def parse(self, sql: str) -> Dict[str, Table]:
         """Parse DDL into table definitions."""
         tables = {}
+        sql = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
+        sql = re.sub(r"--[^\n]*", "", sql)
         for match in self.CREATE_TABLE.finditer(sql):
             table_name = match.group(1)
             body = match.group(2)
             table = Table(name=table_name)
             table.columns = self._parse_columns(body)
+            for part in self._split_commas(body):
+                part = " ".join(part.split())
+                if part and part.split()[0].upper().strip('"`') in self.SKIP_KEYWORDS:
+                    table.constraints.append(part)
             tables[table_name] = table
         return tables
 
@@ -136,7 +144,8 @@ class SimpleDDLParser:
         if default_match:
             default = default_match.group(1).strip().rstrip(",")
 
-        return Column(name=name, data_type=data_type, nullable=nullable, default=default)
+        return Column(name=name, data_type=data_type, nullable=nullable, default=default,
+                      raw=" ".join(definition.split()))
 
 
 class MigrationGenerator:
@@ -169,14 +178,7 @@ class MigrationGenerator:
     def _add_create_table(self, name: str):
         """Generate CREATE TABLE migration."""
         table = self.to_tables[name]
-        col_defs = []
-        for col in table.columns.values():
-            col_def = f"    {col.name} {col.data_type}"
-            if not col.nullable:
-                col_def += " NOT NULL"
-            if col.default:
-                col_def += f" DEFAULT {col.default}"
-            col_defs.append(col_def)
+        col_defs = [f"    {c.raw}" for c in table.columns.values()] + [f"    {c}" for c in table.constraints]
 
         sql_up = f"CREATE TABLE {name} (\n{','.join(chr(10) + d for d in col_defs)}\n);"
         sql_down = f"DROP TABLE IF EXISTS {name};"
@@ -193,14 +195,7 @@ class MigrationGenerator:
     def _add_drop_table(self, name: str):
         """Generate DROP TABLE migration."""
         table = self.from_tables[name]
-        col_defs = []
-        for col in table.columns.values():
-            col_def = f"    {col.name} {col.data_type}"
-            if not col.nullable:
-                col_def += " NOT NULL"
-            if col.default:
-                col_def += f" DEFAULT {col.default}"
-            col_defs.append(col_def)
+        col_defs = [f"    {c.raw}" for c in table.columns.values()] + [f"    {c}" for c in table.constraints]
 
         sql_up = f"DROP TABLE IF EXISTS {name};"
         sql_down = f"CREATE TABLE {name} (\n{','.join(chr(10) + d for d in col_defs)}\n);"
@@ -228,7 +223,10 @@ class MigrationGenerator:
             null_str = "" if col.nullable else " NOT NULL"
             default_str = f" DEFAULT {col.default}" if col.default else ""
 
-            sql_up = f"ALTER TABLE {name} ADD COLUMN {col.name} {col.data_type}{null_str}{default_str};"
+            sql_up = f"ALTER TABLE {name} ADD COLUMN {col.raw};"
+            if not col.nullable and not col.default:
+                sql_up = (f"-- NOTE: NOT NULL without DEFAULT fails if {name} has rows. Add it nullable, backfill, then SET NOT NULL.\n"
+                          + sql_up)
             sql_down = f"ALTER TABLE {name} DROP COLUMN {col.name};"
 
             self.steps.append(MigrationStep(
@@ -247,7 +245,7 @@ class MigrationGenerator:
             default_str = f" DEFAULT {col.default}" if col.default else ""
 
             sql_up = f"ALTER TABLE {name} DROP COLUMN {col_name};"
-            sql_down = f"ALTER TABLE {name} ADD COLUMN {col.name} {col.data_type}{null_str}{default_str};"
+            sql_down = f"ALTER TABLE {name} ADD COLUMN {col.raw};"
 
             self.steps.append(MigrationStep(
                 operation="drop_column",
@@ -297,13 +295,15 @@ class MigrationGenerator:
                 ))
 
 
-def format_text(steps: List[MigrationStep]) -> str:
+def format_text(steps: List[MigrationStep], read_info: str = "", allow_destructive: bool = False) -> str:
     """Format as human-readable migration script."""
     lines = []
     lines.append("-- " + "=" * 58)
     lines.append("-- MIGRATION SCRIPT")
     lines.append("-- " + "=" * 58)
     lines.append(f"-- Steps: {len(steps)}")
+    if read_info:
+        lines.append(f"-- Read: {read_info}")
     destructive = [st for st in steps if is_destructive(st)]
     if destructive:
         lines.append(f"-- WARNING: {len(destructive)} destructive step(s). The DOWN script recreates")
@@ -312,7 +312,7 @@ def format_text(steps: List[MigrationStep]) -> str:
     lines.append("")
 
     if not steps:
-        lines.append("-- No schema differences found.")
+        lines.append("-- PASS: no schema differences found (indexes are not compared).")
         return "\n".join(lines)
 
     lines.append("-- ==================== UP ====================")
@@ -330,6 +330,13 @@ def format_text(steps: List[MigrationStep]) -> str:
     for step in reversed(steps):
         lines.extend(f"-- {line}" for line in step.sql_down.splitlines() if line.strip())
     lines.append("-- COMMIT;")
+    lines.append("")
+    if destructive and allow_destructive:
+        lines.append(f"-- PASS (ACKNOWLEDGED): {len(destructive)} destructive step(s) accepted via --allow-destructive; back up the data first.")
+    elif destructive:
+        lines.append(f"-- BLOCKED: {len(destructive)} destructive step(s) need a decision; re-run with --allow-destructive once handled.")
+    else:
+        lines.append(f"-- PASS: {len(steps)} additive step(s), no data loss expected.")
 
     return "\n".join(lines)
 
@@ -339,9 +346,12 @@ def is_destructive(step: MigrationStep) -> bool:
     return step.operation in ("drop_table", "drop_column", "alter_column")
 
 
-def format_json(steps: List[MigrationStep]) -> str:
+def format_json(steps: List[MigrationStep], read_info: str = "", allowed: bool = False) -> str:
     """Format as JSON."""
+    destructive_n = sum(1 for s in steps if is_destructive(s))
     return json.dumps({
+        "read": read_info,
+        "verdict": "BLOCKED" if destructive_n and not allowed else ("ACKNOWLEDGED" if destructive_n else "PASS"),
         "steps": [asdict(s) for s in steps],
         "summary": {
             "total": len(steps),
@@ -362,6 +372,7 @@ def main():
     parser.add_argument("--from", dest="from_file", required=True, help="Path to source (current) DDL file")
     parser.add_argument("--to", dest="to_file", required=True, help="Path to target (desired) DDL file")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_const", const="json", dest="format", help="Alias for --format json")
     parser.add_argument("--allow-destructive", action="store_true",
                         help="Exit 0 even when the migration drops or retypes columns or tables")
     args = parser.parse_args()
@@ -369,22 +380,30 @@ def main():
     from_path = Path(args.from_file)
     to_path = Path(args.to_file)
 
+    texts = {}
     for p, label in [(from_path, "source"), (to_path, "target")]:
-        if not p.exists():
-            print(f"Error: {label} file not found: {p}", file=sys.stderr)
+        try:
+            texts[label] = p.read_text()
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"Error: cannot read {label} file {p}: {exc.__class__.__name__}", file=sys.stderr)
             sys.exit(2)
 
     ddl_parser = SimpleDDLParser()
-    from_tables = ddl_parser.parse(from_path.read_text())
-    to_tables = ddl_parser.parse(to_path.read_text())
+    from_tables = ddl_parser.parse(texts["source"])
+    to_tables = ddl_parser.parse(texts["target"])
+    for label, tbls, p in [("source", from_tables, from_path), ("target", to_tables, to_path)]:
+        if not tbls:
+            print(f"Error: no CREATE TABLE statement found in {label} file {p}", file=sys.stderr)
+            sys.exit(2)
+    read_info = f"{len(from_tables)} tables (from), {len(to_tables)} tables (to)"
 
     generator = MigrationGenerator(from_tables, to_tables)
     steps = generator.generate()
 
     if args.format == "json":
-        print(format_json(steps))
+        print(format_json(steps, read_info, args.allow_destructive))
     else:
-        print(format_text(steps))
+        print(format_text(steps, read_info, args.allow_destructive))
 
     # Destructive steps need a human decision before they run anywhere
     if any(is_destructive(st) for st in steps) and not args.allow_destructive:

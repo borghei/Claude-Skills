@@ -1,24 +1,24 @@
 # Example: Refining 12 Stories for Wayfinder's Q3 Backlog
 
-> Real-world scenario showing how to apply INVEST grading and vertical splitting end-to-end.
+> ILLUSTRATIVE EXAMPLE: every company, person, number and score below is invented to show the workflow. It is not real data and not output of a real run.
 
 ## Context
 
-Wayfinder is a 30-person Series-B B2B project-management SaaS (~$11M ARR, ~280 paying teams). The Onboarding & Activation squad runs 2-week sprints with three engineers, a designer, and a PM (Sam). Sprint completion has been erratic: 4 of the last 5 sprints carried over at least 3 stories. The retro pinpointed refinement quality as the cause.
+Wayfinder is a fictional B2B project-management SaaS. The Onboarding & Activation squad runs 2-week sprints with three engineers, a designer, and a PM. Sprint completion has been erratic: 4 of the last 5 sprints carried over at least 3 stories. The retro pinpointed refinement quality as the cause.
 
-Sam has 12 candidate stories on the Q3 backlog from a recent activation push. The team has agreed to do a Monday refinement session before sprint planning Wednesday. Goal: every story entering the next sprint must score 5/6 or 6/6 on INVEST, with a working Definition of Ready and Definition of Done.
+The PM has 12 candidate stories on the Q3 backlog from a recent activation push. The team has agreed to do a Monday refinement session before sprint planning Wednesday. Goal: every story entering the next sprint must score 5/6 or 6/6 on INVEST, with a working Definition of Ready and Definition of Done.
 
 ## Inputs
 
-- 12 candidate stories drafted by Sam + two CSMs, mostly from customer feedback
+- 12 candidate stories drafted by the PM + two CSMs, mostly from customer feedback
 - The team's existing DoR (in Notion)
 - 90 minutes scheduled with the squad
-- Sprint planning capacity: 22 story points (median velocity over last 6 sprints)
+- Sprint planning capacity: a number the team supplies from its own velocity history
 - The `refinement_scorer.py` tool to grade each story before the session
 
 ## Applying the skill
 
-1. **Pre-grade with the scorer.** Sam ran `refinement_scorer.py` against `backlog.json` Monday morning. 3 stories scored 5-6 (ready), 6 scored 3-4 (need refinement), 3 scored below 3 (split or send back).
+1. **Pre-grade with the scorer.** The PM ran `refinement_scorer.py` against `backlog.json` Monday morning. 3 stories scored 5-6 (ready), 6 scored 3-4 (need refinement), 3 scored below 3 (split or send back).
 2. **Triage in the session.** First 30 min: confirm the 3 ready stories. Next 45 min: refine the 6 mid-tier. Last 15 min: agree to split the 3 low-tier.
 3. **Split the oversized stories** using Richard Lawrence's 9 recipes. The two biggest splits: "Onboarding wizard rewrite" (workflow-steps split) and "SSO support" (input-options + business-rule-variations).
 4. **Update the DoR for one missed criterion** the team kept tripping on: "acceptance criteria reference a measurable outcome, not an output."
@@ -32,7 +32,7 @@ Key decision quoted: *"If we cannot estimate within 2x, it is too big. Split it 
 # Backlog Refinement Session -- Wayfinder Onboarding Squad
 
 **Date:** 2026-05-22
-**Facilitator:** Sam (PM)
+**Facilitator:** the PM
 **Participants:** N. Gupta (EM), 3 engineers, 1 designer, 1 CSM observer
 **Duration:** 90 min
 **Output:** 11 INVEST-passing stories ready for sprint planning Wednesday
@@ -92,7 +92,7 @@ Key decision quoted: *"If we cannot estimate within 2x, it is too big. Split it 
 
 **Title (was):** "Improve onboarding"
 **Failure:** Fails N (negotiable -- prescribes nothing), V (no value statement), E (cannot estimate), S (unbounded).
-**Action:** Returned to discovery (`discovery/brainstorm-ideas/`). Sam to bring 2-3 candidate solutions to next refinement.
+**Action:** Returned to discovery (`discovery/brainstorm-ideas/`). The PM to bring 2-3 candidate solutions to next refinement.
 
 ### WAY-205 -- Split (workflow steps)
 

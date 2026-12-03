@@ -2,14 +2,21 @@
 """
 PCI DSS v4.0 Compliance Checker
 
-Checks organizational compliance against all 12 PCI DSS v4.0 requirements.
-Validates technical controls, scores compliance per requirement, and generates
-prioritized gap analysis with remediation recommendations.
+Checks the control answers you supply against the 12 PCI DSS v4.0 requirements and lists the
+gaps. It does not score: PCI DSS is pass/fail per requirement, so the verdict is the count of
+controls answered "false" plus the count not answered at all. Unanswered controls are reported
+as NOT PROVIDED, never counted as passed or failed.
+
+The control list is a checklist of the headline controls per requirement; it is not the full
+set of sub-requirements. "critical" marks controls this tool ranks first (an internal ranking
+heuristic, not a PCI SSC designation).
 
 Usage:
-    python pci_compliance_checker.py --input controls.json --output report.json
-    python pci_compliance_checker.py --input controls.json --format markdown --output report.md
-    python pci_compliance_checker.py --input controls.json --requirements 3,4,7,8 --output report.json
+    python3 pci_compliance_checker.py controls.json
+    python3 pci_compliance_checker.py --input controls.json --format json
+    python3 pci_compliance_checker.py controls.json --requirements 3,4,7,8 --output report.md
+
+Exit codes: 0 every assessed control is met, 1 gaps or unanswered controls, 2 unusable input.
 """
 
 import argparse
@@ -109,9 +116,9 @@ PCI_REQUIREMENTS: dict[str, dict[str, Any]] = {
                 "weight": 20, "critical": True,
             },
             "encryption_algorithm": {
-                "name": "Strong encryption algorithm used (AES-256 or equivalent)",
+                "name": "Strong cryptography used (AES-128/256 or RSA-2048+; 3DES is not accepted)",
                 "weight": 10, "critical": True,
-                "type": "text", "valid_values": ["AES-256", "AES-128", "3DES", "RSA-2048"],
+                "type": "text", "valid_values": ["AES-256", "AES-128", "RSA-2048", "RSA-3072", "RSA-4096"],
             },
             "key_management_procedures": {
                 "name": "Cryptographic key management procedures defined and implemented",
@@ -471,277 +478,256 @@ PCI_REQUIREMENTS: dict[str, dict[str, Any]] = {
 }
 
 
+class InputError(Exception):
+    """Unusable input: reported as one line, exit code 2."""
+
+
 def load_input(path: str) -> dict:
-    """Load controls data from JSON file."""
+    """Load and shape-check the controls JSON. Raises InputError."""
     try:
-        with open(path, "r") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {path}", file=sys.stderr)
-        sys.exit(1)
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        raise InputError(f"cannot read {path}: {e.strerror or e}")
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not UTF-8 text")
+    if not text.strip():
+        raise InputError(f"{path} is empty; expected a JSON object with a \"requirements\" map")
+    try:
+        data = json.loads(text)
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+        raise InputError(f"{path} is not valid JSON: {e}")
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object with a \"requirements\" map")
+    reqs = data.get("requirements")
+    if not isinstance(reqs, dict) or not reqs:
+        raise InputError('missing or empty "requirements" map (e.g. {"requirements": {"1": {"network_segmentation": true}}})')
+    known = [k for k in reqs if k in PCI_REQUIREMENTS]
+    if not known:
+        raise InputError(f"no recognised requirement ids in \"requirements\" (got: {', '.join(map(str, reqs))}; valid: 1-12)")
+    for rid in known:
+        block = reqs[rid]
+        if not isinstance(block, dict):
+            raise InputError(f"requirements.{rid} must be an object of control answers")
+        for cid, val in block.items():
+            if cid == "notes":
+                continue
+            cdef = PCI_REQUIREMENTS[rid]["controls"].get(cid)
+            if cdef is None:
+                continue
+            if cdef.get("type") == "text":
+                if not isinstance(val, str):
+                    raise InputError(f"requirements.{rid}.{cid} must be a string, got {json.dumps(val)}")
+            elif not isinstance(val, bool):
+                raise InputError(f"requirements.{rid}.{cid} must be true or false, got {json.dumps(val)}")
+    return data
 
 
 def assess_requirement(req_id: str, req_def: dict, controls_data: dict) -> dict:
-    """Assess a single PCI DSS requirement."""
-    controls = req_def["controls"]
-    user_controls = controls_data.get(req_id, {})
-    notes = user_controls.pop("notes", "") if isinstance(user_controls, dict) else ""
+    """Assess one requirement. Each control is MET, GAP (answered false/invalid) or NOT PROVIDED."""
+    user_controls = controls_data.get(req_id)
+    provided_block = isinstance(user_controls, dict)
+    user_controls = user_controls if provided_block else {}
+    notes = user_controls.get("notes", "")
 
-    total_weight = sum(c["weight"] for c in controls.values())
-    achieved_weight = 0
-    control_results: list[dict] = []
+    results: list[dict] = []
     gaps: list[dict] = []
-
-    for ctrl_id, ctrl_def in controls.items():
-        user_value = user_controls.get(ctrl_id)
-
-        if ctrl_def.get("type") == "text":
-            # Text-value controls: check if a valid value is provided
-            is_met = user_value in ctrl_def.get("valid_values", []) if user_value else False
+    for ctrl_id, ctrl_def in req_def["controls"].items():
+        if ctrl_id not in user_controls:
+            status, shown = "NOT PROVIDED", None
         else:
-            is_met = bool(user_value) if user_value is not None else False
+            shown = user_controls[ctrl_id]
+            if ctrl_def.get("type") == "text":
+                ok = shown in ctrl_def["valid_values"]
+            else:
+                ok = shown is True
+            status = "MET" if ok else "GAP"
+        res = {"control": ctrl_id, "name": ctrl_def["name"], "status": status,
+               "critical": ctrl_def["critical"], "input": shown}
+        results.append(res)
+        if status != "MET":
+            gaps.append({**res, "fix": _fix_for(req_id, req_def, ctrl_id, ctrl_def, status, shown)})
 
-        if is_met:
-            achieved_weight += ctrl_def["weight"]
-
-        result = {
-            "control": ctrl_id,
-            "name": ctrl_def["name"],
-            "status": "PASS" if is_met else "FAIL",
-            "critical": ctrl_def["critical"],
-            "weight": ctrl_def["weight"],
-        }
-        control_results.append(result)
-
-        if not is_met:
-            gaps.append({
-                "control": ctrl_id,
-                "name": ctrl_def["name"],
-                "critical": ctrl_def["critical"],
-                "priority": "CRITICAL" if ctrl_def["critical"] else "HIGH",
-            })
-
-    score = round((achieved_weight / total_weight) * 100, 1) if total_weight > 0 else 0
-    passed = sum(1 for c in control_results if c["status"] == "PASS")
-    failed = sum(1 for c in control_results if c["status"] == "FAIL")
-
+    met = sum(1 for c in results if c["status"] == "MET")
+    gap_n = sum(1 for c in results if c["status"] == "GAP")
+    missing = sum(1 for c in results if c["status"] == "NOT PROVIDED")
+    if not provided_block:
+        status = "NOT ASSESSED"
+    elif gap_n:
+        status = "GAPS"
+    elif missing:
+        status = "INCOMPLETE"
+    else:
+        status = "MET"
     return {
-        "requirement": req_id,
-        "title": req_def["title"],
-        "score": score,
-        "status": "COMPLIANT" if score == 100 else ("PARTIAL" if score >= 50 else "NON-COMPLIANT"),
-        "controls_passed": passed,
-        "controls_failed": failed,
-        "controls_total": len(control_results),
-        "controls": control_results,
-        "gaps": gaps,
-        "critical_gaps": sum(1 for g in gaps if g["critical"]),
-        "notes": notes,
+        "requirement": req_id, "title": req_def["title"], "status": status,
+        "controls_met": met, "controls_gap": gap_n, "controls_not_provided": missing,
+        "controls_total": len(results), "controls": results, "gaps": gaps, "notes": notes,
     }
 
 
+def _fix_for(req_id: str, req_def: dict, ctrl_id: str, ctrl_def: dict, status: str, shown: Any) -> str:
+    key = f"requirements.{req_id}.{ctrl_id}"
+    if status == "NOT PROVIDED":
+        return (f"Answer {key} (true/false) with evidence for: {ctrl_def['name']}. "
+                f"Until then it cannot be treated as met (PCI DSS v4.0 Req {req_id}).")
+    if ctrl_def.get("type") == "text":
+        return (f"Replace {key} = {json.dumps(shown)} with an accepted value "
+                f"({', '.join(ctrl_def['valid_values'])}) and migrate data still using the old algorithm "
+                f"(PCI DSS v4.0 Req {req_id}).")
+    return (f"Implement and evidence: {ctrl_def['name']}; then set {key} to true "
+            f"(PCI DSS v4.0 Req {req_id}, {req_def['title']}).")
+
+
 def run_assessment(data: dict, filter_reqs: list[str] | None = None) -> dict:
-    """Run full PCI DSS compliance assessment."""
-    controls_data = data.get("requirements", {})
-    results: list[dict] = []
+    """Run the assessment over the requirements asked for."""
+    controls_data = data["requirements"]
+    results = [assess_requirement(rid, rdef, controls_data)
+               for rid, rdef in PCI_REQUIREMENTS.items()
+               if not filter_reqs or rid in filter_reqs]
 
-    for req_id, req_def in PCI_REQUIREMENTS.items():
-        if filter_reqs and req_id not in filter_reqs:
-            continue
-        results.append(assess_requirement(req_id, req_def, controls_data))
+    gap_n = sum(r["controls_gap"] for r in results)
+    missing = sum(r["controls_not_provided"] for r in results)
+    critical_open = sum(1 for r in results for g in r["gaps"] if g["critical"])
+    total = sum(r["controls_total"] for r in results)
+    met = sum(r["controls_met"] for r in results)
+    not_assessed = [r["requirement"] for r in results if r["status"] == "NOT ASSESSED"]
 
-    # Summary
-    total_score = sum(r["score"] for r in results)
-    avg_score = round(total_score / len(results), 1) if results else 0
-    total_gaps = sum(len(r["gaps"]) for r in results)
-    critical_gaps = sum(r["critical_gaps"] for r in results)
-    compliant = sum(1 for r in results if r["status"] == "COMPLIANT")
-    partial = sum(1 for r in results if r["status"] == "PARTIAL")
-    non_compliant = sum(1 for r in results if r["status"] == "NON-COMPLIANT")
-
-    # Overall status
-    if avg_score == 100:
-        overall_status = "COMPLIANT"
-    elif critical_gaps > 0:
-        overall_status = "NON-COMPLIANT"
-    elif avg_score >= 80:
-        overall_status = "SUBSTANTIALLY COMPLIANT — gaps must be remediated"
+    if gap_n or missing:
+        verdict = f"FIX {gap_n + missing} controls ({gap_n} gaps, {missing} not provided)"
     else:
-        overall_status = "NON-COMPLIANT"
+        verdict = f"PASS: all {total} assessed controls met"
 
+    remediation = _build_remediation(results)
     return {
+        "verdict": verdict,
         "metadata": {
-            "organization": data.get("organization", "Unknown"),
-            "assessment_date": data.get("assessment_date", datetime.now().strftime("%Y-%m-%d")),
-            "merchant_level": data.get("merchant_level", "Unknown"),
+            "organization": data.get("organization", "not provided"),
+            "assessment_date": data.get("assessment_date", "not provided"),
+            "merchant_level": data.get("merchant_level", "not provided"),
             "report_generated": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
             "pci_dss_version": "4.0",
         },
+        "read": {
+            "requirements_in_input": sorted((k for k in controls_data if k in PCI_REQUIREMENTS), key=int),
+            "requirements_ignored": [k for k in controls_data if k not in PCI_REQUIREMENTS],
+            "requirements_not_assessed": not_assessed,
+            "controls_checked": total,
+        },
         "summary": {
-            "overall_score": avg_score,
-            "overall_status": overall_status,
-            "requirements_assessed": len(results),
-            "compliant": compliant,
-            "partial": partial,
-            "non_compliant": non_compliant,
-            "total_gaps": total_gaps,
-            "critical_gaps": critical_gaps,
+            "requirements_checked": len(results),
+            "controls_met": met,
+            "controls_gap": gap_n,
+            "controls_not_provided": missing,
+            "critical_open": critical_open,
         },
         "requirements": results,
-        "remediation_priorities": _build_remediation(results),
+        "next_actions": [f"Req {g['requirement']}: {g['fix']}" for g in remediation[:3]],
+        "remediation_priorities": remediation,
     }
 
 
 def _build_remediation(results: list[dict]) -> list[dict]:
-    """Build prioritized remediation list from gaps."""
-    all_gaps: list[dict] = []
+    """Ranked gap list: critical first, answered-false before not-provided, then requirement number."""
+    out: list[dict] = []
     for r in results:
         for g in r["gaps"]:
-            all_gaps.append({
-                "requirement": r["requirement"],
-                "requirement_title": r["title"],
-                "control": g["control"],
-                "control_name": g["name"],
-                "priority": g["priority"],
-                "critical": g["critical"],
+            out.append({
+                "requirement": r["requirement"], "requirement_title": r["title"],
+                "control": g["control"], "control_name": g["name"], "status": g["status"],
+                "critical": g["critical"], "input": g["input"], "fix": g["fix"],
             })
+    out.sort(key=lambda g: (0 if g["critical"] else 1, 0 if g["status"] == "GAP" else 1,
+                            int(g["requirement"])))
+    return out
 
-    # Sort: critical first, then by requirement number
-    all_gaps.sort(key=lambda g: (0 if g["critical"] else 1, int(g["requirement"])))
-    return all_gaps
 
-
-def format_markdown(report: dict) -> str:
-    """Format report as Markdown."""
-    lines: list[str] = []
-    meta = report["metadata"]
-    summary = report["summary"]
-
-    lines.append("# PCI DSS v4.0 Compliance Assessment Report")
-    lines.append("")
-    lines.append(f"**Organization:** {meta['organization']}")
-    lines.append(f"**Assessment Date:** {meta['assessment_date']}")
-    lines.append(f"**Merchant Level:** {meta['merchant_level']}")
-    lines.append(f"**PCI DSS Version:** {meta['pci_dss_version']}")
-    lines.append(f"**Report Generated:** {meta['report_generated']}")
-    lines.append("")
-
-    # Overall Status
-    lines.append("## Overall Status")
-    lines.append("")
-    lines.append(f"| Metric | Value |")
-    lines.append(f"|--------|-------|")
-    lines.append(f"| Overall Score | {summary['overall_score']}% |")
-    lines.append(f"| Status | **{summary['overall_status']}** |")
-    lines.append(f"| Requirements Assessed | {summary['requirements_assessed']} |")
-    lines.append(f"| Compliant | {summary['compliant']} |")
-    lines.append(f"| Partial | {summary['partial']} |")
-    lines.append(f"| Non-Compliant | {summary['non_compliant']} |")
-    lines.append(f"| Total Gaps | {summary['total_gaps']} |")
-    lines.append(f"| Critical Gaps | {summary['critical_gaps']} |")
-    lines.append("")
-
-    # Requirement Scores
-    lines.append("## Requirement Scores")
-    lines.append("")
-    lines.append("| Req | Title | Score | Status | Gaps |")
-    lines.append("|-----|-------|-------|--------|------|")
+def format_text(report: dict) -> str:
+    """Markdown/text report: verdict first and last."""
+    meta, s, rd = report["metadata"], report["summary"], report["read"]
+    L: list[str] = [report["verdict"], "", "# PCI DSS v4.0 Control Check", ""]
+    L.append(f"**Organization:** {meta['organization']}  ")
+    L.append(f"**Assessment date:** {meta['assessment_date']}  ")
+    L.append(f"**Merchant level:** {meta['merchant_level']}  ")
+    L.append(f"**Read:** {s['requirements_checked']} requirements, {rd['controls_checked']} controls; "
+             f"{s['controls_met']} met, {s['controls_gap']} gaps, {s['controls_not_provided']} not provided")
+    if rd["requirements_not_assessed"]:
+        L.append(f"**Not in input:** Req {', '.join(rd['requirements_not_assessed'])}")
+    if rd["requirements_ignored"]:
+        L.append(f"**Ignored keys:** {', '.join(rd['requirements_ignored'])}")
+    L += ["", "## Requirements", "", "| Req | Title | Status | Met | Gap | Not provided |",
+          "|-----|-------|--------|-----|-----|--------------|"]
     for r in report["requirements"]:
-        lines.append(
-            f"| {r['requirement']} | {r['title']} | {r['score']}% | {r['status']} | {len(r['gaps'])} |"
-        )
-    lines.append("")
-
-    # Detailed Findings
-    lines.append("## Detailed Findings")
-    lines.append("")
-    for r in report["requirements"]:
-        lines.append(f"### Requirement {r['requirement']}: {r['title']}")
-        lines.append("")
-        lines.append(f"**Score:** {r['score']}% | **Status:** {r['status']} | "
-                     f"**Passed:** {r['controls_passed']}/{r['controls_total']}")
-        if r["notes"]:
-            lines.append(f"**Notes:** {r['notes']}")
-        lines.append("")
-        lines.append("| Control | Status | Critical |")
-        lines.append("|---------|--------|----------|")
-        for c in r["controls"]:
-            icon = "PASS" if c["status"] == "PASS" else "FAIL"
-            lines.append(f"| {c['name']} | {icon} | {'Yes' if c['critical'] else 'No'} |")
-        lines.append("")
-
-    # Remediation Priorities
+        L.append(f"| {r['requirement']} | {r['title']} | {r['status']} | {r['controls_met']} | "
+                 f"{r['controls_gap']} | {r['controls_not_provided']} |")
+    L.append("")
     if report["remediation_priorities"]:
-        lines.append("## Remediation Priorities")
-        lines.append("")
-        lines.append("| Priority | Req | Control | Critical |")
-        lines.append("|----------|-----|---------|----------|")
+        L += ["## Findings (critical first)", ""]
         for g in report["remediation_priorities"]:
-            lines.append(
-                f"| {g['priority']} | Req {g['requirement']} | {g['control_name']} | "
-                f"{'Yes' if g['critical'] else 'No'} |"
-            )
-        lines.append("")
-
-    return "\n".join(lines)
-
-
-def write_output(report: dict, output_path: str | None, fmt: str) -> None:
-    """Write report to file or stdout."""
-    if fmt == "markdown":
-        content = format_markdown(report)
-    else:
-        content = json.dumps(report, indent=2)
-
-    if output_path:
-        with open(output_path, "w") as f:
-            f.write(content)
-        print(f"Report written to {output_path}", file=sys.stderr)
-    else:
-        print(content)
+            tag = "CRITICAL" if g["critical"] else "HIGH"
+            given = "not provided" if g["status"] == "NOT PROVIDED" else f"input: {json.dumps(g['input'])}"
+            L.append(f"- **[{tag}] Req {g['requirement']} {g['control']}** ({given}) - {g['control_name']}")
+            L.append(f"  - Fix: {g['fix']}")
+        L.append("")
+        L += ["## Next actions", ""]
+        for i, a in enumerate(report["next_actions"], 1):
+            L.append(f"{i}. {a}")
+        L.append("")
+    notes = [(r["requirement"], r["notes"]) for r in report["requirements"] if r["notes"]]
+    if notes:
+        L += ["## Notes from input", ""] + [f"- Req {rid}: {n}" for rid, n in notes] + [""]
+    L.append(report["verdict"])
+    return "\n".join(L)
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="PCI DSS v4.0 Compliance Checker — assess compliance across all 12 requirements"
+        description="PCI DSS v4.0 control checker: lists gaps and unanswered controls per requirement. "
+                    "Exit 0 all met, 1 gaps, 2 unusable input."
     )
-    parser.add_argument(
-        "--input", "-i", required=True,
-        help="Path to controls JSON file"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Output file path (stdout if not specified)"
-    )
-    parser.add_argument(
-        "--format", "-f", choices=["json", "markdown"], default="json",
-        help="Output format (default: json)"
-    )
-    parser.add_argument(
-        "--requirements", "-r",
-        help="Comma-separated requirement numbers to check (e.g., 3,4,7,8)"
-    )
-
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="controls JSON file (or use --input)")
+    parser.add_argument("--input", "-i", help="controls JSON file")
+    parser.add_argument("--output", "-o", help="write the report here instead of stdout")
+    parser.add_argument("--format", "-f", choices=["text", "json", "markdown"], default="text",
+                        help="text (default, markdown) or json; 'markdown' is an alias of text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--requirements", "-r", help="comma-separated requirement numbers (e.g. 3,4,7,8)")
     args = parser.parse_args()
 
-    data = load_input(args.input)
-
-    filter_reqs = None
-    if args.requirements:
-        filter_reqs = [r.strip() for r in args.requirements.split(",")]
-        valid_reqs = set(PCI_REQUIREMENTS.keys())
-        invalid = [r for r in filter_reqs if r not in valid_reqs]
-        if invalid:
-            print(f"Error: Unknown requirements: {', '.join(invalid)}", file=sys.stderr)
-            print(f"Valid: {', '.join(sorted(valid_reqs, key=int))}", file=sys.stderr)
-            sys.exit(1)
+    path = args.input or args.input_pos
+    if not path:
+        print("error: no input file given (pass INPUT or --input)", file=sys.stderr)
+        return 2
+    try:
+        data = load_input(path)
+        filter_reqs = None
+        if args.requirements:
+            filter_reqs = [r.strip() for r in args.requirements.split(",") if r.strip()]
+            invalid = [r for r in filter_reqs if r not in PCI_REQUIREMENTS]
+            if invalid or not filter_reqs:
+                raise InputError(f"unknown requirements: {', '.join(invalid) or '(none)'}; valid: 1-12")
+            if not any(r in data["requirements"] for r in filter_reqs):
+                raise InputError("none of the requested requirements appear in the input")
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
     report = run_assessment(data, filter_reqs)
-    write_output(report, args.output, args.format)
+    content = json.dumps(report, indent=2) if (args.json or args.format == "json") else format_text(report)
+    if args.output:
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(content + "\n")
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e.strerror}", file=sys.stderr)
+            return 2
+        print(report["verdict"])
+        print(f"Report written to {args.output}")
+    else:
+        print(content)
+    s = report["summary"]
+    return 1 if (s["controls_gap"] or s["controls_not_provided"]) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

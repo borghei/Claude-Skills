@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/workflow_validator.py", "args": ["assets/sample_workflow.json"], "exit": 0},
+    {"tool": "scripts/workflow_validator.py", "args": ["assets/sample_workflow_flawed.json"], "exit": 1},
+    {"tool": "scripts/workflow_validator.py", "args": ["assets/malformed_workflow.json"], "exit": 2},
+    {"tool": "scripts/workflow_validator.py", "args": ["assets/sample_workflow_flawed.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/workflow_visualizer.py", "args": ["assets/sample_workflow.json", "--annotate-models"], "exit": 0},
+    {"tool": "scripts/workflow_visualizer.py", "args": ["assets/malformed_workflow.json"], "exit": 2},
+    {"tool": "scripts/workflow_visualizer.py", "args": ["assets/sample_workflow.json", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/cost_estimator.py", "args": ["assets/sample_workflow.json", "--prices", "assets/sample_prices.json"], "exit": 0},
+    {"tool": "scripts/cost_estimator.py", "args": ["assets/flawed_unpriced_workflow.json"], "exit": 1},
+    {"tool": "scripts/cost_estimator.py", "args": ["assets/malformed_workflow.json"], "exit": 2},
+    {"tool": "scripts/cost_estimator.py", "args": ["assets/flawed_unpriced_workflow.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/multi_agent_cost_estimator.py", "args": ["--file", "assets/sample_multi_agent_design.json"], "exit": 0},
+    {"tool": "scripts/multi_agent_cost_estimator.py", "args": ["--file", "assets/flawed_multi_agent_design.json"], "exit": 1},
+    {"tool": "scripts/multi_agent_cost_estimator.py", "args": ["--file", "assets/malformed_multi_agent_design.json"], "exit": 2},
+    {"tool": "scripts/multi_agent_cost_estimator.py", "args": ["--file", "assets/flawed_multi_agent_design.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

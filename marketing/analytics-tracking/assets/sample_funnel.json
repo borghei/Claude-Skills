@@ -1,0 +1,6 @@
+{"stages": [
+  {"name": "Visitors", "count": 10000},
+  {"name": "Signups", "count": 3500},
+  {"name": "Activated", "count": 1800},
+  {"name": "Paid", "count": 700}
+]}

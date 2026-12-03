@@ -24,7 +24,7 @@ If `--format` is omitted, tools emit `markdown`.
 ### CLI signature
 
 ```bash
-python tool.py --format <json|markdown|mermaid|confluence|notion|linear> [--output file.ext] [other flags]
+python3 tool.py --format <json|markdown|mermaid|confluence|notion|linear> [--output file.ext] [other flags]
 ```
 
 If `--output` is omitted, write to stdout.

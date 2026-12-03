@@ -292,6 +292,9 @@ Examples:
         print(f"Error: Cannot read {args.input}: {e}", file=sys.stderr)
         sys.exit(2)
 
+    if not parse_css_declarations(css):
+        print(f"Error: no CSS declarations found in {args.input} (empty or not CSS)", file=sys.stderr)
+        sys.exit(2)
     rows = []
     for decl in parse_css_declarations(css):
         cats = [args.category] if args.category else list(TOKEN_CATEGORIES)

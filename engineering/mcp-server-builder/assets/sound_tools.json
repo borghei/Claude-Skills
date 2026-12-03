@@ -1,0 +1,43 @@
+{
+  "name": "tasks-mcp",
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "list_tasks",
+      "description": "List tasks in a project, newest first. Use when the user asks what work is open or wants to find a task. Returns at most `limit` tasks and a `next_cursor` for the next page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "Project to list tasks from, e.g. 'proj_42'"},
+          "limit": {"type": "integer", "description": "Page size, 1 to 100 (default 25)", "maximum": 100},
+          "cursor": {"type": "string", "description": "next_cursor from a previous page; omit for the first page"}
+        },
+        "required": ["project_id"]
+      }
+    },
+    {
+      "name": "create_task",
+      "description": "Create a task in a project. Use when the user asks to add or track a new piece of work. Returns the new task with its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "Project that owns the task, e.g. 'proj_42'"},
+          "title": {"type": "string", "description": "Short task title, up to 120 characters", "maxLength": 120}
+        },
+        "required": ["project_id", "title"]
+      }
+    },
+    {
+      "name": "delete_tasks",
+      "description": "Permanently delete tasks; cannot be undone. Use only after the user confirmed which tasks to remove. Returns a per-task result so failures can be retried.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 100, "description": "Ids of the tasks to delete, e.g. ['task_1', 'task_2']"},
+          "confirm": {"type": "boolean", "description": "Must be true to delete; false only previews what would be deleted", "default": false}
+        },
+        "required": ["task_ids"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{"requests": 50000, "avg_input_tokens": 800, "avg_output_tokens": 200,
+ "realtime_input_price": 3.0, "realtime_output_price": 15.0,
+ "batch_discount": 0.5, "latency_tolerance": "hours"}

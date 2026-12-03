@@ -1,0 +1,4 @@
+{"current_headcount":40,"current_arr":6000000,"hiring_budget_quarterly":150000,
+"planned_hires":[
+{"title":"Account Executive","department":"Sales","base_salary":130000,"equity_annual":15000,"benefits_pct":22,"overhead_annual":10000,"target_quarter":1,"expected_revenue_impact":600000,"business_case":"Cover the mid-market pipeline gap"},
+{"title":"Backend Engineer","department":"Engineering","base_salary":150000,"equity_annual":25000,"benefits_pct":22,"overhead_annual":10000,"target_quarter":2,"expected_revenue_impact":400000,"business_case":"Unblock API rebuild"}]}

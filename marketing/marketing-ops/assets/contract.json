@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/martech_stack_auditor.py",
+      "args": [
+        "assets/sample_stack.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/martech_stack_auditor.py",
+      "args": [
+        "assets/flawed_stack.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/martech_stack_auditor.py",
+      "args": [
+        "assets/malformed_stack.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/martech_stack_auditor.py",
+      "args": [
+        "assets/flawed_stack.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/campaign_budget_allocator.py",
+      "args": [
+        "assets/sample_campaigns.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/campaign_budget_allocator.py",
+      "args": [
+        "assets/flawed_campaigns.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/campaign_budget_allocator.py",
+      "args": [
+        "assets/malformed_campaigns.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/campaign_budget_allocator.py",
+      "args": [
+        "assets/flawed_campaigns.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/lead_scoring_simulator.py",
+      "args": [
+        "assets/sample_leads.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/lead_scoring_simulator.py",
+      "args": [
+        "assets/flawed_leads.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/lead_scoring_simulator.py",
+      "args": [
+        "assets/malformed_leads.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/lead_scoring_simulator.py",
+      "args": [
+        "assets/flawed_leads.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

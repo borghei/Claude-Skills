@@ -16,8 +16,8 @@
 
 **Total available:** [X] hours
 **Commit target (80%):** [X] hours
-**Stretch target (15%):** [X] hours
-**Reserve (5%):** [X] hours
+**Stretch target (10%):** [X] hours
+**Reserve (10%):** [X] hours
 
 **Velocity history (last 3-5 sprints):** [points list]
 **Avg velocity:** [X] pts

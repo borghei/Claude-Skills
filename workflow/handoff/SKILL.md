@@ -2,8 +2,8 @@
 name: handoff
 description: >
   Package in-progress work into a self-contained context doc or a background agent's
-  prompt. Use when handing work off, switching off a task, or delegating to a fresh or
-  background agent.
+  prompt, and check the doc is ready (sections present, no placeholders or secrets). Use
+  when handing work off, switching off a task, or delegating to a fresh or background agent.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -53,7 +53,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # Gather objective state (git branch, recent commits, changed/untracked files) to seed the handoff
-python scripts/handoff_context.py --repo . --format markdown
+python3 scripts/handoff_context.py --repo . --format markdown
 ```
 
 1. Run `handoff_context.py` to capture the objective state (git status, recent commits, changed files).
@@ -76,7 +76,7 @@ platform and safety notes: [references/background-agent-handoff.md](references/b
 6. After the user confirms, launch a named background session with the doc as its prompt, from the same directory.
 
 ```bash
-python scripts/handoff_context.py --check assets/sample_background_handoff.md --name "Exporter dry-run"
+python3 scripts/handoff_context.py --check assets/sample_background_handoff.md --name "Exporter dry-run"
 claude --bg --name "Exporter dry-run" -- "$(cat /tmp/handoff.md)"   # flags vary by version: check --help
 ```
 
@@ -120,10 +120,33 @@ claude --bg --name "Exporter dry-run" -- "$(cat /tmp/handoff.md)"   # flags vary
 
 ## Tools Overview
 
-`scripts/handoff_context.py` has two modes. Default: print the branch, recent commits and
-changed files as a seed block (`--format markdown|json`). With `--check FILE`: validate a
-handoff doc for background use and print launch commands; exit 0 ready, 1 not ready, 2
-unreadable file. It never launches anything itself.
+`scripts/handoff_context.py` has two modes, both with `--format text|json` (`markdown` is accepted as text).
+Default: print the branch, recent commits and changed files of `--repo` as a seed block.
+With `--check FILE`: validate a handoff doc for background use. Each problem quotes the
+offending text, gives the line number and a fix; a ready doc prints launch commands. It never
+launches anything itself.
+
+Real output on the flawed sample:
+
+```
+$ python3 scripts/handoff_context.py --check assets/flawed_background_handoff.md
+NOT READY: assets/flawed_background_handoff.md - 5 problem(s), 304 chars
+  - missing section: start here: (not found in any heading)
+      fix: add a line '**Start here:** step 1 - <the first action>'
+  ...
+  - unfilled placeholder (line 10): <ticket-link>
+      fix: replace <ticket-link> with the real value, or delete the line
+  - possible secret: inline credential (line 13): passwo...
+      fix: delete it and name where the secret lives (for example 'read DB_URL from .env')
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Seed block printed, or `--check` says READY |
+| 1 | `--check` found problems (NOT READY) |
+| 2 | Unusable input: missing, empty or non-text file; `--repo` is not a git repository |
 
 ## Scope & Limitations
 

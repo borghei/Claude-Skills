@@ -1,0 +1,4 @@
+product,total_components,ds_components,total_tokens,ds_tokens,custom_overrides,a11y_score,last_audit
+Web App,120,108,450,435,6,92,2026-03-01
+Admin Dashboard,65,60,250,245,3,95,2026-03-10
+Onboarding Flow,30,28,120,118,2,96,2026-03-15

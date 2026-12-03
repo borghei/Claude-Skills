@@ -228,7 +228,7 @@ Mostly true for Perplexity + Google AI Overviews. Less true for ChatGPT / Claude
 
 ### Misconception 4: "AEO replaces SEO"
 
-False. SEO is still 50-70% of traffic. AEO adds another channel.
+False. Organic search still drives traffic for most sites (check your own analytics for the split). AEO adds another channel.
 
 ### Misconception 5: "We can measure AEO precisely like SEO"
 
@@ -259,7 +259,7 @@ Balance:
 |----------|--------|
 | Where to start? | Audit existing content for AEO patterns; restructure top 10 pages |
 | Which LLM to optimize for? | All, simultaneously — techniques overlap |
-| AEO vs SEO investment split? | 60-70% SEO foundation; 20-30% AEO restructuring + measurement |
+| AEO vs SEO investment split? | Keep the SEO foundation; add AEO restructuring and measurement on top (split by your own traffic data) |
 | Time to see results? | 3-6 months for content updates to be indexed + reflected in LLM citations |
 | Most-impactful single tactic? | Direct 1-2 sentence answers at the top of your top 20 pages |
 | How to measure? | Citation extraction from saved LLM queries; brand mention rate |

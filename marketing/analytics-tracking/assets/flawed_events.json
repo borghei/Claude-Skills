@@ -1,0 +1,7 @@
+[
+  {"event": "signupCompleted", "params": {"method": "email", "email": "ana@example.com"}},
+  {"event": "Checkout-Done", "params": {"value": 49, "transaction_id": "T-9", "note": "call +1 415-555-0132"}},
+  {"event": "purchase", "params": {"value": 10, "currency": "USD"}},
+  {"event": "form_submitted", "params": {"form_name": "contact", "card": "4242 4242 4242 4242"}},
+  {"event": "trial_started", "params": {}}
+]

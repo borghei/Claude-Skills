@@ -1,4 +1,11 @@
 {
+  "verdict": "FIX 2 issues",
+  "parsed": {
+    "file": "assets/sample_input.json",
+    "platform": "instagram",
+    "posts": 3,
+    "missing_fields": {}
+  },
   "campaign_metrics": {
     "platform": "instagram",
     "total_posts": 3,
@@ -7,36 +14,39 @@
     "total_impressions": 27700,
     "total_clicks": 430,
     "avg_engagement_rate": 8.36,
-    "ctr": 1.55
+    "ctr": 1.55,
+    "posts_in_engagement_rate": 3,
+    "posts_in_ctr": 3
   },
   "roi_metrics": {
-    "total_spend": 500.0,
+    "total_spend": 500,
     "cost_per_engagement": 0.33,
     "cost_per_click": 1.16,
+    "value_per_engagement": 2.5,
     "estimated_value": 3802.5,
     "roi_percentage": 660.5
   },
   "top_posts": [
     {
-      "post_id": "post_002",
-      "content_type": "video",
-      "engagement_rate": 8.18,
-      "likes": 587,
-      "reach": 8900
+      "post_id": "post_003",
+      "content_type": "carousel",
+      "engagement_rate": 8.85,
+      "ctr": 1.4,
+      "reach": 4100
     },
     {
       "post_id": "post_001",
       "content_type": "image",
       "engagement_rate": 8.27,
-      "likes": 342,
+      "ctr": 1.41,
       "reach": 5200
     },
     {
-      "post_id": "post_003",
-      "content_type": "carousel",
-      "engagement_rate": 8.85,
-      "likes": 298,
-      "reach": 4100
+      "post_id": "post_002",
+      "content_type": "video",
+      "engagement_rate": 8.18,
+      "ctr": 1.73,
+      "reach": 8900
     }
   ],
   "insights": {
@@ -50,12 +60,37 @@
       "ctr_actual": "1.55%"
     },
     "recommendations": [
-      "Excellent ROI (660.5%)! Consider: (1) Scaling this campaign with increased budget, (2) Replicating successful elements to other campaigns, (3) Testing similar audiences"
+      "At $500.00 you need 500 clicks for a $1.00 CPC, or cut spend to $430.00 at the current 430 clicks.",
+      "Export 7 more posts from the same period before changing budget on these numbers."
     ],
     "key_strengths": [
-      "Strong audience engagement",
-      "Excellent return on investment",
-      "High click-through rate"
+      "Engagement rate 8.36% is at least 1.5x the 1.22% reference",
+      "CTR 1.55% is at least 1.5x the 0.22% reference",
+      "ROI 660.5% at your value per engagement"
+    ],
+    "areas_for_improvement": [
+      "Cost per click $1.16 ($500.00 / 430 clicks) is above $1.00 (internal heuristic).",
+      "Only 3 posts: averages this small move a lot with one post (internal heuristic: 10+)."
     ]
-  }
+  },
+  "findings": [
+    {
+      "rule": "cpc-above-limit",
+      "value": "$1.16",
+      "threshold": "$1.00",
+      "message": "Cost per click $1.16 ($500.00 / 430 clicks) is above $1.00 (internal heuristic).",
+      "fix": "At $500.00 you need 500 clicks for a $1.00 CPC, or cut spend to $430.00 at the current 430 clicks."
+    },
+    {
+      "rule": "low-post-volume",
+      "value": "3 posts",
+      "threshold": "10 posts",
+      "message": "Only 3 posts: averages this small move a lot with one post (internal heuristic: 10+).",
+      "fix": "Export 7 more posts from the same period before changing budget on these numbers."
+    }
+  ],
+  "next_actions": [
+    "At $500.00 you need 500 clicks for a $1.00 CPC, or cut spend to $430.00 at the current 430 clicks.",
+    "Export 7 more posts from the same period before changing budget on these numbers."
+  ]
 }

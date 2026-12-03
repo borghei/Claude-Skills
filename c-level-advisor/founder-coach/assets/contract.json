@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/startup_stage_assessor.py",
+      "args": [
+        "--input",
+        "assets/sample_company.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/startup_stage_assessor.py",
+      "args": [
+        "--input",
+        "assets/flawed_company.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/startup_stage_assessor.py",
+      "args": [
+        "--input",
+        "assets/malformed_company.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/startup_stage_assessor.py",
+      "args": [
+        "--input",
+        "assets/flawed_company.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/founder_wellness_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_checkin.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/founder_wellness_checker.py",
+      "args": [
+        "--input",
+        "assets/flawed_checkin.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/founder_wellness_checker.py",
+      "args": [
+        "--input",
+        "assets/malformed_checkin.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/founder_wellness_checker.py",
+      "args": [
+        "--input",
+        "assets/flawed_checkin.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "progress",
+        "--store",
+        "assets/sample_store.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "progress",
+        "--store",
+        "assets/flawed_store.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "progress",
+        "--store",
+        "assets/malformed_store.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "report",
+        "--store",
+        "assets/sample_store.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "report",
+        "--store",
+        "assets/flawed_store.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "report",
+        "--store",
+        "assets/malformed_store.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "report",
+        "--store",
+        "assets/flawed_store.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "add",
+        "--category",
+        "delegation",
+        "--milestone",
+        "Hired first manager",
+        "--store",
+        "out_store.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "add",
+        "--category",
+        "delegation",
+        "--milestone",
+        "asdf",
+        "--store",
+        "out_store.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "list",
+        "--store",
+        "assets/sample_store.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

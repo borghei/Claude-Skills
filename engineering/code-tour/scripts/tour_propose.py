@@ -9,6 +9,8 @@ Usage:
   python3 tour_propose.py --repo .
   python3 tour_propose.py --repo . --max-stops 8 --format json
   python3 tour_propose.py --repo . --exclude vendor --exclude generated
+
+Exit codes: 0 proposal printed, 2 unusable input (missing directory, no source files, bad --max-stops).
 """
 
 from __future__ import annotations
@@ -165,6 +167,8 @@ def propose(repo: str, excludes: Set[str], max_stops: int, max_files: int) -> Di
             "why": rationale(role, inbound, lines),
         })
 
+    if not candidates:
+        raise SystemExit(f"error: {len(files)} files under {root} but all are tests; nothing to propose")
     order = {"entry-point": 0, "config": 1, "boundary": 2, "hub": 3}
     top = sorted(candidates, key=lambda c: -c["score"])[:max_stops]
     stops = sorted(top, key=lambda c: (order[c["role"]], -c["score"]))
@@ -195,7 +199,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(f"{stop['stop']:>2}. {stop['path']}")
         print(f"    role={stop['role']:<12} fan-in={stop['fan_in']:<3} lines={stop['lines']:<5} score={stop['score']}")
         print(f"    {stop['why']}")
-    print("\nThese are candidates, not a tour. Cut any stop you cannot write a "
+    print("\nScores are heuristic weights (entry 40, config 22, boundary 18, +6 per importer, +1 per 40 lines up to 10), not measurements.")
+    print("These are candidates, not a tour. Cut any stop you cannot write a "
           "'why it is this way' note for.")
 
 

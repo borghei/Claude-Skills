@@ -1,8 +1,10 @@
 ---
 name: terraform-patterns
 description: >
-  Terraform module design and review: complexity and documentation analysis plus an AWS-focused
-  misconfiguration scan. Use when writing or reviewing Terraform modules or gating IaC changes.
+  Terraform module review: documentation, typing and version-pinning analysis plus an AWS-focused
+  misconfiguration scan that quotes the offending line and the corrected setting. Use when writing or
+  reviewing Terraform modules, checking a pull request that touches .tf files, or adding an IaC
+  security gate to CI.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -40,7 +42,7 @@ The **Terraform Patterns** skill provides automated analysis of Terraform config
 
 Before analyzing or scanning, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
-- **Target path:** the module or environment directory to analyze (`--path`; the subject).
+- **Target path:** the module or environment directory or `.tf` file to analyze (positional; the subject).
 - **Task:** module complexity/quality analysis vs security misconfiguration scan (selects `tf_module_analyzer` vs `tf_security_scanner`).
 - **Minimum severity / gate:** the severity bar for findings and whether it blocks a PR (`--min-severity`; changes the report and CI pass/fail).
 
@@ -49,35 +51,62 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Analyze Terraform module structure and complexity
-python scripts/tf_module_analyzer.py --path ./modules/vpc
+# Module structure, documentation, typing and version pinning
+python3 scripts/tf_module_analyzer.py assets/sound
 
-# Scan for security misconfigurations
-python scripts/tf_security_scanner.py --path ./environments/production
+# Security misconfigurations (directory or single .tf file, searched recursively)
+python3 scripts/tf_security_scanner.py assets/flawed
 
-# JSON output for CI pipelines
-python scripts/tf_security_scanner.py --path . --format json
+# JSON for CI, and only high-or-worse findings
+python3 scripts/tf_security_scanner.py . --format json --min-severity high
 
-# Recursive analysis of all modules
-python scripts/tf_module_analyzer.py --path . --recursive
+# Every subdirectory that holds .tf files
+python3 scripts/tf_module_analyzer.py . --recursive
 ```
+
+`--path` still works in place of the positional argument; `--json` is an alias for `--format json`.
 
 ## Tools Overview
 
 | Tool | What it checks | Key flags |
 |------|----------------|-----------|
-| `tf_module_analyzer.py` | 0-100 complexity (resources, variables, nesting), dependencies and data sources, variables missing type/description, output docs, naming | `--path`, `--recursive`, `--format text/json` |
-| `tf_security_scanner.py` | AWS rules: 0.0.0.0/0 ingress, public S3/RDS/instances, missing encryption, wildcard IAM, missing CloudTrail/flow/access logs | `--path`, `--min-severity`, `--format text/json` |
+| `tf_module_analyzer.py` | Variables missing `description` or `type` (with the type inferred from the default), credential-named variables not `sensitive`, outputs without descriptions, missing `required_version` / unpinned providers, git or registry modules without a ref or version, `count` over collections, snake_case naming, plus a heuristic 0-100 complexity figure | `--recursive`, `--format text/json` |
+| `tf_security_scanner.py` | Ingress open to `0.0.0.0/0` or `::/0` (severity depends on the port), public S3 ACLs and disabled public-access blocks, public databases/IPs, unencrypted EBS/RDS/EFS/Redshift/ElastiCache, wildcard IAM action/resource/principal, hard-coded credentials, non-sensitive secret outputs, CloudTrail single-region, VPCs without flow logs | `--min-severity`, `--format text/json` |
+| `hcl_lite.py` | Shared brace-aware reader (comments, strings and heredocs handled). Not a command. | |
+
+Every finding gives `file:line`, the quoted line, the rule, and the exact text to change. Severities and the
+port classification in the scanner, and the complexity weights in the analyzer, are this skill's own heuristics.
 
 The security rules target AWS resource types; Azure and Google Cloud configurations get
-little coverage, so pair them with a multi-cloud scanner (Checkov, Trivy, tfsec rules) there.
-Exit codes: `0` no finding at or above `--min-severity`; `1` findings at or above it (the CI
-gate); `2` bad input (path not found).
+little coverage, so pair them with a multi-cloud scanner (Checkov, Trivy) there. S3 buckets are encrypted by
+default (SSE-S3) since January 2023, so there is no "missing S3 encryption" rule.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: no finding at or above `--min-severity` (scanner) / no warning-or-worse finding (analyzer; info items do not fail) |
+| `1` | Findings to act on. This is the CI gate. |
+| `2` | Unusable input: path missing, no `.tf` files, empty file, or no Terraform blocks recognised (one-line message on stderr) |
+
+## Example
 
 ```bash
-python scripts/tf_security_scanner.py --path examples   # bundled sample: open SSH, public-read ACL, wildcard IAM
-python scripts/tf_module_analyzer.py --path examples
+python3 scripts/tf_security_scanner.py examples --min-severity high
 ```
+
+```
+FIX 13 issues (critical 4, high 9)
+Read: 1 file(s), 7 resource block(s); 5 finding(s) below --min-severity hidden
+
+... (excerpt)
+[CRITICAL] TF-NET-001 examples/main.tf:41  aws_security_group.web
+  Found: cidr_blocks = ["0.0.0.0/0"]
+  Why:   Ingress open to 0.0.0.0/0 on SSH 22.
+  Fix:   Replace 0.0.0.0/0 with the source range that needs access, for example cidr_blocks = ["10.0.0.0/8"], ...
+```
+
+Compare with `assets/sound` (exit 0) and `assets/flawed` (exit 1); `assets/malformed` exits 2.
 
 ## Workflows
 
@@ -93,7 +122,7 @@ python scripts/tf_module_analyzer.py --path examples
 
 1. **Analyze** - Run tf_module_analyzer.py on each module
 2. **Score** - Review complexity scores, identify modules over threshold
-3. **Refactor** - Break down modules scoring above 60/100 complexity (the analyzer flags 61-80 as high and 81-100 as critical)
+3. **Refactor** - Break down modules scoring above 60/100 complexity (heuristic: the analyzer warns above 60 and reports critical above 80)
 4. **Document** - Fill in missing variable and output descriptions
 5. **Standardize** - Apply consistent naming and file organization
 
@@ -101,20 +130,20 @@ python scripts/tf_module_analyzer.py --path examples
 
 ```bash
 # Security gate
-python scripts/tf_security_scanner.py --path . --format json --min-severity high
+python3 scripts/tf_security_scanner.py . --format json --min-severity high
 if [ $? -ne 0 ]; then
   echo "Security scan failed - blocking merge"
   exit 1
 fi
 
 # Module quality check
-python scripts/tf_module_analyzer.py --path . --recursive --format json
+python3 scripts/tf_module_analyzer.py . --recursive --format json
 ```
 
 ## Scope & Limitations
 
 **In Scope:**
-- Module analysis with `tf_module_analyzer.py`: a 0-100 complexity score, dependency and data source mapping, variable and output documentation checks and naming checks, with `--recursive` for many modules.
+- Module analysis with `tf_module_analyzer.py`: a heuristic 0-100 complexity figure, version-pinning checks, dependency and data source mapping, variable and output documentation checks and naming checks, with `--recursive` for many modules.
 - Security misconfiguration scanning of `.tf` files with `tf_security_scanner.py`: open CIDR ranges, public access, missing encryption, wildcard IAM and logging gaps, filtered by `--min-severity` with a non-zero exit code for CI.
 - Module design, file layout, state management, naming and provider pinning guidance in `references/terraform-patterns.md`.
 
@@ -156,7 +185,7 @@ modules/vpc/
 | CloudTrail | Enabled in all regions | is_multi_region_trail = true |
 | VPC | Flow logs enabled | Create flow log resources |
 
-### Complexity Scoring
+### Complexity Scoring (heuristic, this tool's own thresholds)
 | Score | Rating | Action |
 |-------|--------|--------|
 | 0-30 | Low | No action needed |
@@ -187,5 +216,7 @@ modules/vpc/
 |------|---------|
 | `scripts/tf_module_analyzer.py` | Module complexity, documentation and naming analysis |
 | `scripts/tf_security_scanner.py` | AWS-focused misconfiguration scan with a CI exit code |
+| `scripts/hcl_lite.py` | Shared reader used by both tools |
+| `assets/` | `sound/`, `flawed/`, `malformed/` samples and `contract.json` |
 | `examples/main.tf` | Three-resource sample with deliberate misconfigurations |
 | `references/terraform-patterns.md` | Module design, state management, naming, provider pinning |

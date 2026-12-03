@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Capture - Claude Skills</title>
-  <meta name="description" content="Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.">
+  <meta name="description" content="Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecut">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html">
   <meta property="og:title" content="Capture - Claude Skills">
-  <meta property="og:description" content="Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.">
+  <meta property="og:description" content="Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecut">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Capture", "description": "Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Capture", "description": "Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecutable phrasing, leaky sources). Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Capture</h1>
-    <p class="page-subtitle">Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.</p>
+    <p class="page-subtitle">Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecutable phrasing, leaky sources). Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.</p>
     <div class="badge-bar"><span class="badge badge-domain">Personal Productivity</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">capture</span><span class="tag">triage</span><span class="tag">inbox-zero</span><span class="tag">next-action</span><span class="tag">gtd</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Capture (Personal Productivity domain).
 
-Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.
+Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecutable phrasing, leaky sources). Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.
 
 A reliable front door for every commitment, idea, and open loop — and a processing pass that empties it. Capture is cheap and fails silently: you never notice the thought you didn&#x27;t record, only the dropped commitment weeks later.
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Capture (Personal Productivity domain).
 
-Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.
+Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecutable phrasing, leaky sources). Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.
 
 A reliable front door for every commitment, idea, and open loop — and a processing pass that empties it. Capture is cheap and fails silently: you never notice the thought you didn&#x27;t record, only the dropped commitment weeks later.
 
@@ -570,7 +572,7 @@ with someone you respect.
    items become permanently stale.
 4. Review projects for missing next actions (8 min), then waiting-for items (5 min).
 5. Record the outcome counts on the checklist. Watch the drop rate specifically:
-   below 15% means you are filtering too early at capture time.
+   below roughly 15% (a rule of thumb, not a published benchmark) suggests you are filtering too early at capture time.
 
 ```bash
 mkdir -p build
@@ -578,6 +580,30 @@ python3 personal-productivity/capture/scripts/capture_triage.py \
   --input personal-productivity/capture/assets/sample_capture_log.json \
   --today 2026-07-21 --format json &gt; build/triaged.json
 ```
+
+## Exit codes
+
+Both tools: `0` clean (no flagged items), `1` findings to act on (low-confidence
+items, stale or rotten action items, unreadable dates, or a non-healthy audit
+status), `2` unusable input (missing file, empty log, malformed JSON, entries
+without `text`, bad `--today`) with a one-line message and no traceback.
+`--format json` (alias `--json`) prints the full report. Every finding quotes the
+item and gives a rewrite or decision; thresholds are internal heuristics, not
+published benchmarks. Items that are links, someday or dropped are exempt from
+the audit&#x27;s phrasing and staleness counts.
+
+Real output (`capture_audit.py --input assets/flawed_capture_log.json --today 2026-07-21`):
+
+```text
+Capture-log audit - read 5 items - FAILING
+  unactionable     4 of 5 action-intent (80%)
+    F1 (50d): &quot;taxes&quot;  [too-terse, no-concrete-verb]
+        fix: rewrite as &quot;&lt;verb&gt; &lt;object&gt; &lt;qualifier&gt;&quot;, e.g. &quot;Email/Call ... about taxes&quot;; 50 days old: do it, delegate it with a date, or drop it this week
+FIX 4 issues (failing)
+```
+
+Samples: `assets/sound_capture_log.json` (exit 0), `assets/flawed_capture_log.json`
+(exit 1), `assets/malformed_capture_log.json` (exit 2).
 
 ## Decision frameworks
 
@@ -597,7 +623,7 @@ doing a 90-second task that should have been deleted.
 
 ### Do / defer / delegate / drop
 
-| Decision | Test | [PROVEN] threshold |
+| Decision | Test | Rule-of-thumb threshold |
 |---|---|---|
 | **Do** | Under 2 min and you are in processing mode | 2 min — filing plus re-contextualising exceeds the task past this point |
 | **Defer** | Yours, over 2 min, no one else can do it | Costs a list slot and a weekly re-read, forever |
@@ -605,7 +631,7 @@ doing a 90-second task that should have been deleted.
 | **Drop** | No meaningful consequence if never done | Survived 3 weekly reviews with no progress = drop it; that is a decision, so record it as one |
 
 **Drop is the most under-used outcome and the highest-leverage one.** A healthy
-pass drops 15-25% of items. Below that you are filtering at capture time, which
+pass drops some items (heuristic, no published benchmark). Below that you are filtering at capture time, which
 uses exactly the tired, distracted judgement that capture exists to protect you
 from.
 
@@ -621,7 +647,7 @@ from.
 
 ### Converting a vague capture
 
-Two questions unstick anything. `[PROVEN]`
+Two questions unstick anything. (rule of thumb)
 
 1. **&quot;What does done look like?&quot;** → produces the outcome. No one-sentence
    answer means it is a project, or an undecided commitment.
@@ -664,6 +690,7 @@ If both fail, it is not a task but an unmade decision. File it as
 | `references/triage-decision-rules.md` | Processing sequence, 2-minute rule constraints, do/defer/delegate/drop tests, vague-to-actionable conversion, weekly pass mechanics |
 | `assets/weekly-processing-pass.md` | Timed 45-minute checklist for the weekly inbox-zero pass with outcome-count targets |
 | `assets/capture-log-template.md` | Capture-log format, quality reminders, and the JSON schema the scripts read |
+| `assets/sound_capture_log.json`, `flawed_capture_log.json`, `malformed_capture_log.json`, `contract.json` | Exit 0 / 1 / 2 samples and the contract run list |
 | `assets/sample_capture_log.json` | 14-item sample log exercising every bucket and flag, so both workflows run out of the box |
 
 ## Scope &amp; Limitations
@@ -712,7 +739,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Capture&quot;**
-   - Description: &quot;Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.&quot;
+   - Description: &quot;Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecutable phrasing, leaky sources). Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -838,7 +865,7 @@ with someone you respect.
    items become permanently stale.
 4. Review projects for missing next actions (8 min), then waiting-for items (5 min).
 5. Record the outcome counts on the checklist. Watch the drop rate specifically:
-   below 15% means you are filtering too early at capture time.
+   below roughly 15% (a rule of thumb, not a published benchmark) suggests you are filtering too early at capture time.
 
 ```bash
 mkdir -p build
@@ -846,6 +873,30 @@ python3 personal-productivity/capture/scripts/capture_triage.py \
   --input personal-productivity/capture/assets/sample_capture_log.json \
   --today 2026-07-21 --format json &gt; build/triaged.json
 ```
+
+## Exit codes
+
+Both tools: `0` clean (no flagged items), `1` findings to act on (low-confidence
+items, stale or rotten action items, unreadable dates, or a non-healthy audit
+status), `2` unusable input (missing file, empty log, malformed JSON, entries
+without `text`, bad `--today`) with a one-line message and no traceback.
+`--format json` (alias `--json`) prints the full report. Every finding quotes the
+item and gives a rewrite or decision; thresholds are internal heuristics, not
+published benchmarks. Items that are links, someday or dropped are exempt from
+the audit&#x27;s phrasing and staleness counts.
+
+Real output (`capture_audit.py --input assets/flawed_capture_log.json --today 2026-07-21`):
+
+```text
+Capture-log audit - read 5 items - FAILING
+  unactionable     4 of 5 action-intent (80%)
+    F1 (50d): &quot;taxes&quot;  [too-terse, no-concrete-verb]
+        fix: rewrite as &quot;&lt;verb&gt; &lt;object&gt; &lt;qualifier&gt;&quot;, e.g. &quot;Email/Call ... about taxes&quot;; 50 days old: do it, delegate it with a date, or drop it this week
+FIX 4 issues (failing)
+```
+
+Samples: `assets/sound_capture_log.json` (exit 0), `assets/flawed_capture_log.json`
+(exit 1), `assets/malformed_capture_log.json` (exit 2).
 
 ## Decision frameworks
 
@@ -865,7 +916,7 @@ doing a 90-second task that should have been deleted.
 
 ### Do / defer / delegate / drop
 
-| Decision | Test | [PROVEN] threshold |
+| Decision | Test | Rule-of-thumb threshold |
 |---|---|---|
 | **Do** | Under 2 min and you are in processing mode | 2 min — filing plus re-contextualising exceeds the task past this point |
 | **Defer** | Yours, over 2 min, no one else can do it | Costs a list slot and a weekly re-read, forever |
@@ -873,7 +924,7 @@ doing a 90-second task that should have been deleted.
 | **Drop** | No meaningful consequence if never done | Survived 3 weekly reviews with no progress = drop it; that is a decision, so record it as one |
 
 **Drop is the most under-used outcome and the highest-leverage one.** A healthy
-pass drops 15-25% of items. Below that you are filtering at capture time, which
+pass drops some items (heuristic, no published benchmark). Below that you are filtering at capture time, which
 uses exactly the tired, distracted judgement that capture exists to protect you
 from.
 
@@ -889,7 +940,7 @@ from.
 
 ### Converting a vague capture
 
-Two questions unstick anything. `[PROVEN]`
+Two questions unstick anything. (rule of thumb)
 
 1. **&quot;What does done look like?&quot;** → produces the outcome. No one-sentence
    answer means it is a project, or an undecided commitment.
@@ -932,6 +983,7 @@ If both fail, it is not a task but an unmade decision. File it as
 | `references/triage-decision-rules.md` | Processing sequence, 2-minute rule constraints, do/defer/delegate/drop tests, vague-to-actionable conversion, weekly pass mechanics |
 | `assets/weekly-processing-pass.md` | Timed 45-minute checklist for the weekly inbox-zero pass with outcome-count targets |
 | `assets/capture-log-template.md` | Capture-log format, quality reminders, and the JSON schema the scripts read |
+| `assets/sound_capture_log.json`, `flawed_capture_log.json`, `malformed_capture_log.json`, `contract.json` | Exit 0 / 1 / 2 samples and the contract run list |
 | `assets/sample_capture_log.json` | 14-item sample log exercising every bucket and flag, so both workflows run out of the box |
 
 ## Scope &amp; Limitations
@@ -980,7 +1032,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Capture&quot;**
-   - Description: &quot;Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.&quot;
+   - Description: &quot;Triage a capture log (JSON or markdown bullets) into action / project / reference / someday / drop with a rewritten next action per item, and audit whether the capture habit works (staleness, unexecutable phrasing, leaky sources). Use when open loops keep slipping, an inbox has become a backlog, or vague notes never turn into action.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1041,7 +1093,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python personal-productivity/capture/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Generate one-page meeting briefings from structured input (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Validate a monthly investor update against a rubric of strong-update sections (transparency,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Check a draft monthly investor update for missing sections, thin metrics, no runway figure,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/capture/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

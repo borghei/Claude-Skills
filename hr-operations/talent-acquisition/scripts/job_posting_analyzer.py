@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""
-Job Posting Analyzer - Analyze job descriptions for bias, readability, and quality.
+"""Job Posting Analyzer - audit a job description for exclusionary wording,
+masculine-coded words, jargon, inflated requirements and missing sections.
 
-Reads a job description file (plain text or markdown) and scores it across
-multiple dimensions: inclusive language, readability, structure completeness,
-requirement inflation, and gendered language.
+Every finding quotes the line it came from, names the rule and gives a rewrite.
+No composite score or grade is produced (a single number cannot tell a good
+posting from a bad one reliably).
 
 Usage:
-    python job_posting_analyzer.py --file job_description.md
-    python job_posting_analyzer.py --file job_description.md --json
+    python3 job_posting_analyzer.py job_description.md
+    python3 job_posting_analyzer.py --input job_description.md --format json
+    cat jd.md | python3 job_posting_analyzer.py -
 
-Input: Plain text or markdown file containing a job description.
-
-Output: Quality score with category breakdowns and actionable recommendations.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -20,425 +19,266 @@ import json
 import os
 import re
 import sys
-from collections import Counter
+
+MIN_WORDS = 40  # below this the text is not a job description
+
+# phrase -> replacement (internal heuristic lists; they prompt a human review)
+EXCLUSIONARY = {
+    "native english speaker": "fluent English (state the level the role needs)",
+    "young and dynamic": "motivated",
+    "digital native": "comfortable with digital tools",
+    "culture fit": "values alignment (name the values)",
+    "man enough": "capable",
+    "manpower": "staffing",
+    "chairman": "chair",
+    "he/his": "they/their",
+    "she/her": "they/their",
+    "able-bodied": "(state the essential physical requirements, or delete)",
+    "clean-shaven": "(delete: appearance is not a job requirement)",
+    "must be available 24/7": "(state the real on-call rota, e.g. 1 week in 6)",
+}
+
+MASCULINE_CODED = {
+    "aggressive": "proactive",
+    "assertive": "clear and direct",
+    "competitive": "motivated by results",
+    "dominant": "leading",
+    "fearless": "willing to try new things",
+    "headstrong": "persistent",
+    "hero": "contributor",
+    "hustle": "work with urgency",
+    "ninja": "expert",
+    "outspoken": "open",
+    "rockstar": "expert",
+    "rock star": "expert",
+    "superior": "excellent",
+    "warrior": "advocate",
+    "boast": "share",
+}
+
+JARGON = {
+    "synergy": "collaboration",
+    "leverage": "use",
+    "paradigm": "model",
+    "disrupt": "change",
+    "bleeding edge": "modern",
+    "move the needle": "make a measurable difference",
+    "circle back": "follow up",
+    "deep dive": "detailed review",
+    "low-hanging fruit": "quick wins",
+    "thought leader": "recognised expert",
+    "game changer": "(say what changes, with a number)",
+    "best-in-class": "(say what it is better than, or delete)",
+    "world-class": "(say what it is better than, or delete)",
+    "fast-paced environment": "(describe the actual workload and deadlines)",
+    "wear many hats": "(list the 2-3 areas you mean)",
+    "self-starter": "works without close supervision (give an example)",
+    "hit the ground running": "(state the onboarding plan)",
+    "guru": "expert",
+    "wizard": "expert",
+}
+
+SECTIONS = {
+    "responsibilities": (r"responsibilit|what you.?ll do|the role|your role|day.to.day|what you will do",
+                         "## Responsibilities\n- [Verb] [deliverable] [impact]"),
+    "requirements": (r"requirement|qualification|must have|what you.?ll bring|who you are|what you will bring",
+                     "## Requirements\n**Must have:**\n- [skill]\n**Nice to have:**\n- [skill]"),
+}
+PAY_RE = re.compile(r"(\$|€|£|usd|eur|gbp|chf)\s?\d|\d[\d,.]*\s?(k\b|usd|eur|gbp|chf)|salary|pay range|compensation", re.I)
 
 
-# --- Bias and language detection word lists ---
-
-MASCULINE_CODED = [
-    "aggressive", "ambitious", "analytical", "assertive", "autonomous",
-    "boast", "champion", "competitive", "confident", "courage",
-    "decisive", "determined", "dominant", "driven", "fearless",
-    "force", "headstrong", "hero", "hostile", "hustle",
-    "independent", "individual", "lead", "logic", "ninja",
-    "objective", "opinion", "outspoken", "persist", "principle",
-    "rockstar", "self-reliant", "strong", "superior", "tackle",
-    "thrust", "warrior",
-]
-
-FEMININE_CODED = [
-    "agree", "affectionate", "caring", "collaborate", "commit",
-    "communal", "compassion", "connect", "considerate", "cooperate",
-    "depend", "emotional", "empathy", "feel", "gentle",
-    "honest", "interpersonal", "kind", "loyal", "modesty",
-    "nurture", "pleasant", "polite", "quiet", "responsible",
-    "share", "submit", "support", "sympathetic", "tender",
-    "together", "trust", "understand", "warm", "yield",
-]
-
-EXCLUSIONARY_PHRASES = [
-    "native english speaker",
-    "young and dynamic",
-    "digital native",
-    "culture fit",
-    "man enough",
-    "manpower",
-    "chairman",
-    "he/his",
-    "she/her",
-    "able-bodied",
-    "normal",
-    "walk to",
-    "stand for extended",
-    "clean-shaven",
-    "must be available 24/7",
-]
-
-JARGON_WORDS = [
-    "synergy", "leverage", "paradigm", "disrupt", "bleeding edge",
-    "move the needle", "circle back", "deep dive", "low-hanging fruit",
-    "thought leader", "game changer", "best-in-class", "world-class",
-    "fast-paced environment", "wear many hats", "self-starter",
-    "hit the ground running", "rock star", "guru", "wizard",
-]
-
-REQUIRED_SECTIONS = [
-    "responsibilities",
-    "requirements",
-    "qualifications",
-    "compensation",
-    "salary",
-    "benefits",
-    "about",
-    "the role",
-    "what you",
-    "who you",
-]
+def fail(msg):
+    print(f"ERROR: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
-def read_file(path: str) -> str:
-    """Read file contents."""
-    if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    with open(path, "r", encoding="utf-8") as f:
-        return f.read()
+def read_text(path):
+    if path == "-":
+        data = sys.stdin.read()
+    else:
+        if not os.path.isfile(path):
+            fail(f"file not found: {path}")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = f.read()
+        except (UnicodeDecodeError, OSError) as e:
+            fail(f"cannot read {path} as UTF-8 text ({e.__class__.__name__})")
+    return data
 
 
-def count_words(text: str) -> int:
-    """Count words in text."""
-    return len(text.split())
-
-
-def count_sentences(text: str) -> int:
-    """Count sentences in text."""
-    sentences = re.split(r"[.!?]+", text)
-    return max(1, len([s for s in sentences if s.strip()]))
-
-
-def flesch_reading_ease(text: str) -> float:
-    """
-    Approximate Flesch Reading Ease score.
-    Higher = easier to read. Target: 60-70 for job postings.
-    """
+def validate(text):
     words = text.split()
-    word_count = len(words)
-    if word_count == 0:
-        return 0.0
-    sentence_count = count_sentences(text)
-    # Approximate syllables: count vowel groups per word
-    syllable_count = 0
-    for word in words:
-        word_lower = word.lower().strip(".,!?;:'\"()-")
-        vowels = re.findall(r"[aeiouy]+", word_lower)
-        syllable_count += max(1, len(vowels))
-    score = 206.835 - 1.015 * (word_count / sentence_count) - 84.6 * (syllable_count / word_count)
-    return round(max(0, min(100, score)), 1)
+    if not text.strip():
+        fail("input is empty")
+    if len(words) < MIN_WORDS:
+        fail(f"only {len(words)} words; a job description needs at least {MIN_WORDS}")
+    stripped = text.strip()
+    if stripped[0] in "{[":
+        try:
+            json.loads(stripped)
+            fail("input is JSON, not a job description")
+        except ValueError:
+            pass
+    letters = sum(c.isalpha() for c in text)
+    if letters < 0.5 * len(text.replace("\n", "").replace(" ", "")):
+        fail("input is mostly non-letters; not a job description")
+    if sum(1 for w in words if re.search(r"[aeiouAEIOU]", w)) < 0.6 * len(words):
+        fail("input does not look like natural-language text")
 
 
-def find_word_matches(text: str, word_list: list) -> list:
-    """Find words from word_list that appear in text."""
-    text_lower = text.lower()
-    found = []
-    for word in word_list:
-        pattern = r"\b" + re.escape(word) + r"\w*\b"
-        if re.search(pattern, text_lower):
-            found.append(word)
-    return found
+def is_heading(line):
+    s = line.strip()
+    if not s:
+        return False
+    if s.startswith("#"):
+        return True
+    if re.fullmatch(r"\*\*[^*]+\*\*:?", s) or (s.endswith(":") and len(s) <= 60 and not re.match(r"[-*]\s", s)):
+        return True
+    return False
 
 
-def find_phrase_matches(text: str, phrase_list: list) -> list:
-    """Find phrases from phrase_list that appear in text."""
-    text_lower = text.lower()
-    return [p for p in phrase_list if p in text_lower]
+def is_bullet(line):
+    return bool(re.match(r"\s*([-*•]|\d+[.)])\s+", line))
 
 
-def count_requirements(text: str) -> dict:
-    """Count and categorize requirements."""
-    lines = text.split("\n")
-    bullet_lines = [l.strip() for l in lines if re.match(r"^\s*[-*]\s+", l)]
+def flesch(text):
+    words = text.split()
+    sentences = max(1, len([s for s in re.split(r"[.!?]+(?:\s|$)", text) if s.strip()]))
+    syl = 0
+    for w in words:
+        w = w.lower().strip(".,!?;:'\"()-*#")
+        syl += max(1, len(re.findall(r"[aeiouy]+", w)))
+    return round(206.835 - 1.015 * len(words) / sentences - 84.6 * syl / len(words), 1)
 
-    years_mentions = re.findall(r"(\d+)\+?\s*(?:years?|yrs?)", text.lower())
-    max_years = max([int(y) for y in years_mentions], default=0)
 
-    must_have = []
-    nice_to_have = []
-    in_must = False
-    in_nice = False
+def analyze(text):
+    lines = text.splitlines()
+    findings = []
 
-    for line in lines:
-        lower = line.lower().strip()
-        if "must have" in lower or "required" in lower or "requirements" in lower:
-            in_must = True
-            in_nice = False
-        elif "nice to have" in lower or "preferred" in lower or "bonus" in lower:
-            in_nice = True
-            in_must = False
-        elif re.match(r"^#{1,3}\s+", line):
-            in_must = False
-            in_nice = False
-        elif re.match(r"^\s*[-*]\s+", line):
-            if in_must:
-                must_have.append(line.strip())
-            elif in_nice:
-                nice_to_have.append(line.strip())
+    def add(rule, line_no, quote, threshold, fix, rewrite=None):
+        f = {"rule": rule, "line": line_no, "quote": quote.strip(), "threshold": threshold, "fix": fix}
+        if rewrite:
+            f["rewrite"] = rewrite.strip()
+        findings.append(f)
 
-    return {
-        "total_bullet_points": len(bullet_lines),
-        "must_have_count": len(must_have),
-        "nice_to_have_count": len(nice_to_have),
-        "max_years_experience": max_years,
+    for table, rule, label in ((EXCLUSIONARY, "exclusionary-phrase", "exclusionary wording"),
+                               (MASCULINE_CODED, "masculine-coded-word", "masculine-coded wording (heuristic list)"),
+                               (JARGON, "jargon", "buzzword (heuristic list)")):
+        for i, line in enumerate(lines, 1):
+            for term, rep in table.items():
+                pat = re.compile(r"(?<![\w])" + re.escape(term) + r"\w*(?![\w])" if table is not EXCLUSIONARY
+                                 else re.escape(term), re.I)
+                m = pat.search(line)
+                if m:
+                    rewrite = pat.sub(rep, line) if not rep.startswith("(") else None
+                    add(rule, i, line, f"any use of '{term}' is flagged as {label}",
+                        f"Replace '{m.group(0)}' with: {rep}", rewrite)
+
+    # requirements: header-delimited bullet counts
+    in_must, must = False, []
+    for i, line in enumerate(lines, 1):
+        if is_heading(line):
+            low = line.lower()
+            in_must = bool(re.search(r"requirement|qualification|must have|what you.?ll bring|who you are", low)) \
+                and not re.search(r"nice|preferred|bonus", low)
+        elif in_must and is_bullet(line):
+            must.append((i, line))
+    if len(must) > 7:
+        add("too-many-must-haves", must[7][0], must[7][1],
+            f"more than 7 must-have bullets (heuristic); found {len(must)}",
+            f"Keep the 5-7 that the person fails without; move the other {len(must) - 7} under a 'Nice to have' heading.")
+
+    for i, line in enumerate(lines, 1):
+        for m in re.finditer(r"(\d+)\s*\+?\s*(?:years?|yrs?)", line, re.I):
+            if int(m.group(1)) >= 8:
+                add("years-inflation", i, line, "8+ years named as a requirement (heuristic)",
+                    f"Replace '{m.group(0)}' with the outcome needed, e.g. 'has led a production migration end to end'.",
+                    line.replace(m.group(0), "proven experience delivering [named outcome]"))
+
+    low = text.lower()
+    for name, (pat, snippet) in SECTIONS.items():
+        if not any(is_heading(l) and re.search(pat, l.lower()) for l in lines):
+            add("missing-section", 0, f"(no '{name}' heading)", f"posting should have a {name} section",
+                f"Add a heading, e.g.:\n{snippet}")
+    if not PAY_RE.search(text):
+        add("no-pay-information", 0, "(no salary or pay range found)", "a pay range is expected on the posting",
+            "Add: '## Compensation\\n- Base: [min]-[max] [currency] per year'")
+
+    fre = flesch(text)
+    if fre < 30:
+        long_sentences = sorted(re.split(r"(?<=[.!?])\s+", text), key=lambda s: -len(s.split()))[:1]
+        add("hard-to-read", 0, long_sentences[0][:160], f"Flesch Reading Ease {fre} < 30 (heuristic)",
+            "Split sentences over 25 words and replace long words with short ones.")
+    wc = len(text.split())
+    if wc > 1000:
+        add("too-long", 0, f"({wc} words)", "over 1000 words (heuristic)", "Cut to the 300-800 words candidates read.")
+
+    stats = {
+        "words": wc,
+        "lines": len(lines),
+        "bullets": sum(1 for l in lines if is_bullet(l)),
+        "must_have_bullets": len(must),
+        "flesch_reading_ease": fre,
     }
+    return stats, findings
 
 
-def check_sections(text: str) -> dict:
-    """Check which recommended sections are present."""
-    text_lower = text.lower()
-    found = []
-    missing = []
-    for section in REQUIRED_SECTIONS:
-        if section in text_lower:
-            found.append(section)
-        else:
-            missing.append(section)
-    return {"found": found, "missing": missing}
+def next_actions(findings):
+    order = ["exclusionary-phrase", "missing-section", "no-pay-information", "too-many-must-haves",
+             "years-inflation", "masculine-coded-word", "jargon", "hard-to-read", "too-long"]
+    seen, out = set(), []
+    for rule in order:
+        n = sum(1 for f in findings if f["rule"] == rule)
+        if n and rule not in seen:
+            seen.add(rule)
+            out.append(f"Fix the {n} '{rule}' finding(s) first." if not out else f"Then the {n} '{rule}' finding(s).")
+        if len(out) == 3:
+            break
+    return out
 
 
-def calculate_scores(text: str) -> dict:
-    """Calculate all analysis scores."""
-    word_count = count_words(text)
-    readability = flesch_reading_ease(text)
-
-    masculine = find_word_matches(text, MASCULINE_CODED)
-    feminine = find_word_matches(text, FEMININE_CODED)
-    exclusionary = find_phrase_matches(text, EXCLUSIONARY_PHRASES)
-    jargon = find_word_matches(text, JARGON_WORDS)
-    jargon += find_phrase_matches(text, JARGON_WORDS)
-    jargon = list(set(jargon))
-
-    requirements = count_requirements(text)
-    sections = check_sections(text)
-
-    # --- Scoring (0-100 per category) ---
-
-    # Gender neutrality: penalize imbalance and exclusionary terms
-    masc_count = len(masculine)
-    fem_count = len(feminine)
-    gender_balance = abs(masc_count - fem_count)
-    gender_score = max(0, 100 - gender_balance * 10 - len(exclusionary) * 20)
-
-    # Readability: target 60-70
-    if 55 <= readability <= 75:
-        readability_score = 100
-    elif 45 <= readability < 55 or 75 < readability <= 85:
-        readability_score = 80
-    elif 30 <= readability < 45 or 85 < readability <= 95:
-        readability_score = 60
-    else:
-        readability_score = 40
-
-    # Length: target 300-800 words
-    if 300 <= word_count <= 800:
-        length_score = 100
-    elif 200 <= word_count < 300 or 800 < word_count <= 1000:
-        length_score = 80
-    elif 100 <= word_count < 200 or 1000 < word_count <= 1500:
-        length_score = 60
-    else:
-        length_score = 40
-
-    # Requirements: penalize excessive must-haves and high year requirements
-    must_haves = requirements["must_have_count"]
-    if must_haves <= 7:
-        req_score = 100
-    elif must_haves <= 10:
-        req_score = 80
-    elif must_haves <= 15:
-        req_score = 60
-    else:
-        req_score = 40
-    if requirements["max_years_experience"] > 10:
-        req_score = max(0, req_score - 20)
-
-    # Structure: based on sections found
-    section_ratio = len(sections["found"]) / len(REQUIRED_SECTIONS)
-    structure_score = round(section_ratio * 100)
-
-    # Jargon: penalize buzzwords
-    jargon_score = max(0, 100 - len(jargon) * 15)
-
-    # Overall weighted score
-    overall = round(
-        gender_score * 0.25
-        + readability_score * 0.20
-        + length_score * 0.10
-        + req_score * 0.15
-        + structure_score * 0.15
-        + jargon_score * 0.15
-    )
-
-    return {
-        "overall_score": overall,
-        "word_count": word_count,
-        "flesch_reading_ease": readability,
-        "categories": {
-            "gender_neutrality": {
-                "score": gender_score,
-                "masculine_coded_words": masculine,
-                "feminine_coded_words": feminine,
-                "exclusionary_phrases": exclusionary,
-            },
-            "readability": {
-                "score": readability_score,
-                "flesch_reading_ease": readability,
-            },
-            "length": {
-                "score": length_score,
-                "word_count": word_count,
-                "target_range": "300-800 words",
-            },
-            "requirements": {
-                "score": req_score,
-                "must_have_count": requirements["must_have_count"],
-                "nice_to_have_count": requirements["nice_to_have_count"],
-                "max_years_experience": requirements["max_years_experience"],
-                "total_bullet_points": requirements["total_bullet_points"],
-            },
-            "structure": {
-                "score": structure_score,
-                "sections_found": sections["found"],
-                "sections_missing": sections["missing"],
-            },
-            "jargon": {
-                "score": jargon_score,
-                "jargon_found": jargon,
-            },
-        },
-    }
-
-
-def build_recommendations(results: dict) -> list:
-    """Generate actionable recommendations from scores."""
-    recs = []
-    cats = results["categories"]
-
-    if cats["gender_neutrality"]["score"] < 80:
-        if cats["gender_neutrality"]["masculine_coded_words"]:
-            recs.append(
-                f"Replace masculine-coded words ({', '.join(cats['gender_neutrality']['masculine_coded_words'][:5])}) "
-                "with neutral alternatives to broaden the candidate pool."
-            )
-        if cats["gender_neutrality"]["exclusionary_phrases"]:
-            recs.append(
-                f"Remove exclusionary phrases: {', '.join(cats['gender_neutrality']['exclusionary_phrases'])}."
-            )
-
-    if cats["readability"]["score"] < 80:
-        recs.append(
-            f"Improve readability (current Flesch score: {cats['readability']['flesch_reading_ease']}). "
-            "Use shorter sentences and simpler vocabulary. Target a Flesch score of 60-70."
-        )
-
-    if cats["length"]["score"] < 80:
-        wc = cats["length"]["word_count"]
-        if wc < 300:
-            recs.append(f"Expand the posting ({wc} words). Add more detail about responsibilities, team, and benefits. Target 300-800 words.")
-        else:
-            recs.append(f"Shorten the posting ({wc} words). Consolidate overlapping requirements and remove filler. Target 300-800 words.")
-
-    if cats["requirements"]["score"] < 80:
-        if cats["requirements"]["must_have_count"] > 7:
-            recs.append(
-                f"Reduce must-have requirements from {cats['requirements']['must_have_count']} to 5-7. "
-                "Move non-essential items to nice-to-have. Excessive requirements deter qualified candidates, especially from underrepresented groups."
-            )
-        if cats["requirements"]["max_years_experience"] > 8:
-            recs.append(
-                f"Reconsider the {cats['requirements']['max_years_experience']}+ year experience requirement. "
-                "Research shows years of experience is a weak predictor of performance beyond 5 years."
-            )
-
-    if cats["structure"]["score"] < 80:
-        recs.append(
-            f"Add missing sections: {', '.join(cats['structure']['sections_missing'][:5])}. "
-            "Job postings with compensation info receive 30% more applications."
-        )
-
-    if cats["jargon"]["score"] < 80:
-        recs.append(
-            f"Remove jargon and buzzwords: {', '.join(cats['jargon']['jargon_found'][:5])}. "
-            "Use concrete language that describes actual work."
-        )
-
-    if not recs:
-        recs.append("This job posting scores well across all dimensions. No critical improvements needed.")
-
-    return recs
-
-
-def format_human(results: dict, recommendations: list) -> str:
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("JOB POSTING ANALYSIS REPORT")
-    lines.append("=" * 60)
-    lines.append("")
-
-    overall = results["overall_score"]
-    grade = "A" if overall >= 85 else "B" if overall >= 70 else "C" if overall >= 55 else "D" if overall >= 40 else "F"
-    lines.append(f"  Overall Score: {overall}/100 (Grade: {grade})")
-    lines.append(f"  Word Count: {results['word_count']}")
-    lines.append(f"  Readability: {results['flesch_reading_ease']} (Flesch Reading Ease)")
-    lines.append("")
-
-    lines.append("-" * 60)
-    lines.append("CATEGORY SCORES")
-    lines.append("-" * 60)
-
-    cats = results["categories"]
-    for name, data in cats.items():
-        label = name.replace("_", " ").title()
-        score = data["score"]
-        bar = "#" * (score // 5) + "." * (20 - score // 5)
-        lines.append(f"  {label:.<30} {score:>3}/100  [{bar}]")
-
-    lines.append("")
-    lines.append("-" * 60)
-    lines.append("DETAILS")
-    lines.append("-" * 60)
-
-    gender = cats["gender_neutrality"]
-    if gender["masculine_coded_words"]:
-        lines.append(f"  Masculine-coded: {', '.join(gender['masculine_coded_words'])}")
-    if gender["feminine_coded_words"]:
-        lines.append(f"  Feminine-coded:  {', '.join(gender['feminine_coded_words'])}")
-    if gender["exclusionary_phrases"]:
-        lines.append(f"  Exclusionary:    {', '.join(gender['exclusionary_phrases'])}")
-
-    reqs = cats["requirements"]
-    lines.append(f"  Must-haves: {reqs['must_have_count']}  |  Nice-to-haves: {reqs['nice_to_have_count']}  |  Max years: {reqs['max_years_experience']}")
-
-    if cats["jargon"]["jargon_found"]:
-        lines.append(f"  Jargon found: {', '.join(cats['jargon']['jargon_found'])}")
-
-    lines.append("")
-    lines.append("-" * 60)
-    lines.append("RECOMMENDATIONS")
-    lines.append("-" * 60)
-    for i, rec in enumerate(recommendations, 1):
-        lines.append(f"  {i}. {rec}")
-
-    lines.append("")
-    return "\n".join(lines)
+def render(path, stats, findings):
+    out = [f"Job posting audit: {path}",
+           f"Read: {stats['words']} words, {stats['lines']} lines, {stats['bullets']} bullets "
+           f"({stats['must_have_bullets']} under requirements), Flesch {stats['flesch_reading_ease']}", ""]
+    if not findings:
+        out.append("PASS: no findings")
+        return "\n".join(out)
+    out.append(f"FIX {len(findings)} issues")
+    out.append("")
+    for n, f in enumerate(findings, 1):
+        where = f"line {f['line']}" if f["line"] else "whole posting"
+        out.append(f"{n}. [{f['rule']}] {where}: \"{f['quote'][:140]}\"")
+        out.append(f"   Rule: {f['threshold']}")
+        out.append(f"   Fix: {f['fix']}")
+        if f.get("rewrite"):
+            out.append(f"   Rewrite: {f['rewrite'][:200]}")
+    out.append("")
+    out.append("Next actions:")
+    for a in next_actions(findings):
+        out.append(f"  - {a}")
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze job descriptions for bias, readability, and quality."
-    )
-    parser.add_argument("--file", required=True, help="Path to job description file (text or markdown)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    args = parser.parse_args()
-
-    text = read_file(args.file)
-    results = calculate_scores(text)
-    recommendations = build_recommendations(results)
-
-    if args.json:
-        output = {**results, "recommendations": recommendations}
-        print(json.dumps(output, indent=2))
+    p = argparse.ArgumentParser(description="Audit a job description for bias, jargon, inflated requirements and missing sections.")
+    p.add_argument("input", nargs="?", help="job description file (text/markdown), or - for stdin")
+    p.add_argument("--input", "--file", dest="input_opt", help="same as the positional argument")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    if not path:
+        p.error("an input file is required")
+    text = read_text(path)
+    validate(text)
+    stats, findings = analyze(text)
+    if a.json or a.format == "json":
+        print(json.dumps({"input": path, "verdict": "FIX" if findings else "PASS", "read": stats,
+                          "findings": findings, "next_actions": next_actions(findings)}, indent=2))
     else:
-        print(format_human(results, recommendations))
+        print(render(path, stats, findings))
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

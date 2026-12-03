@@ -2,13 +2,19 @@
 """
 Page Copy Auditor
 
-Audits marketing page copy for conversion principles:
-benefit clarity, specificity, customer focus, CTA strength,
-objection handling, and social proof.
+Reads a page (HTML, markdown or plain text) and reports copy problems the
+visitor would notice: no headline, vague CTA labels, buzzword lines,
+company-first copy and run-on sentences. Each finding quotes the line and
+gives a rewrite built from the page's own words. Risk reversal and social
+proof are read from the actual text (variants and any casing) and reported as
+present or missing; a missing proof line never sets the exit code, because the
+fix is the user's real proof or nothing.
 
 Usage:
-    python page_copy_auditor.py page.txt
-    python page_copy_auditor.py page.html --json
+    python3 page_copy_auditor.py page.html
+    python3 page_copy_auditor.py page.md --product "invoice matching" --format json
+
+Exit codes: 0 no findings, 1 findings to fix, 2 unusable input.
 """
 
 import argparse
@@ -17,183 +23,219 @@ import re
 import sys
 from pathlib import Path
 
-HTML_TAG = re.compile(r"<[^>]+>")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import copy_rules as R  # noqa: E402
+
+LONG_SENTENCE = 30  # words; internal heuristic for web copy
 
 
-def audit_copy(text: str) -> dict:
-    # Strip HTML if present
-    plain = HTML_TAG.sub(" ", text)
-    plain = re.sub(r"\s+", " ", plain).strip()
+def audit(raw: str, product: str = "", offer: str = "") -> dict:
+    page = R.parse_page(raw)
+    blocks, ctas = page["blocks"], page["ctas"]
+    ctx = R.page_context(blocks, product, offer, R.brand_from_title(page["title"]))
+    body_text = " ".join(t for _, t, _ in blocks)
+    all_sents = [(s, line) for _, t, line in blocks for s in R.sentences(t)]
+    findings, present, missing = [], [], []
 
-    sentences = [s.strip() for s in re.split(r"[.!?]+", plain) if s.strip()]
-    words = plain.split()
-    word_count = len(words)
+    def add(rule, line, quote, problem, fix, severity="high"):
+        findings.append({"rule": rule, "severity": severity, "line": line, "quote": quote,
+                         "problem": problem, "fix": fix})
 
-    result = {
-        "word_count": word_count,
-        "sentence_count": len(sentences),
-        "scores": {},
-        "checks": [],
-        "issues": [],
-        "suggestions": [],
+    # 1. Headline
+    h1s = [(t, line) for tag, t, line in blocks if tag == "h1"]
+    if not h1s:
+        first = blocks[0] if blocks else ("", "", 0)
+        lead = ctx["outcome"] or ctx["product"] or "[What the visitor gets]"
+        tail = f" {ctx['metric']}" if ctx["metric"] else " [in N minutes / without the pain you remove]"
+        add("headline-missing", first[2], first[1][:120],
+            "no H1 headline: the first thing a visitor reads is not marked as the headline",
+            f"<h1>{lead}{tail}</h1>")
+    for t, line in h1s[1:]:
+        add("headline-duplicate", line, t, "a second H1 competes with the headline", f"Demote to a subheading: '{t}'",
+            "medium")
+
+    # 2. CTAs
+    if not ctas:
+        add("cta-missing", 0, "(no button or call-to-action link found)",
+            "the page never asks the visitor to do anything",
+            f"Add a button under the headline: '{R.rewrite_cta('get started', ctx)}'")
+    seen = set()
+    for text, line, kind in ctas:
+        key = R.norm(text)
+        if key in seen:
+            continue
+        seen.add(key)
+        reasons = R.judge_cta(text)
+        if reasons and (kind != "link" or key in R.VAGUE_CTAS):
+            add("cta-vague", line, text, "; ".join(reasons), f"'{R.rewrite_cta(text, ctx)}'")
+
+    # 3-5. Per sentence: buzzwords, company-first openings, run-ons -> one finding, one rewrite
+    buzz_re = re.compile(r"\b(" + "|".join(re.escape(b) for b in sorted(R.BUZZWORDS, key=len, reverse=True)) + r")\b",
+                         re.I)
+    we = sum(len(re.findall(r"\b(we|our|us|we're|we've|ours)\b", s, re.I)) for s, _ in all_sents)
+    you = sum(len(re.findall(r"\b(you|your|you're|you'll|yours|yourself)\b", s, re.I)) for s, _ in all_sents)
+    company_first = we >= 3 and we > you
+    for s, line in all_sents:
+        rules, why = [], []
+        hits = sorted({m.group(1).lower() for m in buzz_re.finditer(s)})
+        if hits:
+            rules.append("buzzwords")
+            why.append(f"says nothing concrete: {', '.join(hits)}")
+        if company_first and re.match(r"^(at \w+,?\s*)?(we|our)\b", s, re.I):
+            rules.append("company-first")
+            why.append(f"leads with the company; the page says we/our {we}x and you/your {you}x")
+        n = len(R.words(s))
+        if n > LONG_SENTENCE:
+            rules.append("sentence-long")
+            why.append(f"{n} words (over {LONG_SENTENCE}, internal heuristic)")
+        if not rules:
+            continue
+        rew = R.shorten(R.rewrite_line(s, ctx), 20 if "sentence-long" in rules else LONG_SENTENCE)
+        if len(R.words(rew)) < 3:
+            fix = ("Cut this line, or replace it with one fact only you can state: "
+                   "[customers served / years in business / a measured result]")
+        elif R.norm(rew) == R.norm(s):
+            fix = "Split it into two sentences after the main claim" if rules == ["sentence-long"] else \
+                "Rewrite from the reader's side: start with what they get"
+        else:
+            fix = f"'{rew}'"
+        sev = "medium" if ("buzzwords" in rules or "company-first" in rules) else "low"
+        add("+".join(rules), line, s, "; ".join(why), fix, sev)
+    if company_first and not any("company-first" in f["rule"] for f in findings):
+        add("company-first", 0, f"we/our x{we}, you/your x{you}",
+            "the copy talks about the company more than the reader",
+            "Rewrite the hero and feature lines to start with what the reader gets", "medium")
+
+    # 6. Risk reversal and proof: read, never invented
+    n_body = R.norm(body_text + " " + " ".join(t for t, _, _ in ctas))
+    for pat, label in R.RISK_REVERSAL:
+        m = pat.search(n_body)
+        if m:
+            quote = next((s for s, _ in all_sents if pat.search(R.norm(s))), m.group(0))
+            present.append({"check": "risk reversal", "kind": label, "quote": quote})
+    for pat, label in R.SOCIAL_PROOF:
+        src = body_text if label == "attributed quote" else n_body
+        m = pat.search(src)
+        if m:
+            quote = next((s for s, _ in all_sents if pat.search(s if label == "attributed quote" else R.norm(s))),
+                         m.group(0))
+            present.append({"check": "social proof", "kind": label, "quote": quote})
+    if ctx["metric"]:
+        present.append({"check": "specific number", "kind": "metric", "quote": ctx["metric"]})
+    if not any(p["check"] == "risk reversal" for p in present):
+        signup = next((t for t, _, _ in ctas if re.search(r"start|try|sign|buy|book|get|join|trial", t, re.I)), "")
+        missing.append({"check": "risk reversal",
+                        "fix": f"Under '{signup or 'your main button'}', add the terms that are true for you, "
+                               "e.g. 'No credit card required. Cancel anytime.' Leave it out if it is not true."})
+    if not any(p["check"] == "social proof" for p in present):
+        missing.append({"check": "social proof",
+                        "fix": f"Add one attributed customer line about {ctx['product'] or 'your product'}: "
+                               "'\"[result with a number]\" — [Name], [Role], [Company]'. Use a real customer or nothing."})
+
+    order = {"high": 0, "medium": 1, "low": 2}
+    findings.sort(key=lambda f: (order[f["severity"]], f["line"]))
+    rewrites = [{"before": f["quote"], "after": f["fix"].strip("'")} for f in findings
+                if f["fix"].startswith("'")]
+    return {
+        "read": {"format": page["format"], "words": len(R.words(body_text)), "sentences": len(all_sents),
+                 "headlines": len(h1s), "ctas": [t for t, _, _ in ctas], "we_our": we, "you_your": you,
+                 "product_phrase": ctx["product"], "offer": ctx["offer"]},
+        "findings": findings,
+        "present": present,
+        "missing": missing,
+        "rewrites": rewrites,
+        "next_actions": _next(findings),
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
     }
 
-    # 1. Customer focus (you vs we)
-    you_count = len(re.findall(r"\b(you|your|you're|yourself)\b", plain, re.IGNORECASE))
-    we_count = len(re.findall(r"\b(we|our|we're|us)\b", plain, re.IGNORECASE))
-    ratio = you_count / max(we_count, 1)
 
-    if ratio >= 2:
-        result["checks"].append({"name": "Customer Focus", "status": "PASS", "detail": f"You/Your: {you_count}, We/Our: {we_count} (ratio: {ratio:.1f}:1)"})
-        result["scores"]["customer_focus"] = 90
-    elif ratio >= 1:
-        result["checks"].append({"name": "Customer Focus", "status": "OK", "detail": f"You: {you_count}, We: {we_count}"})
-        result["scores"]["customer_focus"] = 65
-    else:
-        result["checks"].append({"name": "Customer Focus", "status": "FAIL", "detail": f"We/Our ({we_count}) outnumbers You/Your ({you_count})"})
-        result["scores"]["customer_focus"] = 35
-        result["issues"].append("Copy is company-focused. Rewrite to lead with 'you' and the customer's world.")
-
-    # 2. Specificity
-    numbers = re.findall(r"\d+", plain)
-    specific_metrics = re.findall(r"\d+%|\d+x|\$\d+|\d+ (hours|minutes|days|teams|customers|companies)", plain, re.IGNORECASE)
-    has_named_companies = bool(re.search(r"(Stripe|Notion|Slack|Linear|Figma|Shopify|HubSpot|\w+\.com)", plain))
-
-    specificity = 30
-    if len(specific_metrics) >= 3:
-        specificity = 90
-    elif len(specific_metrics) >= 1:
-        specificity = 65
-    if has_named_companies:
-        specificity += 10
-    if len(numbers) == 0:
-        result["issues"].append("No numbers or metrics found. Add specific data for credibility.")
-
-    result["scores"]["specificity"] = min(100, specificity)
-    result["checks"].append({"name": "Specificity", "status": "PASS" if specificity >= 70 else "WARN", "detail": f"{len(specific_metrics)} specific metrics, {len(numbers)} numbers total"})
-
-    # 3. Social proof
-    social_proof_patterns = [
-        re.compile(r"(trusted by|used by|join|loved by)\s+\d+", re.IGNORECASE),
-        re.compile(r"\d+\s*(teams|companies|customers|users|businesses)", re.IGNORECASE),
-        re.compile(r"(testimonial|review|rating|stars?|4\.\d|5\.0)", re.IGNORECASE),
-        re.compile(r'".+"\s*[-—]\s*\w+', re.IGNORECASE),  # quoted testimonial
-    ]
-    proof_found = sum(1 for p in social_proof_patterns if p.search(plain))
-
-    if proof_found >= 2:
-        result["scores"]["social_proof"] = 85
-        result["checks"].append({"name": "Social Proof", "status": "PASS", "detail": f"{proof_found} social proof elements found"})
-    elif proof_found == 1:
-        result["scores"]["social_proof"] = 55
-        result["checks"].append({"name": "Social Proof", "status": "WARN", "detail": "Limited social proof"})
-        result["suggestions"].append("Add more social proof: testimonials with names, metrics, and specific outcomes.")
-    else:
-        result["scores"]["social_proof"] = 20
-        result["checks"].append({"name": "Social Proof", "status": "FAIL", "detail": "No social proof detected"})
-        result["issues"].append("No social proof found. Add testimonials, customer counts, or review scores.")
-
-    # 4. CTA presence
-    cta_patterns = [
-        re.compile(r"(start|get|try|book|sign up|create|download|claim|unlock|begin|join)\b", re.IGNORECASE),
-    ]
-    cta_found = sum(1 for p in cta_patterns if p.search(plain))
-    cta_mentions = len(re.findall(r"(start|get started|try free|book|sign up|free trial)", plain, re.IGNORECASE))
-
-    if cta_mentions >= 2:
-        result["scores"]["cta_presence"] = 85
-        result["checks"].append({"name": "CTA Presence", "status": "PASS", "detail": f"{cta_mentions} CTA mentions"})
-    elif cta_mentions >= 1:
-        result["scores"]["cta_presence"] = 60
-        result["checks"].append({"name": "CTA Presence", "status": "WARN", "detail": "Single CTA -- add 2-3 throughout page"})
-    else:
-        result["scores"]["cta_presence"] = 25
-        result["checks"].append({"name": "CTA Presence", "status": "FAIL", "detail": "No clear CTA found"})
-        result["issues"].append("No clear CTA detected. Add action-oriented CTAs throughout the page.")
-
-    # 5. Objection handling
-    objection_patterns = [
-        re.compile(r"(no credit card|cancel anytime|money.back|guarantee|refund|free trial|risk.free)", re.IGNORECASE),
-        re.compile(r"(faq|frequently asked|common questions)", re.IGNORECASE),
-        re.compile(r"(secure|encrypted|privacy|gdpr|soc 2|iso|compliant)", re.IGNORECASE),
-    ]
-    objection_count = sum(1 for p in objection_patterns if p.search(plain))
-
-    if objection_count >= 2:
-        result["scores"]["objection_handling"] = 85
-    elif objection_count == 1:
-        result["scores"]["objection_handling"] = 55
-        result["suggestions"].append("Add risk reversal near CTAs: 'No credit card required' or 'Cancel anytime'.")
-    else:
-        result["scores"]["objection_handling"] = 20
-        result["issues"].append("No objection handling found. Add FAQs, guarantees, or risk reversal copy.")
-
-    result["checks"].append({"name": "Objection Handling", "status": "PASS" if objection_count >= 2 else "WARN" if objection_count == 1 else "FAIL", "detail": f"{objection_count} objection-handling elements"})
-
-    # 6. Readability
-    avg_words_per_sentence = word_count / max(len(sentences), 1)
-    if avg_words_per_sentence <= 15:
-        result["scores"]["readability"] = 90
-    elif avg_words_per_sentence <= 20:
-        result["scores"]["readability"] = 70
-    else:
-        result["scores"]["readability"] = 45
-        result["suggestions"].append("Sentences are too long. Break into shorter, punchier sentences.")
-
-    # Overall
-    weights = {"customer_focus": 0.20, "specificity": 0.20, "social_proof": 0.20, "cta_presence": 0.15, "objection_handling": 0.15, "readability": 0.10}
-    overall = sum(result["scores"].get(k, 50) * w for k, w in weights.items())
-    result["overall_score"] = round(overall)
-    result["grade"] = "A" if overall >= 85 else "B" if overall >= 70 else "C" if overall >= 55 else "D" if overall >= 40 else "F"
-
-    return result
+def _next(findings):
+    out, done = [], set()
+    labels = {"headline-missing": "Add an outcome headline as the H1",
+              "cta-missing": "Add one specific call-to-action button under the headline",
+              "cta-vague": "Replace the vague button labels with the rewrites below",
+              "company-first": "Rewrite the we/our lines from the reader's side",
+              "buzzwords": "Swap the buzzword lines for the rewrites below",
+              "headline-duplicate": "Keep one H1 and demote the rest",
+              "sentence-long": "Split the run-on sentences"}
+    for f in findings:
+        rule = f["rule"].split("+")[0]
+        if rule not in done:
+            done.add(rule)
+            out.append(labels[rule])
+        if len(out) == 3:
+            break
+    return out
 
 
-def format_human(result: dict) -> str:
-    lines = ["\n" + "=" * 60, "  PAGE COPY AUDITOR", "=" * 60]
-    lines.append(f"\n  Score: {result['overall_score']}/100 ({result['grade']}) | {result['word_count']} words, {result['sentence_count']} sentences")
-
-    lines.append(f"\n  Checks:")
-    for c in result["checks"]:
-        icon = {"PASS": "+", "WARN": "!", "FAIL": "X", "OK": "~"}
-        lines.append(f"    [{icon.get(c['status'], '?')}] {c['name']}: {c['detail']}")
-
-    lines.append(f"\n  Scores:")
-    for k, v in sorted(result["scores"].items(), key=lambda x: -x[1]):
-        lines.append(f"    {k.replace('_', ' ').title():<20} {v}/100")
-
-    if result["issues"]:
-        lines.append(f"\n  Issues:")
-        for i in result["issues"]:
-            lines.append(f"    X {i}")
-
-    if result["suggestions"]:
-        lines.append(f"\n  Suggestions:")
-        for s in result["suggestions"]:
-            lines.append(f"    > {s}")
-
-    lines.append("")
-    return "\n".join(lines)
+def format_text(r: dict, path: str) -> str:
+    rd = r["read"]
+    L = [r["verdict"], f"Read {path}: {rd['words']} words, {rd['sentences']} sentences, {rd['headlines']} H1, "
+         f"{len(rd['ctas'])} CTA(s); product phrase: '{rd['product_phrase'] or 'none found'}'"
+         f"{', offer: ' + rd['offer'] if rd['offer'] else ''}", ""]
+    if r["findings"]:
+        L.append("Findings")
+        for i, f in enumerate(r["findings"], 1):
+            where = f"line {f['line']}" if f["line"] else "page"
+            L.append(f"{i}. [{f['severity']}] {f['rule']} ({where})")
+            L.append(f"   Quote: \"{f['quote']}\"")
+            L.append(f"   Why:   {f['problem']}")
+            L.append(f"   Fix:   {f['fix']}")
+        L.append("")
+    if r["present"]:
+        L.append("Already on the page (no action)")
+        for p in r["present"]:
+            L.append(f"  + {p['check']} ({p['kind']}): \"{p['quote']}\"")
+        L.append("")
+    if r["missing"]:
+        L.append("Missing (does not set the exit code)")
+        for m in r["missing"]:
+            L.append(f"  - {m['check']}: {m['fix']}")
+        L.append("")
+    if r["rewrites"]:
+        L.append("Paste-ready rewrites")
+        L.append("| Before | After |")
+        L.append("|---|---|")
+        for w in r["rewrites"]:
+            L.append(f"| {w['before'].replace('|', '/')} | {w['after'].replace('|', '/')} |")
+        L.append("")
+    if r["next_actions"]:
+        L.append("Next actions")
+        for i, a in enumerate(r["next_actions"], 1):
+            L.append(f"{i}. {a}")
+    return "\n".join(L).rstrip()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Audit marketing page copy for conversion potential.")
-    parser.add_argument("file", help="Text or HTML file to audit")
-    parser.add_argument("--json", action="store_true", dest="json_output")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="Audit page copy and rewrite weak lines from the page's own words.")
+    ap.add_argument("input", help="HTML, markdown or text file with the page copy")
+    ap.add_argument("--product", default="", help="Product phrase to use in rewrites (default: the phrase the page repeats most)")
+    ap.add_argument("--offer", default="", help="What the main CTA gives: trial, demo, guide, quote ... (default: read from the page)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = ap.parse_args()
 
+    p = Path(args.input)
     try:
-        text = Path(args.file).read_text()
-    except FileNotFoundError:
-        print(f"Error: {args.file} not found", file=sys.stderr)
-        sys.exit(1)
-
-    result = audit_copy(text)
-    if args.json_output:
-        print(json.dumps(result, indent=2))
+        data = p.read_bytes()
+    except OSError as exc:
+        print(f"BLOCKED: cannot read {args.input}: {exc.strerror}", file=sys.stderr)
+        return 2
+    if b"\x00" in data[:4096]:
+        print(f"BLOCKED: {args.input} is a binary file, not page copy", file=sys.stderr)
+        return 2
+    raw = data.decode("utf-8", errors="replace")
+    result = audit(raw, args.product, args.offer)
+    if result["read"]["words"] < 10 or R.gibberish_share(R.words(" ".join(t for _, t, _ in R.parse_page(raw)["blocks"]))) >= 0.5:
+        print(f"BLOCKED: {args.input} has {result['read']['words']} readable words or mostly non-words; need page copy (10+ real words)",
+              file=sys.stderr)
+        return 2
+    if args.json or args.format == "json":
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
-        print(format_human(result))
+        print(format_text(result, args.input))
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

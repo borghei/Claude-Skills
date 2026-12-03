@@ -1,104 +1,226 @@
-# Data Analytics Skills - Claude Code Guidance
+# Analyse Your Data with Claude: Data Analytics Skills
 
-This guide covers the 5 data analytics skills and planned Python automation tools for the domain.
+Give Claude a CSV, a SQL query or an A/B test export and get a verdict, the exact rows and values
+at fault, and a fix for each. Six skills, 19 offline Python tools, two agents; nothing is uploaded.
 
-## Data Analytics Skills Overview
+**Three fast wins from the repo root, on the bundled flawed samples:**
 
-**Available Skills:**
-1. **data-analyst/** - SQL querying, data visualization, statistical analysis, business reporting, and data storytelling
-2. **data-scientist/** - Hypothesis testing, predictive modeling, experiment design, feature engineering, and causal inference
-3. **business-intelligence/** - Dashboard design, KPI frameworks, data modeling, self-service analytics, and executive reporting
-4. **analytics-engineer/** - Data pipeline design, dbt modeling, data warehouse architecture, testing, and documentation
-5. **ml-ops-engineer/** - Model deployment, ML pipelines, model monitoring, feature stores, and infrastructure automation
-
-**Current Status:** 5 SKILL.md knowledge bases deployed. Python automation tools planned for next phase.
-
-## Skill Selection Guide
-
-| Need | Use This Skill |
-|------|---------------|
-| Ad-hoc SQL queries and business reporting | data-analyst |
-| Statistical modeling and experiment design | data-scientist |
-| Dashboard creation and KPI tracking | business-intelligence |
-| Data pipeline and warehouse architecture | analytics-engineer |
-| Production ML deployment and monitoring | ml-ops-engineer |
-
-**Overlap Guidance:**
-- data-analyst vs business-intelligence: Use data-analyst for exploratory analysis; use business-intelligence for repeatable dashboards and KPI systems.
-- data-scientist vs ml-ops-engineer: Use data-scientist for model development and experimentation; use ml-ops-engineer for production deployment and monitoring.
-- analytics-engineer bridges data-analyst and business-intelligence by building the reliable data models both depend on.
-
-## Recommended Python Tools (Planned)
-
-### SQL and Query Tools
-- **Query Optimizer** (`data-analyst/scripts/query_optimizer.py`) - Analyze SQL for performance issues, suggest indexes, and rewrite inefficient patterns
-
-### Visualization Helpers
-- **Dashboard Spec Generator** (`business-intelligence/scripts/dashboard_spec_generator.py`) - Generate dashboard layout specifications from KPI definitions
-
-### Data Quality and Testing
-- **Data Profiler** (`data-analyst/scripts/data_profiler.py`) - Automated column profiling with distribution analysis, outlier detection, and completeness scores
-
-### ML Operations
-- **Drift Detector** (`ml-ops-engineer/scripts/drift_detector.py`) - Detect data and model drift between a reference and a current dataset
-- **Experiment Tracker** (`data-scientist/scripts/experiment_tracker.py`) - Log experiment parameters, metrics, and artifacts in structured JSON format
-
-## Integration with Engineering Team
-
-The data-analytics domain connects closely with engineering skills:
-
-| Data Analytics Skill | Engineering Skill | Integration Pattern |
-|---------------------|-------------------|-------------------|
-| analytics-engineer | senior-data-engineer | Shared pipeline orchestration patterns; analytics-engineer focuses on transformation layer, data-engineer on ingestion and infrastructure |
-| data-scientist | senior-data-scientist | Complementary scopes; data-analytics version emphasizes business context, engineering version emphasizes algorithm implementation |
-| ml-ops-engineer | senior-ml-engineer | ml-ops-engineer handles deployment and monitoring; ml-engineer handles model architecture and training |
-| business-intelligence | senior-fullstack | BI dashboards may embed in fullstack applications; use fullstack scaffolder for custom analytics UIs |
-
-**Cross-Domain Workflow:**
 ```bash
-# 1. Profile raw data quality
-python data-analyst/scripts/data_profiler.py --file raw_data.csv
+# 1. Profile a CSV: types, quality problems, a fix per column
+python3 data-analytics/data-analyst/scripts/data_profiler.py data-analytics/data-analyst/assets/flawed_orders.csv
 
-# 2. Validate transformation output (schema, nulls, uniqueness, freshness) with dbt tests before publishing
+# 2. Check an A/B test: sample ratio, duplicate users, significance, effect size
+python3 data-analytics/data-scientist/scripts/hypothesis_tester.py abtest --file data-analytics/data-scientist/assets/flawed_ab_test.csv --group-col variant --metric-col converted --unit-col user_id
 
-# 3. Generate dashboard specification
-python business-intelligence/scripts/dashboard_spec_generator.py --definitions kpi_definitions.json
-
-# 4. Monitor deployed ML model
-python ml-ops-engineer/scripts/drift_detector.py --reference baseline.csv --current production.csv
+# 3. Review a SQL query: wrong-result traps first, slow patterns second, rewritten SQL last
+python3 data-analytics/data-analyst/scripts/query_optimizer.py data-analytics/data-analyst/assets/flawed_query.sql
 ```
 
-## Quality Standards
+Swap in your own file. All three exit `1` here because the samples are flawed on purpose.
 
-**All data analytics Python tools must:**
-- Use standard library only (no pandas, numpy, or external dependencies)
-- Support both JSON and human-readable output via `--format` flag
-- Provide clear error messages for malformed input data
-- Return appropriate exit codes (0 success, 1 error)
-- Process files locally with no API calls or network access
-- Include argparse CLI with `--help` support
-- Handle CSV and JSON input formats where applicable
+## Real output
 
-**Skill documentation must:**
-- Include realistic SQL examples with expected output shapes
-- Provide industry-specific KPI definitions where relevant
-- Reference authoritative methodologies (Kimball, Inmon, dbt best practices)
-- Include data governance and privacy considerations
+Verbatim from the commands above (trimmed to the verdict line and the first findings).
 
-## Related Skills
+**1. Profile a CSV** (`data_profiler.py`, built on the shared `profile_core.py` library, exit 1):
 
-- **Engineering:** Data engineering, ML engineering -> `../engineering/`
-- **Product Team:** User analytics, metrics-driven product decisions -> `../product-team/`
-- **Finance:** Financial data analysis, forecasting -> `../finance/`
-- **Business & Growth:** Revenue analytics, customer health scoring -> `../business-growth/`
+```
+FIX 10 issue(s) (4 high, 6 medium) + 2 note(s)
+Read 122 rows x 11 columns from data-analytics/data-analyst/assets/flawed_orders.csv (CSV, delimiter ','). Rows are cited by file line (header = line 1).
 
-## Additional Resources
+1. [high] order_id: DUPLICATE_KEY
+   Problem:  4 key value(s) appear more than once, e.g. 'ORD-1011' at line 12, line 52
+   Rule:     a key must be unique
+   Fix:      Deduplicate on 'order_id' before counting (keep the latest version of each row, e.g. ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY <updated_at> DESC) = 1). 4 extra row(s) inflate every count and sum.
 
-- **Main Documentation:** `../CLAUDE.md`
-- **Standards Library:** `../standards/`
+9. [medium] customer_age: SENTINEL_VALUE
+   Problem:  999 appears 3 times and sits far outside the other values (Q1 31.5, Q3 58): it looks like a missing-value code
+   Fix:      Replace 999 with NULL in 'customer_age', then recompute; left in, it moves the mean from the true value (current mean 67.91).
+```
+
+**2. Check an A/B test** (`hypothesis_tester.py abtest`, exit 1). The variant looks like a win, and the
+tool refuses to let you read it:
+
+```
+FIX 3 issue(s) before using this result
+Read: rows=3795, groups={'control': 2000, 'treatment': 1795}, control=control, outcome=binary (0/1), comparisons=1, alpha=0.05, adjusted_alpha=0.05
+Sample ratio check: observed {'control': 2000, 'treatment': 1795}, expected [1897.5, 1897.5], chi-square 11.074, p=0.0009
+
+1. [high] CROSS_ARM_UNITS
+   Problem:  35 user_id(s) appear in more than one arm, e.g. 'u11468' in control (line 54), treatment (line 2290)
+   Fix:      Assignment leaked. Drop these 35 units from every arm (or keep only their first exposure) and find the bucketing bug before trusting any result.
+...
+3. [high] SAMPLE_RATIO_MISMATCH
+   Fix:      Do not read the result. Find where units are lost or duplicated (redirects, bot filtering, late assignment, logging per arm) and re-run on a clean window.
+```
+
+**3. Review a SQL query** (`query_optimizer.py`, exit 1):
+
+```
+FIX 10 issue(s) (4 high, 6 medium) + 1 note(s)
+Read 3 statement(s) (SELECT, SELECT, DELETE) over 15 line(s) from data-analytics/data-analyst/assets/flawed_query.sql.
+
+1. [high] EQUALS_NULL (line 8)
+   Quote:   AND c.cancelled_at = NULL
+   Problem: 'c.cancelled_at = NULL' is never true: comparing with NULL yields unknown, so the filter drops every row
+   Fix:     Write c.cancelled_at IS NULL.
+
+2. [high] NOT_IN_SUBQUERY (line 9)
+   Quote:   AND c.customer_id NOT IN (SELECT customer_id FROM refunds WHERE amount > 0);
+   Fix:     Rewrite as NOT EXISTS (SELECT 1 FROM refunds x WHERE x.customer_id = c.customer_id AND amount > 0).
+```
+
+A `high` finding means the numbers are wrong, not just slow. Every tool ends with at most three ranked
+next actions, and the SQL tool prints a mechanically rewritten query to review.
+
+## Which skill do I need?
+
+| My job | Skill | One command (from the repo root) |
+|---|---|---|
+| My CSV is messy, can I trust it | `data-analyst` | `python3 data-analytics/data-analyst/scripts/data_profiler.py <file.csv>` |
+| Summarise this export for a report | `data-analyst` | `python3 data-analytics/data-analyst/scripts/report_generator.py <file.csv> --group-by <col> --metric <col>` |
+| Is my SQL right and fast | `data-analyst` | `python3 data-analytics/data-analyst/scripts/query_optimizer.py <query.sql>` |
+| Which statistical test fits my question | `statistical-analyst` | `python3 data-analytics/statistical-analyst/scripts/test_selector.py --input <question.json>` |
+| Is this result significant | `statistical-analyst` | `python3 data-analytics/statistical-analyst/scripts/run_test.py --input <test.json>` |
+| Did the A/B test variant win | `data-scientist` | `python3 data-analytics/data-scientist/scripts/hypothesis_tester.py abtest --file <ab.csv> --group-col <c> --metric-col <c> --unit-col <c>` |
+| How big a sample do I need | `data-scientist` | `python3 data-analytics/data-scientist/scripts/hypothesis_tester.py sample-size --baseline 0.08 --mde 0.10 --daily-traffic 4000` |
+| Which features leak the target | `data-scientist` | `python3 data-analytics/data-scientist/scripts/feature_selector.py <train.csv> --target <col>` |
+| Is my model better than a baseline | `data-scientist` | `python3 data-analytics/data-scientist/scripts/model_evaluator.py <predictions.csv>` |
+| Which of my training runs is best | `data-scientist` | `python3 data-analytics/data-scientist/scripts/experiment_tracker.py compare --log-file <runs.json>` |
+| Build or review a dbt model | `analytics-engineer` | `python3 data-analytics/analytics-engineer/scripts/quality_scorer.py --model <name> --manifest <manifest.json>` |
+| What breaks if I change this model | `analytics-engineer` | `python3 data-analytics/analytics-engineer/scripts/impact_analyzer.py --model <name> --manifest <manifest.json>` |
+| Did my schema change break consumers | `analytics-engineer` | `python3 data-analytics/analytics-engineer/scripts/schema_diff.py --source <prod.json> --target <dev.json>` |
+| Metric layer and KPI definitions | `business-intelligence` | `python3 data-analytics/business-intelligence/scripts/metric_validator.py --definitions <metrics.json>` |
+| Dashboard design | `business-intelligence` | `python3 data-analytics/business-intelligence/scripts/dashboard_spec_generator.py --definitions <kpis.json>` |
+| Is my KPI on target | `business-intelligence` | `python3 data-analytics/business-intelligence/scripts/kpi_tracker.py --definitions <kpis.json> --data <data.csv>` |
+| Has production data drifted | `ml-ops-engineer` | `python3 data-analytics/ml-ops-engineer/scripts/drift_detector.py --reference <train.csv> --current <live.csv>` |
+| Is my training pipeline safe to deploy | `ml-ops-engineer` | `python3 data-analytics/ml-ops-engineer/scripts/pipeline_validator.py <pipeline.json>` |
+| Which model version to promote | `ml-ops-engineer` | `python3 data-analytics/ml-ops-engineer/scripts/model_registry.py --registry <registry.json> compare --name <model> --versions v1 v2` |
+
+Run any tool with `--help` for every option. Overlaps: `data-analyst` explores once, `business-intelligence`
+builds the repeatable dashboard; `data-scientist` builds and judges the model, `ml-ops-engineer` ships
+and watches it; `analytics-engineer` builds the trusted tables both of the others read.
+`profile_core.py` and `stats_core.py` are shared libraries, not commands.
+
+## Agents: hand over the whole job
+
+The skills are tools you run. The agents run them in order, read the output and answer in one verdict.
+
+| Agent | Hand it | It does |
+|---|---|---|
+| `cs-data-analyst` | A CSV/JSON export, a SQL file, "what does this say / can I trust it / do these groups differ" | Profile gate, then SQL check, summary report, a significance test for every claimed difference, and a paste-ready table. Says "provisional" until the data is fixed. |
+| `cs-data-scientist` | "How long must this test run", an experiment export, a training table, a predictions file or a runs log | Sizes the experiment, reads out the A/B test, screens features for leakage, judges the model against baseline. Never says "significant" or "winner" without a test run. |
+
+Both stop and list what is missing instead of inventing input, and never substitute the sample files
+for your data. Install:
+
+```bash
+# Claude Code plugin: all six skills plus both agents
+/plugin marketplace add borghei/Claude-Skills
+/plugin install data-analytics-skills@claude-code-skills
+
+# or one agent with its skills, via the CLI
+npx @borghei/claude-skills add-agent cs-data-analyst
+npx @borghei/claude-skills add-agent cs-data-scientist
+```
+
+Then ask in plain words: "Use cs-data-analyst on `orders.csv`: did the pro plan convert better than free?"
+
+## Workflows
+
+**A. Messy export to tested claim (profile, fix, report, test).**
+
+```bash
+A=data-analytics/data-analyst; S=data-analytics/statistical-analyst; W=$(mktemp -d)
+# 1. Profile first. Exit 1 lists each problem with line numbers and a fix.
+python3 $A/scripts/data_profiler.py $A/assets/flawed_orders.csv
+# 2. Fix the file at the source (the "Fix:" lines give pandas/SQL), then re-profile until exit 0.
+python3 $A/scripts/data_profiler.py $A/assets/sound_orders.csv
+# 3. Summary report with a breakdown, and a test input comparing two groups
+python3 $A/scripts/report_generator.py $A/assets/sound_orders.csv --group-by plan --metric amount \
+  --test-json $W/test.json --test-on is_paid --test-groups free,pro
+# 4. Test the difference you are about to claim
+python3 $S/scripts/run_test.py --input $W/test.json --comparisons 1
+```
+
+Step 4 on the sound sample ends with `PASS: two-proportion z ran with no assumption warning` and
+`Verdict: Significant with a large effect. Act on it.` Count every pair you compare in `--comparisons`;
+the alpha is adjusted for it.
+
+**B. Plan, read out and sanity-check an experiment.**
+
+```bash
+D=data-analytics/data-scientist
+# 1. How many users per arm, and how many days at your traffic
+python3 $D/scripts/hypothesis_tester.py sample-size --baseline 0.08 --mde 0.10 --daily-traffic 4000
+# 2. After the run: SRM, repeated and cross-arm users, then the test (exit 1 means do not read the winner)
+python3 $D/scripts/hypothesis_tester.py abtest --file $D/assets/sound_ab_test.csv --group-col variant --metric-col converted --unit-col user_id
+# 3. Counts only, no unit-level file
+python3 $D/scripts/hypothesis_tester.py proportion --successes-a 412 --trials-a 5000 --successes-b 471 --trials-b 5000
+```
+
+**C. From features to a shipped model (screen, evaluate, watch).**
+
+```bash
+D=data-analytics/data-scientist; M=data-analytics/ml-ops-engineer
+# 1. Leakage and dead features before training (flawed sample flags MISSINGNESS_LEAK and LEAKAGE)
+python3 $D/scripts/feature_selector.py $D/assets/flawed_churn.csv --target churned
+# 2. Beat the baseline? (flawed sample: BELOW_BASELINE, accuracy 0.3387 vs 0.8888 for always guessing the majority)
+python3 $D/scripts/model_evaluator.py $D/assets/flawed_predictions.csv
+# 3. Pipeline gates, then drift once live
+python3 $M/scripts/pipeline_validator.py $M/assets/flawed_pipeline.json
+python3 $M/scripts/drift_detector.py --reference $M/assets/reference.csv --current $M/assets/current_drifted.csv
+```
+
+## Exit codes, formats, privacy
+
+| Exit | Meaning | Output starts with |
+|---|---|---|
+| `0` | Clean or done | `PASS` |
+| `1` | Findings you must act on | `FIX n issue(s)` |
+| `2` | Unusable input: missing, empty, wrong shape | `BLOCKED: <reason>` (dbt and BI tools: `error: <reason>`) |
+
+A missing file prints one line, such as `BLOCKED: file not found: nope.csv`, and exits `2`; no tool prints a traceback.
+Check `$?` in scripts and CI: `1` is not a crash, it is the tool doing its job.
+
+- **Input:** CSV, TSV, JSON and JSONL exports (header row, one record per row; the delimiter is
+  detected) for the data tools. Definitions, manifests, registries and test inputs are JSON. SQL is a
+  `.sql` file or `--sql "<query>"`. Rows in findings are cited by file line, header = line 1.
+- **Output:** text by default, `--format json` for machines. Missing values are reported as missing,
+  never scored as zero.
+- **Samples:** every skill ships `assets/` with a sound file (exit 0), a flawed one (exit 1) and a
+  malformed one (exit 2), plus `assets/contract.json` listing the runs CI replays.
+- **Privacy:** every tool reads local files, uses only the Python standard library (no pandas, numpy
+  or network calls) and writes nothing outside the current directory except to a path you pass. Your
+  data never leaves your machine through these tools. When Claude itself reads a file you point it at,
+  that is a normal Claude Code session, so keep regulated data out of it as you would anywhere else.
+
+## Working in this directory
+
+**Tool rules (all scripts in `data-analytics/*/scripts/`):**
+- Standard library only; no LLM or API calls.
+- Positional input or `--input`/`--file`; `--format text|json`; `--help` exits 0.
+- Exit codes 0/1/2 as above, and a fix for every finding. Thresholds that are rules of thumb say
+  "heuristic"; external benchmarks carry a source and year.
+- Different input must give different output: no canned data except behind `--demo`.
+- Add or change a tool: update the skill's `assets/contract.json`, keep a sound, flawed and malformed
+  sample, and run `python3 scripts/skill_contract_check.py` (see `../standards/output-standard.md`).
+
+**Skill docs:** SKILL.md shows one real command with an excerpt of its real output. Define KPIs
+precisely, cite methodology (Kimball, dbt best practices) and cover data governance and privacy.
+
+**Agents:** `agents/cs-data-analyst.md` and `agents/cs-data-scientist.md` follow the template in
+`../agents/CLAUDE.md`: a verdict, grounded findings, a fix each, at most three next actions.
+
+## Related domains
+
+- **Engineering:** data and ML engineering, ingestion and infrastructure: `../engineering/`
+- **Product Team:** user analytics, metrics-driven decisions: `../product-team/`
+- **Finance:** financial analysis, forecasting: `../finance/`
+- **Business & Growth:** revenue analytics, customer health: `../business-growth/`
+- **Standards:** `../standards/output-standard.md`; **main guide:** `../CLAUDE.md`
 
 ---
 
-**Last Updated:** February 2026
-**Skills Deployed:** 5/5 data analytics skills (SKILL.md knowledge bases)
-**Python Tools:** Planned for next development phase
+**Last Updated:** December 2026
+**Skills:** 6 (data-analyst, data-scientist, statistical-analyst, analytics-engineer, business-intelligence, ml-ops-engineer), 2 agents

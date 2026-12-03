@@ -1,0 +1,59 @@
+{
+  "incident": {
+    "id": "INC-2026-0044",
+    "title": "Search API elevated latency",
+    "severity": "SEV3",
+    "status": "resolved",
+    "declared_at": "2026-03-02T09:05:00Z",
+    "resolved_at": "2026-03-02T09:50:00Z",
+    "commander": "Priya Nair",
+    "service": "search-api",
+    "affected_services": [
+      "storefront"
+    ]
+  },
+  "events": [
+    {
+      "timestamp": "2026-03-02T09:00:00Z",
+      "type": "detection",
+      "actor": "monitoring",
+      "description": "Alert fired: search-api p99 latency 2400ms (threshold 800ms)"
+    },
+    {
+      "timestamp": "2026-03-02T09:05:00Z",
+      "type": "declaration",
+      "actor": "Priya Nair",
+      "description": "SEV3 declared, channel opened"
+    },
+    {
+      "timestamp": "2026-03-02T09:12:00Z",
+      "type": "investigation",
+      "actor": "Sam Ortiz",
+      "description": "Cache hit rate dropped from 92% to 40% after the 08:50 deploy"
+    },
+    {
+      "timestamp": "2026-03-02T09:20:00Z",
+      "type": "communication",
+      "actor": "Priya Nair",
+      "description": "Status page updated: investigating slow search"
+    },
+    {
+      "timestamp": "2026-03-02T09:30:00Z",
+      "type": "mitigation",
+      "actor": "Sam Ortiz",
+      "description": "Rolling back search-api to previous release"
+    },
+    {
+      "timestamp": "2026-03-02T09:40:00Z",
+      "type": "mitigation",
+      "actor": "Sam Ortiz",
+      "description": "Rollback complete, latency falling"
+    },
+    {
+      "timestamp": "2026-03-02T09:50:00Z",
+      "type": "resolution",
+      "actor": "Priya Nair",
+      "description": "p99 back to 310ms, incident resolved"
+    }
+  ]
+}

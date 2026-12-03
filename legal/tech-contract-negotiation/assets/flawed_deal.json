@@ -1,0 +1,12 @@
+{
+  "deal_value": 6500000,
+  "duration_months": 60,
+  "parties": 4,
+  "regulatory_requirements": ["GDPR", "DORA", "NIS2"],
+  "multi_jurisdictional": true,
+  "technical_complexity": "high",
+  "strategic_importance": "strategic",
+  "ip_sensitivity": "high",
+  "custom_development": true,
+  "system_integration": true
+}

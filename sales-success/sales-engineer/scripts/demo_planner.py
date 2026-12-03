@@ -1,341 +1,239 @@
 #!/usr/bin/env python3
-"""Generate structured demo plans from prospect requirements and discovery data.
+"""Turn discovery data into a demo plan (CONNECT-CONTEXT-SHOW-SUMMARIZE-CLOSE).
 
-Reads prospect information, requirements, and stakeholder data to produce
-a tailored demo plan following the CONNECT-CONTEXT-SHOW-SUMMARIZE-CLOSE structure.
+Input: JSON or CSV, one prospect per record. Required: company and at least one
+use case. The plan only contains what the record says; anything missing is
+listed as a finding with the exact field to add, never filled with a stand-in.
+
+JSON fields: company, industry, deal_size, account_executive, demo_date,
+attendees [{name, role, priority}], use_cases [{use_case, pain_point, priority}]
+(or strings), objections [{objection, response}], competitors, differentiators,
+tech_stack, integrations_needed, demo_environment, success_criteria.
+CSV uses semicolon lists (attendees, use_cases, pain_points, objections ...) or
+numbered columns (use_case_1, pain_point_1, use_case_1_priority, attendee_1_name ...).
+
+Exit codes: 0 plan is complete, 1 plan written but fields are missing, 2 unusable input.
 
 Usage:
-    python demo_planner.py --data prospect.json
-    python demo_planner.py --data prospects.csv --json
-    python demo_planner.py --data prospect.json --duration 45
+    python3 scripts/demo_planner.py prospect.json --duration 60
+    python3 scripts/demo_planner.py --data prospect.json --format json
 """
 
 import argparse
-import csv
 import json
-import os
 import sys
-from datetime import datetime
 
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from se_common import InputError, load_records, pick  # noqa: E402
 
-DEFAULT_AGENDA = {
-    30: {"connect": 3, "context": 3, "show": 15, "summarize": 4, "close": 5},
-    45: {"connect": 5, "context": 5, "show": 20, "summarize": 5, "close": 10},
-    60: {"connect": 5, "context": 10, "show": 30, "summarize": 5, "close": 10},
-    90: {"connect": 5, "context": 10, "show": 50, "summarize": 10, "close": 15},
+# Agenda minutes per duration: a planning template of this skill (heuristic), not a benchmark.
+AGENDA = {
+    30: (3, 3, 15, 4, 5), 45: (5, 5, 20, 5, 10), 60: (5, 10, 30, 5, 10), 90: (5, 10, 50, 10, 15),
 }
-
-USE_CASE_PRIORITY = {
-    "critical": 3,
-    "high": 2,
-    "medium": 1,
-    "low": 0,
-}
-
-
-def load_data(filepath):
-    """Load prospect data from CSV or JSON file."""
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".json":
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else [data]
-    elif ext == ".csv":
-        with open(filepath, "r") as f:
-            return list(csv.DictReader(f))
-    else:
-        print(f"Error: Unsupported file format '{ext}'. Use .csv or .json.", file=sys.stderr)
-        sys.exit(1)
+STEPS = ("CONNECT", "CONTEXT", "SHOW", "SUMMARIZE", "CLOSE")
+STEP_TEXT = ("Recap discovery, confirm priorities, set agenda",
+             "Frame the solution in the prospect's own words and pains",
+             "Demonstrate the use cases below, one pain at a time",
+             "Recap value shown, address open concerns",
+             "Agree next steps, owners and dates")
+RANK = {"critical": 3, "high": 2, "medium": 1, "low": 0}
+MIN_PER_USE_CASE = 8  # heuristic
 
 
-def parse_list(value):
-    """Parse a list from string (semicolon or comma separated) or actual list."""
-    if isinstance(value, list):
-        return value
-    if not value or not str(value).strip():
+def as_list(v):
+    if v is None:
         return []
-    val = str(value).strip()
-    if ";" in val:
-        return [x.strip() for x in val.split(";") if x.strip()]
-    return [x.strip() for x in val.split(",") if x.strip()]
+    if isinstance(v, list):
+        return v
+    sep = ";" if ";" in str(v) else ","
+    return [x.strip() for x in str(v).split(sep) if x.strip()]
 
 
-def extract_stakeholders(prospect):
-    """Extract attendee/stakeholder information."""
-    stakeholders = []
+def strs(v):
+    return [str(x) for x in as_list(v)]
 
-    # Try structured fields first
+
+def attendees(rec):
+    out = []
     for i in range(1, 8):
-        name = prospect.get(f"attendee_{i}_name", prospect.get(f"stakeholder_{i}", ""))
-        role = prospect.get(f"attendee_{i}_role", prospect.get(f"role_{i}", ""))
-        priority = prospect.get(f"attendee_{i}_priority", prospect.get(f"priority_{i}", ""))
-        if name:
-            stakeholders.append({
-                "name": name,
-                "role": role or "Unknown",
-                "top_priority": priority or "To be determined",
-            })
-
-    # Fallback to list fields
-    if not stakeholders:
-        names = parse_list(prospect.get("attendees", prospect.get("stakeholders", "")))
-        roles = parse_list(prospect.get("roles", ""))
-        for i, name in enumerate(names):
-            stakeholders.append({
-                "name": name,
-                "role": roles[i] if i < len(roles) else "Unknown",
-                "top_priority": "To be determined",
-            })
-
-    return stakeholders
+        n = pick(rec, f"attendee_{i}_name", f"stakeholder_{i}")
+        if n:
+            out.append({"name": str(n), "role": str(pick(rec, f"attendee_{i}_role", f"role_{i}") or ""),
+                        "priority": str(pick(rec, f"attendee_{i}_priority", f"priority_{i}") or "")})
+    if out:
+        return out
+    raw = as_list(pick(rec, "attendees", "stakeholders"))
+    roles = as_list(pick(rec, "roles"))
+    for i, a in enumerate(raw):
+        if isinstance(a, dict):
+            out.append({"name": str(a.get("name", "")), "role": str(a.get("role", "")), "priority": str(a.get("priority", ""))})
+        else:
+            out.append({"name": str(a), "role": str(roles[i]) if i < len(roles) else "", "priority": ""})
+    return [a for a in out if a["name"]]
 
 
-def extract_use_cases(prospect):
-    """Extract and prioritize use cases for the demo."""
-    use_cases = []
-
-    # Structured use case fields
+def use_cases(rec):
+    out = []
     for i in range(1, 8):
-        uc = prospect.get(f"use_case_{i}", "")
-        pain = prospect.get(f"pain_point_{i}", prospect.get(f"use_case_{i}_pain", ""))
-        priority = prospect.get(f"use_case_{i}_priority", "medium")
-        if uc:
-            use_cases.append({
-                "use_case": uc,
-                "pain_point": pain or "To be mapped to discovery findings",
-                "priority": priority.lower() if priority else "medium",
-            })
-
-    # Fallback to list fields
-    if not use_cases:
-        ucs = parse_list(prospect.get("use_cases", prospect.get("requirements", "")))
-        pains = parse_list(prospect.get("pain_points", ""))
-        for i, uc in enumerate(ucs):
-            use_cases.append({
-                "use_case": uc,
-                "pain_point": pains[i] if i < len(pains) else "To be mapped",
-                "priority": "medium",
-            })
-
-    # Sort by priority
-    use_cases.sort(key=lambda x: USE_CASE_PRIORITY.get(x["priority"], 1), reverse=True)
-    return use_cases
+        u = pick(rec, f"use_case_{i}")
+        if u:
+            out.append({"use_case": str(u), "pain_point": str(pick(rec, f"pain_point_{i}", f"use_case_{i}_pain") or ""),
+                        "priority": str(pick(rec, f"use_case_{i}_priority") or "")})
+    if not out:
+        raw = as_list(pick(rec, "use_cases", "requirements"))
+        pains = as_list(pick(rec, "pain_points"))
+        for i, u in enumerate(raw):
+            if isinstance(u, dict):
+                out.append({"use_case": str(u.get("use_case", u.get("name", ""))), "pain_point": str(u.get("pain_point", "")),
+                            "priority": str(u.get("priority", ""))})
+            else:
+                out.append({"use_case": str(u), "pain_point": str(pains[i]) if i < len(pains) else "", "priority": ""})
+    out = [u for u in out if u["use_case"]]
+    for u in out:
+        u["priority"] = u["priority"].lower()
+    return out
 
 
-def extract_objections(prospect):
-    """Extract anticipated objections."""
-    objections = []
+def objections(rec):
+    out = []
     for i in range(1, 6):
-        obj = prospect.get(f"objection_{i}", "")
-        response = prospect.get(f"objection_{i}_response", "")
-        if obj:
-            objections.append({"objection": obj, "prepared_response": response or "Prepare response"})
+        o = pick(rec, f"objection_{i}")
+        if o:
+            out.append({"objection": str(o), "response": str(pick(rec, f"objection_{i}_response") or "")})
+    if not out:
+        for o in as_list(pick(rec, "objections", "concerns")):
+            if isinstance(o, dict):
+                out.append({"objection": str(o.get("objection", "")), "response": str(o.get("response", ""))})
+            else:
+                out.append({"objection": str(o), "response": ""})
+    return [o for o in out if o["objection"]]
 
-    if not objections:
-        raw = parse_list(prospect.get("objections", prospect.get("concerns", "")))
-        for obj in raw:
-            objections.append({"objection": obj, "prepared_response": "Prepare response"})
 
-    return objections
+def plan(rec, idx, duration):
+    company = pick(rec, "company", "prospect", "name")
+    ucs = use_cases(rec)
+    if not company or not ucs:
+        raise InputError(f"record {idx} needs a company and at least one use case "
+                         f"(found company={'yes' if company else 'no'}, use cases={len(ucs)})")
+    company = str(company)
+    base = min(AGENDA, key=lambda d: abs(d - duration))
+    mins = AGENDA[base]
+    cap = max(1, mins[2] // MIN_PER_USE_CASE)
+    # stable sort: higher priority first, original order kept within a priority
+    ordered = sorted(ucs, key=lambda u: -RANK.get(u["priority"], 1))
+    shown, deferred = ordered[:cap], ordered[cap:]
+    att, objs = attendees(rec), objections(rec)
+    comps, diffs = strs(pick(rec, "competitors", "competition")), strs(pick(rec, "differentiators"))
+    env = pick(rec, "demo_environment", "demo_url")
+    success = pick(rec, "demo_success_criteria", "success_criteria")
+    F = []
 
+    def add(rule, quote, fix):
+        F.append({"company": company, "rule": rule, "input": quote, "fix": fix})
 
-def generate_demo_plan(prospect, duration):
-    """Generate a complete demo plan for a prospect."""
-    name = prospect.get("company", prospect.get("prospect", prospect.get("name", "Unknown")))
-    industry = prospect.get("industry", "N/A")
-    deal_size = prospect.get("deal_size", prospect.get("amount", prospect.get("acv", "N/A")))
-    ae = prospect.get("account_executive", prospect.get("ae", "N/A"))
-    demo_date = prospect.get("demo_date", "TBD")
-
-    stakeholders = extract_stakeholders(prospect)
-    use_cases = extract_use_cases(prospect)
-    objections = extract_objections(prospect)
-
-    # Competitive context
-    competitors = parse_list(prospect.get("competitors", prospect.get("competition", "")))
-    differentiators = parse_list(prospect.get("differentiators", ""))
-
-    # Select agenda timing
-    closest_duration = min(DEFAULT_AGENDA.keys(), key=lambda x: abs(x - duration))
-    agenda = DEFAULT_AGENDA[closest_duration]
-
-    # Calculate max use cases for show time
-    show_minutes = agenda["show"]
-    max_use_cases = max(1, show_minutes // 8)  # ~8 min per use case
-
-    # Technical environment
-    tech_stack = parse_list(prospect.get("tech_stack", prospect.get("technology", "")))
-    integrations = parse_list(prospect.get("integrations_needed", prospect.get("integrations", "")))
-
-    demo_env = prospect.get("demo_environment", prospect.get("demo_url", "Configure before demo"))
-    test_data = prospect.get("test_data", "Load customer-relevant sample data")
-
-    # Success criteria
-    success = prospect.get("demo_success_criteria", prospect.get(
-        "success_criteria", "Champion confirms technical fit and agrees to next step"
-    ))
-
-    # Pre-demo checklist
-    checklist = [
-        "Discovery findings reviewed and confirmed current",
-        "Demo environment tested and functional",
-        "Test data loaded with customer-relevant scenarios",
-        "Stakeholder priorities mapped to use cases",
-        "Competitive differentiators prepared",
-        "Anticipated objections and responses reviewed",
-        "Dry run completed within 24 hours of demo",
-        "Calendar invite sent with agenda preview",
-    ]
-
+    if not att:
+        add("no attendees", "attendees: (none)", "Add attendees with role and top priority, e.g. attendees: [{\"name\": \"Dana Roe\", \"role\": \"CISO\", \"priority\": \"audit evidence\"}]; the plan orders use cases by who is in the room.")
+    for a in att:
+        if not a["role"] or not a["priority"]:
+            add("attendee missing role or priority", a["name"], f"Add role and top priority for {a['name']}.")
+    for u in ucs:
+        if not u["pain_point"]:
+            add("use case without a pain point", u["use_case"], f"Write the discovery pain this answers, e.g. pain_point: \"<what breaks today without {u['use_case']}>\"; a demo step with no pain is a feature tour.")
+        if u["priority"] not in RANK:
+            add("use case priority missing or unrecognised", f"{u['use_case']} (priority: '{u['priority']}')", "Set priority to critical, high, medium or low (scored as medium meanwhile).")
+    for u in deferred:
+        if RANK.get(u["priority"], 1) >= 3:
+            add("critical use case does not fit the demo time", u["use_case"], f"Move to a {min(d for d in AGENDA if d > base) if base < 90 else 90}+ minute slot, or drop a lower-priority use case.")
+    for o in objs:
+        if not o["response"]:
+            add("objection without a prepared response", o["objection"], f"Write the response with evidence, e.g. objections: [{{\"objection\": \"{o['objection']}\", \"response\": \"<proof point + reference>\"}}].")
+    if not objs:
+        add("no anticipated objections", "objections: (none)", "List at least the top objection from discovery with a response.")
+    for c in comps:
+        if not diffs:
+            add("competitor named without differentiators", c, f"Add differentiators vs {c}: one specific capability you can show live.")
+            break
+    if not success:
+        add("no demo success criteria", "success_criteria: (none)", "Add one observable outcome, e.g. success_criteria: \"Champion confirms SSO fit and agrees a POC kickoff date\".")
+    if not env:
+        add("no demo environment", "demo_environment: (none)", "Add the demo tenant URL or name and confirm it is loaded with this prospect's scenarios.")
     return {
-        "company": name,
-        "industry": industry,
-        "deal_size": deal_size,
-        "account_executive": ae,
-        "demo_date": demo_date,
-        "duration_minutes": duration,
-        "stakeholders": stakeholders,
-        "agenda": {
-            "1_connect": f"{agenda['connect']} min - Recap discovery, confirm priorities, set agenda",
-            "2_context": f"{agenda['context']} min - Frame solution in prospect's language and pain points",
-            "3_show": f"{agenda['show']} min - Demonstrate top {min(len(use_cases), max_use_cases)} use cases",
-            "4_summarize": f"{agenda['summarize']} min - Recap value, address open concerns",
-            "5_close": f"{agenda['close']} min - Define next steps, owners, and timeline",
-        },
-        "use_cases": use_cases[:max_use_cases],
-        "additional_use_cases": use_cases[max_use_cases:] if len(use_cases) > max_use_cases else [],
-        "competitive_context": {
-            "competitors": competitors,
-            "differentiators": differentiators,
-        },
-        "anticipated_objections": objections,
-        "technical_environment": {
-            "tech_stack": tech_stack,
-            "integrations_needed": integrations,
-            "demo_environment": demo_env,
-            "test_data": test_data,
-        },
-        "success_criteria": success,
-        "pre_demo_checklist": checklist,
+        "company": company, "industry": str(pick(rec, "industry") or ""), "deal_size": str(pick(rec, "deal_size", "amount", "acv") or ""),
+        "account_executive": str(pick(rec, "account_executive", "ae") or ""), "demo_date": str(pick(rec, "demo_date") or ""),
+        "duration_minutes": duration, "agenda_template_minutes": base,
+        "agenda": [{"step": s, "minutes": m, "focus": t} for s, m, t in zip(STEPS, mins, STEP_TEXT)],
+        "attendees": att, "use_cases_to_show": shown, "deferred_use_cases": deferred,
+        "competitors": comps, "differentiators": diffs, "objections": objs,
+        "tech_stack": strs(pick(rec, "tech_stack", "technology")), "integrations_needed": strs(pick(rec, "integrations_needed", "integrations")),
+        "demo_environment": str(env or ""), "success_criteria": str(success or ""), "findings": F,
     }
 
 
-def format_markdown(plan):
-    """Generate demo plan as markdown document."""
-    lines = []
-    lines.append(f"# Demo Plan: {plan['company']}")
-    lines.append(f"\n**Industry:** {plan['industry']}  |  **Deal Size:** {plan['deal_size']}  |  **AE:** {plan['account_executive']}")
-    lines.append(f"**Demo Date:** {plan['demo_date']}  |  **Duration:** {plan['duration_minutes']} min")
-    lines.append(f"**Prepared:** {datetime.now().strftime('%Y-%m-%d')}")
-
-    if plan["stakeholders"]:
-        lines.append(f"\n## Attendees")
-        lines.append(f"| Name | Role | Top Priority |")
-        lines.append(f"|------|------|-------------|")
-        for s in plan["stakeholders"]:
-            lines.append(f"| {s['name']} | {s['role']} | {s['top_priority']} |")
-
-    lines.append(f"\n## Agenda ({plan['duration_minutes']} min)")
-    for step, desc in plan["agenda"].items():
-        step_name = step.split("_", 1)[1].upper()
-        lines.append(f"- **{step_name}:** {desc}")
-
-    lines.append(f"\n## Use Cases to Demonstrate")
-    for i, uc in enumerate(plan["use_cases"], 1):
-        lines.append(f"\n### {i}. {uc['use_case']} [{uc['priority'].upper()}]")
-        lines.append(f"- **Addresses:** {uc['pain_point']}")
-
-    if plan["additional_use_cases"]:
-        lines.append(f"\n### Deferred Use Cases (time permitting)")
-        for uc in plan["additional_use_cases"]:
-            lines.append(f"- {uc['use_case']} ({uc['priority']})")
-
-    if plan["competitive_context"]["competitors"]:
-        lines.append(f"\n## Competitive Positioning")
-        for comp in plan["competitive_context"]["competitors"]:
-            lines.append(f"- vs **{comp}**: Highlight [specific differentiator]")
-        if plan["competitive_context"]["differentiators"]:
-            lines.append(f"\n**Key Differentiators:**")
-            for d in plan["competitive_context"]["differentiators"]:
-                lines.append(f"- {d}")
-
-    if plan["anticipated_objections"]:
-        lines.append(f"\n## Anticipated Objections")
-        lines.append(f"| Objection | Prepared Response |")
-        lines.append(f"|-----------|------------------|")
-        for obj in plan["anticipated_objections"]:
-            lines.append(f"| {obj['objection']} | {obj['prepared_response']} |")
-
-    lines.append(f"\n## Demo Environment")
-    lines.append(f"- **Instance:** {plan['technical_environment']['demo_environment']}")
-    lines.append(f"- **Test Data:** {plan['technical_environment']['test_data']}")
-    if plan["technical_environment"]["tech_stack"]:
-        lines.append(f"- **Prospect Tech Stack:** {', '.join(plan['technical_environment']['tech_stack'])}")
-    if plan["technical_environment"]["integrations_needed"]:
-        lines.append(f"- **Integrations to Show:** {', '.join(plan['technical_environment']['integrations_needed'])}")
-
-    lines.append(f"\n## Success Criteria")
-    lines.append(f"- {plan['success_criteria']}")
-
-    lines.append(f"\n## Pre-Demo Checklist")
-    for item in plan["pre_demo_checklist"]:
-        lines.append(f"- [ ] {item}")
-
-    lines.append(f"\n---")
-    lines.append(f"*Generated by Demo Planner | {datetime.now().strftime('%Y-%m-%d %H:%M')}*")
-
-    return "\n".join(lines)
-
-
-def format_human(plans):
-    """Format multiple demo plans for console output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("DEMO PLAN GENERATION REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append(f"Plans Generated: {len(plans)}")
-    lines.append("=" * 70)
-
-    for plan in plans:
-        lines.append(f"\n{format_markdown(plan)}")
-        lines.append("\n" + "=" * 70)
-
-    return "\n".join(lines)
+def md(p):
+    o = [f"# Demo Plan: {p['company']}", ""]
+    meta = [f"{k}: {v}" for k, v in (("Industry", p["industry"]), ("Deal size", p["deal_size"]), ("AE", p["account_executive"]), ("Date", p["demo_date"])) if v]
+    o.append(" | ".join(meta + [f"Duration: {p['duration_minutes']} min (agenda template: {p['agenda_template_minutes']} min)"]))
+    if p["attendees"]:
+        o += ["", "## Attendees", "| Name | Role | Top priority |", "|---|---|---|"]
+        o += [f"| {a['name']} | {a['role'] or 'MISSING'} | {a['priority'] or 'MISSING'} |" for a in p["attendees"]]
+    o += ["", "## Agenda"] + [f"- **{s['step']}** ({s['minutes']} min): {s['focus']}" for s in p["agenda"]]
+    o += ["", "## Use cases to show"]
+    for i, u in enumerate(p["use_cases_to_show"], 1):
+        o.append(f"{i}. **{u['use_case']}** [{u['priority'] or 'unranked'}] - pain: {u['pain_point'] or 'MISSING'}")
+    if p["deferred_use_cases"]:
+        o += ["", "Deferred (no time): " + "; ".join(u["use_case"] for u in p["deferred_use_cases"])]
+    if p["competitors"]:
+        o += ["", "## Competitive", "- Competitors: " + ", ".join(p["competitors"])]
+        o += [f"- Differentiator: {d}" for d in p["differentiators"]]
+    if p["objections"]:
+        o += ["", "## Objections", "| Objection | Response |", "|---|---|"]
+        o += [f"| {x['objection']} | {x['response'] or 'MISSING'} |" for x in p["objections"]]
+    o += ["", "## Environment and success", f"- Demo environment: {p['demo_environment'] or 'MISSING'}"]
+    if p["tech_stack"]:
+        o.append("- Prospect stack: " + ", ".join(p["tech_stack"]))
+    if p["integrations_needed"]:
+        o.append("- Integrations to show: " + ", ".join(p["integrations_needed"]))
+    o.append(f"- Success criteria: {p['success_criteria'] or 'MISSING'}")
+    return "\n".join(o)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate structured demo plans from prospect requirements."
-    )
-    parser.add_argument("--data", required=True, help="Path to prospect data CSV or JSON file")
-    parser.add_argument(
-        "--duration",
-        type=int,
-        default=60,
-        help="Demo duration in minutes (default: 60)",
-    )
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    if not os.path.exists(args.data):
-        print(f"Error: File not found: {args.data}", file=sys.stderr)
-        sys.exit(1)
-
-    prospects = load_data(args.data)
-    if not prospects:
-        print("Error: No prospect data found in input file.", file=sys.stderr)
-        sys.exit(1)
-
-    plans = [generate_demo_plan(p, args.duration) for p in prospects]
-
-    if args.json:
-        print(json.dumps(plans, indent=2))
+    ap = argparse.ArgumentParser(description="Generate a demo plan from prospect discovery data.")
+    ap.add_argument("input", nargs="?", help="prospect .json or .csv")
+    ap.add_argument("--data", "--input", dest="opt", help="same as the positional input")
+    ap.add_argument("--duration", type=int, default=60, help="demo minutes; nearest of 30/45/60/90 template is used (default 60)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    path = a.input or a.opt
+    if not path:
+        print("BLOCKED: no input file given (positional path or --data)", file=sys.stderr)
+        return 2
+    if a.duration <= 0:
+        print("BLOCKED: --duration must be a positive number of minutes", file=sys.stderr)
+        return 2
+    try:
+        recs = load_records(path, ("prospects",))
+        plans = [plan(r, i, a.duration) for i, r in enumerate(recs, 1)]
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    n = sum(len(p["findings"]) for p in plans)
+    verdict = "PASS" if n == 0 else f"FIX {n} issue(s)"
+    if a.json or a.format == "json":
+        print(json.dumps({"verdict": verdict, "plans_read": len(recs), "plans": plans}, indent=2))
     else:
-        print(format_human(plans))
-
-    sys.exit(0)
+        print(f"DEMO PLAN: {verdict} ({len(plans)} plan(s) from {len(recs)} record(s))\n")
+        for p in plans:
+            print(md(p))
+            if p["findings"]:
+                print("\n## Findings")
+                for f in p["findings"]:
+                    print(f"- {f['rule']}: \"{f['input']}\"\n  Fix: {f['fix']}")
+            print()
+        print(verdict)
+    return 0 if n == 0 else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

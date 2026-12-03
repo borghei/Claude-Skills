@@ -29,8 +29,7 @@ import re
 class HealthMetrics:
     """Health metrics for a specific time period."""
     overall_score: float  # 0-100
-    debt_density: float  # debt items per file
-    velocity_impact: float  # estimated velocity reduction %
+    debt_density: Optional[float]  # debt items per file; None when files scanned is unknown
     quality_score: float  # 0-100
     maintainability_score: float  # 0-100
     technical_risk_score: float  # 0-100
@@ -92,6 +91,7 @@ class DebtDashboard:
     def load_historical_data(self, file_paths: List[str]) -> bool:
         """Load multiple debt inventory files for historical analysis."""
         self.historical_data = []
+        errors = []
         
         for file_path in file_paths:
             try:
@@ -99,6 +99,8 @@ class DebtDashboard:
                     data = json.load(f)
                 
                 # Normalize data format
+                if isinstance(data, dict) and 'debt_items' in data and not isinstance(data['debt_items'], list):
+                    raise ValueError("'debt_items' is not a list")
                 if isinstance(data, dict) and 'debt_items' in data:
                     # Scanner output format
                     snapshot = {
@@ -131,26 +133,38 @@ class DebtDashboard:
                 else:
                     raise ValueError(f"Unrecognized data format in {file_path}")
                 
+                items = snapshot["debt_items"]
+                if not all(isinstance(i, dict) for i in items):
+                    raise ValueError("debt items must be objects")
+                known_files = snapshot["summary"].get("total_files_scanned") or len(snapshot["file_statistics"])
+                if not items and not known_files:
+                    raise ValueError("no debt items and no files-scanned count, so a clean scan cannot be told from an empty file")
+                if items and not any(i.get("type") for i in items):
+                    raise ValueError("no item has a 'type' field")
+                if not known_files and len(items) < 10:
+                    raise ValueError(f"only {len(items)} item(s) and no files-scanned count, too little data to score health")
                 self.historical_data.append(snapshot)
                 
             except Exception as e:
-                print(f"Error loading {file_path}: {e}")
+                errors.append(f"cannot use {os.path.basename(str(file_path))}: {e}")
                 continue
         
-        if not self.historical_data:
-            print("No valid data files loaded.")
+        if errors or not self.historical_data:
+            # A trend built from only some of the snapshots the user named would silently mislead.
+            detail = "; ".join(errors).replace("\n", " ") if errors else "none given"
+            print(f"error: unusable inventory file(s) ({detail})", file=sys.stderr)
             return False
         
         # Sort by date
         self.historical_data.sort(key=lambda x: x["scan_date"])
-        print(f"Loaded {len(self.historical_data)} historical snapshots")
+        print(f"Loaded {len(self.historical_data)} snapshot(s)", file=sys.stderr)
         return True
     
     def load_from_directory(self, directory_path: str, pattern: str = "*.json") -> bool:
         """Load all JSON files from a directory."""
         directory = Path(directory_path)
         if not directory.exists():
-            print(f"Directory does not exist: {directory_path}")
+            print(f"error: directory does not exist: {directory_path}", file=sys.stderr)
             return False
         
         file_paths = []
@@ -159,7 +173,7 @@ class DebtDashboard:
                 file_paths.append(str(file_path))
         
         if not file_paths:
-            print(f"No matching files found in {directory_path}")
+            print(f"error: no *.json files in {directory_path}", file=sys.stderr)
             return False
         
         return self.load_historical_data(file_paths)
@@ -204,9 +218,6 @@ class DebtDashboard:
         Returns:
             Dictionary containing dashboard data and analysis
         """
-        print(f"Generating debt dashboard for {len(self.historical_data)} snapshots...")
-        print(f"Analysis period: {period}")
-        print("=" * 50)
         
         # Step 1: Process historical snapshots
         self._process_snapshots()
@@ -283,7 +294,9 @@ class DebtDashboard:
         
         categories = {
             "code_quality": ["large_function", "high_complexity", "duplicate_code", 
-                           "long_line", "missing_docstring"],
+                           "long_line", "missing_docstring", "too_many_parameters",
+                           "empty_catch", "hardcoded_paths", "print_debug", "deep_nesting",
+                           "syntax_error"],
             "architecture": ["architecture_debt", "large_file"],
             "security": ["security_risk", "hardcoded_secrets", "sql_injection_risk"],
             "testing": ["test_debt", "missing_tests", "low_coverage"],
@@ -371,8 +384,9 @@ class DebtDashboard:
         
         for snapshot in self.processed_snapshots:
             # Debt density (lower is better)
-            debt_density = snapshot["total_debt_items"] / max(1, snapshot["total_files"])
-            debt_density_score = max(0, 100 - (debt_density * 20))  # Scale to 0-100
+            files_known = snapshot["total_files"] > 0
+            debt_density = snapshot["total_debt_items"] / snapshot["total_files"] if files_known else None
+            debt_density_score = max(0, 100 - (debt_density * 20)) if files_known else 0
             
             # Complexity score (based on high complexity debt)
             complex_debt_ratio = (snapshot["debt_by_type"].get("high_complexity", 0) + 
@@ -398,7 +412,12 @@ class DebtDashboard:
             maintainability = max(0, 100 - (maint_debt_ratio * 120))
             
             # Calculate weighted overall score
-            weights = self.health_weights
+            weights = dict(self.health_weights)
+            if not files_known:
+                # density cannot be computed; drop it and renormalise the other weights
+                weights["debt_density"] = 0.0
+                total_w = sum(weights.values())
+                weights = {k: v / total_w for k, v in weights.items()}
             overall_score = (
                 debt_density_score * weights["debt_density"] +
                 complexity_score * weights["complexity_score"] +
@@ -408,18 +427,13 @@ class DebtDashboard:
                 maintainability * weights["maintainability"]
             )
             
-            # Velocity impact (estimated percentage reduction in team velocity)
-            high_impact_ratio = snapshot["high_priority_count"] / max(1, snapshot["total_debt_items"])
-            velocity_impact = min(50, high_impact_ratio * 30 + debt_density * 5)
-            
             # Technical risk (0-100, higher is more risky)
             risk_factors = snapshot["security_debt_count"] + snapshot["debt_by_type"].get("architecture_debt", 0)
             technical_risk = min(100, risk_factors * 10 + (100 - security_score))
             
             health_metrics = HealthMetrics(
                 overall_score=round(overall_score, 1),
-                debt_density=round(debt_density, 2),
-                velocity_impact=round(velocity_impact, 1),
+                debt_density=round(debt_density, 2) if debt_density is not None else None,
                 quality_score=round((complexity_score + maintainability) / 2, 1),
                 maintainability_score=round(maintainability, 1),
                 technical_risk_score=round(technical_risk, 1)
@@ -441,12 +455,13 @@ class DebtDashboard:
         metrics_to_analyze = [
             "overall_score",
             "debt_density", 
-            "velocity_impact",
             "quality_score",
             "technical_risk_score"
         ]
         
         for metric in metrics_to_analyze:
+            if any(entry[metric] is None for entry in self.health_history):
+                continue
             values = [entry[metric] for entry in self.health_history]
             dates = [datetime.fromisoformat(entry["date"].replace('Z', '+00:00')) 
                     for entry in self.health_history]
@@ -501,11 +516,13 @@ class DebtDashboard:
             else:
                 trend_direction = "improving"
         
-        # Forecast next period
+        # Forecast next period (linear extrapolation; clamp the 0-100 scores)
         forecast = values[-1] + slope
+        if metric_name != "debt_density":
+            forecast = max(0.0, min(100.0, forecast))
         
         # Confidence interval (simple approach)
-        if n > 2:
+        if n > 3:
             residuals = [values[i] - (y_mean + slope * (x[i] - x_mean)) for i in range(n)]
             std_error = (sum(r**2 for r in residuals) / (n - 2)) ** 0.5
             confidence_interval = (forecast - std_error, forecast + std_error)
@@ -625,8 +642,14 @@ class DebtDashboard:
             status = "poor"
             status_message = "Critical: High levels of technical debt requiring immediate action."
         
-        # Key insights
+        # Open critical items cap the status: a good average does not offset them
+        crit = [i for i in self.processed_snapshots[-1]["raw_data"]["debt_items"] if i.get("severity") == "critical"]
         insights = []
+        if crit and status in ("excellent", "good"):
+            status = "fair"
+            status_message = f"{len(crit)} critical item(s) open; the score alone would read {score:.0f}/100."
+        if crit:
+            insights.extend(f"Critical open: {c.get('description', c.get('type'))} ({c.get('file_path', 'file unknown')}) - fix or schedule it this sprint" for c in crit[:3])
         
         if len(self.health_history) > 1:
             prev_health = self.health_history[-2]
@@ -636,9 +659,6 @@ class DebtDashboard:
                 insights.append("Health score improving significantly")
             elif score_change < -5:
                 insights.append("Health score declining - attention needed")
-        
-        if current_health["velocity_impact"] > 20:
-            insights.append("High velocity impact detected - development speed affected")
         
         if current_health["technical_risk_score"] > 70:
             insights.append("High technical risk - security and stability concerns")
@@ -653,13 +673,13 @@ class DebtDashboard:
         
         return {
             "overall_status": status,
+            "critical_items": len(crit),
             "health_score": current_health["overall_score"],
             "status_message": status_message,
             "key_insights": insights,
             "total_debt_items": self.processed_snapshots[-1]["total_debt_items"] if self.processed_snapshots else 0,
             "estimated_effort_hours": self.processed_snapshots[-1]["total_effort_estimate"] if self.processed_snapshots else 0,
-            "high_priority_items": self.processed_snapshots[-1]["high_priority_count"] if self.processed_snapshots else 0,
-            "velocity_impact_percent": current_health["velocity_impact"]
+            "high_priority_items": self.processed_snapshots[-1]["high_priority_count"] if self.processed_snapshots else 0
         }
     
     def _generate_strategic_recommendations(self) -> List[Dict[str, Any]]:
@@ -681,17 +701,6 @@ class DebtDashboard:
                 "description": "Current health score is critically low. Consider dedicating 50%+ of development capacity to debt reduction.",
                 "impact": "high",
                 "effort": "high"
-            })
-        
-        # Velocity impact recommendations
-        if current_health["velocity_impact"] > 25:
-            recommendations.append({
-                "priority": "high",
-                "category": "productivity",
-                "title": "Address Velocity Blockers",
-                "description": f"Technical debt is reducing team velocity by {current_health['velocity_impact']:.1f}%. Focus on high-impact debt items first.",
-                "impact": "high",
-                "effort": "medium"
             })
         
         # Security recommendations
@@ -724,11 +733,14 @@ class DebtDashboard:
             
             if top_category and top_category[1] > 10:
                 category, count = top_category
+                cat_items = [i for i in current_snapshot["raw_data"]["debt_items"] if self._categorize_debt_item(i) == category]
+                top_types = Counter(i.get("type", "unknown") for i in cat_items).most_common(2)
+                example = cat_items[0].get("description", "")
                 recommendations.append({
                     "priority": "medium",
                     "category": "focus_area",
                     "title": f"Focus on {category.replace('_', ' ').title()} Debt",
-                    "description": f"{category.replace('_', ' ').title()} represents the largest debt category ({count} items). Consider targeted initiatives.",
+                    "description": f"{count} items; most common types: " + ", ".join(f"{t} x{n}" for t, n in top_types) + f". Example: \"{example}\". Fix: schedule one sprint slot for the most common type and re-scan to confirm the count drops.",
                     "impact": "medium",
                     "effort": "medium"
                 })
@@ -819,7 +831,7 @@ class DebtDashboard:
             "severity_breakdown": dict(current["debt_by_severity"]),
             "category_breakdown": dict(current["debt_by_category"]),
             "files_analyzed": current["total_files"],
-            "debt_density": current["total_debt_items"] / max(1, current["total_files"]),
+            "debt_density": (current["total_debt_items"] / current["total_files"]) if current["total_files"] else None,
             "average_effort_per_item": current["total_effort_estimate"] / max(1, current["total_debt_items"])
         }
 
@@ -852,15 +864,19 @@ def format_dashboard_report(dashboard_data: Dict[str, Any]) -> str:
     output.append(f"  • Total Debt Items: {exec_summary['total_debt_items']}")
     output.append(f"  • High Priority Items: {exec_summary['high_priority_items']}")
     output.append(f"  • Estimated Effort: {exec_summary['estimated_effort_hours']:.1f} hours")
-    output.append(f"  • Velocity Impact: {exec_summary['velocity_impact_percent']:.1f}%")
     output.append("")
     
+    if len(dashboard_data["trend_analysis"]) == 0:
+        output.append("Trends: not computed (need at least 2 snapshots)")
+        output.append("")
     if exec_summary["key_insights"]:
         output.append("Key Insights:")
         for insight in exec_summary["key_insights"]:
             output.append(f"  • {insight}")
         output.append("")
     
+    output.append("Note: scores are heuristic composites of debt density, complexity, test/doc/security debt ratios; compare scans of the same codebase over time, not across projects.")
+    output.append("")
     # Current Health
     if dashboard_data["current_health"]:
         health = dashboard_data["current_health"]
@@ -870,7 +886,7 @@ def format_dashboard_report(dashboard_data: Dict[str, Any]) -> str:
         output.append(f"Quality Score: {health['quality_score']:.1f}/100")
         output.append(f"Maintainability: {health['maintainability_score']:.1f}/100")
         output.append(f"Technical Risk: {health['technical_risk_score']:.1f}/100")
-        output.append(f"Debt Density: {health['debt_density']:.2f} items/file")
+        output.append("Debt Density: " + (f"{health['debt_density']:.2f} items/file" if health['debt_density'] is not None else "unknown (inventory has no files-scanned count)"))
         output.append("")
     
     # Trend Analysis
@@ -878,6 +894,7 @@ def format_dashboard_report(dashboard_data: Dict[str, Any]) -> str:
     if trends:
         output.append("TREND ANALYSIS")
         output.append("-" * 30)
+        output.append(f"(from {metadata['snapshots_analyzed']} snapshots; with fewer than 4 the extrapolation is indicative only)")
         for metric, trend in trends.items():
             direction_symbol = {
                 "improving": "↑",
@@ -886,8 +903,8 @@ def format_dashboard_report(dashboard_data: Dict[str, Any]) -> str:
             }.get(trend["trend_direction"], "→")
             
             output.append(f"{metric.replace('_', ' ').title()}: {direction_symbol} {trend['trend_direction']}")
-            output.append(f"  Change Rate: {trend['change_rate']:.3f} per period")
-            output.append(f"  Forecast: {trend['forecast_next_period']:.1f}")
+            output.append(f"  Change: {trend['change_rate']:+.2f} per snapshot")
+            output.append(f"  Next snapshot (straight-line extrapolation): {trend['forecast_next_period']:.1f}")
         output.append("")
     
     # Top Recommendations
@@ -895,12 +912,17 @@ def format_dashboard_report(dashboard_data: Dict[str, Any]) -> str:
     if recommendations:
         output.append("TOP RECOMMENDATIONS")
         output.append("-" * 30)
-        for i, rec in enumerate(recommendations[:5], 1):
+        for i, rec in enumerate(recommendations[:3], 1):
             output.append(f"{i}. [{rec['priority'].upper()}] {rec['title']}")
             output.append(f"   {rec['description']}")
             output.append(f"   Impact: {rec['impact']}, Effort: {rec['effort']}")
             output.append("")
     
+    verdict = exec_summary["overall_status"]
+    if verdict in ("fair", "poor"):
+        output.append(f"FIX health is {verdict} ({exec_summary['health_score']:.1f}/100) with {exec_summary['high_priority_items']} high-priority items")
+    else:
+        output.append(f"PASS health is {verdict} ({exec_summary['health_score']:.1f}/100)")
     return "\n".join(output)
 
 
@@ -911,12 +933,18 @@ def main():
     parser.add_argument("--input-dir", help="Directory containing debt inventory files")
     parser.add_argument("--output", help="Output file path")
     parser.add_argument("--format", choices=["json", "text", "both"], 
-                       default="both", help="Output format")
+                       default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--period", choices=["weekly", "monthly", "quarterly"],
                        default="monthly", help="Analysis period")
     parser.add_argument("--team-size", type=int, default=5, help="Team size")
     
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    if args.team_size < 1:
+        print("error: --team-size must be >= 1", file=sys.stderr)
+        sys.exit(2)
     
     # Initialize dashboard
     dashboard = DebtDashboard(args.team_size)
@@ -949,8 +977,6 @@ def main():
                 f.write(json_output)
             print(f"JSON dashboard written to: {output_path}")
         else:
-            print("JSON DASHBOARD:")
-            print("=" * 50)
             print(json_output)
     
     if args.format in ["text", "both"]:
@@ -961,9 +987,10 @@ def main():
                 f.write(text_output)
             print(f"Text dashboard written to: {output_path}")
         else:
-            print("\nTEXT DASHBOARD:")
-            print("=" * 50)
             print(text_output)
+    
+    status = dashboard_data["executive_summary"].get("overall_status")
+    sys.exit(1 if status in ("fair", "poor") else 0)
 
 
 if __name__ == "__main__":

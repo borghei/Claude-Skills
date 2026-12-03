@@ -1,9 +1,10 @@
 ---
 name: nda-triage
 description: >
-  Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point
-  checklist for incoming NDAs. Use when triaging NDAs, screening
-  non-disclosure agreements, or routing NDAs for approval.
+  Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point
+  checklist. Use when an incoming NDA lands and you must decide whether it
+  can be signed, needs counsel, or must be rejected; each finding quotes the
+  clause and gives replacement wording.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -57,13 +58,13 @@ Scans NDA text for red flags and outputs GREEN/YELLOW/RED classification with re
 
 ```bash
 # Screen an NDA file
-python scripts/nda_screener.py nda_draft.txt
+python3 scripts/nda_screener.py nda_draft.txt
 
 # JSON output for integration
-python scripts/nda_screener.py incoming_nda.md --json
+python3 scripts/nda_screener.py incoming_nda.md --format json
 
 # Save screening results
-python scripts/nda_screener.py nda_draft.txt --output screening.json --json
+python3 scripts/nda_screener.py nda_draft.txt --output screening.json --format json
 ```
 
 **What it detects:**
@@ -93,13 +94,13 @@ Generates a compliance checklist for an NDA, checking all 10 screening criteria 
 
 ```bash
 # Generate checklist for an NDA
-python scripts/nda_checklist.py nda_draft.txt
+python3 scripts/nda_checklist.py nda_draft.txt
 
 # JSON output
-python scripts/nda_checklist.py nda_draft.txt --json
+python3 scripts/nda_checklist.py nda_draft.txt --format json
 
 # Save checklist
-python scripts/nda_checklist.py nda_draft.txt --output checklist.json --json
+python3 scripts/nda_checklist.py nda_draft.txt --output checklist.json --format json
 ```
 
 **10-Point Screening Criteria:**
@@ -148,13 +149,14 @@ Complete evaluation reference covering:
 # Screen multiple NDAs
 for nda in ndas/*.txt; do
   echo "=== $nda ==="
-  python scripts/nda_screener.py "$nda"
+  python3 scripts/nda_screener.py "$nda" || true  # exit 1 means findings, not failure
   echo ""
 done
 
 # Generate JSON report for all NDAs
+mkdir -p results
 for nda in ndas/*.txt; do
-  python scripts/nda_screener.py "$nda" --json --output "results/$(basename $nda .txt).json"
+  python3 scripts/nda_screener.py "$nda" --format json --output "results/$(basename $nda .txt).json"
 done
 ```
 
@@ -207,12 +209,12 @@ Any one of the following triggers RED classification:
 
 ## Success Criteria
 
-- **NDA triage under 5 minutes:** Automated screening replaces 30-minute manual review.
+- **Example target: NDA triage under 5 minutes (not measured by the tools):** Screening runs in seconds, so triage time is dominated by the human routing step.
 - **Zero missed RED-severity issues:** Every non-compete, IP assignment, and missing carveout is flagged.
-- **GREEN NDAs signed within 24 hours:** Fast-track routing eliminates bottleneck for standard agreements.
-- **YELLOW NDAs resolved within 48 hours:** Counsel review turnaround meets SLA.
+- **Example target: GREEN NDAs signed within 24 hours (set your own; the tools do not measure it):** Fast-track routing eliminates bottleneck for standard agreements.
+- **Example target: YELLOW NDAs resolved within 48 hours (set your own; the tools do not measure it):** Counsel review turnaround meets SLA.
 - **Consistent classification across reviewers:** 10-point checklist eliminates subjective "looks fine" approvals.
-- **100% of NDAs screened before routing:** No NDA reaches an approver without automated triage.
+- **Process goal: every NDA screened before routing (enforced by your process, not by the tools):** No NDA reaches an approver without automated triage.
 
 ---
 
@@ -240,7 +242,7 @@ Any one of the following triggers RED classification:
 |-------------|-------------|-----------------|
 | Signing GREEN-classified NDAs without any human review | Automated screening cannot catch business-context risks (e.g., NDA with a direct competitor) | GREEN classification means low legal risk, not zero risk; business approver must still review |
 | Using triage as a substitute for deep NDA review on complex deals | Triage checks structure and red flags, not clause quality or negotiation position | Run `nda-review` skill for M&A, joint venture, or high-value partnership NDAs |
-| Ignoring YELLOW classifications because "it's just an NDA" | YELLOW items like missing carveouts or residuals clauses create real legal exposure | Route all YELLOW NDAs to counsel; missing independent development carveout alone can cost millions |
+| Ignoring YELLOW classifications because "it's just an NDA" | YELLOW items like missing carveouts or residuals clauses create real legal exposure | Route all YELLOW NDAs to counsel; a missing independent development carveout can expose the company to claims over its own later work |
 | Treating all NDAs as equal regardless of counterparty relationship | NDA with a startup partner requires different scrutiny than NDA with a Fortune 500 vendor | Adjust review depth based on counterparty, deal value, and information sensitivity |
 
 ---
@@ -254,7 +256,7 @@ Any one of the following triggers RED classification:
 **Usage:**
 
 ```bash
-python scripts/nda_screener.py <nda_file> [--json] [--output FILE]
+python3 scripts/nda_screener.py <nda_file> [--format text|json] [--output FILE]
 ```
 
 **Flags:**
@@ -262,71 +264,61 @@ python scripts/nda_screener.py <nda_file> [--json] [--output FILE]
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
 | `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
+| `--format` | | text | `text` or `json` (`--json` still works as an alias) |
 | `--output` | `-o` | *(stdout)* | Write output to file |
 
-**Example Output (JSON):**
+**Real output** (`python3 scripts/nda_screener.py assets/flawed_nda.txt`, excerpt):
 
-```json
-{
-  "file": "vendor_nda.txt",
-  "classification": "YELLOW",
-  "red_flags": [
-    {
-      "id": "missing_carveout_independent_development",
-      "severity": "YELLOW",
-      "description": "Missing independent development carveout",
-      "recommendation": "Add standard independent development exception"
-    }
-  ],
-  "carveouts": {
-    "public_knowledge": true,
-    "prior_possession": true,
-    "independent_development": false,
-    "third_party_receipt": true,
-    "legal_compulsion": true
-  },
-  "summary": "1 missing carveout; no critical issues. Route to counsel for review."
-}
+```
+NDA SCREENING: flawed_nda.txt (143 words read)
+
+Carveouts: public_knowledge=MISSING, prior_possession=MISSING, independent_development=MISSING, third_party_receipt=MISSING, legal_compulsion=MISSING
+...
+  3. Remove IP assignment; NDAs should not transfer IP rights (quote: "unaided memory by Delta personnel. The Recipient hereby assigns all right, title and interest in any feedback to")
+
+RED (13 issues): 5 missing standard carveouts; Critical provisions: non_solicitation, non_compete, ip_assignment, liquidated_damages. Do not sign without senior counsel review.
 ```
 
 ---
 
 ### nda_checklist.py
 
-**Purpose:** Generates a 10-point compliance checklist for an NDA, evaluating each screening criterion as PASS/FAIL with notes.
+**Purpose:** 10-point checklist; each criterion is PASS, PARTIAL or FAIL with the quoted clause (for forbidden provisions) and a fix.
 
 **Usage:**
 
 ```bash
-python scripts/nda_checklist.py <nda_file> [--json] [--output FILE]
+python3 scripts/nda_checklist.py <nda_file> [--format text|json] [--output FILE]
 ```
 
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example Output:**
+Flags are the same as the screener. **Real output** (`python3 scripts/nda_checklist.py assets/sample_nda.txt`, excerpt):
 
 ```
 NDA COMPLIANCE CHECKLIST
-========================
-File: vendor_nda.txt
-Overall: YELLOW (8/10 PASS)
+==================================================
+File: sample_nda.txt (323 words read)
+Overall: GREEN (10/10 PASS)
 
- #  Criterion                    Status  Notes
- 1  Agreement Structure          PASS    Mutual NDA; both parties identified
- 2  Definition of Confidential   PASS    Reasonably scoped with marking requirement
- 3  Obligations                  PASS    Standard of care; use restrictions present
- 4  Standard Carveouts           FAIL    Missing: independent development
- 5  Permitted Disclosures        PASS    Representatives and advisors covered
- 6  Term & Duration              PASS    3-year term with 2-year survival
- 7  Return/Destruction           PASS    Return or destroy within 30 days
- 8  Remedies                     PASS    Injunctive relief; no liquidated damages
- 9  Problematic Provisions       FAIL    Residuals clause detected
-10  Governing Law                PASS    Delaware law; state courts
+  #  Criterion                        Status   Notes
+...
+
+GREEN: all 10 criteria pass
 ```
+
+---
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | GREEN: no findings; standard approval |
+| 1 | YELLOW or RED: findings to act on (the verdict line says which) |
+| 2 | Unusable input: file missing, empty, under 40 words, or never mentions "confidential" (one-line message, no traceback) |
+
+## How findings are produced
+
+- Regex pattern matching on English text; every flagged clause is quoted from the NDA with about 50 characters of context.
+- Mentions preceded by "no", "without", "neither" or "excludes" (for example "no non-compete") are not flagged.
+- Up to 3 next actions, with RED provisions first, then missing carveouts, then YELLOW items.
+- The 2-5 year term guidance is an internal heuristic, not a legal standard. Routing turnaround times in this file are suggested defaults, not sourced benchmarks.
+- Samples: `assets/sample_nda.txt` (GREEN, exit 0), `assets/flawed_nda.txt` (RED, exit 1), `assets/malformed_nda.txt` (exit 2).

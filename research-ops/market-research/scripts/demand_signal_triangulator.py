@@ -59,6 +59,7 @@ class Finding:
 
     severity: str
     message: str
+    fix: str = ""
 
 
 def _observation_factor(observations: int) -> float:
@@ -70,24 +71,29 @@ def _observation_factor(observations: int) -> float:
 
 def score_signal(signal: dict[str, Any]) -> dict[str, Any]:
     """Compute the weighted contribution of a single demand signal."""
-    source_class = str(signal.get("source_class", "anecdotal")).lower()
+    if not isinstance(signal, dict):
+        raise ValueError("each signal must be a JSON object")
+    for key in ("id", "source_class", "direction", "strength", "observations"):
+        if key not in signal:
+            raise ValueError(f"signal '{signal.get('id', '?')}' is missing '{key}'")
+    source_class = str(signal["source_class"]).lower()
     if source_class not in SOURCE_WEIGHT:
         raise ValueError(
             f"signal '{signal.get('id', '?')}' has source_class '{source_class}'; "
             f"expected one of {sorted(SOURCE_WEIGHT)}"
         )
-    direction = str(signal.get("direction", "flat")).lower()
+    direction = str(signal["direction"]).lower()
     if direction not in DIRECTION_SIGN:
         raise ValueError(
             f"signal '{signal.get('id', '?')}' has direction '{direction}'; "
             f"expected one of {sorted(DIRECTION_SIGN)}"
         )
-    strength = float(signal.get("strength", 0.5))
+    strength = float(signal["strength"])
     if not 0.0 <= strength <= 1.0:
         raise ValueError(f"signal '{signal.get('id', '?')}' strength must be in [0, 1]")
 
     weight = (SOURCE_WEIGHT[source_class]
-              * _observation_factor(int(signal.get("observations", 1))))
+              * _observation_factor(int(signal["observations"])))
     # A derived signal is not new evidence; halve its weight.
     if signal.get("derived_from"):
         weight *= 0.5
@@ -131,9 +137,13 @@ def check_set(scored: list[dict[str, Any]], conflicts: list[dict[str, Any]]) -> 
     independent = [s for s in scored if s["independent"]]
     if len(independent) < MIN_INDEPENDENT_SIGNALS:
         findings.append(Finding("fail",
-                                f"only {len(independent)} independent signals — you need at "
+                                f"only {len(independent)} independent signals "
+                                f"({', '.join(s['id'] for s in independent) or 'none'}) — you need at "
                                 f"least {MIN_INDEPENDENT_SIGNALS} before calling this "
-                                "triangulation"))
+                                "triangulation",
+                                "add independent signals from other source classes "
+                                "(your own funnel, registry counts, a survey), not "
+                                "restatements of existing ones"))
 
     total_weight = sum(s["weight"] for s in scored) or 1.0
     by_class = Counter()
@@ -143,23 +153,32 @@ def check_set(scored: list[dict[str, Any]], conflicts: list[dict[str, Any]]) -> 
     if top_weight / total_weight >= CONCENTRATION_WARN:
         findings.append(Finding("warn",
                                 f"{top_weight / total_weight:.0%} of the weight comes from "
-                                f"'{top_class}' sources — the read is one source class wide"))
+                                f"'{top_class}' sources — the read is one source class wide",
+                                f"add a signal from a source class other than '{top_class}' "
+                                "or state in the memo that the read is single-source"))
 
     same_segment_conflicts = [c for c in conflicts if c["same_segment"]]
     if same_segment_conflicts:
         findings.append(Finding("warn",
                                 f"{len(same_segment_conflicts)} contradiction(s) inside a single "
                                 "segment — investigate before averaging; this usually means a "
-                                "segmentation boundary is missing"))
+                                "segmentation boundary is missing",
+                                "split the conflicting signals by segment (trigger, tooling, "
+                                "size) and re-run with --segment for each: "
+                                + "; ".join(c["note"] for c in same_segment_conflicts)))
     if all(s["direction"] == "flat" for s in scored):
         findings.append(Finding("warn",
                                 "every signal is flat — either the market is genuinely static "
-                                "or the measures are too coarse to move"))
+                                "or the measures are too coarse to move",
+                                "add a rate-of-change measure (month-over-month, win rate) "
+                                "for at least one signal"))
     return findings
 
 
 def analyse(payload: dict[str, Any], segment: str | None = None) -> dict[str, Any]:
     """Score, index, and stress-test the full signal set."""
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be a JSON object")
     signals = payload.get("signals") or []
     if not signals:
         raise ValueError("payload must contain a non-empty 'signals' list")
@@ -200,14 +219,16 @@ def analyse(payload: dict[str, Any], segment: str | None = None) -> dict[str, An
         "period": payload.get("period", ""),
         "segment_filter": segment or "all",
         "demand_index": round(index, 1),
-        "verdict": verdict,
+        "verdict": ("FIX " + str(len(findings)) + " issues") if findings else "PASS",
+        "read": verdict,
         "recommended_posture": confidence,
         "signal_count": len(scored),
         "independent_signal_count": sum(1 for s in scored if s["independent"]),
         "signals": scored,
         "contradictions": conflicts,
         "severity_counts": counts,
-        "findings": [{"severity": f.severity, "message": f.message} for f in findings],
+        "findings": [{"severity": f.severity, "message": f.message, "fix": f.fix}
+                     for f in findings],
     }
 
 
@@ -215,7 +236,7 @@ def render_text(report: dict[str, Any]) -> str:
     """Render the triangulation as human-readable text."""
     lines = [f"Demand triangulation — {report['market']} ({report['period']})",
              f"Segment filter: {report['segment_filter']}", "",
-             f"Demand index: {report['demand_index']:+.1f} / 100 — {report['verdict']}",
+             f"Demand index: {report['demand_index']:+.1f} / 100 — {report['read']}",
              f"Posture: {report['recommended_posture']}",
              f"Signals: {report['signal_count']} "
              f"({report['independent_signal_count']} independent)", "",
@@ -237,6 +258,9 @@ def render_text(report: dict[str, Any]) -> str:
     lines.append(f"Findings: {counts.get('fail', 0)} fail, {counts.get('warn', 0)} warn")
     for f in report["findings"]:
         lines.append(f"  [{f['severity'].upper():4}] {f['message']}")
+        lines.append(f"         fix: {f['fix']}")
+    lines.append("")
+    lines.append(report["verdict"])
     return "\n".join(lines)
 
 
@@ -247,43 +271,56 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    parser.add_argument("--input", required=True,
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT",
+                        help="Path to the JSON demand signal set (or use --input)")
+    parser.add_argument("--input", dest="input_opt",
                         help="Path to the JSON demand signal set")
+    parser.add_argument("--json", action="store_true",
+                        help="Alias for --format json")
     parser.add_argument("--segment",
                         help="Restrict the index to one segment (plus signals marked 'all')")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format; text is the default")
     parser.add_argument("--output", help="Write output to this file instead of stdout")
-    parser.add_argument("--strict", action="store_true",
-                        help="Exit non-zero if any finding has severity 'fail'")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    return args
 
 
 def main() -> int:
-    """CLI entry point."""
+    """CLI entry point. Exit 0 clean, 1 findings, 2 unusable input."""
     args = parse_args()
+    path = args.input_opt or args.input_pos
+    if not path:
+        print("error: no input file given (positional or --input)", file=sys.stderr)
+        return 2
     try:
-        payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
-        report = analyse(payload, args.segment)
-        out = json.dumps(report, indent=2) if args.format == "json" else render_text(report)
-        if args.output:
-            Path(args.output).write_text(out, encoding="utf-8")
-            print(f"wrote {args.output}", file=sys.stderr)
-        else:
-            print(out)
+        text = Path(path).read_text(encoding="utf-8")
+        if not text.strip():
+            print(f"error: {path} is empty", file=sys.stderr)
+            return 2
+        report = analyse(json.loads(text), args.segment)
     except OSError as exc:
-        print(f"error: cannot read or write file: {exc}", file=sys.stderr)
-        return 1
+        print(f"error: cannot read {path}: {exc}", file=sys.stderr)
+        return 2
     except json.JSONDecodeError as exc:
-        print(f"error: --input is not valid JSON: {exc}", file=sys.stderr)
-        return 1
+        print(f"error: {path} is not valid JSON: {exc}", file=sys.stderr)
+        return 2
     except (ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
         print(f"error: invalid signal set: {exc}", file=sys.stderr)
-        return 1
-
-    if args.strict and report["severity_counts"].get("fail", 0) > 0:
-        return 1
-    return 0
+        return 2
+    out = json.dumps(report, indent=2) if args.format == "json" else render_text(report)
+    if args.output:
+        try:
+            Path(args.output).write_text(out, encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
+        print(f"wrote {args.output}", file=sys.stderr)
+    else:
+        print(out)
+    return 1 if report["findings"] else 0
 
 
 if __name__ == "__main__":

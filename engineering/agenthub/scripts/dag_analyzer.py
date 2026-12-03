@@ -19,6 +19,40 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 
+def check_agents(data, path, kind):
+    """Validate the agents map shape; exit 2 with one line on the first problem."""
+    def bad(msg):
+        print(f"Error: {path}: {msg}", file=sys.stderr)
+        sys.exit(2)
+
+    def is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    agents = data["agents"]
+    if kind == "session" and not (data.get("session_id") or data.get("workflow_name")):
+        bad("not a session file (needs 'session_id' or 'workflow_name')")
+    for aid, a in agents.items():
+        if not isinstance(a, dict):
+            bad(f"agent '{aid}' must be an object, got {type(a).__name__}")
+        for key in ("dependencies", "inputs"):
+            v = a.get(key)
+            if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                bad(f"agent '{aid}': '{key}' must be a list of strings")
+        if kind == "session":
+            if not isinstance(a.get("state"), str):
+                bad(f"agent '{aid}': 'state' must be a string")
+            if a.get("outputs") is not None and not isinstance(a["outputs"], (dict, list)):
+                bad(f"agent '{aid}': 'outputs' must be an object or list")
+            for key in ("duration_s", "eval_score"):
+                if a.get(key) is not None and not is_num(a[key]):
+                    bad(f"agent '{aid}': '{key}' must be a number")
+        else:
+            if a.get("outputs") is not None and not (isinstance(a["outputs"], list) and all(isinstance(x, str) for x in a["outputs"])):
+                bad(f"agent '{aid}': 'outputs' must be a list of strings")
+            if a.get("config") is not None and not isinstance(a["config"], dict):
+                bad(f"agent '{aid}': 'config' must be an object")
+
+
 def load_workflow(path):
     """Load a workflow JSON object with an 'agents' map; exit 2 on any input error."""
     try:
@@ -32,6 +66,7 @@ def load_workflow(path):
                 if isinstance(data, dict) and "steps" in data else "")
         print(f"Error: {path} needs a non-empty 'agents' object{hint}", file=sys.stderr)
         sys.exit(2)
+    check_agents(data, path, "workflow")
     return data
 
 
@@ -178,7 +213,7 @@ def check_io_references(workflow):
                         "agent": agent_id,
                         "input": inp,
                         "producer": producer,
-                        "message": f"Agent '{agent_id}' uses input '{inp}' from '{producer}' but doesn't list it as a dependency",
+                        "message": f"Agent '{agent_id}' uses input '{inp}' from '{producer}' but doesn't list it as a dependency. Fix: add '{producer}' to '{agent_id}'.dependencies",
                     })
             # Inputs might be workflow-level inputs (not produced by agents)
 
@@ -233,12 +268,12 @@ def validate_workflow(workflow):
     for agent_id, agent_def in agents.items():
         for dep in agent_def.get("dependencies", []):
             if dep not in all_nodes:
-                errors.append(f"Agent '{agent_id}' depends on unknown agent '{dep}'")
+                errors.append(f"Agent '{agent_id}' depends on unknown agent '{dep}'. Fix: add an agent named '{dep}' or remove it from '{agent_id}'.dependencies")
 
     # Cycle detection
     cycles = detect_cycles(graph, all_nodes)
     for cycle in cycles:
-        errors.append(f"Cycle detected: {' -> '.join(cycle)}")
+        errors.append(f"Cycle detected: {' -> '.join(cycle)}. Fix: delete one dependency on this loop (the last edge, '{cycle[-2]}' -> '{cycle[-1]}', is the usual candidate)")
 
     # IO reference check
     io_issues = check_io_references(workflow)
@@ -248,7 +283,7 @@ def validate_workflow(workflow):
     # Root/terminal check
     roots, terminals = find_roots_and_terminals(graph, reverse, all_nodes)
     if not roots:
-        errors.append("No root agents found (all agents have dependencies)")
+        errors.append("No root agents found (all agents have dependencies). Fix: at least one agent needs dependencies: []")
     if not terminals:
         warnings.append("No terminal agents found (all agents have dependents)")
 
@@ -264,7 +299,7 @@ def validate_workflow(workflow):
             queue.extend(graph.get(node, []))
         unreachable = all_nodes - reachable
         for node in unreachable:
-            warnings.append(f"Agent '{node}' is unreachable from root agents")
+            warnings.append(f"Agent '{node}' is unreachable from root agents. Fix: add a dependency path from a root or remove the agent")
 
     # Critical path
     crit_path, crit_time = compute_critical_path(workflow, graph, reverse, all_nodes)
@@ -307,8 +342,15 @@ def visualize_dag(workflow):
     return "\n".join(lines)
 
 
-def format_human(result, visualization=None):
-    """Format validation result for human output."""
+def format_human(result, visualization=None, sections=None):
+    """Format validation result for human output.
+
+    sections: None for the full report, or a set drawn from {"validate", "critical_path"}.
+    The verdict line and any errors always print, since the exit code depends on them.
+    """
+    full = not sections
+    show_validate = full or "validate" in sections
+    show_critical = full or "critical_path" in sections
     output = []
     output.append("=" * 60)
     output.append("DAG WORKFLOW ANALYZER")
@@ -324,7 +366,7 @@ def format_human(result, visualization=None):
         output.append("")
         output.append("VALIDATION: PASSED")
 
-    if result["warnings"]:
+    if show_validate and result["warnings"]:
         output.append("")
         output.append("WARNINGS")
         output.append("-" * 60)
@@ -332,6 +374,24 @@ def format_human(result, visualization=None):
             output.append(f"  [WARN] {warn}")
 
     stats = result["stats"]
+    if show_critical and not full:
+        output.append("")
+        output.append("CRITICAL PATH")
+        output.append("-" * 60)
+        if stats["critical_path"]:
+            output.append(f"  Path:       {' -> '.join(stats['critical_path'])}")
+            output.append(f"  Est. time:  {stats['critical_path_time_s']}s (sum of per-agent timeouts on the path)")
+        else:
+            output.append("  none (the graph has a cycle or no agents)")
+
+    if visualization:
+        viz_block = ["", "DAG VISUALIZATION", "-" * 60, visualization]
+    else:
+        viz_block = []
+
+    if not full:
+        return "\n".join(output + viz_block)
+
     output.append("")
     output.append("STATISTICS")
     output.append("-" * 60)
@@ -352,13 +412,7 @@ def format_human(result, visualization=None):
             agents_str = ", ".join(group["agents"])
             output.append(f"  Level {group['level']}: [{agents_str}]  ({len(group['agents'])} parallel)")
 
-    if visualization:
-        output.append("")
-        output.append("DAG VISUALIZATION")
-        output.append("-" * 60)
-        output.append(visualization)
-
-    return "\n".join(output)
+    return "\n".join(output + viz_block)
 
 
 def main():
@@ -367,12 +421,19 @@ def main():
         epilog="Example: python dag_analyzer.py --workflow workflow.json --validate",
     )
     parser.add_argument("--workflow", required=True, help="Path to workflow JSON file")
-    parser.add_argument("--validate", action="store_true", help="Run full validation")
-    parser.add_argument("--critical-path", action="store_true", help="Show critical path only")
+    parser.add_argument("--validate", action="store_true",
+                        help="Text output: show the validation section (verdict, errors, warnings). "
+                             "With neither --validate nor --critical-path the full report prints")
+    parser.add_argument("--critical-path", action="store_true",
+                        help="Text output: show the critical path and its estimated time (with the verdict and any errors)")
     parser.add_argument("--visualize", action="store_true", help="Show DAG visualization")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
+    parser.add_argument("--json", action="store_true", dest="json_output",
+                        help="Output the full result as JSON (section flags do not filter it)")
+
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
 
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     wf_path = Path(args.workflow)
     if not wf_path.exists():
@@ -389,7 +450,9 @@ def main():
             output["visualization"] = visualization
         print(json.dumps(output, indent=2))
     else:
-        print(format_human(result, visualization))
+        sections = {name for name, on in (("validate", args.validate),
+                                          ("critical_path", args.critical_path)) if on}
+        print(format_human(result, visualization, sections or None))
 
     # Exit with error code if invalid
     if not result["valid"]:

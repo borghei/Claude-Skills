@@ -1,0 +1,7 @@
+{"organization": "Slow Co (flawed)", "kpis": {
+ "efficiency": {"cycle_time": {"actual": 28, "target": 16, "history": [20, 24, 28]},
+  "first_time_completion": {"actual": 70, "target": 90}, "cost_per_transaction": {"actual": 44, "target": 45},
+  "automation_rate": {"actual": 20, "target": 55}},
+ "quality": {"error_rate": {"actual": 6.5, "target": 2}, "rework_pct": {"actual": 4, "target": 5},
+  "customer_satisfaction": {"actual": 3.9, "target": 4.4}},
+ "scalability": {"capacity_utilization": {"actual": 95, "target": 80}}}}

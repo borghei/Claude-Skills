@@ -1,8 +1,8 @@
 ---
 name: identify-assumptions
 description: >
-  Surfaces the assumptions behind a product bet, scores impact against confidence and
-  picks the few to test first. Use when an idea feels right but is unproven, the team
+  Scores a JSON list of product assumptions by impact against confidence, flags unevidenced
+  "high confidence" claims and picks the few to test first. Use when an idea feels right but is unproven, the team
   disagrees on risk, or before designing experiments.
 license: MIT + Commons Clause
 metadata:
@@ -58,12 +58,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when Test Now holds about 20% of the map, each Test Now item has an owner, a date and a test, and the tool exits 0.
 
 ```bash
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py project-management/discovery/identify-assumptions/assets/sample_assumptions.json             # exit 0
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py project-management/discovery/identify-assumptions/assets/sample_assumptions_overloaded.json  # exit 1
-python3 project-management/discovery/identify-assumptions/scripts/assumption_tracker.py --demo --format json
+cd project-management/discovery/identify-assumptions
+python3 scripts/assumption_tracker.py assets/sample_assumptions.json             # exit 0
+python3 scripts/assumption_tracker.py assets/sample_assumptions_overloaded.json  # exit 1
+python3 scripts/assumption_tracker.py assets/flawed_assumptions.json             # exit 1
+python3 scripts/assumption_tracker.py assets/sample_assumptions.json --format json   # --json also works
+python3 scripts/assumption_tracker.py --demo     # built-in sample, labelled DEMO DATA
 ```
 
-Each assumption needs `description`, `category` (`value`/`usability`/`viability`/`feasibility`/`ethics`/`gtm`/`strategy`/`team`), `confidence` (`high`/`medium`/`low`), and `impact` (1-10). Confidence maps to fixed values (high 0.8, medium 0.5, low 0.2) and drives every ranking; impact 7+ counts as high. Quadrants: Test Now (high impact, low or medium confidence), Proceed (high impact, high confidence), Investigate (lower impact, low confidence), Defer (the rest). Exit codes: 0 sound map, 1 Test Now holds more than about 20% (round(0.2 x n), minimum 1), 2 bad input. Document with `assets/assumption_map_template.md`.
+Real output (excerpt) of `assets/flawed_assumptions.json`, which rates "faster checkout" high confidence with no evidence:
+
+```
+Read 2 assumptions
+FINDINGS
+  - high confidence needs cited evidence: "Users want a faster checkout"
+    Fix: add an "evidence" field (interview count, test result, dated metric) or set "confidence": "low" (changes risk score 1.6 -> 6.4, and moves it to Test Now)
+FIX 1 issue
+```
+
+Input: `{"assumptions": [...]}`. Each assumption needs `description`, `category` (`value`/`usability`/`viability`/`feasibility`/`ethics`/`gtm`/`strategy`/`team`), `confidence` (`high`/`medium`/`low`) and `impact` (1-10); add `evidence` (text) for every `high`. Confidence maps to fixed values (high 0.8, medium 0.5, low 0.2) and impact 7+ counts as high; both are heuristics of this skill, not external benchmarks. Quadrants: Test Now (high impact, low or medium confidence), Proceed (high impact, high confidence), Investigate (lower impact, low confidence), Defer (the rest). Output: findings with a fix each, at most three next actions, and a paste-ready assumption map table (`assumption_map_markdown` under `--format json`). Document with `assets/assumption_map_template.md`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Sound map: Test Now within about 20% (round(0.2 x n), minimum 1) and every `high` has evidence |
+| 1 | Findings: Test Now overloaded, or `high` confidence whose `evidence` is missing or not citable (an assertion such as "we know", under three words, or with no number, date or id); each printed with its fix |
+| 2 | Unusable input: missing file, bad JSON, no `assumptions` list, non-object entries, invalid category/confidence/impact, directory input; `-` reads stdin. Validation failures print one line (first error plus a count) |
 
 ## Anti-Patterns
 
@@ -104,8 +125,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/assumption_tracker.py` | Risk score, quadrant, suggested test per assumption; Test Now overload gate |
-| `assets/sample_assumptions.json`, `assets/sample_assumptions_overloaded.json` | Runnable inputs: balanced map (exit 0) and overloaded map (exit 1) |
+| `scripts/assumption_tracker.py` | Risk score, quadrant, suggested test per assumption; Test Now overload and unevidenced-confidence gates |
+| `assets/sample_assumptions.json`, `assets/sample_assumptions_overloaded.json`, `assets/flawed_assumptions.json`, `assets/malformed_assumptions.json`, `assets/contract.json` | Runnable inputs: sound (exit 0), overloaded and unevidenced (exit 1), malformed (exit 2), and the contract |
 | `assets/assumption_map_template.md` | Assumption map to fill in |
 | `examples/shared-dashboards-assumption-mapping.md` | Worked example |
 | `references/*.md` | See References |

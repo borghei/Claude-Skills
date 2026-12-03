@@ -1,49 +1,34 @@
 #!/usr/bin/env python3
 """
-ost_validator.py — Audit an Opportunity Solution Tree for outcome
-quality, opportunity-vs-solution discipline, solution diversity, and
-assumption-test coverage.
+ost_validator.py - Audit an Opportunity Solution Tree (outcome quality,
+opportunity-vs-solution discipline, solution diversity, assumption-test
+coverage, freshness). Every finding quotes the input and gives a fix.
 
-Stdlib only. JSON or markdown output.
+Stdlib only, no network.
 
 Usage:
-    python3 ost_validator.py --input ost.json
-    python3 ost_validator.py --input ost.json --format markdown
+    python3 ost_validator.py ost.json
+    python3 ost_validator.py --input ost.json --format json
+    python3 ost_validator.py ost.json --output report.md
 
-Exit codes: 0 no fail findings, 1 at least one fail finding, 2 bad input.
+Exit codes: 0 clean (info notes only), 1 at least one fail or warn finding,
+2 unusable input (missing file, invalid JSON, wrong shape, empty tree).
 
-Input schema:
+Input schema (the tree is read as-is; flags are checked against the text):
 {
   "tree_name": "Activation Q3",
-  "as_of": "2026-05-27",
+  "as_of": "2026-05-27",            # optional; defaults to today (reported)
   "last_updated": "2026-05-20",
-  "outcome": {
-      "statement": "Lift W1 activation from 28% to 40% by end of Q3",
-      "is_measurable": true,
-      "is_behavioral_or_business": true,
-      "is_bounded": true,
-      "team_can_influence": true
-  },
-  "opportunities": [
-      {
-          "id": "O1",
-          "statement": "...",
-          "is_customer_phrased": true,
-          "has_evidence": true,
-          "evidence_sources": ["interview-007","funnel data"],
-          "solutions": [
-              {
-                  "id": "O1-S1",
-                  "statement": "...",
-                  "is_solution_not_opportunity": true,
-                  "assumption_tests": [
-                      {"description": "...", "time_bounded": true,
-                       "success_criterion_defined": true}
-                  ]
-              }
-          ]
-      }
-  ]
+  "outcome": {"statement": "Lift W1 activation from 28% to 40% by end of Q3",
+              "is_measurable": true, "is_behavioral_or_business": true,
+              "is_bounded": true, "team_can_influence": true},
+  "opportunities": [{
+      "id": "O1", "statement": "...", "is_customer_phrased": true,
+      "has_evidence": true, "evidence_sources": ["interview-007"],
+      "solutions": [{"id": "O1-S1", "statement": "...",
+          "is_solution_not_opportunity": true,
+          "assumption_tests": [{"description": "...", "time_bounded": true,
+                                "success_criterion_defined": true}]}]}]
 }
 """
 
@@ -51,248 +36,259 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
-from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-
-@dataclass
-class Issue:
-    severity: str
-    location: str
-    message: str
+BUILD_VERBS = {"add", "build", "create", "implement", "launch", "integrate", "redesign",
+               "replace", "ship", "introduce", "enable", "develop", "migrate", "automate"}
+OUTPUT_WORDS = ("ship", "build", "launch", "release", "deliver")
+TIME_RE = re.compile(r"\b(q[1-4]|h[12]|by |within|week|month|quarter|day|20\d\d)", re.I)
 
 
-def parse_date(s: str | None) -> date | None:
-    if not s:
-        return None
+class BadInput(Exception):
+    pass
+
+
+def issue(sev: str, loc: str, quote: str, rule: str, fix: str) -> dict[str, str]:
+    return {"severity": sev, "location": loc, "quote": quote, "rule": rule, "fix": fix}
+
+
+def parse_date(s: Any) -> date | None:
     try:
-        return datetime.strptime(s, "%Y-%m-%d").date()
+        return datetime.strptime(str(s), "%Y-%m-%d").date()
     except ValueError:
         return None
 
 
-def check_outcome(o: dict[str, Any]) -> list[Issue]:
-    issues = []
-    if not o:
-        return [Issue("fail", "outcome", "no outcome defined")]
-    stmt = o.get("statement", "")
+def need_dict(v: Any, what: str) -> dict:
+    if not isinstance(v, dict):
+        raise BadInput(f"{what} must be an object, got {type(v).__name__}")
+    return v
+
+
+def need_list(v: Any, what: str) -> list:
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        raise BadInput(f"{what} must be a list, got {type(v).__name__}")
+    return v
+
+
+def check_outcome(o: dict[str, Any]) -> list[dict]:
+    out = []
+    stmt = str(o.get("statement", "")).strip()
     if not stmt:
-        issues.append(Issue("fail", "outcome", "no outcome statement"))
-        return issues
-    if not o.get("is_measurable"):
-        issues.append(Issue("fail", "outcome", "outcome not marked measurable"))
+        return [issue("fail", "outcome", "", "an outcome statement is required",
+                      'add one, e.g. "Lift week-1 activation from 28% to 40% by end of Q3"')]
+    q = stmt
+    if not o.get("is_measurable") or not re.search(r"\d", stmt):
+        out.append(issue("fail", "outcome", q,
+                         "outcome must be measurable (flag set and a number in the text)",
+                         "state baseline and target as numbers, e.g. 'from X% to Y%'"))
     if not o.get("is_behavioral_or_business"):
-        issues.append(Issue("fail", "outcome",
-            "outcome not behavioral or business — likely an output"))
-    if not o.get("is_bounded"):
-        issues.append(Issue("warn", "outcome", "outcome not time-bounded"))
+        out.append(issue("fail", "outcome", q, "outcome must be a behavior or business change, not an output",
+                         "name the customer behavior or metric that should move"))
+    if not o.get("is_bounded") or not TIME_RE.search(stmt):
+        out.append(issue("warn", "outcome", q, "outcome must be time-bounded (flag set and a date/period in the text)",
+                         "add a deadline such as 'by end of Q3'"))
     if not o.get("team_can_influence"):
-        issues.append(Issue("warn", "outcome",
-            "outcome may not be within team's direct influence"))
-    # Check for output-language in statement
-    output_words = ["ship", "build", "launch", "release", "deliver"]
-    if any(w in stmt.lower() for w in output_words):
-        issues.append(Issue("warn", "outcome",
-            f"statement contains output-language: rephrase as behavior/metric change"))
-    return issues
+        out.append(issue("warn", "outcome", q, "team must be able to influence the outcome directly",
+                         "pick a metric one level closer to the team's work"))
+    hit = [w for w in OUTPUT_WORDS if re.search(rf"\b{w}\w*", stmt.lower())]
+    if hit:
+        out.append(issue("warn", "outcome", q, f"output language ('{hit[0]}') in the outcome",
+                         "rewrite as the behavior or metric change the output should cause"))
+    return out
 
 
-BUILD_VERBS = {"add", "build", "create", "implement", "launch", "integrate", "redesign",
-               "replace", "ship", "introduce", "enable", "develop", "migrate", "automate"}
-
-
-def check_opportunities(opps: list[dict[str, Any]]) -> list[Issue]:
-    issues = []
+def check_opportunities(opps: list[dict]) -> list[dict]:
+    out = []
     if not opps:
-        return [Issue("fail", "opportunities", "no opportunities defined")]
+        return [issue("fail", "opportunities", "", "a tree needs opportunities under the outcome",
+                      "add 3-7 customer needs drawn from interviews, tickets or analytics")]
     if len(opps) > 8:
-        issues.append(Issue("warn", "opportunities",
-            f"{len(opps)} opportunities — usually 3-7; cluster + prioritize"))
+        out.append(issue("warn", "opportunities", f"{len(opps)} opportunities",
+                         "more than 8 (heuristic: 3-7 per outcome)", "cluster similar ones and keep the top 3-7"))
     elif len(opps) < 2:
-        issues.append(Issue("info", "opportunities",
-            f"only {len(opps)} opportunity — usually 3+ for healthy divergence"))
-
+        out.append(issue("info", "opportunities", f"{len(opps)} opportunity",
+                         "fewer than 2 (heuristic: 3+ gives real choice)", "add rival needs from your interview notes"))
     for opp in opps:
-        oid = opp.get("id", "")
-        if not opp.get("is_customer_phrased"):
-            issues.append(Issue("warn", f"opp:{oid}",
-                "not marked as customer-phrased — may be a solution disguised as opportunity"))
-        # Cross-check the self-reported flag against the text: a build verb up front is a solution.
-        first = str(opp.get("statement", "")).strip().lower().split(" ")[0]
+        oid = opp.get("id", "?")
+        st = str(opp.get("statement", "")).strip()
+        loc = f"opp:{oid}"
+        if not st:
+            out.append(issue("fail", loc, "", "opportunity has no statement", "write the customer need in their words"))
+            continue
+        words = st.lower().split()
+        first = words[0] if words else ""
         if first in BUILD_VERBS:
-            issues.append(Issue("warn", f"opp:{oid}",
-                f"statement starts with '{first}' — reads as a solution; rephrase as the customer need"))
-        if not opp.get("has_evidence"):
-            issues.append(Issue("warn", f"opp:{oid}",
-                "no evidence flag set — opportunities need customer evidence"))
+            out.append(issue("warn", loc, st, f"starts with build verb '{first}', so it reads as a solution",
+                             "ask 'why would a customer want that?' and write the answer, e.g. "
+                             "'Admins want to ...'"))
+        elif not opp.get("is_customer_phrased"):
+            out.append(issue("warn", loc, st, "not marked customer-phrased",
+                             "rephrase as the customer's need or pain, then set is_customer_phrased"))
         sources = opp.get("evidence_sources") or []
+        if not isinstance(sources, list):
+            raise BadInput(f"opp {oid}: evidence_sources must be a list")
         if not sources:
-            issues.append(Issue("warn", f"opp:{oid}",
-                "no evidence sources listed"))
-    return issues
+            out.append(issue("warn", loc, st, "no evidence sources listed",
+                             "cite interviews, tickets or funnel data (e.g. 'interview-007')"))
+        elif not opp.get("has_evidence"):
+            out.append(issue("warn", loc, st, "sources listed but has_evidence not set",
+                             "confirm the sources support the need, then set has_evidence"))
+    return out
 
 
-def check_solutions(opps: list[dict[str, Any]]) -> list[Issue]:
-    issues = []
+def check_solutions_and_tests(opps: list[dict]) -> list[dict]:
+    out = []
     for opp in opps:
-        oid = opp.get("id", "")
-        sols = opp.get("solutions") or []
+        oid = opp.get("id", "?")
+        sols = need_list(opp.get("solutions"), f"opp {oid} solutions")
         if not sols:
-            issues.append(Issue("warn", f"opp:{oid}",
-                "no solutions defined"))
+            out.append(issue("warn", f"opp:{oid}", str(opp.get("statement", "")),
+                             "opportunity has no solutions", "brainstorm 3 distinct ways to address it"))
             continue
         if len(sols) == 1:
-            issues.append(Issue("warn", f"opp:{oid}",
-                "only 1 solution — force 3+ alternatives for divergence"))
+            out.append(issue("warn", f"opp:{oid}", str(need_dict(sols[0], "solution").get("statement", "")),
+                             "only 1 solution (heuristic: 3+ avoids defending a favourite)",
+                             "ask 'what if we could not build this?' and add two alternatives"))
         elif len(sols) > 6:
-            issues.append(Issue("info", f"opp:{oid}",
-                f"{len(sols)} solutions — usually 3-5; pick the top after divergent brainstorm"))
+            out.append(issue("info", f"opp:{oid}", f"{len(sols)} solutions",
+                             "more than 6 (heuristic: 3-5)", "pick the top few before testing"))
         for sol in sols:
-            sid = sol.get("id", "")
+            sol = need_dict(sol, "solution")
+            sid = sol.get("id", "?")
+            loc = f"opp:{oid}/sol:{sid}"
+            sst = str(sol.get("statement", ""))
             if not sol.get("is_solution_not_opportunity"):
-                issues.append(Issue("info", f"opp:{oid}/sol:{sid}",
-                    "not confirmed solution-not-opportunity — verify it's a thing to build"))
-    return issues
-
-
-def check_assumption_tests(opps: list[dict[str, Any]]) -> list[Issue]:
-    issues = []
-    for opp in opps:
-        oid = opp.get("id", "")
-        sols = opp.get("solutions") or []
-        for sol in sols:
-            sid = sol.get("id", "")
-            tests = sol.get("assumption_tests") or []
+                out.append(issue("info", loc, sst, "not confirmed as a solution rather than a need",
+                                 "check it names something to build, then set is_solution_not_opportunity"))
+            tests = need_list(sol.get("assumption_tests"), f"sol {sid} assumption_tests")
             if not tests:
-                issues.append(Issue("warn", f"opp:{oid}/sol:{sid}",
-                    "no assumption tests defined — solution can't be validated"))
-                continue
+                out.append(issue("warn", loc, sst, "no assumption tests",
+                                 "name the riskiest assumption and a cheap test, e.g. "
+                                 "'5-user prototype test: 4 of 5 finish unaided within a week'"))
             for t in tests:
-                desc = t.get("description", "")
+                t = need_dict(t, "assumption test")
+                d = str(t.get("description", ""))
                 if not t.get("time_bounded"):
-                    issues.append(Issue("warn", f"opp:{oid}/sol:{sid}",
-                        f"test '{desc[:40]}...' not time-bounded"))
+                    out.append(issue("warn", loc, d, "test is not time-bounded",
+                                     "add a time box, e.g. 'run within 5 working days'"))
                 if not t.get("success_criterion_defined"):
-                    issues.append(Issue("warn", f"opp:{oid}/sol:{sid}",
-                        f"test '{desc[:40]}...' has no success criterion"))
-    return issues
+                    out.append(issue("warn", loc, d, "test has no success criterion",
+                                     "state the pass threshold, e.g. '4 of 5 users complete'"))
+    return out
 
 
-def check_freshness(tree: dict[str, Any]) -> list[Issue]:
-    issues = []
-    today = parse_date(tree.get("as_of")) or date.today()
-    last = parse_date(tree.get("last_updated"))
+def check_freshness(tree: dict[str, Any], today: date) -> list[dict]:
+    raw = tree.get("last_updated")
+    if not raw:
+        return [issue("info", "freshness", "", "no last_updated date", 'add "last_updated": "YYYY-MM-DD"')]
+    last = parse_date(raw)
     if not last:
-        issues.append(Issue("info", "freshness", "no last_updated date"))
-        return issues
+        raise BadInput(f"last_updated '{raw}' is not YYYY-MM-DD")
     days = (today - last).days
-    if days > 30:  # checked first: the 30-day fail was unreachable behind the 14-day warn
-        issues.append(Issue("fail", "freshness",
-            f"OST not updated in {days} days — stale tree; refresh required"))
-    elif days > 14:
-        issues.append(Issue("warn", "freshness",
-            f"OST not updated in {days} days — weekly rhythm recommended"))
-    return issues
+    if days > 30:
+        return [issue("fail", "freshness", f"last_updated {raw}",
+                      f"{days} days old (limit 30, heuristic from weekly-cadence practice)",
+                      "review the tree against this week's interviews and test results, then update the date")]
+    if days > 14:
+        return [issue("warn", "freshness", f"last_updated {raw}", f"{days} days old (limit 14)",
+                      "update weekly: add new opportunities, record test results")]
+    return []
 
 
-def validate(tree: dict[str, Any]) -> dict[str, Any]:
-    all_issues: list[Issue] = []
-    all_issues.extend(check_outcome(tree.get("outcome", {})))
-    opps = tree.get("opportunities") or []
-    all_issues.extend(check_opportunities(opps))
-    all_issues.extend(check_solutions(opps))
-    all_issues.extend(check_assumption_tests(opps))
-    all_issues.extend(check_freshness(tree))
-
+def validate(tree: Any) -> dict[str, Any]:
+    tree = need_dict(tree, "tree")
+    if "outcome" not in tree and "opportunities" not in tree:
+        raise BadInput("not an OST: need an 'outcome' and/or 'opportunities' key")
+    outcome = need_dict(tree.get("outcome", {}), "outcome")
+    opps = [need_dict(o, "opportunity") for o in need_list(tree.get("opportunities"), "opportunities")]
+    as_of_raw = tree.get("as_of")
+    today = parse_date(as_of_raw) if as_of_raw else date.today()
+    if today is None:
+        raise BadInput(f"as_of '{as_of_raw}' is not YYYY-MM-DD")
+    issues = (check_outcome(outcome) + check_opportunities(opps)
+              + check_solutions_and_tests(opps) + check_freshness(tree, today))
     sev = {"fail": 0, "warn": 0, "info": 0}
-    for i in all_issues:
-        sev[i.severity] += 1
-
-    total_sols = sum(len(o.get("solutions") or []) for o in opps)
-    total_tests = sum(
-        len(sol.get("assumption_tests") or [])
-        for o in opps for sol in (o.get("solutions") or [])
-    )
-
+    for i in issues:
+        sev[i["severity"]] += 1
+    sols = [s for o in opps for s in (o.get("solutions") or [])]
+    tests = sum(len(s.get("assumption_tests") or []) for s in sols)
+    n = sev["fail"] + sev["warn"]
+    verdict = "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''} ({sev['fail']} fail, {sev['warn']} warn)"
+    ranked = [i for i in issues if i["severity"] != "info"]
+    ranked.sort(key=lambda i: 0 if i["severity"] == "fail" else 1)
     return {
+        "verdict": verdict,
         "tree_name": tree.get("tree_name", ""),
-        "as_of": tree.get("as_of", ""),
-        "last_updated": tree.get("last_updated", ""),
-        "counts": {
-            "opportunities": len(opps),
-            "solutions": total_sols,
-            "tests": total_tests,
-        },
+        "as_of": str(today) + ("" if as_of_raw else " (today; no as_of in file)"),
+        "read": {"opportunities": len(opps), "solutions": len(sols), "assumption_tests": tests},
         "severity_counts": sev,
-        "issues": [
-            {"severity": i.severity, "location": i.location, "message": i.message}
-            for i in all_issues
-        ],
+        "issues": issues,
+        "next_actions": [f"{i['location']}: {i['fix']}" for i in ranked[:3]],
     }
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# OST Audit — {report.get('tree_name','(unnamed)')}\n")
-    lines.append(f"_as of {report['as_of']} | last updated {report['last_updated']}_\n")
-    c = report["counts"]
-    lines.append(f"**Counts:** opportunities={c['opportunities']} | "
-                f"solutions={c['solutions']} | tests={c['tests']}\n")
-    sc = report["severity_counts"]
-    lines.append(f"**Severity:** fail {sc['fail']} | warn {sc['warn']} | info {sc['info']}\n")
-    sev_order = {"fail": 0, "warn": 1, "info": 2}
-    sorted_issues = sorted(report["issues"], key=lambda i: sev_order.get(i["severity"], 9))
-    lines.append("## Issues")
-    if not sorted_issues:
-        lines.append("_No issues detected._")
-    else:
-        lines.append("| Severity | Location | Message |")
-        lines.append("|----------|----------|---------|")
-        for i in sorted_issues:
-            lines.append(f"| {i['severity']} | {i['location']} | {i['message']} |")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Validate an Opportunity Solution Tree",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON OST")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def render_text(r: dict[str, Any]) -> str:
+    c = r["read"]
+    L = [f"# OST audit: {r['tree_name'] or '(unnamed)'}", "",
+         f"Read: {c['opportunities']} opportunities, {c['solutions']} solutions, "
+         f"{c['assumption_tests']} assumption tests. As of {r['as_of']}.", "", r["verdict"], ""]
+    if r["issues"]:
+        L += ["| Severity | Location | Input | Rule | Fix |", "|---|---|---|---|---|"]
+        order = {"fail": 0, "warn": 1, "info": 2}
+        for i in sorted(r["issues"], key=lambda i: order[i["severity"]]):
+            q = f'"{i["quote"]}"' if i["quote"] else "(missing)"
+            L.append(f"| {i['severity']} | {i['location']} | {q} | {i['rule']} | {i['fix']} |")
+        L.append("")
+    if r["next_actions"]:
+        L.append("Next actions:")
+        L += [f"{n}. {a}" for n, a in enumerate(r["next_actions"], 1)]
+        L.append("")
+    L.append(r["verdict"])
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Validate an Opportunity Solution Tree (JSON)",
+                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    p.add_argument("path", nargs="?", help="JSON tree (or use --input)")
+    p.add_argument("--input", help="JSON tree")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text",
+                   help="text (markdown table, default) or json; 'markdown' is an alias of text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file instead of stdout")
+    args = p.parse_args()
+    src = args.input or args.path
+    if not src:
+        print("error: give a tree file (positional or --input)", file=sys.stderr)
+        return 2
     try:
-        tree = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        tree = json.loads(Path(src).read_text(encoding="utf-8"))
+        report = validate(tree)
     except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        print(f"error: cannot read {src}: {e.strerror or e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        print(f"error: {src} is not valid JSON: {e}", file=sys.stderr)
         return 2
-
-    report = validate(tree)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
+    except BadInput as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    as_json = args.json or args.format == "json"
+    out = json.dumps(report, indent=2) if as_json else render_text(report)
     if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+        Path(args.output).write_text(out + "\n", encoding="utf-8")
+        print(f"wrote {args.output}: {report['verdict']}")
     else:
         print(out)
-    return 1 if report["severity_counts"]["fail"] else 0  # 1 = at least one fail finding
+    return 1 if report["severity_counts"]["fail"] + report["severity_counts"]["warn"] else 0
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
-        sys.exit(2)
+    sys.exit(main())

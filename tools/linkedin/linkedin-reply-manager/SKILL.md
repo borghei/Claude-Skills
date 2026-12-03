@@ -3,7 +3,8 @@ name: linkedin-reply-manager
 description: >
   Triages a pasted LinkedIn comment section and drafts replies: which comments
   to answer, in what order, which to ignore. Use when answering comments on
-  your own post, replying inside a thread, or clearing a backlog.
+  your own post, replying inside a thread, or clearing a backlog. Use when
+  you have comments to sort and answer, or draft replies to check before pasting.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -244,6 +245,37 @@ heuristics for ordering, not measurements.
 **Mistake:** Someone asks how a figure was calculated and the draft supplies a confident method the user never described.
 **Why it happens:** The question is answerable in principle and the assistant fills the gap fluently.
 **Instead:** Ask the user. A reply with a blank the user fills in is slower and correct; a fabricated answer under the user's name, to a customer, in public, is neither.
+
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `comment_triage.py` | triage produced (ends with a `PASS:` line) | `--max-wait-hours` set and a reply-worthy comment waited longer (`FIX` line) | missing file, invalid JSON, no `me`, empty or malformed `comments`, bad timestamp |
+| `reply_linter.py` | no blocking finding (`--strict`: no finding at all) | a reply has a blocking finding (`FIX` line) | missing file, invalid JSON, missing or non-string field, unknown `--reply-id`, bad story bank |
+
+Both accept `--format text|json`. Rule RM-12 (a reply with none of the common
+English function words) blocks keyboard-mash; pass `--skip-language-check` for
+replies written in another language.
+
+## Example run
+
+```bash
+python3 scripts/reply_linter.py --input assets/sample_reply_drafts.json --reply-id r5
+```
+
+```
+Reply lint — 1 replies   passed: 0   failed: 1
+========================================================================
+[FAIL] reply r5 to Amara Lindqvist-Osei  (21 words)
+   BLOCK RM-04  Pitch or link nobody asked for
+         evidence: "tidewaterfreight.example/ranges"
+         fix: Remove it. Answer in the thread; offer more only if asked.
+========================================================================
+FIX 1 of 1 replies blocked
+```
+
+Passing samples: `assets/sound_comment_section.json`, `assets/sound_reply_drafts.json`.
+Malformed samples (exit 2): `assets/malformed_*.json`.
 
 ## Files
 

@@ -24,10 +24,10 @@ The Observability Designer skill provides three powerful Python scripts that hel
 python3 scripts/slo_designer.py --service-type api --criticality critical --user-facing true --service-name payment-service
 
 # Optimize existing alerts
-python3 scripts/alert_optimizer.py --input assets/sample_alerts.json --analyze-only
+python3 scripts/alert_optimizer.py --input assets/sample_alerts.json
 
 # Generate a dashboard specification
-python3 scripts/dashboard_generator.py --service-type web --name "Customer Portal" --role sre
+python3 scripts/dashboard_generator.py --service-type web --name "Customer Portal" --criticality high --role sre
 ```
 
 ## Scripts Documentation
@@ -58,7 +58,7 @@ python3 scripts/slo_designer.py \
     --output payment_slos.json
 
 # Generate and display summary only
-python3 scripts/slo_designer.py --input assets/sample_service_web.json --summary-only
+python3 scripts/slo_designer.py --input assets/sample_service_web.json
 ```
 
 #### Service Definition Format
@@ -111,7 +111,7 @@ Analyzes existing alert configurations and provides optimization recommendations
 
 ```bash
 # Analyze existing alerts
-python3 scripts/alert_optimizer.py --input assets/sample_alerts.json --analyze-only
+python3 scripts/alert_optimizer.py --input assets/sample_alerts.json
 
 # Generate optimized configuration
 python3 scripts/alert_optimizer.py \
@@ -122,7 +122,7 @@ python3 scripts/alert_optimizer.py \
 python3 scripts/alert_optimizer.py \
     --input assets/sample_alerts.json \
     --report alert_analysis.html \
-    --format html
+    --report-format html
 ```
 
 #### Alert Configuration Format
@@ -187,6 +187,7 @@ python3 scripts/dashboard_generator.py \
 python3 scripts/dashboard_generator.py \
     --service-type api \
     --name "Payment Service" \
+    --criticality high \
     --role developer \
     --output payment_dev_dashboard.json
 
@@ -200,6 +201,7 @@ python3 scripts/dashboard_generator.py \
 python3 scripts/dashboard_generator.py \
     --service-type web \
     --name "Customer Portal" \
+    --criticality high \
     --output portal_dashboard.json \
     --doc-output portal_docs.md
 ```
@@ -260,7 +262,7 @@ The `expected_outputs/` directory shows example outputs from each script:
 python3 scripts/slo_designer.py --input service-config.json --output slos.json
 
 # Validate alert configurations in pipeline
-python3 scripts/alert_optimizer.py --input alerts.json --analyze-only --report validation.html
+python3 scripts/alert_optimizer.py --input alerts.json --report validation.html --report-format html
 
 # Auto-generate dashboards for new services
 python3 scripts/dashboard_generator.py --input service-config.json --format grafana --output dashboard.json

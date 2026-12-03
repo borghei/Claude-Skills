@@ -70,8 +70,8 @@ md-slides, and design-system do not import from one another.
 
 ## Exit Code Contract
 
-`md-review` is a gate: it exits **2** on blocking findings, **1** on tool error,
-**0** on a clean pass. Its shipped `sample_article.md` contains deliberate defects
+`md-review` is a gate: it exits **1** on blocking findings, **2** on bad input
+(unreadable or malformed file), **0** on a clean pass. Its shipped `sample_article.md` contains deliberate defects
 so the failure path is demonstrable; `sample_article_clean.md` exercises the pass
 path. Both are intentional — a non-zero exit on the flawed sample is correct
 behaviour, not a broken example.

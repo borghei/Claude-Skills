@@ -67,7 +67,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Initial Regulatory Triage in 10 Minutes
 
 1. Write a 1-paragraph description of what your fintech does (who pays whom, in what form, who holds the funds)
-2. Run `python scripts/regulatory_trigger_checker.py business_description.txt`
+2. Run `python3 scripts/regulatory_trigger_checker.py business_description.txt`
 3. Use the output as input to a conversation with a fintech-licensed lawyer — never as the conclusion
 
 ### License vs. Partner Decision
@@ -124,21 +124,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### regulatory_trigger_checker.py
 
-Scans a business description for keywords and patterns that map to regulatory regimes in the US and EU. Output is a list of candidate triggers, **not** a legal opinion.
+Scans a business description for keywords that map to US and EU regulatory regimes. Each trigger quotes the sentence it came from, names the regulator, gives a concrete fix, and the top three are ranked as next actions (the ranking is an internal heuristic). A match inside a negated clause ("we do not hold customer funds") is ignored. Output is candidate triggers, **not** a legal opinion.
 
 ```bash
-python scripts/regulatory_trigger_checker.py business_description.txt
-python scripts/regulatory_trigger_checker.py business_description.txt --json
+python3 scripts/regulatory_trigger_checker.py assets/flawed_description.txt
+python3 scripts/regulatory_trigger_checker.py assets/flawed_description.txt --format json
 ```
 
-**Triggers detected:**
-- Money transmission (state-by-state US, e-money/payment institution EU)
-- Lending (CFPB, state lending licenses, EU consumer credit)
-- Securities (SEC broker-dealer, RIA, EU MiFID)
-- Banking / deposit-taking (OCC, FDIC, EU credit institution)
-- Payment services (PSD2 in EU, FCA in UK)
-- Cryptocurrency (FinCEN MSB, NYDFS BitLicense, MiCA in EU)
-- Custody of customer assets
+Real output (first lines):
+
+```text
+Regulatory trigger scan: read 58 words, 4 sentences
+
+1. Cryptocurrency / digital assets  [FinCEN MSB + NYDFS BitLicense + SEC + state regulators]
+   Quote: "Users can also buy bitcoin in the app and we offer a small loan against their balance."
+   Matched: bitcoin
+   Implication: Crypto businesses typically need FinCEN MSB registration and NYDFS BitLicense for NY operations. State money transmitter laws often apply. SEC may treat tokens as securities. EU MiCA applies in Europe.
+   Fix: Split fiat vs token flows; list each state/EU country served and check MSB registration, BitLicense (NY) and MiCA per flow.
+
+2. Lending (US)  [CFPB + state lending licenses]
+```
+
+**Exit codes:** `0` description is substantive and no trigger matched; `1` triggers found (act on them); `2` unusable input (missing, empty, binary, under 15 words, or no financial vocabulary at all). `--json` is kept as an alias for `--format json`.
+
+Samples: `assets/sample_description.txt` (exit 0), `assets/flawed_description.txt` (exit 1), `assets/malformed_description.txt` (exit 2).
+
+**Triggers detected:** money transmission, lending, securities, banking/deposit-taking, card issuing/acquiring, crypto, EU payment services, MiCA, custody, US consumer protection, financial data protection.
 
 ---
 
@@ -192,7 +203,7 @@ python scripts/regulatory_trigger_checker.py business_description.txt --json
 
 ## Integration Points
 
-- Pairs with `agents/c-level/cs-fundraising-advisor.md` (agent) — investors expect a clear regulatory architecture
-- Pairs with `engineering/cs-security-engineer` — fintech security goes beyond standard SaaS
+- Pairs with `c-level-advisor/agents/cs-ceo-advisor.md` (agent) — investors expect a clear regulatory architecture
+- Pairs with `engineering/agents/cs-security-engineer.md` (agent) — fintech security goes beyond standard SaaS
 - Pairs with `legal/` skills for contract / partner agreements
 - Pairs with `business-growth/pricing-strategy` — fintech pricing has unusual constraints (interchange, FX spread, float)

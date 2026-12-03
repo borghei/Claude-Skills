@@ -11,7 +11,7 @@ Read this when a tool misbehaves, when validating a design against the quality b
 | Swarm agents produce conflicting outputs | No consensus mechanism configured; agents act on stale shared state | Set `consensus_threshold` above 0.6 and implement event-driven communication with conflict resolution strategies |
 | Pipeline stage timeouts cascade downstream | A slow stage blocks the entire sequential chain with no backpressure handling | Add per-stage circuit breakers, increase `stage_timeout`, and implement buffered message queues between stages |
 | Generated Mermaid diagrams render incorrectly | Agent names contain special characters or spaces that break Mermaid syntax | Use snake_case agent names without special characters; the planner sanitizes names automatically |
-| Tool schema validation failures in production | Input schemas generated without sufficient constraints for edge-case data | Run `tool_schema_generator.py` with `--validate` to catch schema gaps before deployment |
+| Tool schema validation failures in production | Input schemas generated without sufficient constraints for edge-case data | Run `tool_schema_generator.py` (it reports description gaps by default) to catch schema gaps before deployment |
 | Evaluation report shows 0 throughput | Execution logs missing or malformed `start_time`/`end_time` fields | Ensure logs use ISO 8601 datetime format (e.g., `2026-01-15T10:30:00Z`) for all timestamp fields |
 
 ## Success Criteria
@@ -32,7 +32,7 @@ Read this when a tool misbehaves, when validating a design against the quality b
 
 **Usage:**
 ```bash
-python scripts/agent_planner.py <input_file> [-o OUTPUT] [--format {json,yaml,both}]
+python3 scripts/agent_planner.py <input_file> [-o OUTPUT] [--format {text,json,both}]
 ```
 
 **Parameters:**
@@ -45,7 +45,7 @@ python scripts/agent_planner.py <input_file> [-o OUTPUT] [--format {json,yaml,bo
 
 **Example:**
 ```bash
-python scripts/agent_planner.py requirements.json -o my_system --format both
+python3 scripts/agent_planner.py requirements.json -o my_system --format both
 ```
 
 **Output Formats:**
@@ -62,7 +62,7 @@ python scripts/agent_planner.py requirements.json -o my_system --format both
 
 **Usage:**
 ```bash
-python scripts/agent_evaluator.py <input_file> [-o OUTPUT] [--format {json,both}] [--detailed]
+python3 scripts/agent_evaluator.py <input_file> [-o OUTPUT] [--format {text,json,both}] [--detailed]
 ```
 
 **Parameters:**
@@ -76,7 +76,7 @@ python scripts/agent_evaluator.py <input_file> [-o OUTPUT] [--format {json,both}
 
 **Example:**
 ```bash
-python scripts/agent_evaluator.py execution_logs.json -o perf_report --format both --detailed
+python3 scripts/agent_evaluator.py execution_logs.json -o perf_report --format both --detailed
 ```
 
 **Output Formats:**
@@ -91,7 +91,7 @@ python scripts/agent_evaluator.py execution_logs.json -o perf_report --format bo
 
 **Usage:**
 ```bash
-python scripts/tool_schema_generator.py <input_file> [-o OUTPUT] [--format {json,both}] [--validate]
+python3 scripts/tool_schema_generator.py <input_file> [-o OUTPUT] [--format {text,json,both}]
 ```
 
 **Parameters:**
@@ -101,13 +101,12 @@ python scripts/tool_schema_generator.py <input_file> [-o OUTPUT] [--format {json
 | `input_file` | positional | Yes | -- | JSON file containing tool descriptions (array of objects with name, purpose, category, inputs, outputs, error_conditions, side_effects, idempotent, rate_limits, dependencies, examples, security_requirements) |
 | `-o`, `--output` | string | No | none: summary to stdout | Output file prefix for generated schema files; nothing is written without it |
 | `--format` | choice | No | `both` | Output format: `json` or `both` |
-| `--validate` | flag | No | off | Validate generated schemas against JSON Schema standards and report any issues |
 
 **Example:**
 ```bash
-python scripts/tool_schema_generator.py tools.json -o my_tools --format both --validate
+python3 scripts/tool_schema_generator.py tools.json -o my_tools --format both
 ```
 
 **Output Formats:**
 - `{prefix}.json` -- Complete tool schemas including OpenAI format, Anthropic format, validation rules, error responses, rate limits, and example usage for each tool
-- Console summary with schema count, validation results (when `--validate` is used), and any detected issues
+- Console summary with schema count, validation results, and any detected issues

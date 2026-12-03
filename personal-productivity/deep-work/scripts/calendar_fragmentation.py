@@ -6,6 +6,9 @@ the context-switch count, and the deep-work ratio against a target. For days
 that miss the target it searches single-meeting moves and proposes the one that
 buys back the most contiguous time. Deterministic: no clock reads, no network.
 
+Exit codes: 0 every day meets the target, 1 at least one day is fragmented,
+2 unusable input (missing file, bad JSON, empty calendar, bad time or date).
+
 Usage:
     python3 calendar_fragmentation.py --input assets/sample_calendar.json
     python3 calendar_fragmentation.py --input cal.json --min-block 120 --target 0.5 --format json
@@ -14,13 +17,17 @@ Usage:
 import argparse
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-# A block shorter than this cannot host real cognitive work: warmup alone eats 15-20 min.
+# Internal heuristic (not a measurement of the user): a block shorter than this is
+# assumed too short for deep work once warmup is paid. Override with --min-block.
 MIN_VIABLE_BLOCK_MIN = 90
-# Minutes of degraded output after an interruption before full re-immersion.
+# Source: a 2008 CHI field study of interrupted work (UC Irvine) reported about 23 min
+# to resume the original task. One study of office workers; treat as an estimate.
 INTERRUPTION_RECOVERY_MIN = 23
+# Internal heuristic for an individual contributor; managers should pass --target.
 DEFAULT_TARGET_RATIO = 0.40
 DEFAULT_DAY_START = "09:00"
 DEFAULT_DAY_END = "17:00"
@@ -35,7 +42,7 @@ def to_minutes(hhmm: str) -> int:
         total = int(hours) * 60 + int(minutes)
     except (ValueError, AttributeError):
         raise ValueError(f"bad time value {hhmm!r} — expected HH:MM")
-    if not 0 <= total <= 24 * 60:
+    if not (0 <= int(minutes) < 60 and 0 <= total <= 24 * 60):
         raise ValueError(f"time out of range: {hhmm!r}")
     return total
 
@@ -58,6 +65,28 @@ def load_events(path: Path) -> List[Dict[str, Any]]:
         events = data
     if not isinstance(events, list):
         raise ValueError("calendar must be a JSON list or an object with an 'events' list")
+    if not events:
+        raise ValueError("calendar has no events - nothing to analyse")
+    return events
+
+
+def validate_events(events: List[Any]) -> List[Dict[str, Any]]:
+    """Check every event has a real date, a start before its end; raise ValueError otherwise."""
+    for i, event in enumerate(events, 1):
+        if not isinstance(event, dict):
+            raise ValueError(f"event {i} is not an object: {event!r}")
+        for field in ("date", "start", "end"):
+            if field not in event:
+                raise ValueError(f"event {i} missing required field {field!r}: {event}")
+        try:
+            datetime.strptime(str(event["date"])[:10], "%Y-%m-%d")
+        except ValueError:
+            raise ValueError(f"event {i} has bad date {event['date']!r} - expected YYYY-MM-DD")
+        if to_minutes(event["end"]) <= to_minutes(event["start"]):
+            raise ValueError(
+                f"event {i} ({event.get('title', 'untitled')!r}) ends at or before it starts: "
+                f"{event['start']}-{event['end']}")
+        event["date"] = str(event["date"])[:10]
     return events
 
 
@@ -154,11 +183,17 @@ def analyse(
 ) -> Dict[str, Any]:
     """Score every day in the export and attach a reschedule proposal where needed."""
     by_day: Dict[str, List[Dict[str, Any]]] = {}
+    outside: List[str] = []
     for event in events:
-        for field in ("date", "start", "end"):
-            if field not in event:
-                raise KeyError(f"event missing required field {field!r}: {event}")
+        s_min, e_min = to_minutes(event["start"]), to_minutes(event["end"])
+        if e_min <= window[0] or s_min >= window[1]:
+            outside.append(f"{event['date']} {event['start']}-{event['end']} {event.get('title', 'untitled')}")
+            continue
         by_day.setdefault(str(event["date"]), []).append(event)
+    if not by_day:
+        raise ValueError(
+            f"all {len(events)} events fall outside the working window "
+            f"{to_hhmm(window[0])}-{to_hhmm(window[1])}; set --day-start/--day-end")
 
     days: List[Dict[str, Any]] = []
     for date in sorted(by_day):
@@ -166,6 +201,10 @@ def analyse(
         busy = [(to_minutes(e["start"]), to_minutes(e["end"])) for e in day_events]
         stats = score_day(busy, window, min_block)
         stats["date"] = date
+        stats["meetings"] = [
+            f"{e['start']}-{e['end']} {e.get('title', 'untitled')}" for e in
+            sorted(day_events, key=lambda e: to_minutes(e["start"]))]
+        stats["movable_meetings"] = [e.get("title", "untitled") for e in day_events if not e.get("fixed")]
         stats["meets_target"] = stats["deep_work_ratio"] >= target
         stats["proposal"] = None if stats["meets_target"] else propose_move(day_events, window, min_block)
         days.append(stats)
@@ -173,42 +212,73 @@ def analyse(
     total_deep = sum(d["deep_work_min"] for d in days)
     span = (window[1] - window[0]) * len(days)
     return {
+        "events_read": len(events),
+        "events_outside_window": outside,
+        "window": f"{to_hhmm(window[0])}-{to_hhmm(window[1])}",
         "days_analysed": len(days),
         "min_block_min": min_block,
         "target_ratio": target,
         "overall_deep_work_ratio": round(total_deep / span, 3) if span else 0.0,
         "days_meeting_target": sum(1 for d in days if d["meets_target"]),
         "total_recovery_cost_min": sum(d["recovery_cost_min"] for d in days),
+        "days_failing": sum(1 for d in days if not d["meets_target"]),
+        "verdict": "PASS" if all(d["meets_target"] for d in days) else
+                   f"FIX {sum(1 for d in days if not d['meets_target'])} fragmented day(s)",
         "days": days,
     }
 
 
+def next_actions(report: Dict[str, Any]) -> List[str]:
+    """Up to three actions, ranked by minutes of contiguous time recovered."""
+    actions: List[Tuple[int, str]] = []
+    for day in report["days"]:
+        if day["meets_target"]:
+            continue
+        p = day["proposal"]
+        if p:
+            actions.append((p["gain_min"],
+                f'{day["date"]}: move "{p["move"]}" {p["from"]} -> {p["to"]} '
+                f'(longest block {p["longest_block_before_min"]} -> {p["longest_block_after_min"]} min)'))
+        elif day["movable_meetings"]:
+            names = ", ".join(f'"{m}"' for m in day["movable_meetings"][:3])
+            actions.append((0, f'{day["date"]}: no single move helps; decline or delegate one of {names}'))
+        else:
+            actions.append((0, f'{day["date"]}: every meeting is marked fixed; ask the organiser of one to move it'))
+    actions.sort(key=lambda a: -a[0])
+    return [a[1] for a in actions[:3]]
+
+
 def output(report: Dict[str, Any], fmt: str) -> None:
     """Print the fragmentation report as text or JSON."""
+    report["next_actions"] = next_actions(report)
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    print(f"Calendar fragmentation — {report['days_analysed']} days")
+    print(f"Calendar fragmentation - read {report['events_read']} events over "
+          f"{report['days_analysed']} days (window {report['window']})")
+    if report["events_outside_window"]:
+        print(f"Ignored {len(report['events_outside_window'])} event(s) outside the window: "
+              + "; ".join(report["events_outside_window"][:3]))
     print(f"Deep-work ratio {report['overall_deep_work_ratio']:.0%} vs target {report['target_ratio']:.0%}"
           f" | {report['days_meeting_target']}/{report['days_analysed']} days on target")
-    print(f"Interruption recovery cost: {report['total_recovery_cost_min']} min "
-          f"({report['total_recovery_cost_min'] / 60:.1f} h) across the period")
+    print(f"Interruption recovery cost (estimate, {INTERRUPTION_RECOVERY_MIN} min per meeting): "
+          f"{report['total_recovery_cost_min']} min ({report['total_recovery_cost_min'] / 60:.1f} h)")
     print("-" * 68)
     print(f"{'date':<12}{'longest':>9}{'deep':>7}{'ratio':>8}{'mtgs':>6}{'switch':>8}  status")
     for day in report["days"]:
         status = "ok" if day["meets_target"] else "FRAGMENTED"
         print(f"{day['date']:<12}{day['longest_block_min']:>7} m{day['deep_work_min']:>6}"
               f"{day['deep_work_ratio']:>8.0%}{day['meeting_count']:>6}{day['context_switches']:>8}  {status}")
-    print()
-    for day in report["days"]:
-        p = day["proposal"]
-        if p:
-            verdict = "clears the threshold" if p["clears_threshold"] else "still short of a viable block"
-            print(f"{day['date']}: move \"{p['move']}\" {p['from']} -> {p['to']}")
-            print(f"    longest block {p['longest_block_before_min']} -> {p['longest_block_after_min']} min "
-                  f"(+{p['gain_min']}), {verdict}")
-        elif not day["meets_target"]:
-            print(f"{day['date']}: no single move helps — decline or delegate a meeting instead")
+    bad = [d for d in report["days"] if not d["meets_target"]]
+    for day in bad:
+        print(f"\n{day['date']} below {report['target_ratio']:.0%} ({day['deep_work_ratio']:.0%}); meetings:")
+        for m in day["meetings"]:
+            print(f"    {m}")
+    if report["next_actions"]:
+        print("\nNext actions (largest recovery first):")
+        for n, a in enumerate(report["next_actions"], 1):
+            print(f"  {n}. {a}")
+    print(f"\n{report['verdict']}")
 
 
 def main() -> None:
@@ -222,6 +292,7 @@ def main() -> None:
     parser.add_argument("--min-block", type=int, default=MIN_VIABLE_BLOCK_MIN, help=f"Minutes for a viable deep-work block (default: {MIN_VIABLE_BLOCK_MIN})")
     parser.add_argument("--target", type=float, default=DEFAULT_TARGET_RATIO, help=f"Target deep-work ratio 0-1 (default: {DEFAULT_TARGET_RATIO})")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = parser.parse_args()
 
     try:
@@ -233,10 +304,14 @@ def main() -> None:
         window = (to_minutes(args.day_start), to_minutes(args.day_end))
         if window[1] <= window[0]:
             raise ValueError("--day-end must be after --day-start")
-        output(analyse(load_events(path), window, args.min_block, args.target), args.format)
-    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        if args.min_block <= 0:
+            raise ValueError("--min-block must be positive")
+        report = analyse(validate_events(load_events(path)), window, args.min_block, args.target)
+    except (OSError, ValueError, KeyError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        sys.exit(2)
+    output(report, args.format)
+    sys.exit(0 if report["days_failing"] == 0 else 1)
 
 
 if __name__ == "__main__":

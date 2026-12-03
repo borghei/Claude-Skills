@@ -1,0 +1,5 @@
+Alice: We decided to go with the March 14 launch date.
+Bob: We should send the draft announcement at some point.
+Carol: Someone needs to update the pricing page, I guess.
+Alice: We will follow up with legal.
+Bob: Honestly the biggest problem is that onboarding takes way too long for new customers every single week.

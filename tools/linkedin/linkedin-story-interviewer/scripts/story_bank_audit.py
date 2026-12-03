@@ -8,15 +8,16 @@ agenda of questions for the next interview session. Works on a local file
 only; nothing is sent anywhere.
 
 Usage:
-    python3 story_bank_audit.py --input story_bank.json
+    python3 story_bank_audit.py story_bank.json
     python3 story_bank_audit.py --input story_bank.json --format json
-    python3 story_bank_audit.py --input story_bank.json \
+    python3 story_bank_audit.py story_bank.json \
         --min-per-pillar 4 --today 2026-10-07 --fail-on blocker
 
 Exit codes:
-    0  audit completed (and no finding reached the --fail-on level)
-    1  gate failed: a finding at or above --fail-on exists
-    2  bad input: file missing, unreadable, not JSON, or not a story bank
+    0  clean: no finding at or above --fail-on (default: fix; notes alone pass)
+    1  findings: a blocker or fix finding exists (see --fail-on)
+    2  unusable input: file missing, unreadable, not JSON, not a story bank,
+       or a bank with no entries
 """
 
 import argparse
@@ -57,6 +58,9 @@ def load_bank(path: Path) -> Dict[str, Any]:
     if not isinstance(data.get("pillars"), list) or not data["pillars"]:
         fail("the bank declares no 'pillars'. Add a list of two to five pillar "
              "names so coverage can be measured.")
+    if not data["entries"]:
+        fail("the bank has no entries, so there is nothing to audit. Run an "
+             "interview session first and record at least one entry.")
     if any(not isinstance(e, dict) for e in data["entries"]):
         fail("every item in 'entries' must be a JSON object.")
     return data
@@ -231,10 +235,10 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
+    print(f"VERDICT: {report['verdict']}")
     print(f"Story bank audit: {report['owner']} "
           f"(updated {report['updated'] or 'never'}, {report['sessions']} sessions)")
-    print(f"Entries: {report['entries']} total, {report['ready_entries']} ready   "
-          f"Verdict: {report['verdict']}")
+    print(f"Entries: {report['entries']} total, {report['ready_entries']} ready")
     print("Findings: " + ", ".join(f"{n} {s}" for s, n in report["counts"].items()))
     print("=" * 72)
     print(f"{'Pillar':<18}{'ready':>6}{'unused':>8}{'soft':>6}  kinds present")
@@ -249,9 +253,11 @@ def output(report: Dict[str, Any], fmt: str) -> None:
               f"{item['title']}\n          evidence: {item['evidence']}"
               f"\n          do: {item['action']}")
     print("-" * 72)
-    print("Next session agenda (ask one at a time, in this order):")
-    for number, item in enumerate(report["agenda"], start=1):
+    print("Next session agenda (ask one at a time, in this order; top 3):")
+    for number, item in enumerate(report["agenda"][:3], start=1):
         print(f"{number:>2}. {item['gap']}\n    ask: {item['ask']}")
+    if len(report["agenda"]) > 3:
+        print(f"    ({len(report['agenda']) - 3} more gaps in --format json, 'agenda')")
     if not report["agenda"]:
         print("    Nothing outstanding. Re-audit after the next role or project change.")
 
@@ -261,10 +267,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Validate a story bank file, report coverage per pillar "
                     "and list the gaps to interview for.",
-        epilog="Exit codes: 0 audit completed, 1 a finding reached --fail-on, "
-               "2 bad input.")
-    parser.add_argument("--input", required=True,
+        epilog="Exit codes: 0 clean, 1 a finding reached --fail-on, "
+               "2 unusable input.")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT",
                         help="Path to the story bank JSON file.")
+    parser.add_argument("--input", dest="input_opt",
+                        help="Same as the positional INPUT.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
     parser.add_argument("--min-per-pillar", type=int, default=3,
@@ -276,13 +284,23 @@ def main() -> None:
     parser.add_argument("--today", default=None,
                         help="Reference date YYYY-MM-DD for the staleness check "
                              "(default: system date); pass it for stable output.")
-    parser.add_argument("--fail-on", choices=["blocker", "fix"], default=None,
-                        help="Exit 1 if any finding at or above this level exists.")
+    parser.add_argument("--json", action="store_true",
+                        help="Alias for --format json.")
+    parser.add_argument("--fail-on", choices=["blocker", "fix", "note", "never"],
+                        default="fix",
+                        help="Exit 1 if any finding at or above this level exists "
+                             "(default: fix; 'never' always exits 0).")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    chosen = args.input_opt or args.input_pos
+    if not chosen:
+        fail("no story bank given. Pass the file path: story_bank_audit.py "
+             "story_bank.json")
     if args.min_per_pillar < 1 or args.stale_days < 1:
         fail("--min-per-pillar and --stale-days must be 1 or greater.")
     today = parse_day(args.today, "--today") if args.today else date.today()
-    path = Path(args.input)
+    path = Path(chosen)
     bank = load_bank(path)
     try:
         report = audit(bank, path, args.min_per_pillar, today, args.stale_days)
@@ -290,7 +308,7 @@ def main() -> None:
         fail(f"{path} has a field of the wrong type ({exc}). Compare it with "
              "assets/story_bank_template.json.")
     output(report, args.format)
-    if args.fail_on:
+    if args.fail_on != "never":
         limit = SEVERITY_RANK[args.fail_on]
         if any(SEVERITY_RANK[f["severity"]] <= limit for f in report["findings"]):
             sys.exit(1)

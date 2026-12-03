@@ -1,0 +1,9 @@
+NON-DISCLOSURE AGREEMENT
+
+This Agreement is between Acme Corp (the Disclosing Party) and the Receiving Party.
+
+1. Confidential Information means all information of any kind relating to the Disclosing Party, in oral, written, visual or electronic form, whether or not marked.
+
+2. The Receiving Party shall not compete with the Disclosing Party for two years and shall not solicit any employee of the Disclosing Party. The Receiving Party hereby assigns all right, title and interest in any feedback or work product to the Disclosing Party.
+
+3. The Receiving Party's obligations are perpetual and continue indefinitely. The Receiving Party shall indemnify and hold harmless the Disclosing Party and shall pay liquidated damages of $50,000 per breach. The Disclosing Party may audit the Receiving Party's systems at any time without notice.

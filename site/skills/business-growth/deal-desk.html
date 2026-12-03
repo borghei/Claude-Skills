@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Deal Desk - Claude Skills</title>
-  <meta name="description" content="Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing">
+  <meta name="description" content="Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/business-growth/deal-desk.html">
   <meta property="og:title" content="Deal Desk - Claude Skills">
-  <meta property="og:description" content="Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing">
+  <meta property="og:description" content="Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-growth/deal-desk.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Deal Desk", "description": "Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing deals for compliance.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/deal-desk.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Deal Desk", "description": "Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a CRM export (time-to-decision, SLA breaches, bottleneck approvers), or when standing up a deal desk and its approval-threshold matrix.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/deal-desk.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Deal Desk</h1>
-    <p class="page-subtitle">Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing deals for compliance.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a CRM export (time-to-decision, SLA breaches, bottleneck approvers), or when standing up a deal desk and its approval-threshold matrix.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">deal-desk</span><span class="tag">sales-operations</span><span class="tag">discount-approval</span><span class="tag">commercial-operations</span><span class="tag">contract-review</span><span class="tag">deal-velocity</span><span class="tag">gtm</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Deal Desk (Business &amp; Growth domain).
 
-Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing deals for compliance.
+Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a CRM export (time-to-decision, SLA breaches, bottleneck approvers), or when standing up a deal desk and its approval-threshold matrix.
 
 End-to-end deal-desk operational practice: charter, approval thresholds, deal-review packet design, routing automation, velocity analysis, and the governance that turns &quot;every deal is a snowflake&quot; into &quot;we close non-standard deals in 48 hours predictably.&quot; This skill is provider-agnostic: works whet
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Deal Desk (Business &amp; Growth domain).
 
-Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing deals for compliance.
+Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a CRM export (time-to-decision, SLA breaches, bottleneck approvers), or when standing up a deal desk and its approval-threshold matrix.
 
 End-to-end deal-desk operational practice: charter, approval thresholds, deal-review packet design, routing automation, velocity analysis, and the governance that turns &quot;every deal is a snowflake&quot; into &quot;we close non-standard deals in 48 hours predictably.&quot; This skill is provider-agnostic: works whet
 
@@ -601,11 +603,11 @@ The matrix defines: for each deal characteristic (discount %, contract length, c
 | Discount 30-40% | | | | ✓ | | | |
 | Discount 40-50% | | | | | ✓ | | |
 | Discount &gt; 50% | | | | | | | ✓ |
-| ACV &gt; $250k | | ✓ | | | | | |
+| ACV &gt; $250k (script default) | | ✓ | | | | | |
 | ACV &gt; $1M | | | | ✓ | | | |
 | ACV &gt; $5M | | | | | | | ✓ |
-| Multi-year &gt; 12mo standard | | ✓ | | | | | |
-| Non-standard payment terms | | | | | | ✓ | |
+| Contract &gt; 12 / 24 / 36 months (script default: Sales Manager / Director / VP Sales) | | ✓ | | | | | |
+| Payment terms beyond Net 30 (script default: &gt;30 Sales Manager, &gt;45 Director, &gt;60 CFO) | | | | | | ✓ | |
 | Custom SLA / penalties | | | | (with CCO) | | | |
 | Custom legal language | | | | | | | (Legal must concur) |
 | MSA red-line on liability cap | | | | | | | (Legal must concur) |
@@ -620,7 +622,7 @@ Customize per company stage, ACV distribution, and authority preference (some or
 
 When multiple non-standard items apply, **the highest required approver applies.** A $1M deal at 25% discount with custom SLA needs VP Sales (ACV) AND Director (discount) AND VP Sales+CCO (custom SLA) → effectively requires VP Sales sign-off + CCO + Legal concurrence.
 
-Use `scripts/discount_authority_router.py --deal deal.yaml` to compute the required approvers for any deal.
+Use `python3 scripts/discount_authority_router.py deal.yaml` to compute the required approvers for any deal. The tier values in the script are a heuristic template, not an external benchmark; override them with `--matrix`.
 
 See [references/approval-thresholds-and-routing.md](references/approval-thresholds-and-routing.md) for the full matrix design guide, regional variants, escalation paths, and routing automation patterns.
 
@@ -692,7 +694,7 @@ Every non-standard deal gets a packet. Without it, approvers ask the same questi
 - Payment must close by &lt;date&gt;
 ```
 
-Use `scripts/deal_review_packet.py --deal deal.yaml` to generate this packet from a deal spec.
+Use `python3 scripts/deal_review_packet.py deal.yaml` to generate this packet from a deal spec.
 
 ---
 
@@ -712,7 +714,7 @@ A slow deal desk strangles sales. Measure and tune.
 | % approved (high approval rate may mean threshold too low) | 60-80% | &gt; 95% or &lt; 40% |
 | Discount-on-discount: deals where customer negotiated up after deal-desk approval | &lt; 10% | &gt; 30% |
 
-Run `scripts/deal_velocity_analyzer.py --deals deals.csv` to compute these from a CRM export.
+Run `python3 scripts/deal_velocity_analyzer.py deals.csv` to compute these from a CRM export. These thresholds are internal rules of thumb, not published benchmarks.
 
 ### Common bottlenecks
 
@@ -803,15 +805,43 @@ Thresholds drift. Quarterly:
 
 ---
 
-## Tooling outputs
+## Tooling
+
+Three stdlib-only commands (plus the shared library `scripts/deal_common.py`). All accept the input as a positional file or `--deal` / `--deals`, `--format text|json` (`--json` is an alias) and `--output FILE`.
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/deal_review_packet.py` | Deal spec YAML | Markdown deal-review packet with summary, financials, strategic value, risk, approver list, recommendation template |
-| `scripts/discount_authority_router.py` | Deal spec YAML + approval matrix YAML | Required approver(s), routing order, escalation path, SLA-aware ordering |
-| `scripts/deal_velocity_analyzer.py` | CSV of deals from CRM export | Median / p90 time-to-decision, aging dashboard, approver bottleneck identification, discount-on-discount analysis |
+| `scripts/deal_review_packet.py` | deal YAML | Markdown packet: summary, standard vs requested, financials, approvers, findings (missing intake fields, conflicts) |
+| `scripts/discount_authority_router.py` | deal YAML, optional matrix YAML | Required approvers in routing order, each traced to the deal field that triggered it |
+| `scripts/deal_velocity_analyzer.py` | CRM CSV (`deal_id`, `submitted_at` required; `decision_at`, `approval_status`, `approver`, `discount_pct`, `acv`, `sla_target_business_days` optional) | Median/p90 time-to-decision, approval rate, SLA breaches, per-approver bottlenecks, aging, discount outliers |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+### Deal YAML fields
+
+`deal_id`, `customer` (`name`, `industry`, `size_employees`, `region`), `standard_acv`, `requested_acv`, `discount_pct`, `contract_length_months`, `payment_terms` (e.g. `Net 45`), `close_by_date`, `gross_margin_pct` (fraction, 0.78), `expected_renewal_years`, `custom_legal_terms`, `custom_sla`, `mfn_requested`, `liability_cap_multiplier`, `custom_security_commitments`, `custom_integration_required`, `justification` (`customer_reason`, `our_reason`, `alternatives`), `strategic`, `risk`. See `assets/sample_deal.yaml`.
+
+Rules the tools follow: the discount is derived from `standard_acv` and `requested_acv` when both are present (a conflicting `discount_pct` is reported); a missing field is listed as missing and never defaulted or routed on; the packet and the router share one set of routing rules. Matrix files use `- above: &lt;n&gt;` / `approver: &lt;role&gt;` maps (see `assets/sample_matrix.yaml`). Business days are Monday to Friday and do not exclude public holidays.
+
+### Real run
+
+```bash
+python3 scripts/deal_review_packet.py assets/flawed_deal.yaml
+```
+
+```
+- Requested ACV: $700,000 (standard $1,200,000, 41.7% off standard)
+...
+- [discount conflicts with ACVs] `discount_pct: 15 but standard_acv 1,200,000 -&gt; requested_acv 700,000 = 41.7%` -&gt; fix: routing uses the ACV-derived 41.7%; correct discount_pct or the ACVs
+- [missing intake field] `payment_terms` -&gt; fix: add &#x27;payment_terms&#x27; to the deal YAML; approvers will ask for it otherwise
+FIX 5 issue(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: packet complete / deal routed with no data problems / no velocity findings |
+| 1 | Findings: missing or conflicting deal fields, or velocity thresholds breached (output is still produced) |
+| 2 | Unusable input: missing, unreadable, empty or wrong-shape file (one-line message) |
 
 ---
 
@@ -820,8 +850,8 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 **In Scope:**
 - A deal-desk charter template covering scope, SLAs, intake fields, decision inputs, outputs, team and metrics
 - An approval threshold matrix with a stacking rule, and required-approver routing from a deal YAML and optional matrix YAML via `scripts/discount_authority_router.py`
-- Deal-review packet generation from a deal spec via `scripts/deal_review_packet.py`
-- Velocity analysis from a CRM CSV export via `scripts/deal_velocity_analyzer.py`: median and p90 time-to-decision, approval rate, approver bottlenecks, aging deals and discount outliers
+- Deal-review packet generation from a deal spec via `scripts/deal_review_packet.py`, with missing-field and conflict findings
+- Velocity analysis from a CRM CSV export via `scripts/deal_velocity_analyzer.py`: median and p90 time-to-decision, approval rate, approver bottlenecks, aging deals and discount outliers (discount-on-discount is not computed; it needs approval-history data the CSV does not carry)
 - Workflows for per-deal review, standing up a desk, performance audits and quarterly threshold reviews
 
 **Out of Scope:**
@@ -833,7 +863,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 
 **Important Caveats:**
 - The scripts read YAML and CSV files you prepare. They do not connect to a CRM or CPQ tool and do not send approval requests to anyone. Their built-in YAML parser handles simple maps and lists only.
-- The default matrix bands, SLAs and velocity benchmarks are generic templates. Calibrate them to your company stage, ACV mix and authority structure.
+- The default matrix bands, SLAs and velocity thresholds are internal heuristics, not published benchmarks. Calibrate them to your company stage, ACV mix and authority structure.
 - The packet&#x27;s recommendation section is a template. The decision stays with the approvers named in the matrix, and the financial figures are only as accurate as the deal inputs.
 
 ---
@@ -883,7 +913,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Deal Desk&quot;**
-   - Description: &quot;Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing deals for compliance.&quot;
+   - Description: &quot;Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a CRM export (time-to-decision, SLA breaches, bottleneck approvers), or when standing up a deal desk and its approval-threshold matrix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1036,11 +1066,11 @@ The matrix defines: for each deal characteristic (discount %, contract length, c
 | Discount 30-40% | | | | ✓ | | | |
 | Discount 40-50% | | | | | ✓ | | |
 | Discount &gt; 50% | | | | | | | ✓ |
-| ACV &gt; $250k | | ✓ | | | | | |
+| ACV &gt; $250k (script default) | | ✓ | | | | | |
 | ACV &gt; $1M | | | | ✓ | | | |
 | ACV &gt; $5M | | | | | | | ✓ |
-| Multi-year &gt; 12mo standard | | ✓ | | | | | |
-| Non-standard payment terms | | | | | | ✓ | |
+| Contract &gt; 12 / 24 / 36 months (script default: Sales Manager / Director / VP Sales) | | ✓ | | | | | |
+| Payment terms beyond Net 30 (script default: &gt;30 Sales Manager, &gt;45 Director, &gt;60 CFO) | | | | | | ✓ | |
 | Custom SLA / penalties | | | | (with CCO) | | | |
 | Custom legal language | | | | | | | (Legal must concur) |
 | MSA red-line on liability cap | | | | | | | (Legal must concur) |
@@ -1055,7 +1085,7 @@ Customize per company stage, ACV distribution, and authority preference (some or
 
 When multiple non-standard items apply, **the highest required approver applies.** A $1M deal at 25% discount with custom SLA needs VP Sales (ACV) AND Director (discount) AND VP Sales+CCO (custom SLA) → effectively requires VP Sales sign-off + CCO + Legal concurrence.
 
-Use `scripts/discount_authority_router.py --deal deal.yaml` to compute the required approvers for any deal.
+Use `python3 scripts/discount_authority_router.py deal.yaml` to compute the required approvers for any deal. The tier values in the script are a heuristic template, not an external benchmark; override them with `--matrix`.
 
 See [references/approval-thresholds-and-routing.md](references/approval-thresholds-and-routing.md) for the full matrix design guide, regional variants, escalation paths, and routing automation patterns.
 
@@ -1127,7 +1157,7 @@ Every non-standard deal gets a packet. Without it, approvers ask the same questi
 - Payment must close by &lt;date&gt;
 ```
 
-Use `scripts/deal_review_packet.py --deal deal.yaml` to generate this packet from a deal spec.
+Use `python3 scripts/deal_review_packet.py deal.yaml` to generate this packet from a deal spec.
 
 ---
 
@@ -1147,7 +1177,7 @@ A slow deal desk strangles sales. Measure and tune.
 | % approved (high approval rate may mean threshold too low) | 60-80% | &gt; 95% or &lt; 40% |
 | Discount-on-discount: deals where customer negotiated up after deal-desk approval | &lt; 10% | &gt; 30% |
 
-Run `scripts/deal_velocity_analyzer.py --deals deals.csv` to compute these from a CRM export.
+Run `python3 scripts/deal_velocity_analyzer.py deals.csv` to compute these from a CRM export. These thresholds are internal rules of thumb, not published benchmarks.
 
 ### Common bottlenecks
 
@@ -1238,15 +1268,43 @@ Thresholds drift. Quarterly:
 
 ---
 
-## Tooling outputs
+## Tooling
+
+Three stdlib-only commands (plus the shared library `scripts/deal_common.py`). All accept the input as a positional file or `--deal` / `--deals`, `--format text|json` (`--json` is an alias) and `--output FILE`.
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/deal_review_packet.py` | Deal spec YAML | Markdown deal-review packet with summary, financials, strategic value, risk, approver list, recommendation template |
-| `scripts/discount_authority_router.py` | Deal spec YAML + approval matrix YAML | Required approver(s), routing order, escalation path, SLA-aware ordering |
-| `scripts/deal_velocity_analyzer.py` | CSV of deals from CRM export | Median / p90 time-to-decision, aging dashboard, approver bottleneck identification, discount-on-discount analysis |
+| `scripts/deal_review_packet.py` | deal YAML | Markdown packet: summary, standard vs requested, financials, approvers, findings (missing intake fields, conflicts) |
+| `scripts/discount_authority_router.py` | deal YAML, optional matrix YAML | Required approvers in routing order, each traced to the deal field that triggered it |
+| `scripts/deal_velocity_analyzer.py` | CRM CSV (`deal_id`, `submitted_at` required; `decision_at`, `approval_status`, `approver`, `discount_pct`, `acv`, `sla_target_business_days` optional) | Median/p90 time-to-decision, approval rate, SLA breaches, per-approver bottlenecks, aging, discount outliers |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+### Deal YAML fields
+
+`deal_id`, `customer` (`name`, `industry`, `size_employees`, `region`), `standard_acv`, `requested_acv`, `discount_pct`, `contract_length_months`, `payment_terms` (e.g. `Net 45`), `close_by_date`, `gross_margin_pct` (fraction, 0.78), `expected_renewal_years`, `custom_legal_terms`, `custom_sla`, `mfn_requested`, `liability_cap_multiplier`, `custom_security_commitments`, `custom_integration_required`, `justification` (`customer_reason`, `our_reason`, `alternatives`), `strategic`, `risk`. See `assets/sample_deal.yaml`.
+
+Rules the tools follow: the discount is derived from `standard_acv` and `requested_acv` when both are present (a conflicting `discount_pct` is reported); a missing field is listed as missing and never defaulted or routed on; the packet and the router share one set of routing rules. Matrix files use `- above: &lt;n&gt;` / `approver: &lt;role&gt;` maps (see `assets/sample_matrix.yaml`). Business days are Monday to Friday and do not exclude public holidays.
+
+### Real run
+
+```bash
+python3 scripts/deal_review_packet.py assets/flawed_deal.yaml
+```
+
+```
+- Requested ACV: $700,000 (standard $1,200,000, 41.7% off standard)
+...
+- [discount conflicts with ACVs] `discount_pct: 15 but standard_acv 1,200,000 -&gt; requested_acv 700,000 = 41.7%` -&gt; fix: routing uses the ACV-derived 41.7%; correct discount_pct or the ACVs
+- [missing intake field] `payment_terms` -&gt; fix: add &#x27;payment_terms&#x27; to the deal YAML; approvers will ask for it otherwise
+FIX 5 issue(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: packet complete / deal routed with no data problems / no velocity findings |
+| 1 | Findings: missing or conflicting deal fields, or velocity thresholds breached (output is still produced) |
+| 2 | Unusable input: missing, unreadable, empty or wrong-shape file (one-line message) |
 
 ---
 
@@ -1255,8 +1313,8 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 **In Scope:**
 - A deal-desk charter template covering scope, SLAs, intake fields, decision inputs, outputs, team and metrics
 - An approval threshold matrix with a stacking rule, and required-approver routing from a deal YAML and optional matrix YAML via `scripts/discount_authority_router.py`
-- Deal-review packet generation from a deal spec via `scripts/deal_review_packet.py`
-- Velocity analysis from a CRM CSV export via `scripts/deal_velocity_analyzer.py`: median and p90 time-to-decision, approval rate, approver bottlenecks, aging deals and discount outliers
+- Deal-review packet generation from a deal spec via `scripts/deal_review_packet.py`, with missing-field and conflict findings
+- Velocity analysis from a CRM CSV export via `scripts/deal_velocity_analyzer.py`: median and p90 time-to-decision, approval rate, approver bottlenecks, aging deals and discount outliers (discount-on-discount is not computed; it needs approval-history data the CSV does not carry)
 - Workflows for per-deal review, standing up a desk, performance audits and quarterly threshold reviews
 
 **Out of Scope:**
@@ -1268,7 +1326,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 
 **Important Caveats:**
 - The scripts read YAML and CSV files you prepare. They do not connect to a CRM or CPQ tool and do not send approval requests to anyone. Their built-in YAML parser handles simple maps and lists only.
-- The default matrix bands, SLAs and velocity benchmarks are generic templates. Calibrate them to your company stage, ACV mix and authority structure.
+- The default matrix bands, SLAs and velocity thresholds are internal heuristics, not published benchmarks. Calibrate them to your company stage, ACV mix and authority structure.
 - The packet&#x27;s recommendation section is a template. The decision stays with the approvers named in the matrix, and the financial figures are only as accurate as the deal inputs.
 
 ---
@@ -1318,7 +1376,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Deal Desk&quot;**
-   - Description: &quot;Deal desk: reviews, approves, and structures non-standard sales deals. Use when standing up a deal desk, building approval-threshold matrices, designing deal-review packets, routing deals, or auditing deals for compliance.&quot;
+   - Description: &quot;Deal desk: reviews, approves, and structures non-standard sales deals. Use when you need the required approvers for a specific deal, a deal-review packet built from a deal YAML, a velocity audit of a CRM export (time-to-decision, SLA breaches, bottleneck approvers), or when standing up a deal desk and its approval-threshold matrix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1379,7 +1437,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-growth/deal-desk/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: design and analyze the financial structure of go-to-market channels. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Commercial policy: the governance framework defining what terms sales can offer and what...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis covering product teardowns, 12-dimension scoring rubric, feature...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Create competitor comparison and alternative pages for SEO and sales enablement. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Generate business documents — contracts, proposals, SOWs, NDAs, MSAs — with jurisdiction-aware...</p></a></div>
+  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: model the net contribution of a deal per channel, check a partner tier...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis: 12-dimension evidence-backed scoring, feature comparison...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Plan, write and check competitor comparison and alternative pages for SEO and sales enablement;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Draft contracts, proposals, SOWs, NDAs and MSAs with jurisdiction-aware clauses (US, EU, UK,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-growth/deal-desk/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

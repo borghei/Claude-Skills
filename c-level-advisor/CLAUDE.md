@@ -50,7 +50,7 @@ This guide covers the 31 production-ready C-level advisory skills for strategic 
 
 **Usage:**
 ```bash
-python ceo-advisor/scripts/strategy_analyzer.py
+python3 ceo-advisor/scripts/strategy_analyzer.py ceo-advisor/assets/sample_company.json
 ```
 
 ### Decision-Making Frameworks
@@ -85,7 +85,7 @@ python ceo-advisor/scripts/strategy_analyzer.py
 
 **Usage:**
 ```bash
-python cto-advisor/scripts/tech_debt_analyzer.py
+python3 cto-advisor/scripts/tech_debt_analyzer.py cto-advisor/assets/sample_system.json
 ```
 
 ### Technical Decision Frameworks
@@ -103,16 +103,16 @@ python cto-advisor/scripts/tech_debt_analyzer.py
 
 ```bash
 # 1. Market analysis
-python competitive-intel/scripts/market_landscape_mapper.py --input market-data.json
+python3 competitive-intel/scripts/market_landscape_mapper.py --input competitive-intel/assets/sample_landscape.json
 
 # 2. SWOT analysis
-python competitive-intel/scripts/swot_analyzer.py --input swot-data.json
+python3 competitive-intel/scripts/swot_analyzer.py --input competitive-intel/assets/sample_swot.json
 
 # 3. Strategy formulation
-python ceo-advisor/scripts/strategy_analyzer.py
+python3 ceo-advisor/scripts/strategy_analyzer.py ceo-advisor/assets/sample_company.json
 
 # 4. OKR cascade (link to product-strategist)
-python ../product-team/product-strategist/scripts/okr_cascade_generator.py growth
+python3 ../product-team/product-strategist/scripts/okr_cascade_generator.py ../product-team/product-strategist/assets/sample_okrs.json
 ```
 
 ### Workflow 2: Technical Strategy (CTO)
@@ -123,7 +123,7 @@ python ../product-team/product-strategist/scripts/okr_cascade_generator.py growt
 # 2. Architecture decision: record it as an ADR (format: cto-advisor/references/architecture_decision_records.md)
 
 # 3. Team capacity planning
-python vpe-advisor/scripts/eng_capacity_planner.py --input team-data.json
+python3 vpe-advisor/scripts/eng_capacity_planner.py --input vpe-advisor/assets/sample_capacity.json
 
 # 4. Engineering roadmap: sequence priorities against the capacity projection from step 3
 ```

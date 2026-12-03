@@ -1,45 +1,7 @@
-{
-  "space": "Engineering Team",
-  "pages": [
-    {
-      "title": "Onboarding Guide",
-      "labels": [
-        "onboarding",
-        "guide",
-        "engineering"
-      ]
-    },
-    {
-      "title": "API Reference",
-      "labels": [
-        "api",
-        "reference",
-        "Engineering"
-      ]
-    },
-    {
-      "title": "Sprint 23 Retro",
-      "labels": [
-        "sprint",
-        "retro"
-      ]
-    },
-    {
-      "title": "Old Design Doc",
-      "labels": [
-        "design doc"
-      ]
-    },
-    {
-      "title": "Quick Notes",
-      "labels": []
-    },
-    {
-      "title": "Architecture Overview",
-      "labels": [
-        "architecture",
-        "reference"
-      ]
-    }
-  ]
-}
+{"space":"Platform Docs","pages":[
+{"title":"Database failover runbook","labels":["runbook","database"]},
+{"title":"Cache flush runbook","labels":["runbook","cache"]},
+{"title":"Queue drain runbook","labels":["runbook","cache"]},
+{"title":"Atlas design decisions","labels":["design","atlas"]},
+{"title":"Atlas API contract","labels":["design","atlas"]},
+{"title":"Backup restore runbook","labels":["runbook","database"]}]}

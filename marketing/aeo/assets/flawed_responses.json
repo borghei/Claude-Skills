@@ -1,0 +1,11 @@
+[
+  {"query": "best invoicing tool for freelancers", "llm": "ChatGPT",
+   "response": "Globex is the leading option for freelancers. Initech is cheaper. Acme is outdated and not recommended for new users.",
+   "citations": ["https://globex.com/freelancers"]},
+  {"query": "invoicing software with recurring billing", "llm": "Perplexity",
+   "response": "Globex and Initech both support recurring billing.",
+   "citations": ["https://globex.com/recurring"]},
+  {"query": "how to send an invoice in the EU", "llm": "Claude",
+   "response": "Acme offers VAT fields, according to a comparison site.",
+   "citations": ["https://example.org/vat-comparison"]}
+]

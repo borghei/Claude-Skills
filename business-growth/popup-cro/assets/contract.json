@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/popup_strategy_auditor.py",
+      "args": [
+        "assets/sample_popups.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/popup_strategy_auditor.py",
+      "args": [
+        "assets/flawed_popups.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/popup_strategy_auditor.py",
+      "args": [
+        "assets/malformed_popups.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/popup_strategy_auditor.py",
+      "args": [
+        "assets/flawed_popups.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/popup_ab_test_calculator.py",
+      "args": [
+        "assets/sample_ab_test.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/popup_ab_test_calculator.py",
+      "args": [
+        "assets/flawed_ab_test.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/popup_ab_test_calculator.py",
+      "args": [
+        "assets/malformed_ab_test.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/popup_ab_test_calculator.py",
+      "args": [
+        "assets/flawed_ab_test.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/popup_roi_estimator.py",
+      "args": [
+        "assets/sample_roi.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/popup_roi_estimator.py",
+      "args": [
+        "assets/flawed_roi.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/popup_roi_estimator.py",
+      "args": [
+        "assets/malformed_roi.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/popup_roi_estimator.py",
+      "args": [
+        "assets/flawed_roi.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

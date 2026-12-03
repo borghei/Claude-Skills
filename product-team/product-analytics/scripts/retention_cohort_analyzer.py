@@ -1,256 +1,210 @@
 #!/usr/bin/env python3
 """
-retention_cohort_analyzer.py — Compute retention rates from cohort tables,
-classify curve shape, and surface cohort-level alerts.
+retention_cohort_analyzer.py - retention rates, trend and curve shape from a cohort table.
 
-Reads a JSON of cohort tables (raw counts per cohort week per offset);
-computes percentage retention, identifies trend (improving / stable /
-deteriorating), classifies curve shape (smile, slow-decay, leaky bucket,
-steep, rising); flags alerts.
+Reads raw counts per cohort per offset, computes retention %, classifies the
+latest usable curve, compares cohorts at one anchor offset and flags cohorts
+that sit well below the median. Thresholds are internal heuristics (stated in
+each finding), not published benchmarks.
 
-Stdlib only. JSON or markdown output.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python3 retention_cohort_analyzer.py --input retention.json
-    python3 retention_cohort_analyzer.py --input retention.json --format markdown
+    python3 retention_cohort_analyzer.py assets/sample_retention.json
+    python3 retention_cohort_analyzer.py --input retention.json --format json --anchor 4
 
 Input schema:
 {
-  "as_of": "2026-05-27",
-  "product_name": "Acme",
-  "cohort_unit": "week",            # week|day|month
-  "anchor_offsets": [0, 1, 2, 4, 8, 12],
+  "product_name": "Acme", "as_of": "2026-05-27",
+  "cohort_unit": "week",                  # day|week|month
+  "anchor_offsets": [0, 1, 2, 4, 8, 12],  # required, ascending, same unit as cohort_unit
   "cohorts": [
-      {
-          "cohort_label": "2026-01-01",
-          "size": 1000,
-          "counts_by_offset": [1000, 400, 320, 240, 220, 200]
-      }
+    {"cohort_label": "2026-01-01", "size": 1000,
+     "counts_by_offset": [1000, 400, 320, 240, 220, 200]}   # may be shorter: unobserved
   ]
 }
 """
-
 from __future__ import annotations
 
-import argparse
-import json
 import sys
-from dataclasses import dataclass, field
-from pathlib import Path
+import argparse
 from typing import Any
 
+import common
+from common import Unusable, finding, is_num
 
-@dataclass
-class CohortResult:
-    cohort_label: str
-    size: int
-    rates_by_offset: dict[int, float] = field(default_factory=dict)
-
-
-def compute_rates(cohort: dict[str, Any], offsets: list[int]) -> CohortResult:
-    size = int(cohort.get("size", 0) or 0)
-    counts = cohort.get("counts_by_offset", []) or []
-    rates: dict[int, float] = {}
-    for i, off in enumerate(offsets):
-        if i < len(counts) and size > 0:
-            rates[off] = round((counts[i] / size) * 100, 1)
-        else:
-            rates[off] = -1  # sentinel for "not yet observed"
-    return CohortResult(
-        cohort_label=cohort.get("cohort_label", ""),
-        size=size,
-        rates_by_offset=rates,
-    )
+UNITS = {"day": "D", "week": "W", "month": "M"}
+DROP = 5.0      # pp below median that flags a cohort (heuristic)
+TREND = 3.0     # pp change that counts as a trend (heuristic)
 
 
-def classify_shape(rates: dict[int, float]) -> tuple[str, str]:
-    """Return (shape_label, diagnosis)."""
-    sorted_offsets = sorted(o for o, r in rates.items() if r >= 0)
-    if len(sorted_offsets) < 3:
-        return ("insufficient_data", "Need at least 3 observation points")
+def median(xs: list[float]) -> float:
+    s = sorted(xs)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
 
-    values = [rates[o] for o in sorted_offsets]
-    first = values[0]
-    last = values[-1]
-    mid_idx = len(values) // 2
-    mid = values[mid_idx]
-    second_half = values[mid_idx:]
 
-    # Rising: last > mid by meaningful amount
+def validate(state: Any) -> tuple[str, list[int], list[dict[str, Any]], list[dict[str, str]]]:
+    if not isinstance(state, dict):
+        raise Unusable("top level must be a JSON object with 'anchor_offsets' and 'cohorts'")
+    unit = state.get("cohort_unit", "week")
+    if unit not in UNITS:
+        raise Unusable(f"cohort_unit '{unit}' must be one of day, week, month")
+    offs = state.get("anchor_offsets")
+    if (not isinstance(offs, list) or not offs or not all(isinstance(o, int) and not isinstance(o, bool) and o >= 0 for o in offs)
+            or offs != sorted(set(offs))):
+        raise Unusable("'anchor_offsets' must be a non-empty ascending list of non-negative integers")
+    cohorts = state.get("cohorts")
+    if not isinstance(cohorts, list) or not cohorts:
+        raise Unusable("'cohorts' must be a non-empty list")
+    issues: list[dict[str, str]] = []
+    good: list[dict[str, Any]] = []
+    for i, c in enumerate(cohorts):
+        label = str(c.get("cohort_label", f"#{i + 1}")) if isinstance(c, dict) else f"#{i + 1}"
+        if not isinstance(c, dict):
+            issues.append(finding("fail", f"cohort {label}", repr(c)[:60], "cohort must be an object",
+                                  "supply {cohort_label, size, counts_by_offset}"))
+            continue
+        size, counts = c.get("size"), c.get("counts_by_offset")
+        if not is_num(size) or size <= 0:
+            issues.append(finding("fail", f"cohort {label}", f"size={size!r}", "size must be a positive number",
+                                  "set size to the number of users who entered the cohort"))
+            continue
+        if not isinstance(counts, list) or not counts or not all(is_num(x) and x >= 0 for x in counts):
+            issues.append(finding("fail", f"cohort {label}", f"counts_by_offset={counts!r}"[:70],
+                                  "counts must be a non-empty list of non-negative numbers",
+                                  "export retained-user counts per offset; leave unobserved offsets off the end"))
+            continue
+        if len(counts) > len(offs):
+            issues.append(finding("fail", f"cohort {label}", f"{len(counts)} counts for {len(offs)} offsets",
+                                  "more counts than anchor_offsets",
+                                  "trim counts or add the missing offsets to anchor_offsets"))
+            continue
+        bad = [(o, n) for o, n in zip(offs, counts) if n > size]
+        if bad:
+            issues.append(finding("fail", f"cohort {label}", f"offset {bad[0][0]}: {bad[0][1]} retained of size {size}",
+                                  "retained users exceed cohort size (retention above 100%)",
+                                  "check the cohort definition or dedupe users; counts must be unique users"))
+            continue
+        if counts[0] != size and offs[0] == 0:
+            issues.append(finding("warn", f"cohort {label}", f"offset 0 count {counts[0]} vs size {size}",
+                                  "offset 0 should equal cohort size", "set size to the offset-0 count or fix the export"))
+        good.append({"label": label, "size": size, "counts": counts})
+    return unit, offs, good, issues
+
+
+def classify_shape(values: list[float]) -> tuple[str, str]:
+    first, last = values[0], values[-1]
+    mid = values[len(values) // 2]
+    drop_first_half = (first - mid) / max(first, 1) * 100
     if last > mid + 5 and last > first * 0.5:
-        return ("rising", "Network effects or rising engagement; rare and healthy")
-
-    # Smile / power-law: drops fast then flattens
-    drop_pct_first_half = ((first - mid) / max(first, 1)) * 100
-    if drop_pct_first_half > 50 and last >= mid * 0.85:
-        return ("smile", "Power-law smile; strong PMF in retained users")
-
-    # Linear / leaky bucket
-    if last < first * 0.2 and all(values[i] > values[i+1] for i in range(len(values)-1)):
-        return ("leaky_bucket", "Linear decline; users keep churning; no flatten")
-
-    # Steep then near zero
+        return "rising", "retention rises late; check for reactivation or network effects"
+    if drop_first_half > 50 and last >= mid * 0.85:
+        return "smile", "steep early drop then flat; the retained core is stable"
     if last < first * 0.05:
-        return ("steep_to_zero", "Novelty product; few find lasting value")
-
-    # Slow decay then flat
-    if last > first * 0.2 and drop_pct_first_half < 50:
-        return ("slow_decay_flat", "Slow decay then flat; healthy partial PMF")
-
-    return ("ambiguous", "Curve shape ambiguous; investigate per-segment")
-
-
-def trend_across_cohorts(cohort_results: list[CohortResult], anchor_offset: int) -> str:
-    rates = []
-    for c in cohort_results:
-        v = c.rates_by_offset.get(anchor_offset, -1)
-        if v >= 0:
-            rates.append(v)
-    if len(rates) < 3:
-        return "insufficient_data"
-    first_third = rates[:max(1, len(rates) // 3)]
-    last_third = rates[-max(1, len(rates) // 3):]
-    avg_first = sum(first_third) / len(first_third)
-    avg_last = sum(last_third) / len(last_third)
-    delta = avg_last - avg_first
-    if delta > 3:
-        return "improving"
-    if delta < -3:
-        return "deteriorating"
-    return "stable"
+        return "steep_to_zero", "almost everyone leaves; no durable value found"
+    if last < first * 0.2 and all(values[i] > values[i + 1] for i in range(len(values) - 1)):
+        return "leaky_bucket", "keeps falling with no flattening"
+    if last > first * 0.2 and drop_first_half < 50:
+        return "slow_decay_flat", "gradual decay that levels off"
+    return "ambiguous", "no clear shape; segment the cohort before reading it"
 
 
-def cohort_alerts(cohort_results: list[CohortResult], anchor_offset: int) -> list[dict[str, Any]]:
-    alerts: list[dict[str, Any]] = []
-    if not cohort_results:
-        return alerts
-    rates = [(c, c.rates_by_offset.get(anchor_offset, -1)) for c in cohort_results]
-    valid = [(c, r) for c, r in rates if r >= 0]
-    if not valid:
-        return alerts
-    median = sorted(r for _, r in valid)[len(valid) // 2]
-    for c, r in valid:
-        if r < median - 5:
-            alerts.append({
-                "cohort_label": c.cohort_label,
-                "offset": anchor_offset,
-                "rate_pct": r,
-                "median_pct": median,
-                "deficit_pp": round(median - r, 1),
-                "note": f"cohort {c.cohort_label} below median at W{anchor_offset}",
-            })
-    return alerts
-
-
-def analyze(state: dict[str, Any]) -> dict[str, Any]:
-    offsets = list(state.get("anchor_offsets", [0, 1, 2, 4, 8, 12]))
-    cohorts = state.get("cohorts", []) or []
-    results = [compute_rates(c, offsets) for c in cohorts]
-
-    # Use the latest fully-observed cohort to classify shape
-    fully_observed = [r for r in results if all(v >= 0 for v in r.rates_by_offset.values())]
-    if fully_observed:
-        shape, diagnosis = classify_shape(fully_observed[-1].rates_by_offset)
-        shape_cohort = fully_observed[-1].cohort_label
+def analyze(state: Any, anchor_arg: int | None) -> dict[str, Any]:
+    unit, offs, cohorts, findings = validate(state)
+    if not cohorts:
+        raise Unusable("no usable cohorts: " + "; ".join(f"{f['where']} {f['quote']}" for f in findings[:3]))
+    p = UNITS[unit]
+    rows = []
+    for c in cohorts:
+        rates = {o: round(n / c["size"] * 100, 1) for o, n in zip(offs, c["counts"])}
+        rows.append({"label": c["label"], "size": c["size"], "rates": rates})
+    if anchor_arg is not None:
+        if anchor_arg not in offs:
+            raise Unusable(f"--anchor {anchor_arg} is not in anchor_offsets {offs}")
+        anchor = anchor_arg
     else:
-        shape, diagnosis = ("insufficient_data", "no fully-observed cohort yet")
-        shape_cohort = ""
-
-    # Anchor offset for trend: max stable offset (skip 0)
-    anchor = sorted(offsets)[len(offsets) // 2] if offsets else 4
-    trend = trend_across_cohorts(results, anchor)
-    alerts = cohort_alerts(results, anchor)
-
-    return {
-        "as_of": state.get("as_of", ""),
-        "product_name": state.get("product_name", ""),
-        "cohort_unit": state.get("cohort_unit", "week"),
-        "anchor_offsets": offsets,
-        "trend_anchor_offset": anchor,
-        "trend": trend,
-        "latest_curve_shape": {
-            "cohort_label": shape_cohort,
-            "shape": shape,
-            "diagnosis": diagnosis,
-        },
-        "cohorts": [
-            {
-                "cohort_label": r.cohort_label,
-                "size": r.size,
-                "rates_by_offset": {str(o): v for o, v in r.rates_by_offset.items()},
-            }
-            for r in results
-        ],
-        "alerts": alerts,
-    }
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Retention Cohort Analysis — {report.get('product_name','(unnamed)')}")
-    lines.append(f"_as of {report['as_of']} | unit: {report['cohort_unit']}_\n")
-    sh = report["latest_curve_shape"]
-    lines.append(f"## Latest curve shape: **{sh['shape']}**")
-    lines.append(f"_{sh['diagnosis']}_  (based on cohort {sh['cohort_label'] or '—'})\n")
-    lines.append(f"## Trend at W{report['trend_anchor_offset']}: **{report['trend']}**\n")
-
-    offsets = report["anchor_offsets"]
-    lines.append("## Cohort table")
-    header = "| Cohort | Size | " + " | ".join(f"W{o}" for o in offsets) + " |"
-    sep = "|--------|------|" + "|".join("------" for _ in offsets) + "|"
-    lines.append(header)
-    lines.append(sep)
-    for c in report["cohorts"]:
-        rates = c["rates_by_offset"]
-        row = f"| {c['cohort_label']} | {c['size']} | " + " | ".join(
-            f"{rates.get(str(o), -1)}%" if rates.get(str(o), -1) >= 0 else "—"
-            for o in offsets
-        ) + " |"
-        lines.append(row)
-    lines.append("")
-    if report["alerts"]:
-        lines.append("## Alerts (cohorts below median)")
-        lines.append(f"| Cohort | W{report['trend_anchor_offset']} | Median | Deficit |")
-        lines.append("|--------|---------|--------|---------|")
-        for a in report["alerts"]:
-            lines.append(f"| {a['cohort_label']} | {a['rate_pct']}% | {a['median_pct']}% | "
-                        f"{a['deficit_pp']}pp |")
-    return "\n".join(lines)
+        cand = [o for o in offs if o > 0 and sum(o in r["rates"] for r in rows) >= 3]
+        anchor = max(cand) if cand else None
+    # curve shape from the latest cohort with at least 3 observed points
+    shape = {"cohort": "", "shape": "insufficient_data", "diagnosis": "no cohort has 3 observed points"}
+    for r in reversed(rows):
+        if len(r["rates"]) >= 3:
+            s, d = classify_shape(list(r["rates"].values()))
+            shape = {"cohort": r["label"], "shape": s, "diagnosis": d}
+            break
+    trend, alerts = "insufficient_data", []
+    if anchor is not None:
+        obs = [(r["label"], r["rates"][anchor]) for r in rows if anchor in r["rates"]]
+        if len(obs) >= 3:
+            k = max(1, len(obs) // 3)
+            a = sum(v for _, v in obs[:k]) / k
+            b = sum(v for _, v in obs[-k:]) / k
+            trend = "improving" if b - a > TREND else "deteriorating" if b - a < -TREND else "stable"
+            if trend == "deteriorating":
+                findings.append(finding(
+                    "warn", f"trend at {p}{anchor}",
+                    f"oldest cohorts avg {a:.1f}%, newest avg {b:.1f}%", "newer cohorts retain worse",
+                    f"compare acquisition channel and onboarding changes between {obs[0][0]} and {obs[-1][0]}",
+                    f"drop of more than {TREND}pp (internal heuristic)"))
+        if len(obs) >= 3:
+            med = median([v for _, v in obs])
+            for lab, v in obs:
+                if v < med - DROP:
+                    findings.append(finding(
+                        "warn", f"cohort {lab}", f"{v}% at {p}{anchor} vs median {med:g}%",
+                        "cohort retains well below the median",
+                        f"check what changed for cohort {lab} (channel mix, release, pricing) and segment it",
+                        f"more than {DROP:g}pp below median (internal heuristic)"))
+    if shape["shape"] in ("leaky_bucket", "steep_to_zero"):
+        findings.append(finding(
+            "warn", f"curve shape (cohort {shape['cohort']})", shape["shape"] + ": " + shape["diagnosis"],
+            "curve does not flatten",
+            "find the activation behaviour shared by retained users and push new users to it; re-check after two cohorts",
+            "internal heuristic on first/last retention ratio"))
+    return {"unit": unit, "offsets": offs, "rows": rows, "anchor": anchor, "trend": trend,
+            "shape": shape, "findings": findings, "skipped": len(state["cohorts"]) - len(cohorts),
+            "product": str(state.get("product_name", "")), "as_of": str(state.get("as_of", ""))}
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Analyze cohort retention; classify curve shape + trend",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of cohort data")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def table(res: dict[str, Any]) -> list[str]:
+    p, offs = UNITS[res["unit"]], res["offsets"]
+    out = ["| Cohort | Size | " + " | ".join(f"{p}{o}" for o in offs) + " |",
+           "|---|---|" + "|".join("---" for _ in offs) + "|"]
+    for r in res["rows"]:
+        out.append(f"| {r['label']} | {r['size']:g} | " + " | ".join(
+            f"{r['rates'][o]}%" if o in r["rates"] else "-" for o in offs) + " |")
+    return out
 
 
 def main() -> int:
-    args = parse_args()
-    try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
-        return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    report = analyze(state)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+    ap = common.build_parser("Retention rates, trend and curve shape from a cohort table", __doc__)
+    ap.add_argument("--anchor", type=int, help="offset used for trend and below-median checks (default: latest offset seen in 3+ cohorts)")
+    args: argparse.Namespace = ap.parse_args()
+    res = analyze(common.load_json(args), args.anchor)
+    f = res["findings"]
+    verdict, code = common.verdict_line(f)
+    p = UNITS[res["unit"]]
+    actions = []
+    for x in sorted(f, key=lambda x: {"fail": 0, "warn": 1}.get(x["severity"], 2))[:3]:
+        actions.append(x["fix"])
+    sh = res["shape"]
+    report = {"verdict": verdict, "read": {"cohorts_used": len(res["rows"]), "cohorts_skipped": res["skipped"],
+                                         "offsets": res["offsets"], "anchor_offset": res["anchor"]},
+              "trend": res["trend"], "curve_shape": sh, "table": {r["label"]: r["rates"] for r in res["rows"]},
+              "findings": f, "next_actions": actions, "artifact_markdown": "\n".join(table(res))}
+    lines = [f"Retention cohort analysis: {res['product'] or '(unnamed)'} {res['as_of']}".rstrip(),
+             f"Read: {len(res['rows'])} cohorts ({res['skipped']} skipped as invalid), unit {res['unit']}, anchor {p}{res['anchor']}"
+             if res["anchor"] is not None else f"Read: {len(res['rows'])} cohorts ({res['skipped']} skipped), no anchor offset seen in 3+ cohorts",
+             f"Curve shape: {sh['shape']} (cohort {sh['cohort'] or 'n/a'}): {sh['diagnosis']}",
+             f"Trend: {res['trend']}", ""] + table(res) + [""]
+    lines += common.findings_text(f)
+    if actions:
+        lines += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(actions, 1)]
+    lines += ["", verdict]
+    common.emit(args, report, "\n".join(lines))
+    return code
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    common.run(main)

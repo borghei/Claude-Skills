@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/health_scorer.py",
+      "args": [
+        "assets/sample_customers.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/health_scorer.py",
+      "args": [
+        "assets/flawed_customers.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/health_scorer.py",
+      "args": [
+        "assets/malformed_customers.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/health_scorer.py",
+      "args": [
+        "assets/flawed_customers.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/churn_predictor.py",
+      "args": [
+        "assets/sample_churn.csv",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/churn_predictor.py",
+      "args": [
+        "assets/flawed_churn.csv",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/churn_predictor.py",
+      "args": [
+        "assets/malformed_churn.json",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/churn_predictor.py",
+      "args": [
+        "assets/flawed_churn.csv",
+        "--format",
+        "json",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/qbr_generator.py",
+      "args": [
+        "assets/sample_qbr.json",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/qbr_generator.py",
+      "args": [
+        "assets/flawed_qbr.json",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/qbr_generator.py",
+      "args": [
+        "assets/malformed_qbr.json",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/qbr_generator.py",
+      "args": [
+        "assets/flawed_qbr.json",
+        "--format",
+        "json",
+        "--today",
+        "2026-12-01"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

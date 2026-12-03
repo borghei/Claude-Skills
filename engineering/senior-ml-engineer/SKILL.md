@@ -1,8 +1,9 @@
 ---
 name: senior-ml-engineer
 description: >
-  Productionize ML models and LLM features: deployment specs, drift monitoring, RAG design
-  and cost control. Use when deploying a model, building RAG, or monitoring drift.
+  Productionize ML models and LLM features: Dockerfile and Kubernetes manifests from a deployment spec,
+  PSI/KS drift reports between two CSVs, and RAG pipeline plans from a corpus spec. Use when deploying a
+  model, checking whether production data has drifted, or sizing a RAG pipeline.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -48,11 +49,32 @@ All three tools use the Python standard library only, run offline and give the s
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `model_deployment_pipeline.py` | Generate a Dockerfile (pinned slim base, non-root user, HEALTHCHECK), Kubernetes Deployment, Service and HPA with probes and resource requests/limits, a health/readiness `serve.py` stub and a requirements stub; flags latest tags, missing limits, root, privileged ports and single replicas | `python scripts/model_deployment_pipeline.py --input assets/deployment_spec.json --output deploy/` |
-| `rag_system_builder.py` | Plan a RAG pipeline from corpus size, document types, query volume, latency budget, embedding dimension and update frequency: chunking per type, index choice with memory estimate, dense or hybrid retrieval, reranking and top-k, update strategy and evaluation plan, each with its reason; writes `rag_config.json` and `pipeline_plan.md` | `python scripts/rag_system_builder.py --input assets/rag_spec.json --output rag-plan/` |
-| `ml_monitoring_suite.py` | Compare a baseline and a current CSV: PSI per feature (quantile bins for numeric, category shares for categorical), two-sample KS for numeric features, missing-rate change, and accuracy or MAE drift from prediction and label columns, mapped to OK/WARN/ALERT; writes `drift_report.json` and Prometheus-style `alert_rules.yaml` | `python scripts/ml_monitoring_suite.py --baseline assets/monitoring_baseline.csv --current assets/monitoring_current.csv --prediction-col prediction --label-col label --exclude customer_id --output monitoring/` |
+| `model_deployment_pipeline.py` | Generate a Dockerfile (pinned slim base, non-root user, HEALTHCHECK), Kubernetes Deployment, Service and HPA with probes and resource requests/limits, a health/readiness `serve.py` stub and a requirements stub; flags latest tags, missing limits, root, privileged ports and single replicas | `python3 scripts/model_deployment_pipeline.py --input assets/deployment_spec.json --output deploy/` |
+| `rag_system_builder.py` | Plan a RAG pipeline from corpus size, document types, query volume, latency budget, embedding dimension and update frequency: chunking per type, index choice with memory estimate, dense or hybrid retrieval, reranking and top-k, update strategy and evaluation plan, each with its reason; writes `rag_config.json` and `pipeline_plan.md` | `python3 scripts/rag_system_builder.py --input assets/rag_spec.json --output rag-plan/` |
+| `ml_monitoring_suite.py` | Compare a baseline and a current CSV: PSI per feature (quantile bins for numeric, category shares for categorical), two-sample KS for numeric features, missing-rate change, and accuracy or MAE drift from prediction and label columns, mapped to OK/WARN/ALERT; writes `drift_report.json` and Prometheus-style `alert_rules.yaml` | `python3 scripts/ml_monitoring_suite.py --baseline assets/monitoring_baseline.csv --current assets/monitoring_current.csv --prediction-col prediction --label-col label --exclude customer_id --output monitoring/` |
 
-`ml_monitoring_suite.py` exits 1 when the overall status reaches `--fail-on` (default `alert`), so it can gate a CI or scheduled job; it exits 2 on bad input. The other two exit 0 on success and 1 on bad input. See [references/tool-reference.md](references/tool-reference.md) for every flag, spec field, rule and threshold, with real output from the samples.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `model_deployment_pipeline.py` | files written, no warnings | files written, spec has warnings (each with a fix) | bad spec, missing file, files exist without `--force` |
+| `rag_system_builder.py` | plan generated | not used | bad spec, missing file, files exist without `--force` |
+| `ml_monitoring_suite.py` | overall status below `--fail-on` (default `alert`) | status reaches `--fail-on`: use it as a CI or scheduled gate | bad CSV, unknown column, bad config |
+
+Errors are one line on stderr, never a traceback. Every tool accepts `--format text|json`. See [references/tool-reference.md](references/tool-reference.md) for every flag, spec field, rule and threshold.
+
+## Example
+
+```
+$ python3 scripts/ml_monitoring_suite.py --baseline assets/monitoring_baseline.csv --current assets/monitoring_current.csv --prediction-col prediction --label-col label --exclude customer_id
+Drift report: baseline 400 rows, current 400 rows
+feature              type             PSI    KS D      KS p  miss chg  status
+monthly_spend        numeric       0.4921  0.3025         0    +0.000  ALERT
+plan                 categorical   0.4130       -         -    +0.000  ALERT
+Performance: accuracy baseline 0.905 -> current 0.82  ALERT
+Overall: ALERT (OK 2, WARN 1, ALERT 4)
+```
+(exit 1; rows abridged)
 
 ## References
 

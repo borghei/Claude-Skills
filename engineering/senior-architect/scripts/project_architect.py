@@ -11,6 +11,7 @@ Analyzes project structure and detects:
 Provides architecture assessment and improvement recommendations.
 """
 
+import ast
 import os
 import sys
 import json
@@ -151,7 +152,7 @@ class PatternDetector:
         for dir_name in self.directories:
             for layer, indicators in self.LAYER_HIERARCHY.items():
                 for indicator in indicators:
-                    if indicator in dir_name:
+                    if indicator in dir_name or (indicator.endswith('y') and indicator[:-1] + 'ies' in dir_name):
                         self.layer_assignments[dir_name] = layer
                         break
                 if dir_name in self.layer_assignments:
@@ -179,6 +180,7 @@ class CodeAnalyzer:
     def analyze(self) -> Dict:
         """Run code analysis."""
         self._analyze_file_sizes()
+        self._check_syntax()
         self._analyze_imports()
         self._detect_god_classes()
         self._check_naming_conventions()
@@ -187,6 +189,28 @@ class CodeAnalyzer:
             'issues': self.issues,
             'metrics': self.metrics,
         }
+
+    def _check_syntax(self):
+        """Flag Python files that do not parse; they cannot be analysed, so the run must not read as clean."""
+        ignore = {'.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', 'build', '.next', 'coverage', 'target'}
+        for dp, dns, fns in os.walk(self.project_path):
+            dns[:] = sorted(d for d in dns if d not in ignore)
+            for fn in sorted(fns):
+                if not fn.endswith('.py'):
+                    continue
+                fp = Path(dp) / fn
+                rel = str(fp.relative_to(self.project_path))
+                try:
+                    ast.parse(fp.read_text(encoding='utf-8', errors='ignore'))
+                except (SyntaxError, ValueError) as e:
+                    line = getattr(e, 'lineno', None) or 1
+                    self.issues.append({
+                        'type': 'syntax_error',
+                        'severity': 'warning',
+                        'file': rel,
+                        'message': f"{rel}:{line}: Python syntax error, file not analysed ({getattr(e, 'msg', e)})",
+                        'suggestion': f"Fix the syntax at {rel}:{line} (check with `python3 -m py_compile {rel}`), then rerun.",
+                    })
 
     def _analyze_file_sizes(self):
         """Check for oversized files."""
@@ -219,7 +243,7 @@ class CodeAnalyzer:
                             'severity': 'warning',
                             'file': str(file_path.relative_to(self.project_path)),
                             'message': f"File has {lines} lines (threshold: {self.MAX_FILE_LINES})",
-                            'suggestion': "Consider splitting into smaller, focused modules",
+                            'suggestion': "Split the file along its top-level classes/functions: move each cohesive group into its own module and re-export from the old name.",
                         })
                 except Exception:
                     pass
@@ -260,7 +284,7 @@ class CodeAnalyzer:
                             'severity': 'info',
                             'file': str(file_path.relative_to(self.project_path)),
                             'message': f"File has {imports} imports (threshold: {self.MAX_IMPORTS_PER_FILE})",
-                            'suggestion': "Consider if all imports are necessary or if the file has too many responsibilities",
+                            'suggestion': "Group the imports by purpose; each group that serves a different responsibility belongs in its own module.",
                         })
                 except Exception:
                     pass
@@ -302,6 +326,13 @@ class CodeAnalyzer:
                                         'file': str(file_path.relative_to(self.project_path)),
                                         'class': class_name,
                                         'lines': class_lines,
+                                    })
+                                    self.issues.append({
+                                        'type': 'god_class',
+                                        'severity': 'warning',
+                                        'file': str(file_path.relative_to(self.project_path)),
+                                        'message': f"Class '{class_name}' has ~{class_lines} lines (threshold: {self.MAX_CLASS_LINES}, internal heuristic)",
+                                        'suggestion': f"Split '{class_name}' by responsibility: list its public methods, group them by the data they touch, and move each group to its own class.",
                                     })
                             class_name = match.group(1)
                             class_start = i
@@ -360,6 +391,7 @@ class CodeAnalyzer:
                 'severity': 'info',
                 'message': f"Found {len(naming_issues)} naming convention inconsistencies",
                 'details': naming_issues[:5],  # Show first 5
+                'suggestion': 'Rename the listed directories to snake_case or kebab-case (git mv Old new) and update imports.',
             })
 
         self.metrics['naming_issues'] = naming_issues
@@ -433,10 +465,29 @@ class LayerViolationDetector:
                                 'target_layer': target_layer,
                                 'import': imp,
                                 'message': f"{source_layer} layer should not depend on {target_layer} layer",
+                                'evidence': f"{rel_path}:{self._line_of(content, imp)}  `{self._text_of(content, imp)}`",
+                                'suggestion': (f"Remove the import of `{imp}` from `{rel_path}`: the {source_layer} layer "
+                                               f"must not reach up into the {target_layer} layer. Move what it uses "
+                                               f"into the domain or application layer, or pass it in as a parameter "
+                                               f"so {rel_path} depends on an interface it owns."),
                             })
 
                 except Exception:
                     pass
+
+    @staticmethod
+    def _line_of(content: str, imp: str) -> int:
+        for n, line in enumerate(content.split('\n'), 1):
+            if imp in line and re.match(r'\s*(from|import|.*require)', line):
+                return n
+        return 0
+
+    @staticmethod
+    def _text_of(content: str, imp: str) -> str:
+        for line in content.split('\n'):
+            if imp in line and re.match(r'\s*(from|import|.*require)', line):
+                return line.strip()
+        return imp
 
     def _extract_imports(self, content: str) -> List[str]:
         """Extract import statements."""
@@ -540,209 +591,130 @@ class ProjectArchitect:
 
     def _generate_recommendations(self, pattern_result: Dict, code_result: Dict,
                                    violations: List[Dict]) -> List[str]:
-        """Generate actionable recommendations."""
-        recommendations = []
-
-        # Pattern recommendations
+        """Notes about the structure itself (not counted as findings)."""
+        notes = []
         pattern = pattern_result['detected_pattern']
-        confidence = pattern_result['confidence']
-
-        if pattern == 'unstructured' or confidence < 30:
-            recommendations.append(
-                "Consider adopting a clear architectural pattern (Layered, Clean, or Hexagonal) "
-                "to improve code organization and maintainability"
-            )
-
-        # Layer violation recommendations
-        if violations:
-            recommendations.append(
-                f"Fix {len(violations)} layer violation(s) to maintain proper separation of concerns. "
-                "Dependencies should flow from presentation → application → domain ← infrastructure"
-            )
-
-        # God class recommendations
-        god_classes = code_result['metrics'].get('god_classes', [])
-        if god_classes:
-            recommendations.append(
-                f"Split {len(god_classes)} large class(es) into smaller, focused classes "
-                "following the Single Responsibility Principle"
-            )
-
-        # Large file recommendations
-        large_files = code_result['metrics'].get('large_files', [])
-        if large_files:
-            recommendations.append(
-                f"Consider refactoring {len(large_files)} large file(s) into smaller modules"
-            )
-
-        # Missing layer recommendations
-        assigned_layers = set(pattern_result['layer_assignments'].values())
-        if pattern in ['layered', 'clean', 'hexagonal']:
-            expected_layers = {'presentation', 'application', 'domain', 'infrastructure'}
-            missing = expected_layers - assigned_layers - {'unknown'}
+        if pattern == 'unstructured':
+            notes.append("No known pattern matched the folder names (heuristic). This is a note, not a defect: "
+                         "if you want layers, name the folders after them (controllers/, services/, repositories/, models/).")
+        assigned = set(pattern_result['layer_assignments'].values())
+        if pattern in ('layered', 'clean', 'hexagonal'):
+            missing = {'presentation', 'application', 'domain', 'infrastructure'} - assigned - {'unknown'}
             if missing:
-                recommendations.append(
-                    f"Consider adding missing architectural layer(s): {', '.join(missing)}"
-                )
+                notes.append(f"Layer(s) with no matching folder name: {', '.join(sorted(missing))} "
+                             "(folders are matched by name, so a differently named folder is not counted).")
+        unknown = sorted(d for d, l in pattern_result['layer_assignments'].items() if l == 'unknown')
+        if unknown:
+            notes.append(f"Folders not assigned to a layer, so their imports were not checked: {', '.join(unknown)}.")
+        return notes
 
-        return recommendations
+
+def findings_of(report: Dict) -> List[Dict]:
+    out = [dict(i, kind='code') for i in report['code_quality']['issues'] if i['severity'] == 'warning']
+    out += [dict(v, kind='layer') for v in report['layer_violations']]
+    return out
 
 
 def print_human_report(report: Dict):
-    """Print human-readable report."""
-    print("\n" + "=" * 60)
-    print("ARCHITECTURE ASSESSMENT")
-    print("=" * 60)
-    print(f"\nProject: {report['project_path']}")
-
     arch = report['architecture']
-    print(f"\n--- Architecture Pattern ---")
-    print(f"Detected: {arch['detected_pattern'].replace('_', ' ').title()}")
-    print(f"Confidence: {arch['confidence']}%")
+    m = report['code_quality']['metrics']
+    print(f"Project: {report['project_path']}")
+    print(f"Read: {m.get('file_count', 0)} source files, {m.get('total_lines', 0)} lines")
+    print(f"Pattern (name-based heuristic): {arch['detected_pattern'].replace('_', ' ')}, confidence {arch['confidence']}%")
+    la = {d: l for d, l in sorted(arch['layer_assignments'].items())}
+    if la:
+        print("Layers: " + ", ".join(f"{d} -> {l}" for d, l in la.items()))
+    for v in report['layer_violations']:
+        print(f"\n[WARNING] Layer violation: {v['message']}")
+        print(f"  Evidence: {v['evidence']}")
+        print(f"  Fix: {v['suggestion']}")
+    for i in report['code_quality']['issues']:
+        print(f"\n[{i['severity'].upper()}] {i.get('file', '')} {i['message']}".replace('  ', ' ', 1))
+        if i.get('details'):
+            print("  Evidence: " + ", ".join(d['path'] for d in i['details']))
+        if i.get('suggestion'):
+            print(f"  Fix: {i['suggestion']}")
+    for n in report['recommendations']:
+        print(f"\nNote: {n}")
+    print(f"\n{report['verdict']}")
 
-    if arch['layer_assignments']:
-        print(f"\nLayer Assignments:")
-        for dir_name, layer in sorted(arch['layer_assignments'].items()):
-            if layer != 'unknown':
-                status = "OK"
-            else:
-                status = "?"
-            print(f"  {status} {dir_name:20} -> {layer}")
 
-    summary = report['summary']
-    print(f"\n--- Summary ---")
-    print(f"Total issues: {summary['total_issues']}")
-    print(f"  Code issues: {summary['code_issues']}")
-    print(f"  Layer violations: {summary['layer_violations']}")
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        description='Detect the architecture pattern of a project and report layer violations and code-size smells',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='''Examples:
+  project_architect.py ./my-project
+  project_architect.py ./my-project --format json
+  project_architect.py ./my-project --check layers
 
-    if report['code_quality']['issues']:
-        print(f"\n--- Code Issues ---")
-        for issue in report['code_quality']['issues'][:10]:
-            severity = issue['severity'].upper()
-            print(f"  [{severity}] {issue.get('file', 'N/A')}")
-            print(f"          {issue['message']}")
-            if 'suggestion' in issue:
-                print(f"          Suggestion: {issue['suggestion']}")
+Pattern and layers are read from folder names (heuristic), so a low confidence means "no clear pattern".
+Exit codes: 0 clean, 1 findings (layer violation, oversized file or class), 2 unusable input.''')
+    p.add_argument('project_path', nargs='?', help='Path to the project directory')
+    p.add_argument('--input', dest='input_path', help='Path to the project directory (same as the positional)')
+    p.add_argument('--format', '--output', '-o', dest='fmt', choices=['text', 'human', 'json'], default='text',
+                   help='Output format: text (default) or json ("human" is a legacy alias for text)')
+    p.add_argument('--json', action='store_true', help='Alias for --format json')
+    p.add_argument('--check', choices=['all', 'pattern', 'layers', 'code'], default='all', help='What to check (default: all)')
+    p.add_argument('--verbose', '-v', action='store_true', help='Print scan details')
+    p.add_argument('--save', '-s', help='Also save the JSON report to this file')
+    return p
 
-    if report['layer_violations']:
-        print(f"\n--- Layer Violations ---")
-        for v in report['layer_violations'][:5]:
-            print(f"  {v['file']}")
-            print(f"      {v['message']}")
 
-    if report['recommendations']:
-        print(f"\n--- Recommendations ---")
-        for i, rec in enumerate(report['recommendations'], 1):
-            print(f"  {i}. {rec}")
-
-    metrics = report['code_quality']['metrics']
-    print(f"\n--- Metrics ---")
-    print(f"  Total lines: {metrics.get('total_lines', 'N/A')}")
-    print(f"  File count: {metrics.get('file_count', 'N/A')}")
-    print(f"  Avg lines/file: {metrics.get('avg_file_lines', 'N/A')}")
-
-    print("\n" + "=" * 60)
+def fail(msg: str):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description='Analyze project architecture and detect patterns and issues',
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='''
-Examples:
-  %(prog)s ./my-project
-  %(prog)s ./my-project --verbose
-  %(prog)s ./my-project --output json
-  %(prog)s ./my-project --check layers
-
-Detects:
-  - Architectural patterns (Layered, MVC, Hexagonal, Clean, Microservices)
-  - Code organization issues (large files, god classes)
-  - Layer violations (incorrect dependencies between layers)
-  - Missing architectural components
-        '''
-    )
-
-    parser.add_argument(
-        'project_path',
-        help='Path to the project directory'
-    )
-    parser.add_argument(
-        '--output', '-o',
-        choices=['human', 'json'],
-        default='human',
-        help='Output format (default: human)'
-    )
-    parser.add_argument(
-        '--check',
-        choices=['all', 'pattern', 'layers', 'code'],
-        default='all',
-        help='What to check (default: all)'
-    )
-    parser.add_argument(
-        '--verbose', '-v',
-        action='store_true',
-        help='Enable verbose output'
-    )
-    parser.add_argument(
-        '--save', '-s',
-        help='Save report to file'
-    )
-
-    args = parser.parse_args()
-
-    project_path = Path(args.project_path).resolve()
+    args = build_parser().parse_args()
+    raw = args.input_path or args.project_path
+    if not raw:
+        fail('no project path given')
+    project_path = Path(raw).resolve()
     if not project_path.exists():
-        print(f"Error: Project path does not exist: {project_path}", file=sys.stderr)
-        sys.exit(2)
-
+        fail(f"project path does not exist: {raw}")
     if not project_path.is_dir():
-        print(f"Error: Project path is not a directory: {project_path}", file=sys.stderr)
-        sys.exit(2)
+        fail(f"project path is not a directory: {raw}")
 
-    # Run analysis
-    architect = ProjectArchitect(project_path, verbose=args.verbose)
-    report = architect.analyze()
+    report = ProjectArchitect(project_path, verbose=args.verbose).analyze()
+    if report['code_quality']['metrics'].get('file_count', 0) == 0:
+        fail(f"no source files (.py .js .ts .jsx .tsx .go .rs .java) found under {raw}; nothing to assess")
+    found = findings_of(report)
+    report['findings'] = found
+    report['verdict'] = f"FIX {len(found)} issue(s)" if found else "PASS"
+    as_json = args.json or args.fmt == 'json'
 
-    # Handle specific checks
-    if args.check == 'pattern':
+    if args.save:
+        try:
+            Path(args.save).write_text(json.dumps(report, indent=2), encoding='utf-8')
+        except OSError as e:
+            fail(f"cannot write {args.save}: {e}")
+
+    if args.check != 'all':
         arch = report['architecture']
-        print(f"Pattern: {arch['detected_pattern']} (confidence: {arch['confidence']}%)")
-        sys.exit(0)
-    elif args.check == 'layers':
-        violations = report['layer_violations']
-        if violations:
-            print(f"Found {len(violations)} layer violation(s):")
-            for v in violations:
-                print(f"  {v['file']}: {v['message']}")
-            sys.exit(1)
+        if args.check == 'pattern':
+            sel, label = [], 'pattern'
+        elif args.check == 'layers':
+            sel, label = report['layer_violations'], 'layer violation'
         else:
-            print("No layer violations found.")
-            sys.exit(0)
-    elif args.check == 'code':
-        issues = report['code_quality']['issues']
-        if issues:
-            print(f"Found {len(issues)} code issue(s):")
-            for issue in issues[:10]:
-                print(f"  [{issue['severity'].upper()}] {issue['message']}")
-            sys.exit(1 if any(i['severity'] == 'warning' for i in issues) else 0)
+            sel, label = [i for i in report['code_quality']['issues'] if i['severity'] == 'warning'], 'code issue'
+        if as_json:
+            print(json.dumps({"check": args.check, "passed": not sel, "pattern": arch['detected_pattern'],
+                              "confidence": arch['confidence'], "findings": sel}, indent=2))
         else:
-            print("No code issues found.")
-            sys.exit(0)
+            if args.check == 'pattern':
+                print(f"Pattern (name-based heuristic): {arch['detected_pattern']}, confidence {arch['confidence']}%")
+            for f in sel:
+                print(f"{f.get('file', '')}: {f['message']}\n  Fix: {f.get('suggestion', '')}")
+            print(f"FIX {len(sel)} {label}(s)" if sel else f"PASS: no {label}s found" if args.check != 'pattern' else "PASS")
+        sys.exit(1 if sel else 0)
 
-    # Output report
-    if args.output == 'json':
-        output = json.dumps(report, indent=2)
-        if args.save:
-            Path(args.save).write_text(output)
-            print(f"Report saved to {args.save}")
-        else:
-            print(output)
+    if as_json:
+        print(json.dumps(report, indent=2))
     else:
         print_human_report(report)
-        if args.save:
-            Path(args.save).write_text(json.dumps(report, indent=2))
-            print(f"\nJSON report saved to {args.save}")
+    sys.exit(1 if found else 0)
 
 
 if __name__ == "__main__":

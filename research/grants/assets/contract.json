@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/funder_fit_scorer.py",
+      "args": [
+        "assets/sample_funder_fit.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/funder_fit_scorer.py",
+      "args": [
+        "assets/flawed_funder_fit.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/funder_fit_scorer.py",
+      "args": [
+        "assets/malformed_funder_fit.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/funder_fit_scorer.py",
+      "args": [
+        "assets/flawed_funder_fit.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/budget_realism_checker.py",
+      "args": [
+        "assets/sample_budget.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/budget_realism_checker.py",
+      "args": [
+        "assets/flawed_budget.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/budget_realism_checker.py",
+      "args": [
+        "assets/malformed_budget.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/budget_realism_checker.py",
+      "args": [
+        "assets/flawed_budget.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/proposal_structure_validator.py",
+      "args": [
+        "assets/sample_structure.json",
+        "--funder-type",
+        "nih"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/proposal_structure_validator.py",
+      "args": [
+        "assets/flawed_structure.json",
+        "--funder-type",
+        "nih"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/proposal_structure_validator.py",
+      "args": [
+        "assets/malformed_structure.json",
+        "--funder-type",
+        "nih"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/proposal_structure_validator.py",
+      "args": [
+        "assets/flawed_structure.json",
+        "--funder-type",
+        "nih",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "status": "analyzed",
+  "target": "assets/sample_src",
+  "read": {
+    "files": 1,
+    "functions": 3,
+    "classes": 1,
+    "lines": 32,
+    "skipped": []
+  },
+  "thresholds": {
+    "long_function_lines": 50,
+    "too_many_parameters": 5,
+    "high_complexity": 10,
+    "deep_nesting": 4,
+    "god_class_methods": 20,
+    "max_imports": 15
+  },
+  "finding_count": 0,
+  "findings": [],
+  "next_actions": [],
+  "files": [
+    {
+      "file": "inventory.py",
+      "language": "python",
+      "lines": 32,
+      "functions": 3,
+      "classes": 1,
+      "findings": 0
+    }
+  ]
+}

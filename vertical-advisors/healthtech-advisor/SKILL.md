@@ -3,7 +3,8 @@ name: healthtech-advisor
 description: >
   Strategic advisory for digital health founders on HIPAA scope, FDA SaMD
   classification, EHR integration, and payor/provider GTM. Use when scoping a
-  healthtech idea, classifying PHI, or mentioning HIPAA, FDA SaMD, EHR, or telehealth.
+  healthtech idea, deciding whether a product description puts you in HIPAA scope
+  (Covered Entity, Business Associate or neither), or when HIPAA, FDA SaMD, EHR or telehealth comes up.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -66,7 +67,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### 10-Minute Scope Check
 
 1. Write a 1-paragraph description of what your product does and what data it touches
-2. Run `python scripts/phi_scope_checker.py description.txt`
+2. Save it as `description.txt` (about 30 words or more), then run `python3 scripts/phi_scope_checker.py description.txt` from this folder (or pipe it: `python3 scripts/phi_scope_checker.py - < description.txt`)
 3. Use the output to scope HIPAA exposure and identify whether you're a Business Associate, Covered Entity, neither, or both
 
 ### Pick a GTM
@@ -124,12 +125,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### phi_scope_checker.py
 
-Scans a product description for indicators of PHI handling and HIPAA scope. Identifies whether you're likely a Covered Entity, Business Associate, both, or operating outside HIPAA (consumer wellness data).
+Reads a product description and reports the likely HIPAA role, whether health data is tied to identifiers, and which safeguards the text never mentions. Every finding quotes the sentence it relied on and gives a sentence to add. It judges only the text you give it: a safeguard you have but did not write down is reported as missing.
 
 ```bash
-python scripts/phi_scope_checker.py description.txt
-python scripts/phi_scope_checker.py description.txt --json
+python3 scripts/phi_scope_checker.py assets/flawed_description.txt
+python3 scripts/phi_scope_checker.py assets/flawed_description.txt --format json
+cat description.txt | python3 scripts/phi_scope_checker.py -
 ```
+
+Real output (excerpt):
+
+```
+HIPAA / PHI scope scan (read 62 words, 5 sentences)
+
+Role: Business Associate
+PHI: likely
+Identifiers: patient names
+Health terms: diagnoses, medication, EHR
+
+1. [consumer-vs-provider] Consumer-wellness wording sits next to provider/customer wording; ...
+   Quote: We also say we are not a medical product and sell direct-to-consumer. || Our customers are hospitals ...
+   Fix: State per flow whether a covered entity is involved; ...
+...
+FIX 7 scope issues
+```
+
+Output ends with a draft scope statement (markdown, also under `scope_statement` in JSON) and at most three ranked next actions.
+
+**Exit codes:** `0` scope is stated and safeguards are named; `1` open scope findings; `2` unusable input (missing file, not UTF-8 text, fewer than 15 words). Heuristics (keyword lists, the 15-word floor) are internal; regulatory citations are 45 CFR Part 160/164 (HIPAA Rules).
 
 ---
 
@@ -163,6 +186,6 @@ python scripts/phi_scope_checker.py description.txt --json
 
 - **`ra-qm-team/`** for medical-device-grade compliance work (ISO 13485, MDR, FDA, IEC 62304)
 - **`legal/`** for BAA / DPA templates and contract review
-- **`engineering/cs-security-engineer`** — healthtech security goes beyond standard SaaS
+- **`engineering/agents/cs-security-engineer.md` (agent)** — healthtech security goes beyond standard SaaS
 - **`business-growth/pricing-strategy`** — healthtech pricing has unusual constraints (PMPM, capitation, fee-for-service)
-- **`agents/c-level/cs-fundraising-advisor.md` (agent)** — healthtech investor expectations differ from generic SaaS
+- **`c-level-advisor/agents/cs-ceo-advisor.md` (agent)** — healthtech investor expectations differ from generic SaaS

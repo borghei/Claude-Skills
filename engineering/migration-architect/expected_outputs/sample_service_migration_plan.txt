@@ -6,7 +6,7 @@ Target System: New User Service (Node.js + TypeScript)
 Migration Type: SERVICE
 Complexity Level: CRITICAL
 Estimated Duration: 500 hours (20.8 days)
-Created: 2026-02-16T13:47:34.565896
+Created: 2026-12-03T02:11:58.946539
 
 MIGRATION PHASES
 ----------------------------------------

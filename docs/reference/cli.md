@@ -14,29 +14,30 @@ The skill installer is a Python CLI tool for managing skill installation and upd
 
 #### install
 
-Install one or more skills to your project.
+Install a skill into your project.
 
 ```bash
-python scripts/skill-installer.py install <skill-name> [skill-name ...] [options]
+python3 scripts/skill-installer.py install <skill-name> [options]
 ```
 
 | Option | Description | Default |
 |---|---|---|
-| `--agent` | Target agent: `claude`, `cursor`, `copilot`, `codex`, `windsurf`, `cline`, `aider`, `goose` | `claude` |
-| `--target` | Installation directory | `.claude/skills/` |
-| `--no-config` | Skip config file updates | `false` |
+| `--agent`, `-a` | Target agent: `claude`, `cursor`, `vscode`, `copilot`, `codex`, `goose`, `project` | `project` |
+| `--auto-update` | Enable automatic updates for this skill | off |
+| `--force`, `-f` | Allow multiple skills from the same group | off |
+| `--json` | Output JSON | off |
 
 **Examples:**
 
 ```bash
 # Install one skill for Claude Code
-python scripts/skill-installer.py install senior-fullstack --agent claude
+python3 scripts/skill-installer.py install senior-fullstack --agent claude
 
-# Install multiple skills for Cursor
-python scripts/skill-installer.py install code-reviewer senior-qa --agent cursor
+# Install a skill for Cursor
+python3 scripts/skill-installer.py install code-reviewer --agent cursor
 
-# Install to custom directory
-python scripts/skill-installer.py install senior-backend --target ./my-skills/
+# Install a second skill from the same group
+python3 scripts/skill-installer.py install senior-qa --agent claude --force
 ```
 
 #### list
@@ -44,28 +45,27 @@ python scripts/skill-installer.py install senior-backend --target ./my-skills/
 List all available skills with metadata.
 
 ```bash
-python scripts/skill-installer.py list [options]
+python3 scripts/skill-installer.py list --group engineering
 ```
 
 | Option | Description |
 |---|---|
-| `--domain` | Filter by domain (e.g., `engineering`, `marketing`) |
-| `--format` | Output format: `text` or `json` |
+| `--group`, `-g` | Filter by domain group (e.g., `engineering`, `marketing`) |
+| `--json` | Output JSON |
 
 #### update
 
-Update previously installed skills to the latest version.
+Update installed skills to the latest version (all of them when no name is given).
 
 ```bash
-python scripts/skill-installer.py update <skill-name> [skill-name ...]
+python3 scripts/skill-installer.py update senior-fullstack --agent claude
 ```
 
-#### info
-
-Show detailed information about a skill.
+#### status and uninstall
 
 ```bash
-python scripts/skill-installer.py info <skill-name>
+python3 scripts/skill-installer.py status --agent claude
+python3 scripts/skill-installer.py uninstall senior-fullstack --agent claude
 ```
 
 ## Python Tool Conventions
@@ -73,7 +73,7 @@ python scripts/skill-installer.py info <skill-name>
 All Python tools in `scripts/` folders follow these conventions:
 
 ```bash
-python path/to/tool.py <input> [options]
+python3 path/to/tool.py <input> [options]
 ```
 
 ### Common Options
@@ -91,22 +91,22 @@ Most tools support these flags:
 
 | Code | Meaning |
 |---|---|
-| `0` | Success |
-| `1` | Error (invalid input, analysis failure) |
-| `2` | Invalid arguments |
+| `0` | Clean: nothing to report |
+| `1` | Findings: the tool ran and found something (a gate failed) |
+| `2` | Bad input: missing or malformed file, invalid arguments; one-line message, no traceback |
 
 ### Examples
 
 ```bash
 # Code quality analysis
-python engineering/code-reviewer/scripts/code_quality_analyzer.py /path/to/project
+python3 engineering/code-reviewer/scripts/code_quality_checker.py engineering/code-reviewer/assets/sample_src
 
 # CLAUDE.md optimization
-python engineering/claude-code-mastery/scripts/claudemd_optimizer.py CLAUDE.md
+python3 engineering/claude-code-mastery/scripts/claudemd_optimizer.py CLAUDE.md
 
 # Financial analysis
-python finance/financial-analyst/scripts/dcf_valuation.py --revenue 1000000 --growth 0.2
+python3 finance/financial-analyst/scripts/dcf_valuation.py finance/financial-analyst/assets/sample_dcf.json
 
 # Security scanning
-python engineering/senior-security/scripts/security_scanner.py . --format json
+python3 engineering/senior-security/scripts/secret_scanner.py engineering/senior-fullstack/assets/flawed_project --format json   # exit 1: secrets found
 ```

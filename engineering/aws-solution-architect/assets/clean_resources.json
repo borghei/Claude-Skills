@@ -1,0 +1,10 @@
+{
+  "ec2_instances": [{"type": "m5.large", "cpu_utilization": 55, "monthly_cost": 70, "pricing": "savings-plan"}],
+  "rds_instances": [{"name": "orders", "engine": "postgres", "monthly_cost": 120, "connections_per_day": 5000}],
+  "s3_buckets": [{"name": "assets", "size_gb": 50, "storage_class": "STANDARD", "has_lifecycle_policy": true}],
+  "nat_gateways": [{"monthly_cost": 32}],
+  "elastic_ips": [{"attached": true}],
+  "cloudwatch_log_groups": [{"name": "/app", "retention_days": 30, "size_gb": 5}],
+  "has_budget_alerts": true,
+  "has_cost_explorer": true
+}

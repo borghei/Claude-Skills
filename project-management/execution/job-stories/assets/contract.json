@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/story_quality_checker.py",
+      "args": [
+        "--stories",
+        "assets/sample_job_stories_clean.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/story_quality_checker.py",
+      "args": [
+        "--stories",
+        "assets/sample_job_stories.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/story_quality_checker.py",
+      "args": [
+        "--stories",
+        "assets/malformed_stories.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/story_quality_checker.py",
+      "args": [
+        "--stories",
+        "assets/sample_job_stories.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/invest_validator.py",
+      "args": [
+        "--items",
+        "assets/sample_invest_items_clean.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/invest_validator.py",
+      "args": [
+        "--items",
+        "assets/sample_invest_items.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/invest_validator.py",
+      "args": [
+        "--items",
+        "assets/malformed_items.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/invest_validator.py",
+      "args": [
+        "--items",
+        "assets/sample_invest_items.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/story_converter.py",
+      "args": [
+        "--stories",
+        "assets/sample_user_stories.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/story_converter.py",
+      "args": [
+        "--stories",
+        "assets/malformed_user_stories.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/story_converter.py",
+      "args": [
+        "--stories",
+        "assets/sample_user_stories.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

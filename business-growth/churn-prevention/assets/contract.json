@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/exit_survey_analyzer.py",
+      "args": [
+        "assets/sample_exit_survey.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/exit_survey_analyzer.py",
+      "args": [
+        "assets/flawed_exit_survey.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/exit_survey_analyzer.py",
+      "args": [
+        "assets/malformed_exit_survey.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/exit_survey_analyzer.py",
+      "args": [
+        "assets/flawed_exit_survey.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dunning_sequence_analyzer.py",
+      "args": [
+        "assets/sample_dunning.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dunning_sequence_analyzer.py",
+      "args": [
+        "assets/flawed_dunning.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dunning_sequence_analyzer.py",
+      "args": [
+        "assets/malformed_dunning.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dunning_sequence_analyzer.py",
+      "args": [
+        "assets/flawed_dunning.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/churn_impact_calculator.py",
+      "args": [
+        "--mrr",
+        "500000",
+        "--churn-rate",
+        "1.5",
+        "--target-churn",
+        "1.0",
+        "--save-rate",
+        "25"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/churn_impact_calculator.py",
+      "args": [
+        "--mrr",
+        "500000",
+        "--churn-rate",
+        "6",
+        "--target-churn",
+        "4",
+        "--save-rate",
+        "5"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/churn_impact_calculator.py",
+      "args": [
+        "--mrr",
+        "-5",
+        "--churn-rate",
+        "4",
+        "--target-churn",
+        "3",
+        "--save-rate",
+        "20"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/churn_impact_calculator.py",
+      "args": [
+        "--mrr",
+        "500000",
+        "--churn-rate",
+        "6",
+        "--target-churn",
+        "4",
+        "--save-rate",
+        "5",
+        "--involuntary-share",
+        "30",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

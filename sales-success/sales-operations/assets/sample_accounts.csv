@@ -1,0 +1,13 @@
+name,potential,region,industry,employees,engagement_score
+Acme Corp,300000,West,Technology,6000,85
+Borealis Bank,280000,East,Finance,3000,60
+Cedar Health,260000,West,Healthcare,2000,40
+Delta Mfg,240000,East,Manufacturing,1500,30
+Evergreen Retail,220000,Central,Retail,900,55
+Fjord Systems,200000,West,Technology,700,70
+Granite Finance,180000,East,Finance,500,20
+Harbor Labs,160000,Central,Healthcare,400,45
+Iris Energy,140000,West,Manufacturing,300,10
+Juniper Edu,120000,East,Education,250,25
+Kestrel Retail,100000,Central,Retail,200,35
+Lumen Tech,80000,West,Technology,150,50

@@ -12,7 +12,8 @@ Usage:
   python3 term_extract.py --paths meeting.txt src/billing --glossary GLOSSARY.md
   python3 term_extract.py --paths notes/ --min-count 3 --top 30 --format json
 
-Exit codes: 0 no new candidate terms, 1 new candidates need a glossary decision, 2 input error.
+Exit codes: 0 no new candidate terms, 1 new candidates need a glossary decision, 2 unusable input (no files, binary or non-UTF-8
+files, no word reaching --min-count, bad glossary or arguments).
 """
 from __future__ import annotations
 
@@ -107,7 +108,16 @@ def count_terms(files: List[Path], skip: Path | None) -> Tuple[Counter, Dict[str
         if skip is not None and f.resolve() == skip.resolve():
             continue
         prose = f.suffix in PROSE_EXTS
-        for no, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        try:
+            raw = f.read_bytes()
+            if b"\0" in raw:
+                raise ValueError("binary file (contains NUL bytes)")
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"{f}: not valid UTF-8 ({exc.reason})") from exc
+        except ValueError as exc:
+            raise ValueError(f"{f}: {exc}") from exc
+        for no, line in enumerate(text.splitlines(), 1):
             if prose:
                 line = SPEAKER.sub("", line)
             words = [singular(w) for w in WORD.findall(norm(line))]
@@ -149,7 +159,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    print(f"Scanned {report['files']} file(s); glossary: {report['glossary'] or 'none'}")
+    print(f"Scanned {report['files']} file(s), {report['distinct_terms']} distinct terms; "
+          f"glossary: {report['glossary'] or 'none'}")
     if report["aliased"]:
         print("\nAvoided aliases in use (replace them):")
         for r in report["aliased"]:
@@ -161,6 +172,7 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print("\nDefined terms seen: " + ", ".join(f"{r['glossary_term']} ({r['count']})" for r in report["defined"]))
     if report["unused_glossary_terms"]:
         print("Glossary terms never used here: " + ", ".join(report["unused_glossary_terms"]))
+    print(f"\nVerdict: {report['verdict']}")
 
 
 def main() -> None:
@@ -171,16 +183,38 @@ def main() -> None:
     p.add_argument("--min-count", type=int, default=2, help="minimum occurrences to report (default 2)")
     p.add_argument("--top", type=int, default=25, help="maximum new candidates to list (default 25)")
     p.add_argument("--format", choices=("text", "json"), default="text", help="output format (default text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
+    if args.min_count < 1 or args.top < 1:
+        print("error: --min-count and --top must be at least 1", file=sys.stderr)
+        sys.exit(2)
     try:
         canon, alias = load_glossary(args.glossary) if args.glossary else ({}, {})
         files = collect(args.paths)
         counts, where = count_terms(files, Path(args.glossary) if args.glossary else None)
-    except (OSError, FileNotFoundError) as exc:
+    except (OSError, ValueError) as exc:  # ValueError covers bad encoding
         print(f"error: cannot read input: {exc}", file=sys.stderr)
         sys.exit(2)
+    if not files:
+        print("error: no readable text files found in --paths", file=sys.stderr)
+        sys.exit(2)
+    if not counts:
+        print("error: no content words found in the input (empty, binary or all stop words)", file=sys.stderr)
+        sys.exit(2)
+    if counts.most_common(1)[0][1] < args.min_count:
+        print(f"error: no term occurs at least {args.min_count} times; nothing to judge "
+              f"(lower --min-count or supply more text)", file=sys.stderr)
+        sys.exit(2)
     report = classify(counts, where, canon, alias, args.min_count, args.top)
-    report.update({"files": len(files), "glossary": args.glossary or ""})
+    report.update({"files": len(files), "glossary": args.glossary or "", "distinct_terms": len(counts)})
+    for r in report["aliased"]:
+        r["fix"] = f"Replace '{r['term']}' with '{r['use_instead']}' (see {r['example']})."
+    for r in report["new"]:
+        r["fix"] = ("Add '### Term' to the glossary with an owner, add it under Avoid of an existing "
+                    "term, or ignore it as generic vocabulary.")
+    report["verdict"] = (f"REVIEW {report['new_total']} new candidate(s)" if report["new_total"] else "PASS")
     output(report, args.format)
     sys.exit(1 if report["new_total"] else 0)
 

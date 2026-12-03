@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/pricing_io.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/pricing_model_analyzer.py",
+      "args": [
+        "assets/sample_pricing.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pricing_model_analyzer.py",
+      "args": [
+        "assets/flawed_pricing.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pricing_model_analyzer.py",
+      "args": [
+        "assets/malformed_pricing.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pricing_model_analyzer.py",
+      "args": [
+        "assets/flawed_pricing.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/price_increase_modeler.py",
+      "args": [
+        "assets/sample_increase.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/price_increase_modeler.py",
+      "args": [
+        "assets/flawed_increase.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/price_increase_modeler.py",
+      "args": [
+        "assets/malformed_increase.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/price_increase_modeler.py",
+      "args": [
+        "assets/flawed_increase.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/price_sensitivity_calculator.py",
+      "args": [
+        "assets/sample_survey.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/price_sensitivity_calculator.py",
+      "args": [
+        "assets/flawed_survey.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/price_sensitivity_calculator.py",
+      "args": [
+        "assets/malformed_survey.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/price_sensitivity_calculator.py",
+      "args": [
+        "assets/flawed_survey.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

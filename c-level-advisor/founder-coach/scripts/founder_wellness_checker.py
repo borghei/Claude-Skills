@@ -1,295 +1,260 @@
 #!/usr/bin/env python3
-"""Founder Wellness Checker - Screen for burnout signals with actionable recommendations.
+"""Founder Wellness Checker - screen for burnout signals and say what to change.
 
-Evaluates founder wellness across work intensity, sleep, exercise, social connection,
-and stress indicators. Maps to Early/Mid/Late burnout stages with specific interventions.
+This is a screen, not a diagnosis. Input is flags or a JSON file (--input). Nothing is defaulted:
+a factor you do not give is reported as "not provided" and left out of the screen.
+
+Sources: sleep of 7+ hours for adults is the Sleep Research Society / AASM consensus (Watson et al.,
+2015); 150 minutes of moderate activity a week is the WHO guideline (2020), roughly 3 sessions of
+50 minutes. Every other threshold (hours worked, days off, decision fatigue, the early/mid/late
+stage rule) is an internal heuristic of this skill and labelled as such.
 
 Usage:
-    python founder_wellness_checker.py --hours-per-week 65 --sleep-hours 5.5 --exercise-days 1
-    python founder_wellness_checker.py --hours-per-week 55 --sleep-hours 7 --exercise-days 3 --has-peer-group --has-coach --json
+    python3 founder_wellness_checker.py --hours-per-week 65 --sleep-hours 5.5 --exercise-days 1
+    python3 founder_wellness_checker.py --input checkin.json --format json
+
+JSON keys: hours_per_week, sleep_hours, exercise_days, has_peer_group, has_coach,
+           vacation_days, decision_fatigue
+
+Exit codes: 0 no risk factors, 1 risk factors found, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
-FACTORS = {
-    "work_hours": {
-        "name": "Work Intensity",
-        "thresholds": {"green": 50, "yellow": 60, "red": 70},
-        "direction": "lower_is_better",
-        "unit": "hours/week"
-    },
-    "sleep": {
-        "name": "Sleep Quality",
-        "thresholds": {"green": 7, "yellow": 6, "red": 5},
-        "direction": "higher_is_better",
-        "unit": "hours/night"
-    },
-    "exercise": {
-        "name": "Physical Activity",
-        "thresholds": {"green": 3, "yellow": 2, "red": 1},
-        "direction": "higher_is_better",
-        "unit": "days/week"
-    },
-    "peer_group": {
-        "name": "Peer Support",
-        "description": "Regular founder peer group or trusted advisor network"
-    },
-    "professional_support": {
-        "name": "Professional Support",
-        "description": "Therapist, coach, or similar professional relationship"
-    },
-    "vacation_days": {
-        "name": "Recovery Time",
-        "thresholds": {"green": 15, "yellow": 7, "red": 3},
-        "direction": "higher_is_better",
-        "unit": "days in last 6 months"
-    },
-    "decision_fatigue": {
-        "name": "Decision Fatigue",
-        "thresholds": {"green": 3, "yellow": 5, "red": 7},
-        "direction": "lower_is_better",
-        "unit": "self-rated 1-10"
-    }
+SEV = {"yellow": 1, "orange": 2, "red": 3}
+
+STAGE_ACTIONS = {
+    "early": "Protect recovery this week: cut commitments by about 20% for 2 weeks.",
+    "mid": "Get work under 50 hours this week and book a first therapy or coaching session.",
+    "late": "Tell your co-founder, board chair or most trusted advisor today, and see a doctor or "
+            "therapist this week. Hold major decisions until you have support.",
 }
-
-BURNOUT_STAGES = {
-    "healthy": {
-        "label": "Healthy",
-        "description": "Sustainable pace with adequate recovery",
-        "color": "GREEN",
-        "recommendations": [
-            "Maintain current habits -- they are working",
-            "Schedule quarterly check-ins to ensure sustainability",
-            "Consider helping other founders build similar habits"
-        ]
-    },
-    "early": {
-        "label": "Early Warning",
-        "description": "Irritability, poor sleep, decisions feel harder than usual",
-        "color": "YELLOW",
-        "recommendations": [
-            "Adjust calendar: protect recovery time this week",
-            "Reduce commitments by 20% for the next 2 weeks",
-            "Re-establish exercise routine (even 20 min walks count)",
-            "Block 'off' hours and communicate them to your team",
-            "Schedule 1 social activity unrelated to work this week"
-        ]
-    },
-    "mid": {
-        "label": "Mid-Stage Burnout",
-        "description": "Physical symptoms, cynicism, priority paralysis, reduced effectiveness",
-        "color": "ORANGE",
-        "recommendations": [
-            "Reduce work hours to < 50 this week (non-negotiable)",
-            "Start therapy or coaching if not already active",
-            "Delegate 3 responsibilities immediately (use delegation ladder)",
-            "Take at least 2 consecutive days off within 2 weeks",
-            "Inform a trusted board member or advisor of your state",
-            "Audit all commitments and cancel or postpone 30%"
-        ]
-    },
-    "late": {
-        "label": "Late-Stage Burnout",
-        "description": "Cannot function effectively, decisions stopped, team notices dysfunction",
-        "color": "RED",
-        "recommendations": [
-            "STOP. Get professional support immediately (therapist or doctor)",
-            "Inform your co-founder, board chair, or most trusted advisor today",
-            "Delegate ALL operational responsibilities for at least 2 weeks",
-            "Do not make any major decisions until recovery begins",
-            "Consider a structured leave with clear communication to team",
-            "This is not weakness -- this is a medical and operational necessity"
-        ]
-    }
+STAGE_LABEL = {
+    "healthy": "Healthy", "early": "Early warning (internal heuristic)",
+    "mid": "Mid-stage (internal heuristic)", "late": "Late-stage (internal heuristic)",
 }
 
 
-def calculate_wellness(hours, sleep, exercise, has_peer_group, has_coach,
-                       vacation_days, decision_fatigue):
-    scores = {}
-    risk_factors = []
-    protective_factors = []
+class BadInput(Exception):
+    pass
 
-    # Work hours
-    if hours <= 50:
-        scores["work_hours"] = {"score": 9, "status": "green"}
-    elif hours <= 60:
-        scores["work_hours"] = {"score": 6, "status": "yellow"}
-        risk_factors.append(f"Working {hours} hrs/week -- approaching unsustainable")
-    elif hours <= 70:
-        scores["work_hours"] = {"score": 3, "status": "orange"}
-        risk_factors.append(f"Working {hours} hrs/week -- unsustainable pace")
+
+def num(raw, key, lo, hi, required=False, integer=False):
+    v = raw.get(key)
+    if v is None:
+        if required:
+            raise BadInput(f"{key} is required")
+        return None
+    if isinstance(v, bool):
+        raise BadInput(f"{key} must be a number, got {v!r}")
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        raise BadInput(f"{key} must be a number, got {v!r}")
+    if not lo <= v <= hi:
+        raise BadInput(f"{key} must be between {lo:g} and {hi:g}, got {v:g}")
+    return int(v) if integer else v
+
+
+def flag(raw, key):
+    v = raw.get(key)
+    if v is not None and not isinstance(v, bool):
+        raise BadInput(f"{key} must be true or false, got {v!r}")
+    return v
+
+
+def screen(raw):
+    hours = num(raw, "hours_per_week", 0, 168, required=True)
+    sleep = num(raw, "sleep_hours", 0, 24, required=True)
+    exercise = num(raw, "exercise_days", 0, 7, required=True, integer=True)
+    vacation = num(raw, "vacation_days", 0, 183, integer=True)
+    fatigue = num(raw, "decision_fatigue", 1, 10, integer=True)
+    peer, coach = flag(raw, "has_peer_group"), flag(raw, "has_coach")
+
+    findings, protective, status = [], [], {}
+
+    def add(factor, level, quote, threshold, fix):
+        status[factor] = level
+        findings.append({"factor": factor, "level": level, "input": quote,
+                         "threshold": threshold, "fix": fix})
+
+    if hours > 70:
+        add("work_hours", "red", f"{hours:g} hours/week", "> 70 (internal heuristic)",
+            f"Cut {hours - 55:g} hours to reach 55: pick two recurring commitments to drop and one "
+            "responsibility to hand over this week.")
+    elif hours > 60:
+        add("work_hours", "orange", f"{hours:g} hours/week", "> 60 (internal heuristic)",
+            f"Cut {hours - 55:g} hours to reach 55: block two evenings as off and tell your team.")
+    elif hours > 50:
+        add("work_hours", "yellow", f"{hours:g} hours/week", "> 50 (internal heuristic)",
+            f"Trim {hours - 50:g} hours to reach 50: end one working day early this week.")
     else:
-        scores["work_hours"] = {"score": 1, "status": "red"}
-        risk_factors.append(f"Working {hours} hrs/week -- burnout is a when, not if")
+        status["work_hours"] = "green"
 
-    # Sleep
-    if sleep >= 7:
-        scores["sleep"] = {"score": 9, "status": "green"}
-        protective_factors.append("Adequate sleep (7+ hours)")
-    elif sleep >= 6:
-        scores["sleep"] = {"score": 5, "status": "yellow"}
-        risk_factors.append(f"Sleep at {sleep} hrs -- cognitive impairment begins below 7")
+    src = "Sleep Research Society / AASM consensus, 2015"
+    if sleep < 5:
+        add("sleep", "red", f"{sleep:g} hours/night", f"< 5 hours (heuristic cut); recommended 7+ ({src})",
+            f"Move bedtime {round((7 - sleep) * 60)} minutes earlier in steps of 30 minutes over 2 weeks; "
+            "see a doctor if short sleep is not a choice.")
+    elif sleep < 6:
+        add("sleep", "orange", f"{sleep:g} hours/night", f"< 6 hours (heuristic cut); recommended 7+ ({src})",
+            f"Move bedtime {round((7 - sleep) * 60)} minutes earlier; set a hard phone-off time.")
+    elif sleep < 7:
+        add("sleep", "yellow", f"{sleep:g} hours/night", f"< 7 hours; recommended 7+ ({src})",
+            f"Move bedtime {round((7 - sleep) * 60)} minutes earlier.")
     else:
-        scores["sleep"] = {"score": 2, "status": "red"}
-        risk_factors.append(f"Sleep at {sleep} hrs -- severe cognitive and health impact")
+        status["sleep"] = "green"
+        protective.append(f"Sleep {sleep:g} hours/night (7+ recommended, {src})")
 
-    # Exercise
-    if exercise >= 3:
-        scores["exercise"] = {"score": 9, "status": "green"}
-        protective_factors.append(f"Regular exercise ({exercise} days/week)")
-    elif exercise >= 2:
-        scores["exercise"] = {"score": 5, "status": "yellow"}
-        risk_factors.append("Exercise below recommended minimum (3+ days)")
-    elif exercise >= 1:
-        scores["exercise"] = {"score": 3, "status": "orange"}
-        risk_factors.append("Minimal exercise -- stress relief compromised")
+    who = "WHO guideline 2020: 150 min/week"
+    if exercise == 0:
+        add("exercise", "red", "0 exercise days/week", f"< 1 day; target 3 ({who})",
+            "Book three 30-50 minute sessions in your calendar this week, starting with a 20-minute walk tomorrow.")
+    elif exercise == 1:
+        add("exercise", "orange", "1 exercise day/week", f"< 2 days; target 3 ({who})",
+            "Add two more 30-50 minute sessions to the calendar this week.")
+    elif exercise == 2:
+        add("exercise", "yellow", "2 exercise days/week", f"< 3 days; target 3 ({who})",
+            "Add one more 30-50 minute session to the calendar this week.")
     else:
-        scores["exercise"] = {"score": 1, "status": "red"}
-        risk_factors.append("No exercise -- critical protective factor missing")
+        status["exercise"] = "green"
+        protective.append(f"Exercise {exercise} days/week")
 
-    # Peer group
-    if has_peer_group:
-        scores["peer_group"] = {"score": 8, "status": "green"}
-        protective_factors.append("Active peer support network")
-    else:
-        scores["peer_group"] = {"score": 3, "status": "orange"}
-        risk_factors.append("No peer group -- isolation risk")
+    if vacation is not None:
+        if vacation < 3:
+            add("recovery_days", "red", f"{vacation} days off in 6 months", "< 3 days (internal heuristic)",
+                "Block 3 consecutive days off in the next 4 weeks and put them in the shared calendar now.")
+        elif vacation < 7:
+            add("recovery_days", "orange", f"{vacation} days off in 6 months", "< 7 days (internal heuristic)",
+                f"Block {7 - vacation} more days off in the next 6 weeks.")
+        elif vacation < 15:
+            add("recovery_days", "yellow", f"{vacation} days off in 6 months", "< 15 days (internal heuristic)",
+                f"Block {15 - vacation} more days off over the next quarter.")
+        else:
+            status["recovery_days"] = "green"
+            protective.append(f"{vacation} days off in 6 months")
 
-    # Professional support
-    if has_coach:
-        scores["professional_support"] = {"score": 8, "status": "green"}
-        protective_factors.append("Professional support (coach/therapist)")
-    else:
-        scores["professional_support"] = {"score": 4, "status": "yellow"}
-        risk_factors.append("No professional support -- the job is isolating")
+    if fatigue is not None:
+        if fatigue >= 8:
+            add("decision_fatigue", "red", f"decision fatigue {fatigue}/10", ">= 8 (internal heuristic)",
+                "Name 5 decisions you made this week that someone else could own, and hand 3 over with written limits.")
+        elif fatigue >= 6:
+            add("decision_fatigue", "orange", f"decision fatigue {fatigue}/10", ">= 6 (internal heuristic)",
+                "Hand over 3 recurring decisions with written limits (spend cap, who can say yes).")
+        elif fatigue >= 4:
+            add("decision_fatigue", "yellow", f"decision fatigue {fatigue}/10", ">= 4 (internal heuristic)",
+                "Batch decisions into two fixed slots a day.")
+        else:
+            status["decision_fatigue"] = "green"
 
-    # Vacation
-    if vacation_days >= 15:
-        scores["vacation"] = {"score": 9, "status": "green"}
-        protective_factors.append(f"{vacation_days} recovery days in 6 months")
-    elif vacation_days >= 7:
-        scores["vacation"] = {"score": 5, "status": "yellow"}
-        risk_factors.append(f"Only {vacation_days} days off in 6 months -- insufficient recovery")
-    else:
-        scores["vacation"] = {"score": 2, "status": "red"}
-        risk_factors.append(f"Only {vacation_days} days off in 6 months -- no recovery happening")
+    if peer is False:
+        add("peer_group", "orange", "has_peer_group=false", "no peer group (internal heuristic)",
+            "Ask two founders at your stage for a monthly 90-minute meeting; first date within 3 weeks.")
+    elif peer:
+        status["peer_group"] = "green"
+        protective.append("Active peer group")
+    if coach is False:
+        add("professional_support", "yellow", "has_coach=false", "no coach or therapist (internal heuristic)",
+            "Book one intro session with a therapist or coach this month.")
+    elif coach:
+        status["professional_support"] = "green"
+        protective.append("Coach or therapist in place")
 
-    # Decision fatigue
-    if decision_fatigue <= 3:
-        scores["decision_fatigue"] = {"score": 8, "status": "green"}
-    elif decision_fatigue <= 5:
-        scores["decision_fatigue"] = {"score": 5, "status": "yellow"}
-        risk_factors.append("Moderate decision fatigue -- delegate more operational decisions")
-    elif decision_fatigue <= 7:
-        scores["decision_fatigue"] = {"score": 3, "status": "orange"}
-        risk_factors.append("High decision fatigue -- decision quality declining")
-    else:
-        scores["decision_fatigue"] = {"score": 1, "status": "red"}
-        risk_factors.append("Severe decision fatigue -- decisions are being avoided or delayed")
-
-    # Overall wellness score
-    total = sum(s["score"] for s in scores.values())
-    max_total = len(scores) * 10
-    wellness_pct = round(total / max_total * 100)
-
-    # Determine burnout stage
-    red_count = sum(1 for s in scores.values() if s["status"] == "red")
-    orange_count = sum(1 for s in scores.values() if s["status"] == "orange")
-
-    if red_count >= 3 or (red_count >= 2 and orange_count >= 2):
+    reds = sum(1 for v in status.values() if v == "red")
+    oranges = sum(1 for v in status.values() if v == "orange")
+    if reds >= 3 or (reds >= 2 and oranges >= 2):
         stage = "late"
-    elif red_count >= 1 or orange_count >= 2:
+    elif reds >= 1 or oranges >= 2:
         stage = "mid"
-    elif orange_count >= 1 or len(risk_factors) >= 3:
+    elif oranges >= 1 or len(findings) >= 3:
         stage = "early"
     else:
         stage = "healthy"
 
-    burnout_info = BURNOUT_STAGES[stage]
-
+    findings.sort(key=lambda f: -SEV[f["level"]])
+    actions = []
+    if stage in STAGE_ACTIONS:
+        actions.append(STAGE_ACTIONS[stage])
+    actions += [f["fix"] for f in findings if f["fix"] not in actions]
+    not_provided = [k for k, v in (("vacation_days", vacation), ("decision_fatigue", fatigue),
+                                   ("has_peer_group", peer), ("has_coach", coach)) if v is None]
     return {
-        "assessment_date": datetime.now().strftime("%Y-%m-%d"),
-        "inputs": {
-            "hours_per_week": hours,
-            "sleep_hours": sleep,
-            "exercise_days": exercise,
-            "has_peer_group": has_peer_group,
-            "has_professional_support": has_coach,
-            "vacation_days_6mo": vacation_days,
-            "decision_fatigue": decision_fatigue
-        },
-        "wellness_score": wellness_pct,
-        "burnout_stage": stage,
-        "burnout_label": burnout_info["label"],
-        "burnout_description": burnout_info["description"],
-        "severity": burnout_info["color"],
-        "factor_scores": scores,
-        "risk_factors": risk_factors,
-        "protective_factors": protective_factors,
-        "recommendations": burnout_info["recommendations"]
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "read": {"hours_per_week": hours, "sleep_hours": sleep, "exercise_days": exercise,
+                 "vacation_days": vacation, "decision_fatigue": fatigue,
+                 "has_peer_group": peer, "has_coach": coach},
+        "not_provided": not_provided,
+        "stage": stage, "stage_label": STAGE_LABEL[stage],
+        "findings": findings, "protective": protective, "next_actions": actions[:3],
+        "basis": "A self-report screen, not a diagnosis. Sleep: SRS/AASM 2015. Exercise: WHO 2020. "
+                 "All other thresholds and the stage rule are internal heuristics.",
     }
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"FOUNDER WELLNESS CHECK")
-    print(f"Date: {result['assessment_date']}")
-    print(f"{'='*70}\n")
+def render(r):
+    L = [f"Verdict: {r['verdict']}", "", f"Screen result: {r['stage_label']}"]
+    if r["not_provided"]:
+        L.append("Not provided (left out of the screen): " + ", ".join(r["not_provided"]))
+    if r["findings"]:
+        L += ["", "## Findings"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"{i}. [{f['level'].upper()}] {f['factor']}: {f['input']} (threshold: {f['threshold']})",
+                  f"   Fix: {f['fix']}"]
+    if r["protective"]:
+        L += ["", "Protective: " + "; ".join(r["protective"])]
+    if r["next_actions"]:
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", f"Basis: {r['basis']}", f"Verdict: {r['verdict']}"]
+    return "\n".join(L)
 
-    print(f"WELLNESS SCORE: {result['wellness_score']}%")
-    print(f"BURNOUT STAGE:  [{result['severity']}] {result['burnout_label']}")
-    print(f"                {result['burnout_description']}\n")
 
-    print("FACTOR SCORES:")
-    print("-" * 50)
-    status_icons = {"green": "+", "yellow": "~", "orange": "!", "red": "X"}
-    for key, data in result["factor_scores"].items():
-        icon = status_icons.get(data["status"], "?")
-        print(f"  [{icon}] {key:<25s} {data['score']:>2}/10  ({data['status']})")
-
-    if result["risk_factors"]:
-        print(f"\nRISK FACTORS ({len(result['risk_factors'])}):")
-        for r in result["risk_factors"]:
-            print(f"  [!] {r}")
-
-    if result["protective_factors"]:
-        print(f"\nPROTECTIVE FACTORS ({len(result['protective_factors'])}):")
-        for p in result["protective_factors"]:
-            print(f"  [+] {p}")
-
-    print(f"\nRECOMMENDATIONS:")
-    print("-" * 50)
-    for r in result["recommendations"]:
-        print(f"  -> {r}")
-    print()
+class _OneLine(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"BLOCKED: {message}", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Screen for founder burnout signals")
-    parser.add_argument("--hours-per-week", type=float, required=True, help="Average work hours per week")
-    parser.add_argument("--sleep-hours", type=float, required=True, help="Average sleep hours per night")
-    parser.add_argument("--exercise-days", type=int, required=True, help="Exercise days per week (0-7)")
-    parser.add_argument("--has-peer-group", action="store_true", help="Has active founder peer group")
-    parser.add_argument("--has-coach", action="store_true", help="Has therapist, coach, or professional support")
-    parser.add_argument("--vacation-days", type=int, default=5, help="Days off in last 6 months")
-    parser.add_argument("--decision-fatigue", type=int, default=5, help="Decision fatigue self-rating (1-10)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    result = calculate_wellness(
-        args.hours_per_week, args.sleep_hours, args.exercise_days,
-        args.has_peer_group, args.has_coach,
-        args.vacation_days, args.decision_fatigue
-    )
-
-    if args.json:
+    p = _OneLine(description="Screen for founder burnout signals")
+    p.add_argument("--input", help="JSON file with the check-in (flags override it)")
+    p.add_argument("--hours-per-week", type=float, help="Average work hours per week")
+    p.add_argument("--sleep-hours", type=float, help="Average sleep hours per night")
+    p.add_argument("--exercise-days", type=int, help="Exercise days per week (0-7)")
+    p.add_argument("--has-peer-group", action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument("--has-coach", action=argparse.BooleanOptionalAction, default=None,
+                   help="Has a therapist, coach or similar")
+    p.add_argument("--vacation-days", type=int, help="Days off in the last 6 months")
+    p.add_argument("--decision-fatigue", type=int, help="Self-rating 1-10")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    a = p.parse_args()
+    try:
+        raw = {}
+        if a.input:
+            try:
+                with open(a.input, encoding="utf-8") as f:
+                    raw = json.load(f)
+            except (OSError, ValueError) as e:
+                raise BadInput(f"cannot read {a.input}: {e}")
+            if not isinstance(raw, dict) or not raw:
+                raise BadInput(f"{a.input} must be a non-empty JSON object")
+        for k, v in (("hours_per_week", a.hours_per_week), ("sleep_hours", a.sleep_hours),
+                     ("exercise_days", a.exercise_days), ("has_peer_group", a.has_peer_group),
+                     ("has_coach", a.has_coach), ("vacation_days", a.vacation_days),
+                     ("decision_fatigue", a.decision_fatigue)):
+            if v is not None:
+                raw[k] = v
+        result = screen(raw)
+    except BadInput as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    if a.json or a.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        print_human(result)
+        print(render(result))
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

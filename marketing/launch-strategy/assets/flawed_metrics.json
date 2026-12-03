@@ -1,0 +1,33 @@
+{
+  "pre_launch": {
+    "waitlist_signups": {
+      "target": 500,
+      "actual": 180
+    }
+  },
+  "launch_day": {
+    "landing_page_visitors": {
+      "target": 5000,
+      "actual": 4700
+    },
+    "total_signups": {
+      "target": 400,
+      "actual": 120
+    },
+    "product_hunt_rank": {
+      "target": 5,
+      "actual": 14,
+      "direction": "lower"
+    }
+  },
+  "post_launch_30d": {
+    "activation_rate": {
+      "target": 35,
+      "actual": 22,
+      "unit": "%"
+    },
+    "press_mentions": {
+      "target": 3
+    }
+  }
+}

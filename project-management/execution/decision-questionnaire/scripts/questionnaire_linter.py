@@ -36,9 +36,45 @@ DEFAULT_MAX_MINUTES = 15
 MINUTES_PER_FORMAT = {"pick-one": 1.0, "yes-no": 0.75, "number": 1.5, "ranked": 2.0, "free-text": 3.0}
 
 
+FIXES = {
+    "missing-purpose": "add a purpose line: why this matters and what it unblocks",
+    "missing-decision": "add a one-sentence 'decision' field naming what will be chosen",
+    "missing-deadline": "add a 'deadline' (YYYY-MM-DD) at least 2 days out",
+    "missing-default-if-no-answer": "add 'default_if_no_answer': the action you take if nobody replies by the deadline",
+    "missing-context": "add a 'context' paragraph under 150 words for someone in none of your meetings",
+    "missing-recipient": "add at least one name to 'to'",
+    "missing-use": "add 'use_of_answers': where answers are recorded and who sees them",
+    "deadline-past": "move 'deadline' to a date on or after the send date",
+    "deadline-tight": "move 'deadline' at least 2 days past the send date",
+    "context-long": "cut 'context' to one paragraph under 150 words",
+    "missing-catch-all": "add 'closing_question': 'Is there anything we did not ask that should change this decision?'",
+    "no-options": "list 2-4 'options', each with a trade-off, or skip if this is pure discovery",
+    "single-option": "add a second real option, or send it as a notification instead",
+    "multiple-recommended": "keep 'recommended': true on one option only",
+    "missing-tradeoffs": "add a 'tradeoffs' sentence with the cost and the benefit of this option",
+    "no-escape-option": "add an option labelled 'None of these / something else'",
+    "empty-question": "write the question text, or delete the entry",
+    "leading": "rewrite neutrally, e.g. 'Which option would you approve?'",
+    "vague": "replace with a specific, formatted question (pick-one, number with unit, capped free text)",
+    "compound": "split into one question per idea",
+    "missing-format": "set 'format' to one of: free-text, number, pick-one, ranked, yes-no",
+    "too-few-choices": "give 'options' at least 2 choices",
+    "no-escape-choice": "add a 'None / don't know' choice",
+    "missing-unit": "add a 'unit' field, e.g. 'EUR per month'",
+    "uncapped-free-text": "add 'max_words': 50",
+    "yes-no-no-condition": "add 'condition_prompt': 'If yes, under which condition?'",
+    "missing-theme": "add a 'theme' so questions group together",
+    "too-many-questions": "cut the nice-to-know questions or send a second round",
+    "missing-effort": "add 'effort_minutes' with the estimate shown",
+    "effort-over-budget": "cut questions until the stated effort is within budget",
+    "estimate-over-budget": "cut questions or switch free-text to pick-one",
+}
+
+
 def finding(severity: str, where: str, code: str, message: str) -> Dict[str, str]:
-    """Build one finding record."""
-    return {"severity": severity, "where": where, "code": code, "message": message}
+    """Build one finding record with its fix."""
+    return {"severity": severity, "where": where, "code": code, "message": message,
+            "fix": FIXES.get(code, "")}
 
 
 def parse_day(value: str, label: str) -> date:
@@ -157,7 +193,11 @@ def lint(q: Dict[str, Any], today: date, max_q: int, max_min: int) -> Dict[str, 
         raise ValueError("questionnaire needs a non-empty 'questions' list")
     findings = check_header(q, today) + check_options(q)
     for idx, item in enumerate(questions):
-        findings += check_question(item if isinstance(item, dict) else {}, idx)
+        qf = check_question(item if isinstance(item, dict) else {}, idx)
+        qt = str(item.get("text", "")) if isinstance(item, dict) else repr(item)
+        for f in qf:
+            f["quote"] = qt
+        findings += qf
     if len(questions) > max_q:
         findings.append(finding("error", "size", "too-many-questions",
                                 f"{len(questions)} questions (budget {max_q}) — cut or send a second round"))
@@ -165,13 +205,15 @@ def lint(q: Dict[str, Any], today: date, max_q: int, max_min: int) -> Dict[str, 
     stated = q.get("effort_minutes")
     if stated is None:
         findings.append(finding("warn", "size", "missing-effort", f"state the effort (estimated ~{estimate:.0f} min)"))
+    elif not isinstance(stated, (int, float)) or isinstance(stated, bool):
+        raise ValueError(f"effort_minutes {stated!r} is not a number")
     elif float(stated) > max_min:
         findings.append(finding("error", "size", "effort-over-budget", f"stated effort {stated} min exceeds {max_min}"))
     if estimate > max_min:
         findings.append(finding("warn", "size", "estimate-over-budget",
                                 f"answer formats imply ~{estimate:.0f} min, over the {max_min} min budget"))
     errors = sum(1 for f in findings if f["severity"] == "error")
-    return {"title": q.get("title", "(untitled)"), "questions": len(questions),
+    return {"title": q.get("title", "(untitled)"), "today": str(today), "questions": len(questions),
             "estimated_minutes": round(estimate, 1), "errors": errors,
             "warnings": len(findings) - errors, "ready_to_send": errors == 0, "findings": findings}
 
@@ -181,33 +223,37 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    status = "READY TO SEND" if report["ready_to_send"] else "NOT READY"
-    print(f"{status}  {report['title']}")
+    status = "PASS: READY TO SEND" if report["ready_to_send"] else "FIX: NOT READY"
+    print(f"{status}  {report['title']}  (today {report['today']})")
     print(f"  {report['questions']} questions, ~{report['estimated_minutes']} min to answer, "
           f"{report['errors']} errors, {report['warnings']} warnings")
     for f in sorted(report["findings"], key=lambda x: x["severity"] != "error"):
         print(f"  [{f['severity']:5}] {f['where']:<10} {f['code']:<22} {f['message']}")
+        if f.get("quote"):
+            print(f"      input: \"{f['quote']}\"")
+        if f.get("fix"):
+            print(f"      fix:   {f['fix']}")
 
 
 def main() -> None:
     """Parse arguments, lint the questionnaire, and exit 1 if any error finding."""
     parser = argparse.ArgumentParser(description="Lint an async decision questionnaire before sending it.")
     parser.add_argument("--input", required=True, help="questionnaire JSON file")
-    parser.add_argument("--today", default="2026-11-08", help="reference date YYYY-MM-DD (default 2026-11-08)")
+    parser.add_argument("--today", default=None, help="reference date YYYY-MM-DD (default: the system date)")
     parser.add_argument("--max-questions", type=int, default=DEFAULT_MAX_QUESTIONS, help="question budget (default 10)")
     parser.add_argument("--max-minutes", type=int, default=DEFAULT_MAX_MINUTES, help="effort budget in minutes (default 15)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
     args = parser.parse_args()
     try:
         data = json.loads(Path(args.input).read_text(encoding="utf-8"))
-        report = lint(data, parse_day(args.today, "--today"), args.max_questions, args.max_minutes)
+        report = lint(data, parse_day(args.today, "--today") if args.today else date.today(), args.max_questions, args.max_minutes)
     except FileNotFoundError:
         print(f"error: file not found: {args.input}", file=sys.stderr)
         sys.exit(2)
     except json.JSONDecodeError as exc:
         print(f"error: {args.input} is not valid JSON: {exc}", file=sys.stderr)
         sys.exit(2)
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, AttributeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)
     output(report, args.format)

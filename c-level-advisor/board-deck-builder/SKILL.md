@@ -2,8 +2,10 @@
 name: board-deck-builder
 description: >
   Assembles board and investor update decks by pulling perspectives from all
-  C-suite roles. Use when preparing board meetings, investor updates, quarterly
-  business reviews, or fundraising narratives.
+  C-suite roles, and checks a deck's structure, metrics and prep timeline with
+  three scripts. Use when preparing board meetings, investor updates, quarterly
+  business reviews or fundraising narratives, or when reviewing a deck, building
+  a RAG metrics table, or tracking T-14 to T-0 board prep.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -346,61 +348,59 @@ Each section is owned by a specific C-suite role:
 
 ## Tool Reference
 
+All three scripts are stdlib-only, read your input, and print a verdict line (`PASS` or `FIX n ...`) last. Every finding quotes the input value and gives a fix. Add `--format json` (alias `--json`) for the same content as JSON.
+
+**Exit codes (all tools):** `0` nothing to fix, `1` findings to act on, `2` unusable input (one line starting `BLOCKED:`, never a traceback).
+
+Samples that exercise every command are in `assets/`; `assets/contract.json` lists the expected exit codes.
+
 ### deck_structure_validator.py
 
-Validates board deck completeness against best-practice section requirements.
+Checks a deck description (JSON) for required sections, per-section checks, quality flags and slide count. The flags are self-reported by whoever built the deck, so this confirms completeness, not content quality. The weighted percentage is an internal heuristic; there is no letter grade.
 
 ```bash
-# Validate with demo data
-python scripts/deck_structure_validator.py
-
-# Validate specific deck type with slide count
-python scripts/deck_structure_validator.py --type quarterly --slides 24
-
-# Validate with section list
-python scripts/deck_structure_validator.py --sections executive_summary metrics_dashboard financial_update
-
-# Validate from JSON file
-python scripts/deck_structure_validator.py --input deck.json
-
-# JSON output
-python scripts/deck_structure_validator.py --input deck.json --json
+python3 scripts/deck_structure_validator.py assets/flawed_deck.json
+python3 scripts/deck_structure_validator.py assets/sample_deck.json --type quarterly --slides 24
+python3 scripts/deck_structure_validator.py --sections executive_summary financial_update --type emergency
+python3 scripts/deck_structure_validator.py assets/flawed_deck.json --format json
 ```
+
+Input shape: `{"type": "quarterly", "slide_count": 24, "sections": {"executive_summary": {"three_sentence_rule": true, ...}}, "quality_flags": {"numbers_consistent": true, ...}}`. `assets/sample_deck.json` lists every valid section, check and flag id. Unknown ids exit 2. Required sections depend on `--type` (quarterly: all 11; monthly, fundraising and emergency: a subset, defined in the script). Anything not set to `true` is reported as unconfirmed.
 
 ### metrics_dashboard_generator.py
 
-Generates formatted board-ready metrics dashboards with RAG status and trends.
+Turns actual, target and previous values into a table with variance, G/Y/R status and trend. `name`, `actual` and `target` are required (missing or non-numeric values exit 2); `previous` is optional (trend shows `n/a`); `direction` defaults to `higher_is_better` (also `lower_is_better`, `exact`); `format` is `number|currency|percent|ratio|months|integer`. Percent values are shown as entered, so `0.04` prints `0.04%`; a note flags values that look like fractions. RAG cut-offs are heuristics: higher-is-better green at 95% of target, yellow at 85%; lower-is-better green at 105%, yellow at 115%; exact green within 2%, yellow within 5%. Exit 1 on any red metric or more than 8 metrics.
 
 ```bash
-# Generate demo dashboard
-python scripts/metrics_dashboard_generator.py
+python3 scripts/metrics_dashboard_generator.py assets/sample_metrics.json
+python3 scripts/metrics_dashboard_generator.py --csv assets/flawed_metrics.csv
+```
 
-# From JSON metrics file
-python scripts/metrics_dashboard_generator.py --input metrics.json
+Real output (`assets/sample_metrics.json`):
 
-# From CSV file
-python scripts/metrics_dashboard_generator.py --csv metrics.csv
+```
+Read 5 metric(s)
+Summary: 4G / 1Y / 0R / 0 no-status
 
-# JSON output
-python scripts/metrics_dashboard_generator.py --json
+Metric                     Actual     Target       Prev     Var%  RAG Trend  Owner
+------------------------------------------------------------------------------
+ARR                         $2.4M      $2.3M     $1.97M    +4.3%  [G] Up     CRO
+NRR                          112%       110%       108%    +1.8%  [G] Up     CRO
+Burn Multiple                1.8x         2x       2.1x   -10.0%  [G] Down   CFO
+Headcount                      24         25         21    -4.0%  [G] Up     CHRO
+Runway                      16 mo      18 mo      19 mo   -11.1%  [Y] Down   CFO
+
+PASS
 ```
 
 ### board_prep_checklist.py
 
-Generates T-minus timeline checklists for board meeting preparation.
+Builds the T-14 to T-0 prep timeline for a meeting date, marks completed task ids, and reports overdue and critical-blocker tasks with the owner and a fix. The meeting date is required (an invalid, missing or past date, or an unknown task id, exits 2). `--today YYYY-MM-DD` overrides the system date for reproducible runs. `--type` only labels the report; the timeline is the same for every type.
 
 ```bash
-# Generate checklist for meeting 14 days out
-python scripts/board_prep_checklist.py
-
-# Specific meeting date with completed tasks
-python scripts/board_prep_checklist.py --meeting-date 2026-04-15 --completed agenda_set topics_confirmed
-
-# List all task IDs
-python scripts/board_prep_checklist.py --list-tasks
-
-# JSON output
-python scripts/board_prep_checklist.py --meeting-date 2026-04-15 --json
+python3 scripts/board_prep_checklist.py --list-tasks
+python3 scripts/board_prep_checklist.py --meeting-date 2026-04-15 --today 2026-04-10 --completed agenda_set topics_confirmed
+python3 scripts/board_prep_checklist.py --input assets/flawed_prep.json --today 2026-04-10
 ```
 
 ---

@@ -147,7 +147,7 @@ def as_int(v: Any, field: str, lo: int, hi: int) -> int:
 def normalize(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, str]]]:
     """Validate the spec, fill defaults and collect checks (severity, message)."""
     checks: List[Dict[str, str]] = []
-    add = lambda sev, msg: checks.append({"severity": sev, "message": msg})
+    add = lambda sev, msg, fix="": checks.append({"severity": sev, "message": msg, "fix": fix})
     for key in ("name", "model_file"):
         need(spec.get(key), f"spec is missing required field '{key}'")
     name = spec["name"]
@@ -160,7 +160,8 @@ def normalize(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, str]
     need(isinstance(fw, str), "framework must be a string")
     fw = fw.lower()
     if fw not in PACKAGES:
-        add("warn", f"unknown framework '{fw}', treated as custom (known: {', '.join(PACKAGES)})")
+        add("warn", f"unknown framework '{fw}', treated as custom (known: {', '.join(PACKAGES)})",
+            f"set framework to one of: {', '.join(PACKAGES)}")
         fw = "custom"
     gpu = spec.get("gpu", False)
     need(isinstance(gpu, bool), "gpu must be true or false")
@@ -168,32 +169,39 @@ def normalize(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, str]
     need(isinstance(image, str) and IMAGE_RE.fullmatch(image), f"image {image!r} is not a valid image reference")
     tag = image.rsplit("/", 1)[-1].partition(":")[2] if "@" not in image else "digest"
     if tag in ("", "latest"):
-        add("warn", f"image '{image}' uses an implicit or 'latest' tag; pin a version or digest")
+        add("warn", f"image '{image}' uses an implicit or 'latest' tag; pin a version or digest",
+            f"set image to '{image.split(':')[0]}:<release version>' or an @sha256 digest")
     base = spec.get("base_image") or (GPU_BASE if gpu else CPU_BASE)
     need(isinstance(base, str) and IMAGE_RE.fullmatch(base), f"base_image {base!r} is not a valid image reference")
     if "@" not in base and (base.endswith(":latest") or ":" not in base.rsplit("/", 1)[-1]):
-        add("warn", f"base image '{base}' is not pinned to a tag")
+        add("warn", f"base image '{base}' is not pinned to a tag",
+            f"set base_image to '{base.split(':')[0]}:<version>-slim' or an @sha256 digest")
     if spec.get("run_as_root"):
-        add("warn", "run_as_root is set; generated files still use a non-root user (uid 10001)")
+        add("warn", "run_as_root is set; generated files still use a non-root user (uid 10001)",
+            "remove run_as_root from the spec")
     port = as_int(spec.get("port", 8080), "port", 1, 65535)
     if port < 1024:
-        add("warn", f"port {port} is privileged; a non-root container cannot bind it, use >= 1024")
+        add("warn", f"port {port} is privileged; a non-root container cannot bind it, use >= 1024",
+            "set port to 8080 (or any value from 1024 up)")
     rep = spec.get("replicas", {"min": 2, "max": 4})
     need(isinstance(rep, (int, dict)) and not isinstance(rep, bool), "replicas must be an integer or {\"min\", \"max\"}")
     rmin = as_int(rep if isinstance(rep, int) else rep.get("min", 2), "replicas.min", 1, 1000)
     rmax = as_int(rep if isinstance(rep, int) else rep.get("max", 4), "replicas.max", rmin, 1000)
     if rmin < 2:
-        add("warn", "min replicas < 2: a single pod gives no availability during rollouts or node loss")
+        add("warn", "min replicas < 2: a single pod gives no availability during rollouts or node loss",
+            "set replicas.min to 2 or more")
     res = spec.get("resources") or {}
     need(isinstance(res, dict), "resources must be an object of cpu/memory requests and limits")
     for k in ("cpu_request", "memory_request", "cpu_limit", "memory_limit"):
         if not res.get(k):
-            add("warn", f"resources.{k} missing; pods without it risk eviction or noisy-neighbour starvation")
+            add("warn", f"resources.{k} missing; pods without it risk eviction or noisy-neighbour starvation",
+                "add it under resources, for example cpu_request 500m, cpu_limit 1, memory_request 1Gi, memory_limit 2Gi (size from a load test)")
         else:
             need(QTY_RE.fullmatch(str(res[k])) and not isinstance(res[k], bool),
                  f"resources.{k} {res[k]!r} is not a Kubernetes quantity such as 500m, 2 or 1Gi")
     if not res.get("cpu_request"):
-        add("warn", "HPA scales on CPU utilization, which needs resources.cpu_request")
+        add("warn", "HPA scales on CPU utilization, which needs resources.cpu_request",
+            "set resources.cpu_request, for example 500m")
     health = spec.get("health") or {}
     need(isinstance(health, dict), "health must be an object with liveness_path and readiness_path")
     live, ready = health.get("liveness_path", "/health"), health.get("readiness_path", "/ready")
@@ -211,7 +219,8 @@ def normalize(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, str]
         if is_secret(k):
             secrets.append(k)
             if v not in ("", None):
-                add("warn", f"env {k} had a literal value in the spec; it was dropped, put it in {name}-secrets")
+                add("warn", f"env {k} had a literal value in the spec; it was dropped, put it in {name}-secrets",
+                    f"set {k} to \"\" in the spec and create the Kubernetes secret {name}-secrets with key {k}")
     if secrets:
         add("info", f"treated as secrets (secretKeyRef {name}-secrets): {', '.join(secrets)}")
     if gpu and fw in ("sklearn", "lightgbm"):
@@ -325,6 +334,17 @@ def output(result: Dict[str, Any], fmt: str) -> None:
     print(f"Checks ({result['warnings']} warnings):" if result["checks"] else "Checks: none raised")
     for c in result["checks"]:
         print(f"  [{c['severity'].upper()}] {c['message']}")
+        if c.get("fix"):
+            print(f"      fix: {c['fix']}")
+    w = result["warnings"]
+    print(f"FIX {w} issue{'s' if w != 1 else ''} in the spec (files were still written)" if w
+          else "PASS: spec has no warnings")
+
+
+def _die(msg: str) -> None:
+    """Print a one-line error and exit 2 (unusable input)."""
+    print(msg, file=sys.stderr)
+    sys.exit(2)
 
 
 def main() -> None:
@@ -346,13 +366,15 @@ def main() -> None:
         spec = json.loads(Path(args.input).read_text(encoding="utf-8"))
         if not isinstance(spec, dict):
             raise ValueError("spec must be a JSON object")
-        output(build(spec, Path(args.output), args.force), args.format)
+        result = build(spec, Path(args.output), args.force)
     except FileNotFoundError:
-        sys.exit(f"error: input file not found: {args.input}")
+        _die(f"error: input file not found: {args.input}")
     except json.JSONDecodeError as exc:
-        sys.exit(f"error: {args.input} is not valid JSON ({exc.msg} at line {exc.lineno})")
-    except (ValueError, TypeError, AttributeError, KeyError, FileExistsError, OSError) as exc:
-        sys.exit(f"error: {exc}")
+        _die(f"error: {args.input} is not valid JSON ({exc.msg} at line {exc.lineno})")
+    except (ValueError, TypeError, AttributeError, KeyError, FileExistsError, OSError, UnicodeDecodeError) as exc:
+        _die(f"error: {exc}")
+    output(result, args.format)
+    sys.exit(1 if result["warnings"] else 0)
 
 
 if __name__ == "__main__":

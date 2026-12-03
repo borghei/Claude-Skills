@@ -1,0 +1,301 @@
+candidate_id,role,source,stage,stage_date,applied_date
+C000,Data Analyst,Referral,Accepted,2026-01-29,2026-01-01
+C001,Backend Engineer,Referral,Accepted,2026-01-31,2026-01-02
+C002,Backend Engineer,Job Board,Accepted,2026-02-02,2026-01-03
+C003,Data Analyst,Agency,Accepted,2026-02-04,2026-01-04
+C004,Backend Engineer,LinkedIn,Accepted,2026-02-02,2026-01-05
+C005,Backend Engineer,Referral,Accepted,2026-02-04,2026-01-06
+C006,Data Analyst,Job Board,Accepted,2026-02-06,2026-01-07
+C007,Backend Engineer,Agency,Accepted,2026-02-08,2026-01-08
+C008,Backend Engineer,LinkedIn,Accepted,2026-02-06,2026-01-09
+C009,Data Analyst,Referral,Offered,2026-02-01,2026-01-10
+C010,Backend Engineer,Job Board,Interviewed,2026-01-27,2026-01-11
+C011,Backend Engineer,Agency,Interviewed,2026-01-29,2026-01-12
+C012,Data Analyst,LinkedIn,Interviewed,2026-01-27,2026-01-13
+C013,Backend Engineer,Referral,Interviewed,2026-01-29,2026-01-14
+C014,Backend Engineer,Job Board,Interviewed,2026-01-31,2026-01-15
+C015,Data Analyst,Agency,Interviewed,2026-02-02,2026-01-16
+C016,Backend Engineer,LinkedIn,Interviewed,2026-01-31,2026-01-17
+C017,Backend Engineer,Referral,Interviewed,2026-02-02,2026-01-18
+C018,Data Analyst,Referral,Interviewed,2026-02-04,2026-01-19
+C019,Backend Engineer,Agency,Interviewed,2026-02-06,2026-01-20
+C020,Backend Engineer,LinkedIn,Interviewed,2026-02-04,2026-01-21
+C021,Data Analyst,Referral,Interviewed,2026-02-06,2026-01-22
+C022,Backend Engineer,Job Board,Interviewed,2026-02-08,2026-01-23
+C023,Backend Engineer,Agency,Interviewed,2026-02-10,2026-01-24
+C024,Data Analyst,LinkedIn,Interviewed,2026-02-08,2026-01-25
+C025,Backend Engineer,Referral,Interviewed,2026-02-10,2026-01-26
+C026,Backend Engineer,Job Board,Interviewed,2026-02-12,2026-01-27
+C027,Data Analyst,Referral,Interviewed,2026-02-14,2026-01-28
+C028,Backend Engineer,LinkedIn,Interviewed,2026-01-15,2026-01-01
+C029,Backend Engineer,Referral,Interviewed,2026-01-17,2026-01-02
+C030,Data Analyst,Job Board,Interviewed,2026-01-19,2026-01-03
+C031,Backend Engineer,Agency,Interviewed,2026-01-21,2026-01-04
+C032,Backend Engineer,LinkedIn,Interviewed,2026-01-19,2026-01-05
+C033,Data Analyst,Referral,Interviewed,2026-01-21,2026-01-06
+C034,Backend Engineer,Job Board,Interviewed,2026-01-23,2026-01-07
+C035,Backend Engineer,Agency,Interviewed,2026-01-25,2026-01-08
+C036,Data Analyst,Referral,Interviewed,2026-01-23,2026-01-09
+C037,Backend Engineer,Referral,Interviewed,2026-01-25,2026-01-10
+C038,Backend Engineer,Job Board,Interviewed,2026-01-27,2026-01-11
+C039,Data Analyst,Agency,Interviewed,2026-01-29,2026-01-12
+C040,Backend Engineer,LinkedIn,Interviewed,2026-01-27,2026-01-13
+C041,Backend Engineer,Referral,Interviewed,2026-01-29,2026-01-14
+C042,Data Analyst,Job Board,Interviewed,2026-01-31,2026-01-15
+C043,Backend Engineer,Agency,Interviewed,2026-02-02,2026-01-16
+C044,Backend Engineer,LinkedIn,Interviewed,2026-01-31,2026-01-17
+C045,Data Analyst,Referral,Interviewed,2026-02-02,2026-01-18
+C046,Backend Engineer,Job Board,Interviewed,2026-02-04,2026-01-19
+C047,Backend Engineer,Agency,Screened,2026-01-30,2026-01-20
+C048,Data Analyst,LinkedIn,Screened,2026-01-28,2026-01-21
+C049,Backend Engineer,Referral,Screened,2026-01-30,2026-01-22
+C050,Backend Engineer,Job Board,Screened,2026-02-01,2026-01-23
+C051,Data Analyst,Agency,Screened,2026-02-03,2026-01-24
+C052,Backend Engineer,LinkedIn,Screened,2026-02-01,2026-01-25
+C053,Backend Engineer,Referral,Screened,2026-02-03,2026-01-26
+C054,Data Analyst,Referral,Screened,2026-02-05,2026-01-27
+C055,Backend Engineer,Agency,Screened,2026-02-07,2026-01-28
+C056,Backend Engineer,LinkedIn,Screened,2026-01-08,2026-01-01
+C057,Data Analyst,Referral,Screened,2026-01-10,2026-01-02
+C058,Backend Engineer,Job Board,Screened,2026-01-12,2026-01-03
+C059,Backend Engineer,Agency,Screened,2026-01-14,2026-01-04
+C060,Data Analyst,LinkedIn,Screened,2026-01-12,2026-01-05
+C061,Backend Engineer,Referral,Screened,2026-01-14,2026-01-06
+C062,Backend Engineer,Job Board,Screened,2026-01-16,2026-01-07
+C063,Data Analyst,Referral,Screened,2026-01-18,2026-01-08
+C064,Backend Engineer,LinkedIn,Screened,2026-01-16,2026-01-09
+C065,Backend Engineer,Referral,Screened,2026-01-18,2026-01-10
+C066,Data Analyst,Job Board,Screened,2026-01-20,2026-01-11
+C067,Backend Engineer,Agency,Screened,2026-01-22,2026-01-12
+C068,Backend Engineer,LinkedIn,Screened,2026-01-20,2026-01-13
+C069,Data Analyst,Referral,Screened,2026-01-22,2026-01-14
+C070,Backend Engineer,Job Board,Screened,2026-01-24,2026-01-15
+C071,Backend Engineer,Agency,Screened,2026-01-26,2026-01-16
+C072,Data Analyst,Referral,Screened,2026-01-24,2026-01-17
+C073,Backend Engineer,Referral,Screened,2026-01-26,2026-01-18
+C074,Backend Engineer,Job Board,Screened,2026-01-28,2026-01-19
+C075,Data Analyst,Agency,Screened,2026-01-30,2026-01-20
+C076,Backend Engineer,LinkedIn,Screened,2026-01-28,2026-01-21
+C077,Backend Engineer,Referral,Screened,2026-01-30,2026-01-22
+C078,Data Analyst,Job Board,Screened,2026-02-01,2026-01-23
+C079,Backend Engineer,Agency,Screened,2026-02-03,2026-01-24
+C080,Backend Engineer,LinkedIn,Screened,2026-02-01,2026-01-25
+C081,Data Analyst,Referral,Screened,2026-02-03,2026-01-26
+C082,Backend Engineer,Job Board,Screened,2026-02-05,2026-01-27
+C083,Backend Engineer,Agency,Screened,2026-02-07,2026-01-28
+C084,Data Analyst,LinkedIn,Screened,2026-01-08,2026-01-01
+C085,Backend Engineer,Referral,Screened,2026-01-10,2026-01-02
+C086,Backend Engineer,Job Board,Screened,2026-01-12,2026-01-03
+C087,Data Analyst,Agency,Screened,2026-01-14,2026-01-04
+C088,Backend Engineer,LinkedIn,Screened,2026-01-12,2026-01-05
+C089,Backend Engineer,Referral,Screened,2026-01-14,2026-01-06
+C090,Data Analyst,Referral,Screened,2026-01-16,2026-01-07
+C091,Backend Engineer,Agency,Screened,2026-01-18,2026-01-08
+C092,Backend Engineer,LinkedIn,Screened,2026-01-16,2026-01-09
+C093,Data Analyst,Referral,Screened,2026-01-18,2026-01-10
+C094,Backend Engineer,Job Board,Screened,2026-01-20,2026-01-11
+C095,Backend Engineer,Agency,Screened,2026-01-22,2026-01-12
+C096,Data Analyst,LinkedIn,Screened,2026-01-20,2026-01-13
+C097,Backend Engineer,Referral,Screened,2026-01-22,2026-01-14
+C098,Backend Engineer,Job Board,Screened,2026-01-24,2026-01-15
+C099,Data Analyst,Referral,Screened,2026-01-26,2026-01-16
+C100,Backend Engineer,LinkedIn,Screened,2026-01-24,2026-01-17
+C101,Backend Engineer,Referral,Screened,2026-01-26,2026-01-18
+C102,Data Analyst,Job Board,Screened,2026-01-28,2026-01-19
+C103,Backend Engineer,Agency,Screened,2026-01-30,2026-01-20
+C104,Backend Engineer,LinkedIn,Screened,2026-01-28,2026-01-21
+C105,Data Analyst,Referral,Screened,2026-01-30,2026-01-22
+C106,Backend Engineer,Job Board,Screened,2026-02-01,2026-01-23
+C107,Backend Engineer,Agency,Screened,2026-02-03,2026-01-24
+C108,Data Analyst,Referral,Screened,2026-02-01,2026-01-25
+C109,Backend Engineer,Referral,Screened,2026-02-03,2026-01-26
+C110,Backend Engineer,Job Board,Screened,2026-02-05,2026-01-27
+C111,Data Analyst,Agency,Screened,2026-02-07,2026-01-28
+C112,Backend Engineer,LinkedIn,Screened,2026-01-08,2026-01-01
+C113,Backend Engineer,Referral,Screened,2026-01-10,2026-01-02
+C114,Data Analyst,Job Board,Screened,2026-01-12,2026-01-03
+C115,Backend Engineer,Agency,Screened,2026-01-14,2026-01-04
+C116,Backend Engineer,LinkedIn,Screened,2026-01-12,2026-01-05
+C117,Data Analyst,Referral,Screened,2026-01-14,2026-01-06
+C118,Backend Engineer,Job Board,Screened,2026-01-16,2026-01-07
+C119,Backend Engineer,Agency,Screened,2026-01-18,2026-01-08
+C120,Data Analyst,LinkedIn,Screened,2026-01-16,2026-01-09
+C121,Backend Engineer,Referral,Screened,2026-01-18,2026-01-10
+C122,Backend Engineer,Job Board,Screened,2026-01-20,2026-01-11
+C123,Data Analyst,Agency,Screened,2026-01-22,2026-01-12
+C124,Backend Engineer,LinkedIn,Screened,2026-01-20,2026-01-13
+C125,Backend Engineer,Referral,Screened,2026-01-22,2026-01-14
+C126,Data Analyst,Referral,Screened,2026-01-24,2026-01-15
+C127,Backend Engineer,Agency,Screened,2026-01-26,2026-01-16
+C128,Backend Engineer,LinkedIn,Screened,2026-01-24,2026-01-17
+C129,Data Analyst,Referral,Screened,2026-01-26,2026-01-18
+C130,Backend Engineer,Job Board,Screened,2026-01-28,2026-01-19
+C131,Backend Engineer,Agency,Screened,2026-01-30,2026-01-20
+C132,Data Analyst,LinkedIn,Screened,2026-01-28,2026-01-21
+C133,Backend Engineer,Referral,Screened,2026-01-30,2026-01-22
+C134,Backend Engineer,Job Board,Screened,2026-02-01,2026-01-23
+C135,Data Analyst,Referral,Applied,2026-01-27,2026-01-24
+C136,Backend Engineer,LinkedIn,Rejected,2026-01-25,2026-01-25
+C137,Backend Engineer,Referral,Applied,2026-01-27,2026-01-26
+C138,Data Analyst,Job Board,Rejected,2026-01-29,2026-01-27
+C139,Backend Engineer,Agency,Applied,2026-01-31,2026-01-28
+C140,Backend Engineer,LinkedIn,Rejected,2026-01-01,2026-01-01
+C141,Data Analyst,Referral,Applied,2026-01-03,2026-01-02
+C142,Backend Engineer,Job Board,Rejected,2026-01-05,2026-01-03
+C143,Backend Engineer,Agency,Applied,2026-01-07,2026-01-04
+C144,Data Analyst,Referral,Rejected,2026-01-05,2026-01-05
+C145,Backend Engineer,Referral,Applied,2026-01-07,2026-01-06
+C146,Backend Engineer,Job Board,Rejected,2026-01-09,2026-01-07
+C147,Data Analyst,Agency,Applied,2026-01-11,2026-01-08
+C148,Backend Engineer,LinkedIn,Rejected,2026-01-09,2026-01-09
+C149,Backend Engineer,Referral,Applied,2026-01-11,2026-01-10
+C150,Data Analyst,Job Board,Rejected,2026-01-13,2026-01-11
+C151,Backend Engineer,Agency,Applied,2026-01-15,2026-01-12
+C152,Backend Engineer,LinkedIn,Rejected,2026-01-13,2026-01-13
+C153,Data Analyst,Referral,Applied,2026-01-15,2026-01-14
+C154,Backend Engineer,Job Board,Rejected,2026-01-17,2026-01-15
+C155,Backend Engineer,Agency,Applied,2026-01-19,2026-01-16
+C156,Data Analyst,LinkedIn,Rejected,2026-01-17,2026-01-17
+C157,Backend Engineer,Referral,Applied,2026-01-19,2026-01-18
+C158,Backend Engineer,Job Board,Rejected,2026-01-21,2026-01-19
+C159,Data Analyst,Agency,Applied,2026-01-23,2026-01-20
+C160,Backend Engineer,LinkedIn,Rejected,2026-01-21,2026-01-21
+C161,Backend Engineer,Referral,Applied,2026-01-23,2026-01-22
+C162,Data Analyst,Referral,Rejected,2026-01-25,2026-01-23
+C163,Backend Engineer,Agency,Applied,2026-01-27,2026-01-24
+C164,Backend Engineer,LinkedIn,Rejected,2026-01-25,2026-01-25
+C165,Data Analyst,Referral,Applied,2026-01-27,2026-01-26
+C166,Backend Engineer,Job Board,Rejected,2026-01-29,2026-01-27
+C167,Backend Engineer,Agency,Applied,2026-01-31,2026-01-28
+C168,Data Analyst,LinkedIn,Rejected,2026-01-01,2026-01-01
+C169,Backend Engineer,Referral,Applied,2026-01-03,2026-01-02
+C170,Backend Engineer,Job Board,Rejected,2026-01-05,2026-01-03
+C171,Data Analyst,Referral,Applied,2026-01-07,2026-01-04
+C172,Backend Engineer,LinkedIn,Rejected,2026-01-05,2026-01-05
+C173,Backend Engineer,Referral,Applied,2026-01-07,2026-01-06
+C174,Data Analyst,Job Board,Rejected,2026-01-09,2026-01-07
+C175,Backend Engineer,Agency,Applied,2026-01-11,2026-01-08
+C176,Backend Engineer,LinkedIn,Rejected,2026-01-09,2026-01-09
+C177,Data Analyst,Referral,Applied,2026-01-11,2026-01-10
+C178,Backend Engineer,Job Board,Rejected,2026-01-13,2026-01-11
+C179,Backend Engineer,Agency,Applied,2026-01-15,2026-01-12
+C180,Data Analyst,Referral,Rejected,2026-01-13,2026-01-13
+C181,Backend Engineer,Referral,Applied,2026-01-15,2026-01-14
+C182,Backend Engineer,Job Board,Rejected,2026-01-17,2026-01-15
+C183,Data Analyst,Agency,Applied,2026-01-19,2026-01-16
+C184,Backend Engineer,LinkedIn,Rejected,2026-01-17,2026-01-17
+C185,Backend Engineer,Referral,Applied,2026-01-19,2026-01-18
+C186,Data Analyst,Job Board,Rejected,2026-01-21,2026-01-19
+C187,Backend Engineer,Agency,Applied,2026-01-23,2026-01-20
+C188,Backend Engineer,LinkedIn,Rejected,2026-01-21,2026-01-21
+C189,Data Analyst,Referral,Applied,2026-01-23,2026-01-22
+C190,Backend Engineer,Job Board,Rejected,2026-01-25,2026-01-23
+C191,Backend Engineer,Agency,Applied,2026-01-27,2026-01-24
+C192,Data Analyst,LinkedIn,Rejected,2026-01-25,2026-01-25
+C193,Backend Engineer,Referral,Applied,2026-01-27,2026-01-26
+C194,Backend Engineer,Job Board,Rejected,2026-01-29,2026-01-27
+C195,Data Analyst,Agency,Applied,2026-01-31,2026-01-28
+C196,Backend Engineer,LinkedIn,Rejected,2026-01-01,2026-01-01
+C197,Backend Engineer,Referral,Applied,2026-01-03,2026-01-02
+C198,Data Analyst,Referral,Rejected,2026-01-05,2026-01-03
+C199,Backend Engineer,Agency,Applied,2026-01-07,2026-01-04
+C200,Backend Engineer,LinkedIn,Rejected,2026-01-05,2026-01-05
+C201,Data Analyst,Referral,Applied,2026-01-07,2026-01-06
+C202,Backend Engineer,Job Board,Rejected,2026-01-09,2026-01-07
+C203,Backend Engineer,Agency,Applied,2026-01-11,2026-01-08
+C204,Data Analyst,LinkedIn,Rejected,2026-01-09,2026-01-09
+C205,Backend Engineer,Referral,Applied,2026-01-11,2026-01-10
+C206,Backend Engineer,Job Board,Rejected,2026-01-13,2026-01-11
+C207,Data Analyst,Referral,Applied,2026-01-15,2026-01-12
+C208,Backend Engineer,LinkedIn,Rejected,2026-01-13,2026-01-13
+C209,Backend Engineer,Referral,Applied,2026-01-15,2026-01-14
+C210,Data Analyst,Job Board,Rejected,2026-01-17,2026-01-15
+C211,Backend Engineer,Agency,Applied,2026-01-19,2026-01-16
+C212,Backend Engineer,LinkedIn,Rejected,2026-01-17,2026-01-17
+C213,Data Analyst,Referral,Applied,2026-01-19,2026-01-18
+C214,Backend Engineer,Job Board,Rejected,2026-01-21,2026-01-19
+C215,Backend Engineer,Agency,Applied,2026-01-23,2026-01-20
+C216,Data Analyst,Referral,Rejected,2026-01-21,2026-01-21
+C217,Backend Engineer,Referral,Applied,2026-01-23,2026-01-22
+C218,Backend Engineer,Job Board,Rejected,2026-01-25,2026-01-23
+C219,Data Analyst,Agency,Applied,2026-01-27,2026-01-24
+C220,Backend Engineer,LinkedIn,Rejected,2026-01-25,2026-01-25
+C221,Backend Engineer,Referral,Applied,2026-01-27,2026-01-26
+C222,Data Analyst,Job Board,Rejected,2026-01-29,2026-01-27
+C223,Backend Engineer,Agency,Applied,2026-01-31,2026-01-28
+C224,Backend Engineer,LinkedIn,Rejected,2026-01-01,2026-01-01
+C225,Data Analyst,Referral,Applied,2026-01-03,2026-01-02
+C226,Backend Engineer,Job Board,Rejected,2026-01-05,2026-01-03
+C227,Backend Engineer,Agency,Applied,2026-01-07,2026-01-04
+C228,Data Analyst,LinkedIn,Rejected,2026-01-05,2026-01-05
+C229,Backend Engineer,Referral,Applied,2026-01-07,2026-01-06
+C230,Backend Engineer,Job Board,Rejected,2026-01-09,2026-01-07
+C231,Data Analyst,Agency,Applied,2026-01-11,2026-01-08
+C232,Backend Engineer,LinkedIn,Rejected,2026-01-09,2026-01-09
+C233,Backend Engineer,Referral,Applied,2026-01-11,2026-01-10
+C234,Data Analyst,Referral,Rejected,2026-01-13,2026-01-11
+C235,Backend Engineer,Agency,Applied,2026-01-15,2026-01-12
+C236,Backend Engineer,LinkedIn,Rejected,2026-01-13,2026-01-13
+C237,Data Analyst,Referral,Applied,2026-01-15,2026-01-14
+C238,Backend Engineer,Job Board,Rejected,2026-01-17,2026-01-15
+C239,Backend Engineer,Agency,Applied,2026-01-19,2026-01-16
+C240,Data Analyst,LinkedIn,Rejected,2026-01-17,2026-01-17
+C241,Backend Engineer,Referral,Applied,2026-01-19,2026-01-18
+C242,Backend Engineer,Job Board,Rejected,2026-01-21,2026-01-19
+C243,Data Analyst,Referral,Applied,2026-01-23,2026-01-20
+C244,Backend Engineer,LinkedIn,Rejected,2026-01-21,2026-01-21
+C245,Backend Engineer,Referral,Applied,2026-01-23,2026-01-22
+C246,Data Analyst,Job Board,Rejected,2026-01-25,2026-01-23
+C247,Backend Engineer,Agency,Applied,2026-01-27,2026-01-24
+C248,Backend Engineer,LinkedIn,Rejected,2026-01-25,2026-01-25
+C249,Data Analyst,Referral,Applied,2026-01-27,2026-01-26
+C250,Backend Engineer,Job Board,Rejected,2026-01-29,2026-01-27
+C251,Backend Engineer,Agency,Applied,2026-01-31,2026-01-28
+C252,Data Analyst,Referral,Rejected,2026-01-01,2026-01-01
+C253,Backend Engineer,Referral,Applied,2026-01-03,2026-01-02
+C254,Backend Engineer,Job Board,Rejected,2026-01-05,2026-01-03
+C255,Data Analyst,Agency,Applied,2026-01-07,2026-01-04
+C256,Backend Engineer,LinkedIn,Rejected,2026-01-05,2026-01-05
+C257,Backend Engineer,Referral,Applied,2026-01-07,2026-01-06
+C258,Data Analyst,Job Board,Rejected,2026-01-09,2026-01-07
+C259,Backend Engineer,Agency,Applied,2026-01-11,2026-01-08
+C260,Backend Engineer,LinkedIn,Rejected,2026-01-09,2026-01-09
+C261,Data Analyst,Referral,Applied,2026-01-11,2026-01-10
+C262,Backend Engineer,Job Board,Rejected,2026-01-13,2026-01-11
+C263,Backend Engineer,Agency,Applied,2026-01-15,2026-01-12
+C264,Data Analyst,LinkedIn,Rejected,2026-01-13,2026-01-13
+C265,Backend Engineer,Referral,Applied,2026-01-15,2026-01-14
+C266,Backend Engineer,Job Board,Rejected,2026-01-17,2026-01-15
+C267,Data Analyst,Agency,Applied,2026-01-19,2026-01-16
+C268,Backend Engineer,LinkedIn,Rejected,2026-01-17,2026-01-17
+C269,Backend Engineer,Referral,Applied,2026-01-19,2026-01-18
+C270,Data Analyst,Referral,Rejected,2026-01-21,2026-01-19
+C271,Backend Engineer,Agency,Applied,2026-01-23,2026-01-20
+C272,Backend Engineer,LinkedIn,Rejected,2026-01-21,2026-01-21
+C273,Data Analyst,Referral,Applied,2026-01-23,2026-01-22
+C274,Backend Engineer,Job Board,Rejected,2026-01-25,2026-01-23
+C275,Backend Engineer,Agency,Applied,2026-01-27,2026-01-24
+C276,Data Analyst,LinkedIn,Rejected,2026-01-25,2026-01-25
+C277,Backend Engineer,Referral,Applied,2026-01-27,2026-01-26
+C278,Backend Engineer,Job Board,Rejected,2026-01-29,2026-01-27
+C279,Data Analyst,Referral,Applied,2026-01-31,2026-01-28
+C280,Backend Engineer,LinkedIn,Rejected,2026-01-01,2026-01-01
+C281,Backend Engineer,Referral,Applied,2026-01-03,2026-01-02
+C282,Data Analyst,Job Board,Rejected,2026-01-05,2026-01-03
+C283,Backend Engineer,Agency,Applied,2026-01-07,2026-01-04
+C284,Backend Engineer,LinkedIn,Rejected,2026-01-05,2026-01-05
+C285,Data Analyst,Referral,Applied,2026-01-07,2026-01-06
+C286,Backend Engineer,Job Board,Rejected,2026-01-09,2026-01-07
+C287,Backend Engineer,Agency,Applied,2026-01-11,2026-01-08
+C288,Data Analyst,Referral,Rejected,2026-01-09,2026-01-09
+C289,Backend Engineer,Referral,Applied,2026-01-11,2026-01-10
+C290,Backend Engineer,Job Board,Rejected,2026-01-13,2026-01-11
+C291,Data Analyst,Agency,Applied,2026-01-15,2026-01-12
+C292,Backend Engineer,LinkedIn,Rejected,2026-01-13,2026-01-13
+C293,Backend Engineer,Referral,Applied,2026-01-15,2026-01-14
+C294,Data Analyst,Job Board,Rejected,2026-01-17,2026-01-15
+C295,Backend Engineer,Agency,Applied,2026-01-19,2026-01-16
+C296,Backend Engineer,LinkedIn,Rejected,2026-01-17,2026-01-17
+C297,Data Analyst,Referral,Applied,2026-01-19,2026-01-18
+C298,Backend Engineer,Job Board,Rejected,2026-01-21,2026-01-19
+C299,Backend Engineer,Agency,Applied,2026-01-23,2026-01-20

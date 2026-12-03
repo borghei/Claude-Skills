@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/security_posture_scorer.py",
+      "args": [
+        "assets/sample_posture.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/security_posture_scorer.py",
+      "args": [
+        "assets/flawed_posture.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/security_posture_scorer.py",
+      "args": [
+        "assets/malformed_posture.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/security_posture_scorer.py",
+      "args": [
+        "assets/flawed_posture.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_register_manager.py",
+      "args": [
+        "assets/sample_risks.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_register_manager.py",
+      "args": [
+        "assets/flawed_risks.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_register_manager.py",
+      "args": [
+        "assets/malformed_risks.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_register_manager.py",
+      "args": [
+        "assets/flawed_risks.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/compliance_tracker.py",
+      "args": [
+        "assets/sample_compliance.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/compliance_tracker.py",
+      "args": [
+        "assets/flawed_compliance.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/compliance_tracker.py",
+      "args": [
+        "assets/malformed_compliance.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/compliance_tracker.py",
+      "args": [
+        "assets/flawed_compliance.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/compliance_tracker.py",
+      "args": [
+        "--list-frameworks"
+      ],
+      "exit": 0
+    }
+  ]
+}

@@ -219,7 +219,10 @@ def main() -> None:
                         help="Warnings tolerated before the gate fails (default: 3).")
     parser.add_argument("--allow-links", action="store_true",
                         help="Do not warn about a URL in the post body.")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json.")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
     if min(args.fold_chars, args.max_chars) < 1 or min(args.min_chars, args.max_warnings) < 0:
         fail("--fold-chars and --max-chars must be positive; --min-chars and "
              "--max-warnings cannot be negative.")

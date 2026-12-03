@@ -1,0 +1,40 @@
+{
+  "nodes": {
+    "model.shop.fct_orders": {
+      "metadata": {
+        "name": "fct_orders"
+      },
+      "columns": {
+        "order_id": {
+          "type": "BIGINT"
+        },
+        "amount": {
+          "type": "NUMERIC"
+        },
+        "status": {
+          "type": "VARCHAR"
+        }
+      }
+    },
+    "model.shop.dim_customer": {
+      "metadata": {
+        "name": "dim_customer"
+      },
+      "columns": {
+        "customer_id": {
+          "type": "BIGINT"
+        }
+      }
+    },
+    "model.shop.rpt_daily": {
+      "metadata": {
+        "name": "rpt_daily"
+      },
+      "columns": {
+        "d": {
+          "type": "DATE"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+name: Quickwin Reseller Ltd
+ideal_customer_overlap: no
+vertical_alignment: yes
+geographic_alignment: no
+technology_alignment: no
+realistic_pipeline_24mo: 40000
+partner_age_years: 1
+partner_revenue_annual: 300000
+named_customers_count: 2
+technical_capability: no
+brand_recognition: no
+partner_commitment:
+  dedicated_fte_count: 0
+  executive_sponsor_named: no
+  budget_committed: 0
+  specific_targets_agreed: no
+operational_fit:
+  crm_integration_feasible: no
+  cultural_match: yes
+  process_compatibility: no
+  timezone_overlap_acceptable: no
+  language_compatible: yes
+creates_customer_lock_in: yes
+requires_irreversible_engineering: yes
+exclusive_arrangement: yes
+clear_exit_terms_in_term_sheet: no

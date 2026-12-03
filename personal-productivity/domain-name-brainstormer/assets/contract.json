@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/name_generator.py", "args": ["--input", "assets/sample_seeds.txt", "--count", "10"], "exit": 0},
+    {"tool": "scripts/name_generator.py", "args": ["--input", "assets/flawed_seeds.txt", "--count", "10"], "exit": 1},
+    {"tool": "scripts/name_generator.py", "args": ["--input", "assets/malformed_seeds.txt"], "exit": 2},
+    {"tool": "scripts/name_generator.py", "args": ["--input", "assets/sample_seeds.txt", "--format", "json", "--count", "10"], "exit": 0, "json": true}
+  ]
+}

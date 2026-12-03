@@ -1,0 +1,5 @@
+{"company": "Acme", "products": [
+ {"name": "Core", "growth_rate_pct": 8, "relative_market_share": 1.5, "revenue": 6000000, "engineering_investment_pct": 10, "retention_trend": "declining"},
+ {"name": "Old Mobile", "growth_rate_pct": 2, "relative_market_share": 0.2, "revenue": 300000, "engineering_investment_pct": 40, "retention_trend": "declining"},
+ {"name": "Labs", "growth_rate_pct": 45, "relative_market_share": 0.3, "revenue": 100000, "engineering_investment_pct": 50, "retention_trend": "improving", "quarters_as_qm": 4}
+]}

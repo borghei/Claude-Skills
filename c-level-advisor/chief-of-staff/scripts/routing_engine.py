@@ -4,12 +4,14 @@ Advisory Routing Engine - Route questions to the right C-suite advisor(s).
 
 Analyzes topics, scores complexity, and determines optimal routing path
 (single advisor, dual, multi-advisor, or full board meeting).
+
+Exit codes: 0 routed, 1 question matched no topic (unrouted), 2 unusable input.
 """
 
 import argparse
 import json
+import re
 import sys
-from datetime import datetime
 
 ROUTING_TABLE = {
     "fundraising": {"primary": "CFO", "secondary": "CEO", "tertiary": None},
@@ -40,10 +42,10 @@ ROUTING_TABLE = {
 }
 
 TOPIC_KEYWORDS = {
-    "fundraising": ["fundraise", "raise", "series", "investors", "term sheet", "valuation"],
+    "fundraising": ["fundraise", "fundraising", "raise", "series a", "series b", "series c", "seed round", "investors", "term sheet", "valuation"],
     "financial_model": ["financial model", "forecast", "projections", "budget"],
     "burn_rate": ["burn", "runway", "cash", "extend runway"],
-    "hiring": ["hire", "recruiting", "headcount", "talent", "candidate"],
+    "hiring": ["hire", "hiring", "recruiting", "headcount", "talent", "candidate"],
     "org_structure": ["reorg", "restructure", "org design", "reporting"],
     "performance": ["performance review", "pip", "underperformer", "promotion"],
     "product_roadmap": ["roadmap", "features", "backlog", "product strategy"],
@@ -52,162 +54,164 @@ TOPIC_KEYWORDS = {
     "revenue": ["revenue", "sales", "pipeline", "quota", "deals"],
     "pricing": ["pricing", "price", "packaging", "monetization"],
     "security": ["security", "breach", "vulnerability", "zero trust"],
-    "compliance": ["compliance", "soc 2", "iso", "gdpr", "hipaa", "audit"],
-    "m_and_a": ["acquisition", "merger", "m&a", "buy", "acquire"],
-    "market_strategy": ["positioning", "brand", "marketing strategy", "go to market"],
+    "compliance": ["compliance", "soc 2", "iso 27001", "gdpr", "hipaa", "audit"],
+    "m_and_a": ["acquisition", "merger", "m&a", "acquire", "acquiring"],
+    "market_strategy": ["positioning", "brand", "marketing strategy", "go to market", "go-to-market"],
     "culture": ["culture", "values", "engagement", "morale"],
     "direction": ["vision", "strategy", "direction", "pivot"],
 }
 
 
-def detect_topic(question: str) -> str:
-    """Detect topic from question text."""
-    question_lower = question.lower()
-    best_match = "direction"
-    best_score = 0
+def match_topics(question: str) -> list:
+    """Return [(topic, [matched keywords])] ranked by number of keyword hits.
 
+    Keywords match on word boundaries so 'iso' never fires inside 'decision'.
+    """
+    q = question.lower()
+    found = []
     for topic, keywords in TOPIC_KEYWORDS.items():
-        score = sum(1 for kw in keywords if kw in question_lower)
-        if score > best_score:
-            best_score = score
-            best_match = topic
+        hits = [kw for kw in keywords if re.search(r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])", q)]
+        if hits:
+            found.append((topic, hits))
+    found.sort(key=lambda t: -len(t[1]))
+    return found
 
-    return best_match
+
+def estimate_complexity(domain_count: int) -> int:
+    """Heuristic from the number of distinct topics matched (not a benchmark)."""
+    return {0: 0, 1: 3, 2: 5, 3: 7}.get(domain_count, 9)
 
 
-def route_question(data: dict) -> dict:
-    """Route a question to the appropriate advisor(s)."""
-    question = data.get("question", "")
-    topic = data.get("topic") or detect_topic(question)
-    complexity = data.get("complexity_score", 5)
+def route_question(question: str, topic: str = None, complexity: int = None) -> dict:
+    matches = match_topics(question) if question else []
+    notes = []
+    if topic:
+        primary_topic = topic
+        evidence = [f"--topic {topic}"]
+    elif matches:
+        primary_topic = matches[0][0]
+        evidence = matches[0][1]
+    else:
+        return {"verdict": "UNROUTED", "question": question, "matched": [],
+                "fix": "Name the topic: re-run with --topic <name> (see --list-topics), or reword the question with the decision's subject (e.g. 'raise', 'hire', 'pricing').",
+                "activated_advisors": []}
 
-    routing = ROUTING_TABLE.get(topic, ROUTING_TABLE["direction"])
+    routing = ROUTING_TABLE[primary_topic]
+    other_topics = [t for t, _ in matches if t != primary_topic]
+    if complexity is None:
+        complexity = estimate_complexity(max(1, len(matches)))
+        notes.append(f"Complexity {complexity}/10 estimated from {max(1, len(matches))} matched topic(s) (heuristic). Pass --complexity to override with the 5-factor score from SKILL.md.")
+    else:
+        notes.append(f"Complexity {complexity}/10 supplied by caller.")
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
+    if complexity <= 3:
+        rtype, depth = "SINGLE ADVISOR", 1
+    elif complexity <= 6:
+        rtype, depth = "DUAL ADVISOR", 2
+    elif complexity <= 8:
+        rtype, depth = "MULTI-ADVISOR", 3
+    else:
+        rtype, depth = "FULL BOARD MEETING", 3
+    chain = [a for a in (routing["primary"], routing.get("secondary"), routing.get("tertiary")) if a]
+    advisors = chain[:depth]
+    # Other matched topics pull in their primary advisor when the route has room.
+    if depth > 1:
+        for t in other_topics:
+            a = ROUTING_TABLE[t]["primary"]
+            if a not in advisors and len(advisors) < 4:
+                advisors.append(a)
+                notes.append(f"Added {a}: question also matches topic '{t}'.")
+    if rtype == "FULL BOARD MEETING":
+        notes.append("Score 9-10: invoke the board-meeting protocol.")
+
+    return {
+        "verdict": "ROUTED",
         "question": question,
-        "detected_topic": topic,
+        "topic": primary_topic,
+        "matched_keywords": evidence,
+        "other_topics_matched": other_topics,
         "complexity_score": complexity,
-        "routing_type": "",
-        "primary_advisor": routing["primary"],
-        "secondary_advisor": routing.get("secondary"),
-        "tertiary_advisor": routing.get("tertiary"),
-        "activated_advisors": [],
-        "routing_rationale": [],
-        "loop_prevention": {
-            "max_depth": 2,
-            "path": [],
-            "loop_detected": False,
-        },
-        "quality_checks": [],
+        "routing_type": rtype,
+        "activated_advisors": advisors,
+        "notes": notes,
+        "quality_checks": [
+            {"check": "Company context loaded", "required": True},
+            {"check": "Decision history checked for conflicts", "required": complexity >= 5},
+            {"check": "Bottom line appears first in output", "required": True},
+            {"check": "Actions have owners and deadlines", "required": True},
+            {"check": "Conflicts named explicitly", "required": complexity >= 6},
+            {"check": "Maximum 5 bullets per section", "required": True},
+        ],
+        "next_actions": [
+            f"Send the question to {advisors[0]} first with company context.",
+            "Check the decision log for earlier decisions on this topic." if complexity >= 5 else "Answer directly; log the decision.",
+        ],
     }
 
-    # Determine routing type based on complexity
-    if complexity <= 3:
-        results["routing_type"] = "SINGLE ADVISOR"
-        results["activated_advisors"] = [routing["primary"]]
-        results["routing_rationale"].append(f"Low complexity ({complexity}/10) - single advisor sufficient")
-    elif complexity <= 6:
-        results["routing_type"] = "DUAL ADVISOR"
-        advisors = [routing["primary"]]
-        if routing.get("secondary"):
-            advisors.append(routing["secondary"])
-        results["activated_advisors"] = advisors
-        results["routing_rationale"].append(f"Medium complexity ({complexity}/10) - dual advisor with synthesis")
-    elif complexity <= 8:
-        results["routing_type"] = "MULTI-ADVISOR"
-        advisors = [routing["primary"]]
-        if routing.get("secondary"):
-            advisors.append(routing["secondary"])
-        if routing.get("tertiary"):
-            advisors.append(routing["tertiary"])
-        results["activated_advisors"] = advisors
-        results["routing_rationale"].append(f"High complexity ({complexity}/10) - multi-advisor with full synthesis")
-    else:
-        results["routing_type"] = "FULL BOARD MEETING"
-        results["activated_advisors"] = [routing["primary"]]
-        if routing.get("secondary"):
-            results["activated_advisors"].append(routing["secondary"])
-        if routing.get("tertiary"):
-            results["activated_advisors"].append(routing["tertiary"])
-        results["routing_rationale"].append(f"Very high complexity ({complexity}/10) - invoke board-meeting protocol")
 
-    # Quality checks
-    results["quality_checks"] = [
-        {"check": "Company context loaded", "required": True},
-        {"check": "Decision history checked for conflicts", "required": complexity >= 5},
-        {"check": "Bottom line appears first in output", "required": True},
-        {"check": "Actions have owners and deadlines", "required": True},
-        {"check": "Conflicts named explicitly", "required": complexity >= 6},
-        {"check": "Maximum 5 bullets per section", "required": True},
-    ]
-
-    return results
-
-
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
+def format_text(r: dict) -> str:
+    q = r["question"]
+    if r["verdict"] == "UNROUTED":
+        return f'Question: "{q}"\nMatched topics: none\nFix: {r["fix"]}\nBLOCKED: question matched no topic'
     lines = [
-        "=" * 60,
-        "ADVISORY ROUTING",
-        "=" * 60,
-        f"Question: {results['question'][:80]}{'...' if len(results['question']) > 80 else ''}",
-        f"Topic: {results['detected_topic']}",
-        f"Complexity: {results['complexity_score']}/10",
-        f"Routing: {results['routing_type']}",
-        "",
-        f"ACTIVATED ADVISORS: {' -> '.join(results['activated_advisors'])}",
-        f"  Primary:   {results['primary_advisor']}",
+        f'Question: "{q}"',
+        f"Topic: {r['topic']} (matched: {', '.join(r['matched_keywords'])})",
+        f"Complexity: {r['complexity_score']}/10",
+        f"Routing: {r['routing_type']}",
+        f"Advisors: {' -> '.join(r['activated_advisors'])}",
+        "", "Notes:",
     ]
-    if results["secondary_advisor"]:
-        lines.append(f"  Secondary: {results['secondary_advisor']}")
-    if results["tertiary_advisor"]:
-        lines.append(f"  Tertiary:  {results['tertiary_advisor']}")
-
-    lines.extend(["", "RATIONALE:"])
-    for r in results["routing_rationale"]:
-        lines.append(f"  {r}")
-
-    lines.extend(["", "QUALITY CHECKS:"])
-    for qc in results["quality_checks"]:
-        req = "[Required]" if qc["required"] else "[Optional]"
-        lines.append(f"  {req} {qc['check']}")
-
-    lines.extend(["", "=" * 60])
+    lines += [f"  - {n}" for n in r["notes"]]
+    lines += ["", "Quality checks:"]
+    for qc in r["quality_checks"]:
+        lines.append(f"  [{'Required' if qc['required'] else 'Optional'}] {qc['check']}")
+    lines += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    lines.append(f"PASS: routed to {r['routing_type']}")
     return "\n".join(lines)
+
+
+def die(msg: str):
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Route advisory questions to appropriate C-suite role(s)")
+    parser.add_argument("input", nargs="?", help="Text file holding the question (or use --question)")
     parser.add_argument("--question", "-q", help="Question to route")
-    parser.add_argument("--topic", help="Pre-classified topic")
-    parser.add_argument("--complexity", "-c", type=int, default=5, help="Complexity score (1-10)")
+    parser.add_argument("--topic", help="Pre-classified topic (see --list-topics)")
+    parser.add_argument("--complexity", "-c", type=int, help="Complexity score 1-10 (default: estimated from topics matched)")
     parser.add_argument("--list-topics", action="store_true", help="List all topic routing")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
 
     if args.list_topics:
         print("Topic Routing Table:")
         for topic, route in sorted(ROUTING_TABLE.items()):
-            advisors = [route["primary"]]
-            if route.get("secondary"):
-                advisors.append(route["secondary"])
-            if route.get("tertiary"):
-                advisors.append(route["tertiary"])
-            print(f"  {topic:<22} -> {' -> '.join(advisors)}")
+            adv = [a for a in (route["primary"], route.get("secondary"), route.get("tertiary")) if a]
+            print(f"  {topic:<22} -> {' -> '.join(adv)}")
         return
 
-    data = {
-        "question": args.question or "Should we raise a Series B now or wait until next quarter?",
-        "topic": args.topic,
-        "complexity_score": args.complexity,
-    }
+    question = args.question
+    if not question and args.input:
+        try:
+            question = open(args.input, encoding="utf-8").read().strip()
+        except (OSError, UnicodeDecodeError) as e:
+            die(f"cannot read {args.input}: {e}")
+    if not question or not question.strip():
+        die("no question given: pass --question \"...\" or a text file")
+    if args.topic and args.topic not in ROUTING_TABLE:
+        die(f"unknown topic '{args.topic}'; valid: {', '.join(sorted(ROUTING_TABLE))}")
+    if args.complexity is not None and not 1 <= args.complexity <= 10:
+        die("--complexity must be 1-10")
 
-    results = route_question(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
+    result = route_question(question.strip(), args.topic, args.complexity)
+    if args.json or args.format == "json":
+        print(json.dumps(result, indent=2))
     else:
-        print(format_text(results))
+        print(format_text(result))
+    sys.exit(0 if result["verdict"] == "ROUTED" else 1)
 
 
 if __name__ == "__main__":

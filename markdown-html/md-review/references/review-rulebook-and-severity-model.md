@@ -367,11 +367,11 @@ apply, and the corpus drifts apart along profile boundaries.
 | Code | Meaning | CI behavior |
 | --- | --- | --- |
 | 0 | Gate passed | Continue to conversion/publish |
-| 1 | Tool error — bad path, malformed config, unreadable file | **Fail the build**; this is a broken setup, not a document problem |
-| 2 | Gate failed — blocking findings present | Fail the build; print findings |
+| 1 | Gate failed — blocking findings present | Fail the build; print findings |
+| 2 | Unusable input — bad path, empty file, unclosed frontmatter, malformed config | **Fail the build**; this is a broken setup, not a document problem |
 
-Separating 1 from 2 matters. A build that fails with code 1 needs a repository fix; a build that
-fails with code 2 needs an author fix. Collapsing both into 1 sends every failure to the wrong
+Separating 1 from 2 matters. A build that fails with code 2 needs a repository fix; a build that
+fails with code 1 needs an author fix. Collapsing both into 1 sends every failure to the wrong
 person first.
 
 ### The warning budget
@@ -407,8 +407,8 @@ The highest-value pattern. Run the gate against the Markdown files in the diff, 
 
 ```bash
 git diff --name-only origin/main...HEAD -- '*.md' | while read -r file; do
-  python3 scripts/md_review_gate.py --input "$file" --config profiles/default.json || status=2
-  python3 scripts/link_checker.py --input "$file" --root "$PWD" || status=2
+  python3 scripts/md_review_gate.py --input "$file" --config profiles/default.json || status=1
+  python3 scripts/link_checker.py --input "$file" --root "$PWD" || status=1
 done
 exit "${status:-0}"
 ```

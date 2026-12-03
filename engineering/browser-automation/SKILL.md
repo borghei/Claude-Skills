@@ -3,7 +3,7 @@ name: browser-automation
 description: >
   Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits
   automation code for blocking and overload risks. Use when writing a permitted scraper, scripting
-  a form post, or reviewing a crawler.
+  a form post from a saved page, or auditing a crawler or automation script before it runs.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -45,15 +45,31 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # 1. Generate a scraper template: polite strategy, robots.txt check, page cap, JSON output
-python scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output /tmp/scraper.py
+python3 scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output scraper.py
 
 # 2. Generate a form-submission script from a saved page (pages are never fetched)
-python scripts/form_automation_builder.py --html-file assets/sample_contact_form.html \
-    --base-url https://example.com --output /tmp/form.py
+python3 scripts/form_automation_builder.py assets/sample_contact_form.html \
+    --base-url https://example.com --output form.py
 
 # 3. Audit any automation script before it runs
-python scripts/anti_detection_checker.py --file assets/sample_bare_scraper.py   # 68/100, exit 1
-python scripts/anti_detection_checker.py --file /tmp/scraper.py                 # 0/100, exit 0
+python3 scripts/anti_detection_checker.py assets/sample_bare_scraper.py    # FIX, risk 68/100, exit 1
+python3 scripts/anti_detection_checker.py assets/sample_polite_scraper.py  # PASS, risk 0/100, exit 0
+```
+
+Real output of the first audit (excerpt):
+
+```
+File: assets/sample_bare_scraper.py
+Read: 17 lines
+Risky patterns found: 2
+Risk Score: 68/100
+...
+Next actions (ranked):
+  1. add robots.txt compliance: from urllib.robotparser import RobotFileParser; rp.set_url(...)
+  2. add Rate limiting: enforce a minimum gap between requests (for example 3 s) and cap total pages
+  3. line 12: Use an identifying User-Agent: 'MyCrawler/1.0 (+https://example.com/bot; ops@example.com)'.
+
+FIX 8 issues (risk 68/100, threshold 50)
 ```
 
 ## Tools Overview
@@ -64,9 +80,17 @@ python scripts/anti_detection_checker.py --file /tmp/scraper.py                 
 | `form_automation_builder.py` | Field map (required, CSRF, CAPTCHA, uploads) and a `requests` script for one form | `--html-file`, `--base-url`, `--form-index`, `--output` |
 | `anti_detection_checker.py` | Risk score from concealment (webdriver masking, fingerprint spoofing, browser-impersonating User-Agent, proxies) and load patterns (sub-second or fixed delays), plus missing protections (rate limit, robots.txt, backoff, jitter, identifying User-Agent) | `--file` |
 
-All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-15 s between requests) for small or fragile sites, and `aggressive` only for targets the user controls or has explicit permission to load-test. Generated scripts send an identifying User-Agent (`ExampleCrawler/1.0 (+URL; contact)`) that you edit before running; they never rotate User-Agents or proxies.
+All take `--format text|json` (`--json` is an alias; `human` is accepted as a synonym for `text`). The checker and form builder also take the file positionally. Default to `--strategy polite`; use `gentle` (5-15 s between requests) for small or fragile sites, and `aggressive` only for targets the user controls or has explicit permission to load-test. Generated scripts send an identifying User-Agent (`ExampleCrawler/1.0 (+URL; contact)`) that you edit before running; they never rotate User-Agents or proxies.
 
-**Exit codes.** `anti_detection_checker.py`: `0` risk below 50, `1` risk 50 or more, `2` missing or unreadable file. The two generators: `0` script generated, `2` missing file, no form found, `--form-index` out of range, or `--url` without a saved page.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `anti_detection_checker.py` | risk below 50 | risk 50 or more | missing, unreadable or empty file, or text with no HTTP/browser-driver calls (not automation code) |
+| `form_automation_builder.py` | script generated | not used | missing file, no form found, `--form-index` out of range, relative form action without `--base-url` |
+| `scraping_toolkit.py` | script generated | not used | `--url` not an absolute http(s) URL, `--max-pages` below 1 |
+
+The risk score is an internal heuristic, not an industry benchmark: signature weights (critical 25, high 15, medium 8, low 3) plus a weight per missing protection (robots.txt and rate limiting 15; backoff, jitter and identifying User-Agent 8; session 3), capped at 100. The threshold of 50 is a judgment call. A generated scraper scores 0; a generated form script scores about 41 (it has no robots.txt check or backoff, so add them for crawling use).
 
 **Done when:**
 1. Authorization for the target is confirmed and written down.
@@ -107,7 +131,7 @@ All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-
 ## Files
 
 - `scripts/scraping_toolkit.py`, `scripts/form_automation_builder.py`, `scripts/anti_detection_checker.py` — the three CLIs above.
-- `assets/sample_bare_scraper.py` — careless scraper for the audit (exit 1); `assets/sample_contact_form.html` — form for the builder.
+- `assets/sample_bare_scraper.py` — careless scraper (audit exit 1); `assets/sample_polite_scraper.py` — generated polite scraper (exit 0); `assets/malformed_script.txt` — not code (exit 2); `assets/sample_contact_form.html` — form for the builder; `assets/malformed_page.html` — page without a form (exit 2); `assets/contract.json` — expected runs.
 - `references/browser-automation-guide.md` — rate limiting, backoff and ethical scraping detail.
 
 ## Scope & Limitations
@@ -125,7 +149,7 @@ All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-
 - Legal review of whether scraping a given site is permitted; terms of service and data-protection questions need a lawyer, and `legal/privacy-compliance/` covers privacy law in general
 
 **Important Caveats:**
-- None of the tools fetch pages. `form_automation_builder.py` needs `--html-file`; passed `--url` alone, it exits with an error.
+- None of the tools fetch pages. `form_automation_builder.py` reads only a saved page through `--html-file`; it has no `--url` option.
 - Generated scripts use the `requests` library and do not run JavaScript. Pages that build forms or content client-side need a real browser tool instead.
 - The audit is a static regex review of script text, comments included. It does not run the script or test it against a live site.
 - Users are responsible for permission to automate a target, for honouring robots.txt and terms of service, and for how they handle any personal data collected.

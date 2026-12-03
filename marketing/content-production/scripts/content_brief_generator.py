@@ -1,33 +1,54 @@
 #!/usr/bin/env python3
-"""
-Content Brief Generator for Production
-
-Generates production-ready content briefs with keyword targets, audience
-definition, recommended structure, competitive research prompts, and
-SEO requirements. Designed for the content production pipeline.
+"""Content brief generator: turns a keyword (and optional audience) into a brief.
 
 Usage:
-    python content_brief_generator.py --keyword "cloud cost optimization"
-    python content_brief_generator.py --keyword "SEO audit" --audience "CTOs" --json
-    python content_brief_generator.py --keyword "best CRM" --format comparison
-"""
+    python3 scripts/content_brief_generator.py --keyword "cloud cost optimization" --audience "CTOs"
+    python3 scripts/content_brief_generator.py "best CRM" --type comparison --format json
 
+Exit codes: 0 brief written, 2 unusable input (empty or non-text keyword).
+Word counts and timeline are internal heuristics for planning, not measured
+ranking requirements: check the top results for your keyword before fixing a length.
+Fields the tool cannot know (volume, competitors, audience) are listed under
+"open_inputs" instead of being invented.
+"""
 import argparse
+import datetime
 import json
 import re
 import sys
 
 
 def classify_intent(keyword):
-    """Classify search intent."""
+    """Return (intent, signal). Transactional is checked first, then commercial, then informational."""
     kw = keyword.lower()
-    if re.search(r'\b(what is|how to|guide|tutorial|explain|learn|overview)\b', kw):
-        return "informational"
-    if re.search(r'\b(best|top|review|vs|compare|alternative|tool|software)\b', kw):
-        return "commercial"
-    if re.search(r'\b(buy|price|pricing|discount|free trial|sign up|download)\b', kw):
-        return "transactional"
-    return "informational"
+    for intent, pat in (
+        ("transactional", r'\b(buy|price|pricing|discount|free trial|sign up|download|coupon)\b'),
+        ("commercial", r'\b(best|top|reviews?|vs|compare|comparison|alternatives?|tools?|software)\b'),
+        ("informational", r'\b(what is|what are|how to|how do|guide|tutorial|explain|learn|overview|examples?)\b'),
+    ):
+        m = re.search(pat, kw)
+        if m:
+            return intent, m.group(0)
+    return "informational", None
+
+
+def slugify(keyword):
+    stop = {"a", "an", "the", "of", "to", "for", "and", "in", "on", "is", "what"}
+    toks = [t for t in re.findall(r"[a-z0-9]+", keyword.lower()) if t not in stop]
+    return "/" + "-".join(toks)
+
+
+def title_candidates(keyword, content_type):
+    kw = keyword.strip()
+    t = kw[:1].upper() + kw[1:]
+    year = datetime.date.today().year
+    opts = {
+        "guide": [f"{t}: A Practical Guide", f"{t}: What Works in {year}"],
+        "comparison": [f"{t}: Compared Side by Side", f"{t}: How to Choose in {year}"],
+        "listicle": [f"{t}: 10 Options Worth Your Time", f"{t}: The Short List"],
+        "how_to": [f"How to Do {t}, Step by Step", f"{t}: A Step-by-Step Walkthrough"],
+    }[content_type]
+    return [{"title": o, "chars": len(o), "within_60": len(o) <= 60} for o in opts]
 
 
 FORMAT_SPECS = {
@@ -89,117 +110,93 @@ FORMAT_SPECS = {
 }
 
 
-def generate_brief(keyword, audience=None, content_format=None):
-    """Generate a production-ready content brief."""
-    intent = classify_intent(keyword)
-
-    if content_format is None:
-        format_map = {
-            "informational": "guide",
-            "commercial": "comparison",
-            "transactional": "how_to",
-        }
-        content_format = format_map.get(intent, "guide")
-
-    spec = FORMAT_SPECS.get(content_format, FORMAT_SPECS["guide"])
-
+def generate_brief(keyword, audience=None, content_type=None):
+    intent, signal = classify_intent(keyword)
+    if content_type is None:
+        content_type = {"informational": "guide", "commercial": "comparison", "transactional": "how_to"}[intent]
+    spec = FORMAT_SPECS[content_type]
+    kw = keyword.strip()
+    year = datetime.date.today().year
+    sections = [s.replace("[topic]", kw) for s in spec["sections"]]
+    open_inputs = ["search volume and difficulty (needs a keyword tool)",
+                   "top 5 ranking URLs and their gaps (needs a SERP check)",
+                   "unique angle / core thesis (needs the author)",
+                   "CTA (needs the business goal)"]
+    if not audience:
+        open_inputs.insert(0, "audience: role, seniority, awareness level (pass --audience)")
     return {
-        "brief_type": "production",
-        "keyword": keyword,
+        "keyword": kw,
         "intent": intent,
-        "audience": audience or "[Define target reader: role, seniority, industry]",
+        "intent_basis": f"keyword contains '{signal}'" if signal else "no intent word in keyword; defaulted to informational, confirm against the SERP",
+        "audience": audience or "MISSING",
         "format": spec["name"],
-        "target_word_count": spec["word_count"],
-        "structure": {
-            "h1": f"[Compelling title with '{keyword}' front-loaded, under 60 chars]",
-            "target_h2_count": spec["h2_count"],
-            "sections": spec["sections"],
-        },
-        "seo_requirements": {
-            "primary_keyword": keyword,
-            "secondary_keywords": [
-                f"{keyword} guide",
-                f"{keyword} best practices",
-                f"how to {keyword}",
-                f"{keyword} examples",
-                f"{keyword} {str(2026)}",
-            ],
-            "keyword_in_h1": True,
-            "keyword_in_first_100_words": True,
-            "keyword_in_2_plus_h2s": True,
-            "meta_title": f"Under 60 chars with '{keyword}'",
-            "meta_description": "140-160 chars with keyword + value prop + hook",
-            "url_slug": f"/{keyword.lower().replace(' ', '-')}",
-            "internal_links": "3-5 to related content",
-            "external_links": "2-3 to authoritative sources",
-            "schema": "Article (minimum), FAQPage if FAQ included",
-        },
-        "quality_requirements": {
-            "readability": "Flesch Reading Ease 60-70",
-            "max_paragraph_length": "4 sentences",
-            "images": "1 per 500 words",
-            "active_voice": "80%+ of sentences",
-            "no_ai_filler_words": True,
-            "sources_required": "3-5 credible, citable sources",
+        "target_word_count": spec["word_count"] + " (heuristic: confirm against top results)",
+        "title_candidates": title_candidates(kw, content_type),
+        "structure": {"target_h2_count": spec["h2_count"], "sections": sections},
+        "seo": {
+            "primary_keyword": kw,
+            "secondary_keyword_candidates": [f"{kw} best practices", f"how to {kw}", f"{kw} examples", f"{kw} {year}"],
+            "url_slug": slugify(kw),
+            "meta_title": f"{kw[:1].upper() + kw[1:]}: <benefit> (under 60 chars)",
+            "meta_description": "150-160 chars: keyword, one concrete benefit, a reason to click",
+            "internal_links": "2-4 to related pages",
+            "external_links": "1-3 to primary sources",
+            "schema": "Article",
         },
         "competitive_research": {
-            "task": f"Analyze top 5 ranking pages for '{keyword}'",
-            "record_per_competitor": [
-                "URL, format, word count",
-                "Key angle or unique perspective",
-                "What they cover well",
-                "What they miss (your opportunity)",
-            ],
+            "task": f"Open the top 5 results for '{kw}' and record the rows below",
+            "record_per_competitor": ["URL, format, word count", "angle", "what they cover well", "what they miss"],
         },
-        "production_timeline": {
-            "brief_review": "Day 0",
-            "research_and_outline": "Days 1-2",
-            "first_draft": "Days 3-5",
-            "editorial_review": "Days 6-7",
-            "revisions": "Day 8",
-            "seo_optimization": "Day 9",
-            "final_review_and_staging": "Day 10",
-            "publish": "Day 11",
-        },
+        "timeline_days_from_start_heuristic": {"brief_review": 0, "research_and_outline": 2, "first_draft": 5,
+                                                "editorial_review": 7, "revisions": 8, "seo_pass": 9, "publish": 11},
+        "open_inputs": open_inputs,
+        "next_actions": [f"Check the SERP for '{kw}' and confirm the {intent} intent",
+                         "Fill the open inputs, starting with the angle",
+                         "Pick a title candidate and draft the H2s above"],
     }
 
 
+def render_text(b):
+    L = [f"# Content brief: {b['keyword']}", "",
+         f"- Intent: {b['intent']} ({b['intent_basis']})",
+         f"- Format: {b['format']}, {b['target_word_count']}",
+         f"- Audience: {b['audience']}", "", "## Title candidates"]
+    L += [f"- {t['title']} ({t['chars']} chars{'' if t['within_60'] else ', over 60'})" for t in b["title_candidates"]]
+    L += ["", f"## Structure ({b['structure']['target_h2_count']} H2s)"]
+    L += [f"{i}. {s}" for i, s in enumerate(b["structure"]["sections"], 1)]
+    s = b["seo"]
+    L += ["", "## SEO", f"- URL: {s['url_slug']}", f"- Meta title: {s['meta_title']}",
+          f"- Meta description: {s['meta_description']}", f"- Secondary keywords: {', '.join(s['secondary_keyword_candidates'])}",
+          f"- Links: internal {s['internal_links']}; external {s['external_links']}", "", "## Open inputs (not invented)"]
+    L += [f"- {o}" for o in b["open_inputs"]]
+    L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(b["next_actions"], 1)]
+    L += ["", f"DONE: brief written, {len(b['open_inputs'])} inputs still open"]
+    return "\n".join(L)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Generate production content briefs")
-    parser.add_argument("--keyword", required=True)
-    parser.add_argument("--audience", help="Target audience")
-    parser.add_argument("--format", choices=list(FORMAT_SPECS.keys()), help="Content format")
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
-
-    brief = generate_brief(args.keyword, args.audience, args.format)
-
-    if args.json:
-        print(json.dumps(brief, indent=2))
+    p = argparse.ArgumentParser(description="Generate a content brief (exit 0 ok, 2 bad input)")
+    p.add_argument("keyword_pos", nargs="?", metavar="keyword", help="Target keyword (or use --keyword)")
+    p.add_argument("--keyword")
+    p.add_argument("--audience", help="Target audience")
+    p.add_argument("--type", choices=list(FORMAT_SPECS), help="Content type (default: from intent)")
+    p.add_argument("--format", default="text", help="text|json (a content type here is accepted for backward compatibility)")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    a = p.parse_args()
+    out_fmt, ctype = ("json" if a.json else "text"), a.type
+    if a.format in FORMAT_SPECS:
+        ctype = ctype or a.format
+    elif a.format in ("text", "json"):
+        out_fmt = "json" if a.json else a.format
     else:
-        print(f"\n{'='*60}")
-        print(f"  CONTENT BRIEF: {args.keyword}")
-        print(f"{'='*60}")
-        print(f"  Format: {brief['format']} | Intent: {brief['intent']}")
-        print(f"  Word count: {brief['target_word_count']}")
-        print(f"  Audience: {brief['audience']}")
-
-        print(f"\n  Structure ({brief['structure']['target_h2_count']} H2s):")
-        print(f"  H1: {brief['structure']['h1']}")
-        for i, s in enumerate(brief["structure"]["sections"], 1):
-            print(f"  H2.{i}: {s}")
-
-        print(f"\n  SEO Requirements:")
-        print(f"  - Meta title: {brief['seo_requirements']['meta_title']}")
-        print(f"  - URL: {brief['seo_requirements']['url_slug']}")
-        print(f"  - Internal links: {brief['seo_requirements']['internal_links']}")
-        print(f"  - Schema: {brief['seo_requirements']['schema']}")
-
-        print(f"\n  Timeline:")
-        for stage, day in brief["production_timeline"].items():
-            print(f"  - {stage.replace('_', ' ').title()}: {day}")
-
-        print()
+        print(f"ERROR: --format must be text or json, got '{a.format}'", file=sys.stderr)
+        sys.exit(2)
+    kw = (a.keyword or a.keyword_pos or "").strip()
+    if len(re.findall(r"[A-Za-z]{2,}", kw)) < 1:
+        print("ERROR: keyword missing or contains no words (pass --keyword \"your topic\")", file=sys.stderr)
+        sys.exit(2)
+    brief = generate_brief(kw, a.audience, ctype)
+    print(json.dumps(brief, indent=2) if out_fmt == "json" else render_text(brief))
 
 
 if __name__ == "__main__":

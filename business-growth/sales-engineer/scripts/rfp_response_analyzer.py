@@ -1,556 +1,354 @@
 #!/usr/bin/env python3
-"""RFP/RFI Response Analyzer - Score coverage, identify gaps, and recommend bid/no-bid.
+"""RFP/RFI Response Analyzer - score coverage, list gaps, recommend bid/no-bid.
 
-Parses RFP/RFI requirements and scores coverage using Full/Partial/Planned/Gap
-categories. Generates weighted coverage scores, gap analysis with mitigation
-strategies, effort estimation, and bid/no-bid recommendations.
+Reads a JSON file of requirements, each with a priority and a coverage status.
+Requirements whose status or priority cannot be read are reported and left out
+of the score; they are never scored as zero.
+
+Exit codes: 0 BID with no must-have gaps, 1 findings, 2 unusable input.
 
 Usage:
-    python rfp_response_analyzer.py rfp_data.json
-    python rfp_response_analyzer.py rfp_data.json --format json
-    python rfp_response_analyzer.py rfp_data.json --format text
+    python3 rfp_response_analyzer.py rfp_data.json
+    python3 rfp_response_analyzer.py rfp_data.json --format json
 """
 
 import argparse
 import json
+import math
 import sys
 from typing import Any
 
+from se_common import block, load_json_object, top3
 
-# Coverage status to score mapping
-COVERAGE_SCORES: dict[str, float] = {
-    "full": 1.0,
-    "partial": 0.5,
-    "planned": 0.25,
-    "gap": 0.0,
-}
-
-# Priority to weight mapping
-PRIORITY_WEIGHTS: dict[str, float] = {
-    "must-have": 3.0,
-    "should-have": 2.0,
-    "nice-to-have": 1.0,
-}
-
-# Bid thresholds
+# Internal heuristics (not an external benchmark). Adjust to your bid policy.
+COVERAGE_SCORES: dict[str, float] = {"full": 1.0, "partial": 0.5, "planned": 0.25, "gap": 0.0}
+PRIORITY_WEIGHTS: dict[str, float] = {"must-have": 3.0, "should-have": 2.0, "nice-to-have": 1.0}
 BID_THRESHOLD = 0.70
 CONDITIONAL_THRESHOLD = 0.50
 MAX_MUST_HAVE_GAPS_FOR_BID = 3
+RESPONSE_LABEL = {"full": "Compliant", "partial": "Partially compliant",
+                  "planned": "Roadmap", "gap": "Non-compliant"}
 
 
-def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> float:
-    """Safely divide two numbers, returning default if denominator is zero."""
-    if denominator == 0:
-        return default
-    return numerator / denominator
+def safe_divide(n: float, d: float, default: float = 0.0) -> float:
+    return default if d == 0 else n / d
 
 
-def load_rfp_data(filepath: str) -> dict[str, Any]:
-    """Load and validate RFP data from a JSON file.
-
-    Args:
-        filepath: Path to the JSON file containing RFP data.
-
-    Returns:
-        Parsed RFP data dictionary.
-
-    Raises:
-        SystemExit: If the file cannot be read or parsed.
-    """
-    try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {filepath}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    if "requirements" not in data:
-        print("Error: JSON must contain a 'requirements' array.", file=sys.stderr)
-        sys.exit(1)
-
+def load_rfp_data(path: str) -> dict[str, Any]:
+    data = load_json_object(path)
+    reqs = data.get("requirements")
+    if not isinstance(reqs, list) or not reqs:
+        block("'requirements' must be a non-empty array")
     return data
 
 
-def analyze_requirement(req: dict[str, Any]) -> dict[str, Any]:
-    """Analyze a single requirement and compute its score.
+def analyze_requirement(req: Any, index: int) -> dict[str, Any]:
+    """Return an analyzed requirement, or one with an 'unparsed' reason."""
+    if not isinstance(req, dict):
+        return {"id": f"#{index}", "unparsed": f"entry is {type(req).__name__}, not an object",
+                "requirement": str(req)[:80]}
+    rid = str(req.get("id") or f"#{index}")
+    text = str(req.get("requirement") or "").strip()
+    status = str(req.get("coverage_status", "")).strip().lower()
+    priority = str(req.get("priority", "")).strip().lower()
+    base = {"id": rid, "requirement": text or "(no requirement text)",
+            "category": str(req.get("category") or "Uncategorized")}
+    if not text:
+        base["unparsed"] = "'requirement' text is missing or empty"
+        return base
+    if status not in COVERAGE_SCORES:
+        base["unparsed"] = (f"coverage_status {req.get('coverage_status')!r} is not one of "
+                            f"{'/'.join(COVERAGE_SCORES)}")
+        return base
+    if priority not in PRIORITY_WEIGHTS:
+        base["unparsed"] = (f"priority {req.get('priority')!r} is not one of "
+                            f"{'/'.join(PRIORITY_WEIGHTS)}")
+        return base
+    effort = req.get("effort_hours")
+    effort_ok = (isinstance(effort, (int, float)) and not isinstance(effort, bool)
+                 and math.isfinite(effort) and effort >= 0)
+    effort_bad = effort is not None and not effort_ok
+    score = COVERAGE_SCORES[status]
+    weight = PRIORITY_WEIGHTS[priority]
+    base.update({
+        "priority": priority, "coverage_status": status, "coverage_score": score,
+        "weight": weight, "weighted_score": score * weight, "max_weighted": weight,
+        "effort_hours": effort if effort_ok else None,
+        "effort_invalid": repr(effort) if effort_bad else None,
+        "notes": str(req.get("notes") or ""), "mitigation": str(req.get("mitigation") or ""),
+    })
+    return base
 
-    Args:
-        req: Requirement dictionary with category, priority, coverage_status, etc.
 
-    Returns:
-        Enriched requirement with computed score and weight.
-    """
-    coverage_status = req.get("coverage_status", "gap").lower()
-    priority = req.get("priority", "nice-to-have").lower()
-
-    coverage_score = COVERAGE_SCORES.get(coverage_status, 0.0)
-    weight = PRIORITY_WEIGHTS.get(priority, 1.0)
-    weighted_score = coverage_score * weight
-    max_weighted = weight
-
-    effort_hours = req.get("effort_hours", 0)
-
-    result = {
-        "id": req.get("id", "unknown"),
-        "requirement": req.get("requirement", "Unnamed requirement"),
-        "category": req.get("category", "Uncategorized"),
-        "priority": priority,
-        "coverage_status": coverage_status,
-        "coverage_score": coverage_score,
-        "weight": weight,
-        "weighted_score": weighted_score,
-        "max_weighted": max_weighted,
-        "effort_hours": effort_hours,
-        "notes": req.get("notes", ""),
-        "mitigation": req.get("mitigation", ""),
-    }
-
-    return result
+def _fix_for(r: dict[str, Any]) -> str:
+    if r["mitigation"]:
+        return r["mitigation"]
+    rid, st, eff = r["id"], r["coverage_status"], r["effort_hours"]
+    est = f" (input estimate: {eff}h)" if eff else " (no effort_hours given: get a build estimate)"
+    if st == "gap":
+        if r["priority"] == "must-have":
+            return (f"{rid}: answer 'Non-compliant' with a named alternative, a partner, or a build "
+                    f"commitment{est}; or ask the buyer in the Q&A window whether it is waivable.")
+        return f"{rid}: answer 'Non-compliant', state the workaround in one sentence{est}."
+    if st == "planned":
+        return (f"{rid}: get a dated release commitment from product and quote it; "
+                f"until then answer 'Roadmap' with an interim workaround{est}.")
+    return (f"{rid}: state exactly which part is not met and the configuration that covers the rest; "
+            f"answer 'Partially compliant'{est}.")
 
 
-def generate_gap_analysis(analyzed_reqs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Generate gap analysis for requirements not fully covered.
-
-    Args:
-        analyzed_reqs: List of analyzed requirement dictionaries.
-
-    Returns:
-        List of gap entries with mitigation strategies.
-    """
+def generate_gap_analysis(reqs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     gaps = []
-    for req in analyzed_reqs:
-        if req["coverage_status"] in ("gap", "partial", "planned"):
-            severity = "critical" if req["priority"] == "must-have" else (
-                "high" if req["priority"] == "should-have" else "low"
-            )
-
-            mitigation = req["mitigation"]
-            if not mitigation:
-                if req["coverage_status"] == "partial":
-                    mitigation = "Enhance existing capability to achieve full coverage"
-                elif req["coverage_status"] == "planned":
-                    mitigation = "Communicate roadmap timeline and interim workaround"
-                else:
-                    mitigation = "Evaluate build vs. partner vs. no-bid for this requirement"
-
-            gaps.append({
-                "id": req["id"],
-                "requirement": req["requirement"],
-                "category": req["category"],
-                "priority": req["priority"],
-                "coverage_status": req["coverage_status"],
-                "severity": severity,
-                "effort_hours": req["effort_hours"],
-                "mitigation": mitigation,
-            })
-
-    # Sort by severity: critical > high > low
-    severity_order = {"critical": 0, "high": 1, "low": 2}
-    gaps.sort(key=lambda g: severity_order.get(g["severity"], 3))
-
+    for r in reqs:
+        if r["coverage_status"] == "full":
+            continue
+        sev = {"must-have": "critical", "should-have": "high"}.get(r["priority"], "low")
+        gaps.append({
+            "id": r["id"], "requirement": r["requirement"], "category": r["category"],
+            "priority": r["priority"], "coverage_status": r["coverage_status"], "severity": sev,
+            "effort_hours": r["effort_hours"],
+            "rule": f"{r['priority']} requirement scored {r['coverage_status']} "
+                    f"({COVERAGE_SCORES[r['coverage_status']]:.0%} credit, weight {r['weight']:g}x)",
+            "fix": _fix_for(r),
+        })
+    gaps.sort(key=lambda g: {"critical": 0, "high": 1, "low": 2}[g["severity"]])
     return gaps
 
 
-def compute_category_scores(analyzed_reqs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Compute coverage scores grouped by requirement category.
-
-    Args:
-        analyzed_reqs: List of analyzed requirement dictionaries.
-
-    Returns:
-        Dictionary of category names to score summaries.
-    """
-    categories: dict[str, dict[str, float]] = {}
-
-    for req in analyzed_reqs:
-        cat = req["category"]
-        if cat not in categories:
-            categories[cat] = {
-                "weighted_score": 0.0,
-                "max_weighted": 0.0,
-                "count": 0,
-                "full_count": 0,
-                "partial_count": 0,
-                "planned_count": 0,
-                "gap_count": 0,
-                "effort_hours": 0,
-            }
-
-        categories[cat]["weighted_score"] += req["weighted_score"]
-        categories[cat]["max_weighted"] += req["max_weighted"]
-        categories[cat]["count"] += 1
-        categories[cat]["effort_hours"] += req["effort_hours"]
-
-        status_key = f"{req['coverage_status']}_count"
-        if status_key in categories[cat]:
-            categories[cat][status_key] += 1
-
-    result = {}
-    for cat, scores in categories.items():
-        coverage_pct = safe_divide(scores["weighted_score"], scores["max_weighted"]) * 100
-        result[cat] = {
-            "coverage_percentage": round(coverage_pct, 1),
-            "requirements_count": int(scores["count"]),
-            "full": int(scores["full_count"]),
-            "partial": int(scores["partial_count"]),
-            "planned": int(scores["planned_count"]),
-            "gap": int(scores["gap_count"]),
-            "effort_hours": int(scores["effort_hours"]),
-        }
-
-    return result
+def compute_category_scores(reqs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    cats: dict[str, dict[str, Any]] = {}
+    for r in reqs:
+        c = cats.setdefault(r["category"], {"w": 0.0, "m": 0.0, "n": 0, "full": 0, "partial": 0,
+                                            "planned": 0, "gap": 0, "effort": 0})
+        c["w"] += r["weighted_score"]
+        c["m"] += r["max_weighted"]
+        c["n"] += 1
+        c[r["coverage_status"]] += 1
+        c["effort"] += r["effort_hours"] or 0
+    return {k: {"coverage_percentage": round(safe_divide(v["w"], v["m"]) * 100, 1),
+                "requirements_count": v["n"], "full": v["full"], "partial": v["partial"],
+                "planned": v["planned"], "gap": v["gap"], "effort_hours": v["effort"]}
+            for k, v in cats.items()}
 
 
-def determine_bid_recommendation(
-    overall_coverage: float,
-    must_have_gaps: int,
-    strategic_value: str,
-) -> dict[str, Any]:
-    """Determine bid/no-bid recommendation based on coverage and gaps.
-
-    Args:
-        overall_coverage: Overall weighted coverage percentage (0-100).
-        must_have_gaps: Number of must-have requirements with gap status.
-        strategic_value: Strategic value assessment (high, medium, low).
-
-    Returns:
-        Recommendation dictionary with decision and rationale.
-    """
-    coverage_ratio = overall_coverage / 100.0
-    reasons = []
-
-    # Primary decision logic
-    if coverage_ratio >= BID_THRESHOLD and must_have_gaps <= MAX_MUST_HAVE_GAPS_FOR_BID:
+def determine_bid_recommendation(coverage_pct: float, must_gaps: int, strategic: str) -> dict[str, Any]:
+    ratio = coverage_pct / 100.0
+    reasons: list[str] = []
+    if must_gaps > MAX_MUST_HAVE_GAPS_FOR_BID:
+        decision = "NO-BID"
+        reasons.append(f"{must_gaps} must-have gaps exceed the maximum of {MAX_MUST_HAVE_GAPS_FOR_BID}")
+        if ratio < CONDITIONAL_THRESHOLD:
+            reasons.append(f"coverage {coverage_pct:.1f}% is below {CONDITIONAL_THRESHOLD:.0%}")
+    elif ratio >= BID_THRESHOLD:
         decision = "BID"
-        reasons.append(f"Coverage score {overall_coverage:.1f}% exceeds {BID_THRESHOLD*100:.0f}% threshold")
-        if must_have_gaps > 0:
-            reasons.append(f"{must_have_gaps} must-have gap(s) within acceptable range (max {MAX_MUST_HAVE_GAPS_FOR_BID})")
-    elif coverage_ratio >= CONDITIONAL_THRESHOLD or (
-        must_have_gaps <= MAX_MUST_HAVE_GAPS_FOR_BID and coverage_ratio >= 0.4
-    ):
+        reasons.append(f"coverage {coverage_pct:.1f}% meets the {BID_THRESHOLD:.0%} threshold")
+        if must_gaps:
+            reasons.append(f"{must_gaps} must-have gap(s) need a written answer (max {MAX_MUST_HAVE_GAPS_FOR_BID})")
+    elif ratio >= CONDITIONAL_THRESHOLD:
         decision = "CONDITIONAL BID"
-        reasons.append(f"Coverage score {overall_coverage:.1f}% in conditional range ({CONDITIONAL_THRESHOLD*100:.0f}%-{BID_THRESHOLD*100:.0f}%)")
-        if must_have_gaps > 0:
-            reasons.append(f"{must_have_gaps} must-have gap(s) require mitigation plan")
+        reasons.append(f"coverage {coverage_pct:.1f}% is between {CONDITIONAL_THRESHOLD:.0%} and {BID_THRESHOLD:.0%}")
+        if strategic == "low":
+            decision = "NO-BID"
+            reasons.append("strategic_value is low, which does not justify a conditional bid")
+        elif strategic == "high":
+            reasons.append("strategic_value is high, which supports pursuing despite the gaps")
     else:
         decision = "NO-BID"
-        if coverage_ratio < CONDITIONAL_THRESHOLD:
-            reasons.append(f"Coverage score {overall_coverage:.1f}% below {CONDITIONAL_THRESHOLD*100:.0f}% minimum")
-        if must_have_gaps > MAX_MUST_HAVE_GAPS_FOR_BID:
-            reasons.append(f"{must_have_gaps} must-have gaps exceed maximum of {MAX_MUST_HAVE_GAPS_FOR_BID}")
-
-    # Strategic value adjustment
-    if strategic_value.lower() == "high" and decision == "CONDITIONAL BID":
-        reasons.append("High strategic value supports pursuing despite coverage gaps")
-    elif strategic_value.lower() == "low" and decision == "CONDITIONAL BID":
-        decision = "NO-BID"
-        reasons.append("Low strategic value does not justify investment for conditional coverage")
-
-    confidence = "high" if coverage_ratio >= 0.80 else (
-        "medium" if coverage_ratio >= 0.60 else "low"
-    )
-
-    return {
-        "decision": decision,
-        "confidence": confidence,
-        "overall_coverage_percentage": round(overall_coverage, 1),
-        "must_have_gaps": must_have_gaps,
-        "strategic_value": strategic_value,
-        "reasons": reasons,
-    }
+        reasons.append(f"coverage {coverage_pct:.1f}% is below {CONDITIONAL_THRESHOLD:.0%}")
+    return {"decision": decision, "overall_coverage_percentage": round(coverage_pct, 1),
+            "must_have_gaps": must_gaps, "strategic_value": strategic, "reasons": reasons,
+            "basis": "internal heuristic thresholds, not an external benchmark"}
 
 
-def generate_risk_assessment(
-    analyzed_reqs: list[dict[str, Any]],
-    gaps: list[dict[str, Any]],
-) -> list[dict[str, str]]:
-    """Generate risk assessment based on gaps and coverage patterns.
-
-    Args:
-        analyzed_reqs: List of analyzed requirement dictionaries.
-        gaps: List of gap analysis entries.
-
-    Returns:
-        List of risk entries with impact and mitigation.
-    """
+def generate_risk_assessment(reqs: list[dict[str, Any]], gaps: list[dict[str, Any]]) -> list[dict[str, str]]:
     risks = []
-
-    critical_gaps = [g for g in gaps if g["severity"] == "critical"]
-    if critical_gaps:
-        risks.append({
-            "risk": "Critical requirement gaps",
-            "impact": "high",
-            "description": f"{len(critical_gaps)} must-have requirements not fully met",
-            "mitigation": "Prioritize engineering effort or partner integration for gap closure",
-        })
-
-    total_effort = sum(r["effort_hours"] for r in analyzed_reqs if r["coverage_status"] != "full")
-    if total_effort > 200:
-        risks.append({
-            "risk": "High customization effort",
-            "impact": "high",
-            "description": f"{total_effort} hours estimated for non-full requirements",
-            "mitigation": "Evaluate resource availability and timeline feasibility before committing",
-        })
-    elif total_effort > 80:
-        risks.append({
-            "risk": "Moderate customization effort",
-            "impact": "medium",
-            "description": f"{total_effort} hours estimated for non-full requirements",
-            "mitigation": "Phase implementation and set clear expectations on delivery timeline",
-        })
-
-    planned_count = sum(1 for r in analyzed_reqs if r["coverage_status"] == "planned")
-    if planned_count > 3:
-        risks.append({
-            "risk": "Roadmap dependency",
-            "impact": "medium",
-            "description": f"{planned_count} requirements depend on planned product features",
-            "mitigation": "Confirm roadmap timelines with product team; include contractual commitments if needed",
-        })
-
-    partial_count = sum(1 for r in analyzed_reqs if r["coverage_status"] == "partial")
-    if partial_count > 5:
-        risks.append({
-            "risk": "Workaround complexity",
-            "impact": "medium",
-            "description": f"{partial_count} requirements need workarounds or configuration",
-            "mitigation": "Document workarounds clearly; plan for native support in future releases",
-        })
-
-    if not risks:
-        risks.append({
-            "risk": "No significant risks identified",
-            "impact": "low",
-            "description": "Strong coverage across all requirement categories",
-            "mitigation": "Maintain standard engagement process",
-        })
-
+    crit = [g for g in gaps if g["severity"] == "critical"]
+    if crit:
+        risks.append({"risk": "Must-have requirements not fully met", "impact": "high",
+                      "description": f"{len(crit)} must-have requirement(s): "
+                                     + ", ".join(g["id"] for g in crit),
+                      "mitigation": "Resolve each with the fix listed in the gap analysis before submitting."})
+    open_effort = sum(r["effort_hours"] or 0 for r in reqs if r["coverage_status"] != "full")
+    if open_effort > 80:
+        risks.append({"risk": "Customization effort", "impact": "high" if open_effort > 200 else "medium",
+                      "description": f"{open_effort}h estimated across non-full requirements "
+                                     "(thresholds 80h / 200h are heuristics)",
+                      "mitigation": "Confirm engineering capacity against the delivery date before committing."})
+    planned = [r["id"] for r in reqs if r["coverage_status"] == "planned"]
+    if len(planned) > 3:
+        risks.append({"risk": "Roadmap dependency", "impact": "medium",
+                      "description": f"{len(planned)} requirements rely on unreleased features: " + ", ".join(planned),
+                      "mitigation": "Get dated commitments from product; put them in the contract language."})
     return risks
 
 
 def analyze_rfp(data: dict[str, Any]) -> dict[str, Any]:
-    """Run the complete RFP analysis pipeline.
+    strategic = str(data.get("strategic_value", "")).strip().lower()
+    strategic_given = strategic in ("high", "medium", "low")
+    strategic_raw = data.get("strategic_value")
+    strategic_bad = strategic_raw not in (None, "") and not strategic_given
+    info = {"rfp_name": data.get("rfp_name") or "Not specified",
+            "customer": data.get("customer") or "Not specified",
+            "due_date": data.get("due_date") or "Not specified",
+            "deal_value": data.get("deal_value") or "Not specified",
+            "strategic_value": strategic if strategic_given else (
+                f"invalid {strategic_raw!r} (treated as medium)" if strategic_bad
+                else "not specified (treated as medium)")}
+    parsed_all = [analyze_requirement(r, i + 1) for i, r in enumerate(data["requirements"])]
+    unparsed = [r for r in parsed_all if "unparsed" in r]
+    reqs = [r for r in parsed_all if "unparsed" not in r]
+    if not reqs:
+        block("no requirement has a readable coverage_status and priority "
+              f"({len(unparsed)} unreadable); nothing to score")
+    total_w = sum(r["weighted_score"] for r in reqs)
+    total_m = sum(r["max_weighted"] for r in reqs)
+    coverage = safe_divide(total_w, total_m) * 100
+    cnt = {s: sum(1 for r in reqs if r["coverage_status"] == s) for s in COVERAGE_SCORES}
+    must_gaps = sum(1 for r in reqs if r["priority"] == "must-have" and r["coverage_status"] == "gap")
+    gaps = generate_gap_analysis(reqs)
+    bid = determine_bid_recommendation(coverage, must_gaps, strategic if strategic_given else "medium")
+    no_effort = [r["id"] for r in reqs if r["coverage_status"] != "full" and r["effort_hours"] is None]
+    effort_total = sum(r["effort_hours"] or 0 for r in reqs)
+    effort_open = sum(r["effort_hours"] or 0 for r in reqs if r["coverage_status"] != "full")
 
-    Args:
-        data: Parsed RFP data with requirements array.
+    findings: list[dict[str, Any]] = []
+    for u in unparsed:
+        findings.append({"rule": "unreadable requirement", "quote": f"{u['id']}: {u['requirement']}",
+                         "detail": u["unparsed"], "severity": "critical",
+                         "fix": f"Correct the fields on {u['id']} in the input; it is excluded from the score until then."})
+    for g in gaps:
+        if g["severity"] == "critical" and g["coverage_status"] in ("gap", "planned"):
+            findings.append({"rule": g["rule"], "quote": f"{g['id']}: {g['requirement']}",
+                             "detail": f"status {g['coverage_status']}", "severity": "critical", "fix": g["fix"]})
+    if bid["decision"] != "BID":
+        findings.append({"rule": f"bid threshold ({BID_THRESHOLD:.0%} coverage, max {MAX_MUST_HAVE_GAPS_FOR_BID} must-have gaps)",
+                         "quote": f"overall coverage {coverage:.1f}%, {must_gaps} must-have gap(s)",
+                         "detail": bid["decision"], "severity": "high",
+                         "fix": "; ".join(bid["reasons"])})
+    if strategic_bad:
+        findings.append({"rule": "strategic_value must be high, medium or low",
+                         "quote": f"strategic_value: {strategic_raw!r}",
+                         "detail": "treated as medium for the bid decision", "severity": "high",
+                         "fix": "Set strategic_value to 'high', 'medium' or 'low' (low turns a conditional bid into no-bid)."})
+    for r in reqs:
+        if r["effort_invalid"]:
+            findings.append({"rule": "effort_hours must be a finite number of hours, 0 or more",
+                             "quote": f"{r['id']}: effort_hours {r['effort_invalid']}",
+                             "detail": "excluded from effort totals, not counted as 0h", "severity": "low",
+                             "fix": f"Replace effort_hours on {r['id']} with a number such as 16 (hours to close)."})
+    if no_effort:
+        findings.append({"rule": "effort_hours missing on non-full requirements",
+                         "quote": ", ".join(no_effort), "detail": "effort is excluded from totals, not counted as 0h",
+                         "severity": "low", "fix": "Add effort_hours (hours to close) to each listed requirement."})
 
-    Returns:
-        Complete analysis results dictionary.
-    """
-    rfp_info = {
-        "rfp_name": data.get("rfp_name", "Unnamed RFP"),
-        "customer": data.get("customer", "Unknown Customer"),
-        "due_date": data.get("due_date", "Not specified"),
-        "strategic_value": data.get("strategic_value", "medium"),
-        "deal_value": data.get("deal_value", "Not specified"),
-    }
+    actions: list[str] = []
+    if must_gaps or any(g["severity"] == "critical" for g in gaps):
+        ids = [g["id"] for g in gaps if g["severity"] == "critical"]
+        actions.append("Resolve the must-have items first: " + ", ".join(ids))
+    if unparsed:
+        actions.append("Fix the unreadable requirements: " + ", ".join(u["id"] for u in unparsed))
+    if bid["decision"] != "BID":
+        actions.append(f"Take the {bid['decision']} decision to the deal owner with this coverage table.")
+    if no_effort:
+        actions.append("Add effort_hours to: " + ", ".join(no_effort))
+    if strategic_bad:
+        actions.append("Fix strategic_value (high, medium or low); it can change the bid decision.")
 
-    # Analyze each requirement
-    analyzed_reqs = [analyze_requirement(req) for req in data["requirements"]]
-
-    # Compute overall scores
-    total_weighted = sum(r["weighted_score"] for r in analyzed_reqs)
-    total_max = sum(r["max_weighted"] for r in analyzed_reqs)
-    overall_coverage = safe_divide(total_weighted, total_max) * 100
-
-    # Coverage summary
-    total_count = len(analyzed_reqs)
-    full_count = sum(1 for r in analyzed_reqs if r["coverage_status"] == "full")
-    partial_count = sum(1 for r in analyzed_reqs if r["coverage_status"] == "partial")
-    planned_count = sum(1 for r in analyzed_reqs if r["coverage_status"] == "planned")
-    gap_count = sum(1 for r in analyzed_reqs if r["coverage_status"] == "gap")
-
-    # Must-have gap count
-    must_have_gaps = sum(
-        1 for r in analyzed_reqs
-        if r["priority"] == "must-have" and r["coverage_status"] == "gap"
-    )
-
-    # Category breakdown
-    category_scores = compute_category_scores(analyzed_reqs)
-
-    # Gap analysis
-    gaps = generate_gap_analysis(analyzed_reqs)
-
-    # Bid recommendation
-    bid_recommendation = determine_bid_recommendation(
-        overall_coverage,
-        must_have_gaps,
-        rfp_info["strategic_value"],
-    )
-
-    # Risk assessment
-    risks = generate_risk_assessment(analyzed_reqs, gaps)
-
-    # Effort summary
-    total_effort = sum(r["effort_hours"] for r in analyzed_reqs)
-    gap_effort = sum(r["effort_hours"] for r in analyzed_reqs if r["coverage_status"] != "full")
+    matrix = ["| ID | Requirement | Priority | Response | Notes |", "|---|---|---|---|---|"]
+    for r in reqs:
+        note = (r["notes"] or r["mitigation"]).replace("|", "/")
+        matrix.append(f"| {r['id']} | {r['requirement'].replace('|', '/')} | {r['priority']} | "
+                      f"{RESPONSE_LABEL[r['coverage_status']]} | {note} |")
 
     return {
-        "rfp_info": rfp_info,
-        "coverage_summary": {
-            "overall_coverage_percentage": round(overall_coverage, 1),
-            "total_requirements": total_count,
-            "full": full_count,
-            "partial": partial_count,
-            "planned": planned_count,
-            "gap": gap_count,
-            "must_have_gaps": must_have_gaps,
-        },
-        "category_scores": category_scores,
-        "bid_recommendation": bid_recommendation,
+        "verdict": "PASS" if not findings and bid["decision"] == "BID" else f"FIX {len(findings)} issue(s)",
+        "rfp_info": info,
+        "read": {"requirements_in_file": len(parsed_all), "scored": len(reqs), "unreadable": len(unparsed)},
+        "coverage_summary": {"overall_coverage_percentage": round(coverage, 1),
+                             "total_requirements": len(reqs), **cnt, "must_have_gaps": must_gaps},
+        "category_scores": compute_category_scores(reqs),
+        "bid_recommendation": bid,
+        "findings": findings,
         "gap_analysis": gaps,
-        "risk_assessment": risks,
-        "effort_estimate": {
-            "total_hours": total_effort,
-            "gap_closure_hours": gap_effort,
-            "full_coverage_hours": total_effort - gap_effort,
-        },
-        "requirements_detail": analyzed_reqs,
+        "risk_assessment": generate_risk_assessment(reqs, gaps),
+        "effort_estimate": {"total_hours": effort_total, "gap_closure_hours": effort_open,
+                            "full_coverage_hours": effort_total - effort_open},
+        "next_actions": top3(actions),
+        "compliance_matrix_markdown": "\n".join(matrix),
+        "requirements_detail": reqs,
     }
 
 
-def format_text(result: dict[str, Any]) -> str:
-    """Format analysis results as human-readable text.
-
-    Args:
-        result: Complete analysis results dictionary.
-
-    Returns:
-        Formatted text string.
-    """
-    lines = []
-    info = result["rfp_info"]
-    lines.append("=" * 70)
-    lines.append("RFP RESPONSE ANALYSIS")
-    lines.append("=" * 70)
-    lines.append(f"RFP:            {info['rfp_name']}")
-    lines.append(f"Customer:       {info['customer']}")
-    lines.append(f"Due Date:       {info['due_date']}")
-    lines.append(f"Deal Value:     {info['deal_value']}")
-    lines.append(f"Strategic Value: {info['strategic_value'].upper()}")
-    lines.append("")
-
-    # Coverage summary
-    cs = result["coverage_summary"]
-    lines.append("-" * 70)
-    lines.append("COVERAGE SUMMARY")
-    lines.append("-" * 70)
-    lines.append(f"Overall Coverage:  {cs['overall_coverage_percentage']}%")
-    lines.append(f"Total Requirements: {cs['total_requirements']}")
-    lines.append(f"  Full:    {cs['full']}  |  Partial: {cs['partial']}  |  Planned: {cs['planned']}  |  Gap: {cs['gap']}")
-    lines.append(f"Must-Have Gaps:    {cs['must_have_gaps']}")
-    lines.append("")
-
-    # Bid recommendation
-    bid = result["bid_recommendation"]
-    lines.append("-" * 70)
-    lines.append(f"BID RECOMMENDATION: {bid['decision']}")
-    lines.append(f"Confidence: {bid['confidence'].upper()}")
-    lines.append("-" * 70)
-    for reason in bid["reasons"]:
-        lines.append(f"  - {reason}")
-    lines.append("")
-
-    # Category scores
-    lines.append("-" * 70)
-    lines.append("CATEGORY BREAKDOWN")
-    lines.append("-" * 70)
-    lines.append(f"{'Category':<25} {'Coverage':>8} {'Full':>5} {'Part':>5} {'Plan':>5} {'Gap':>5} {'Effort':>7}")
-    lines.append("-" * 70)
-    for cat, scores in result["category_scores"].items():
-        lines.append(
-            f"{cat:<25} {scores['coverage_percentage']:>7.1f}% "
-            f"{scores['full']:>5} {scores['partial']:>5} "
-            f"{scores['planned']:>5} {scores['gap']:>5} "
-            f"{scores['effort_hours']:>6}h"
-        )
-    lines.append("")
-
-    # Gap analysis
-    gaps = result["gap_analysis"]
-    if gaps:
-        lines.append("-" * 70)
-        lines.append("GAP ANALYSIS")
-        lines.append("-" * 70)
-        for gap in gaps:
-            severity_marker = "!!!" if gap["severity"] == "critical" else (
-                "!!" if gap["severity"] == "high" else "!"
-            )
-            lines.append(f"  [{severity_marker}] {gap['id']}: {gap['requirement']}")
-            lines.append(f"       Category: {gap['category']} | Priority: {gap['priority']} | Status: {gap['coverage_status']}")
-            lines.append(f"       Effort: {gap['effort_hours']}h | Mitigation: {gap['mitigation']}")
-            lines.append("")
-
-    # Risk assessment
-    risks = result["risk_assessment"]
-    lines.append("-" * 70)
-    lines.append("RISK ASSESSMENT")
-    lines.append("-" * 70)
-    for risk in risks:
-        lines.append(f"  [{risk['impact'].upper()}] {risk['risk']}")
-        lines.append(f"       {risk['description']}")
-        lines.append(f"       Mitigation: {risk['mitigation']}")
-        lines.append("")
-
-    # Effort estimate
-    effort = result["effort_estimate"]
-    lines.append("-" * 70)
-    lines.append("EFFORT ESTIMATE")
-    lines.append("-" * 70)
-    lines.append(f"  Total Effort:         {effort['total_hours']} hours")
-    lines.append(f"  Gap Closure Effort:   {effort['gap_closure_hours']} hours")
-    lines.append(f"  Supported Effort:     {effort['full_coverage_hours']} hours")
-    lines.append("")
-    lines.append("=" * 70)
-
-    return "\n".join(lines)
+def format_text(res: dict[str, Any]) -> str:
+    L: list[str] = []
+    info, cs, bid = res["rfp_info"], res["coverage_summary"], res["bid_recommendation"]
+    L.append(f"{res['verdict']}: {bid['decision']} at {cs['overall_coverage_percentage']}% coverage, "
+             f"{cs['must_have_gaps']} must-have gap(s)")
+    L.append("")
+    L.append("# RFP response analysis")
+    for k in ("rfp_name", "customer", "due_date", "deal_value", "strategic_value"):
+        L.append(f"- {k.replace('_', ' ').title()}: {info[k]}")
+    rd = res["read"]
+    L.append(f"- Read: {rd['scored']} of {rd['requirements_in_file']} requirements scored, {rd['unreadable']} unreadable")
+    L.append("")
+    L.append("## Coverage")
+    L.append(f"Full {cs['full']} | Partial {cs['partial']} | Planned {cs['planned']} | Gap {cs['gap']}")
+    L.append("")
+    L.append(f"{'Category':<26}{'Cover':>8}{'Full':>5}{'Part':>5}{'Plan':>5}{'Gap':>5}{'Effort':>8}")
+    for c, s in res["category_scores"].items():
+        L.append(f"{c[:25]:<26}{s['coverage_percentage']:>7.1f}%{s['full']:>5}{s['partial']:>5}"
+                 f"{s['planned']:>5}{s['gap']:>5}{s['effort_hours']:>7}h")
+    L.append("")
+    L.append(f"## Bid recommendation: {bid['decision']}")
+    for r in bid["reasons"]:
+        L.append(f"- {r}")
+    L.append(f"- Basis: {bid['basis']}")
+    if res["findings"]:
+        L.append("")
+        L.append("## Findings")
+        for i, f in enumerate(res["findings"], 1):
+            L.append(f"{i}. [{f['severity']}] {f['quote']}")
+            L.append(f"   Rule: {f['rule']} ({f['detail']})")
+            L.append(f"   Fix: {f['fix']}")
+    if res["risk_assessment"]:
+        L.append("")
+        L.append("## Risks")
+        for r in res["risk_assessment"]:
+            L.append(f"- [{r['impact']}] {r['risk']}: {r['description']}")
+    e = res["effort_estimate"]
+    L.append("")
+    L.append(f"## Effort: {e['total_hours']}h listed, {e['gap_closure_hours']}h on non-full requirements")
+    if res["next_actions"]:
+        L.append("")
+        L.append("## Next actions")
+        for i, a in enumerate(res["next_actions"], 1):
+            L.append(f"{i}. {a}")
+    L.append("")
+    L.append("## Compliance matrix (paste into the response)")
+    L.append(res["compliance_matrix_markdown"])
+    return "\n".join(L)
 
 
 def main() -> None:
-    """Main entry point for the RFP Response Analyzer."""
-    parser = argparse.ArgumentParser(
-        description="Analyze RFP/RFI requirements for coverage, gaps, and bid recommendation.",
+    p = argparse.ArgumentParser(
+        description="Score RFP/RFI requirement coverage and recommend bid / conditional bid / no-bid.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Coverage Categories:\n"
-            "  Full (100%)    - Requirement fully met\n"
-            "  Partial (50%)  - Partially met, workaround needed\n"
-            "  Planned (25%)  - On roadmap, not yet available\n"
-            "  Gap (0%)       - Not supported\n"
-            "\n"
-            "Priority Weights:\n"
-            "  Must-Have (3x) | Should-Have (2x) | Nice-to-Have (1x)\n"
-            "\n"
-            "Example:\n"
-            "  python rfp_response_analyzer.py rfp_data.json --format json\n"
-        ),
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file containing RFP requirements data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["json", "text"],
-        default="text",
-        dest="output_format",
-        help="Output format: json or text (default: text)",
-    )
-
-    args = parser.parse_args()
-
-    data = load_rfp_data(args.input_file)
-    result = analyze_rfp(data)
-
-    if args.output_format == "json":
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+        epilog=("Coverage credit: full 100%, partial 50%, planned 25%, gap 0%.\n"
+                "Weights: must-have 3x, should-have 2x, nice-to-have 1x.\n"
+                "Thresholds are internal heuristics.\n"
+                "Exit codes: 0 BID and no must-have gaps, 1 findings, 2 unusable input.\n"
+                "Example: python3 rfp_response_analyzer.py assets/sample_rfp_data.json"))
+    p.add_argument("input", nargs="?", help="JSON file with a 'requirements' array")
+    p.add_argument("--input", dest="input_opt", help="same as the positional argument")
+    p.add_argument("--format", choices=["text", "json"], default="text", dest="fmt")
+    p.add_argument("--json", action="store_const", const="json", dest="fmt", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    if not path:
+        block("no input file given (see --help)")
+    res = analyze_rfp(load_rfp_data(path))
+    print(json.dumps(res, indent=2) if a.fmt == "json" else format_text(res))
+    sys.exit(0 if res["verdict"] == "PASS" else 1)
 
 
 if __name__ == "__main__":

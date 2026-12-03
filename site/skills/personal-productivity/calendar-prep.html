@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Calendar Prep - Claude Skills</title>
-  <meta name="description" content="Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or">
+  <meta name="description" content="Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html">
   <meta property="og:title" content="Calendar Prep - Claude Skills">
-  <meta property="og:description" content="Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or">
+  <meta property="og:description" content="Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Calendar Prep", "description": "Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Calendar Prep", "description": "Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, missing fallback. Use when preparing for a customer call, board meeting or 1:1, or to review a briefing you already wrote.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Calendar Prep</h1>
-    <p class="page-subtitle">Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or</p>
+    <p class="page-subtitle">Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, missing fallback. Use when preparing for a customer call, board meeting or 1:1, or to review a briefing you already wrote.</p>
     <div class="badge-bar"><span class="badge badge-domain">Personal Productivity</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">meeting-prep</span><span class="tag">briefing</span><span class="tag">calendar</span><span class="tag">one-on-ones</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Calendar Prep (Personal Productivity domain).
 
-Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or
+Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, missing fallback. Use when preparing for a customer call, board meeting or 1:1, or to review a briefing you already wrote.
 
 Convert structured meeting context into a one-page briefing in seconds. meeting prep, calendar prep, briefing, pre-read, pre-meeting, talking points, agenda, board meeting, customer call, 1:1 Before generating the briefing, settle the inputs below. When one is missing or vague and would change the r
 
@@ -402,10 +404,11 @@ Convert structured meeting context into a one-page briefing in seconds. meeting 
 - Board / Investor Meeting Prep
 - Manager 1:1 Prep
 - meeting_prep_briefer.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Templates
-- - **`assets/meeting_input.json`** — Input file template
+- - **`assets/meeting_input.json`** — sound sample and input template (exit 0)
 
 ## How to Help
 When the user asks for help in this domain:
@@ -425,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Calendar Prep (Personal Productivity domain).
 
-Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or
+Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, missing fallback. Use when preparing for a customer call, board meeting or 1:1, or to review a briefing you already wrote.
 
 Convert structured meeting context into a one-page briefing in seconds. meeting prep, calendar prep, briefing, pre-read, pre-meeting, talking points, agenda, board meeting, customer call, 1:1 Before generating the briefing, settle the inputs below. When one is missing or vague and would change the r
 
@@ -434,10 +437,11 @@ Convert structured meeting context into a one-page briefing in seconds. meeting 
 - Board / Investor Meeting Prep
 - Manager 1:1 Prep
 - meeting_prep_briefer.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Templates
-- - **`assets/meeting_input.json`** — Input file template
+- - **`assets/meeting_input.json`** — sound sample and input template (exit 0)
 
 ## How to Help
 When the user asks for help in this domain:
@@ -491,8 +495,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Fill in `assets/meeting_input.json` with attendees, context, decisions needed, supporting links
-2. Run: `python scripts/meeting_prep_briefer.py meeting_input.json`
+1. Copy `assets/meeting_input.json` and fill it in with attendees, context, decisions needed, supporting links
+2. Run: `python3 scripts/meeting_prep_briefer.py assets/meeting_input.json`
 3. Read the briefing 5 minutes before the meeting
 
 ---
@@ -527,12 +531,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### meeting_prep_briefer.py
 
-Reads a structured JSON input describing meeting context and produces a one-page briefing in markdown. `--json` prints the parsed input back as JSON, not the briefing; use the default markdown output for the briefing itself.
+Reads a meeting JSON file, renders the one-page markdown briefing, then checks the input and reports each gap with the quoted value and a concrete fix (at most three ranked next actions). Heuristic thresholds (goal of at least 5 words, 60 lines per page) are internal, not external benchmarks.
 
 ```bash
-python scripts/meeting_prep_briefer.py meeting_input.json
-python scripts/meeting_prep_briefer.py meeting_input.json --json
+python3 scripts/meeting_prep_briefer.py assets/meeting_input.json
+python3 scripts/meeting_prep_briefer.py assets/flawed_meeting_input.json --format json
 ```
+
+Real output on `assets/flawed_meeting_input.json` (tail):
+
+```
+- [goal-vague] &quot;Discuss things&quot; -&gt; Rewrite &quot;Discuss things&quot; as an outcome you can check at the end ...
+- [attendee-no-position] &quot;Tom&quot; -&gt; Add &quot;position_on_topic&quot; for Tom: for, against or neutral, and why.
+- [objection-no-response] &quot;Too expensive&quot; -&gt; Add a &quot;response&quot; to the objection &quot;Too expensive&quot; ...
+Next actions:
+  1. Rewrite &quot;Discuss things&quot; as an outcome you can check ...
+FIX 9 issues
+```
+
+Options: `--format text|json` (default text; `--json` is an alias), `--input FILE` or a positional path. JSON output holds `verdict`, `read`, `briefing_markdown`, `findings`, `next_actions`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Briefing complete, no gaps (`PASS`) |
+| 1 | Briefing rendered but has gaps (`FIX n issues`) |
+| 2 | Unusable input: file missing, invalid JSON, not an object, or no recognised meeting fields (`BLOCKED: ...`) |
 
 ---
 
@@ -553,7 +578,7 @@ python scripts/meeting_prep_briefer.py meeting_input.json --json
 **Important Caveats:**
 - The briefer formats what is in the input file. It does not research attendees or check facts, so the briefing is only as current as the context entered.
 - Attendee positions, leverage and talking points are the user&#x27;s own judgement. The tool does not infer them.
-- The `--json` flag outputs the parsed input, not a JSON version of the briefing.
+- `--format json` wraps the markdown briefing together with the findings; it does not restructure the briefing.
 
 ---
 
@@ -565,7 +590,9 @@ python scripts/meeting_prep_briefer.py meeting_input.json --json
 
 ## Templates
 
-- **`assets/meeting_input.json`** — Input file template
+- **`assets/meeting_input.json`** — sound sample and input template (exit 0)
+- **`assets/flawed_meeting_input.json`** — flawed sample (exit 1)
+- **`assets/malformed_meeting_input.json`** — malformed sample (exit 2)
 
 ---
 
@@ -602,7 +629,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Calendar Prep&quot;**
-   - Description: &quot;Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or&quot;
+   - Description: &quot;Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, missing fallback. Use when preparing for a customer call, board meeting or 1:1, or to review a briefing you already wrote.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -651,8 +678,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Fill in `assets/meeting_input.json` with attendees, context, decisions needed, supporting links
-2. Run: `python scripts/meeting_prep_briefer.py meeting_input.json`
+1. Copy `assets/meeting_input.json` and fill it in with attendees, context, decisions needed, supporting links
+2. Run: `python3 scripts/meeting_prep_briefer.py assets/meeting_input.json`
 3. Read the briefing 5 minutes before the meeting
 
 ---
@@ -687,12 +714,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### meeting_prep_briefer.py
 
-Reads a structured JSON input describing meeting context and produces a one-page briefing in markdown. `--json` prints the parsed input back as JSON, not the briefing; use the default markdown output for the briefing itself.
+Reads a meeting JSON file, renders the one-page markdown briefing, then checks the input and reports each gap with the quoted value and a concrete fix (at most three ranked next actions). Heuristic thresholds (goal of at least 5 words, 60 lines per page) are internal, not external benchmarks.
 
 ```bash
-python scripts/meeting_prep_briefer.py meeting_input.json
-python scripts/meeting_prep_briefer.py meeting_input.json --json
+python3 scripts/meeting_prep_briefer.py assets/meeting_input.json
+python3 scripts/meeting_prep_briefer.py assets/flawed_meeting_input.json --format json
 ```
+
+Real output on `assets/flawed_meeting_input.json` (tail):
+
+```
+- [goal-vague] &quot;Discuss things&quot; -&gt; Rewrite &quot;Discuss things&quot; as an outcome you can check at the end ...
+- [attendee-no-position] &quot;Tom&quot; -&gt; Add &quot;position_on_topic&quot; for Tom: for, against or neutral, and why.
+- [objection-no-response] &quot;Too expensive&quot; -&gt; Add a &quot;response&quot; to the objection &quot;Too expensive&quot; ...
+Next actions:
+  1. Rewrite &quot;Discuss things&quot; as an outcome you can check ...
+FIX 9 issues
+```
+
+Options: `--format text|json` (default text; `--json` is an alias), `--input FILE` or a positional path. JSON output holds `verdict`, `read`, `briefing_markdown`, `findings`, `next_actions`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Briefing complete, no gaps (`PASS`) |
+| 1 | Briefing rendered but has gaps (`FIX n issues`) |
+| 2 | Unusable input: file missing, invalid JSON, not an object, or no recognised meeting fields (`BLOCKED: ...`) |
 
 ---
 
@@ -713,7 +761,7 @@ python scripts/meeting_prep_briefer.py meeting_input.json --json
 **Important Caveats:**
 - The briefer formats what is in the input file. It does not research attendees or check facts, so the briefing is only as current as the context entered.
 - Attendee positions, leverage and talking points are the user&#x27;s own judgement. The tool does not infer them.
-- The `--json` flag outputs the parsed input, not a JSON version of the briefing.
+- `--format json` wraps the markdown briefing together with the findings; it does not restructure the briefing.
 
 ---
 
@@ -725,7 +773,9 @@ python scripts/meeting_prep_briefer.py meeting_input.json --json
 
 ## Templates
 
-- **`assets/meeting_input.json`** — Input file template
+- **`assets/meeting_input.json`** — sound sample and input template (exit 0)
+- **`assets/flawed_meeting_input.json`** — flawed sample (exit 1)
+- **`assets/malformed_meeting_input.json`** — malformed sample (exit 2)
 
 ---
 
@@ -762,7 +812,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Calendar Prep&quot;**
-   - Description: &quot;Generate one-page meeting briefings from structured input (attendees, prior context, decisions needed). Use before customer calls, board meetings, or&quot;
+   - Description: &quot;Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions needed) and check it for gaps: vague goal, attendees with no stated position, objections with no response, missing fallback. Use when preparing for a customer call, board meeting or 1:1, or to review a briefing you already wrote.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -822,12 +872,12 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python personal-productivity/calendar-prep/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>1. Fill in `assets/meeting_input.json` with attendees, context, decisions needed, supporting links
-2. Run: `python scripts/meeting_prep_briefer.py meeting_input.json`
+  <h2>Quick Start</h2>1. Copy `assets/meeting_input.json` and fill it in with attendees, context, decisions needed, supporting links
+2. Run: `python3 scripts/meeting_prep_briefer.py assets/meeting_input.json`
 3. Read the briefing 5 minutes before the meeting
 
 ---
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Validate a monthly investor update against a rubric of strong-update sections (transparency,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Triage a capture log (JSON or markdown bullets) into action / project / reference / someday /...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Check a draft monthly investor update for missing sections, thin metrics, no runway figure,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/calendar-prep/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -109,8 +109,8 @@ Use the output template below. Include only categories that have entries -- do n
 
 ---
 
-**Full changelog:** [link]
-**Questions?** [support link or contact]
+**Full changelog:** add the changelog URL for this release.
+**Questions?** Add the support URL or contact address for this release.
 ```
 
 ## Python Tool
@@ -119,13 +119,13 @@ Use `scripts/release_notes_generator.py` to generate formatted release notes fro
 
 ```bash
 # Generate from JSON input
-python scripts/release_notes_generator.py --input changes.json --product-name "Acme App" --version "2.5.0"
+python3 scripts/release_notes_generator.py --input changes.json --product-name "Acme App" --version "2.5.0"
 
 # Run with demo data
-python scripts/release_notes_generator.py --demo --product-name "Acme App" --version "1.0.0"
+python3 scripts/release_notes_generator.py --demo --product-name "Acme App" --version "1.0.0"
 
 # Output as JSON instead of markdown
-python scripts/release_notes_generator.py --input changes.json --format json --product-name "Acme App" --version "2.5.0"
+python3 scripts/release_notes_generator.py --input changes.json --format json --product-name "Acme App" --version "2.5.0"
 ```
 
 See `scripts/release_notes_generator.py --help` for full usage.
@@ -140,7 +140,7 @@ See `scripts/release_notes_generator.py --help` for full usage.
 | Breaking changes not highlighted prominently | Entries marked as `improvement` instead of `breaking` | Review classification rules: if users must change behavior, config, or integration, it is `breaking`, not `improvement` |
 | Release notes sound like commit messages | Descriptions written from developer perspective, not user perspective | Apply the rewriting principles: lead with outcome, use plain language, 1-3 sentences per entry |
 | `--demo` flag requires `--product-name` and `--version` | These are required arguments regardless of input source | Always provide both: `--demo --product-name "App" --version "1.0.0"` |
-| JSON output missing rewriting suggestions | No entries triggered technical language detection patterns | This is expected behavior; suggestions only appear when TECHNICAL_PATTERNS match entry descriptions |
+| JSON output missing rewriting suggestions | No entries triggered a finding | This is expected behavior; findings only appear when a rule matches an entry description |
 
 ## Success Criteria
 
@@ -156,7 +156,7 @@ See `scripts/release_notes_generator.py --help` for full usage.
 
 ### release_notes_generator.py
 
-Generates formatted release notes from structured JSON input. Groups entries by category, formats into markdown or JSON, and flags entries that may need user-benefit rewriting.
+Generates formatted release notes from structured JSON input. Groups entries by category, formats into markdown or JSON, and flags entries that need rewriting (exit 1 when any finding remains).
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|

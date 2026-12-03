@@ -1,0 +1,19 @@
+deal_size: 50000
+vendor_cogs_pct: 0.15
+partner_cost_pct: 0.08
+min_vendor_margin_pct: 0.40
+tiers:
+  - name: Authorized
+    threshold_revenue: 0
+    discount_pct: 0.10
+  - name: Silver
+    threshold_revenue: 100000
+    discount_pct: 0.15
+  - name: Gold
+    threshold_revenue: 500000
+    discount_pct: 0.15
+    rebate_pct: 0.01
+  - name: Platinum
+    threshold_revenue: 2000000
+    discount_pct: 0.40
+    rebate_pct: 0.15

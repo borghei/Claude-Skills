@@ -4,13 +4,13 @@ INCIDENT CLASSIFICATION REPORT
 
 CLASSIFICATION:
   Severity: SEV2
-  Confidence: 100.0%
+  Confidence: 85% (keyword heuristic - confirm with the severity matrix)
   Reasoning: Classified as SEV2 based on: keywords: slow; user impact: 25%
-  Timestamp: 2026-02-16T12:42:41.889774+00:00
+  Timestamp: 2026-12-03T01:15:54.018062+00:00
 
 RECOMMENDED RESPONSE:
-  Primary Team: UX Engineering
-  Supporting Teams: Product Engineering, Frontend Team
+  Primary Team: Frontend Team
+  Supporting Teams: UX Engineering, Product Engineering
   Response Time: 15 minutes
 
 INITIAL ACTIONS:
@@ -42,3 +42,5 @@ COMMUNICATION:
   Update Frequency: Every 30 minutes
 
 ============================================================
+Read: description, service, affected_users, business_impact
+VERDICT: SEV2 (keyword heuristic; advisory, confirm against the severity matrix)

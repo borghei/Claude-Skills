@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/advocacy_planner.py",
+      "args": [
+        "--input",
+        "assets/sound_roster.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/advocacy_planner.py",
+      "args": [
+        "--input",
+        "assets/flawed_roster.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/advocacy_planner.py",
+      "args": [
+        "--input",
+        "assets/malformed_roster.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/advocacy_planner.py",
+      "args": [
+        "--input",
+        "assets/flawed_roster.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/advocacy_rules.py",
+      "args": [
+        "--list-rules"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/advocacy_rules.py",
+      "args": [
+        "--list-rules",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

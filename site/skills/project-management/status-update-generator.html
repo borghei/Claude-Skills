@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Status Update Generator - Claude Skills</title>
-  <meta name="description" content="Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team&#x27;s weekly report.">
+  <meta name="description" content="Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Us">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/status-update-generator.html">
   <meta property="og:title" content="Status Update Generator - Claude Skills">
-  <meta property="og:description" content="Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team&#x27;s weekly report.">
+  <meta property="og:description" content="Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Us">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/status-update-generator.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Status Update Generator", "description": "Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team's weekly report.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/status-update-generator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Status Update Generator", "description": "Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Use when preparing a sponsor or steering update, or checking a draft before it is sent.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/status-update-generator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Status Update Generator</h1>
-    <p class="page-subtitle">Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team&#x27;s weekly report.</p>
+    <p class="page-subtitle">Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Use when preparing a sponsor or steering update, or checking a draft before it is sent.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.1</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">status-update</span><span class="tag">jira</span><span class="tag">linear</span><span class="tag">executive-reporting</span><span class="tag">weekly-update</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Status Update Generator (Project Management domain).
 
-Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team&#x27;s weekly report.
+Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Use when preparing a sponsor or steering update, or checking a draft before it is sent.
 
 Weekly status updates eat 30-90 minutes of every PM&#x27;s Friday afternoon and they almost always say the same thing in subtly different ways. This skill standardizes the artifact: pull tickets from Jira or Linear (or any JSON dump), and emit a structured update with five named sections -- Highlights, B
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Status Update Generator (Project Management domain).
 
-Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team&#x27;s weekly report.
+Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Use when preparing a sponsor or steering update, or checking a draft before it is sent.
 
 Weekly status updates eat 30-90 minutes of every PM&#x27;s Friday afternoon and they almost always say the same thing in subtly different ways. This skill standardizes the artifact: pull tickets from Jira or Linear (or any JSON dump), and emit a structured update with five named sections -- Highlights, B
 
@@ -500,11 +502,35 @@ python3 project-management/execution/status-update-generator/scripts/status_gene
   --input project-management/execution/status-update-generator/assets/sample_status.json --format confluence --status red
 ```
 
-Formats: `markdown` (default), `confluence`, `notion`, `linear`, `json`, `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses the built-in copy of the sample. Input shape and flags: `references/tool-and-troubleshooting.md`.
+Formats: `markdown` (default, `text` is an alias), `confluence`, `notion`, `linear`, `json` (also `--json`), `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses a built-in sample and labels the output `DEMO DATA`. Input shape and flags: `references/tool-and-troubleshooting.md`.
 
-The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Write the rationale next to it.
+The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Missing project, author or period are reported, never invented.
 
-**Exit codes:** `0` update rendered · `2` missing or unreadable file, invalid JSON, a top level that is not an object, or no valid `status`.
+Real run on the flawed sample (the update goes to stdout, findings and the verdict to stderr; `--format json` puts them in the payload):
+
+```bash
+python3 project-management/execution/status-update-generator/scripts/status_generator.py \
+  --input project-management/execution/status-update-generator/assets/flawed_status.json
+```
+
+```
+read: 2 highlights, 1 blockers, 1 risks, 1 asks, 0 next; status GREEN
+2. [watermelon] status GREEN with 1 blocker(s): &quot;Payment gateway sandbox access&quot;
+   fix: Change status to yellow (blocker has a plan) or red (no plan), or remove the blocker if resolved.
+4. [activity-not-outcome] &quot;Started vendor integration spec&quot;
+...
+FIX 15 issues
+```
+
+Rules checked (internal heuristics from `references/red-flags.md`, not external benchmarks): empty rationale, green with blockers, red with no ask, fewer than 3 numeric highlights, activity-verb highlights, blockers without `blocked_by`/`need`, risks without mitigation/owner/due or an L/M/H rating, asks without `from_whom`/`by_when`/`consequence`, empty `next`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | update rendered, no findings (`PASS`) |
+| `1` | update rendered, with findings to fix (`FIX n issues`) |
+| `2` | unusable input: missing or unreadable file, invalid JSON, top level not an object, a section that is not a list of objects, or no valid `status` |
 
 ## Anti-Patterns
 
@@ -574,7 +600,10 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/status_generator.py` | Renders the update in six output formats |
-| `assets/sample_status.json` | One week of status data (same as `--demo`) |
+| `assets/sample_status.json` | Sound sample: one week of status data (exit 0) |
+| `assets/flawed_status.json` | Flawed sample (exit 1, 15 findings) |
+| `assets/malformed_status.json` | Malformed sample (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/weekly_status_template.md` | Fill-in template matching the input JSON |
 
 ---
@@ -603,7 +632,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Status Update Generator&quot;**
-   - Description: &quot;Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team&#x27;s weekly report.&quot;
+   - Description: &quot;Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Use when preparing a sponsor or steering update, or checking a draft before it is sent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -671,11 +700,35 @@ python3 project-management/execution/status-update-generator/scripts/status_gene
   --input project-management/execution/status-update-generator/assets/sample_status.json --format confluence --status red
 ```
 
-Formats: `markdown` (default), `confluence`, `notion`, `linear`, `json`, `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses the built-in copy of the sample. Input shape and flags: `references/tool-and-troubleshooting.md`.
+Formats: `markdown` (default, `text` is an alias), `confluence`, `notion`, `linear`, `json` (also `--json`), `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses a built-in sample and labels the output `DEMO DATA`. Input shape and flags: `references/tool-and-troubleshooting.md`.
 
-The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Write the rationale next to it.
+The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Missing project, author or period are reported, never invented.
 
-**Exit codes:** `0` update rendered · `2` missing or unreadable file, invalid JSON, a top level that is not an object, or no valid `status`.
+Real run on the flawed sample (the update goes to stdout, findings and the verdict to stderr; `--format json` puts them in the payload):
+
+```bash
+python3 project-management/execution/status-update-generator/scripts/status_generator.py \
+  --input project-management/execution/status-update-generator/assets/flawed_status.json
+```
+
+```
+read: 2 highlights, 1 blockers, 1 risks, 1 asks, 0 next; status GREEN
+2. [watermelon] status GREEN with 1 blocker(s): &quot;Payment gateway sandbox access&quot;
+   fix: Change status to yellow (blocker has a plan) or red (no plan), or remove the blocker if resolved.
+4. [activity-not-outcome] &quot;Started vendor integration spec&quot;
+...
+FIX 15 issues
+```
+
+Rules checked (internal heuristics from `references/red-flags.md`, not external benchmarks): empty rationale, green with blockers, red with no ask, fewer than 3 numeric highlights, activity-verb highlights, blockers without `blocked_by`/`need`, risks without mitigation/owner/due or an L/M/H rating, asks without `from_whom`/`by_when`/`consequence`, empty `next`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | update rendered, no findings (`PASS`) |
+| `1` | update rendered, with findings to fix (`FIX n issues`) |
+| `2` | unusable input: missing or unreadable file, invalid JSON, top level not an object, a section that is not a list of objects, or no valid `status` |
 
 ## Anti-Patterns
 
@@ -745,7 +798,10 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/status_generator.py` | Renders the update in six output formats |
-| `assets/sample_status.json` | One week of status data (same as `--demo`) |
+| `assets/sample_status.json` | Sound sample: one week of status data (exit 0) |
+| `assets/flawed_status.json` | Flawed sample (exit 1, 15 findings) |
+| `assets/malformed_status.json` | Malformed sample (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/weekly_status_template.md` | Fill-in template matching the input JSON |
 
 ---
@@ -774,7 +830,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Status Update Generator&quot;**
-   - Description: &quot;Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data. Use when preparing a sponsor or steering update, or standardising a team&#x27;s weekly report.&quot;
+   - Description: &quot;Renders a weekly executive status update (highlights, blockers, risks, asks, next) from Jira or Linear data and lints it for watermelon status, activity-led highlights and incomplete risks or asks. Use when preparing a sponsor or steering update, or checking a draft before it is sent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -842,11 +898,25 @@ python3 project-management/execution/status-update-generator/scripts/status_gene
   --input project-management/execution/status-update-generator/assets/sample_status.json --format confluence --status red
 </code></pre>
 
-Formats: `markdown` (default), `confluence`, `notion`, `linear`, `json`, `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses the built-in copy of the sample. Input shape and flags: `references/tool-and-troubleshooting.md`.
+Formats: `markdown` (default, `text` is an alias), `confluence`, `notion`, `linear`, `json` (also `--json`), `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses a built-in sample and labels the output `DEMO DATA`. Input shape and flags: `references/tool-and-troubleshooting.md`.
 
-The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Write the rationale next to it.
+The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Missing project, author or period are reported, never invented.
 
-**Exit codes:** `0` update rendered · `2` missing or unreadable file, invalid JSON, a top level that is not an object, or no valid `status`.
+Real run on the flawed sample (the update goes to stdout, findings and the verdict to stderr; `--format json` puts them in the payload):
+
+<pre><code>python3 project-management/execution/status-update-generator/scripts/status_generator.py \
+  --input project-management/execution/status-update-generator/assets/flawed_status.json
+</code></pre>
+
+<pre><code>read: 2 highlights, 1 blockers, 1 risks, 1 asks, 0 next; status GREEN
+2. [watermelon] status GREEN with 1 blocker(s): &quot;Payment gateway sandbox access&quot;
+   fix: Change status to yellow (blocker has a plan) or red (no plan), or remove the blocker if resolved.
+4. [activity-not-outcome] &quot;Started vendor integration spec&quot;
+...
+FIX 15 issues
+</code></pre>
+
+Rules checked (internal heuristics from `references/red-flags.md`, not external benchmarks): empty rationale, green with blockers, red with no ask, fewer than 3 numeric highlights, activity-verb highlights, blockers without `blocked_by`/`need`, risks without mitigation/owner/due or an L/M/H rating, asks without `from_whom`/`by_when`/`consequence`, empty `next`.
   <h2>Related Skills in Project Management</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/project-management/agile-coach.html" class="skill-card" style="text-decoration:none"><h3>Agile Coach</h3><p>Expert agile coaching: framework selection, maturity assessment, retrospective facilitation,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-admin.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Admin</h3><p>Plans and audits Atlassian Cloud or Data Center administration: users, SSO, permissions,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-templates.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Templates</h3><p>Builds, validates and retires reusable Jira issue and Confluence page templates. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-1on1s.html" class="skill-card" style="text-decoration:none"><h3>Pm 1on1s</h3><p>Builds 1:1 agendas and kickoff scripts for a PM&#x27;s manager, EM, designer, reports and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-career-ladder.html" class="skill-card" style="text-decoration:none"><h3>Pm Career Ladder</h3><p>Scores a PM against level rubrics from APM to VP/CPO, then builds a gap analysis, 6-month growth...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-interview-prep.html" class="skill-card" style="text-decoration:none"><h3>Pm Interview Prep</h3><p>Plans PM interview prep across product sense, execution, strategy, behavioral and technical...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/project-management/execution/status-update-generator/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/sample_pipeline_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/flawed_pipeline_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/malformed_pipeline_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/flawed_pipeline_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/forecast_accuracy_tracker.py",
+      "args": [
+        "assets/sample_forecast_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/forecast_accuracy_tracker.py",
+      "args": [
+        "assets/flawed_forecast_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/forecast_accuracy_tracker.py",
+      "args": [
+        "assets/malformed_forecast_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/forecast_accuracy_tracker.py",
+      "args": [
+        "assets/flawed_forecast_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/gtm_efficiency_calculator.py",
+      "args": [
+        "assets/sample_gtm_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gtm_efficiency_calculator.py",
+      "args": [
+        "assets/flawed_gtm_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/gtm_efficiency_calculator.py",
+      "args": [
+        "assets/malformed_gtm_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gtm_efficiency_calculator.py",
+      "args": [
+        "assets/flawed_gtm_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "platform": "ios",
+  "app_name": "TaskFlow",
+  "metadata": {
+    "title": "TaskFlow - The Best Task Manager and Todo App",
+    "subtitle": "Tasks",
+    "keywords": "task, tasks, manager, todo, todo, planner, planners",
+    "description": "Task manager. The task manager for task manager fans. Our task manager is the best task manager app."
+  },
+  "target_keywords": ["task manager", "team planner", "habit tracker"]
+}

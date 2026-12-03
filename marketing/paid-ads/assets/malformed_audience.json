@@ -1,0 +1,6 @@
+{
+  "platform": "linkedin",
+  "targeting": "CFOs at fintech startups",
+  "base_population": 50000,
+  "filters": [{"name": "fintech", "pct": 140}]
+}

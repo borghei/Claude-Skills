@@ -12,11 +12,14 @@ Usage:
 """
 
 import argparse
+import re
 import json
 import sys
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+
+REGS = {"EU": "EU Directive 2019/1937", "US": "SOX Section 806 / Dodd-Frank", "UK": "Public Interest Disclosure Act 1998"}
 
 # Section definitions per jurisdiction
 COMMON_SECTIONS = [
@@ -178,9 +181,7 @@ def build_section_content(section: str, org_name: str, jurisdiction: str,
             "- Blacklisting within the industry\n"
             "- Early termination of contract or license\n"
             "- Psychiatric or medical referrals\n\n"
-            f"{'The burden of proof in retaliation claims rests with the employer. ' if jurisdiction == 'EU' else ''}"
-            f"{'Reporters may seek compensatory damages through employment tribunal proceedings. ' if jurisdiction == 'UK' else ''}"
-            f"{'Reporters may file complaints with OSHA within 180 days and may be eligible for SEC bounty awards. ' if jurisdiction == 'US' else ''}\n\n"
+            f"{ {'EU': 'The burden of proof in retaliation claims rests with the employer (Directive 2019/1937 Art. 21(5)). ', 'UK': 'Reporters may seek compensation through the employment tribunal (PIDA 1998). ', 'US': 'Reporters may file a SOX s.806 complaint with OSHA within 180 days; SEC award eligibility is separate. '}[jurisdiction] }\n\n"
             "[CUSTOMIZE: Specify organizational anti-retaliation procedures and remedies.]"
         ),
         "Record Keeping and Data Protection": (
@@ -189,8 +190,7 @@ def build_section_content(section: str, org_name: str, jurisdiction: str,
             "- Reports retained for the duration of the investigation plus [INSERT PERIOD]\n"
             "- Personal data processed only for investigation purposes\n"
             "- Data subjects informed of processing (except where it would compromise the investigation)\n"
-            f"{'- Data Protection Impact Assessment completed for whistleblower processing' if jurisdiction in ['EU', 'UK'] else ''}\n"
-            f"{'- Processing based on Art. 6(1)(c) GDPR (legal obligation) or Art. 6(1)(e) (public interest)' if jurisdiction in ['EU', 'UK'] else ''}\n\n"
+            f"{'- Data Protection Impact Assessment completed for whistleblower processing' + chr(10) + '- Processing based on Art. 6(1)(c) GDPR (legal obligation) or Art. 6(1)(e) (public interest)' + chr(10) if jurisdiction in ['EU', 'UK'] else ''}\n"
             "[CUSTOMIZE: Specify retention periods, legal basis, and technical measures.]"
         ),
         "Review and Updates": (
@@ -245,6 +245,18 @@ def build_section_content(section: str, org_name: str, jurisdiction: str,
     return placeholders.get(section, f"[CUSTOMIZE: Complete this section for {org_name}.]\n")
 
 
+def applicability_note(jurisdiction: str, org_type: str, headcount: int, sector: str) -> str:
+    """Say whether the statutory duty is triggered by the stated size (EU Art. 8(3)-(4))."""
+    if jurisdiction != "EU":
+        return ""
+    if org_type == "private" and headcount < 50 and sector != "financial":
+        return (f"Headcount {headcount} is below the 50-worker threshold of Directive 2019/1937 Art. 8(3); "
+                "the internal-channel duty may not apply unless national law lowers it. This policy is then voluntary.")
+    if org_type == "private" and headcount < 50:
+        return "Financial-services entities are covered regardless of size (Art. 8(4))."
+    return ""
+
+
 def generate_policy(args: argparse.Namespace) -> Dict[str, Any]:
     """Generate the full policy scaffold."""
     jurisdiction = args.jurisdiction
@@ -269,12 +281,13 @@ def generate_policy(args: argparse.Namespace) -> Dict[str, Any]:
     policy_lines.append(f"**Version:** 1.0")
     policy_lines.append(f"**Jurisdiction:** {jurisdiction}")
     policy_lines.append(f"**Organization Type:** {org_type.title()}")
-    policy_lines.append(f"**Applicable Regulation:** "
-                        f"{'EU Directive 2019/1937' if jurisdiction == 'EU' else ''}"
-                        f"{'SOX Section 806 / Dodd-Frank' if jurisdiction == 'US' else ''}"
-                        f"{'Public Interest Disclosure Act 1998' if jurisdiction == 'UK' else ''}")
+    policy_lines.append(f"**Applicable Regulation:** {REGS[jurisdiction]}")
     policy_lines.append(f"**Approved By:** [INSERT NAME/TITLE]")
     policy_lines.append("")
+    note = applicability_note(jurisdiction, org_type, headcount, sector)
+    if note:
+        policy_lines.append(f"> **Applicability note:** {note}")
+        policy_lines.append("")
     policy_lines.append("---")
     policy_lines.append("")
 
@@ -282,7 +295,7 @@ def generate_policy(args: argparse.Namespace) -> Dict[str, Any]:
     policy_lines.append("## Table of Contents")
     policy_lines.append("")
     for i, section in enumerate(all_sections, 1):
-        anchor = section.lower().replace(" ", "-").replace("/", "").replace("(", "").replace(")", "")
+        anchor = re.sub(r"[^a-z0-9 -]", "", f"{i}. {section}".lower()).replace(" ", "-")
         policy_lines.append(f"{i}. [{section}](#{anchor})")
     policy_lines.append("")
     policy_lines.append("---")
@@ -318,11 +331,20 @@ def generate_policy(args: argparse.Namespace) -> Dict[str, Any]:
     }
 
 
+class OneLineParser(argparse.ArgumentParser):
+    """Argument errors become one 'error:' line on stderr, exit 2."""
+
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        raise SystemExit(2)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(
+    parser = OneLineParser(
         description="Generate a whistleblower policy skeleton based on jurisdiction and org type."
     )
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="stdout format (text = markdown policy)")
     parser.add_argument("--jurisdiction", required=True, choices=["EU", "US", "UK"],
                         help="Regulatory jurisdiction")
     parser.add_argument("--org-type", required=True, choices=["public", "private", "nonprofit"],
@@ -338,20 +360,28 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    if args.headcount < 1:
+        print("error: --headcount must be a whole number >= 1", file=sys.stderr)
+        sys.exit(2)
+    if args.org_name is not None and not args.org_name.strip():
+        print("error: --org-name must not be blank", file=sys.stderr)
+        sys.exit(2)
+    args.sector = args.sector.strip().lower()
+
     try:
         result = generate_policy(args)
 
         if args.output:
-            with open(args.output, "w") as f:
+            with open(args.output, "w", encoding="utf-8") as f:
                 f.write(result["policy_text"])
             print(f"Policy written to {args.output} ({result['total_sections']} sections)")
-        elif args.json:
+        elif args.json or args.format == "json":
             print(json.dumps(result, indent=2))
         else:
             print(result["policy_text"])
     except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

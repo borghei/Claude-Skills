@@ -1,0 +1,9 @@
+deal_id: FLAWED-100k
+customer_payment: 100000
+cogs_pct: 0.15
+min_contribution_pct: 0.20
+channel_overrides:
+  var:
+    partner_margin_pct: 0.55
+  oem:
+    partner_margin_pct: 0.62

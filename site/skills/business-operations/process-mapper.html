@@ -10,7 +10,7 @@
   <meta property="og:description" content="Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, e">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-operations/process-mapper.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Process Mapper", "description": "Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams.", "applicationCategory": "Business Operations", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-operations/process-mapper.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Process Mapper", "description": "Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams, when you have step timings in a JSON file, or before automating a step.", "applicationCategory": "Business Operations", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-operations/process-mapper.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Process Mapper</h1>
-    <p class="page-subtitle">Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Business Operations</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams, when you have step timings in a JSON file, or before automating a step.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Business Operations</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">process-mapping</span><span class="tag">lean</span><span class="tag">cycle-time</span><span class="tag">bottleneck</span><span class="tag">continuous-improvement</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Process Mapper (Business Operations domain).
 
-Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams.
+Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams, when you have step timings in a JSON file, or before automating a step.
 
 Turns &quot;this takes forever and nobody knows why&quot; into a measured map with a ranked backlog. Most process work fails on two things: it maps what people describe rather than what runs, and it costs wait-time savings as if they were
 
@@ -401,9 +403,9 @@ Turns &quot;this takes forever and nobody knows why&quot; into a measured map wi
 - — Capture and measure the process
 - — Diagnose handoffs and rework loops
 - — Build the improvement backlog
-- Diagnostic thresholds [PROVEN]
-- Process cycle efficiency bands [PROVEN]
-- The improvement hierarchy [PROVEN]
+- Exit codes
+- Diagnostic thresholds [HEURISTIC]
+- Process cycle efficiency bands [HEURISTIC]
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Process Mapper (Business Operations domain).
 
-Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams.
+Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams, when you have step timings in a JSON file, or before automating a step.
 
 Turns &quot;this takes forever and nobody knows why&quot; into a measured map with a ranked backlog. Most process work fails on two things: it maps what people describe rather than what runs, and it costs wait-time savings as if they were
 
@@ -434,9 +436,9 @@ Turns &quot;this takes forever and nobody knows why&quot; into a measured map wi
 - — Capture and measure the process
 - — Diagnose handoffs and rework loops
 - — Build the improvement backlog
-- Diagnostic thresholds [PROVEN]
-- Process cycle efficiency bands [PROVEN]
-- The improvement hierarchy [PROVEN]
+- Exit codes
+- Diagnostic thresholds [HEURISTIC]
+- Process cycle efficiency bands [HEURISTIC]
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -497,7 +499,7 @@ labour savings. This skill is built to prevent both.
 Before generating, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
 - **Which variant are we mapping, and what share of volume is it?:** mapping every exception produces an unreadable map; mapping a 20% path optimises the wrong process.
-- **Where do the wait times come from — timestamps or memory?:** self-reported queue time is understated by 40-70%, which moves the constraint to the wrong step.
+- **Where do the wait times come from — timestamps or memory?:** self-reported queue time is understated, which moves the constraint to the wrong step.
 - **Is the goal lead time, labour cost, or quality?:** these have different constraints and often opposite fixes.
 - **Has the business quantified what faster is worth?:** without their number, cycle-time gains cannot be costed and must be argued separately.
 
@@ -515,7 +517,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 business-operations/process-mapper/scripts/process_analyzer.py \
-  --input business-operations/process-mapper/assets/sample_process.json \
+  business-operations/process-mapper/assets/flawed_process.json \
   --format text
 ```
 
@@ -529,7 +531,7 @@ python3 business-operations/process-mapper/scripts/process_analyzer.py \
 
 ```bash
 python3 business-operations/process-mapper/scripts/handoff_analyzer.py \
-  --input business-operations/process-mapper/assets/sample_process.json \
+  business-operations/process-mapper/assets/flawed_process.json \
   --format text
 ```
 
@@ -543,42 +545,84 @@ python3 business-operations/process-mapper/scripts/handoff_analyzer.py \
 
 ```bash
 python3 business-operations/process-mapper/scripts/improvement_scorer.py \
-  --input business-operations/process-mapper/assets/sample_opportunities.json \
+  business-operations/process-mapper/assets/flawed_opportunities.json \
   --format json
 ```
 
+## Run it and read the output
+
+All three tools take the JSON file as a positional argument or `--input`, and `--format text|json`
+(`--json` is a legacy alias). Run from the repository root:
+
+```bash
+python3 business-operations/process-mapper/scripts/process_analyzer.py \
+  business-operations/process-mapper/assets/flawed_process.json
+```
+
+Real output (excerpt):
+
+```
+## Flow metrics
+- Lead time: 5855 min (12.2 working days at 8h)
+- Process cycle efficiency: 5.5% [BELOW AVERAGE] 5-15%: queues still control lead time (heuristic bands)
+- First-pass yield: 41.9%; expected rework 717 min/unit
+
+FINDINGS
+1. [rework] &#x27;Deal desk checks pricing + terms&#x27; rework_rate 22% (threshold above 10%, heuristic), 104 min expected per unit
+   Fix: Add the check that catches the failure before &#x27;Deal desk checks pricing + terms&#x27; starts (at &#x27;s1&#x27;) and bring the rate from 22% to 10%: saves 57 min per unit.
+...
+FIX 8 issues
+```
+
+Every field the tools need must be in your file (step: `id`, `owner`, `value_type`,
+`process_time_min`, `wait_time_min`, `rework_rate`; opportunities also need `hourly_cost`, `type`,
+`confidence`, `risk`). Missing fields are an error, never assumed to be zero. Each finding quotes your
+values, names the rule and threshold, and gives a fix; at most three next actions are listed.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape or missing required field (one-line `ERROR:` on stderr) |
+
+Samples: `assets/sample_*.json` exit 0, `assets/flawed_*.json` exit 1, `assets/malformed_*.json` exit 2.
+`assets/contract.json` lists the runs checked by `scripts/skill_contract_check.py`.
+
 ## Decision frameworks
 
-### Diagnostic thresholds [PROVEN]
+### Diagnostic thresholds [HEURISTIC]
+
+Internal rules of thumb of this skill, not published benchmarks; tune them to your process.
 
 | Signal | Threshold | What it means |
 |--------|-----------|---------------|
-| Step share of lead time | Above 20% | This is the constraint |
-| Wait/touch ratio on a step | Above 3x | A queue, not work |
+| Step share of lead time | 35% or more, with 60+ min wait | This is the constraint |
+| Wait/touch ratio on a step | Above 3x, with 60+ min wait | A queue, not work |
 | Wait/touch ratio | Above 10x | Batch-and-queue scheduling; fix policy, not capacity |
 | Rework rate per step | Above 10% | Fix before any speed work |
-| First-pass yield end to end | Below 85% | Rework is the dominant cost |
+| First-pass yield end to end | Below 75% | Rework is the dominant cost |
 | Handoff density | Above 0.5/step | Fragmented ownership |
 | Wait sitting at handoffs | Above 60% | Optimise between teams, not inside them |
 | Non-value-added touch time | Above 25% | Eliminate before automating |
 | Approval rejection rate | Below 5% | The approval is theatre |
 
-### Process cycle efficiency bands [PROVEN]
+### Process cycle efficiency bands [HEURISTIC]
 
 PCE = value-added time / lead time, for transactional processes:
 
 | PCE | Band | Situation |
 |-----|------|-----------|
-| Below 5% | Poor | Un-improved multi-team process. Most start here. |
+| Below 5% | Low | Wait time dominates lead time. |
 | 5-15% | Below average | Some flow; queues still control lead time. |
-| 15-25% | Average | Reasonable across three or more teams. |
-| 25-50% | Good | Strong flow. Remaining gains are batch size and automation. |
-| Above 50% | World class | Rare outside single-owner processes. Check the data. |
+| 15-25% | Average | Reasonable across several teams. |
+| 25% and above | High | Strong flow; check the timestamps are real. |
 
-Manufacturing benchmarks do not transfer. A cross-functional approval process at
-20% PCE is performing well, not badly.
+Manufacturing benchmarks do not transfer. Judge PCE against your own
+baseline and the previous run, not an external number.
 
-### The improvement hierarchy [PROVEN]
+### The improvement hierarchy [HEURISTIC]
 
 Applied to the same step, earlier verbs beat later ones:
 
@@ -597,7 +641,7 @@ approval-heavy processes — sequential credit, legal, and security reviews
 usually have no real dependency and are sequential only because someone drew the
 process as a line.
 
-### Valuing a saving [PROVEN]
+### Valuing a saving [HEURISTIC]
 
 | Saving | Currency | Costable? |
 |--------|----------|-----------|
@@ -640,8 +684,12 @@ the business owner, not from the analyst&#x27;s spreadsheet.
 | `references/lean-process-analysis.md` | Core metrics, PCE benchmarks, waste taxonomy, diagnostic thresholds, Little&#x27;s Law, constraint sequence, honest valuation |
 | `references/process-capture-methods.md` | Scoping, SIPOC, capture techniques ranked, per-step data fields, time-data rules, validation checks, engagement sequence |
 | `assets/process-map-template.md` | Full map deliverable: SIPOC, swimlane, step detail, metrics, handoffs, backlog, validation checklist |
-| `assets/sample_process.json` | Twelve-step order-to-activation process across seven owners with rework loops and system switches |
-| `assets/sample_opportunities.json` | Eight improvement opportunities spanning all five improvement verbs, including two that correctly fail scoring |
+| `scripts/common.py` | Shared input loading, validation, findings and exit-code helpers (library, not a command) |
+| `assets/sample_process.json`, `assets/sample_opportunities.json` | Sound inputs (exit 0) |
+| `assets/flawed_process.json` | Twelve-step order-to-activation process across seven owners with rework loops and system switches (exit 1) |
+| `assets/flawed_opportunities.json` | Eight opportunities across all five improvement verbs, including ones that correctly fail scoring (exit 1) |
+| `assets/malformed_*.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 
 ## Scope &amp; Limitations
 
@@ -691,7 +739,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Process Mapper&quot;**
-   - Description: &quot;Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams.&quot;
+   - Description: &quot;Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams, when you have step timings in a JSON file, or before automating a step.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -744,7 +792,7 @@ labour savings. This skill is built to prevent both.
 Before generating, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
 
 - **Which variant are we mapping, and what share of volume is it?:** mapping every exception produces an unreadable map; mapping a 20% path optimises the wrong process.
-- **Where do the wait times come from — timestamps or memory?:** self-reported queue time is understated by 40-70%, which moves the constraint to the wrong step.
+- **Where do the wait times come from — timestamps or memory?:** self-reported queue time is understated, which moves the constraint to the wrong step.
 - **Is the goal lead time, labour cost, or quality?:** these have different constraints and often opposite fixes.
 - **Has the business quantified what faster is worth?:** without their number, cycle-time gains cannot be costed and must be argued separately.
 
@@ -762,7 +810,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 business-operations/process-mapper/scripts/process_analyzer.py \
-  --input business-operations/process-mapper/assets/sample_process.json \
+  business-operations/process-mapper/assets/flawed_process.json \
   --format text
 ```
 
@@ -776,7 +824,7 @@ python3 business-operations/process-mapper/scripts/process_analyzer.py \
 
 ```bash
 python3 business-operations/process-mapper/scripts/handoff_analyzer.py \
-  --input business-operations/process-mapper/assets/sample_process.json \
+  business-operations/process-mapper/assets/flawed_process.json \
   --format text
 ```
 
@@ -790,42 +838,84 @@ python3 business-operations/process-mapper/scripts/handoff_analyzer.py \
 
 ```bash
 python3 business-operations/process-mapper/scripts/improvement_scorer.py \
-  --input business-operations/process-mapper/assets/sample_opportunities.json \
+  business-operations/process-mapper/assets/flawed_opportunities.json \
   --format json
 ```
 
+## Run it and read the output
+
+All three tools take the JSON file as a positional argument or `--input`, and `--format text|json`
+(`--json` is a legacy alias). Run from the repository root:
+
+```bash
+python3 business-operations/process-mapper/scripts/process_analyzer.py \
+  business-operations/process-mapper/assets/flawed_process.json
+```
+
+Real output (excerpt):
+
+```
+## Flow metrics
+- Lead time: 5855 min (12.2 working days at 8h)
+- Process cycle efficiency: 5.5% [BELOW AVERAGE] 5-15%: queues still control lead time (heuristic bands)
+- First-pass yield: 41.9%; expected rework 717 min/unit
+
+FINDINGS
+1. [rework] &#x27;Deal desk checks pricing + terms&#x27; rework_rate 22% (threshold above 10%, heuristic), 104 min expected per unit
+   Fix: Add the check that catches the failure before &#x27;Deal desk checks pricing + terms&#x27; starts (at &#x27;s1&#x27;) and bring the rate from 22% to 10%: saves 57 min per unit.
+...
+FIX 8 issues
+```
+
+Every field the tools need must be in your file (step: `id`, `owner`, `value_type`,
+`process_time_min`, `wait_time_min`, `rework_rate`; opportunities also need `hourly_cost`, `type`,
+`confidence`, `risk`). Missing fields are an error, never assumed to be zero. Each finding quotes your
+values, names the rule and threshold, and gives a fix; at most three next actions are listed.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape or missing required field (one-line `ERROR:` on stderr) |
+
+Samples: `assets/sample_*.json` exit 0, `assets/flawed_*.json` exit 1, `assets/malformed_*.json` exit 2.
+`assets/contract.json` lists the runs checked by `scripts/skill_contract_check.py`.
+
 ## Decision frameworks
 
-### Diagnostic thresholds [PROVEN]
+### Diagnostic thresholds [HEURISTIC]
+
+Internal rules of thumb of this skill, not published benchmarks; tune them to your process.
 
 | Signal | Threshold | What it means |
 |--------|-----------|---------------|
-| Step share of lead time | Above 20% | This is the constraint |
-| Wait/touch ratio on a step | Above 3x | A queue, not work |
+| Step share of lead time | 35% or more, with 60+ min wait | This is the constraint |
+| Wait/touch ratio on a step | Above 3x, with 60+ min wait | A queue, not work |
 | Wait/touch ratio | Above 10x | Batch-and-queue scheduling; fix policy, not capacity |
 | Rework rate per step | Above 10% | Fix before any speed work |
-| First-pass yield end to end | Below 85% | Rework is the dominant cost |
+| First-pass yield end to end | Below 75% | Rework is the dominant cost |
 | Handoff density | Above 0.5/step | Fragmented ownership |
 | Wait sitting at handoffs | Above 60% | Optimise between teams, not inside them |
 | Non-value-added touch time | Above 25% | Eliminate before automating |
 | Approval rejection rate | Below 5% | The approval is theatre |
 
-### Process cycle efficiency bands [PROVEN]
+### Process cycle efficiency bands [HEURISTIC]
 
 PCE = value-added time / lead time, for transactional processes:
 
 | PCE | Band | Situation |
 |-----|------|-----------|
-| Below 5% | Poor | Un-improved multi-team process. Most start here. |
+| Below 5% | Low | Wait time dominates lead time. |
 | 5-15% | Below average | Some flow; queues still control lead time. |
-| 15-25% | Average | Reasonable across three or more teams. |
-| 25-50% | Good | Strong flow. Remaining gains are batch size and automation. |
-| Above 50% | World class | Rare outside single-owner processes. Check the data. |
+| 15-25% | Average | Reasonable across several teams. |
+| 25% and above | High | Strong flow; check the timestamps are real. |
 
-Manufacturing benchmarks do not transfer. A cross-functional approval process at
-20% PCE is performing well, not badly.
+Manufacturing benchmarks do not transfer. Judge PCE against your own
+baseline and the previous run, not an external number.
 
-### The improvement hierarchy [PROVEN]
+### The improvement hierarchy [HEURISTIC]
 
 Applied to the same step, earlier verbs beat later ones:
 
@@ -844,7 +934,7 @@ approval-heavy processes — sequential credit, legal, and security reviews
 usually have no real dependency and are sequential only because someone drew the
 process as a line.
 
-### Valuing a saving [PROVEN]
+### Valuing a saving [HEURISTIC]
 
 | Saving | Currency | Costable? |
 |--------|----------|-----------|
@@ -887,8 +977,12 @@ the business owner, not from the analyst&#x27;s spreadsheet.
 | `references/lean-process-analysis.md` | Core metrics, PCE benchmarks, waste taxonomy, diagnostic thresholds, Little&#x27;s Law, constraint sequence, honest valuation |
 | `references/process-capture-methods.md` | Scoping, SIPOC, capture techniques ranked, per-step data fields, time-data rules, validation checks, engagement sequence |
 | `assets/process-map-template.md` | Full map deliverable: SIPOC, swimlane, step detail, metrics, handoffs, backlog, validation checklist |
-| `assets/sample_process.json` | Twelve-step order-to-activation process across seven owners with rework loops and system switches |
-| `assets/sample_opportunities.json` | Eight improvement opportunities spanning all five improvement verbs, including two that correctly fail scoring |
+| `scripts/common.py` | Shared input loading, validation, findings and exit-code helpers (library, not a command) |
+| `assets/sample_process.json`, `assets/sample_opportunities.json` | Sound inputs (exit 0) |
+| `assets/flawed_process.json` | Twelve-step order-to-activation process across seven owners with rework loops and system switches (exit 1) |
+| `assets/flawed_opportunities.json` | Eight opportunities across all five improvement verbs, including ones that correctly fail scoring (exit 1) |
+| `assets/malformed_*.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 
 ## Scope &amp; Limitations
 
@@ -938,7 +1032,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Process Mapper&quot;**
-   - Description: &quot;Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams.&quot;
+   - Description: &quot;Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked improvement backlog. Use when a process is slow, error-prone, or crosses too many teams, when you have step timings in a JSON file, or before automating a step.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -999,7 +1093,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-operations/process-mapper/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/capacity-planner.html" class="skill-card" style="text-decoration:none"><h3>Capacity Planner</h3><p>Headcount and delivery-capacity planning — effective capacity from raw headcount,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/internal-comms.html" class="skill-card" style="text-decoration:none"><h3>Internal Comms</h3><p>Plan, sequence, and pressure-test internal announcements before they send. Use when announcing a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/knowledge-ops.html" class="skill-card" style="text-decoration:none"><h3>Knowledge Ops</h3><p>Audit and repair an internal knowledge base — staleness, ownership gaps, orphans, duplication,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/procurement-optimizer.html" class="skill-card" style="text-decoration:none"><h3>Procurement Optimizer</h3><p>Cut software and services spend through seat-utilisation analysis, redundant-tool detection, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html" class="skill-card" style="text-decoration:none"><h3>Vendor Management</h3><p>Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline...</p></a></div>
+  <h2>Related Skills in Business Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/capacity-planner.html" class="skill-card" style="text-decoration:none"><h3>Capacity Planner</h3><p>Turns a team roster JSON into effective delivery hours, finds the cut line where a prioritised...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/internal-comms.html" class="skill-card" style="text-decoration:none"><h3>Internal Comms</h3><p>Audits an internal announcement draft for the five required elements, jargon and reading level;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/knowledge-ops.html" class="skill-card" style="text-decoration:none"><h3>Knowledge Ops</h3><p>Audit and repair an internal knowledge base — staleness, ownership gaps, orphans, duplication,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/procurement-optimizer.html" class="skill-card" style="text-decoration:none"><h3>Procurement Optimizer</h3><p>Cut software spend through seat-utilisation analysis, redundant-tool detection and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html" class="skill-card" style="text-decoration:none"><h3>Vendor Management</h3><p>Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-operations/process-mapper/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

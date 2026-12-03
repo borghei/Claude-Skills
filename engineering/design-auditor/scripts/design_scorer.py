@@ -242,12 +242,15 @@ Examples:
         "--format",
         "-f",
         choices=["json", "text"],
-        default="json",
-        help="Output format (default: json)",
+        default="text",
+        help="Output format (default: text)",
     )
     parser.add_argument("--verbose", "-v", action="store_true", help="Include detailed category findings")
 
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     # Load input
     data = load_json_file(args.input)
@@ -289,6 +292,11 @@ Examples:
         print(f"Report written to {args.output}")
     else:
         print(output)
+    by = report["summary"]["by_priority"]
+    blocking = by.get("critical", 0) + by.get("high", 0)
+    if args.format == "text" and not args.output:
+        print(f"FIX {blocking} critical/high finding(s)" if blocking else "PASS: no critical or high findings")
+    sys.exit(1 if blocking else 0)
 
 
 if __name__ == "__main__":

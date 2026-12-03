@@ -1,241 +1,172 @@
 #!/usr/bin/env python3
-"""Engagement Benchmarker - Benchmark engagement metrics against industry standards.
+"""Engagement Benchmarker - compare people metrics with reference bands.
 
-Compares eNPS, attrition, time-to-fill, promotion rate, and other people metrics
-against industry benchmarks. Flags gaps and provides improvement recommendations.
+Metrics: eNPS, annual attrition, time to fill, internal promotion rate. Supply any subset
+(at least one); metrics you omit are reported as not provided, never scored.
+
+IMPORTANT: the bands below are internal rules of thumb (heuristics) used to sort values into
+GREEN / YELLOW / RED. They are NOT published industry statistics. Replace them with your own
+survey vendor or HR-benchmark data for board use.
 
 Usage:
-    python engagement_benchmarker.py --enps 15 --attrition 18 --time-to-fill 60 --promotion-rate 20 --industry saas
-    python engagement_benchmarker.py --enps -5 --attrition 28 --time-to-fill 90 --promotion-rate 10 --industry saas --json
+    python engagement_benchmarker.py --enps -5 --attrition 28 --time-to-fill 90 --promotion-rate 10 --industry saas
+    python engagement_benchmarker.py --input assets/flawed_metrics.json --format json
+
+Exit codes:
+    0  every supplied metric GREEN
+    1  at least one metric YELLOW or RED
+    2  unusable input (no metrics, non-numeric / out-of-range value, unreadable file)
 """
 
 import argparse
 import json
+import math
 import sys
 from datetime import datetime
 
-BENCHMARKS = {
-    "saas": {
-        "industry_name": "SaaS / Technology",
-        "metrics": {
-            "enps": {"benchmark": 20, "green": 30, "yellow": 0, "unit": "score", "direction": "higher_is_better"},
-            "attrition": {"benchmark": 15, "green": 10, "yellow": 20, "unit": "% annual", "direction": "lower_is_better"},
-            "time_to_fill": {"benchmark": 45, "green": 35, "yellow": 75, "unit": "days", "direction": "lower_is_better"},
-            "promotion_rate": {"benchmark": 25, "green": 30, "yellow": 15, "unit": "% internal", "direction": "higher_is_better"},
-            "manager_ratio": {"benchmark": 7, "green_range": [5, 8], "unit": "ICs per manager"},
-        }
-    },
-    "fintech": {
-        "industry_name": "Fintech",
-        "metrics": {
-            "enps": {"benchmark": 18, "green": 25, "yellow": -5, "unit": "score", "direction": "higher_is_better"},
-            "attrition": {"benchmark": 18, "green": 12, "yellow": 25, "unit": "% annual", "direction": "lower_is_better"},
-            "time_to_fill": {"benchmark": 55, "green": 40, "yellow": 85, "unit": "days", "direction": "lower_is_better"},
-            "promotion_rate": {"benchmark": 22, "green": 28, "yellow": 12, "unit": "% internal", "direction": "higher_is_better"},
-            "manager_ratio": {"benchmark": 7, "green_range": [5, 8], "unit": "ICs per manager"},
-        }
-    },
-    "enterprise": {
-        "industry_name": "Enterprise Software",
-        "metrics": {
-            "enps": {"benchmark": 15, "green": 25, "yellow": -5, "unit": "score", "direction": "higher_is_better"},
-            "attrition": {"benchmark": 12, "green": 8, "yellow": 18, "unit": "% annual", "direction": "lower_is_better"},
-            "time_to_fill": {"benchmark": 50, "green": 40, "yellow": 80, "unit": "days", "direction": "lower_is_better"},
-            "promotion_rate": {"benchmark": 20, "green": 28, "yellow": 12, "unit": "% internal", "direction": "higher_is_better"},
-            "manager_ratio": {"benchmark": 6, "green_range": [5, 8], "unit": "ICs per manager"},
-        }
-    },
-    "startup": {
-        "industry_name": "Startup (Early Stage)",
-        "metrics": {
-            "enps": {"benchmark": 25, "green": 35, "yellow": 5, "unit": "score", "direction": "higher_is_better"},
-            "attrition": {"benchmark": 20, "green": 12, "yellow": 30, "unit": "% annual", "direction": "lower_is_better"},
-            "time_to_fill": {"benchmark": 40, "green": 30, "yellow": 70, "unit": "days", "direction": "lower_is_better"},
-            "promotion_rate": {"benchmark": 20, "green": 30, "yellow": 10, "unit": "% internal", "direction": "higher_is_better"},
-            "manager_ratio": {"benchmark": 7, "green_range": [5, 9], "unit": "ICs per manager"},
-        }
-    }
+# green / yellow are the cut-offs (inclusive). reference = heuristic midpoint.
+BANDS = {
+    "saas": ("SaaS / Technology", {
+        "enps": (20, 30, 0), "attrition": (15, 10, 20), "time_to_fill": (45, 35, 75), "promotion_rate": (25, 30, 15)}),
+    "fintech": ("Fintech", {
+        "enps": (18, 25, -5), "attrition": (18, 12, 25), "time_to_fill": (55, 40, 85), "promotion_rate": (22, 28, 12)}),
+    "enterprise": ("Enterprise Software", {
+        "enps": (15, 25, -5), "attrition": (12, 8, 18), "time_to_fill": (50, 40, 80), "promotion_rate": (20, 28, 12)}),
+    "startup": ("Startup (Early Stage)", {
+        "enps": (25, 35, 5), "attrition": (20, 12, 30), "time_to_fill": (40, 30, 70), "promotion_rate": (20, 30, 10)}),
 }
-
-METRIC_RECOMMENDATIONS = {
-    "enps": {
-        "low": [
-            "Conduct stay interviews with top performers to understand concerns",
-            "Review and address top 3 themes from last engagement survey",
-            "Increase leadership visibility and communication frequency",
-            "Implement manager coaching program focused on team support"
-        ],
-        "critical": [
-            "URGENT: Negative eNPS indicates fundamental engagement crisis",
-            "Conduct skip-level conversations within 2 weeks",
-            "CEO to address concerns directly at all-hands",
-            "Consider bringing in external engagement consultant"
-        ]
-    },
-    "attrition": {
-        "low": [
-            "Review compensation against market data for at-risk roles",
-            "Implement retention bonuses for critical personnel",
-            "Improve career development and growth opportunities",
-            "Address exit interview themes systematically"
-        ],
-        "critical": [
-            "URGENT: Attrition above 25% threatens operational continuity",
-            "Immediate retention package for top 10 at-risk employees",
-            "CEO conversation with each departing senior team member",
-            "Conduct emergency engagement pulse survey"
-        ]
-    },
-    "time_to_fill": {
-        "low": [
-            "Review and streamline interview process (aim for < 3 weeks end-to-end)",
-            "Improve job descriptions and employer branding",
-            "Expand sourcing channels beyond current methods",
-            "Consider adding recruiter headcount"
-        ],
-        "critical": [
-            "Hiring bottleneck affecting growth -- immediate process review",
-            "Consider temporary agency support for critical roles",
-            "Reduce interview stages to maximum 4",
-            "Implement hiring manager accountability metrics"
-        ]
-    },
-    "promotion_rate": {
-        "low": [
-            "Review career ladder clarity -- are paths well-defined?",
-            "Implement quarterly development conversations",
-            "Create stretch assignments for high-potential employees",
-            "Audit promotion criteria for transparency and fairness"
-        ],
-        "critical": [
-            "Low promotion rate signals development stagnation",
-            "Implement individual development plans for all ICs",
-            "Review if managers have development as part of their goals",
-            "Consider internal mobility program"
-        ]
-    }
+META = {
+    "enps": ("eNPS", "score", True, -100, 100),
+    "attrition": ("Annual attrition", "% annual", False, 0, 100),
+    "time_to_fill": ("Time to fill", "days", False, 0, 1000),
+    "promotion_rate": ("Internal promotion rate", "% internal", True, 0, 100),
+}
+# Concrete levers per metric (what to do), applied together with the numeric gap
+LEVERS = {
+    "enps": "run stay interviews with your top performers and fix the top 3 survey themes",
+    "attrition": "list the 10 highest-risk people, compare their pay to market data, start retention talks this week",
+    "time_to_fill": "cut the interview loop to at most 4 stages and set a 5-day feedback SLA per stage",
+    "promotion_rate": "publish the career ladder and run a promotion-readiness review for every IC",
 }
 
 
-def benchmark(enps, attrition, time_to_fill, promotion_rate, industry):
-    industry_key = industry.lower()
-    if industry_key not in BENCHMARKS:
-        industry_key = "saas"  # Default
+def die(msg):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
 
-    bench = BENCHMARKS[industry_key]
-    results = []
 
-    metrics_input = {
-        "enps": enps,
-        "attrition": attrition,
-        "time_to_fill": time_to_fill,
-        "promotion_rate": promotion_rate
-    }
-
-    for metric_key, value in metrics_input.items():
-        b = bench["metrics"][metric_key]
-        direction = b["direction"]
-
-        if direction == "higher_is_better":
-            if value >= b["green"]:
-                status = "GREEN"
-            elif value >= b["yellow"]:
-                status = "YELLOW"
-            else:
-                status = "RED"
-            vs_benchmark = round(value - b["benchmark"], 1)
-            vs_label = f"{'+' if vs_benchmark > 0 else ''}{vs_benchmark} vs benchmark"
-        else:  # lower_is_better
-            if value <= b["green"]:
-                status = "GREEN"
-            elif value <= b["yellow"]:
-                status = "YELLOW"
-            else:
-                status = "RED"
-            vs_benchmark = round(value - b["benchmark"], 1)
-            vs_label = f"{'+' if vs_benchmark > 0 else ''}{vs_benchmark} vs benchmark"
-
-        recs = []
-        if status in ("RED", "YELLOW"):
-            rec_key = "critical" if status == "RED" else "low"
-            recs = METRIC_RECOMMENDATIONS.get(metric_key, {}).get(rec_key, [])
-
-        results.append({
-            "metric": metric_key,
-            "value": value,
-            "unit": b["unit"],
-            "benchmark": b["benchmark"],
-            "vs_benchmark": vs_label,
-            "status": status,
-            "recommendations": recs
+def benchmark(values, industry):
+    name, bands = BANDS[industry]
+    rows = []
+    for key in META:
+        if key not in values:
+            continue
+        label, unit, higher, _, _ = META[key]
+        ref, green, yellow = bands[key]
+        v = values[key]
+        if higher:
+            status = "GREEN" if v >= green else "YELLOW" if v >= yellow else "RED"
+            gap = round(green - v, 1)
+            target = f">= {green}"
+        else:
+            status = "GREEN" if v <= green else "YELLOW" if v <= yellow else "RED"
+            gap = round(v - green, 1)
+            target = f"<= {green}"
+        fix = None
+        if status != "GREEN":
+            fix = (f"{label} is {v} {unit}; target {target} ({gap} away). To move: {LEVERS[key]}")
+        rows.append({
+            "metric": key, "label": label, "input": v, "unit": unit,
+            "reference": ref, "green_threshold": target,
+            "rule": f"RED beyond {yellow}, GREEN {target} (internal heuristic, {name})",
+            "status": status, "gap_to_green": gap if status != "GREEN" else 0, "fix": fix,
         })
-
-    # Overall engagement health
-    red_count = sum(1 for r in results if r["status"] == "RED")
-    yellow_count = sum(1 for r in results if r["status"] == "YELLOW")
-    green_count = sum(1 for r in results if r["status"] == "GREEN")
-
-    if red_count >= 2:
-        overall = "CRITICAL"
-    elif red_count >= 1:
-        overall = "AT RISK"
-    elif yellow_count >= 2:
-        overall = "NEEDS ATTENTION"
-    else:
-        overall = "HEALTHY"
-
+    order = {"RED": 0, "YELLOW": 1, "GREEN": 2}
+    findings = sorted((r for r in rows if r["status"] != "GREEN"), key=lambda r: (order[r["status"]], -r["gap_to_green"]))
+    red = sum(r["status"] == "RED" for r in rows)
+    yellow = sum(r["status"] == "YELLOW" for r in rows)
+    overall = "CRITICAL" if red >= 2 else "AT RISK" if red else "NEEDS ATTENTION" if yellow else "HEALTHY"
     return {
         "benchmark_date": datetime.now().strftime("%Y-%m-%d"),
-        "industry": bench["industry_name"],
+        "industry": name,
+        "bands_source": "internal heuristic, not published statistics",
+        "metrics_read": len(rows),
+        "metrics_not_provided": [k for k in META if k not in values],
         "overall_status": overall,
-        "metrics": results,
-        "summary": {"green": green_count, "yellow": yellow_count, "red": red_count},
-        "priority_actions": [r["recommendations"][0] for r in results if r["status"] == "RED" and r["recommendations"]]
+        "metrics": rows,
+        "summary": {"green": len(rows) - red - yellow, "yellow": yellow, "red": red},
+        "next_actions": [f["fix"] for f in findings[:3]],
+        "verdict": "PASS" if not findings else "FIX",
     }
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"ENGAGEMENT BENCHMARKER - {result['industry']}")
-    print(f"Date: {result['benchmark_date']}")
-    print(f"Overall: {result['overall_status']}")
-    print(f"{'='*70}\n")
+def print_human(r):
+    print(f"ENGAGEMENT BENCHMARK -- {r['industry']} -- {r['benchmark_date']}")
+    print(f"Metrics read: {r['metrics_read']}/4   Overall: {r['overall_status']}   (bands: {r['bands_source']})")
+    print("-" * 70)
+    for m in r["metrics"]:
+        print(f"  [{m['status'][0]}] {m['label']:<24s} {m['input']:>6} {m['unit']:<11s} target {m['green_threshold']}")
+    if r["metrics_not_provided"]:
+        print(f"\nNot provided (not scored): {', '.join(r['metrics_not_provided'])}")
+    if r["next_actions"]:
+        print("\nNEXT ACTIONS (max 3, worst first)")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    s = r["summary"]
+    if r["verdict"] == "PASS":
+        print("\nPASS: every supplied metric is GREEN")
+    else:
+        print(f"\nFIX {s['red'] + s['yellow']} metric(s): {s['red']} RED, {s['yellow']} YELLOW")
 
-    print("METRICS vs BENCHMARK:")
-    print("-" * 65)
-    for m in result["metrics"]:
-        status_icon = {"GREEN": "+", "YELLOW": "~", "RED": "!"}[m["status"]]
-        print(f"  [{status_icon}] {m['metric']:<18s} {m['value']:>6}  {m['unit']:<12s}  (benchmark: {m['benchmark']})  {m['vs_benchmark']}")
 
-    for m in result["metrics"]:
-        if m["recommendations"]:
-            print(f"\n  {m['metric'].upper()} [{m['status']}] Recommendations:")
-            for r in m["recommendations"]:
-                print(f"    -> {r}")
-
-    if result["priority_actions"]:
-        print(f"\nPRIORITY ACTIONS:")
-        for a in result["priority_actions"]:
-            print(f"  [!] {a}")
-    print()
+def load_input(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        die(f"cannot read {path}: {e}")
+    if not isinstance(data, dict):
+        die(f"{path} must be a JSON object with keys like enps, attrition, time_to_fill, promotion_rate, industry")
+    return data
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Benchmark engagement metrics against industry standards")
-    parser.add_argument("--enps", type=float, required=True, help="Employee NPS score")
-    parser.add_argument("--attrition", type=float, required=True, help="Annual attrition rate (%%)")
-    parser.add_argument("--time-to-fill", type=float, required=True, help="Average days to fill a position")
-    parser.add_argument("--promotion-rate", type=float, required=True, help="Internal promotion rate (%%)")
-    parser.add_argument("--industry", default="saas", choices=list(BENCHMARKS.keys()), help="Industry for benchmarking")
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
+    p = argparse.ArgumentParser(description="Compare people metrics with heuristic reference bands")
+    p.add_argument("--input", help='JSON file: {"industry": "saas", "enps": 15, "attrition": 18, ...}')
+    p.add_argument("--enps", type=float, help="Employee NPS (-100..100)")
+    p.add_argument("--attrition", type=float, help="Annual attrition rate (%%)")
+    p.add_argument("--time-to-fill", type=float, help="Average days to fill a position")
+    p.add_argument("--promotion-rate", type=float, help="Internal promotion rate (%%)")
+    p.add_argument("--industry", default=None, help="saas | fintech | enterprise | startup (default saas)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
 
-    result = benchmark(args.enps, args.attrition, args.time_to_fill, args.promotion_rate, args.industry)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    if a.input:
+        data = load_input(a.input)
+        industry = data.get("industry", a.industry or "saas")
+        raw = {k: data[k] for k in META if k in data}
     else:
-        print_human(result)
+        industry = a.industry or "saas"
+        raw = {k: v for k, v in {"enps": a.enps, "attrition": a.attrition,
+                                 "time_to_fill": a.time_to_fill, "promotion_rate": a.promotion_rate}.items() if v is not None}
+    if industry not in BANDS:
+        die(f"industry must be one of {', '.join(BANDS)} (got {industry!r})")
+    values = {}
+    for k, v in raw.items():
+        lo, hi = META[k][3], META[k][4]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < lo or v > hi:
+            die(f"{k} must be a number between {lo} and {hi} (got {v!r})")
+        values[k] = float(v)
+    if not values:
+        die("no metrics provided; pass at least one of --enps, --attrition, --time-to-fill, --promotion-rate (or --input)")
+
+    r = benchmark(values, industry)
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
+    else:
+        print_human(r)
+    sys.exit(0 if r["verdict"] == "PASS" else 1)
 
 
 if __name__ == "__main__":

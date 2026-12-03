@@ -2,8 +2,9 @@
 name: status-update-generator
 description: >
   Renders a weekly executive status update (highlights, blockers, risks, asks,
-  next) from Jira or Linear data. Use when preparing a sponsor or steering
-  update, or standardising a team's weekly report.
+  next) from Jira or Linear data and lints it for watermelon status, activity-led
+  highlights and incomplete risks or asks. Use when preparing a sponsor or
+  steering update, or checking a draft before it is sent.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.1
@@ -65,11 +66,35 @@ python3 project-management/execution/status-update-generator/scripts/status_gene
   --input project-management/execution/status-update-generator/assets/sample_status.json --format confluence --status red
 ```
 
-Formats: `markdown` (default), `confluence`, `notion`, `linear`, `json`, `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses the built-in copy of the sample. Input shape and flags: `references/tool-and-troubleshooting.md`.
+Formats: `markdown` (default, `text` is an alias), `confluence`, `notion`, `linear`, `json` (also `--json`), `mermaid`; `--output FILE` writes a file, `--period` overrides the period label, `--demo` uses a built-in sample and labels the output `DEMO DATA`. Input shape and flags: `references/tool-and-troubleshooting.md`.
 
-The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Write the rationale next to it.
+The traffic-light status is a human judgment, not a calculation: the tool refuses to run without one (`status` in the file or `--status`) rather than defaulting to green. Missing project, author or period are reported, never invented.
 
-**Exit codes:** `0` update rendered · `2` missing or unreadable file, invalid JSON, a top level that is not an object, or no valid `status`.
+Real run on the flawed sample (the update goes to stdout, findings and the verdict to stderr; `--format json` puts them in the payload):
+
+```bash
+python3 project-management/execution/status-update-generator/scripts/status_generator.py \
+  --input project-management/execution/status-update-generator/assets/flawed_status.json
+```
+
+```
+read: 2 highlights, 1 blockers, 1 risks, 1 asks, 0 next; status GREEN
+2. [watermelon] status GREEN with 1 blocker(s): "Payment gateway sandbox access"
+   fix: Change status to yellow (blocker has a plan) or red (no plan), or remove the blocker if resolved.
+4. [activity-not-outcome] "Started vendor integration spec"
+...
+FIX 15 issues
+```
+
+Rules checked (internal heuristics from `references/red-flags.md`, not external benchmarks): empty rationale, green with blockers, red with no ask, fewer than 3 numeric highlights, activity-verb highlights, blockers without `blocked_by`/`need`, risks without mitigation/owner/due or an L/M/H rating, asks without `from_whom`/`by_when`/`consequence`, empty `next`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | update rendered, no findings (`PASS`) |
+| `1` | update rendered, with findings to fix (`FIX n issues`) |
+| `2` | unusable input: missing or unreadable file, invalid JSON, top level not an object, a section that is not a list of objects, or no valid `status` |
 
 ## Anti-Patterns
 
@@ -139,5 +164,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/status_generator.py` | Renders the update in six output formats |
-| `assets/sample_status.json` | One week of status data (same as `--demo`) |
+| `assets/sample_status.json` | Sound sample: one week of status data (exit 0) |
+| `assets/flawed_status.json` | Flawed sample (exit 1, 15 findings) |
+| `assets/malformed_status.json` | Malformed sample (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/weekly_status_template.md` | Fill-in template matching the input JSON |

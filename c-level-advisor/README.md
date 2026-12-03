@@ -143,12 +143,12 @@ This C-Level advisory skills collection provides executive leadership guidance f
 
 2. **Evaluate Strategic Initiative:**
    ```bash
-   python ceo-advisor/scripts/strategy_analyzer.py strategy-doc.md
+   python3 ceo-advisor/scripts/strategy_analyzer.py ceo-advisor/assets/sample_company.json
    ```
 
 3. **Model Financial Scenarios:**
    ```bash
-   python ceo-advisor/scripts/financial_scenario_analyzer.py scenarios.yaml
+   python3 ceo-advisor/scripts/financial_scenario_analyzer.py ceo-advisor/assets/sample_scenarios.json
    ```
 
 4. **Prepare for Board Meeting:**
@@ -165,12 +165,12 @@ This C-Level advisory skills collection provides executive leadership guidance f
 
 2. **Analyze Technical Debt:**
    ```bash
-   python cto-advisor/scripts/tech_debt_analyzer.py /path/to/codebase
+   python3 cto-advisor/scripts/tech_debt_analyzer.py cto-advisor/assets/sample_system.json
    ```
 
 3. **Plan Team Scaling:**
    ```bash
-   python cto-advisor/scripts/team_scaling_calculator.py --current-size 10 --target-size 50
+   python3 cto-advisor/scripts/team_scaling_calculator.py cto-advisor/assets/sample_team.json
    ```
 
 4. **Document Architecture Decisions:**

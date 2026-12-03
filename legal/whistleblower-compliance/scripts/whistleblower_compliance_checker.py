@@ -1,584 +1,335 @@
 #!/usr/bin/env python3
-"""
-Whistleblower Compliance Checker
+"""Whistleblower Compliance Checker.
 
-Assesses an existing whistleblower system against regulatory requirements
-for EU Directive 2019/1937, US SOX/Dodd-Frank, and UK PIDA.
+Checks the facts you declare about a whistleblower system against the duties of
+EU Directive 2019/1937, US SOX s.806/s.301 and the UK PIDA 1998. It only judges what you
+state: anything you did not state is reported as "not confirmed", never assumed to pass.
 
-Usage:
-    python whistleblower_compliance_checker.py --jurisdiction EU --headcount 300 --sector financial
-    python whistleblower_compliance_checker.py --jurisdiction US --headcount 5000 --sector healthcare --json
-    python whistleblower_compliance_checker.py --jurisdiction UK --headcount 50 --sector technology --channels internal,external
+Input: command-line flags, or a JSON file (positional or --input, "-" for stdin).
+
+Exit codes: 0 no CRITICAL/IMPORTANT gap, 1 gaps to act on, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
 
+CRITICAL, IMPORTANT, IMPROVEMENT = "CRITICAL", "IMPORTANT", "IMPROVEMENT"
+CHANNELS = {"internal", "external", "none"}
 
-# Priority levels
-CRITICAL = "CRITICAL"
-IMPORTANT = "IMPORTANT"
-IMPROVEMENT = "IMPROVEMENT"
-
-
-# Jurisdiction-specific requirements
-REQUIREMENTS: Dict[str, Dict[str, Any]] = {
-    "EU": {
-        "name": "EU Directive 2019/1937",
-        "headcount_threshold": 50,
-        "public_sector_all": True,
-        "acknowledgment_days": 7,
-        "feedback_months": 3,
-        "requires_internal_channel": True,
-        "requires_confidentiality": True,
-        "requires_gdpr": True,
-        "requires_designated_person": True,
-        "requires_dissemination": True,
-        "regulated_sectors": ["financial", "transport", "nuclear", "defense", "healthcare",
-                              "environment", "food_safety", "public_procurement"],
-    },
-    "US": {
-        "name": "SOX Section 806 / Dodd-Frank",
-        "headcount_threshold": 0,
-        "public_sector_all": False,
-        "acknowledgment_days": None,
-        "feedback_months": None,
-        "requires_internal_channel": True,
-        "requires_confidentiality": True,
-        "requires_gdpr": False,
-        "requires_designated_person": True,
-        "requires_dissemination": True,
-        "filing_deadline_days": 180,
-        "regulated_sectors": ["financial", "healthcare", "defense", "energy"],
-    },
-    "UK": {
-        "name": "Public Interest Disclosure Act 1998",
-        "headcount_threshold": 0,
-        "public_sector_all": True,
-        "acknowledgment_days": None,
-        "feedback_months": None,
-        "requires_internal_channel": True,
-        "requires_confidentiality": True,
-        "requires_gdpr": True,
-        "requires_designated_person": True,
-        "requires_dissemination": True,
-        "regulated_sectors": ["financial", "healthcare", "nuclear", "defense"],
-    },
+REGS = {
+    "EU": "EU Directive 2019/1937",
+    "US": "SOX s.806 / s.301 and Dodd-Frank s.922",
+    "UK": "Public Interest Disclosure Act 1998",
 }
 
-# Sector-specific additional checks
-SECTOR_CHECKS: Dict[str, List[str]] = {
-    "financial": [
-        "Anti-money laundering reporting integration",
-        "Financial regulator notification procedures",
-        "Market abuse reporting channel separation",
-    ],
-    "healthcare": [
-        "Patient safety reporting integration",
-        "Clinical governance alignment",
-        "Professional body notification procedures",
-    ],
-    "defense": [
-        "Security clearance considerations for designated persons",
-        "Classified information handling procedures",
-    ],
-    "nuclear": [
-        "Nuclear safety authority notification procedures",
-        "Radiation safety incident integration",
-    ],
+# Sector items are an internal best-practice list (heuristic), not statutory text.
+SECTOR_CHECKS = {
+    "financial": ["aml-integration", "regulator-notification", "market-abuse-separation"],
+    "healthcare": ["patient-safety-integration", "clinical-governance", "professional-body-notification"],
+    "defense": ["clearance-for-designated-persons", "classified-information-handling"],
+    "nuclear": ["nuclear-authority-notification", "radiation-incident-integration"],
+}
+SECTOR_TEXT = {
+    "aml-integration": "Anti-money-laundering reporting integration",
+    "regulator-notification": "Financial regulator notification procedure",
+    "market-abuse-separation": "Market-abuse reporting channel separation",
+    "patient-safety-integration": "Patient-safety reporting integration",
+    "clinical-governance": "Clinical governance alignment",
+    "professional-body-notification": "Professional-body notification procedure",
+    "clearance-for-designated-persons": "Security-clearance rules for designated persons",
+    "classified-information-handling": "Classified-information handling procedure",
+    "nuclear-authority-notification": "Nuclear safety authority notification procedure",
+    "radiation-incident-integration": "Radiation-safety incident integration",
 }
 
+BOOL_KEYS = ["designated_person", "confidentiality", "gdpr_measures", "dissemination",
+             "acknowledgment_timeline", "feedback_timeline", "public_sector", "listed"]
 
-def build_gap(phase: str, checkpoint: str, priority: str, detail: str) -> Dict[str, str]:
-    """Build a structured gap finding."""
-    return {
-        "phase": phase,
-        "checkpoint": checkpoint,
-        "priority": priority,
-        "detail": detail,
+
+class OneLineParser(argparse.ArgumentParser):
+    """Argument errors become one 'error:' line on stderr, exit 2."""
+
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        raise SystemExit(2)
+
+
+class InputError(Exception):
+    pass
+
+
+def parse_args(argv):
+    p = OneLineParser(description="Check a whistleblower system against EU / US / UK duties.")
+    p.add_argument("input", nargs="?", help="JSON file describing the system ('-' for stdin)")
+    p.add_argument("--input", dest="input_opt", help="same as the positional JSON file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--jurisdiction", choices=list(REGS))
+    p.add_argument("--headcount", type=int)
+    p.add_argument("--sector", help="financial, healthcare, defense, nuclear, technology ...")
+    p.add_argument("--channels", help="comma list: internal, external, none")
+    p.add_argument("--has-designated-person", action="store_true")
+    p.add_argument("--has-confidentiality", action="store_true")
+    p.add_argument("--has-gdpr-measures", action="store_true")
+    p.add_argument("--has-dissemination", action="store_true")
+    p.add_argument("--has-acknowledgment-timeline", action="store_true", help="7-day acknowledgment met (EU)")
+    p.add_argument("--has-feedback-timeline", action="store_true", help="3-month feedback met (EU)")
+    p.add_argument("--public-sector", action="store_true", help="organisation is a public-sector body")
+    p.add_argument("--listed", action="store_true", help="US-listed issuer (SOX s.301 applies)")
+    p.add_argument("--sector-measure", action="append", default=[],
+                   help="sector item already in place (repeatable), e.g. aml-integration")
+    return p.parse_args(argv)
+
+
+def load_facts(args):
+    facts = {}
+    src = args.input_opt or args.input
+    if src:
+        try:
+            raw = sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError) as e:
+            raise InputError(f"cannot read {src}: {e.__class__.__name__}")
+        if not raw.strip():
+            raise InputError(f"{src} is empty")
+        try:
+            facts = json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise InputError(f"{src} is not valid JSON: {e.msg} (line {e.lineno})")
+        if not isinstance(facts, dict):
+            raise InputError(f"{src} must be a JSON object")
+        unknown = sorted(set(facts) - set(BOOL_KEYS) - {"jurisdiction", "headcount", "sector", "channels", "sector_measures"})
+        if unknown:
+            raise InputError("unknown field(s): " + ", ".join(unknown))
+    flag_map = {
+        "jurisdiction": args.jurisdiction, "headcount": args.headcount, "sector": args.sector,
+        "channels": args.channels,
     }
+    for k, v in flag_map.items():
+        if v is not None:
+            facts[k] = v
+    for k in BOOL_KEYS:
+        flag = getattr(args, "has_" + k, None) if k not in ("public_sector", "listed") else getattr(args, k)
+        if flag:
+            facts[k] = True
+    if args.sector_measure:
+        facts["sector_measures"] = list(facts.get("sector_measures", [])) + args.sector_measure
+    return facts
 
 
-def assess_applicability(
-    jurisdiction: str, headcount: int, sector: str, reqs: Dict[str, Any]
-) -> Tuple[List[Dict], int, int]:
-    """Phase 1: Assess applicability (3 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    total = 3
-
-    # Check 1: Headcount threshold
-    if headcount >= reqs["headcount_threshold"] or reqs["public_sector_all"]:
-        passed += 1
-    else:
-        gaps.append(build_gap(
-            "1. Applicability", "Headcount threshold", IMPROVEMENT,
-            f"Organization has {headcount} employees; threshold is {reqs['headcount_threshold']}. "
-            "Voluntary adoption still recommended."
-        ))
-
-    # Check 2: Jurisdiction applicability
-    passed += 1  # Always applicable if user specified jurisdiction
-
-    # Check 3: Sector determination
-    if sector in reqs.get("regulated_sectors", []):
-        passed += 1
-    else:
-        passed += 1  # Non-regulated sectors still pass, just no extra requirements
-
-    return gaps, passed, total
-
-
-def assess_reception_channel(
-    channels: List[str], reqs: Dict[str, Any]
-) -> Tuple[List[Dict], int, int]:
-    """Phase 2: Assess reception channels (5 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    total = 5
-
-    has_internal = "internal" in channels
-    has_external = "external" in channels
-    has_any = has_internal or has_external
-
-    # Check 1: System exists
-    if has_any:
-        passed += 1
-    else:
-        gaps.append(build_gap(
-            "2. Reception Channel", "System existence", CRITICAL,
-            "No whistleblower reporting channel exists. Mandatory under applicable regulation."
-        ))
-
-    # Check 2: Internal channel
-    if has_internal:
-        passed += 1
-    else:
-        gaps.append(build_gap(
-            "2. Reception Channel", "Internal channel", CRITICAL if reqs["requires_internal_channel"] else IMPORTANT,
-            "No internal reporting channel. Internal channels are the preferred first point of contact."
-        ))
-
-    # Check 3: External channel awareness
-    if has_external:
-        passed += 1
-    else:
-        gaps.append(build_gap(
-            "2. Reception Channel", "External channel", IMPORTANT,
-            "No external reporting channel or awareness of regulatory authority reporting options."
-        ))
-
-    # Check 4: Written/oral/in-person options
-    if has_internal:
-        passed += 1  # Assume basic channel supports at least one mode
-    else:
-        gaps.append(build_gap(
-            "2. Reception Channel", "Multiple report modes", IMPROVEMENT,
-            "Best practice: offer written, oral, and in-person reporting options."
-        ))
-
-    # Check 5: Anonymous reporting option
-    if has_any:
-        passed += 1  # Score as pass but flag improvement
-        gaps.append(build_gap(
-            "2. Reception Channel", "Anonymous reporting", IMPROVEMENT,
-            "Consider enabling anonymous reporting to increase reporter confidence."
-        ))
-    else:
-        total -= 1  # Skip if no channels at all
-
-    return gaps, passed, total
+def validate(f):
+    if str(f.get("jurisdiction", "")).upper() not in REGS:
+        raise InputError("jurisdiction is required and must be EU, US or UK")
+    f["jurisdiction"] = str(f["jurisdiction"]).upper()
+    if f.get("headcount") is None:
+        raise InputError("headcount is required (a whole number >= 1)")
+    hc = f["headcount"]
+    if isinstance(hc, bool) or not isinstance(hc, int) or hc < 1:
+        raise InputError(f"headcount must be a whole number >= 1, got {hc!r}")
+    sector = f.get("sector")
+    if not isinstance(sector, str) or not sector.strip():
+        raise InputError("sector is required (e.g. financial, healthcare, technology)")
+    f["sector"] = sector.strip().lower()
+    ch = f.get("channels")
+    if ch is None:
+        raise InputError("channels is required: comma list of internal, external, none")
+    if isinstance(ch, str):
+        ch = [c.strip().lower() for c in ch.split(",") if c.strip()]
+    if not isinstance(ch, list) or not ch:
+        raise InputError("channels must list at least one of: internal, external, none")
+    ch = [str(c).lower() for c in ch]
+    bad = [c for c in ch if c not in CHANNELS]
+    if bad:
+        raise InputError(f"unknown channel(s): {', '.join(bad)} (use internal, external, none)")
+    if "none" in ch and len(ch) > 1:
+        raise InputError("channels cannot combine 'none' with other channels")
+    f["channels"] = ch
+    for k in BOOL_KEYS:
+        if k in f and not isinstance(f[k], bool):
+            raise InputError(f"{k} must be true or false")
+    ms = f.get("sector_measures", [])
+    if not isinstance(ms, list) or not all(isinstance(x, str) for x in ms):
+        raise InputError("sector_measures must be a list of text items")
+    known = set(SECTOR_TEXT)
+    bad = [m for m in ms if m not in known]
+    if bad:
+        raise InputError("unknown sector measure(s): " + ", ".join(bad) + "; valid: " + ", ".join(sorted(known)))
+    f["sector_measures"] = ms
+    return f
 
 
-def assess_designated_persons(has_designated: bool, reqs: Dict[str, Any]) -> Tuple[List[Dict], int, int]:
-    """Phase 3: Assess designated persons (7 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    total = 7
-
-    if has_designated:
-        passed += 4  # Existence, appointment, training baseline, contact info
-        # Flag remaining items as improvements
-        gaps.append(build_gap(
-            "3. Designated Persons", "Independence verification", IMPORTANT,
-            "Verify designated person(s) have no conflicts of interest and report independently."
-        ))
-        gaps.append(build_gap(
-            "3. Designated Persons", "Backup designation", IMPROVEMENT,
-            "Ensure backup designated person is appointed for absence/conflict scenarios."
-        ))
-        gaps.append(build_gap(
-            "3. Designated Persons", "Specialized training", IMPROVEMENT,
-            "Confirm designated persons receive annual training on investigation procedures."
-        ))
-    else:
-        gaps.append(build_gap(
-            "3. Designated Persons", "Person appointed", CRITICAL,
-            "No designated person appointed for receiving and processing whistleblower reports."
-        ))
-        passed += 0
-
-    return gaps, passed, total
+def gap(phase, item, priority, finding, rule, fix):
+    return {"phase": phase, "checkpoint": item, "priority": priority, "finding": finding,
+            "rule": rule, "fix": fix}
 
 
-def assess_verification_processing(
-    has_ack_timeline: bool, has_feedback_timeline: bool, reqs: Dict[str, Any]
-) -> Tuple[List[Dict], int, int]:
-    """Phase 4: Assess verification and processing (8 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    total = 8
+def assess(f):
+    j, hc, sector = f["jurisdiction"], f["headcount"], f["sector"]
+    ch = f["channels"]
+    gaps, notes = [], []
+    get = lambda k: f.get(k, False)
+    public = get("public_sector")
 
-    # Acknowledgment timeline
-    if reqs.get("acknowledgment_days"):
-        if has_ack_timeline:
-            passed += 1
+    # Applicability (EU Art. 8(3)-(4): 50+ workers; public sector; financial-services entities regardless of size)
+    in_scope = True
+    if j == "EU" and hc < 50 and not public and sector != "financial":
+        in_scope = False
+        notes.append(f"EU Art. 8(3): the internal-channel duty applies to private entities with 50+ workers; "
+                     f"you stated headcount {hc}, no public-sector status and sector '{sector}'. "
+                     "Gaps are downgraded to IMPROVEMENT (voluntary). Check national transposition: some Member States go lower.")
+    if j == "EU" and sector == "financial" and hc < 50:
+        notes.append("EU Art. 8(4): financial-services entities are covered regardless of size.")
+    if j == "US" and not get("listed"):
+        notes.append("SOX s.301 complaint procedures bind listed issuers; --listed was not stated, so channel gaps are IMPORTANT, not CRITICAL.")
+
+    def prio(p):
+        return p if in_scope else IMPROVEMENT
+
+    ph = "Reception channel"
+    has_int, has_ext = "internal" in ch, "external" in ch
+    if "none" in ch:
+        if j == "EU":
+            gaps.append(gap(ph, "System existence", prio(CRITICAL), "channels: none",
+                            "EU Art. 8: internal reporting channels are mandatory for covered entities",
+                            "Stand up an internal channel supporting written and oral reports (portal plus phone line) and re-run with --channels internal"))
         else:
-            gaps.append(build_gap(
-                "4. Verification/Processing", "Acknowledgment timeline",
-                CRITICAL,
-                f"Reports must be acknowledged within {reqs['acknowledgment_days']} days."
-            ))
+            gaps.append(gap(ph, "System existence", CRITICAL if get("listed") and j == "US" else IMPORTANT, "channels: none",
+                            ("US SOX s.301: listed issuers must have confidential complaint procedures" if j == "US"
+                             else "UK: no general statutory duty to have a channel; FCA SYSC 18 applies to FCA-regulated firms"),
+                            "Open a confidential internal channel (e.g. a hotline run by the audit committee) and re-run with --channels internal"))
     else:
-        passed += 1  # Not required in this jurisdiction
+        if not has_int:
+            gaps.append(gap(ph, "Internal channel", prio(IMPORTANT) if j != "EU" else prio(CRITICAL),
+                            f"channels: {', '.join(ch)}", {"EU": "EU Art. 7-8: internal channel is the first-line route",
+                             "US": "SOX s.301: a confidential internal complaint route is expected of listed issuers",
+                             "UK": "PIDA 1998: disclosure to the employer (s.43C) is the first-tier route"}[j],
+                            "Add an internal channel; external-only leaves staff without a first-line route"))
+        if not has_ext:
+            gaps.append(gap(ph, "External channel information", prio(IMPORTANT), f"channels: {', '.join(ch)}",
+                            {"EU": "EU Art. 9(1)(g): clear information on external reporting to competent authorities",
+                             "US": "Dodd-Frank s.922: SEC whistleblower program accepts direct reports; staff should be told",
+                             "UK": "PIDA 1998 s.43F: disclosure to a prescribed person; staff should be told who they are"}[j],
+                            "Publish the competent authority's name and contact next to the internal channel and re-run with --channels internal,external"))
 
-    # Feedback timeline
-    if reqs.get("feedback_months"):
-        if has_feedback_timeline:
-            passed += 1
-        else:
-            gaps.append(build_gap(
-                "4. Verification/Processing", "Feedback timeline",
-                CRITICAL,
-                f"Feedback must be provided within {reqs['feedback_months']} months."
-            ))
+    ph = "Designated persons"
+    if not get("designated_person"):
+        gaps.append(gap(ph, "Person appointed", prio(CRITICAL if j == "EU" else IMPORTANT), "has-designated-person not stated",
+                        {"EU": "EU Art. 9(1)(c): an impartial person or department competent to follow up on reports",
+                         "US": "SOX s.301: someone must receive and handle complaints (best practice: audit committee oversight)",
+                         "UK": "no statutory duty; best practice (FCA SYSC 18 for regulated firms) is a named whistleblowers' champion"}[j],
+                        "Appoint a named primary and alternate (not in the reporter's management line) and record the mandate in writing"))
+
+    ph = "Processing timelines"
+    if j == "EU":
+        if not get("acknowledgment_timeline"):
+            gaps.append(gap(ph, "Acknowledgment within 7 days", prio(CRITICAL), "has-acknowledgment-timeline not stated",
+                            "EU Art. 9(1)(b): acknowledge receipt within 7 days",
+                            "Add an automatic acknowledgment (7-day SLA) to the intake workflow and track it per case"))
+        if not get("feedback_timeline"):
+            gaps.append(gap(ph, "Feedback within 3 months", prio(CRITICAL), "has-feedback-timeline not stated",
+                            "EU Art. 9(1)(f): feedback within 3 months of acknowledgment",
+                            "Set a case diary entry at day 80 to send feedback to the reporter before the 3-month limit"))
     else:
-        passed += 1
+        notes.append(f"{j}: no statutory acknowledgment/feedback timeline; those flags were not assessed.")
 
-    # Standard process checks (scored generously with improvement flags)
-    passed += 3  # Triage process, investigation procedure, documentation
-    gaps.append(build_gap(
-        "4. Verification/Processing", "Written investigation procedure", IMPORTANT,
-        "Ensure formal written investigation procedure exists with defined steps."
-    ))
-    gaps.append(build_gap(
-        "4. Verification/Processing", "Case tracking system", IMPROVEMENT,
-        "Implement case tracking with unique identifiers and audit trail."
-    ))
-    gaps.append(build_gap(
-        "4. Verification/Processing", "Outcome communication", IMPORTANT,
-        "Document and communicate investigation outcomes to the reporter."
-    ))
+    ph = "Confidentiality"
+    if not get("confidentiality"):
+        gaps.append(gap(ph, "Identity protection", prio(CRITICAL if j == "EU" else IMPORTANT), "has-confidentiality not stated",
+                        {"EU": "EU Art. 16: reporter identity must not be disclosed without consent",
+                        "US": "SOX s.301: complaints must be submittable confidentially and anonymously",
+                        "UK": "PIDA 1998 protects the worker from detriment; keep identity confidential as best practice"}[j],
+                        "Restrict case files to designated persons, log every access, and require written consent before identity disclosure"))
 
-    return gaps, passed, total
+    ph = "Dissemination"
+    if not get("dissemination"):
+        gaps.append(gap(ph, "Policy dissemination", prio(IMPORTANT), "has-dissemination not stated",
+                        {"EU": "EU Art. 9(1)(g) / Art. 7: clear and accessible information on channels and procedures",
+                        "US": "best practice (heuristic): staff must know the SOX s.301 complaint route exists",
+                        "UK": "best practice (heuristic): staff must know how to raise a PIDA disclosure"}[j],
+                        "Publish the policy on the intranet, add it to onboarding, and send it to contractors"))
 
-
-def assess_confidentiality(has_confidentiality: bool) -> Tuple[List[Dict], int, int]:
-    """Phase 5: Assess confidentiality measures (9 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    total = 9
-
-    if has_confidentiality:
-        passed += 5
-        gaps.append(build_gap(
-            "5. Confidentiality", "Access controls", IMPORTANT,
-            "Verify only designated persons can access reporter identity information."
-        ))
-        gaps.append(build_gap(
-            "5. Confidentiality", "Secure communication channel", IMPORTANT,
-            "Ensure reporting channel uses encrypted/secure communication."
-        ))
-        gaps.append(build_gap(
-            "5. Confidentiality", "Consent for identity disclosure", IMPROVEMENT,
-            "Document process for obtaining reporter consent before identity disclosure."
-        ))
-        gaps.append(build_gap(
-            "5. Confidentiality", "Penalty for breach", IMPROVEMENT,
-            "Define disciplinary consequences for unauthorized identity disclosure."
-        ))
+    ph = "Data protection"
+    if j in ("EU", "UK"):
+        if not get("gdpr_measures"):
+            gaps.append(gap(ph, "GDPR measures", prio(IMPORTANT if j == "UK" else CRITICAL), "has-gdpr-measures not stated",
+                            ("EU Art. 17: processing must follow GDPR" if j == "EU"
+                             else "UK GDPR and Data Protection Act 2018 apply to case files"),
+                            "Complete a DPIA, record the Art. 6 legal basis and set a retention period for case files"))
     else:
-        gaps.append(build_gap(
-            "5. Confidentiality", "Confidentiality measures", CRITICAL,
-            "No confidentiality measures in place. Reporter identity protection is mandatory."
-        ))
+        notes.append("US: GDPR not assessed. If you process EU residents' data, run again with --jurisdiction EU.")
 
-    return gaps, passed, total
-
-
-def assess_dissemination(has_dissemination: bool) -> Tuple[List[Dict], int, int]:
-    """Phase 6: Assess dissemination and information (10 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    total = 10
-
-    if has_dissemination:
-        passed += 5
-        gaps.append(build_gap(
-            "6. Dissemination", "Employee training", IMPORTANT,
-            "All employees should receive training on whistleblower procedures."
-        ))
-        gaps.append(build_gap(
-            "6. Dissemination", "Contractor/vendor coverage", IMPORTANT,
-            "Extend whistleblower information to contractors and business partners."
-        ))
-        gaps.append(build_gap(
-            "6. Dissemination", "Regular reminders", IMPROVEMENT,
-            "Schedule periodic reminders about reporting channels and protections."
-        ))
-        gaps.append(build_gap(
-            "6. Dissemination", "Multilingual availability", IMPROVEMENT,
-            "Provide policy in all languages used by the workforce."
-        ))
-        gaps.append(build_gap(
-            "6. Dissemination", "Website/intranet publication", IMPROVEMENT,
-            "Publish policy on company intranet and/or public website."
-        ))
+    ph = "Sector"
+    items = SECTOR_CHECKS.get(sector)
+    if items is None:
+        notes.append(f"No sector checklist for '{sector}'; nothing sector-specific was assessed.")
     else:
-        gaps.append(build_gap(
-            "6. Dissemination", "Policy dissemination", CRITICAL,
-            "Whistleblower policy not disseminated to personnel. Awareness is mandatory."
-        ))
+        for it in items:
+            if it not in f["sector_measures"]:
+                gaps.append(gap(ph, SECTOR_TEXT[it], prio(IMPORTANT), f"sector_measures lacks '{it}'",
+                                f"internal best-practice list for {sector} (heuristic, not statute)",
+                                f"Document the {SECTOR_TEXT[it].lower()}, then pass --sector-measure {it}"))
+    return gaps, notes, in_scope
 
-    return gaps, passed, total
 
-
-def assess_data_protection(has_gdpr: bool, reqs: Dict[str, Any]) -> Tuple[List[Dict], int, int]:
-    """Phase 7: Assess data protection/GDPR (12 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    total = 12
-
-    if not reqs["requires_gdpr"]:
-        # GDPR not applicable but basic data protection still relevant
-        total = 6
-        if has_gdpr:
-            passed += 4
-        else:
-            passed += 2
-            gaps.append(build_gap(
-                "7. Data Protection", "Data protection measures", IMPORTANT,
-                "Implement basic data protection for whistleblower report data."
-            ))
-        gaps.append(build_gap(
-            "7. Data Protection", "Retention policy", IMPORTANT,
-            "Define data retention period for whistleblower reports and investigation files."
-        ))
-        gaps.append(build_gap(
-            "7. Data Protection", "Secure storage", IMPROVEMENT,
-            "Ensure whistleblower data is stored securely with access controls."
-        ))
+def build(f):
+    gaps, notes, in_scope = assess(f)
+    order = {CRITICAL: 0, IMPORTANT: 1, IMPROVEMENT: 2}
+    gaps.sort(key=lambda g: order[g["priority"]])
+    act = [g for g in gaps if g["priority"] in (CRITICAL, IMPORTANT)]
+    counts = {p.lower(): sum(1 for g in gaps if g["priority"] == p) for p in order}
+    if act:
+        verdict = f"FIX {len(act)} issue{'s' if len(act) != 1 else ''}"
     else:
-        if has_gdpr:
-            passed += 7
-            gaps.append(build_gap(
-                "7. Data Protection", "DPIA completion", IMPORTANT,
-                "Complete Data Protection Impact Assessment for whistleblower processing."
-            ))
-            gaps.append(build_gap(
-                "7. Data Protection", "Legal basis documentation", IMPORTANT,
-                "Document legal basis for processing under Art. 6 GDPR."
-            ))
-            gaps.append(build_gap(
-                "7. Data Protection", "Data subject rights", IMPROVEMENT,
-                "Define procedures for handling data subject rights in whistleblower context."
-            ))
-            gaps.append(build_gap(
-                "7. Data Protection", "Cross-border transfer", IMPROVEMENT,
-                "Address cross-border data transfer requirements if applicable."
-            ))
-            gaps.append(build_gap(
-                "7. Data Protection", "Retention schedule", IMPROVEMENT,
-                "Implement automated retention and deletion schedule."
-            ))
-        else:
-            gaps.append(build_gap(
-                "7. Data Protection", "GDPR compliance", CRITICAL,
-                "No GDPR measures for whistleblower data processing. Mandatory under EU/UK regulation."
-            ))
-
-    return gaps, passed, total
-
-
-def assess_sector_specific(sector: str, reqs: Dict[str, Any]) -> Tuple[List[Dict], int, int]:
-    """Phase 8: Assess sector-specific requirements (6 checkpoints)."""
-    gaps: List[Dict] = []
-    passed = 0
-    checks = SECTOR_CHECKS.get(sector, [])
-    total = max(len(checks), 2)
-
-    if not checks:
-        # Non-regulated sector: basic checks only
-        passed += 2
-        return gaps, passed, total
-
-    for check in checks:
-        gaps.append(build_gap(
-            "8. Sector-Specific", check, IMPORTANT,
-            f"Verify sector-specific requirement: {check}"
-        ))
-
-    passed += max(0, total - len(checks))
-    return gaps, passed, total
-
-
-def run_assessment(args: argparse.Namespace) -> Dict[str, Any]:
-    """Run the full compliance assessment."""
-    jurisdiction = args.jurisdiction
-    headcount = args.headcount
-    sector = args.sector
-    channels = [c.strip() for c in args.channels.split(",")] if args.channels else []
-    reqs = REQUIREMENTS[jurisdiction]
-
-    all_gaps: List[Dict] = []
-    total_passed = 0
-    total_checks = 0
-
-    # Run all 8 phases
-    phases = [
-        ("1. Applicability", assess_applicability(jurisdiction, headcount, sector, reqs)),
-        ("2. Reception Channel", assess_reception_channel(channels, reqs)),
-        ("3. Designated Persons", assess_designated_persons(args.has_designated_person, reqs)),
-        ("4. Verification/Processing", assess_verification_processing(
-            args.has_acknowledgment_timeline, args.has_feedback_timeline, reqs)),
-        ("5. Confidentiality", assess_confidentiality(args.has_confidentiality)),
-        ("6. Dissemination", assess_dissemination(args.has_dissemination)),
-        ("7. Data Protection", assess_data_protection(args.has_gdpr_measures, reqs)),
-        ("8. Sector-Specific", assess_sector_specific(sector, reqs)),
-    ]
-
-    phase_results = []
-    for phase_name, (gaps, passed, total) in phases:
-        all_gaps.extend(gaps)
-        total_passed += passed
-        total_checks += total
-        pct = round((passed / total) * 100, 1) if total > 0 else 100.0
-        phase_results.append({
-            "phase": phase_name,
-            "passed": passed,
-            "total": total,
-            "score_pct": pct,
-        })
-
-    overall_score = round((total_passed / total_checks) * 100, 1) if total_checks > 0 else 0.0
-
-    critical_count = sum(1 for g in all_gaps if g["priority"] == CRITICAL)
-    important_count = sum(1 for g in all_gaps if g["priority"] == IMPORTANT)
-    improvement_count = sum(1 for g in all_gaps if g["priority"] == IMPROVEMENT)
-
+        verdict = "PASS"
     return {
-        "assessment_date": datetime.now().strftime("%Y-%m-%d"),
-        "jurisdiction": jurisdiction,
-        "regulation": reqs["name"],
-        "headcount": headcount,
-        "sector": sector,
-        "channels": channels,
-        "overall_score_pct": overall_score,
-        "total_passed": total_passed,
-        "total_checks": total_checks,
-        "gap_summary": {
-            "critical": critical_count,
-            "important": important_count,
-            "improvement": improvement_count,
-            "total": len(all_gaps),
-        },
-        "phase_results": phase_results,
-        "gaps": all_gaps,
-    }
+        "verdict": verdict,
+        "assessed_date": datetime.now().strftime("%Y-%m-%d"),
+        "regulation": REGS[f["jurisdiction"]],
+        "read": {k: f.get(k) for k in ["jurisdiction", "headcount", "sector", "channels"]} |
+                {"confirmed": sorted(k for k in BOOL_KEYS if f.get(k)),
+                 "sector_measures": f["sector_measures"]},
+        "duty_applies": in_scope,
+        "gap_counts": counts,
+        "gaps": gaps,
+        "notes": notes,
+        "next_actions": [f"{g['checkpoint']}: {g['fix']}" for g in act[:3]],
+    }, bool(act)
 
 
-def format_text(result: Dict[str, Any]) -> str:
-    """Format assessment result as human-readable text."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("WHISTLEBLOWER COMPLIANCE ASSESSMENT REPORT")
-    lines.append("=" * 70)
-    lines.append(f"Date:          {result['assessment_date']}")
-    lines.append(f"Jurisdiction:  {result['jurisdiction']} ({result['regulation']})")
-    lines.append(f"Headcount:     {result['headcount']}")
-    lines.append(f"Sector:        {result['sector']}")
-    lines.append(f"Channels:      {', '.join(result['channels']) or 'None'}")
-    lines.append("")
-    lines.append(f"OVERALL SCORE: {result['overall_score_pct']}% "
-                 f"({result['total_passed']}/{result['total_checks']} checks passed)")
-    lines.append("")
-
-    # Phase breakdown
-    lines.append("-" * 70)
-    lines.append("PHASE BREAKDOWN")
-    lines.append("-" * 70)
-    lines.append(f"{'Phase':<35} {'Score':>10} {'Passed':>10}")
-    lines.append("-" * 70)
-    for p in result["phase_results"]:
-        lines.append(f"{p['phase']:<35} {p['score_pct']:>9.1f}% {p['passed']:>4}/{p['total']:<4}")
-
-    # Gap summary
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("GAP SUMMARY")
-    lines.append("-" * 70)
-    gs = result["gap_summary"]
-    lines.append(f"  CRITICAL:    {gs['critical']}")
-    lines.append(f"  IMPORTANT:   {gs['important']}")
-    lines.append(f"  IMPROVEMENT: {gs['improvement']}")
-    lines.append(f"  TOTAL:       {gs['total']}")
-
-    # Detailed gaps by priority
-    for priority in [CRITICAL, IMPORTANT, IMPROVEMENT]:
-        priority_gaps = [g for g in result["gaps"] if g["priority"] == priority]
-        if priority_gaps:
-            lines.append("")
-            lines.append(f"--- {priority} GAPS ---")
-            for g in priority_gaps:
-                lines.append(f"  [{g['phase']}] {g['checkpoint']}")
-                lines.append(f"    {g['detail']}")
-
-    lines.append("")
-    lines.append("=" * 70)
-    return "\n".join(lines)
+def render(r):
+    L = []
+    rd = r["read"]
+    L.append(f"Read: {r['regulation']}, headcount {rd['headcount']}, sector {rd['sector']}, channels {','.join(rd['channels'])}; "
+             f"confirmed: {', '.join(rd['confirmed']) or 'nothing'}")
+    L.append("Anything not confirmed above is treated as not in place. No percentage score is shown: the tool checks "
+             "declared facts only and cannot score quality.")
+    for g in r["gaps"]:
+        L += ["", f"[{g['priority']}] {g['phase']} / {g['checkpoint']}",
+              f"  input: {g['finding']}", f"  rule:  {g['rule']}", f"  fix:   {g['fix']}"]
+    if r["notes"]:
+        L.append("")
+        L += [f"note: {n}" for n in r["notes"]]
+    if r["next_actions"]:
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Assess whistleblower system compliance against regulatory requirements."
-    )
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    parser.add_argument("--jurisdiction", required=True, choices=["EU", "US", "UK"],
-                        help="Regulatory jurisdiction")
-    parser.add_argument("--headcount", required=True, type=int,
-                        help="Number of employees")
-    parser.add_argument("--sector", required=True,
-                        help="Industry sector (financial, healthcare, technology, etc.)")
-    parser.add_argument("--channels", default="none",
-                        help="Comma-separated channel types: internal, external, none")
-    parser.add_argument("--has-designated-person", action="store_true",
-                        help="Designated person appointed")
-    parser.add_argument("--has-confidentiality", action="store_true",
-                        help="Confidentiality measures in place")
-    parser.add_argument("--has-gdpr-measures", action="store_true",
-                        help="GDPR/data protection measures implemented")
-    parser.add_argument("--has-dissemination", action="store_true",
-                        help="Policy disseminated to personnel")
-    parser.add_argument("--has-acknowledgment-timeline", action="store_true",
-                        help="7-day acknowledgment timeline met")
-    parser.add_argument("--has-feedback-timeline", action="store_true",
-                        help="3-month feedback timeline met")
-
-    args = parser.parse_args()
-
+def main(argv=None):
     try:
-        result = run_assessment(args)
-        if args.json:
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_text(result))
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        args = parse_args(argv)
+        f = validate(load_facts(args))
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    result, has_gaps = build(f)
+    if args.json or args.format == "json":
+        print(json.dumps(result, indent=2))
+    else:
+        print(render(result))
+    return 1 if has_gaps else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/utm_validator.py",
+      "args": [
+        "assets/sample_utm_links.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/utm_validator.py",
+      "args": [
+        "assets/flawed_utm_links.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/utm_validator.py",
+      "args": [
+        "assets/malformed_utm_links.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/utm_validator.py",
+      "args": [
+        "assets/flawed_utm_links.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/event_schema_checker.py",
+      "args": [
+        "assets/sample_events.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/event_schema_checker.py",
+      "args": [
+        "assets/flawed_events.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/event_schema_checker.py",
+      "args": [
+        "assets/malformed_events.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/event_schema_checker.py",
+      "args": [
+        "assets/flawed_events.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/funnel_drop_off_analyzer.py",
+      "args": [
+        "assets/sample_funnel.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/funnel_drop_off_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/funnel_drop_off_analyzer.py",
+      "args": [
+        "assets/malformed_funnel.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/funnel_drop_off_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

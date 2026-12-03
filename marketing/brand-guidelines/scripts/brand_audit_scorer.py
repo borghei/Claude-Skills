@@ -4,10 +4,17 @@
 Reads audit data (scores per dimension per channel) and generates a
 comprehensive brand consistency report with priorities and recommendations.
 
+Input: a JSON list (or {"audits": [...]}) of entries such as
+{"channel": "email", "color_usage": 3, "typography": 4, "notes": {"color_usage": "off-brand blue in footer"}}.
+Scores are whole numbers 1-5. A dimension you leave out is reported as "not scored", never as zero.
+Weights, grade bands and priority cut-offs are this tool's heuristics, not an external standard.
+
 Usage:
-    python brand_audit_scorer.py audit_data.json
-    python brand_audit_scorer.py audit_data.json --json
-    python brand_audit_scorer.py --interactive
+    python3 brand_audit_scorer.py audit_data.json
+    python3 brand_audit_scorer.py audit_data.json --format json
+    python3 brand_audit_scorer.py --interactive
+
+Exit codes: 0 every scored dimension averages 4.0 or higher, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -61,21 +68,47 @@ CHANNEL_VISIBILITY = {
 }
 
 
+class InputError(Exception):
+    """Unusable input; main() prints it and exits 2."""
+
+
+def validate(audit_data):
+    """Check the shape of the entries. Raises InputError on anything that is not a real audit."""
+    if not isinstance(audit_data, list) or not audit_data:
+        raise InputError("no audit entries found (expected a non-empty list of entries)")
+    for i, entry in enumerate(audit_data, 1):
+        if not isinstance(entry, dict):
+            raise InputError(f"entry {i} is not an object")
+        if not isinstance(entry.get("channel"), str) or not entry["channel"].strip():
+            raise InputError(f"entry {i} has no 'channel' name")
+        for dim in DIMENSIONS:
+            v = entry.get(dim)
+            if v is None:
+                continue
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v) or not 1 <= v <= 5:
+                raise InputError(f"entry {i} ({entry['channel']}): {dim} = {v!r} is not a whole number from 1 to 5")
+    if not any(entry.get(d) is not None for entry in audit_data for d in DIMENSIONS):
+        raise InputError("no entry scores any of: " + ", ".join(DIMENSIONS))
+
+
 def score_audit(audit_data):
     """Score audit data and generate comprehensive analysis."""
+    validate(audit_data)
     scores_by_dimension = {d: [] for d in DIMENSIONS}
     scores_by_channel = {}
     all_scores = []
+    observations = {}
 
     for entry in audit_data:
-        channel = entry.get("channel", "unknown")
+        channel = entry["channel"].strip()
         if channel not in scores_by_channel:
             scores_by_channel[channel] = []
 
         for dim in DIMENSIONS:
             score = entry.get(dim)
             if score is not None:
-                score = max(1, min(5, int(score)))
+                score = int(score)
+                observations.setdefault(dim, []).append((score, channel, (entry.get('notes') or {}).get(dim)))
                 scores_by_dimension[dim].append(score)
                 scores_by_channel[channel].append(score)
                 all_scores.append(score)
@@ -101,7 +134,7 @@ def score_audit(audit_data):
     for channel, values in scores_by_channel.items():
         if values:
             avg = sum(values) / len(values)
-            visibility = CHANNEL_VISIBILITY.get(channel, "medium")
+            visibility = CHANNEL_VISIBILITY.get(channel, "unrated")
             channel_scores[channel] = {
                 "average": round(avg, 2),
                 "min": min(values),
@@ -124,7 +157,7 @@ def score_audit(audit_data):
         std_dev = variance ** 0.5
         consistency = max(0, round(100 - (std_dev * 20), 1))
     else:
-        consistency = 100
+        consistency = None  # one score has no spread to measure
 
     # Generate recommendations
     recommendations = []
@@ -134,6 +167,7 @@ def score_audit(audit_data):
                 "priority": "critical",
                 "dimension": DIMENSION_LABELS.get(dim, dim),
                 "score": data["average"],
+                "evidence": _evidence(observations.get(dim, [])),
                 "action": _get_recommendation(dim, data["average"]),
             })
         elif data["average"] < 4.0:
@@ -141,6 +175,7 @@ def score_audit(audit_data):
                 "priority": "medium",
                 "dimension": DIMENSION_LABELS.get(dim, dim),
                 "score": data["average"],
+                "evidence": _evidence(observations.get(dim, [])),
                 "action": _get_recommendation(dim, data["average"]),
             })
 
@@ -154,12 +189,15 @@ def score_audit(audit_data):
                 f"Prioritize brand alignment audit and remediation.",
             })
 
+    not_scored = [DIMENSION_LABELS[d] for d in DIMENSIONS if d not in dimension_scores]
     return {
+        "not_scored": not_scored,
         "overall": {
             "raw_score": round(overall_raw, 2),
             "weighted_score": round(overall_weighted, 2),
             "out_of": 5.0,
             "percentage": round((overall_weighted / 5.0) * 100, 1),
+            "grade_basis": "heuristic bands: A>=4.5, B>=4.0, C>=3.0, D>=2.0",
             "consistency_score": consistency,
             "total_assessments": len(all_scores),
             "grade": _grade(overall_weighted),
@@ -168,6 +206,16 @@ def score_audit(audit_data):
         "channels": channel_scores,
         "recommendations": sorted(recommendations, key=lambda x: x.get("score", 5)),
     }
+
+
+def _evidence(obs):
+    """Quote the weakest scored channels (and any note the auditor wrote) for one dimension."""
+    weak = [o for o in obs if o[0] < 4]
+    low = sorted(weak or obs, key=lambda o: o[0])[:3]
+    parts = []
+    for score, channel, note in low:
+        parts.append(f"{channel} {score}/5" + (f' ("{note}")' if note else ""))
+    return "lowest: " + "; ".join(parts)
 
 
 def _channel_priority(avg, visibility):
@@ -229,8 +277,10 @@ def run_interactive():
                 val = input(f"  {label} (1-5): ").strip()
                 if val:
                     entry[dim] = int(val)
-            except (ValueError, EOFError):
-                pass
+            except ValueError:
+                entry[dim] = val  # kept as typed so validation rejects it instead of dropping it
+            except EOFError:
+                break
         audit_data.append(entry)
 
     return audit_data
@@ -246,7 +296,8 @@ def format_report(analysis):
     lines.append("=" * 60)
     lines.append(f"Overall Score:       {overall['weighted_score']:.1f}/5.0 (Grade: {overall['grade']})")
     lines.append(f"Percentage:          {overall['percentage']:.0f}%")
-    lines.append(f"Consistency:         {overall['consistency_score']:.0f}/100")
+    cs = overall["consistency_score"]
+    lines.append(f"Consistency:         {'n/a (one score)' if cs is None else f'{cs:.0f}/100 (spread of scores; heuristic)'}")
     lines.append(f"Total Assessments:   {overall['total_assessments']}")
     lines.append("")
 
@@ -260,6 +311,10 @@ def format_report(analysis):
             label = DIMENSION_LABELS.get(dim, dim)
             lines.append(f"{label:<25} {d['average']:>5.1f} {d['min']:>5} {d['max']:>5} {d['priority']:>10}")
     lines.append("")
+
+    if analysis.get("not_scored"):
+        lines.append("Not scored (no data): " + ", ".join(analysis["not_scored"]))
+        lines.append("")
 
     # Channel scores
     if analysis["channels"]:
@@ -276,7 +331,8 @@ def format_report(analysis):
         for rec in analysis["recommendations"]:
             priority = rec["priority"].upper()
             target = rec.get("dimension", rec.get("channel", ""))
-            lines.append(f"  [{priority}] {target}: {rec['action']}")
+            ev = f" ({rec['evidence']})" if rec.get("evidence") else ""
+            lines.append(f"  [{priority}] {target}{ev}: {rec['action']}")
         lines.append("")
 
     return "\n".join(lines)
@@ -284,24 +340,12 @@ def format_report(analysis):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Score brand consistency across seven dimensions"
+        description="Score brand consistency across seven dimensions. Exit 0 clean, 1 findings, 2 unusable input."
     )
-    parser.add_argument(
-        "input",
-        nargs="?",
-        help="JSON file with audit data",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results in JSON format",
-    )
-    parser.add_argument(
-        "--interactive",
-        action="store_true",
-        help="Run interactive audit session",
-    )
+    parser.add_argument("input", nargs="?", help="JSON file with audit data")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="alias for --format json")
+    parser.add_argument("--interactive", action="store_true", help="enter scores at the prompt")
     args = parser.parse_args()
 
     if args.interactive:
@@ -310,23 +354,29 @@ def main():
         try:
             with open(args.input, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            audit_data = data if isinstance(data, list) else data.get("audits", data.get("assessments", []))
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-        except json.JSONDecodeError as e:
-            print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-            sys.exit(1)
+        except OSError as e:
+            print(f"Error: cannot read {args.input}: {e.strerror}", file=sys.stderr)
+            sys.exit(2)
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            print(f"Error: {args.input} is not valid JSON: {e}", file=sys.stderr)
+            sys.exit(2)
+        audit_data = data if isinstance(data, list) else (
+            data.get("audits", data.get("assessments")) if isinstance(data, dict) else None)
     else:
         parser.print_help()
-        sys.exit(1)
+        sys.exit(2)
 
-    analysis = score_audit(audit_data)
+    try:
+        analysis = score_audit(audit_data)
+    except InputError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
 
-    if args.json_output:
+    if args.json_output or args.format == "json":
         print(json.dumps(analysis, indent=2))
     else:
         print(format_report(analysis))
+    sys.exit(1 if analysis["recommendations"] else 0)
 
 
 if __name__ == "__main__":

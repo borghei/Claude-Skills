@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/swot_scorer.py", "args": ["assets/sample_swot.json"], "exit": 0},
+    {"tool": "scripts/swot_scorer.py", "args": ["assets/sample_swot_flawed.json"], "exit": 1},
+    {"tool": "scripts/swot_scorer.py", "args": ["assets/malformed_swot.json"], "exit": 2},
+    {"tool": "scripts/swot_scorer.py", "args": ["assets/empty_swot.json"], "exit": 2},
+    {"tool": "scripts/swot_scorer.py", "args": ["assets/sample_swot_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

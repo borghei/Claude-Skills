@@ -1,0 +1,54 @@
+# every control reported and met
+areas:
+  ROPA:
+    ropa_exists: true
+    ropa_current_within_12mo: true
+    all_processing_activities_documented: true
+    lawful_basis_per_activity: true
+    special_category_data_flagged: true
+  Privacy_Notices:
+    notice_published: true
+    all_required_information_included: true
+    easily_accessible_no_dark_patterns: true
+    translations_for_member_states: true
+    current_within_12mo: true
+  Data_Subject_Rights:
+    process_documented: true
+    one_month_response_tracking: true
+    identity_verification_method: true
+    request_records_maintained: true
+  DPIA:
+    high_risk_processing_identified: true
+    dpia_conducted_per_high_risk: true
+    dpo_consulted_per_dpia: true
+    mitigations_implemented: true
+  DPA_Vendor_Agreements:
+    dpa_with_all_processors: true
+    article_28_required_clauses: true
+    sub_processor_list_current: true
+    annual_dpa_review: true
+  Security_Article_32:
+    encryption_at_rest_in_transit: true
+    access_controls: true
+    backup_with_restore_testing: true
+    regular_security_testing: true
+    annual_review_of_measures: true
+  Breach_Notification:
+    breach_response_process: true
+    72_hour_notification_capability: true
+    breach_register: true
+    subject_notification_capability: true
+  International_Transfers:
+    mechanism_per_transfer: true
+    scc_2021_version: true
+    tia_for_us_transfers: true
+    supplementary_measures_documented: true
+  Consent:
+    freely_given_no_bundling: true
+    specific_per_purpose: true
+    unambiguous_affirmative_action: true
+    withdrawable_easily: true
+  DPO:
+    dpo_appointed_if_required: true
+    dpo_contact_published: true
+    dpo_consulted_on_high_risk: true

@@ -1,323 +1,176 @@
 #!/usr/bin/env python3
-"""Analyze sales pipeline for forecast accuracy, stage velocity, and health.
+"""Check an opportunity export for coverage, forecast gap, stale close dates and aging deals.
 
-Reads opportunity data from CSV or JSON and produces pipeline coverage,
-stage conversion rates, deal aging, velocity metrics, and forecast projections.
+Reads CSV/JSON rows with stage, amount and (optionally) close_date, stage_date, created_date.
+Stage probabilities and aging limits are the heuristic defaults documented in SKILL.md, not a
+published benchmark. Rows with an unknown stage or no amount are listed and left out of the sums.
 
 Usage:
-    python pipeline_analyzer.py --data opportunities.csv --quota 2500000
-    python pipeline_analyzer.py --data opportunities.json --quota 5000000 --json
+    python3 pipeline_analyzer.py opportunities.csv --quota 2500000
+    python3 pipeline_analyzer.py --data opps.json --quota 900000 --period late --as-of 2026-03-01 --format json
+
+Exit codes: 0 no findings, 1 findings (coverage below the minimum, forecast gap, stale or
+missing close dates, aging deals), 2 unusable input.
 """
 
 import argparse
-import csv
 import json
-import os
 import sys
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime
 
-STAGE_ORDER = {
-    "prospect": 0,
-    "discovery": 1,
-    "demo": 2,
-    "evaluation": 3,
-    "proposal": 4,
-    "negotiation": 5,
-    "closed_won": 6,
-    "closed_lost": 7,
-}
+from deal_io import InputError, first, load_rows, parse_amount, parse_date
 
-STAGE_PROBABILITIES = {
-    "prospect": 0.10,
-    "discovery": 0.20,
-    "demo": 0.40,
-    "evaluation": 0.40,
-    "proposal": 0.60,
-    "negotiation": 0.80,
-    "closed_won": 1.00,
-    "closed_lost": 0.00,
-}
-
-AGING_THRESHOLDS = {
-    "prospect": 14,
-    "discovery": 21,
-    "demo": 14,
-    "evaluation": 21,
-    "proposal": 14,
-    "negotiation": 21,
-}
+STAGES = ["prospect", "discovery", "demo", "evaluation", "proposal", "negotiation", "closed_won", "closed_lost"]
+PROB = {"prospect": .10, "discovery": .20, "demo": .40, "evaluation": .40, "proposal": .60,
+        "negotiation": .80, "closed_won": 1.0, "closed_lost": 0.0}
+AGING_DAYS = {"prospect": 14, "discovery": 21, "demo": 14, "evaluation": 21, "proposal": 14, "negotiation": 21}
+MIN_COVERAGE = {"early": 4.0, "mid": 3.0, "late": 1.5}  # heuristic coverage targets from SKILL.md
 
 
-def load_data(filepath):
-    """Load opportunity data from CSV or JSON file."""
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".json":
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else [data]
-    elif ext == ".csv":
-        with open(filepath, "r") as f:
-            return list(csv.DictReader(f))
-    else:
-        print(f"Error: Unsupported file format '{ext}'. Use .csv or .json.", file=sys.stderr)
-        sys.exit(1)
-
-
-def parse_amount(value):
-    """Parse monetary amount from string."""
-    if not value:
-        return 0.0
-    cleaned = str(value).replace("$", "").replace(",", "").strip()
-    try:
-        return float(cleaned)
-    except ValueError:
-        return 0.0
-
-
-def parse_date(value):
-    """Parse date from common formats."""
-    if not value:
+def normalize_stage(raw):
+    if raw is None:
         return None
-    for fmt in ["%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%Y-%m-%dT%H:%M:%S"]:
-        try:
-            return datetime.strptime(str(value).strip(), fmt)
-        except ValueError:
+    s = str(raw).lower().strip().replace(" ", "_").replace("/", "_")
+    if "won" in s:
+        return "closed_won"
+    if "lost" in s:
+        return "closed_lost"
+    return next((k for k in STAGES if k in s), None)
+
+
+def analyze(rows, quota, period, as_of):
+    r = {"rows_read": len(rows), "open_deals": 0, "pipeline": 0.0, "weighted": 0.0, "quota": quota,
+         "stages": {}, "findings": [], "skipped": [], "won": 0, "lost": 0, "cycle_days": []}
+    stage_n, stage_v = defaultdict(int), defaultdict(float)
+    no_stage_date = 0
+    for i, row in enumerate(rows, 1):
+        name = str(first(row, "name", "deal_name", "opportunity", "account") or f"row {i}")
+        raw_stage = first(row, "stage")
+        stage = normalize_stage(raw_stage)
+        amount = parse_amount(first(row, "amount", "acv", "value"))
+        if stage is None:
+            r["skipped"].append({"deal": name, "reason": f"unknown stage \"{raw_stage}\"" if raw_stage else "no stage"})
             continue
-    return None
-
-
-def normalize_stage(stage):
-    """Normalize stage name to standard key."""
-    if not stage:
-        return "unknown"
-    s = stage.lower().strip().replace(" ", "_").replace("/", "_")
-    for key in STAGE_ORDER:
-        if key in s:
-            return key
-    return s
-
-
-def analyze_pipeline(opportunities, quota):
-    """Run full pipeline analysis."""
-    today = datetime.now()
-    results = {
-        "total_opportunities": 0,
-        "total_pipeline_value": 0,
-        "weighted_pipeline_value": 0,
-        "quota": quota,
-        "coverage_ratio": 0,
-        "weighted_coverage": 0,
-        "stage_summary": {},
-        "aging_alerts": [],
-        "velocity_metrics": {},
-        "forecast": {},
-    }
-
-    stage_deals = defaultdict(list)
-    stage_values = defaultdict(float)
-    stage_counts = defaultdict(int)
-    cycle_times = []
-    won_values = []
-    lost_values = []
-
-    for opp in opportunities:
-        stage = normalize_stage(opp.get("stage", ""))
-        amount = parse_amount(opp.get("amount", opp.get("acv", opp.get("value", 0))))
-        created_date = parse_date(opp.get("created_date", opp.get("create_date", "")))
-        close_date = parse_date(opp.get("close_date", opp.get("expected_close", "")))
-        stage_date = parse_date(opp.get("stage_date", opp.get("last_stage_change", "")))
-
-        if stage in ("closed_won", "closed_lost"):
-            if stage == "closed_won":
-                won_values.append(amount)
-                if created_date and close_date:
-                    days = (close_date - created_date).days
-                    if days > 0:
-                        cycle_times.append(days)
-            else:
-                lost_values.append(amount)
+        created = parse_date(first(row, "created_date", "create_date"))
+        close = parse_date(first(row, "close_date", "expected_close"))
+        if stage == "closed_won":
+            r["won"] += 1
+            if created and close and close > created:
+                r["cycle_days"].append((close - created).days)
             continue
-
-        results["total_opportunities"] += 1
-        prob = STAGE_PROBABILITIES.get(stage, 0.20)
-        weighted = amount * prob
-
-        results["total_pipeline_value"] += amount
-        results["weighted_pipeline_value"] += weighted
-
-        stage_deals[stage].append({
-            "name": opp.get("name", opp.get("deal_name", opp.get("opportunity", "Unknown"))),
-            "amount": amount,
-            "weighted": round(weighted, 2),
-            "close_date": close_date.strftime("%Y-%m-%d") if close_date else "Not set",
-        })
-        stage_values[stage] += amount
-        stage_counts[stage] += 1
-
-        # Check aging
-        if stage_date:
-            days_in_stage = (today - stage_date).days
-            threshold = AGING_THRESHOLDS.get(stage, 21)
-            if days_in_stage > threshold:
-                results["aging_alerts"].append({
-                    "deal": opp.get("name", opp.get("deal_name", "Unknown")),
-                    "stage": stage,
-                    "days_in_stage": days_in_stage,
-                    "threshold": threshold,
-                    "amount": amount,
-                })
-
-    # Coverage ratios
-    if quota > 0:
-        results["coverage_ratio"] = round(results["total_pipeline_value"] / quota, 2)
-        results["weighted_coverage"] = round(results["weighted_pipeline_value"] / quota, 2)
-
-    # Stage summary
-    for stage in sorted(stage_counts.keys(), key=lambda s: STAGE_ORDER.get(s, 99)):
-        results["stage_summary"][stage] = {
-            "count": stage_counts[stage],
-            "total_value": round(stage_values[stage], 2),
-            "avg_deal_size": round(stage_values[stage] / stage_counts[stage], 2) if stage_counts[stage] > 0 else 0,
-            "probability": STAGE_PROBABILITIES.get(stage, 0.20),
-            "weighted_value": round(stage_values[stage] * STAGE_PROBABILITIES.get(stage, 0.20), 2),
-        }
-
-    # Velocity metrics
-    total_won = len(won_values)
-    total_lost = len(lost_values)
-    total_decided = total_won + total_lost
-    results["velocity_metrics"] = {
-        "avg_cycle_time_days": round(sum(cycle_times) / len(cycle_times), 1) if cycle_times else 0,
-        "median_cycle_time_days": sorted(cycle_times)[len(cycle_times) // 2] if cycle_times else 0,
-        "win_rate": round(total_won / total_decided * 100, 1) if total_decided > 0 else 0,
-        "avg_won_deal_size": round(sum(won_values) / total_won, 2) if won_values else 0,
-        "avg_lost_deal_size": round(sum(lost_values) / total_lost, 2) if lost_values else 0,
-        "total_won": total_won,
-        "total_lost": total_lost,
-    }
-
-    # Forecast
-    gap = quota - results["weighted_pipeline_value"]
-    open_pipeline = results["total_pipeline_value"]
-    win_rate = results["velocity_metrics"]["win_rate"]
-    required_win_rate = (gap / open_pipeline * 100) if open_pipeline > 0 and gap > 0 else 0
-
-    results["forecast"] = {
-        "weighted_forecast": round(results["weighted_pipeline_value"], 2),
-        "gap_to_quota": round(max(gap, 0), 2),
-        "gap_percentage": round(max(gap, 0) / quota * 100, 1) if quota > 0 else 0,
-        "required_win_rate": round(required_win_rate, 1),
-        "current_win_rate": win_rate,
-        "on_track": gap <= 0,
-    }
-
-    results["total_pipeline_value"] = round(results["total_pipeline_value"], 2)
-    results["weighted_pipeline_value"] = round(results["weighted_pipeline_value"], 2)
-
-    return results
-
-
-def format_human(results):
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("PIPELINE ANALYSIS REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append("=" * 70)
-
-    lines.append(f"\n  Open Opportunities:    {results['total_opportunities']}")
-    lines.append(f"  Total Pipeline Value:  ${results['total_pipeline_value']:,.2f}")
-    lines.append(f"  Weighted Pipeline:     ${results['weighted_pipeline_value']:,.2f}")
-    lines.append(f"  Quota:                 ${results['quota']:,.2f}")
-    lines.append(f"  Coverage Ratio:        {results['coverage_ratio']}x")
-    lines.append(f"  Weighted Coverage:     {results['weighted_coverage']}x")
-
-    cov = results["coverage_ratio"]
-    if cov >= 4:
-        lines.append("  Coverage Status:       HEALTHY (4x+)")
-    elif cov >= 3:
-        lines.append("  Coverage Status:       ADEQUATE (3x)")
-    elif cov >= 2:
-        lines.append("  Coverage Status:       WARNING (below 3x)")
-    else:
-        lines.append("  Coverage Status:       CRITICAL (below 2x)")
-
-    lines.append(f"\n{'STAGE BREAKDOWN':^70}")
-    lines.append("-" * 70)
-    lines.append(f"  {'Stage':<16} {'Count':>6} {'Value':>14} {'Prob':>6} {'Weighted':>14}")
-    lines.append("  " + "-" * 58)
-    for stage, data in results["stage_summary"].items():
-        lines.append(
-            f"  {stage:<16} {data['count']:>6} "
-            f"${data['total_value']:>12,.2f} "
-            f"{data['probability']:>5.0%} "
-            f"${data['weighted_value']:>12,.2f}"
-        )
-
-    vm = results["velocity_metrics"]
-    lines.append(f"\n{'VELOCITY METRICS':^70}")
-    lines.append("-" * 70)
-    lines.append(f"  Avg Sales Cycle:     {vm['avg_cycle_time_days']} days")
-    lines.append(f"  Median Sales Cycle:  {vm['median_cycle_time_days']} days")
-    lines.append(f"  Win Rate:            {vm['win_rate']}%")
-    lines.append(f"  Avg Won Deal Size:   ${vm['avg_won_deal_size']:,.2f}")
-    lines.append(f"  Won Deals:           {vm['total_won']}")
-    lines.append(f"  Lost Deals:          {vm['total_lost']}")
-
-    fc = results["forecast"]
-    lines.append(f"\n{'FORECAST':^70}")
-    lines.append("-" * 70)
-    lines.append(f"  Weighted Forecast:     ${fc['weighted_forecast']:,.2f}")
-    lines.append(f"  Gap to Quota:          ${fc['gap_to_quota']:,.2f} ({fc['gap_percentage']}%)")
-    lines.append(f"  Required Win Rate:     {fc['required_win_rate']}%")
-    lines.append(f"  Current Win Rate:      {fc['current_win_rate']}%")
-    status = "ON TRACK" if fc["on_track"] else "AT RISK"
-    lines.append(f"  Status:                {status}")
-
-    if results["aging_alerts"]:
-        lines.append(f"\n{'AGING ALERTS':^70}")
-        lines.append("-" * 70)
-        for alert in sorted(results["aging_alerts"], key=lambda a: a["days_in_stage"], reverse=True):
-            lines.append(
-                f"  {alert['deal']:<30} {alert['stage']:<14} "
-                f"{alert['days_in_stage']}d (threshold: {alert['threshold']}d)  "
-                f"${alert['amount']:,.2f}"
-            )
-
-    return "\n".join(lines)
+        if stage == "closed_lost":
+            r["lost"] += 1
+            continue
+        if amount is None:
+            r["skipped"].append({"deal": name, "reason": f"amount missing or invalid (\"{first(row, 'amount', 'acv', 'value')}\")"})
+            continue
+        r["open_deals"] += 1
+        r["pipeline"] += amount
+        r["weighted"] += amount * PROB[stage]
+        stage_n[stage] += 1
+        stage_v[stage] += amount
+        if close is None:
+            r["findings"].append({"deal": name, "rule": "close date missing",
+                                  "fix": f"set a realistic close_date for {name} or move it out of the period"})
+        elif close < as_of:
+            r["findings"].append({"deal": name, "rule": "close date in the past",
+                                  "quote": close.strftime("%Y-%m-%d"),
+                                  "fix": f"move {name} to a date you can defend, or close it lost (as of {as_of:%Y-%m-%d})"})
+        sd = parse_date(first(row, "stage_date", "last_stage_change"))
+        if sd is None:
+            no_stage_date += 1
+        elif (as_of - sd).days > AGING_DAYS[stage]:
+            r["findings"].append({"deal": name, "rule": f"{(as_of - sd).days} days in {stage} (limit {AGING_DAYS[stage]}, heuristic)",
+                                  "fix": f"agree a dated next step with the buyer for {name} this week, or drop it a stage"})
+    r["no_stage_date"] = no_stage_date
+    for s in sorted(stage_n, key=STAGES.index):
+        r["stages"][s] = {"count": stage_n[s], "value": round(stage_v[s], 2), "probability": PROB[s],
+                          "weighted": round(stage_v[s] * PROB[s], 2)}
+    r["coverage"] = round(r["pipeline"] / quota, 2)
+    r["weighted_coverage"] = round(r["weighted"] / quota, 2)
+    need = MIN_COVERAGE[period]
+    r["min_coverage"] = need
+    if r["coverage"] < need:
+        short = need * quota - r["pipeline"]
+        r["findings"].append({"deal": "(pipeline)", "rule": f"coverage {r['coverage']}x is below {need}x for the {period} of the quarter (heuristic)",
+                              "fix": f"add ${short:,.0f} of qualified open pipeline"})
+    gap = quota - r["weighted"]
+    decided = r["won"] + r["lost"]
+    r["win_rate"] = round(r["won"] / decided * 100, 1) if decided else None
+    r["avg_cycle_days"] = round(sum(r["cycle_days"]) / len(r["cycle_days"]), 1) if r["cycle_days"] else None
+    r["gap_to_quota"] = round(max(gap, 0), 2)
+    if gap > 0:
+        fix = f"close ${gap:,.0f} more weighted value"
+        if r["win_rate"]:
+            fix += f"; at the observed {r['win_rate']}% win rate that needs about ${gap / (r['win_rate'] / 100):,.0f} of additional open pipeline"
+        else:
+            fix += "; no won/lost history in the file, so win rate is unknown"
+        r["findings"].append({"deal": "(forecast)", "rule": f"weighted forecast ${r['weighted']:,.0f} is below quota ${quota:,.0f}", "fix": fix})
+    del r["cycle_days"]
+    return r
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze sales pipeline for coverage, velocity, and forecast accuracy."
-    )
-    parser.add_argument("--data", required=True, help="Path to opportunities CSV or JSON file")
-    parser.add_argument(
-        "--quota", type=float, default=2500000, help="Quarterly quota target (default: 2500000)"
-    )
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+    ap = argparse.ArgumentParser(description="Pipeline coverage, forecast gap and hygiene check.")
+    ap.add_argument("data_pos", nargs="?", metavar="FILE", help="opportunities .csv or .json")
+    ap.add_argument("--data", "--input", dest="data", help="opportunities .csv or .json (same as FILE)")
+    ap.add_argument("--quota", type=float, required=True, help="quota for the period, in the same currency as amounts (no default)")
+    ap.add_argument("--period", choices=["early", "mid", "late"], default="mid",
+                    help="where in the quarter you are; sets the minimum coverage 4x/3x/1.5x (default mid)")
+    ap.add_argument("--as-of", help="date for aging and stale close dates, YYYY-MM-DD (default today)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
+    try:
+        if args.quota <= 0:
+            raise InputError("--quota must be greater than 0")
+        as_of = datetime.now()
+        if args.as_of:
+            as_of = parse_date(args.as_of)
+            if as_of is None:
+                raise InputError(f"--as-of '{args.as_of}' is not a date (use YYYY-MM-DD)")
+        rows = load_rows(args.data or args.data_pos)
+        if not any(k in r for r in rows for k in ("stage", "amount", "acv", "value")):
+            raise InputError("no stage/amount columns found; columns seen: "
+                             + (", ".join(sorted({k for r in rows for k in r})) or "none"))
+        res = analyze(rows, args.quota, args.period, as_of)
+        if res["open_deals"] == 0 and not res["won"] and not res["lost"]:
+            raise InputError("no usable rows: every row had an unknown stage or no amount")
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
-    args = parser.parse_args()
-
-    if not os.path.exists(args.data):
-        print(f"Error: File not found: {args.data}", file=sys.stderr)
-        sys.exit(1)
-
-    opportunities = load_data(args.data)
-    if not opportunities:
-        print("Error: No opportunities found in input file.", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_pipeline(opportunities, args.quota)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_human(results))
-
-    sys.exit(0 if results["forecast"]["on_track"] else 1)
+    fnd = res["findings"]
+    actions = [f"{f['deal']}: {f['fix']}" for f in fnd if f["deal"].startswith("(")][:3] or [f"{f['deal']}: {f['fix']}" for f in fnd][:3]
+    verdict = f"FIX {len(fnd)} issue(s)" if fnd else "PASS: coverage, forecast and hygiene all clear"
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, **res, "next_actions": actions}, indent=2))
+        return 1 if fnd else 0
+    print(f"Read {res['rows_read']} rows: {res['open_deals']} open, {res['won']} won, {res['lost']} lost, {len(res['skipped'])} skipped. "
+          "Stage probabilities and limits are heuristic defaults.")
+    for s in res["skipped"]:
+        print(f"  skipped {s['deal']}: {s['reason']}")
+    if res["no_stage_date"]:
+        print(f"  {res['no_stage_date']} open deal(s) have no stage_date, so aging was not checked for them")
+    print(f"\nPipeline ${res['pipeline']:,.2f}  weighted ${res['weighted']:,.2f}  quota ${res['quota']:,.2f}")
+    print(f"Coverage {res['coverage']}x (minimum {res['min_coverage']}x for {args.period}), weighted {res['weighted_coverage']}x")
+    for s, d in res["stages"].items():
+        print(f"  {s:<12} {d['count']:>3} deals  ${d['value']:>14,.2f}  p={d['probability']:.0%}  weighted ${d['weighted']:>13,.2f}")
+    print(f"Win rate: {res['win_rate'] if res['win_rate'] is not None else 'n/a (no won/lost rows)'}"
+          f"  Avg cycle: {res['avg_cycle_days'] if res['avg_cycle_days'] is not None else 'n/a'}")
+    if fnd:
+        print("\nFindings:")
+        for f in fnd:
+            q = f" \"{f['quote']}\"" if f.get("quote") else ""
+            print(f"  - {f['deal']}: {f['rule']}{q}\n      fix: {f['fix']}")
+        print("\nNext actions:")
+        for i, a in enumerate(actions, 1):
+            print(f"  {i}. {a}")
+    print(f"\n{verdict}")
+    return 1 if fnd else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

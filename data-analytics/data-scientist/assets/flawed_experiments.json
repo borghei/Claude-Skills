@@ -1,0 +1,80 @@
+[
+  {
+    "id": 1,
+    "name": "logreg_baseline",
+    "timestamp": "2026-11-02T10:12:00",
+    "parameters": {
+      "model": "logreg",
+      "C": 1.0,
+      "data_version": "churn_v4",
+      "split": "time_2026-09",
+      "seed": 7
+    },
+    "metrics": {
+      "val_auc": 0.781,
+      "val_f1": 0.512,
+      "val_logloss": 0.468
+    },
+    "tags": [
+      "baseline"
+    ],
+    "notes": ""
+  },
+  {
+    "id": 2,
+    "name": "gbm_depth4",
+    "timestamp": "2026-11-03T15:40:00",
+    "parameters": {
+      "model": "gbm",
+      "max_depth": 4,
+      "lr": 0.05,
+      "data_version": "churn_v5",
+      "split": "random_80_20",
+      "seed": 7
+    },
+    "metrics": {
+      "val_auc": 0.823,
+      "val_f1": 0.561,
+      "val_logloss": 0.431
+    },
+    "tags": [
+      "candidate"
+    ],
+    "notes": ""
+  },
+  {
+    "id": 3,
+    "name": "gbm_depth6",
+    "timestamp": "2026-11-04T09:05:00",
+    "parameters": {
+      "model": "gbm",
+      "max_depth": 6,
+      "lr": 0.05,
+      "data_version": "churn_v4",
+      "split": "time_2026-09",
+      "seed": 7
+    },
+    "metrics": {
+      "train_auc": 0.97,
+      "val_f1": 0.566
+    },
+    "tags": [
+      "candidate"
+    ],
+    "notes": ""
+  },
+  {
+    "id": 4,
+    "name": "gbm_depth6",
+    "timestamp": "2026-11-05T09:05:00",
+    "parameters": {
+      "model": "gbm",
+      "max_depth": 6
+    },
+    "metrics": {
+      "val_auc": "0.84"
+    },
+    "tags": [],
+    "notes": ""
+  }
+]

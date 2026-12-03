@@ -5,10 +5,14 @@ Redline Generator
 Takes contract analysis JSON and generates formatted redline suggestions
 with priority tiers, rationale, and fallback positions.
 
+Templates are written from the customer/buyer side; swap sides if you
+represent the vendor. Exit codes: 0 no redlines needed, 1 redlines produced,
+2 unusable input (missing file, invalid JSON, wrong shape).
+
 Usage:
     python redline_generator.py analysis.json
-    python redline_generator.py analysis.json --json
-    python redline_generator.py analysis.json --output redlines.md
+    python redline_generator.py analysis.json --format json
+    python redline_generator.py --input analysis.json --output redlines.md
 """
 
 import argparse
@@ -31,12 +35,12 @@ REDLINE_TEMPLATES = {
             'twelve (12) month period immediately preceding the claim."'
         ),
         "rationale": (
-            "Uncapped liability creates unlimited financial exposure. Market standard "
+            "Uncapped liability creates unlimited financial exposure. A common negotiating position "
             "for SaaS and services agreements is 12 months of fees."
         ),
         "fallback": (
             'Accept: "Aggregate liability shall not exceed the greater of (a) fees '
-            'paid in the prior 24 months or (b) $1,000,000."'
+            'paid in the prior 24 months or (b) [agreed minimum amount]."'
         ),
         "negotiation_note": (
             "If counterparty insists on higher cap, ensure super-cap carveouts "
@@ -55,7 +59,7 @@ REDLINE_TEMPLATES = {
         ),
         "rationale": (
             "Consequential damages exposure is unpredictable and potentially massive. "
-            "Mutual exclusion is market standard."
+            "Mutual exclusion is a common negotiating position."
         ),
         "fallback": (
             'Accept mutual exclusion with carveouts for: (a) indemnification obligations, '
@@ -78,7 +82,7 @@ REDLINE_TEMPLATES = {
         ),
         "rationale": (
             "One-sided indemnification shifts all risk to one party. Mutual "
-            "indemnification balanced by scope is market standard."
+            "indemnification balanced by scope is a common negotiating position."
         ),
         "fallback": (
             'Accept one-sided indemnification if: (a) subject to the liability cap, '
@@ -127,7 +131,7 @@ REDLINE_TEMPLATES = {
         ),
         "rationale": (
             "Perpetual terms lock parties into agreements with no exit path. "
-            "Fixed terms with renewal options are market standard."
+            "Fixed terms with renewal options are common."
         ),
         "fallback": (
             'Accept: Perpetual term with either party having the right to terminate '
@@ -170,7 +174,7 @@ REDLINE_TEMPLATES = {
         ),
         "rationale": (
             "Immediate termination without cure leaves no opportunity to remediate. "
-            "30-day cure periods are market standard."
+            "30-day cure periods are common."
         ),
         "fallback": (
             'Accept: 15-day cure period for material breach, with immediate '
@@ -193,7 +197,7 @@ REDLINE_TEMPLATES = {
         ),
         "rationale": (
             "Unlimited audit rights create operational burden. Annual audits with "
-            "notice are market standard."
+            "notice are common."
         ),
         "fallback": (
             'Accept: Up to two audits per year with 15 days notice, with provision '
@@ -272,7 +276,7 @@ REDLINE_TEMPLATES = {
         ),
         "rationale": (
             "A complete warranty disclaimer shifts all performance risk to the buyer. "
-            "Minimum warranties for conformance and authority are market standard."
+            "Minimum warranties for conformance and authority are common."
         ),
         "fallback": (
             'Accept: Limited warranty for 90 days post-delivery that services '
@@ -365,6 +369,19 @@ MISSING_CLAUSE_REDLINES = {
         "fallback": "Accept neutral jurisdiction (Delaware, New York, England).",
         "negotiation_note": "Straightforward to add. Most counterparties will agree to a neutral venue.",
     },
+    "term_and_termination": {
+        "tier": 1,
+        "tier_label": "Must-Have",
+        "clause_type": "Term & Termination",
+        "issue": "Missing Term and Termination Provisions",
+        "preferred": (
+            'Add: an initial term, renewal mechanics with a written opt-out window, '
+            'termination for convenience on notice, and termination for breach after a cure period.'
+        ),
+        "rationale": "Without a term clause, duration and exit rights are unclear.",
+        "fallback": "Accept a fixed term with termination for material breach after a 30-day cure period.",
+        "negotiation_note": "Check what survives termination and how data is returned.",
+    },
     "intellectual_property": {
         "tier": 1,
         "tier_label": "Must-Have",
@@ -381,135 +398,162 @@ MISSING_CLAUSE_REDLINES = {
 }
 
 
+class InputError(Exception):
+    pass
+
+
 def load_analysis(file_path: str) -> Dict:
-    """Load contract analysis JSON."""
-    if not os.path.isfile(file_path):
-        print(f"Error: File not found: {file_path}", file=sys.stderr)
-        sys.exit(1)
+    """Load and validate contract analysis JSON (from contract_analyzer.py --format json)."""
+    if file_path == "-":
+        raw = sys.stdin.read()
+    else:
+        if not os.path.isfile(file_path):
+            raise InputError(f"file not found: {file_path}")
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                raw = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            raise InputError(f"cannot read {file_path}: {e}")
+    if not raw.strip():
+        raise InputError("input is empty; expected analysis JSON from contract_analyzer.py --format json")
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        data = json.loads(raw)
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {file_path}: {e}", file=sys.stderr)
-        sys.exit(1)
-    # Validate structure
-    if "clauses_found" not in data:
-        print("Error: Analysis JSON must contain 'clauses_found' key.", file=sys.stderr)
-        sys.exit(1)
+        raise InputError(f"invalid JSON: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("clauses_found"), list) \
+            or not isinstance(data.get("missing_clauses", []), list):
+        raise InputError("not an analysis file: needs a 'clauses_found' list "
+                         "(run contract_analyzer.py --format json first)")
+    for c in data["clauses_found"]:
+        if not isinstance(c, dict) or "type" not in c or c.get("severity") not in ("RED", "YELLOW", "GREEN"):
+            raise InputError("each clauses_found entry needs 'type' and severity RED/YELLOW/GREEN")
+        for key in ("findings", "risk_flags"):
+            v = c.get(key, [])
+            if not isinstance(v, list) or any(
+                    not isinstance(i, dict if key == "findings" else str) for i in v):
+                raise InputError(f"clause '{c['type']}': '{key}' must be a list of "
+                                 f"{'objects' if key == 'findings' else 'strings'}")
+        if c["severity"] != "GREEN" and not c.get("findings") and not c.get("risk_flags"):
+            raise InputError(f"clause '{c['type']}' is {c['severity']} but lists no findings or risk_flags")
+    for m in data.get("missing_clauses", []):
+        if not isinstance(m, str) or m not in MISSING_CLAUSE_REDLINES:
+            raise InputError(f"missing_clauses entry {m!r} is not a known clause id "
+                             f"({', '.join(MISSING_CLAUSE_REDLINES)})")
     return data
 
 
 def generate_redlines(analysis: Dict) -> List[Dict]:
-    """Generate redline suggestions from analysis findings."""
+    """Generate redline suggestions from analysis findings, quoting the flagged text."""
     redlines: List[Dict] = []
-    seen_issues: set = set()
+    seen: set = set()
 
-    # Process risk flags from detected clauses
-    for clause in analysis.get("clauses_found", []):
+    for clause in analysis["clauses_found"]:
         if clause["severity"] == "GREEN":
             continue
+        quotes = {f.get("flag"): f for f in clause.get("findings", []) if isinstance(f, dict)}
         for flag in clause.get("risk_flags", []):
-            if flag in REDLINE_TEMPLATES and flag not in seen_issues:
-                template = REDLINE_TEMPLATES[flag].copy()
-                template["source"] = "risk_flag"
-                template["source_clause"] = clause["type"]
-                template["source_severity"] = clause["severity"]
-                redlines.append(template)
-                seen_issues.add(flag)
+            key = "uncapped_liability" if flag == "no_liability_cap_language" else flag
+            if key in REDLINE_TEMPLATES and key not in seen:
+                t = dict(REDLINE_TEMPLATES[key])
+                t["source"] = "risk_flag"
+                t["source_clause"] = clause["type"]
+                t["source_severity"] = clause["severity"]
+                f = quotes.get(flag, {})
+                t["flagged_quote"] = f.get("quote", "")
+                t["flagged_line"] = f.get("line")
+                redlines.append(t)
+                seen.add(key)
 
-    # Process missing clauses
-    for missing_clause in analysis.get("missing_clauses", []):
-        if missing_clause in MISSING_CLAUSE_REDLINES and missing_clause not in seen_issues:
-            template = MISSING_CLAUSE_REDLINES[missing_clause].copy()
-            template["source"] = "missing_clause"
-            template["source_clause"] = missing_clause
-            template["source_severity"] = "YELLOW"
-            redlines.append(template)
-            seen_issues.add(missing_clause)
+    for m in analysis.get("missing_clauses", []):
+        if m in MISSING_CLAUSE_REDLINES and m not in seen:
+            t = dict(MISSING_CLAUSE_REDLINES[m])
+            t["source"] = "missing_clause"
+            t["source_clause"] = m
+            t["source_severity"] = "MISSING"
+            t["flagged_quote"] = ""
+            t["flagged_line"] = None
+            redlines.append(t)
+            seen.add(m)
 
-    # Sort by tier (1 first), then by severity
-    severity_order = {"RED": 0, "YELLOW": 1, "GREEN": 2}
-    redlines.sort(key=lambda r: (
-        r["tier"],
-        severity_order.get(r.get("source_severity", "GREEN"), 2),
-    ))
-
+    order = {"RED": 0, "YELLOW": 1, "MISSING": 1, "GREEN": 2}
+    redlines.sort(key=lambda r: (r["tier"], order.get(r["source_severity"], 2)))
     return redlines
 
 
 def format_text_output(redlines: List[Dict], analysis: Dict) -> str:
-    """Format redlines as human-readable text."""
-    lines = []
-    lines.append("REDLINE SUGGESTIONS")
-    lines.append("=" * 50)
-    lines.append(f"Source: {analysis.get('file', 'unknown')}")
-    lines.append(f"Overall Risk: {analysis.get('overall_risk', 'N/A')}")
-    lines.append(f"Total Redlines: {len(redlines)}")
-    lines.append("")
-
-    # Summary by tier
-    tier_counts = {}
-    for r in redlines:
-        label = r["tier_label"]
-        tier_counts[label] = tier_counts.get(label, 0) + 1
-    for label in ["Must-Have", "Should-Have", "Nice-to-Have"]:
-        if label in tier_counts:
-            lines.append(f"  {label}: {tier_counts[label]}")
-    lines.append("")
-
+    L = ["REDLINE SUGGESTIONS", "=" * 50,
+         f"Source: {analysis.get('file', 'unknown')}  "
+         f"(read {len(analysis['clauses_found'])} clauses, "
+         f"{len(analysis.get('missing_clauses', []))} missing)",
+         f"Overall Risk: {analysis.get('overall_risk', 'N/A')}",
+         "Wording is drafted for the customer/buyer side.",
+         f"Total Redlines: {len(redlines)}", ""]
     if not redlines:
-        lines.append("No redline suggestions generated. All clauses appear acceptable.")
-        return "\n".join(lines)
-
-    current_tier = None
+        L.append("PASS: no redlines needed for the findings in this analysis")
+        return "\n".join(L)
+    cur = None
     for r in redlines:
-        if r["tier"] != current_tier:
-            current_tier = r["tier"]
-            lines.append(f"--- TIER {current_tier}: {r['tier_label'].upper()} ---")
-            lines.append("")
-
-        lines.append(f"[{r['tier_label'].upper()}] {r['clause_type']} -- {r['issue']}")
-        lines.append(f"  Severity: {r.get('source_severity', 'N/A')}")
-        lines.append(f"  Preferred: {r['preferred']}")
-        lines.append(f"  Rationale: {r['rationale']}")
-        lines.append(f"  Fallback:  {r['fallback']}")
+        if r["tier"] != cur:
+            cur = r["tier"]
+            L += [f"--- TIER {cur}: {r['tier_label'].upper()} ---", ""]
+        L.append(f"[{r['tier_label'].upper()}] {r['clause_type']} -- {r['issue']}")
+        L.append(f"  Severity: {r['source_severity']}")
+        if r["flagged_quote"]:
+            L.append(f'  Flagged (line {r["flagged_line"]}): "{r["flagged_quote"]}"')
+        L.append(f"  Preferred: {r['preferred']}")
+        L.append(f"  Rationale: {r['rationale']}")
+        L.append(f"  Fallback:  {r['fallback']}")
         if r.get("negotiation_note"):
-            lines.append(f"  Note:      {r['negotiation_note']}")
-        lines.append("")
+            L.append(f"  Note:      {r['negotiation_note']}")
+        L.append("")
+    top = [f"{r['clause_type']} -- {r['issue']}" for r in redlines[:3]]
+    L.append("Next actions:")
+    for i, t in enumerate(top, 1):
+        L.append(f"  {i}. Send the {t} redline first.")
+    L.append("")
+    L.append(f"FIX {len(redlines)} redlines")
+    return "\n".join(L)
 
-    return "\n".join(lines)
 
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Generate redline suggestions from contract analysis JSON."
-    )
-    parser.add_argument("analysis_json", help="Path to contract analysis JSON file")
-    parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output in JSON format")
-    parser.add_argument("-o", "--output", help="Write output to file")
-
-    args = parser.parse_args()
-    analysis = load_analysis(args.analysis_json)
+def main() -> int:
+    p = argparse.ArgumentParser(
+        description="Generate redline suggestions from contract analysis JSON. "
+                    "Exit 0 none needed, 1 redlines produced, 2 unusable input.")
+    p.add_argument("analysis_json", nargs="?", help="Analysis JSON file, or - for stdin")
+    p.add_argument("--input", dest="input_opt", help="Same as the positional path")
+    p.add_argument("--format", choices=["text", "json"], default=None, help="Output format (default text)")
+    p.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
+    p.add_argument("-o", "--output", help="Write output to file")
+    args = p.parse_args()
+    path = args.input_opt or args.analysis_json
+    if not path:
+        print("error: give an analysis JSON file (positional, --input, or - for stdin)", file=sys.stderr)
+        return 2
+    try:
+        analysis = load_analysis(path)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     redlines = generate_redlines(analysis)
-
-    if args.json_output:
-        output = json.dumps({"redlines": redlines, "total": len(redlines),
-                             "source_file": analysis.get("file", "unknown")}, indent=2)
+    if args.json_output or args.format == "json":
+        output = json.dumps({"verdict": "PASS" if not redlines else f"FIX {len(redlines)} redlines",
+                             "redlines": redlines, "total": len(redlines),
+                             "source_file": analysis.get("file", "unknown"),
+                             "side": "customer"}, indent=2)
     else:
         output = format_text_output(redlines, analysis)
-
     if args.output:
         try:
             with open(args.output, "w", encoding="utf-8") as f:
-                f.write(output)
-            print(f"Output written to {args.output}")
-        except IOError as e:
-            print(f"Error writing to {args.output}: {e}", file=sys.stderr)
-            sys.exit(1)
+                f.write(output + "\n")
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
+        print(f"Output written to {args.output}; {len(redlines)} redlines")
     else:
         print(output)
+    return 1 if redlines else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

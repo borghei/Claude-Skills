@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aeo - Claude Skills</title>
-  <meta name="description" content="Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or stru">
+  <meta name="description" content="Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo J">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html">
   <meta property="og:title" content="Aeo - Claude Skills">
-  <meta property="og:description" content="Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or stru">
+  <meta property="og:description" content="Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo J">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Aeo", "description": "Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or structuring Q&A schema.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Aeo", "description": "Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo JSON-LD from the page's own Q&A, and tallies brand mentions and cited URLs in saved LLM answers. Use when auditing a page for LLM citability, adding Q&A schema, or measuring whether ChatGPT, Claude, Perplexity or Gemini name your brand.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Aeo</h1>
-    <p class="page-subtitle">Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or structuring Q&amp;A schema.</p>
+    <p class="page-subtitle">Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo JSON-LD from the page&#x27;s own Q&amp;A, and tallies brand mentions and cited URLs in saved LLM answers. Use when auditing a page for LLM citability, adding Q&amp;A schema, or measuring whether ChatGPT, Claude, Perplexity or Gemini name your brand.</p>
     <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">aeo</span><span class="tag">answer-engine-optimization</span><span class="tag">llm-citation</span><span class="tag">generative-search</span><span class="tag">ai-content</span><span class="tag">schema-qa</span><span class="tag">geo</span><span class="tag">llm-seo</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Aeo (Marketing domain).
 
-Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or structuring Q&amp;A schema.
+Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo JSON-LD from the page&#x27;s own Q&amp;A, and tallies brand mentions and cited URLs in saved LLM answers. Use when auditing a page for LLM citability, adding Q&amp;A schema, or measuring whether ChatGPT, Claude, Perplexity or Gemini name your brand.
 
 End-to-end practice of optimizing content to be cited by LLMs when they generate answers. Covers the technical foundations (how LLMs select sources), content structuring patterns (Q&amp;A schema, citation-worthy patterns), measurement (which content gets cited, by which LLM, how often), and the strategi
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Aeo (Marketing domain).
 
-Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or structuring Q&amp;A schema.
+Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo JSON-LD from the page&#x27;s own Q&amp;A, and tallies brand mentions and cited URLs in saved LLM answers. Use when auditing a page for LLM citability, adding Q&amp;A schema, or measuring whether ChatGPT, Claude, Perplexity or Gemini name your brand.
 
 End-to-end practice of optimizing content to be cited by LLMs when they generate answers. Covers the technical foundations (how LLMs select sources), content structuring patterns (Q&amp;A schema, citation-worthy patterns), measurement (which content gets cited, by which LLM, how often), and the strategi
 
@@ -495,12 +497,7 @@ Three distinct (but overlapping) practices. Confusing them leads to wasted inves
 
 ### Strategic positioning
 
-For most B2B brands:
-- **Traditional SEO**: still 50-70% of organic traffic. Don&#x27;t abandon.
-- **AI-SEO**: emerging 10-20% of search-driven engagement. Growing fast.
-- **AEO**: 5-15% of LLM-mediated user discovery. Largest growth potential.
-
-Optimize content for all three simultaneously; the techniques substantially overlap.
+For most B2B brands, traditional SEO still drives most organic traffic and should not be abandoned. AI-SEO and AEO are growing surfaces; measure your own referral share (analytics referrer reports for chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com) before shifting budget. This skill carries no market-share figures because none are stable enough to quote. The techniques substantially overlap, so optimize for all three together.
 
 ---
 
@@ -585,10 +582,26 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py --path ./content`
-2. **Add Q&amp;A schema to high-value pages**: `python3 scripts/schema_qa_generator.py --content article.md`
-3. **Track citations from competitors**: save the answers the AI assistants gave to your target queries, then run `python3 scripts/citation_extractor.py --responses responses.json --brands &quot;Your Brand,Competitor A&quot;`
-4. **Iterate**: monthly content review with AEO scoring
+1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py ./content`
+2. **Add Q&amp;A schema to high-value pages**: `python3 scripts/schema_qa_generator.py article.md`
+3. **Track citations**: save the answers assistants gave to your target queries (JSON, see `python3 scripts/citation_extractor.py --help`), then `python3 scripts/citation_extractor.py responses.json --brands &quot;Your Brand,Competitor A&quot;` (the first brand is yours).
+4. **Iterate**: re-run monthly.
+
+### Real run
+
+```
+$ python3 scripts/aeo_content_auditor.py assets/flawed_article.md
+## assets/flawed_article.md (180 words, 2 headings): 6 to fix
+- FIX definition-first: opening: &quot;Welcome to the best platform for modern teams.&quot;
+  Fix: Start with a one-sentence definition, e.g. &quot;Our Platform is &lt;what it is&gt; that &lt;what it does for whom&gt;.&quot;
+- FIX sourced-numbers: 1 of 1 numeric claims lack a source, e.g. &quot;Teams switch to us and see 87% faster results and save $12,000 per year.&quot;
+- FIX image-alt: 2 of 2 image(s) without alt text, e.g. &quot;hero.png&quot;
+FIX 6 issues
+```
+
+### Exit codes
+
+All three scripts: `0` clean (or schema generated), `1` findings (or nothing extractable: `schema_qa_generator.py` prints `BLOCKED:` plus the fix), `2` unusable input (missing, empty, under the minimum length, wrong JSON shape; one-line message on stderr, never a traceback). All accept `--format text|json` (legacy `--json`, `--path`, `--content`, `--responses` still work) and `--output FILE`. Passing sound samples are in `assets/` (`sample_*`, `flawed_*`, `malformed_*`).
 
 ---
 
@@ -607,8 +620,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow: Audit individual content piece
 
-1. Run `scripts/aeo_content_auditor.py --path article.md --format markdown`
-2. Review per-pattern scoring (5 patterns above)
+1. Run `python3 scripts/aeo_content_auditor.py article.md`
+2. Review the PASS/FIX list (there is no blended score; each check is yes/no)
 3. Identify gaps: missing definition, no table, no clear steps, no stats, no list
 4. Restructure to add 2-3 missing patterns
 5. Optionally add FAQ schema with `scripts/schema_qa_generator.py` (no Google rich result; low impact)
@@ -625,7 +638,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow: Measure AEO performance
 
-1. **Citation rate**: % of queries where your brand is cited (target: 30%+ for category leaders)
+1. **Citation rate**: % of queries where your brand is cited (set your own baseline from the first run; no industry benchmark is quoted here)
 2. **Brand mention rate**: % of queries where your brand is mentioned (cited or not)
 3. **Source quality**: are you cited as primary source or supporting?
 4. **Click-through from citations**: traffic attributable to LLM citations (requires source tracking)
@@ -671,7 +684,7 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/aeo_content_auditor.py` | Score content for AEO patterns (definition, table, steps, stats, list, structure markers) |
+| `scripts/aeo_content_auditor.py` | Pass/fail checks for definition-first, table, steps, sourced numbers, headings, date, alt text, with quoted evidence and a fix each |
 | `scripts/citation_extractor.py` | Parse LLM responses (saved transcripts) for brand citations + competitive analysis |
 | `scripts/schema_qa_generator.py` | Generate JSON-LD FAQ schema from content (FAQPage / QAPage / HowTo) |
 
@@ -693,10 +706,10 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 - Writing the content itself and building backlinks or other authority signals
 
 **Important Caveats:**
-- The skill does not query any LLM. You run the queries, save the responses, and pass them to `citation_extractor.py`; its sentiment labels come from a basic keyword list.
+- The skill does not query any LLM. You run the queries, save the responses, and pass them to `citation_extractor.py`; its sentiment labels come from a basic keyword list, and share of mentions from fewer than about 10 saved answers is anecdotal.
 - The auditor checks whether patterns are present. It does not judge accuracy, authority or whether an LLM will cite the page.
 - Google gives no rich result for FAQ or HowTo markup and says AI features need no special schema, so generated schema is optional and low impact.
-- LLM citation behaviour and AI search features change often. The per-LLM table and the traffic-share estimates describe a point in time and can go stale.
+- LLM citation behaviour and AI search features change often. The per-LLM table describes a point in time and can go stale.
 
 ---
 
@@ -711,10 +724,10 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 ## Related skills
 
 - `marketing/ai-seo` — AI search engine ranking (Perplexity, Google AI Overviews); complementary to AEO
-- `marketing/seo-specialist` — traditional SEO (Google rankings); foundational; still 50-70% of organic
+- `marketing/seo-specialist` — traditional SEO (Google rankings); foundational
 - `marketing/seo-audit` — technical SEO audit
 - `marketing/programmatic-seo` — scaled content production with SEO patterns
-- `c-level-advisor/cs-cmo-advisor` — strategic AEO investment decisions
+- `marketing/agents/cs-marketing-lead` — AEO investment and priority decisions
 
 ---
 
@@ -742,7 +755,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Aeo&quot;**
-   - Description: &quot;Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or structuring Q&amp;A schema.&quot;
+   - Description: &quot;Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo JSON-LD from the page&#x27;s own Q&amp;A, and tallies brand mentions and cited URLs in saved LLM answers. Use when auditing a page for LLM citability, adding Q&amp;A schema, or measuring whether ChatGPT, Claude, Perplexity or Gemini name your brand.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -799,12 +812,7 @@ Three distinct (but overlapping) practices. Confusing them leads to wasted inves
 
 ### Strategic positioning
 
-For most B2B brands:
-- **Traditional SEO**: still 50-70% of organic traffic. Don&#x27;t abandon.
-- **AI-SEO**: emerging 10-20% of search-driven engagement. Growing fast.
-- **AEO**: 5-15% of LLM-mediated user discovery. Largest growth potential.
-
-Optimize content for all three simultaneously; the techniques substantially overlap.
+For most B2B brands, traditional SEO still drives most organic traffic and should not be abandoned. AI-SEO and AEO are growing surfaces; measure your own referral share (analytics referrer reports for chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com) before shifting budget. This skill carries no market-share figures because none are stable enough to quote. The techniques substantially overlap, so optimize for all three together.
 
 ---
 
@@ -889,10 +897,26 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py --path ./content`
-2. **Add Q&amp;A schema to high-value pages**: `python3 scripts/schema_qa_generator.py --content article.md`
-3. **Track citations from competitors**: save the answers the AI assistants gave to your target queries, then run `python3 scripts/citation_extractor.py --responses responses.json --brands &quot;Your Brand,Competitor A&quot;`
-4. **Iterate**: monthly content review with AEO scoring
+1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py ./content`
+2. **Add Q&amp;A schema to high-value pages**: `python3 scripts/schema_qa_generator.py article.md`
+3. **Track citations**: save the answers assistants gave to your target queries (JSON, see `python3 scripts/citation_extractor.py --help`), then `python3 scripts/citation_extractor.py responses.json --brands &quot;Your Brand,Competitor A&quot;` (the first brand is yours).
+4. **Iterate**: re-run monthly.
+
+### Real run
+
+```
+$ python3 scripts/aeo_content_auditor.py assets/flawed_article.md
+## assets/flawed_article.md (180 words, 2 headings): 6 to fix
+- FIX definition-first: opening: &quot;Welcome to the best platform for modern teams.&quot;
+  Fix: Start with a one-sentence definition, e.g. &quot;Our Platform is &lt;what it is&gt; that &lt;what it does for whom&gt;.&quot;
+- FIX sourced-numbers: 1 of 1 numeric claims lack a source, e.g. &quot;Teams switch to us and see 87% faster results and save $12,000 per year.&quot;
+- FIX image-alt: 2 of 2 image(s) without alt text, e.g. &quot;hero.png&quot;
+FIX 6 issues
+```
+
+### Exit codes
+
+All three scripts: `0` clean (or schema generated), `1` findings (or nothing extractable: `schema_qa_generator.py` prints `BLOCKED:` plus the fix), `2` unusable input (missing, empty, under the minimum length, wrong JSON shape; one-line message on stderr, never a traceback). All accept `--format text|json` (legacy `--json`, `--path`, `--content`, `--responses` still work) and `--output FILE`. Passing sound samples are in `assets/` (`sample_*`, `flawed_*`, `malformed_*`).
 
 ---
 
@@ -911,8 +935,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow: Audit individual content piece
 
-1. Run `scripts/aeo_content_auditor.py --path article.md --format markdown`
-2. Review per-pattern scoring (5 patterns above)
+1. Run `python3 scripts/aeo_content_auditor.py article.md`
+2. Review the PASS/FIX list (there is no blended score; each check is yes/no)
 3. Identify gaps: missing definition, no table, no clear steps, no stats, no list
 4. Restructure to add 2-3 missing patterns
 5. Optionally add FAQ schema with `scripts/schema_qa_generator.py` (no Google rich result; low impact)
@@ -929,7 +953,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow: Measure AEO performance
 
-1. **Citation rate**: % of queries where your brand is cited (target: 30%+ for category leaders)
+1. **Citation rate**: % of queries where your brand is cited (set your own baseline from the first run; no industry benchmark is quoted here)
 2. **Brand mention rate**: % of queries where your brand is mentioned (cited or not)
 3. **Source quality**: are you cited as primary source or supporting?
 4. **Click-through from citations**: traffic attributable to LLM citations (requires source tracking)
@@ -975,7 +999,7 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/aeo_content_auditor.py` | Score content for AEO patterns (definition, table, steps, stats, list, structure markers) |
+| `scripts/aeo_content_auditor.py` | Pass/fail checks for definition-first, table, steps, sourced numbers, headings, date, alt text, with quoted evidence and a fix each |
 | `scripts/citation_extractor.py` | Parse LLM responses (saved transcripts) for brand citations + competitive analysis |
 | `scripts/schema_qa_generator.py` | Generate JSON-LD FAQ schema from content (FAQPage / QAPage / HowTo) |
 
@@ -997,10 +1021,10 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 - Writing the content itself and building backlinks or other authority signals
 
 **Important Caveats:**
-- The skill does not query any LLM. You run the queries, save the responses, and pass them to `citation_extractor.py`; its sentiment labels come from a basic keyword list.
+- The skill does not query any LLM. You run the queries, save the responses, and pass them to `citation_extractor.py`; its sentiment labels come from a basic keyword list, and share of mentions from fewer than about 10 saved answers is anecdotal.
 - The auditor checks whether patterns are present. It does not judge accuracy, authority or whether an LLM will cite the page.
 - Google gives no rich result for FAQ or HowTo markup and says AI features need no special schema, so generated schema is optional and low impact.
-- LLM citation behaviour and AI search features change often. The per-LLM table and the traffic-share estimates describe a point in time and can go stale.
+- LLM citation behaviour and AI search features change often. The per-LLM table describes a point in time and can go stale.
 
 ---
 
@@ -1015,10 +1039,10 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 ## Related skills
 
 - `marketing/ai-seo` — AI search engine ranking (Perplexity, Google AI Overviews); complementary to AEO
-- `marketing/seo-specialist` — traditional SEO (Google rankings); foundational; still 50-70% of organic
+- `marketing/seo-specialist` — traditional SEO (Google rankings); foundational
 - `marketing/seo-audit` — technical SEO audit
 - `marketing/programmatic-seo` — scaled content production with SEO patterns
-- `c-level-advisor/cs-cmo-advisor` — strategic AEO investment decisions
+- `marketing/agents/cs-marketing-lead` — AEO investment and priority decisions
 
 ---
 
@@ -1046,7 +1070,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Aeo&quot;**
-   - Description: &quot;Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing content for LLM citation, auditing citability, or structuring Q&amp;A schema.&quot;
+   - Description: &quot;Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition first, tables, numbered steps, sourced numbers, question headings, visible date), generates FAQ/HowTo JSON-LD from the page&#x27;s own Q&amp;A, and tallies brand mentions and cited URLs in saved LLM answers. Use when auditing a page for LLM citability, adding Q&amp;A schema, or measuring whether ChatGPT, Claude, Perplexity or Gemini name your brand.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1106,13 +1130,16 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python marketing/aeo/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py --path ./content`
-2. **Add Q&A schema to high-value pages**: `python3 scripts/schema_qa_generator.py --content article.md`
-3. **Track citations from competitors**: save the answers the AI assistants gave to your target queries, then run `python3 scripts/citation_extractor.py --responses responses.json --brands "Your Brand,Competitor A"`
-4. **Iterate**: monthly content review with AEO scoring
+  <h2>Quick Start</h2>1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py ./content`
+2. **Add Q&A schema to high-value pages**: `python3 scripts/schema_qa_generator.py article.md`
+3. **Track citations**: save the answers assistants gave to your target queries (JSON, see `python3 scripts/citation_extractor.py --help`), then `python3 scripts/citation_extractor.py responses.json --brands "Your Brand,Competitor A"` (the first brand is yours).
+4. **Iterate**: re-run monthly.
 
----
-  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and analyze A/B tests: sample size, test duration, and statistical significance for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/app-store-optimization.html" class="skill-card" style="text-decoration:none"><h3>App Store Optimization</h3><p>App Store Optimization toolkit for researching keywords, optimizing metadata, and tracking...</p></a></div>
+### Real run
+
+```
+$ python3 scripts/aeo_content_auditor.py assets/flawed_article.md
+  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/app-store-optimization.html" class="skill-card" style="text-decoration:none"><h3>App Store Optimization</h3><p>App Store Optimization toolkit for researching keywords, optimizing metadata, and tracking...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/marketing/aeo/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

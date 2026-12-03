@@ -1,0 +1,49 @@
+[
+ {
+  "name": "Alice VP",
+  "title_match": "VP of Marketing",
+  "company_size_fit": 200,
+  "industry_fit": "saas",
+  "pricing_page_visit": true,
+  "demo_requested": true,
+  "converted": false
+ },
+ {
+  "name": "Eve Director",
+  "title_match": "Director of Ops",
+  "company_size_fit": 1000,
+  "industry_fit": "fintech",
+  "pricing_page_visit": true,
+  "demo_requested": true,
+  "converted": false
+ },
+ {
+  "name": "Bob",
+  "title_match": "Developer",
+  "company_size_fit": 100,
+  "emails_opened_3plus": true,
+  "converted": true
+ },
+ {
+  "name": "Cy",
+  "title_match": "Student",
+  "company_size_fit": 10,
+  "content_downloaded": true,
+  "converted": true
+ },
+ {
+  "name": "Dee",
+  "title_match": "Manager",
+  "company_size_fit": 900,
+  "industry_fit": "saas",
+  "trial_started": true,
+  "competitor_employee": true,
+  "converted": false
+ },
+ {
+  "name": "Fay",
+  "title_match": "Analyst",
+  "demo_request": true,
+  "converted": true
+ }
+]

@@ -1,0 +1,6 @@
+{"satisfaction_scale": 1, "items": [
+  {"name": "Finding products quickly", "importance": 9, "satisfaction": 0.3},
+  {"name": "Comparing prices", "importance": 7, "satisfaction": 0.8},
+  {"name": "Tracking order status", "importance": 8, "satisfaction": 0.6},
+  {"name": "Managing returns", "importance": 6, "satisfaction": 0.4}
+]}

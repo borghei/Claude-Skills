@@ -1,0 +1,1 @@
+We built an app that pulls patient names, diagnoses and medication lists from the EHR and shows them to care teams. Our customers are hospitals and we handle the data on behalf of our customers. We also say we are not a medical product and sell direct-to-consumer. The data is de-identified before we store it. We host everything on a public cloud.

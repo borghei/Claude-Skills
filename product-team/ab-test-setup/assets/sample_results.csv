@@ -1,0 +1,7 @@
+variant,visitors,conversions,segment
+control,5000,250,all
+variant_a,5000,310,all
+control,2500,125,desktop
+variant_a,2500,160,desktop
+control,2500,125,mobile
+variant_a,2500,150,mobile

@@ -50,7 +50,7 @@ too noisy to act on; above 40, logging becomes a chore and the habit dies.
 | Field | Required | Notes |
 |---|---|---|
 | `statement` | Yes | Must be resolvable by a third party |
-| `confidence` | Yes | 0-1 or 0-100; both accepted |
+| `confidence` | Yes | 0-1, or whole percent 2-100 (1-2 is rejected as ambiguous) |
 | `outcome` | Yes at resolution | `true` / `false`; `null` or `"unresolved"` while pending |
 | `domain` | Recommended | Drives the per-domain breakdown — where the actionable signal lives |
 | `made_on`, `resolve_by` | Recommended | `resolve_by` is what stops predictions rotting unresolved |

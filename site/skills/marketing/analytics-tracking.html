@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Analytics Tracking - Claude Skills</title>
-  <meta name="description" content="End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setti">
+  <meta name="description" content="Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html">
   <meta property="og:title" content="Analytics Tracking - Claude Skills">
-  <meta property="og:description" content="End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setti">
+  <meta property="og:description" content="Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Analytics Tracking", "description": "End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setting up GTM, or auditing existing analytics.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Analytics Tracking", "description": "Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use when building a tracking plan, validating a UTM sheet or event list before launch, finding where a funnel leaks, debugging missing events, or auditing existing analytics.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Analytics Tracking</h1>
-    <p class="page-subtitle">End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setting up GTM, or auditing existing analytics.</p>
+    <p class="page-subtitle">Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use when building a tracking plan, validating a UTM sheet or event list before launch, finding where a funnel leaks, debugging missing events, or auditing existing analytics.</p>
     <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">ga4</span><span class="tag">google-tag-manager</span><span class="tag">event-tracking</span><span class="tag">conversion-tracking</span><span class="tag">utm</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Analytics Tracking (Marketing domain).
 
-End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setting up GTM, or auditing existing analytics.
+Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use when building a tracking plan, validating a UTM sheet or event list before launch, finding where a funnel leaks, debugging missing events, or auditing existing analytics.
 
 **Category:** Marketing **Tags:** GA4, Google Tag Manager, event tracking, conversion tracking, UTM, analytics audit, consent mode Analytics Tracking is the implementation layer for marketing measurement. Bad tracking is worse than no tracking -- duplicate events, missing parameters, unconsented dat
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Analytics Tracking (Marketing domain).
 
-End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setting up GTM, or auditing existing analytics.
+Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use when building a tracking plan, validating a UTM sheet or event list before launch, finding where a funnel leaks, debugging missing events, or auditing existing analytics.
 
 **Category:** Marketing **Tags:** GA4, Google Tag Manager, event tracking, conversion tracking, UTM, analytics audit, consent mode Analytics Tracking is the implementation layer for marketing measurement. Bad tracking is worse than no tracking -- duplicate events, missing parameters, unconsented dat
 
@@ -703,13 +705,13 @@ router.events.on(&#x27;routeChangeComplete&#x27;, (url) =&gt; {
 4. Set attribution model: Data-driven (if 50+ conversions/month), otherwise Last-click
 5. Conversion window: 30 days for lead gen, 90 days for high-consideration B2B
 
-**Enhanced Conversions:** Enable for 15-30% better conversion measurement. Sends hashed first-party data (email, phone) to match conversions that cookies miss.
+**Enhanced Conversions:** Enable it. Sends hashed first-party data (email, phone) to match conversions that cookies miss; compare reported conversions before and after to measure the lift on your own account.
 
 ### Meta (Facebook/Instagram)
 
 1. Install Meta Pixel base code via GTM
 2. Configure standard events: `PageView`, `Lead`, `CompleteRegistration`, `Purchase`
-3. Conversions API (CAPI): strongly recommended -- client-side pixel loses approximately 30% of conversions due to ad blockers and iOS App Tracking Transparency
+3. Conversions API (CAPI): strongly recommended -- a client-side pixel misses conversions blocked by ad blockers and iOS App Tracking Transparency (measure the gap by comparing pixel and CAPI counts in your own account)
 4. Deduplication: when using both pixel and CAPI, send the same `event_id` to prevent double-counting
 
 ### LinkedIn Insight Tag
@@ -800,16 +802,12 @@ Required for EU compliance and for maintaining data quality in consent-heavy mar
 | Setting | No Consent Mode | Basic | Advanced |
 |---------|----------------|-------|----------|
 | User declines cookies | Zero data | Zero data | Modeled data (GA4 estimates) |
-| Data quality impact | 25-40% data loss in EU | 25-40% data loss | 5-15% data loss |
+| Data quality impact | Data lost for every decliner | Data lost for every decliner | Modeled data fills part of the gap (size varies by site; no fixed figure) |
 | Implementation effort | None | Medium | Medium-High |
 
 **Recommendation:** Implement Advanced Consent Mode v2 via GTM with a CMP (Cookiebot, OneTrust, Usercentrics).
 
-**Expected consent rates by region:**
-- EU/EEA: 60-75%
-- UK: 70-80%
-- US: 85-95%
-- Rest of world: 80-90%
+Consent rates vary widely by banner design and region; read yours from your CMP&#x27;s reports instead of assuming a figure.
 
 ### Implementation via GTM
 
@@ -892,7 +890,7 @@ Surface these findings without being asked:
 - Events firing on every page load with identical parameters: misconfigured trigger causing data inflation
 - No `user_id` parameter on authenticated events: cannot connect analytics to CRM or understand cohorts
 - GA4 conversion count differs from Google Ads by more than 15%: attribution window or deduplication issue
-- No consent mode in EU markets: legal exposure and 25-40% data underreporting
+- No consent mode in EU markets: legal exposure and under-reported EU data
 - All pages showing as `/(not set)`: SPA routing not handled properly
 - `utm_source` showing as `direct` for known paid campaigns: UTMs missing or being stripped by redirects
 
@@ -913,7 +911,7 @@ Surface these findings without being asked:
 
 | Symptom | Likely Cause | Resolution |
 |---------|-------------|------------|
-| GA4 shows 50% less traffic than expected after privacy changes | Client-side tracking blocked by ad blockers and ITP/ETP cookie expiry | Implement server-side GTM tagging — recovers 20-40% of lost attribution data within first quarter |
+| GA4 shows 50% less traffic than expected after privacy changes | Client-side tracking blocked by ad blockers and ITP/ETP cookie expiry | Implement server-side GTM tagging — recovers part of the lost attribution data (measure the recovery on your own account) |
 | Conversion counts differ between GA4 and Google Ads by &gt;15% | Attribution window mismatch or deduplication failure between pixel and CAPI | Align attribution windows across platforms and ensure matching `event_id` for deduplication |
 | Events fire in GTM Preview but do not appear in GA4 reports | Measurement ID mismatch, consent mode blocking, or data processing delay | Check Measurement ID in GA4 Configuration tag, verify consent state, wait 24-48 hours for standard reports |
 | UTM parameters show as (not set) in GA4 | UTMs stripped by redirects, social platform link wrappers, or internal links overwriting | Audit redirect chains, use UTM-safe shorteners, never tag internal links with UTMs |
@@ -927,9 +925,8 @@ Surface these findings without being asked:
 
 - All custom events follow consistent `noun_verb` snake_case naming convention with zero violations in schema audit
 - GA4 conversion counts match ad platform conversion counts within 10% variance
-- Server-side tracking recovers 20%+ of previously lost attribution data within 90 days of deployment
 - UTM parameter validation passes 100% on all active campaigns (no mixed case, no spaces, no missing required params)
-- Consent Mode v2 limits EU data loss to under 15% via behavioral modeling
+- Consent Mode v2 in Advanced mode, verified in GA4 (modeled data appears for EU traffic)
 - Event parameters contain zero PII violations as verified by automated schema checker
 - Data retention set to 14 months, internal traffic filtered, and cross-domain tracking verified
 
@@ -941,17 +938,49 @@ Surface these findings without being asked:
 
 **Out of Scope:** Product analytics platforms (Amplitude, Mixpanel), data warehouse configuration, custom ETL pipelines, mobile app tracking (Firebase), marketing attribution modeling (see marketing-analyst skill), A/B test statistical analysis (see ab-test-setup skill).
 
-**Limitations:** Server-side tracking requires a cloud-hosted GTM container (GCP, AWS, or third-party) with associated infrastructure costs. Privacy-first analytics with Consent Mode v2 produces modeled data for non-consented users — modeled data has 5-15% variance from actual. This skill does not make LLM or API calls; all validation is deterministic.
+**Limitations:** Server-side tracking requires a cloud-hosted GTM container (GCP, AWS, or third-party) with associated infrastructure costs. Privacy-first analytics with Consent Mode v2 produces modeled data for non-consented users — modeled data is an estimate, not a count. This skill does not make LLM or API calls; all validation is deterministic.
 
 ---
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/utm_validator.py` | Validate UTM parameters for consistency and naming conventions | `python scripts/utm_validator.py urls.csv --json` |
-| `scripts/event_schema_checker.py` | Validate event names and parameters against taxonomy, detect PII | `python scripts/event_schema_checker.py events.json --json` |
-| `scripts/funnel_drop_off_analyzer.py` | Analyze conversion funnels and identify biggest drop-off points | `python scripts/funnel_drop_off_analyzer.py --stages &quot;Visitors:10000,Signups:1200,Paid:120&quot;` |
+Three stdlib-only checkers. They read your files and print what they read, findings that quote your values, and a fix for each. No score is produced.
+
+| Script | Input | Use |
+|--------|-------|-----|
+| `scripts/utm_validator.py` | CSV with a `url` column or `utm_*` columns, or `--url` | Lowercase, spaces, missing source/medium/campaign, non-standard medium, UTMs on organic links |
+| `scripts/event_schema_checker.py` | JSON list of `{&quot;event&quot;, &quot;params&quot;}` | snake_case noun_verb names, required params per event, value without currency, PII in param names and values |
+| `scripts/funnel_drop_off_analyzer.py` | JSON `[{name, count}]` or `--stages &quot;A:100,B:40&quot;` | Stage conversion, drops above `--max-drop` (default 70, a heuristic), later stages larger than earlier ones (tracking error) |
+
+All accept `--format text|json` (`--json` is an alias). `event_schema_checker.py --generate-schema` prints the built-in SaaS taxonomy to customize, then pass it with `--schema`.
+
+### Example
+
+```bash
+python3 scripts/event_schema_checker.py assets/flawed_events.json
+```
+
+```
+Read: 5 events, 5 unique
+
+ERROR (8)
+  [signupCompleted #0] &#x27;signupCompleted&#x27; is not lowercase snake_case
+      fix: rename to &#x27;signup_completed&#x27;
+  [signupCompleted #0] parameter name &#x27;email&#x27; is a PII field
+      fix: remove &#x27;email&#x27; or send a hashed/internal id (e.g. user_id)
+  ...
+FIX 10 issue(s) (8 errors, 2 warnings, 4 PII)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (info notes allowed) |
+| 1 | Findings to fix (errors or warnings) |
+| 2 | Unusable input: missing or unreadable file, empty file, wrong shape, no recognised columns. One `BLOCKED: &lt;reason&gt;` line on stderr |
+
+Samples in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) are declared in `assets/contract.json`.
 
 ---
 
@@ -979,7 +1008,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Analytics Tracking&quot;**
-   - Description: &quot;End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setting up GTM, or auditing existing analytics.&quot;
+   - Description: &quot;Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use when building a tracking plan, validating a UTM sheet or event list before launch, finding where a funnel leaks, debugging missing events, or auditing existing analytics.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1244,13 +1273,13 @@ router.events.on(&#x27;routeChangeComplete&#x27;, (url) =&gt; {
 4. Set attribution model: Data-driven (if 50+ conversions/month), otherwise Last-click
 5. Conversion window: 30 days for lead gen, 90 days for high-consideration B2B
 
-**Enhanced Conversions:** Enable for 15-30% better conversion measurement. Sends hashed first-party data (email, phone) to match conversions that cookies miss.
+**Enhanced Conversions:** Enable it. Sends hashed first-party data (email, phone) to match conversions that cookies miss; compare reported conversions before and after to measure the lift on your own account.
 
 ### Meta (Facebook/Instagram)
 
 1. Install Meta Pixel base code via GTM
 2. Configure standard events: `PageView`, `Lead`, `CompleteRegistration`, `Purchase`
-3. Conversions API (CAPI): strongly recommended -- client-side pixel loses approximately 30% of conversions due to ad blockers and iOS App Tracking Transparency
+3. Conversions API (CAPI): strongly recommended -- a client-side pixel misses conversions blocked by ad blockers and iOS App Tracking Transparency (measure the gap by comparing pixel and CAPI counts in your own account)
 4. Deduplication: when using both pixel and CAPI, send the same `event_id` to prevent double-counting
 
 ### LinkedIn Insight Tag
@@ -1341,16 +1370,12 @@ Required for EU compliance and for maintaining data quality in consent-heavy mar
 | Setting | No Consent Mode | Basic | Advanced |
 |---------|----------------|-------|----------|
 | User declines cookies | Zero data | Zero data | Modeled data (GA4 estimates) |
-| Data quality impact | 25-40% data loss in EU | 25-40% data loss | 5-15% data loss |
+| Data quality impact | Data lost for every decliner | Data lost for every decliner | Modeled data fills part of the gap (size varies by site; no fixed figure) |
 | Implementation effort | None | Medium | Medium-High |
 
 **Recommendation:** Implement Advanced Consent Mode v2 via GTM with a CMP (Cookiebot, OneTrust, Usercentrics).
 
-**Expected consent rates by region:**
-- EU/EEA: 60-75%
-- UK: 70-80%
-- US: 85-95%
-- Rest of world: 80-90%
+Consent rates vary widely by banner design and region; read yours from your CMP&#x27;s reports instead of assuming a figure.
 
 ### Implementation via GTM
 
@@ -1433,7 +1458,7 @@ Surface these findings without being asked:
 - Events firing on every page load with identical parameters: misconfigured trigger causing data inflation
 - No `user_id` parameter on authenticated events: cannot connect analytics to CRM or understand cohorts
 - GA4 conversion count differs from Google Ads by more than 15%: attribution window or deduplication issue
-- No consent mode in EU markets: legal exposure and 25-40% data underreporting
+- No consent mode in EU markets: legal exposure and under-reported EU data
 - All pages showing as `/(not set)`: SPA routing not handled properly
 - `utm_source` showing as `direct` for known paid campaigns: UTMs missing or being stripped by redirects
 
@@ -1454,7 +1479,7 @@ Surface these findings without being asked:
 
 | Symptom | Likely Cause | Resolution |
 |---------|-------------|------------|
-| GA4 shows 50% less traffic than expected after privacy changes | Client-side tracking blocked by ad blockers and ITP/ETP cookie expiry | Implement server-side GTM tagging — recovers 20-40% of lost attribution data within first quarter |
+| GA4 shows 50% less traffic than expected after privacy changes | Client-side tracking blocked by ad blockers and ITP/ETP cookie expiry | Implement server-side GTM tagging — recovers part of the lost attribution data (measure the recovery on your own account) |
 | Conversion counts differ between GA4 and Google Ads by &gt;15% | Attribution window mismatch or deduplication failure between pixel and CAPI | Align attribution windows across platforms and ensure matching `event_id` for deduplication |
 | Events fire in GTM Preview but do not appear in GA4 reports | Measurement ID mismatch, consent mode blocking, or data processing delay | Check Measurement ID in GA4 Configuration tag, verify consent state, wait 24-48 hours for standard reports |
 | UTM parameters show as (not set) in GA4 | UTMs stripped by redirects, social platform link wrappers, or internal links overwriting | Audit redirect chains, use UTM-safe shorteners, never tag internal links with UTMs |
@@ -1468,9 +1493,8 @@ Surface these findings without being asked:
 
 - All custom events follow consistent `noun_verb` snake_case naming convention with zero violations in schema audit
 - GA4 conversion counts match ad platform conversion counts within 10% variance
-- Server-side tracking recovers 20%+ of previously lost attribution data within 90 days of deployment
 - UTM parameter validation passes 100% on all active campaigns (no mixed case, no spaces, no missing required params)
-- Consent Mode v2 limits EU data loss to under 15% via behavioral modeling
+- Consent Mode v2 in Advanced mode, verified in GA4 (modeled data appears for EU traffic)
 - Event parameters contain zero PII violations as verified by automated schema checker
 - Data retention set to 14 months, internal traffic filtered, and cross-domain tracking verified
 
@@ -1482,17 +1506,49 @@ Surface these findings without being asked:
 
 **Out of Scope:** Product analytics platforms (Amplitude, Mixpanel), data warehouse configuration, custom ETL pipelines, mobile app tracking (Firebase), marketing attribution modeling (see marketing-analyst skill), A/B test statistical analysis (see ab-test-setup skill).
 
-**Limitations:** Server-side tracking requires a cloud-hosted GTM container (GCP, AWS, or third-party) with associated infrastructure costs. Privacy-first analytics with Consent Mode v2 produces modeled data for non-consented users — modeled data has 5-15% variance from actual. This skill does not make LLM or API calls; all validation is deterministic.
+**Limitations:** Server-side tracking requires a cloud-hosted GTM container (GCP, AWS, or third-party) with associated infrastructure costs. Privacy-first analytics with Consent Mode v2 produces modeled data for non-consented users — modeled data is an estimate, not a count. This skill does not make LLM or API calls; all validation is deterministic.
 
 ---
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/utm_validator.py` | Validate UTM parameters for consistency and naming conventions | `python scripts/utm_validator.py urls.csv --json` |
-| `scripts/event_schema_checker.py` | Validate event names and parameters against taxonomy, detect PII | `python scripts/event_schema_checker.py events.json --json` |
-| `scripts/funnel_drop_off_analyzer.py` | Analyze conversion funnels and identify biggest drop-off points | `python scripts/funnel_drop_off_analyzer.py --stages &quot;Visitors:10000,Signups:1200,Paid:120&quot;` |
+Three stdlib-only checkers. They read your files and print what they read, findings that quote your values, and a fix for each. No score is produced.
+
+| Script | Input | Use |
+|--------|-------|-----|
+| `scripts/utm_validator.py` | CSV with a `url` column or `utm_*` columns, or `--url` | Lowercase, spaces, missing source/medium/campaign, non-standard medium, UTMs on organic links |
+| `scripts/event_schema_checker.py` | JSON list of `{&quot;event&quot;, &quot;params&quot;}` | snake_case noun_verb names, required params per event, value without currency, PII in param names and values |
+| `scripts/funnel_drop_off_analyzer.py` | JSON `[{name, count}]` or `--stages &quot;A:100,B:40&quot;` | Stage conversion, drops above `--max-drop` (default 70, a heuristic), later stages larger than earlier ones (tracking error) |
+
+All accept `--format text|json` (`--json` is an alias). `event_schema_checker.py --generate-schema` prints the built-in SaaS taxonomy to customize, then pass it with `--schema`.
+
+### Example
+
+```bash
+python3 scripts/event_schema_checker.py assets/flawed_events.json
+```
+
+```
+Read: 5 events, 5 unique
+
+ERROR (8)
+  [signupCompleted #0] &#x27;signupCompleted&#x27; is not lowercase snake_case
+      fix: rename to &#x27;signup_completed&#x27;
+  [signupCompleted #0] parameter name &#x27;email&#x27; is a PII field
+      fix: remove &#x27;email&#x27; or send a hashed/internal id (e.g. user_id)
+  ...
+FIX 10 issue(s) (8 errors, 2 warnings, 4 PII)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (info notes allowed) |
+| 1 | Findings to fix (errors or warnings) |
+| 2 | Unusable input: missing or unreadable file, empty file, wrong shape, no recognised columns. One `BLOCKED: &lt;reason&gt;` line on stderr |
+
+Samples in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) are declared in `assets/contract.json`.
 
 ---
 
@@ -1520,7 +1576,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Analytics Tracking&quot;**
-   - Description: &quot;End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy. Use when building a tracking plan, debugging missing events, setting up GTM, or auditing existing analytics.&quot;
+   - Description: &quot;Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links, event names/params/PII, and funnel drop-off. Use when building a tracking plan, validating a UTM sheet or event list before launch, finding where a funnel leaks, debugging missing events, or auditing existing analytics.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1581,7 +1637,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python marketing/analytics-tracking/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and analyze A/B tests: sample size, test duration, and statistical significance for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/app-store-optimization.html" class="skill-card" style="text-decoration:none"><h3>App Store Optimization</h3><p>App Store Optimization toolkit for researching keywords, optimizing metadata, and tracking...</p></a></div>
+  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/app-store-optimization.html" class="skill-card" style="text-decoration:none"><h3>App Store Optimization</h3><p>App Store Optimization toolkit for researching keywords, optimizing metadata, and tracking...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/marketing/analytics-tracking/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,0 +1,42 @@
+{
+ "portfolio": {
+  "total_invested": 800000,
+  "holdings": [
+   {
+    "name": "MegaCo Stake",
+    "type": "equity",
+    "sector": "technology",
+    "invested": 600000,
+    "current_value": 900000,
+    "liquidity": "illiquid",
+    "date_invested": "2023-05-01",
+    "stage": "growth"
+   },
+   {
+    "name": "AI Tools Inc",
+    "type": "equity",
+    "sector": "technology",
+    "invested": 150000,
+    "current_value": 120000,
+    "liquidity": "illiquid",
+    "date_invested": "2024-08-01",
+    "stage": "growth"
+   },
+   {
+    "name": "Mystery Fund",
+    "invested": 100000,
+    "date_invested": "2025-01-01"
+   },
+   {
+    "name": "Side Bet",
+    "type": "equity",
+    "sector": "technology",
+    "invested": 50000,
+    "current_value": 40000,
+    "liquidity": "illiquid",
+    "date_invested": "2025-03-01",
+    "stage": "growth"
+   }
+  ]
+ }
+}

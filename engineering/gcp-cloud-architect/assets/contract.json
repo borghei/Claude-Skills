@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/gcp_caf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/sound_workload.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gcp_caf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/gcp_caf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/malformed_workload.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gcp_caf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/sound_workload.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/malformed_workload.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--terraform",
+        "assets/sound_main.tf"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--terraform",
+        "assets/sample_main.tf"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--terraform",
+        "assets/malformed_main.tf"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gcp_architecture_validator.py",
+      "args": [
+        "--terraform",
+        "assets/sample_main.tf",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/gcp_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/sound_workload.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gcp_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gcp_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/malformed_workload.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gcp_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

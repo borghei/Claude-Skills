@@ -1,0 +1,229 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_rice_items.json",
+        "--framework",
+        "rice"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_rice_items.json",
+        "--framework",
+        "rice"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_rice_items.json",
+        "--framework",
+        "rice"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_rice_items.json",
+        "--framework",
+        "rice",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_ice_items.json",
+        "--framework",
+        "ice"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_ice_items.json",
+        "--framework",
+        "ice"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_ice_items.json",
+        "--framework",
+        "ice"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_ice_items.json",
+        "--framework",
+        "ice",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_opportunity_items.json",
+        "--framework",
+        "opportunity"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_opportunity_items.json",
+        "--framework",
+        "opportunity"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_opportunity_items.json",
+        "--framework",
+        "opportunity"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_opportunity_items.json",
+        "--framework",
+        "opportunity",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_moscow_items.json",
+        "--framework",
+        "moscow"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_moscow_items.json",
+        "--framework",
+        "moscow"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_moscow_items.json",
+        "--framework",
+        "moscow"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_moscow_items.json",
+        "--framework",
+        "moscow",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_weighted_items.json",
+        "--framework",
+        "weighted"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_weighted_items.json",
+        "--framework",
+        "weighted"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_weighted_items.json",
+        "--framework",
+        "weighted"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_weighted_items.json",
+        "--framework",
+        "weighted",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prioritization_scorer.py",
+      "args": [
+        "--demo",
+        "--framework",
+        "ice"
+      ],
+      "exit": 0
+    }
+  ]
+}

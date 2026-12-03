@@ -1,0 +1,9 @@
+{"popups": [
+ {"id": "cookie", "type": "cookie_consent", "format": "bottom_bar", "trigger": "entry", "show_on_mobile": true,
+  "max_per_session": 1, "cooldown_days": 365, "exclude_converted_users": true, "exclude_checkout_flow": true,
+  "decline_text": "Reject all", "close_button_visible": true, "captures_email": false, "target_pages": ["all"]},
+ {"id": "newsletter", "type": "lead_capture", "format": "slide_in", "trigger": "scroll_depth", "show_on_mobile": true,
+  "max_per_session": 1, "cooldown_days": 7, "exclude_converted_users": true, "exclude_checkout_flow": true,
+  "decline_text": "No thanks", "close_button_visible": true, "captures_email": true, "target_regions": ["gdpr"],
+  "compliance": {"consent_checkbox": true, "privacy_link": true, "data_purpose": true}, "target_pages": ["/blog"]}
+]}

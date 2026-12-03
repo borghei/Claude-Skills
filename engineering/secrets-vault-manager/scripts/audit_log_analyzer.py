@@ -281,13 +281,14 @@ def compute_stats(events: List[AuditEvent]) -> Dict:
     }
 
 
-def analyze_logs(events: List[AuditEvent], log_file: str) -> AnalysisReport:
-    """Run all analysis checks."""
+def analyze_logs(events: List[AuditEvent], log_file: str,
+                 bulk_threshold: int = 50, auth_threshold: int = 10) -> AnalysisReport:
+    """Run all analysis checks with the given bulk-read and failed-auth thresholds."""
     stats = compute_stats(events)
 
     all_alerts = []
-    all_alerts.extend(detect_failed_auth(events))
-    all_alerts.extend(detect_bulk_reads(events))
+    all_alerts.extend(detect_failed_auth(events, auth_threshold))
+    all_alerts.extend(detect_bulk_reads(events, bulk_threshold))
     all_alerts.extend(detect_root_token_usage(events))
     all_alerts.extend(detect_off_hours_access(events))
     all_alerts.extend(detect_unusual_paths(events))
@@ -342,6 +343,9 @@ def format_human(report: AnalysisReport) -> str:
             lines.append(f"    Recommendation: {alert.recommendation}")
 
     lines.append("\n" + "=" * 65)
+    n = len(report.alerts)
+    lines.append(f"FIX {n} alert(s): review each against change records" if n
+                 else "PASS: no alerts (fixed rules only; not proof of no misuse)")
     return "\n".join(lines)
 
 
@@ -366,14 +370,19 @@ def main():
         description="Audit Log Analyzer - Analyze vault audit logs for suspicious access"
     )
     parser.add_argument("--log-file", required=True, help="Path to vault audit log file (JSON format)")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
-                        help="Output format (default: human)")
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
+                        help="Output format (default: text; legacy alias: human)")
     parser.add_argument("--bulk-threshold", type=int, default=50,
-                        help="Threshold for bulk read detection (default: 50)")
+                        help="Read/list operations from one IP in a 10-minute window that raise a "
+                             "bulk-read alert (default: 50)")
     parser.add_argument("--auth-threshold", type=int, default=10,
-                        help="Threshold for failed auth detection (default: 10)")
+                        help="Failed auth/permission errors from one IP that raise an alert (default: 10)")
 
     args = parser.parse_args()
+    for flag, value in (("--bulk-threshold", args.bulk_threshold), ("--auth-threshold", args.auth_threshold)):
+        if value < 1:
+            print(f"Error: {flag} must be at least 1 (got {value})", file=sys.stderr)
+            sys.exit(2)
     path = Path(args.log_file)
 
     if not path.exists():
@@ -390,7 +399,8 @@ def main():
     if skipped:
         print(f"Warning: skipped {skipped} line(s) that are not Vault audit entries", file=sys.stderr)
 
-    report = analyze_logs(events, args.log_file)
+    report = analyze_logs(events, args.log_file,
+                          bulk_threshold=args.bulk_threshold, auth_threshold=args.auth_threshold)
 
     if args.format == "json":
         print(format_json(report))

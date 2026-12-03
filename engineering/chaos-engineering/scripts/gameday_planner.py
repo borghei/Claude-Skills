@@ -6,7 +6,7 @@ Given a target service, duration (half/full day), scenario list, and team size,
 emits a complete gameday plan: kickoff, role assignments, per-scenario blocks
 with timing, debrief slots, and a synthesis template.
 
-Stdlib only. Markdown or JSON output.
+Stdlib only. Text (markdown) or JSON output. Exit 0 clean, 1 findings, 2 unusable input.
 
 Usage:
     python3 gameday_planner.py --service search-api --duration half --scenarios pod-kill,latency
@@ -111,12 +111,19 @@ SCENARIO_CATALOG: dict[str, dict[str, str]] = {
 }
 
 
-def parse_scenario_list(s: str) -> list[str]:
-    items = [item.strip() for item in s.split(",")]
+class Bad(Exception):
+    pass
+
+
+def parse_scenario_list(s) -> list[str]:
+    items = [item.strip() for item in (s.split(",") if isinstance(s, str) else [str(x) for x in s])]
     invalid = [i for i in items if i and i not in SCENARIO_CATALOG]
     if invalid:
-        raise ValueError(f"Unknown scenarios: {', '.join(invalid)}. Available: {', '.join(SCENARIO_CATALOG)}")
-    return [i for i in items if i]
+        raise Bad(f"unknown scenarios: {', '.join(invalid)}. Available: {', '.join(SCENARIO_CATALOG)}")
+    items = [i for i in items if i]
+    if not items:
+        raise Bad("no scenarios given; pick ids from --list-scenarios")
+    return items
 
 
 @dataclass
@@ -141,6 +148,7 @@ class GamedayPlan:
     pre_gameday_checklist: list[str]
     debrief_template: list[str]
     metadata: dict[str, str] = field(default_factory=dict)
+    findings: list[dict[str, str]] = field(default_factory=list)
 
 
 def assign_roles(team_size: int) -> dict[str, str]:
@@ -208,14 +216,39 @@ def build_schedule(scenarios: list[str], duration_minutes: int) -> list[GamedayB
 
 def build_plan(args: argparse.Namespace) -> GamedayPlan:
     scenarios = parse_scenario_list(args.scenarios)
+    if not str(args.service).strip():
+        raise Bad("service name is empty")
+    if args.team_size < 1:
+        raise Bad(f"team size must be at least 1, got {args.team_size}")
     duration_minutes = 240 if args.duration == "half" else 480
     sched = build_schedule(scenarios, duration_minutes)
+    total = sched[-1].start_offset_min + sched[-1].duration_min
+    findings: list[dict[str, str]] = []
+    if total > duration_minutes:
+        fit = 1
+        while build_schedule(scenarios[: fit + 1], duration_minutes)[-1].start_offset_min + 10 <= duration_minutes and fit < len(scenarios):
+            fit += 1
+        findings.append({
+            "rule": "schedule fits the day (each scenario needs >= 60 min incl. recovery and debrief)",
+            "found": f"{len(scenarios)} scenarios need {total} min, {args.duration} day is {duration_minutes} min",
+            "fix": f"keep at most {fit} scenario(s) for a {args.duration} day, or use --duration full",
+        })
+    dupes = sorted({x for x in scenarios if scenarios.count(x) > 1})
+    if dupes:
+        findings.append({"rule": "duplicate scenarios", "found": ", ".join(dupes),
+                         "fix": "list each scenario id once; re-run a failed one in a later gameday"})
+    if args.env != "staging" and args.team_size <= 3:
+        findings.append({
+            "rule": "production needs separate roles (internal heuristic: operator, observer, on-call not combined)",
+            "found": f"--env {args.env} with --team-size {args.team_size}",
+            "fix": "run in staging with this team, or raise --team-size to 6 so the real on-call stays outside the exercise",
+        })
 
     return GamedayPlan(
         service=args.service,
         environment=args.env,
         duration_label=args.duration,
-        total_minutes=sched[-1].start_offset_min + sched[-1].duration_min,
+        total_minutes=total,
         scenario_count=len(scenarios),
         team_size=args.team_size,
         roles=assign_roles(args.team_size),
@@ -238,6 +271,7 @@ def build_plan(args: argparse.Namespace) -> GamedayPlan:
             "What's our maturity level after this exercise?",
         ],
         metadata={"generated_at": datetime.now(timezone.utc).isoformat()},
+        findings=findings,
     )
 
 
@@ -345,64 +379,81 @@ def render_markdown(plan: GamedayPlan) -> str:
     out.append("- Within 5 business days: scribe publishes full writeup")
     out.append("- Action items tracked in normal backlog with owners + due dates")
     out.append("- Schedule follow-up gameday in 3 months to re-run failed scenarios")
+    if plan.findings:
+        out.append("")
+        out.append("## Findings")
+        out.append("")
+        for f in plan.findings:
+            out.append(f"- {f['rule']}: found `{f['found']}`. Fix: {f['fix']}")
+        out.append("")
+        out.append(f"FIX {len(plan.findings)} issue{'s' if len(plan.findings) != 1 else ''}")
+    else:
+        out.append("")
+        out.append("PASS")
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Generate a chaos gameday agenda",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--service", help="Target service name (required unless --list-scenarios)")
-    p.add_argument(
-        "--duration",
-        choices=["half", "full"],
-        default="half",
-        help="half = 4h, full = 8h (default: half)",
-    )
-    p.add_argument(
-        "--scenarios",
-        help="Comma-separated scenario IDs (run --list-scenarios for catalog)",
-    )
-    p.add_argument(
-        "--env",
-        choices=["staging", "production-canary", "production"],
-        default="staging",
-        help="Target environment (default: staging)",
-    )
-    p.add_argument("--team-size", type=int, default=5, help="Team size — affects role assignments (default: 5)")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    p.add_argument("--list-scenarios", action="store_true", help="List all scenarios in catalog")
-    args = p.parse_args()
-    if not args.list_scenarios and not (args.service and args.scenarios):
-        p.error("--service and --scenarios are required (or use --list-scenarios)")
-    return args
+def load_spec(path: str) -> dict:
+    try:
+        d = json.loads(Path(path).read_text())
+    except (OSError, UnicodeDecodeError) as e:
+        raise Bad(f"cannot read {path}: {e}")
+    except ValueError as e:
+        raise Bad(f"{path} is not valid JSON: {e}")
+    if not isinstance(d, dict) or not d:
+        raise Bad(f"{path} must be a non-empty JSON object (service, scenarios, ...)")
+    return d
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Generate and sanity-check a chaos gameday plan",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--input", help="JSON spec: service, scenarios (list or comma string), duration, env, team_size")
+    p.add_argument("--service", help="target service name")
+    p.add_argument("--duration", choices=["half", "full"], help="half = 4h, full = 8h (default half)")
+    p.add_argument("--scenarios", help="comma-separated scenario ids; see --list-scenarios")
+    p.add_argument("--env", choices=["staging", "production-canary", "production"], help="default staging")
+    p.add_argument("--team-size", type=int, help="team size, affects roles (default 5)")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the plan to this file")
+    p.add_argument("--list-scenarios", action="store_true", help="list scenario ids")
+    try:
+        args = p.parse_args()
+    except SystemExit as e:
+        return 0 if e.code == 0 else 2
     if args.list_scenarios:
         print("Available scenarios:\n")
         for k, v in SCENARIO_CATALOG.items():
             print(f"  {k:<20} {v['name']}")
         return 0
     try:
+        spec = load_spec(args.input) if args.input else {}
+        for k in ("service", "scenarios", "duration", "env", "team_size"):
+            if getattr(args, k) is None and k in spec:
+                setattr(args, k, spec[k])
+        args.duration = args.duration or "half"
+        args.env = args.env or "staging"
+        args.team_size = 5 if args.team_size is None else args.team_size
+        if args.duration not in ("half", "full"):
+            raise Bad(f"duration must be half or full, got {args.duration!r}")
+        if args.env not in ("staging", "production-canary", "production"):
+            raise Bad(f"env must be staging, production-canary or production, got {args.env!r}")
+        if not isinstance(args.team_size, int) or isinstance(args.team_size, bool):
+            raise Bad("team_size must be an integer")
+        if not args.service or not args.scenarios:
+            raise Bad("service and scenarios are required (flags or --input spec)")
         plan = build_plan(args)
-    except ValueError as e:
+    except Bad as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if args.format == "json":
-        out = json.dumps(asdict(plan), indent=2, default=str)
-    else:
-        out = render_markdown(plan)
+    out = json.dumps(asdict(plan), indent=2, default=str) if (args.json or args.format == "json") else render_markdown(plan)
     if args.output:
-        Path(args.output).write_text(out)
-        print(f"wrote {args.output}", file=sys.stderr)
+        Path(args.output).write_text(out + "\n")
+        print(f"wrote {args.output}")
     else:
         print(out)
-    return 0
+    return 1 if plan.findings else 0
 
 
 if __name__ == "__main__":

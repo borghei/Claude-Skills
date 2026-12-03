@@ -233,6 +233,8 @@ def build_plan(path: str, target: Optional[str], corr_threshold: float,
 def output(rep: Dict[str, Any], fmt: str) -> None:
     """Print the report as JSON or as readable tables."""
     if fmt == "json":
+        rep = {**rep, "findings": findings(rep),
+               "verdict": "PASS" if not findings(rep) else f"FIX {len(findings(rep))} issue(s)"}
         print(json.dumps(rep, indent=2))
         return
     print(f"Feature profile: {rep['input']} ({rep['rows']} rows, {len(rep['columns'])} columns)\n")
@@ -259,9 +261,18 @@ def output(rep: Dict[str, Any], fmt: str) -> None:
     print("\nFeature plan:")
     for name, step in rep["plan"].items():
         print(f"  {name:<18}{step['action']:<10}{'; '.join(step['notes'])}")
+    n = len(findings(rep))
+    print(f"\n{'PASS: no leakage suspects or correlated pairs' if not n else f'FIX {n} issue(s): drop or review the flagged columns above'}")
 
 
-def main() -> None:
+def findings(rep: Dict[str, Any]) -> List[str]:
+    """Leakage suspects and highly correlated pairs: the things to act on before modeling."""
+    out = [f"leakage suspect: {c}" for c in (rep["target"] or {}).get("leakage_suspects", [])]
+    out += [f"correlated pair: {p['a']} ~ {p['b']} (r = {p['r']})" for p in rep["correlated_pairs"]]
+    return out
+
+
+def main() -> int:
     """Parse arguments, build the profile and plan, and report."""
     p = argparse.ArgumentParser(description="Profile a CSV and draft a keep/transform/drop plan.")
     p.add_argument("--input", "-i", help="CSV file with a header row")
@@ -276,7 +287,7 @@ def main() -> None:
     args = p.parse_args()
     if args.example:
         print(EXAMPLE)
-        return
+        return 0
     if not args.input:
         p.error("--input is required (or use --example)")
     target = Path(args.output) / "feature_plan.json" if args.output else None
@@ -294,7 +305,8 @@ def main() -> None:
         except OSError as exc:
             fail(f"ERROR: cannot write {target}: {exc}")
         print(f"Wrote {target}", file=sys.stderr)
+    return 1 if findings(rep) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

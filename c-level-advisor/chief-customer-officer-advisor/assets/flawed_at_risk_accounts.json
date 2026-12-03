@@ -1,0 +1,4 @@
+{"as_of":"2026-11-30","accounts":[
+{"id":"ACC-001","name":"Acme Inc","segment":"enterprise","arr_usd":250000,"health":"red","risk_drivers":["adoption-decline","sponsor-change"],"days_to_renewal":25,"last_touch_days_ago":75,"exec_sponsor_engaged":false,"support_open_p1":2},
+{"id":"ACC-002","name":"Globex","segment":"plg","arr_usd":4000,"health":"yellow","risk_drivers":["sponsor-change"],"days_to_renewal":200},
+{"id":"ACC-003","name":"Initech","segment":"mid-market","arr_usd":90000,"health":"red","risk_drivers":["competitive-threat"],"days_to_renewal":50,"last_touch_days_ago":10,"exec_sponsor_engaged":true,"support_open_p1":0}]}

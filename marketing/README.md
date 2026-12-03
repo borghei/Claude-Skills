@@ -1,1064 +1,263 @@
-# Marketing Team Skills Collection
+# Fix Your Marketing Copy, Pages and Funnel: Marketing Skills
 
-**41 marketing skills** for scaling tech companies: content, SEO/AEO and AI search, paid and conversational ads, email, social, CRO, analytics, brand and product marketing, plus AI-content disclosure compliance. The [Skills Catalog](#skills-catalog) lists all 41; the flagship skills are covered in depth below.
+Give Claude a landing page, a cold email, a post or a campaign export and get the exact lines at fault
+with a fix for each. 41 skills with stdlib Python tools that run offline on your own files; nothing is uploaded.
 
----
+## Try it in 60 seconds
 
-## 📚 Table of Contents
-
-- [Installation](#installation)
-- [Overview](#overview)
-- [Skills Catalog](#skills-catalog)
-- [Quick Start Guide](#quick-start-guide)
-- [Team Structure Recommendations](#team-structure-recommendations)
-- [Tech Stack Integration](#tech-stack-integration)
-- [Common Workflows](#common-workflows)
-- [Success Metrics](#success-metrics)
-- [ROI & Business Impact](#roi--business-impact)
-
----
-
-## ⚡ Installation
-
-### Whole domain (Claude Code plugin)
+Three wins from the repo root, on the bundled flawed samples (a fourth follows):
 
 ```bash
-# In Claude Code:
+# 1. Landing page: every weak CTA quoted with its position
+python3 marketing/landing-page-generator/scripts/cta_analyzer.py marketing/landing-page-generator/assets/flawed_landing_page.html
+
+# 2. Cold email: problems quoted, with a fix for each, before you hit send
+python3 marketing/cold-email/scripts/deliverability_checker.py marketing/cold-email/assets/flawed_email.txt
+
+# 3. Page copy: each weak line quoted with a rewrite from your own product words
+python3 marketing/copywriting/scripts/page_copy_auditor.py marketing/copywriting/assets/flawed_page.html
+
+# 4. Social profile: failed checks from your own 30-day numbers
+python3 marketing/social-media-manager/scripts/social_audit_scorer.py marketing/social-media-manager/assets/flawed_audit.json
+```
+
+Swap in your own file. All four exit `1` here because the samples are flawed on purpose.
+
+## Real output
+
+Verbatim from the commands above, trimmed with `...`.
+
+**1. Landing page CTAs** (`cta_analyzer.py`, exit 1):
+
+```
+  Score: 35/100 (F) | CTAs Found: 3
+  Placement: Above-fold: 0 | Mid-page: 0 | Bottom: 3
+
+  CTA Analysis:
+    "Learn more" | vague | bottom (94.5%) | Score: 20
+    "Explore" | vague | bottom (96.7%) | Score: 20
+    "Click here" | vague | bottom (97.8%) | Score: 20
+
+  Issues:
+    ! No CTA above the fold. Primary CTA must be visible without scrolling.
+    ! Vague CTA label: Learn more, Explore, Click here
+```
+
+**2. Cold email** (`deliverability_checker.py`, exit 1):
+
+```
+FIX 13 issue(s) (3 hard)
+...
+1. [hard] merge-tag: "Hi {{first_name}},"
+   unrendered token {{first_name}}. rule: an unrendered token tells the reader this is a mail merge
+   Fix: "Hi," (pass --first-name/--company to fill it)
+...
+```
+
+**3. Page copy** (`page_copy_auditor.py`, exit 1):
+
+```
+FIX 7 issues
+Read marketing/copywriting/assets/flawed_page.html: 82 words, 10 sentences, 0 H1, 2 CTA(s); product phrase: 'Stripe payouts', offer: trial
+
+Findings
+1. [high] headline-missing (line 6)
+   Quote: "Welcome to Ledgerline"
+   Why:   no H1 headline: the first thing a visitor reads is not marked as the headline
+   Fix:   <h1>Reconcile Stripe payouts [in N minutes / without the pain you remove]</h1>
+2. [high] cta-vague (line 9)
+   Quote: "Learn more"
+   Why:   vague label: it names an action but not what the visitor gets
+   Fix:   'See how Ledgerline handles Stripe payouts'
+```
+
+**4. Social profile** (`social_audit_scorer.py`, exit 1):
+
+```
+FIX 12 issues  social audit (linkedin): 2 of 14 checks passed
+Engagement rate: 1.2% (engagements ÷ impressions, reported average)
+...
+```
+
+Fix the findings and the sound samples pass: `deliverability_checker.py` on `assets/sample_email.txt`
+prints `PASS: no findings` and exits 0.
+
+## Which skill do I need?
+
+One command per skill, from the repo root. Replace `<file>` placeholders with your own file.
+
+| My job | Skill | One command |
+|---|---|---|
+| A/B test: how long must it run | `ab-test-setup` | `python3 marketing/ab-test-setup/scripts/sample_size_calculator.py --baseline 0.04 --mde 0.2 --daily-traffic 1500` |
+| Is my ad creative worn out | `ad-creative` | `python3 marketing/ad-creative/scripts/creative_fatigue_detector.py <campaign.json>` |
+| Will an AI answer engine quote my page | `aeo` | `python3 marketing/aeo/scripts/aeo_content_auditor.py <article.md>` |
+| Are my AI-generated assets labelled as required | `ai-content-disclosure` | `python3 marketing/ai-content-disclosure/scripts/disclosure_checker.py <manifest.json>` |
+| Will this page surface in AI search | `ai-seo` | `python3 marketing/ai-seo/scripts/content_scorer.py <page.md>` |
+| Are my GA4 events well-formed | `analytics-tracking` | `python3 marketing/analytics-tracking/scripts/event_schema_checker.py <events.json>` |
+| Fix my app store listing | `app-store-optimization` | `python3 marketing/app-store-optimization/scripts/metadata_optimizer.py <listing.json>` |
+| Is my brand consistent | `brand-guidelines` | `python3 marketing/brand-guidelines/scripts/brand_audit_scorer.py <audit.json>` |
+| Where do I sit against rivals | `brand-strategist` | `python3 marketing/brand-strategist/scripts/positioning_map_generator.py <map.json>` |
+| Which campaigns pay back | `campaign-analytics` | `python3 marketing/campaign-analytics/scripts/campaign_roi_calculator.py <campaigns.json>` |
+| Will this cold email land in the inbox | `cold-email` | `python3 marketing/cold-email/scripts/deliverability_checker.py <email.txt>` |
+| Does my brand voice hold up | `content-creator` | `python3 marketing/content-creator/scripts/brand_voice_analyzer.py <voice.md>` |
+| Does this read like AI wrote it | `content-humanizer` | `python3 marketing/content-humanizer/scripts/ai_pattern_detector.py <post.md>` |
+| Score headlines for a keyword | `content-production` | `python3 marketing/content-production/scripts/headline_analyzer.py <headlines.txt> --keyword "<keyword>"` |
+| Turn a topic list into a calendar | `content-strategy` | `python3 marketing/content-strategy/scripts/content_calendar_planner.py <topics.csv> --start 2027-01-04 --weeks 4` |
+| Lint ads that sit inside AI answers | `conversational-ads` | `python3 marketing/conversational-ads/scripts/answer_adjacent_copy_linter.py <ad_copy.json>` |
+| Edit a draft in focused passes | `copy-editing` | `python3 marketing/copy-editing/scripts/style_checker.py <draft.md>` |
+| Audit page copy, find weak lines | `copywriting` | `python3 marketing/copywriting/scripts/page_copy_auditor.py <page.html>` |
+| Where does my lifecycle sequence leak | `email-sequence` | `python3 marketing/email-sequence/scripts/sequence_mapper.py <sequence.json>` |
+| Will this HTML email hit spam | `email-template-builder` | `python3 marketing/email-template-builder/scripts/spam_score_checker.py <email.html>` |
+| Which growth experiment first | `growth-marketer` | `python3 marketing/growth-marketer/scripts/experiment_prioritizer.py <experiments.json>` |
+| Is my landing page ready to convert | `landing-page-generator` | `python3 marketing/landing-page-generator/scripts/conversion_checklist.py <page.html>` |
+| Go or no-go on a launch | `launch-strategy` | `python3 marketing/launch-strategy/scripts/launch_readiness_checker.py <checklist.json>` |
+| Do my cohorts retain | `marketing-analyst` | `python3 marketing/marketing-analyst/scripts/cohort_analyzer.py <cohorts.json>` |
+| Is my positioning doc complete | `marketing-context` | `python3 marketing/marketing-context/scripts/context_completeness_checker.py <context.md>` |
+| What does a customer cost me | `marketing-demand-acquisition` | `python3 marketing/marketing-demand-acquisition/scripts/calculate_cac.py <spend.csv> <conversions.csv> --max-cac 300` |
+| Rank my campaign ideas | `marketing-ideas` | `python3 marketing/marketing-ideas/scripts/idea_scorer.py <ideas.json>` |
+| Audit my martech stack | `marketing-ops` | `python3 marketing/marketing-ops/scripts/martech_stack_auditor.py <stack.json>` |
+| Which persuasion levers does my copy use | `marketing-psychology` | `python3 marketing/marketing-psychology/scripts/persuasion_auditor.py <copy.txt>` |
+| Why do we lose deals | `marketing-strategy-pmm` | `python3 marketing/marketing-strategy-pmm/scripts/win_loss_analyzer.py <deals.json>` |
+| Score ad copy before it runs | `paid-ads` | `python3 marketing/paid-ads/scripts/ad_copy_scorer.py <ads.json>` |
+| Is my page template safe to scale | `programmatic-seo` | `python3 marketing/programmatic-seo/scripts/template_scorer.py <template.html>` |
+| Is my JSON-LD valid | `schema-markup` | `python3 marketing/schema-markup/scripts/schema_validator.py <page.html>` |
+| Audit title, meta, headings, links | `seo-audit` | `python3 marketing/seo-audit/scripts/page_auditor.py <page.html>` |
+| Which keywords to target | `seo-specialist` | `python3 marketing/seo-specialist/scripts/keyword_analyzer.py --keywords <keywords.csv>` |
+| Is my sitemap clean | `site-architecture` | `python3 marketing/site-architecture/scripts/sitemap_analyzer.py --file <sitemap.xml>` |
+| What is my real engagement rate | `social-content` | `python3 marketing/social-content/scripts/engagement_calculator.py <posts.json>` |
+| Did this social campaign work | `social-media-analyzer` | `python3 marketing/social-media-analyzer/scripts/analyze_performance.py <campaign.json>` |
+| Is my social profile working | `social-media-manager` | `python3 marketing/social-media-manager/scripts/social_audit_scorer.py <audit.json>` |
+| Optimise a video title and description | `video-content-strategist` | `python3 marketing/video-content-strategist/scripts/video_seo_optimizer.py <video.json> --platform youtube` |
+| Which tweets beat my median | `x-twitter-growth` | `python3 marketing/x-twitter-growth/scripts/tweet_analyzer.py <tweets.csv>` |
+
+Run any tool with `--help` for every option. Most skills hold two to four tools; the table shows one each.
+
+## Agents: hand over the whole job
+
+The skills are tools you run. The agents run them in order, read the output and answer in one verdict.
+
+| Agent | Hand it | It does |
+|---|---|---|
+| `cs-content-strategist` | A landing page, article, headline or CTA list, saved HTML, sitemap, redirect map, brand voice sample or social export | Audits and rewrites page copy, article SEO, tag-level SEO and social content; every finding quoted with a paste-ready fix. Uses `copywriting`, `content-creator`, `seo-audit`, `social-media-manager`. |
+| `cs-growth-marketer` | A landing page HTML file, a cold email or send data, ad copy or campaign exports, spend and customer CSVs | Finds where the funnel leaks (page, inbox, ad, budget) and computes CAC from your spend. Uses `landing-page-generator`, `cold-email`, `paid-ads`, `marketing-demand-acquisition`. |
+| `cs-marketing-lead` | Your product, buyer, competitor and proof facts; a launch checklist; funnel or campaign exports | Builds positioning, messaging and launch plans from your own context document, checks readiness item by item, reads funnel, attribution and ROI data. Uses `marketing-strategy-pmm`, `launch-strategy`, `marketing-context`, `campaign-analytics`. |
+
+Install:
+
+```bash
+# Claude Code plugin: all marketing skills plus the agents
 /plugin marketplace add borghei/Claude-Skills
-/plugin install marketings@claude-code-skills
+/plugin install marketing-skills@claude-code-skills
+
+# or one agent with its skills, via the CLI
+npx @borghei/claude-skills add-agent cs-growth-marketer
+
+# or a single skill
+npx @borghei/claude-skills add cold-email
 ```
 
-### Individual skills (any assistant)
+Then ask in plain words: "Use cs-growth-marketer on `landing.html`: why is it not converting?"
+
+## Workflows
+
+**A. Landing page launch check (copy, CTA, conversion, speed).**
 
 ```bash
-npx @borghei/claude-skills add content-creator
-npx @borghei/claude-skills add marketing-demand-acquisition
-npx @borghei/claude-skills add marketing-strategy-pmm
-npx @borghei/claude-skills add app-store-optimization
-npx @borghei/claude-skills add social-media-analyzer
-npx @borghei/claude-skills add campaign-analytics
-npx @borghei/claude-skills add ai-content-disclosure
-npx @borghei/claude-skills add conversational-ads
+P=marketing/landing-page-generator/assets/flawed_landing_page.html
+python3 marketing/copywriting/scripts/page_copy_auditor.py marketing/copywriting/assets/flawed_page.html
+python3 marketing/landing-page-generator/scripts/cta_analyzer.py $P
+python3 marketing/landing-page-generator/scripts/conversion_checklist.py $P
+python3 marketing/landing-page-generator/scripts/page_speed_estimator.py $P
 ```
 
-The CLI auto-detects Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, Cline, Aider and Goose (`--to <target>` to force one). Browse every skill with `npx @borghei/claude-skills list --domain marketing`.
+Fix the copy first, then the CTAs, then the missing proof and risk-reversal items the checklist lists.
+Re-run each until it exits 0. The checklist only asks for logos, testimonials and numbers you can source; it
+never invents them.
 
-**Complete Installation Guide:** See [docs/INSTALLATION.md](../docs/INSTALLATION.md) for detailed instructions, troubleshooting, and manual installation.
+**B. Cold outbound (subject lines, deliverability, sequence).**
 
----
-
-## 🎯 Overview
-
-This marketing skills collection provides comprehensive marketing capabilities from content creation through demand generation and strategic product marketing.
-
-**What's Included:**
-- **41 skills** covering content, search, acquisition, analytics, brand, strategy and compliance
-- **8+ Python automation tools** for content analysis and optimization
-- **Comprehensive frameworks** for demand gen, SEO, and product marketing
-- **Platform-specific playbooks** for LinkedIn, Google, Meta, and organic channels
-
-**Ideal For:**
-- Solo marketers at Series A+ startups
-- Marketing teams scaling internationally
-- Product marketing and demand generation functions
-- Hybrid PLG/Sales-Led go-to-market motions
-
-**Key Benefits:**
-- ⚡ **40% time savings** on content creation and campaign planning
-- 🎯 **Consistent brand voice** across all channels
-- 📈 **SEO optimization** with measurable improvements
-- 🚀 **Faster market access** with proven frameworks
-
----
-
-## 📦 Skills Catalog
-
-All 41 marketing skills. Install one with `npx @borghei/claude-skills add <skill>`.
-
-#### Content & copy (7)
-
-| Skill | What it does |
-|---|---|
-| [`content-creator/`](content-creator/) | Create SEO-optimized marketing content with consistent brand voice, using a brand voice analyzer, SEO optimizer, and content frameworks |
-| [`content-strategy/`](content-strategy/) | Plan content strategy: content pillars, audience research, topic clustering, funnel mapping, and content audits |
-| [`content-production/`](content-production/) | Full content production pipeline from blank page to publish-ready piece: research, briefs, drafting, SEO, readability, and editorial gates |
-| [`content-humanizer/`](content-humanizer/) | Transform AI-generated content into human-sounding writing via AI pattern detection, rhythm restoration, and authenticity scoring |
-| [`copywriting/`](copywriting/) | Write persuasive marketing copy for homepages, landing, pricing, feature, and product pages using headline formulas, CTA frameworks, and… |
-| [`copy-editing/`](copy-editing/) | Systematic copy editing through focused passes (the Seven Sweeps Framework) covering clarity, voice, proof, specificity, and friction… |
-| [`video-content-strategist/`](video-content-strategist/) | Video content planning: content calendars, video SEO, platform formats, and performance analysis |
-
-#### SEO & AI search (7)
-
-| Skill | What it does |
-|---|---|
-| [`seo-specialist/`](seo-specialist/) | SEO covering technical SEO, content optimization, link building, keyword research, and search analytics |
-| [`seo-audit/`](seo-audit/) | Technical SEO auditing covering crawlability, indexation, Core Web Vitals, on-page optimization, and competitive gaps, with an 85-point… |
-| [`programmatic-seo/`](programmatic-seo/) | Programmatic page generation at scale using template-based SEO and data |
-| [`ai-seo/`](ai-seo/) | Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative engine optimization (GEO), citability… |
-| [`aeo/`](aeo/) | Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude, Perplexity, Gemini) in their answers |
-| [`schema-markup/`](schema-markup/) | Structured data implementation, validation, and optimization |
-| [`site-architecture/`](site-architecture/) | Information architecture, URL hierarchy, internal linking strategy, navigation design, and silo structure for websites |
-
-#### Paid & conversational ads (3)
-
-| Skill | What it does |
-|---|---|
-| [`paid-ads/`](paid-ads/) | Plan, execute, and optimize paid ad campaigns across Google, Meta, LinkedIn, Twitter/X, and TikTok, covering targeting, budget, bid… |
-| [`ad-creative/`](ad-creative/) | Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format specs, headline formulas, and A/B testing |
-| [`conversational-ads/`](conversational-ads/) | Plan, write and measure ads inside AI assistants and AI search (ChatGPT Ads, Google AI Overviews and AI Mode, Microsoft Copilot) |
-
-#### Demand gen, growth & launch (8)
-
-| Skill | What it does |
-|---|---|
-| [`marketing-demand-acquisition/`](marketing-demand-acquisition/) | Multi-channel demand generation, paid media optimization, SEO strategy, and partnership programs for Series A+ startups |
-| [`growth-marketer/`](growth-marketer/) | Growth marketing covering experimentation, funnel optimization, acquisition channels, retention, and viral growth |
-| [`launch-strategy/`](launch-strategy/) | Plan and execute product launches and feature announcements: phased plans (alpha, beta, GA), channel strategy, Product Hunt playbooks,… |
-| [`marketing-ideas/`](marketing-ideas/) | Library of 139+ proven marketing strategies organized by category, stage, budget, and timeline across content, SEO, paid, social, email,… |
-| [`marketing-psychology/`](marketing-psychology/) | Apply behavioral psychology, cognitive biases, and 70+ mental models to marketing for conversion optimization, pricing, copy, and campaigns |
-| [`landing-page-generator/`](landing-page-generator/) | Generate high-converting landing pages with page structure, copy frameworks (PAS, AIDA, BAB), CTA strategy, SEO meta, and Core Web… |
-| [`ab-test-setup/`](ab-test-setup/) | Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments |
-| [`app-store-optimization/`](app-store-optimization/) | App Store Optimization toolkit for researching keywords, optimizing metadata, and tracking mobile app performance on Apple App Store and… |
-
-#### Email & outreach (3)
-
-| Skill | What it does |
-|---|---|
-| [`email-sequence/`](email-sequence/) | Design and write email automation sequences (welcome/onboarding, nurture, re-engagement, trial expiration, sales) for SaaS and B2B, with… |
-| [`email-template-builder/`](email-template-builder/) | Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization |
-| [`cold-email/`](cold-email/) | Write and optimize B2B cold email outreach sequences that get replies, covering personalization, follow-up cadence, deliverability, and… |
-
-#### Social (4)
-
-| Skill | What it does |
-|---|---|
-| [`social-content/`](social-content/) | Create social media content across LinkedIn, Twitter/X, Instagram, TikTok, and Facebook with platform formats, hook formulas, and… |
-| [`social-media-manager/`](social-media-manager/) | Strategic social media management for B2B SaaS: platform selection, content pillars, editorial calendars, community engagement, and… |
-| [`social-media-analyzer/`](social-media-analyzer/) | Social media campaign analysis and performance tracking that calculates engagement rates, ROI, and cross-platform benchmarks |
-| [`x-twitter-growth/`](x-twitter-growth/) | This skill should be used when the user asks to "analyze tweets", "grow on Twitter", "build Twitter threads", "optimize X posting… |
-
-#### Analytics & ops (5)
-
-| Skill | What it does |
-|---|---|
-| [`analytics-tracking/`](analytics-tracking/) | End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy, conversion tracking, and UTM strategy |
-| [`campaign-analytics/`](campaign-analytics/) | Analyzes campaign performance with multi-touch attribution, funnel conversion, and ROI calculation for marketing optimization |
-| [`marketing-analyst/`](marketing-analyst/) | Marketing analytics covering campaign analysis, attribution and marketing mix modeling, ROI measurement, and performance reporting |
-| [`marketing-ops/`](marketing-ops/) | Central marketing operations hub for MarTech stack, automation, attribution, campaign orchestration, and skill routing |
-| [`marketing-context/`](marketing-context/) | Create and maintain the foundational context doc (positioning, ICP, competitive landscape, brand voice, customer language) that other… |
-
-#### Brand & product marketing (3)
-
-| Skill | What it does |
-|---|---|
-| [`brand-strategist/`](brand-strategist/) | Brand strategy covering positioning, identity, brand architecture, messaging frameworks, and governance |
-| [`brand-guidelines/`](brand-guidelines/) | Build and enforce brand identity systems: visual identity, voice and tone, typography, color, and cross-channel consistency |
-| [`marketing-strategy-pmm/`](marketing-strategy-pmm/) | Product marketing skill for positioning, GTM strategy, competitive intelligence, and product launches |
-
-#### Compliance (1)
-
-| Skill | What it does |
-|---|---|
-| [`ai-content-disclosure/`](ai-content-disclosure/) | Check AI-generated marketing content and reviews for required disclosures under the EU AI Act, FTC rules and platform AI-label policies |
-
-### Flagship skill deep dives
-
-### 1. Content Creator
-**Package:** `content-creator.zip` | **Status:** ✅ Production Ready | **Version:** 1.0
-
-**Purpose:** Transform content creation with professional-grade brand voice analysis, SEO optimization, and platform-specific best practices.
-
-**What's Included:**
-
-**Python Automation Tools:**
-- **Brand Voice Analyzer** (`brand_voice_analyzer.py`) - Analyze text for tone, formality, and readability
-  - Flesch Reading Ease scoring
-  - Tone and formality analysis
-  - Sentence structure recommendations
-  - JSON and human-readable output
-  - Usage: `python scripts/brand_voice_analyzer.py content.txt [json]`
-
-- **SEO Optimizer** (`seo_optimizer.py`) - Comprehensive SEO scoring and optimization
-  - Keyword density analysis (primary, secondary, LSI)
-  - Content structure evaluation
-  - Meta tag suggestions (title, description, OG tags)
-  - SEO score (0-100) with actionable recommendations
-  - Usage: `python scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords"`
-
-**Knowledge Bases:**
-- `brand_guidelines.md` - Voice framework with 5 personality archetypes (Expert, Friend, Innovator, Guide, Motivator)
-- `content_frameworks.md` - 15+ templates (blog posts, email, social, video scripts, case studies)
-- `social_media_optimization.md` - Platform-specific guides for LinkedIn, Twitter/X, Instagram, Facebook, TikTok
-
-**Templates:**
-- Content calendar template
-- Brand voice samples
-- Content type checklists
-
-**Core Workflows:**
-1. Brand voice development and consistency
-2. SEO-optimized content creation
-3. Platform-specific social media content
-4. Content calendar planning and execution
-
-**Learn More:** [content-creator/SKILL.md](content-creator/SKILL.md)
-
----
-
-### 2. Marketing Demand & Acquisition
-**Package:** `marketing-demand-acquisition.zip` | **Status:** ✅ Production Ready | **Version:** 1.0
-
-**Purpose:** Expert demand generation, paid media, SEO, and partnerships for Series A+ startups scaling internationally.
-
-**What's Included:**
-
-**Role Coverage:**
-- Demand Generation Manager - Multi-channel campaigns, pipeline generation
-- Paid Media/Performance Marketer - Paid search/social/display optimization
-- SEO Manager - Organic acquisition and technical SEO
-- Affiliate/Partnerships Manager - Co-marketing and channel partnerships
-
-**Python Automation Tools:**
-- `calculate_cac.py` - Calculate channel-specific and blended Customer Acquisition Cost
-
-**Core Frameworks:**
-- Full-funnel strategy (TOFU → MOFU → BOFU)
-- Channel playbooks (LinkedIn, Google Ads, Meta, SEO, Partnerships)
-- HubSpot campaign tracking and attribution
-- International expansion tactics (EU vs. US vs. Canada)
-- A/B testing and experimentation frameworks
-
-**Platform-Specific Playbooks:**
-- **LinkedIn Ads** - B2B priority #1, targeting strategies
-- **Google Search** - High-intent keyword capture
-- **Meta Ads** - SMB and lower ACV segments
-- **SEO** - Organic long-term growth
-- **Partnerships** - Co-marketing and affiliate programs
-
-**Benchmarks (B2B SaaS Series A):**
-- LinkedIn CAC: $150-$400
-- Google CAC: $80-$250
-- SEO CAC: $50-$150
-- MQL→SQL: 10-25%
-- Blended CAC target: <$300
-
-**Tech Stack Integration:**
-- HubSpot CRM (campaign tracking, attribution, workflows)
-- Google Analytics 4 (traffic analysis, conversion tracking)
-- Google Search Console (keyword performance)
-- LinkedIn Campaign Manager, Google Ads, Meta Ads
-
-**Core Workflows:**
-1. Multi-channel demand generation campaigns
-2. Paid media optimization and budget allocation
-3. SEO strategy and organic growth
-4. Partnership program development
-
-**Learn More:** [marketing-demand-acquisition/SKILL.md](marketing-demand-acquisition/SKILL.md)
-
----
-
-### 3. Marketing Strategy & Product Marketing
-**Package:** `marketing-strategy-pmm.zip` | **Status:** ✅ Production Ready | **Version:** 1.0
-
-**Purpose:** Product marketing, positioning, GTM strategy, and competitive intelligence for product launches and market expansion.
-
-**What's Included:**
-
-**Role Coverage:**
-- Product Marketing Manager - Positioning, messaging, competitive intel
-- GTM Strategy Lead - Launch planning, market entry
-- Competitive Intelligence - Market analysis, battlecards
-- Sales Enablement - Training, assets, win/loss analysis
-
-**Core Frameworks:**
-- **ICP Definition** - Firmographics + psychographics analysis
-- **Positioning** - April Dunford positioning methodology
-- **Messaging Hierarchy** - 4-level messaging framework
-- **Competitive Analysis** - 3-tier battlecard system
-- **GTM Motion Types** - PLG, Sales-Led, and Hybrid strategies
-- **Launch Tiers** - Tier 1/2/3 based on business impact
-
-**Playbooks & Templates:**
-- 90-day product launch plan
-- International market entry strategy (5 phases)
-- Sales enablement program design
-- Win/loss analysis framework
-- Competitive battlecard template
-- Quarterly business review structure
-
-**Market Entry Guidance:**
-- US market expansion strategies
-- UK/European market entry
-- DACH region (Germany, Austria, Switzerland)
-- Canada market positioning
-- Localization requirements
-
-**Core Workflows:**
-1. Product positioning and messaging development
-2. GTM strategy and launch planning
-3. Competitive intelligence and battlecards
-4. International market expansion
-5. Sales enablement and training
-
-**Learn More:** [marketing-strategy-pmm/SKILL.md](marketing-strategy-pmm/SKILL.md)
-
----
-
-## 🚀 Quick Start Guide
-
-### For Solo Marketers at Series A Startups
-
-If you're the first marketer or wearing multiple hats, here's your recommended approach:
-
-**Week 1: Foundation**
-1. Upload all 3 skills to Claude
-2. Start with **marketing-strategy-pmm**: Define ICP, positioning, messaging
-3. Use **content-creator**: Establish brand voice and content guidelines
-4. Test skills with: "Create our positioning framework for [product] targeting [ICP]"
-
-**Week 2: Content & Acquisition**
-1. Use **content-creator**: Build content calendar and initial assets
-2. Use **marketing-demand-acquisition**: Plan channel strategy and budget
-3. Test with: "Plan my Q1 acquisition strategy with $50k/month budget"
-
-**Week 3-4: Execution**
-1. Launch campaigns using demand-acquisition playbooks
-2. Create content using content-creator frameworks
-3. Monitor and optimize using provided benchmarks
-
-### For Marketing Teams
-
-**Content Marketing Role:**
-→ Focus on **content-creator** skill
-- Brand voice analysis and consistency
-- SEO optimization for all content
-- Social media content strategies
-- Content calendar management
-
-**Demand Generation Role:**
-→ Focus on **marketing-demand-acquisition** skill
-- Multi-channel campaign planning
-- Paid media optimization
-- SEO and organic growth
-- Partnership program management
-
-**Product Marketing Role:**
-→ Focus on **marketing-strategy-pmm** skill
-- Positioning and messaging
-- Competitive intelligence
-- GTM strategy and launches
-- Sales enablement
-
----
-
-## 👥 Team Structure Recommendations
-
-### Startup (1-2 people)
-
-**Solo Marketer (Generalist):**
-- Uses all 3 skills for complete marketing coverage
-- Focus: 40% demand gen, 30% content, 30% product marketing
-- Tools: HubSpot + Google Analytics + Claude with all skills
-
-**Key Activities:**
-- Define positioning and ICP (Strategy skill)
-- Build content engine (Content skill)
-- Launch paid campaigns (Demand skill)
-- Enable sales team (Strategy skill)
-
----
-
-### Scale-Up (3-5 people)
-
-**Recommended Team:**
-1. **Head of Marketing** - Strategy, team leadership (uses Strategy skill)
-2. **Demand Gen Manager** - Campaigns, paid media (uses Demand skill)
-3. **Content Marketing Manager** - Content creation, SEO (uses Content skill)
-4. **Product Marketing Manager** - Positioning, launches (uses Strategy skill)
-
-**Workflow:**
-- PMM defines positioning → Content creates assets → Demand generates pipeline
-- Weekly sync on campaign performance and optimization
-- Monthly planning for launches and market expansion
-
----
-
-### Enterprise (6-10+ people)
-
-**Full Marketing Team:**
-1. **VP/Head of Marketing** - Overall strategy
-2. **Product Marketing (×2)** - Positioning, competitive intel, launches
-3. **Demand Generation (×2)** - Multi-channel campaigns
-4. **Content Marketing (×2)** - Content creation, SEO
-5. **Paid Media Specialist** - Paid channel optimization
-6. **Marketing Operations** - HubSpot, analytics, reporting
-
-**Skill Distribution:**
-- Product Marketing team: Strategy skill
-- Demand Gen team: Demand skill
-- Content team: Content skill
-- All teams: Access to all skills for cross-functional work
-
----
-
-## 🔧 Tech Stack Integration
-
-### Core Marketing Stack
-
-**CRM & Automation:**
-- HubSpot (primary) - Campaign tracking, lead scoring, attribution
-- Salesforce - For enterprise sales-led motions
-- Marketo - For complex marketing automation
-
-**Analytics & Tracking:**
-- Google Analytics 4 - Traffic and conversion analysis
-- Google Tag Manager - Event tracking
-- Mixpanel/Amplitude - Product analytics (for PLG)
-
-**Paid Media Platforms:**
-- LinkedIn Campaign Manager - B2B primary channel
-- Google Ads - Search and display
-- Meta Business Manager - Facebook and Instagram
-- Twitter/X Ads - Tech audience reach
-
-**SEO & Content:**
-- Semrush/Ahrefs - Keyword research and competitive analysis
-- Google Search Console - Organic performance
-- Surfer SEO/Clearscope - Content optimization
-
-**Content Creation:**
-- Claude + Marketing Skills - AI-powered content creation
-- Canva - Visual design
-- Grammarly - Writing assistance
-
-**Collaboration:**
-- Slack - Team communication
-- Notion/Confluence - Documentation
-- Figma - Design collaboration
-
----
-
-## 📋 Common Workflows
-
-### Workflow 1: New Product Launch
-
-**Phase 1: Strategy (Week 1)**
-```
-Use marketing-strategy-pmm skill:
-1. "Define ICP for [new product] in [target market]"
-2. "Create positioning using April Dunford method for [product] vs [competitors]"
-3. "Build a Tier 1 launch plan for [product]"
-4. "Design sales enablement assets for [product]"
-```
-
-**Phase 2: Content (Week 2-3)**
-```
-Use content-creator skill:
-1. "Create launch announcement blog post with SEO optimization for '[keyword]'"
-2. "Generate social media content calendar for 30-day launch"
-3. "Write email sequences for launch (awareness → consideration → conversion)"
-4. "Analyze brand voice consistency across all launch assets"
-```
-
-**Phase 3: Acquisition (Week 3-4)**
-```
-Use marketing-demand-acquisition skill:
-1. "Plan paid media strategy for launch with $30k budget"
-2. "Create LinkedIn campaign targeting [ICP] for product launch"
-3. "Set up HubSpot campaign tracking and attribution"
-4. "Build partnership co-marketing plan for launch amplification"
-```
-
-**Phase 4: Optimization (Ongoing)**
-```
-Use all skills:
-1. "Analyze launch performance and recommend optimizations"
-2. "Update positioning based on market feedback" (Strategy)
-3. "Optimize content based on SEO performance" (Content)
-4. "Adjust paid media budget allocation" (Demand)
-```
-
----
-
-### Workflow 2: International Market Expansion
-
-**Pre-Launch Research:**
-```
-marketing-strategy-pmm:
-"Analyze market entry requirements for expanding into [Germany/UK/US]"
-"What localization is needed for messaging and positioning?"
-"Create competitive landscape analysis for [target market]"
-```
-
-**Content Localization:**
-```
-content-creator:
-"Adapt our brand voice for [European/US] audience"
-"Create localized content calendar for [target market]"
-"Optimize content for local search engines and platforms"
-```
-
-**Acquisition Strategy:**
-```
-marketing-demand-acquisition:
-"Build acquisition plan for [target market] with $[budget]"
-"Which paid channels work best in [market]?"
-"Set up HubSpot for multi-market attribution"
-```
-
----
-
-### Workflow 3: Monthly Demand Generation
-
-**Week 1: Planning**
-```
-marketing-demand-acquisition:
-"Review last month's channel performance and recommend budget allocation for next month"
-"Plan campaigns for Month+1: budget $[X], goal: [Y] SQLs"
-```
-
-**Week 2-3: Content Creation**
-```
-content-creator:
-"Create campaign content: blog post, social posts, email sequences"
-"Optimize all content for SEO targeting '[keywords]'"
-"Analyze brand voice consistency across campaign assets"
-```
-
-**Week 4: Launch & Optimize**
-```
-marketing-demand-acquisition:
-"Set up HubSpot campaigns and attribution"
-"Launch paid media across LinkedIn and Google"
-"Monitor performance and optimize weekly"
-```
-
----
-
-### Workflow 4: Competitive Battlecard Creation
-
-**Research Phase:**
-```
-marketing-strategy-pmm:
-"Analyze [Competitor X] - features, pricing, positioning, target customers"
-"Identify our key differentiators vs [Competitor X]"
-"Research their recent product launches and messaging changes"
-```
-
-**Battlecard Development:**
-```
-marketing-strategy-pmm:
-"Create competitive battlecard for [Competitor X]"
-"Include: positioning, pricing, strengths/weaknesses, how to win"
-"Develop objection handling for their main advantages"
-```
-
-**Sales Enablement:**
-```
-marketing-strategy-pmm:
-"Turn battlecard into sales training module"
-"Create demo script showing our advantages"
-"Build ROI calculator comparing us to [Competitor X]"
-```
-
----
-
-## 📊 Success Metrics & KPIs
-
-### Content Marketing Metrics
-
-**Content Quality:**
-- Brand voice consistency: >90% (measured by brand_voice_analyzer.py)
-- SEO score: >75/100 (measured by seo_optimizer.py)
-- Reading ease: 60-70 (Standard readability)
-- Content production time: -40% vs baseline
-
-**Content Performance:**
-- Organic sessions: Month-over-month growth
-- Keyword rankings: Top 3 for priority keywords
-- Engagement rate: >3% on social media
-- Content-assisted conversions: Track in GA4
-
----
-
-### Demand Generation Metrics
-
-**Acquisition Efficiency:**
-- Blended CAC: <$300 (B2B SaaS)
-- MQL→SQL conversion: 10-25%
-- Marketing-sourced pipeline %: >50%
-- Channel efficiency ratio: ROAS >3:1
-
-**Channel Performance:**
-- LinkedIn CAC: $150-$400
-- Google Search CAC: $80-$250
-- SEO/Organic CAC: $50-$150
-- Partnership CAC: $100-$200
-
-**Pipeline Impact:**
-- Monthly MQLs: Track growth
-- Monthly SQLs: Track growth
-- Marketing-sourced pipeline $: >50% of total
-- Pipeline velocity: Speed to close
-
----
-
-### Product Marketing Metrics
-
-**Market Impact:**
-- Win rate vs key competitors: >30%
-- Sales cycle length: Reduction over time
-- Average deal size: Growth over time
-- Product adoption rate: Post-launch metrics
-
-**Enablement Effectiveness:**
-- Sales team skill confidence: >80%
-- Battlecard usage rate: >90%
-- Demo-to-opportunity rate: >30%
-- Competitive win rate: Track by competitor
-
-**Launch Performance:**
-- Launch-driven pipeline $: Measure per launch
-- Time to first customer: <30 days post-launch
-- Product awareness lift: Survey-based
-- Market positioning clarity: Customer feedback
-
----
-
-## 💰 ROI & Business Impact
-
-### Time Savings (Per Month)
-
-**Content Creator Skill:**
-- Content creation: 40 hours saved (3hrs → 1.5hrs per piece × 20 pieces)
-- SEO optimization: 20 hours saved (2hrs → 30min per piece × 20 pieces)
-- Social media planning: 15 hours saved
-- **Subtotal: 75 hours/month**
-
-**Demand Acquisition Skill:**
-- Campaign planning: 20 hours saved (better frameworks)
-- Channel optimization: 15 hours saved (clear playbooks)
-- Reporting and analysis: 10 hours saved (automated dashboards)
-- **Subtotal: 45 hours/month**
-
-**Strategy/PMM Skill:**
-- Positioning development: 30 hours saved (proven frameworks)
-- Competitive intelligence: 20 hours saved (systematic approach)
-- Launch planning: 25 hours saved (90-day playbooks)
-- Sales enablement: 15 hours saved (ready templates)
-- **Subtotal: 90 hours/month**
-
-**Total Time Savings: 210 hours/month**
-
----
-
-### Financial Impact
-
-**Direct Cost Savings:**
-- Reduced outsourcing: $5,000/month (content creation)
-- Reduced agency fees: $3,000/month (paid media guidance)
-- Reduced tools: $1,000/month (replaced with better approaches)
-- **Subtotal: $9,000/month savings**
-
-**Productivity Value:**
-- 210 hours saved @ $100/hour: $21,000/month
-- Faster execution value: $10,000/month
-- **Subtotal: $31,000/month value**
-
-**Revenue Impact:**
-- Better conversion (+25%): $15,000/month
-- Improved win rate (+20%): $20,000/month
-- Faster market entry: $25,000/month opportunity value
-- **Subtotal: $60,000/month revenue impact**
-
-**Total Monthly Value: $100,000**
-**Annual ROI: $1.2M per organization**
-
----
-
-### Quality Improvements
-
-**Brand Consistency:**
-- Before: 60% consistency across content
-- After: 95% consistency (measured by analyzer)
-- Impact: Stronger brand recognition
-
-**SEO Performance:**
-- Before: Average SEO score 65/100
-- After: Average SEO score 85/100
-- Impact: +40% organic traffic over 90 days
-
-**Campaign Effectiveness:**
-- Better targeting: +30% MQL→SQL conversion
-- Optimized messaging: +25% CTR improvement
-- Faster execution: 2x campaign velocity
-
-**Market Access:**
-- Faster time-to-market: -40% for new products
-- Higher launch success: +50% first-month adoption
-- Better positioning: +35% competitive win rate
-
----
-
-## 🌍 International Expansion Order (Recommended)
-
-For Series A+ startups expanding globally:
-
-| Phase | Market | Timeline | Budget % | ARR Target |
-|-------|--------|----------|----------|------------|
-| 1 | 🇺🇸 **United States** | Months 1-6 | 50% | $1M |
-| 2 | 🇬🇧 **United Kingdom** | Months 4-9 | 20% | $500K |
-| 3 | 🇩🇪 **DACH** (Germany, Austria, Switzerland) | Months 7-12 | 15% | $300K |
-| 4 | 🇫🇷 **France** | Months 10-15 | 10% | $200K |
-| 5 | 🇨🇦 **Canada** | Months 7-12 | 5% | $100K |
-
-**Localization Requirements:**
-- **UK:** Minimal (language same, minor spelling differences)
-- **DACH:** Moderate (German language, formal business culture)
-- **France:** High (French language required, different buying behavior)
-- **Canada:** Minimal (bilingual consideration for Quebec)
-
----
-
-## 🎯 Skill Selection Guide
-
-### Use Content Creator When:
-- Creating any marketing content (blog, social, email, video)
-- Analyzing brand voice consistency
-- Optimizing content for SEO
-- Building content calendars
-- Establishing brand guidelines
-- Training team on brand voice
-
-### Use Marketing Demand & Acquisition When:
-- Planning demand generation campaigns
-- Optimizing paid media channels
-- Building SEO strategies
-- Setting up HubSpot campaigns
-- Allocating marketing budget
-- Establishing partnership programs
-- Analyzing channel performance
-- International acquisition planning
-
-### Use Marketing Strategy & PMM When:
-- Defining ICP and target personas
-- Developing product positioning
-- Creating messaging frameworks
-- Planning product launches
-- Conducting competitive analysis
-- Entering new markets
-- Building sales enablement programs
-- Analyzing win/loss data
-- Planning GTM strategy
-
-### Combine All Skills When:
-- Planning complete product launches
-- Entering new international markets
-- Developing annual marketing strategy
-- Building marketing function from scratch
-- Major rebranding or repositioning initiatives
-
----
-
-## 📖 Training & Onboarding
-
-### For New Marketing Team Members
-
-**Day 1: Strategic Foundation**
-1. Upload all 3 skills to Claude
-2. Read this README completely
-3. Ask Claude: "Explain our ICP, positioning, and GTM motion using the marketing skills"
-4. Review existing content for brand voice patterns
-
-**Week 1: Learn the Tools**
-1. Run `brand_voice_analyzer.py` on existing content
-2. Run `seo_optimizer.py` on 3-5 recent blog posts
-3. Review content frameworks and templates
-4. Study demand gen playbooks for key channels
-
-**Week 2: Create with Guidance**
-1. Create first content piece with Claude + content-creator skill
-2. Plan first campaign with demand-acquisition skill
-3. Update competitive battlecard with strategy-pmm skill
-4. Get feedback from team lead
-
-**Week 3-4: Independent Execution**
-1. Own content calendar execution
-2. Manage ongoing campaigns
-3. Contribute to launches and competitive intel
-4. Regular optimization based on performance
-
----
-
-## 🔄 Continuous Improvement
-
-### Monthly Skill Reviews
-
-**Content Creator:**
-- Analyze SEO score trends
-- Review brand voice consistency metrics
-- Update content frameworks based on performance
-- Add new platform best practices
-
-**Demand Acquisition:**
-- Review CAC trends by channel
-- Update budget allocation recommendations
-- Refine targeting based on conversion data
-- Add new channel playbooks as needed
-
-**Strategy/PMM:**
-- Update competitive intelligence
-- Refine ICP based on customer data
-- Optimize messaging based on win/loss
-- Add new market entry playbooks
-
----
-
-## 📞 Support & Resources
-
-### Quick Reference Guides
-
-**Content Creation:**
-- Brand voice archetypes: `content-creator/references/brand_guidelines.md`
-- Content templates: `content-creator/references/content_frameworks.md`
-- Social media optimization: `content-creator/references/social_media_optimization.md`
-
-**Demand Generation:**
-- Full skill documentation: `marketing-demand-acquisition/SKILL.md`
-- Channel benchmarks: Within SKILL.md
-- HubSpot setup: Within SKILL.md
-
-**Product Marketing:**
-- Full skill documentation: `marketing-strategy-pmm/SKILL.md`
-- Launch playbooks: Within SKILL.md
-- Market entry guides: Within SKILL.md
-
-### Python Scripts Documentation
-
-**Brand Voice Analyzer:**
 ```bash
-# Basic analysis
-python content-creator/scripts/brand_voice_analyzer.py content.txt
-
-# JSON output for automation
-python content-creator/scripts/brand_voice_analyzer.py content.txt json
+C=marketing/cold-email/assets
+python3 marketing/cold-email/scripts/subject_line_scorer.py $C/flawed_subjects.txt
+python3 marketing/cold-email/scripts/deliverability_checker.py $C/flawed_email.txt --first-name Priya --company Northwind
+python3 marketing/cold-email/scripts/sequence_optimizer.py $C/flawed_sequence.json
 ```
 
-**SEO Optimizer:**
+Pass a raw `.eml` to `deliverability_checker.py` to also check unsubscribe headers and SPF/DKIM/DMARC, and
+`--spam-rate` from Postmaster Tools to check your complaint rate.
+
+**C. Content (voice, SEO, social).**
+
 ```bash
-# Basic SEO analysis
-python content-creator/scripts/seo_optimizer.py article.md "primary keyword"
-
-# With secondary keywords
-python content-creator/scripts/seo_optimizer.py article.md "primary" "secondary,tertiary"
+python3 marketing/content-creator/scripts/brand_voice_analyzer.py marketing/content-creator/assets/flawed_voice.md
+python3 marketing/content-creator/scripts/seo_optimizer.py marketing/content-creator/assets/flawed_article.md "reconcile stripe payouts"
+python3 marketing/social-content/scripts/hashtag_analyzer.py marketing/social-content/assets/flawed_post.txt --platform linkedin
 ```
 
-**CAC Calculator:**
-```bash
-# Calculate customer acquisition cost
-python marketing-demand-acquisition/scripts/calculate_cac.py
-```
+## Exit codes, JSON and samples
 
----
+Every tool uses the same contract:
 
-## 🎓 Best Practices
+| Exit | Meaning |
+|---|---|
+| `0` | Clean: no findings |
+| `1` | Findings: the output lists them with a fix |
+| `2` | Blocked: unusable input (empty, wrong shape); the message says what is missing |
 
-### Skill Usage Guidelines
+Add `--format json` (or `--json`) for machine-readable output, for example
+`deliverability_checker.py <email.txt> --format json`. Each skill ships its own files in `assets/`:
+`sample_*` or `sound_*` pass (exit 0), `flawed_*` fail on purpose (exit 1), `malformed_*` are
+unusable on purpose (exit 2), and `contract.json` lists every run with its expected exit code. For
+example, `deliverability_checker.py` on `assets/malformed_email.txt` prints `BLOCKED: ... has no email body to
+check (0 words)` and exits 2.
 
-**DO:**
-- ✅ Be specific with context (company stage, ICP, budget, goals)
-- ✅ Reference actual data ("Our LinkedIn CAC is $450")
-- ✅ Ask for specific formats ("Create as HubSpot workflow")
-- ✅ Combine skills for complex projects
-- ✅ Use automation scripts regularly
+## Privacy
 
-**DON'T:**
-- ❌ Assume Claude remembers context across conversations
-- ❌ Skip providing company/product context
-- ❌ Use generic prompts without specifics
-- ❌ Forget to re-upload skills in new conversations
+Tools read the local file you point them at and write nothing unless you pass an output flag. They use the
+Python standard library only, with no API keys and no model calls. The only tools that touch the network are the ones you aim at a live URL: `seo-audit/scripts/redirect_checker.py`
+with `--url` or `--file`, `seo-audit/scripts/sitemap_analyzer.py --sitemap <url>`, and
+`site-architecture/scripts/redirect_checker.py` with `--url` or `--live`. Every other tool is offline.
 
-### Weekly Marketing Routine
+## All 41 skills
 
-**Monday:** Strategic planning
-- "Review last week's performance and plan this week's priorities"
-- Uses: All skills for comprehensive planning
-
-**Tuesday-Thursday:** Execution
-- Create content (Content skill)
-- Manage campaigns (Demand skill)
-- Update competitive intel (Strategy skill)
-
-**Friday:** Analysis & Optimization
-- "Analyze this week's data and recommend next week's optimizations"
-- Uses: Demand skill for performance analysis
-
----
-
-## 🚀 Next Steps
-
-### Immediate Actions (Today)
-1. ✅ Upload all 3 marketing skills to Claude
-2. ✅ Test with: "Help me plan my marketing strategy for next quarter"
-3. ✅ Run SEO analyzer on your top 5 blog posts
-4. ✅ Bookmark this README for reference
-
-### This Week
-1. Define or refine ICP and positioning (Strategy skill)
-2. Establish brand voice guidelines (Content skill)
-3. Map out Q1 acquisition strategy (Demand skill)
-4. Set up HubSpot campaign tracking
-
-### This Month
-1. Launch first optimized campaigns
-2. Build content engine with SEO optimization
-3. Create competitive battlecards
-4. Measure and optimize performance
-
-### This Quarter
-1. Achieve 100% team adoption of skills
-2. Demonstrate 40% time savings
-3. Improve key metrics (CAC, conversion rates, SEO)
-4. Plan international expansion if applicable
-
----
-
-## 🏆 Success Stories & Use Cases
-
-### Use Case 1: Solo Marketer → Full Marketing Function
-
-**Challenge:** Hired as first marketer, need to build everything from scratch
-
-**Solution Using Skills:**
-1. Week 1: Define ICP and positioning (Strategy skill)
-2. Week 2: Build content engine (Content skill)
-3. Week 3: Launch paid campaigns (Demand skill)
-4. Month 2-3: Scale and optimize all channels
-5. Result: $500K pipeline generated in 90 days
-
----
-
-### Use Case 2: Series A International Expansion
-
-**Challenge:** Expand from US to UK and Germany
-
-**Solution Using Skills:**
-1. Market research and GTM planning (Strategy skill)
-2. Localized content creation (Content skill)
-3. Region-specific acquisition campaigns (Demand skill)
-4. Result: Successful market entry with <$250 CAC in both markets
-
----
-
-### Use Case 3: Product Launch Excellence
-
-**Challenge:** Launch new enterprise feature to existing customer base
-
-**Solution Using Skills:**
-1. Positioning and messaging (Strategy skill)
-2. Launch content assets (Content skill)
-3. Multi-channel promotion (Demand skill)
-4. Result: 40% adoption in first month, $2M pipeline created
-
----
-
-## 📝 Customization & Extension
-
-### Adapting Skills for Your Context
-
-**Add Your Company Info:**
-- Update ICP definitions with your actual customers
-- Add your specific competitors to battlecards
-- Include your pricing and packaging
-- Document your unique value propositions
-
-**Customize Benchmarks:**
-- Replace generic benchmarks with your actuals
-- Track your historical CAC by channel
-- Document your conversion rates
-- Build your own performance database
-
-**Integrate Your Stack:**
-- Add HubSpot-specific workflows
-- Include your GA4 event tracking setup
-- Document your attribution model
-- Add platform-specific configurations
-
----
-
-## 🔗 Integration with Other Skills
-
-### Cross-Functional Workflows
-
-**Marketing + Product Skills:**
-- Use product-manager-toolkit for customer interview insights
-- Feed findings into positioning (Strategy skill)
-- Create content around customer pain points (Content skill)
-
-**Marketing + Engineering Skills:**
-- Use analytics to inform feature prioritization
-- Technical content creation for developer audiences
-- Product documentation with brand voice
-
-**Marketing + Executive Skills:**
-- Board-level reporting and strategic planning
-- Resource allocation and budget planning
-- Company-wide OKR cascading
-
----
-
-## 🎯 Key Differentiators
-
-What makes these marketing skills world-class:
-
-1. **Production-Ready** - Battle-tested frameworks from successful startups
-2. **Current** - Built October 2025 with latest best practices
-3. **Comprehensive** - Complete coverage from strategy through execution
-4. **Practical** - Includes automation tools and real benchmarks
-5. **Scalable** - Works for solo marketers through enterprise teams
-6. **International** - Built-in guidance for global expansion
-7. **Integrated** - Skills work together seamlessly
-8. **Measurable** - Clear metrics and ROI tracking
-9. **Automation-First** - Python tools for analysis and optimization
-10. **Living Documents** - Regular updates as marketing evolves
-
----
-
-## 📚 Additional Resources
-
-### Recommended Reading
-- "Obviously Awesome" by April Dunford (Positioning)
-- "Demand-Side Sales" by Bob Moesta (Customer motivation)
-- "The Cold Start Problem" by Andrew Chen (Network effects, PLG)
-- "Traction" by Gabriel Weinberg (Channel strategy)
-
----
-
-## 🎊 Summary
-
-You now have **41 marketing skills** providing complete marketing capabilities:
-
-✅ **Content Creator** - Brand voice, SEO, social media, content frameworks
-✅ **Demand & Acquisition** - Multi-channel campaigns, paid media, SEO, partnerships
-✅ **Strategy & PMM** - Positioning, competitive intel, GTM, launches
-
-**Total Value:**
-- 8+ Python automation tools
-- 15+ content frameworks
-- Complete channel playbooks
-- Launch and market entry guides
-- $1.2M annual ROI potential
-
-**Coverage:**
-- Content marketing: Complete
-- Demand generation: Complete
-- Product marketing: Complete
-- International expansion: Ready
-- Sales enablement: Ready
-
----
-
-**Ready to transform your marketing operations!** Start with positioning and ICP (Strategy skill), build your content engine (Content skill), and scale acquisition (Demand skill). 🚀
-
-For detailed documentation on each skill, see the individual SKILL.md files within each skill folder.
+- `ab-test-setup`: Sample size, duration and a reviewable test plan; reads results with the guards intact
+- `ad-creative`: Ad variant matrices, headline generation and creative-fatigue detection across platforms
+- `aeo`: Checks a page for the structures answer engines quote: definitions, tables, steps, sourced numbers
+- `ai-content-disclosure`: Checks AI-generated content and reviews for required disclosures (EU AI Act, FTC and others)
+- `ai-seo`: Scores content and keywords for AI search surfaces and simulates how a page appears
+- `analytics-tracking`: Event schema, UTM and funnel drop-off checks for GA4 and GTM setups
+- `app-store-optimization`: Keyword, metadata, competitor, review and launch tooling for app listings
+- `brand-guidelines`: Brand audit, color accessibility and messaging-consistency checks
+- `brand-strategist`: Positioning maps, brand architecture and brand health tracking
+- `campaign-analytics`: Attribution models, funnel analysis and campaign ROI from your own data
+- `cold-email`: Subject lines, deliverability and sequences for B2B cold outreach
+- `content-creator`: Brand voice analysis and an SEO checker that reads the real title and meta
+- `content-humanizer`: Detects AI writing patterns and scores readability to guide a rewrite
+- `content-production`: Content briefs, headline analysis and readability from blank page to publish
+- `content-strategy`: Pillars, topic clusters, briefs and a publishing calendar
+- `conversational-ads`: Plans, lints and measures ads inside AI assistants and AI search
+- `copy-editing`: Seven focused editing passes with AI-pattern, readability and style checks
+- `copywriting`: Audits page copy line by line with rewrites built from your own product words
+- `email-sequence`: Maps and diagnoses lifecycle email sequences and their performance
+- `email-template-builder`: React Email and MJML template systems with spam, size and validity checks
+- `growth-marketer`: Experiment prioritization (ICE/RICE), growth loops and viral coefficient
+- `landing-page-generator`: Page structure, CTA analysis, conversion checklist and speed estimate
+- `launch-strategy`: Launch timeline, readiness go/no-go and launch metrics
+- `marketing-analyst`: Channel mix, cohort analysis and marketing forecasts
+- `marketing-context`: The foundational positioning and ICP document, with completeness and fit checks
+- `marketing-demand-acquisition`: Multi-channel demand generation planning and CAC calculation
+- `marketing-ideas`: Scores and briefs marketing ideas against your stage, budget and goal
+- `marketing-ops`: Budget allocation, lead scoring simulation and martech stack audit; routes to the right skill
+- `marketing-psychology`: Cognitive-bias, persuasion and pricing-psychology checks on your copy
+- `marketing-strategy-pmm`: Positioning, GTM plans, battlecards and win/loss analysis
+- `paid-ads`: Ad copy scoring, audience sizing and CPC/CPA math for paid channels
+- `programmatic-seo`: Template, data and keyword-pattern checks for pages generated at scale
+- `schema-markup`: Generates, validates and audits JSON-LD structured data
+- `seo-audit`: Technical SEO: page, sitemap, redirect and content audits
+- `seo-specialist`: On-page SEO, keyword and SERP-snippet checks
+- `site-architecture`: URL hierarchy, internal linking, sitemap and redirect checks
+- `social-content`: Posts for LinkedIn, X, Instagram and TikTok, with engagement, hashtag and scheduling tools
+- `social-media-analyzer`: Campaign performance and ROI metrics from your own exports
+- `social-media-manager`: B2B social strategy, profile audit, content calendar and growth tracking
+- `video-content-strategist`: Video calendar, title and thumbnail checks, video SEO
+- `x-twitter-growth`: Analytics audit against your own median, thread builder, tweet analysis

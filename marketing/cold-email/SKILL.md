@@ -1,16 +1,18 @@
 ---
 name: cold-email
 description: >
-  Write and optimize B2B cold email outreach sequences that get replies, covering
-  personalization, follow-up cadence, deliverability, and compliance. Use when
-  writing cold outreach, prospecting/SDR emails, or building outbound sequences.
+  Write, audit and fix B2B cold email: checks subject lines (unrendered merge tags, nonsense,
+  generic wording, mobile length, spam phrases, caps), audits a full email or raw .eml against
+  CAN-SPAM and the 2024 Gmail/Yahoo bulk-sender rules, diagnoses sequence send data, and returns
+  rewrites built from the user's own text. Use when writing cold outreach, prospecting/SDR emails,
+  checking a draft before it is sent, or fixing an outbound sequence that gets no replies.
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 2.0.0
   author: borghei
   category: marketing
   domain: outbound
-  updated: 2026-03-09
+  updated: 2026-12-03
   tags:
     - cold-email
     - outbound
@@ -20,33 +22,52 @@ metadata:
 ---
 # Cold Email Outreach
 
-Production-grade B2B cold email that sounds like it came from a person, not a sequence tool.
+## What you get
+
+Paste a cold email before you send it; get every problem quoted with a fix and a paste-ready rewrite.
+
+**Before** (`assets/flawed_email.txt`):
+
+```
+Subject: {{first_name}}, FREE audit!!!
+
+Hi {{first_name}},
+
+I hope this email finds you well. My name is Dana and I'm the founder of Relay Outbound, the leading platform for sales teams.
+```
+
+**After running `deliverability_checker.py`** (exit 1):
+
+```
+FIX 13 issue(s) (3 hard)
+
+1. [hard] merge-tag: "Hi {{first_name}},"
+   unrendered token {{first_name}}. rule: an unrendered token tells the reader this is a mail merge
+   Fix: "Hi," (pass --first-name/--company to fill it)
+
+6. [fix] spam-words: "We guarantee a 3x lift in replies or your money back."
+   guarantee. heuristic: promotional phrases; providers do not publish trigger lists
+   Fix: "We expect a 3x lift in replies or your money back."
+
+8. [fix] opt-out: "(no opt-out line found)"
+   Fix: add before your sign-off: "If this isn't relevant, reply "no" and I won't email you again."
+```
+
+Apply the fixes and `assets/sample_email.txt` prints `PASS: no findings`.
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/deliverability_checker.py assets/flawed_email.txt
+python3 scripts/subject_line_scorer.py --file assets/flawed_subjects.txt
+python3 scripts/sequence_optimizer.py assets/flawed_sequence.json
+```
+
+For the whole job end to end, use the `cs-growth-marketer` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-growth-marketer`).
 
 ---
 
-## Table of Contents
-
-- [Keywords](#keywords)
-- [Quick Start](#quick-start)
-- [Core Workflows](#core-workflows)
-- [Writing Principles](#writing-principles)
-- [Voice Calibration by Audience](#voice-calibration-by-audience)
-- [Subject Line Framework](#subject-line-framework)
-- [Follow-Up Strategy](#follow-up-strategy)
-- [Personalization Framework](#personalization-framework)
-- [Deliverability Setup](#deliverability-setup)
-- [Compliance Requirements](#compliance-requirements)
-- [Anti-Patterns](#anti-patterns)
-- [Best Practices](#best-practices)
-- [Integration Points](#integration-points)
-
----
-
-## Keywords
-
-cold email, cold outreach, prospecting email, SDR email, sales email, first-touch email, follow-up sequence, email prospecting, outbound email, sales development, sequence building, email personalization, email deliverability, CAN-SPAM, GDPR, B2B outreach, email compliance, subject lines, reply rates, breakup email
-
----
+B2B cold email that reads like it came from a person, checked by tools that read your actual draft and send data.
 
 ## Clarify First
 
@@ -158,7 +179,7 @@ Rules for every follow-up:
 
 **Step 4: Write the Breakup Email**
 
-The breakup email closes the loop. It signals this is the last one, which paradoxically increases reply rate.
+The breakup email closes the loop. It signals this is the last one; in practice it often draws replies from people who were meaning to answer (heuristic).
 
 Template:
 ```
@@ -179,26 +200,27 @@ Either way — [genuine well-wish related to something specific].
 
 ### Workflow 3: Performance Iteration
 
-**Step 1: Diagnose the Problem**
+**Step 1: Diagnose from your own numbers**
 
-| Symptom | Likely Cause | Fix |
-|---------|-------------|-----|
-| Low open rate (< 25%) | Subject lines | Test new subject line patterns |
-| Opens but no replies (< 2% reply rate) | Email body | Rewrite with stronger relevance and lower-friction CTA |
-| Replies but wrong outcome | CTA mismatch | Adjust the ask |
-| High bounce rate (> 5%) | List quality | Verify email addresses before sending |
-| Landing in spam | Deliverability | Check SPF/DKIM/DMARC, reduce send volume, warm domain |
+```bash
+python3 scripts/sequence_optimizer.py sequence.json --company "Northwind"
+```
 
-**Step 2: Rewrite the Underperforming Element**
+It reads per-step sent/delivered/bounced/replied/unsubscribed/complaints, reports missing data as
+missing, and flags bounce rate, spam-complaint rate, weak steps (under half your own median reply
+rate), unsubscribe spikes, shrinking cadence gaps and subject problems. Open rates are shown but never
+judged (Apple Mail Privacy Protection, 2021, makes them over-count).
 
-Focus on one element at a time. Do not rewrite the entire email when only the subject line is the problem.
+**Step 2: Rewrite the underperforming element**
 
-**Step 3: Test and Measure**
+Fix one element at a time. Use the revised plan the tool prints (new days, rewritten subjects) and run
+`deliverability_checker.py` on the rewritten email before it goes out.
 
-- A/B test subject lines with minimum 100 sends per variant
-- Test one variable at a time
-- Wait for 3-5 days of data before drawing conclusions
-- Document every test and result for future reference
+**Step 3: Test and measure**
+
+- A/B test one variable at a time, with at least 100 sends per variant (heuristic)
+- Judge on replies, not opens
+- Keep a log of every test and result
 
 ---
 
@@ -239,48 +261,34 @@ Do not ask them to book a call, watch a demo, read a case study, AND reply with 
 
 ---
 
-## Voice Calibration by Audience
-
-| Audience | Length | Tone | Subject Style | What Works |
-|----------|--------|------|---------------|------------|
-| C-suite (CEO, CRO, CMO) | 3-4 sentences | Ultra-brief, peer-level, strategic | Short, vague, internal-looking | Big problem > relevant proof > one question |
-| VP / Director | 5-7 sentences | Direct, metrics-conscious | Slightly more specific | Specific observation + clear business angle |
-| Manager | 7-10 sentences | Practical, shows homework | Can be descriptive | Specific problem + practical value + easy CTA |
-| Technical (Engineer, Architect) | 7-10 sentences | Precise, no fluff | Technical specificity | Exact problem > precise solution > low-friction ask |
-| Founder / Solo | 5-7 sentences | Empathetic, peer-to-peer | Casual, human | Shared experience + relevant proof + conversational ask |
-
-Rule: The higher up the org chart, the shorter your email needs to be.
-
----
-
 ## Subject Line Framework
 
-### Principles
+The subject's only job is to get the email opened by the right person. The best cold subjects look
+like internal email: short, lower case, and tied to one fact about the prospect.
 
-The goal of a subject line is to get the email opened. Not to convey value, not to be clever. Just opened.
+### What passes `subject_line_scorer.py`
 
-The best cold email subject lines look like internal emails: short, slightly vague, enough curiosity to click.
+| Rule | Passes | Fails |
+|------|--------|-------|
+| merge-tag (hard) | "Priya, quick question" | "{{first_name}}, quick question" |
+| nonsense (hard) | "Northwind's 4 SDR roles" | "asdf qwer zxcv" |
+| fake-reply (hard, CAN-SPAM 7704(a)(2)) | "our call on Tuesday" (after a real call, in a new thread) | "Re: our call" on a first touch |
+| generic (heuristic) | "who owns SDR onboarding at Northwind?" | "quick question", "following up" |
+| mobile-length (heuristic, 40 chars) | "Brightline: 1.8% to 4.1% replies" | "Quick question about how your team handles onboarding new SDRs" |
+| spam-words / all-caps / punctuation (heuristic) | "ramping 4 reps at once" | "FREE DEMO!!! Limited time 50% off" |
 
-### Patterns That Work
+Naming the **prospect's** company or trigger is what makes a subject specific. Naming **your own**
+company ("Relay Outbound: helping you achieve...") is a pitch, not a subject.
 
-| Pattern | Example | Why It Works |
-|---------|---------|-------------|
-| Two or three words | "quick question" | Looks like a real email from a colleague |
-| Specific trigger + question | "your TechCrunch piece" | Specific enough to not look like spam |
-| Shared context | "re: Series B" | Feels like a follow-up, not cold |
-| Observation | "your ATS setup" | Relevant, not salesy |
-| Referral hook | "[mutual name] suggested I reach out" | Social proof front-loaded |
-| Role-specific | "SDR team scaling" | Shows you know who they are |
+### Patterns that work
 
-### Patterns That Kill Opens
-
-- ALL CAPS anything
-- Emojis in subject lines
-- Fake Re: or Fwd: (damages trust before the first word)
-- Question format ("Are you struggling with X?") — sounds like an ad
-- Company name mention ("Acme Corp: helping you achieve...")
-- Blog headline format ("5 ways to improve your...")
-- Exclamation marks
+| Pattern | Example |
+|---------|---------|
+| Specific trigger | "your Series B hiring plan" |
+| Observation | "Northwind's 4 SDR roles" |
+| Number from their world | "ramping 4 reps at once" |
+| Referral hook | "Maya suggested I write" (only if Maya did) |
+| Role-specific | "SDR onboarding at Northwind" |
 
 ---
 
@@ -312,199 +320,89 @@ Gaps increase over time. Persistent but not annoying.
 
 ---
 
-## Personalization Framework
+## Tools
 
-### Three Tiers of Personalization
+All three are Python 3 standard library, offline, and share one rule set (`subject_line_scorer.py` is
+also imported by the other two). Every finding quotes your input, names the rule and threshold (with
+source and year, or labelled heuristic) and gives a rewrite built from your own text.
 
-**Tier 1: Segment-Level (Minimum)**
-- Industry-specific pain points
-- Company size-specific challenges
-- Role-specific language and priorities
+| Script | Reads | Gives back |
+|--------|-------|------------|
+| `scripts/subject_line_scorer.py` | subjects as arguments or `--file` (one per line, `-` for stdin); optional `--first-name`, `--company`, `--context`, `--context-file` | per-subject findings, a rewrite per finding, a suggested subject |
+| `scripts/deliverability_checker.py` | one email: plain text (optional `Subject:` first line) or a raw `.eml` with headers; optional `--first-name`, `--company`, `--domain`, `--daily-volume`, `--spam-rate` | findings incl. opener rewrite, CAN-SPAM opt-out/address, one-click unsubscribe and SPF/DKIM/DMARC from headers, plus a paste-ready revised email |
+| `scripts/sequence_optimizer.py` | sequence JSON (per step: `day`, `sent`; optional `delivered`, `bounced`, `opened`, `replied`, `unsubscribed`, `complaints`, `subject`); optional `--company`, `--context` | per-step table, findings, revised plan (new send days, rewritten subjects) |
 
-**Tier 2: Company-Level (Standard)**
-- Recent company news (funding, hiring, product launch)
-- Tech stack signals (what tools they use)
-- Growth signals (job postings, office expansion)
+```bash
+python3 scripts/subject_line_scorer.py "quick question" --company "Northwind"
+python3 scripts/subject_line_scorer.py --file assets/flawed_subjects.txt --format json
+python3 scripts/deliverability_checker.py assets/flawed_email.txt --first-name Priya --company Northwind
+python3 scripts/deliverability_checker.py assets/flawed_message.eml --daily-volume 6000 --spam-rate 0.12
+python3 scripts/sequence_optimizer.py assets/flawed_sequence.json --company Northwind
+```
 
-**Tier 3: Individual-Level (Premium)**
-- Content they have published (posts, articles, talks)
-- Career moves (new role, promotion)
-- Shared connections or experiences
-- Specific project or initiative they are leading
+All take `--format text|json` (`--json` is an alias). Text output starts with a verdict line
+(`PASS: ...`, `FIX n issue(s) (k hard)`) and ends with at most three next actions.
 
-### Personalization Sources
+### Exit codes
 
-| Source | What You Find | How to Use |
-|--------|--------------|-----------|
-| LinkedIn profile | Role, tenure, content they share | Role-specific opener, reference their posts |
-| Company blog | Priorities, culture, technology choices | Connect your solution to their stated priorities |
-| Job postings | Growth areas, pain points, tech stack | "You're hiring for X, which usually means..." |
-| Press/news | Funding, partnerships, launches | Trigger-based openers |
-| GitHub/tech blogs | Technical decisions, stack choices | Technical relevance and credibility |
-| Podcast/talks | Opinions, expertise areas | "Your point about X in [talk] resonated..." |
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on (any `hard` or `fix` item) |
+| 2 | Unusable input: missing or unreadable file, empty input, invalid JSON, impossible counts (e.g. replies > delivered). One `BLOCKED:` line on stderr, no traceback |
 
----
+### Real run
 
-## Deliverability Setup
+```bash
+python3 scripts/subject_line_scorer.py "{{first_name}}, FREE audit!!!" --first-name Priya --company Northwind
+```
 
-### Infrastructure Requirements
+```
+FIX 4 issue(s) in 1 of 1 subject(s) (1 hard)
+...
+1. "{{first_name}}, FREE audit!!!"  (29 chars, 3 words)  FIX
+   [hard] merge-tag: "{{first_name}}" - unrendered personalisation token would reach the inbox as-is
+          Rewrite: "Priya, FREE audit!!!"
+   [fix] spam-words: "free" - promotional phrases in a 1:1 cold subject
+          heuristic: promotional phrases; providers do not publish trigger lists
+          Rewrite: "Priya, audit!!!"
+   ...
+   Suggested subject: "Priya, audit"
+```
 
-| Component | What | Why |
-|-----------|------|-----|
-| Dedicated sending domain | mail.yourdomain.com or outreach.yourdomain.com | Protects primary domain reputation |
-| SPF record | DNS TXT record authorizing sending servers | Proves you are authorized to send |
-| DKIM signing | Cryptographic signature on emails | Proves emails were not modified in transit |
-| DMARC policy | DNS record specifying SPF/DKIM enforcement | Tells receiving servers how to handle failures |
-| Domain warmup | 4-6 weeks of gradually increasing volume | Builds sender reputation with ISPs |
+And on the flawed sample email, the opener finding moves the prospect's own line to the top:
 
-### Warmup Schedule
+```
+3. [fix] opener: "I hope this email finds you well. My name is Dana and I'm the founder of Relay Outbound, ..."
+   Fix: open with your own line about them: "I noticed Northwind is hiring SDRs, and your team will need
+   help keeping reply rates up while new reps ramp." (moved up); delete "I hope this email finds you well.", ...
+```
 
-| Week | Daily Volume | Notes |
-|------|-------------|-------|
-| 1 | 10-20 | Send to engaged contacts only |
-| 2 | 20-40 | Mix of warm and cold contacts |
-| 3 | 40-70 | Begin cold outreach at low volume |
-| 4 | 70-100 | Monitor bounce rates closely |
-| 5-6 | 100-150 | Increase if bounce rate < 3% |
-| 7+ | 150-200 max | Steady state for cold outreach |
-
-### Deliverability Monitoring
-
-- Bounce rate: Keep under 3% (above 5% damages reputation)
-- Spam complaint rate: Keep under 0.1%
-- Verify email addresses before sending (use verification services)
-- Monitor blacklists monthly (MXToolbox, Google Postmaster)
-- Use mail-tester.com to check deliverability score before campaigns
-
-### Email Format Rules
-
-- Plain text or minimal HTML (no logos, images, or heavy formatting)
-- No tracking pixels if possible (they trigger spam filters)
-- Limit links to 1-2 maximum
-- Avoid spam trigger words: "free," "guarantee," "act now," "limited time"
-- Keep emails under 200 words
-- Include a physical address (CAN-SPAM requirement)
-- Include an unsubscribe mechanism
-
----
-
-## Compliance Requirements
-
-### CAN-SPAM (United States)
-
-Required for all commercial email to US recipients:
-- [ ] Sender identity is clear and not misleading
-- [ ] Subject line is not deceptive
-- [ ] Physical postal address included
-- [ ] Opt-out mechanism present and functional
-- [ ] Opt-out requests honored within 10 business days
-- [ ] Message identified as an advertisement (if applicable)
-
-### GDPR (European Union)
-
-Required for email to EU/EEA residents:
-- [ ] Legitimate interest basis documented for B2B outreach
-- [ ] Prospect data collected from lawful sources
-- [ ] Privacy notice accessible
-- [ ] Data processing records maintained
-- [ ] Right to erasure honored promptly
-- [ ] Data minimization: only collect what you need
-- [ ] No consent required for B2B if legitimate interest applies, but this must be documented and defensible
-
-### CASL (Canada)
-
-Required for commercial electronic messages to Canadian recipients:
-- [ ] Express or implied consent documented
-- [ ] Sender identification clear
-- [ ] Unsubscribe mechanism functional
-- [ ] Implied consent valid for 2 years from last transaction or 6 months from inquiry
-
-### Best Practice Regardless of Jurisdiction
-
-- Always include an easy unsubscribe option
-- Honor opt-outs immediately (do not wait the legal maximum)
-- Do not buy email lists (poor quality, compliance risk)
-- Document your legal basis for outreach
-- Keep records of consent and opt-out requests
-
----
-
-## Anti-Patterns
-
-| Pattern | Why It Fails |
-|---------|-------------|
-| "I hope this email finds you well" | Instant signal that this is templated mass outreach |
-| "I wanted to reach out because..." | Three words of nothing before saying anything |
-| Opening with "My name is X and I work at Y" | They can see your name. Start with something useful. |
-| Feature dump in email 1 | Nobody cares about features when they do not trust you yet |
-| HTML templates with logos and colors | Looks like marketing, gets spam-filtered |
-| Fake Re:/Fwd: subject lines | Deceptive, destroys trust |
-| "Just checking in" follow-ups | Adds no value, removes credibility |
-| Social proof without context | "We work with 500 companies" means nothing without relevance |
-| Long-form case study in email 1 | Save it for follow-up |
-| Passive CTAs ("Let me know if you're interested") | Weak. Ask a direct question or propose a specific step. |
-| Multiple CTAs in one email | Creates decision paralysis. One ask per email. |
-| Sending from your primary domain | Risks your entire domain reputation |
-
----
-
-## Best Practices
-
-1. **Send from a real person, not a company alias** — "sarah@mail.acme.com" outperforms "sales@acme.com" every time.
-
-2. **Read the email aloud before sending** — If you hear yourself droning, cut. If it sounds like a brochure, rewrite.
-
-3. **Time your sends** — Tuesday through Thursday, 8-10 AM in the prospect's timezone, produces the highest open rates for B2B.
-
-4. **Verify emails before campaigns** — A 5% bounce rate damages your domain reputation. Verify every address.
-
-5. **Track reply rate, not open rate** — Open tracking is unreliable (privacy features block tracking pixels). Reply rate is the metric that matters.
-
-6. **Build sequences, not individual emails** — Most replies come from follow-ups, not the first email. Plan the full sequence before writing.
-
-7. **Document your playbook** — Every winning email, subject line, and angle should be documented for the team. Build institutional knowledge.
-
-8. **Respect opt-outs immediately** — Not just legally required, but professionally essential. Process within 24 hours.
-
-9. **Rotate sending domains** — Use 2-3 sending domains to distribute volume and protect reputation.
-
-10. **Segment relentlessly** — A generic template sent to 1,000 people will underperform a personalized email sent to 50 who match your ideal profile.
-
----
-
-## Integration Points
-
-- **Copywriting** — Use for landing page copy and marketing page copy. Cold email follows different constraints (shorter, personal tone, no visual design).
-- **Content Strategy** — Use to create content assets (case studies, guides) referenced in follow-up emails.
-- **Marketing Context** — Use for ICP definition and positioning. If you do not know who you are targeting and why, cold email is the wrong tool.
-- **Marketing Psychology** — Apply psychological principles (reciprocity, social proof, scarcity) to strengthen email messaging.
-- **Campaign Analytics** — Use to track sequence performance and optimize based on data.
+Samples live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2);
+`assets/contract.json` lists every run.
 
 ---
 
 ## Troubleshooting
 
-| Symptom | Likely Cause | Fix |
+| Symptom | Likely cause | Fix |
 |---------|-------------|-----|
-| Open rate below 15% | Subject lines too long, spammy, or generic | Test 2-4 word internal-email-style subjects. Run `subject_line_scorer.py`. |
-| Opens but reply rate below 1% | Email body lacks relevance or CTA is too high-friction | Rewrite opener about their world. Use a question CTA, not a statement. |
-| Emails landing in spam (2026) | Missing SPF/DKIM/DMARC or RFC 8058 one-click unsubscribe | Gmail/Yahoo/Microsoft now reject non-compliant bulk mail. Run `deliverability_checker.py`. |
-| Bounce rate above 3% | Unverified email list or role-based addresses | Verify every address before sending. Remove catch-alls and role accounts. |
-| Spam complaint rate above 0.10% | Irrelevant targeting or too-frequent sends | Gmail enforces 0.10% threshold as of 2026. Improve targeting and reduce volume per domain. |
-| Replies but wrong outcome | CTA mismatch with funnel stage | Align CTA friction to prospect readiness. C-suite wants a question; managers accept a demo link. |
-| Domain blacklisted | Sending from primary domain or too-high volume | Use dedicated sending subdomains. Warm new domains 4-6 weeks. Max 100 emails/day/address. |
-
----
+| Replies below 1% across the sequence (heuristic) | Body lacks relevance or the ask is too big | Run `deliverability_checker.py` on email 1; take its opener rewrite and single-ask fix |
+| One step replies far below the rest | Weak angle | `sequence_optimizer.py` flags it as `weak-step`; replace it with a new angle or delete it |
+| Landing in spam | Missing SPF/DKIM/DMARC or one-click unsubscribe | Send a test to Gmail, save "Show original" as `.eml`, run `deliverability_checker.py` on it |
+| Spam complaint rate at or above 0.10% | Mis-targeted list or too-frequent sends | Gmail Email sender guidelines (2024): stay below 0.10%, never 0.30%. Narrow the list to your ICP and widen gaps |
+| Bounce rate at or above 3% (heuristic) | Unverified list, role or catch-all addresses | Verify every address before the next step |
+| Prospect replies "is this automated?" | Unrendered `{{first_name}}` or generic subject | Run `subject_line_scorer.py --file subjects.txt` on what actually went out |
 
 ## Success Criteria
 
-- Open rate consistently above 35% across sequence (benchmark: 25-40% for cold B2B)
-- Reply rate above 3% (benchmark: 2-5% for well-targeted cold outreach)
-- Bounce rate below 2% on every campaign (Gmail/Microsoft 2026 threshold)
-- Spam complaint rate below 0.10% (2026 Gmail/Yahoo hard enforcement line)
-- Deliverability rate above 95% with SPF/DKIM/DMARC/RFC 8058 fully configured
-- Sequence produces replies from emails 2-5, not just email 1 (follow-ups carry 60%+ of replies)
-- Every email under 150 words with one CTA and zero corporate speak
+Targets are working heuristics for well-targeted B2B outbound, except where a source is given.
+
+- Reply rate per delivered at or above 1% across the sequence, with replies from follow-ups as well as email 1
+- Bounce rate under 3% on every step
+- Spam complaint rate under 0.10% (Gmail Email sender guidelines, 2024)
+- SPF, DKIM, DMARC passing; one-click unsubscribe headers if you send 5,000+/day to Gmail (Gmail and Yahoo, Feb 2024)
+- Every email under 150 words, one ask, no unrendered tags, opt-out line and postal address present (CAN-SPAM)
 
 ---
 
@@ -527,34 +425,18 @@ Required for commercial electronic messages to Canadian recipients:
 - Legal advice on compliance (consult legal counsel for jurisdiction-specific requirements)
 
 **Limitations:**
-- Scripts use heuristic analysis, not live inbox testing (use mail-tester.com for production validation)
-- Deliverability checker cannot perform live DNS lookups (verify SPF/DKIM/DMARC records separately)
-- Benchmarks are B2B SaaS-focused; adjust thresholds for other industries
+- Scripts use heuristic analysis, not live inbox placement tests; send a seed test before a campaign
+- No network: DNS is not looked up; SPF/DKIM/DMARC are read from an `Authentication-Results` header in a raw .eml, otherwise reported as not checked
+- Thresholds are labelled heuristics unless a source and year is given; the nonsense check catches keyboard runs, vowel-less words and placeholder text, not every invented word
 
----
+## Integration Points
 
-## Python Automation Tools
+- **Copywriting** — Use for landing page copy and marketing page copy. Cold email follows different constraints (shorter, personal tone, no visual design).
+- **Content Strategy** — Use to create content assets (case studies, guides) referenced in follow-up emails.
+- **Marketing Context** — Use for ICP definition and positioning. If you do not know who you are targeting and why, cold email is the wrong tool.
+- **Marketing Psychology** — Apply psychological principles (reciprocity, social proof, scarcity) to strengthen email messaging.
+- **Campaign Analytics** — Use to track sequence performance and optimize based on data.
 
-### 1. Subject Line Scorer (`scripts/subject_line_scorer.py`)
-Scores cold email subject lines on deliverability, spam risk, and open-rate potential using deterministic heuristics.
+## References
 
-```bash
-python scripts/subject_line_scorer.py "quick question"
-python scripts/subject_line_scorer.py --file subjects.txt --json
-```
-
-### 2. Deliverability Checker (`scripts/deliverability_checker.py`)
-Audits email content for spam triggers, HTML complexity, link density, and compliance against 2025-2026 Gmail/Yahoo/Microsoft requirements.
-
-```bash
-python scripts/deliverability_checker.py email.txt
-python scripts/deliverability_checker.py email.txt --domain yourdomain.com --json
-```
-
-### 3. Sequence Optimizer (`scripts/sequence_optimizer.py`)
-Analyzes cold email sequence performance data against industry benchmarks. Diagnoses open rate, reply rate, bounce rate, and cadence issues.
-
-```bash
-python scripts/sequence_optimizer.py sequence_data.json
-python scripts/sequence_optimizer.py --sample --json
-```
+- `references/cold-email-playbook.md`: voice calibration by seniority, personalization tiers and sources, deliverability setup and warmup, CAN-SPAM / GDPR / CASL checklists, anti-patterns, best practices, and the sourced bulk-sender requirements table.

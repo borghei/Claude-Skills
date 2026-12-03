@@ -1,0 +1,9 @@
+{"metrics": [
+ {"name": "New MRR", "owner": "CRO", "target": 50000, "current": 52000, "previous": 47000},
+ {"name": "Logo churn %", "owner": "CS Lead", "target": 1.0, "current": 0.8, "previous": 0.9, "direction": "lower_is_better"},
+ {"name": "Active users", "owner": "CPO", "target": 2000, "current": 2150, "previous": 2050},
+ {"name": "Critical bugs open", "owner": "CTO", "target": 0, "current": 0, "previous": 1, "direction": "lower_is_better"},
+ {"name": "Runway (months)", "owner": "CFO", "target": 18, "current": 19, "previous": 19},
+ {"name": "Offer acceptance %", "owner": "CHRO", "target": 85, "current": 90, "previous": 80}
+],
+"rocks": [{"description": "Hire 3 senior engineers by Apr 15", "owner": "CTO", "status": "on_track", "due_date": "2027-04-15"}]}

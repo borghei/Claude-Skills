@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/breach_severity_calculator.py",
+      "args": [
+        "--input",
+        "assets/sound_breach.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/breach_severity_calculator.py",
+      "args": [
+        "--input",
+        "assets/flawed_breach.json",
+        "--t0",
+        "2026-04-10T08:00:00"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/breach_severity_calculator.py",
+      "args": [
+        "--input",
+        "assets/malformed_breach.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/breach_severity_calculator.py",
+      "args": [
+        "--input",
+        "assets/flawed_breach.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/breach_severity_calculator.py",
+      "args": [
+        "--dpc",
+        "3",
+        "--ei",
+        "0.5",
+        "--confidentiality",
+        "0.5",
+        "--regimes",
+        "gdpr,ccpa"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/breach_severity_calculator.py",
+      "args": [
+        "--template"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "status",
+        "--timeline",
+        "assets/sound_timeline.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "status",
+        "--timeline",
+        "assets/flawed_timeline.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "status",
+        "--timeline",
+        "assets/malformed_timeline.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "status",
+        "--timeline",
+        "assets/flawed_timeline.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "deadlines",
+        "--timeline",
+        "assets/sound_timeline.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "deadlines",
+        "--timeline",
+        "assets/flawed_timeline.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "deadlines",
+        "--timeline",
+        "assets/malformed_timeline.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "event",
+        "--timeline",
+        "assets/sound_timeline.json",
+        "--action",
+        "Access revoked",
+        "--category",
+        "containment",
+        "--item",
+        "C3"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "event",
+        "--timeline",
+        "assets/sound_timeline.json",
+        "--action",
+        "x",
+        "--category",
+        "bogus"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "notify",
+        "--timeline",
+        "assets/sound_timeline.json",
+        "--deadline",
+        "gdpr_72h_sa",
+        "--at",
+        "2026-04-11T11:00:00"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "init",
+        "--breach-id",
+        "BR-2099-001",
+        "--t0",
+        "2099-01-01T08:00:00",
+        "--description",
+        "Contract test",
+        "--output",
+        "new_timeline.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/breach_timeline_tracker.py",
+      "args": [
+        "init",
+        "--breach-id",
+        "BR-X",
+        "--t0",
+        "not-a-date",
+        "--description",
+        "bad"
+      ],
+      "exit": 2
+    }
+  ]
+}

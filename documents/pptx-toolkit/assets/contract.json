@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/pptx_auditor.py", "args": ["assets/sample_deck.pptx"], "exit": 0},
+    {"tool": "scripts/pptx_auditor.py", "args": ["assets/flawed_deck.pptx"], "exit": 1},
+    {"tool": "scripts/pptx_auditor.py", "args": ["assets/malformed_deck.pptx"], "exit": 2},
+    {"tool": "scripts/pptx_auditor.py", "args": ["assets/flawed_deck.pptx", "--purpose", "talk", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

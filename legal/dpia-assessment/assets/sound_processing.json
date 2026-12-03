@@ -1,0 +1,19 @@
+{
+  "activity_name": "Newsletter mailing list",
+  "description": "Send a monthly product newsletter to customers who subscribed with their email address and first name.",
+  "purpose": "Marketing communication to opted-in subscribers",
+  "legal_basis": "Art. 6(1)(a) consent, double opt-in",
+  "data_categories": ["email address", "first name"],
+  "data_subjects": ["newsletter subscribers"],
+  "recipients": ["email delivery processor"],
+  "retention_period": "until unsubscribe",
+  "international_transfers": false,
+  "transfer_destinations": [],
+  "automated_decision_making": false,
+  "special_category_data": false,
+  "large_scale": false,
+  "systematic_monitoring": false,
+  "innovative_technology": false,
+  "vulnerable_data_subjects": false,
+  "notes": ""
+}

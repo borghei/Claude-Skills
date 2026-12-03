@@ -3,14 +3,15 @@ name: design-system
 description: >
   Design tokens, light/dark theming, and WCAG contrast validation for HTML
   documents and decks, compiled into one inlinable CSS bundle. Use when theming
-  a report or deck, auditing contrast, or fixing dark-mode color drift.
+  a report or deck, when asked "does this palette pass AA/AAA?", when linting a
+  token JSON file, or when text reads fine in light mode and fails in dark.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
   author: borghei
   category: markdown-html
   domain: document-theming
-  updated: 2026-07-21
+  updated: 2026-12-03
   tags: [design-tokens, wcag, contrast, dark-mode, css, typography]
 ---
 
@@ -62,28 +63,26 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 markdown-html/design-system/scripts/token_linter.py \
-  --input markdown-html/design-system/assets/sample_tokens.json --format text
+  markdown-html/design-system/assets/sample_tokens.json
 
 python3 markdown-html/design-system/scripts/theme_builder.py \
-  --input markdown-html/design-system/assets/sample_tokens.json \
-  --out build/theme.css --format text
+  markdown-html/design-system/assets/sample_tokens.json --out build/theme.css
 ```
 
 ### Workflow 2 — Gate a palette on WCAG contrast
 
 1. Declare every real foreground/background combination in the `pairings` block,
    each with its usage class.
-2. Run the AA gate; it exits non-zero on any failure, so it drops into CI directly.
+2. Run the AA gate; it exits 1 on any failing pairing, so it drops into CI directly. A token file with no `pairings` block exits 2 (it never invents a default pair); use `--all-pairs` instead.
 3. Run `--all-pairs` to find combinations nobody declared but a stylesheet will
    eventually produce, and `--level AAA --no-gate` as an aspirational report.
 
 ```bash
 python3 markdown-html/design-system/scripts/contrast_validator.py \
-  --input markdown-html/design-system/assets/sample_tokens.json \
-  --level AA --format text
+  markdown-html/design-system/assets/sample_tokens.json --level AA
 
 python3 markdown-html/design-system/scripts/contrast_validator.py \
-  --input markdown-html/design-system/assets/sample_tokens.json \
+  markdown-html/design-system/assets/sample_tokens.json \
   --level AAA --no-gate --format json
 ```
 
@@ -97,20 +96,43 @@ python3 markdown-html/design-system/scripts/contrast_validator.py \
    wastes the work.
 
 `assets/sample_tokens_legacy.json` is a deliberately damaged theme carrying all
-four failure classes, so this workflow demonstrates real repair rather than a
-clean run. Expect findings from both commands: the linter reports 4 errors and
-5 warnings and **exits 2**; the validator is pinned to report-only with
-`--no-gate` and finds 13 failing pairings.
+four failure classes. Expect findings from both commands: the linter reports 4
+errors, 5 warnings and 2 info items and exits 1; the validator with `--all-pairs`
+finds 13 failing role pairs (the 10 declared pairings alone are not used there).
+Every failing pair prints the palette stop that would pass.
 
 ```bash
 python3 markdown-html/design-system/scripts/token_linter.py \
-  --input markdown-html/design-system/assets/sample_tokens_legacy.json \
+  markdown-html/design-system/assets/sample_tokens_legacy.json \
   --max-severity warning --format json
 
 python3 markdown-html/design-system/scripts/contrast_validator.py \
-  --input markdown-html/design-system/assets/sample_tokens_legacy.json \
-  --all-pairs --no-gate --format text
+  markdown-html/design-system/assets/sample_tokens_legacy.json \
+  --all-pairs --no-gate
 ```
+
+### Real output
+
+```
+$ python3 markdown-html/design-system/scripts/contrast_validator.py \
+    markdown-html/design-system/assets/flawed_tokens_contrast.json
+Fixes:
+  - light/text-muted on surface: set roles.light.text-muted to 'neutral.600' (7.58:1 on #ffffff)
+  - light/text-muted on surface-raised: set roles.light.text-muted to 'neutral.600' (6.92:1 on #f1f5f9)
+
+FIX 2 pairing(s) below WCAG AA
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no blocking findings (or `--no-gate` on the two checkers); `theme_builder.py` built the bundle |
+| 1 | Findings: failing contrast pairings, or lint findings at or above `--max-severity` |
+| 2 | Unusable input: missing, empty or non-JSON file, wrong block shape, non-numeric scale value, unresolvable color, no pairings declared |
+
+All three tools take the token file as a positional path or `--input`, and `--format text|json`
+(`theme_builder.py` also has `--format css`). `--json` is a legacy alias.
 
 ## Decision frameworks
 
@@ -147,14 +169,13 @@ decorative job too.
 
 | Element | Gate | Target | Why the target exceeds the gate |
 |---------|------|--------|----------------------------------|
-| Body text | 4.5:1 | **10-16:1** | Below ~8:1 tires sustained reading; above ~17:1 causes halation on OLED |
+| Body text | 4.5:1 | **10-16:1** (house heuristic) | Heuristic, not a standard: very low ratios tire sustained reading and very high ones can glare on bright displays |
 | Captions | 4.5:1 | 5.5-8:1 | Must stay subordinate to body yet readable |
 | Code text | 4.5:1 | 9-14:1 | Measured against its own tinted surface |
 | Focus ring | 3:1 | 3-6:1 | Against both the element and the adjacent background |
 
-**[RECOMMENDED] Do not use pure black on pure white.** 21:1 is the maximum and it
-is worse than ~16:1 for extended reading — glyph edges bleed on bright displays,
-and readers with astigmatism report the most discomfort at that pairing.
+**[RECOMMENDED] Do not use pure black on pure white.** 21:1 is the maximum and many
+designers find it harsher than ~16:1 for extended reading (house heuristic, no WCAG basis).
 
 ### Dark-mode role derivation
 
@@ -201,14 +222,18 @@ gate and fails the dark one.
 |------|---------|
 | `scripts/theme_builder.py` | Compile a token JSON file into one inlinable CSS bundle with light/dark blocks |
 | `scripts/contrast_validator.py` | Score every declared pairing against WCAG AA/AAA in both modes; CI gate |
+| `scripts/tokenlib.py` | Shared loader and WCAG math used by the three tools (library, not a command) |
 | `scripts/token_linter.py` | Structural audit — scale sanity, ramp monotonicity, mode parity, orphan stops |
 | `references/token-architecture.md` | Three-layer token model, role vocabulary, type and spacing scales, dark-mode delivery |
 | `references/wcag-contrast-reference.md` | Luminance math, thresholds, exemptions, remediation recipes, blind spots |
 | `assets/sample_tokens.json` | Working token file — passes the linter and the AA gate as shipped |
 | `assets/sample_tokens_legacy.json` | Deliberately damaged theme for Workflow 3: non-monotonic ramp, mode-parity gap, literal hex, un-re-anchored dark accent |
+| `assets/flawed_tokens_contrast.json` | Lint-clean theme whose light `text-muted` fails AA: validator exits 1 |
+| `assets/malformed_tokens*.json` | Broken JSON and a file with no `pairings`: both exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/theme_brief_template.md` | Pre-work brief: decisions to settle before writing hex values |
 
-All scripts share one exit-code contract: **0** clean, **2** gate failed (findings at or above the threshold), **1** the tool itself errored. A CI job can therefore tell a real defect from a broken invocation.
+See the Exit codes section above; a CI job tells a real defect (1) from a broken invocation (2).
 
 ## Scope & Limitations
 

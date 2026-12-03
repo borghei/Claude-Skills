@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/calendar_fragmentation.py",
+      "args": [
+        "--input",
+        "assets/sound_calendar.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/calendar_fragmentation.py",
+      "args": [
+        "--input",
+        "assets/sample_calendar.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/calendar_fragmentation.py",
+      "args": [
+        "--input",
+        "assets/malformed_calendar.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/calendar_fragmentation.py",
+      "args": [
+        "--input",
+        "assets/sample_calendar.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/calendar_fragmentation.py",
+      "args": [
+        "--input",
+        "assets/sample_calendar_manager_4weeks.json",
+        "--day-start",
+        "08:00",
+        "--day-end",
+        "18:00",
+        "--target",
+        "0.25"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/sound_sessions.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/sample_sessions.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/malformed_sessions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/sample_sessions.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

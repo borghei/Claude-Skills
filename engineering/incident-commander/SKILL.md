@@ -1,9 +1,10 @@
 ---
 name: incident-commander
 description: >
-  Production incident response. Use when handling incidents, classifying severity,
-  reconstructing timelines, writing postmortems, generating comms templates, or building
-  response playbooks with severity scoring and RCA frameworks.
+  Runs production incident response and writes the review: classifies severity from impact data,
+  rebuilds timelines with gap checks, and drafts postmortems and PIRs with findings that name each
+  missing owner, deadline or cause. Use when an incident is declared or just closed, when you need a
+  severity call, a timeline from multi-source events, a postmortem, comms templates or an RCA.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -64,16 +65,32 @@ Full criteria, escalation paths and examples: [references/incident_severity_matr
 
 ## Quick Start
 
+Run from the skill folder. Every command reads your JSON; nothing is built in.
+
 ```bash
-# Severity: multi-dimensional score from the shared incident schema (SEV2 on the sample)
-python3 scripts/severity_classifier.py assets/sample_incident_data.json --format text
-# Quick triage from free text only (keyword heuristic; advisory)
-python3 scripts/incident_classifier.py --input assets/sample_incident_classification.json --format text
-# Timeline with lifecycle phases and gap analysis
-python3 scripts/timeline_reconstructor.py --input assets/sample_timeline_events.json --detect-phases --gap-analysis --format markdown
-# Review documents
-python3 scripts/postmortem_generator.py assets/sample_incident_data.json --format markdown
-python3 scripts/pir_generator.py --incident assets/sample_incident_pir_data.json --rca-method fishbone --action-items
+python3 scripts/severity_classifier.py assets/sample_incident_data.json --fail-on SEV2
+```
+
+Real output (trimmed):
+
+```
+SEVERITY: SEV2 (Major)
+Composite Score: 0.707
+  Revenue Impact             raw=1.000  weight=0.25  weighted=0.250
+  User Impact Scope          raw=0.805  weight=0.25  weighted=0.201
+...
+Read: impact fields given: affected_regions, affected_users_percentage, customer_facing, ... Not provided (defaults assumed): none.
+VERDICT: SEV2
+```
+
+(exit code 1 because SEV2 is at or above `--fail-on SEV2`.) The other commands:
+
+```bash
+python3 scripts/incident_classifier.py --input assets/sound_incident_classification.json --format text   # keyword triage, advisory
+python3 scripts/timeline_reconstructor.py --input assets/sound_timeline_events.json --format text --gap-analysis
+python3 scripts/incident_timeline_builder.py assets/sound_incident_events.json
+python3 scripts/postmortem_generator.py assets/sound_postmortem_data.json --format markdown
+python3 scripts/pir_generator.py --incident assets/sound_pir_data.json --rca-method fishbone --action-items
 ```
 
 ## Tools Overview
@@ -82,11 +99,23 @@ Use one tool per job. Two input schemas are in play; pick the tool that matches 
 
 | Job | Primary tool | Input | Alternative |
 |-----|--------------|-------|-------------|
-| Severity | `severity_classifier.py <file>` — weighted revenue, user scope, data/security, criticality, blast radius; escalation path | Shared incident schema (`assets/sample_incident_data.json`: `incident`, `impact`, `signals`, `context`, `events`, `resolution`, `action_items`) | `incident_classifier.py --input <file>` — keyword triage from `{description, service, affected_users, business_impact}`; its confidence reflects input completeness and is capped at 85% |
-| Timeline | `timeline_reconstructor.py --input <events.json>` — merge multi-source events, lifecycle phases (detection, triage, mitigation, resolution, review), gaps | List of `{timestamp, source, type, message, severity, actor}` (`assets/sample_timeline_events.json`) | `incident_timeline_builder.py <file>` — MTTD/MTTR and comms from the shared incident schema |
-| Review | `postmortem_generator.py <file>` — exec summary, metrics vs benchmarks, 5 Whys, coverage gaps; timeline taken from `timeline` or derived from typed `events` | Shared incident schema | `pir_generator.py --incident <file> --rca-method {five_whys,fishbone,timeline,bow_tie}` — PIR from the flat schema in `assets/sample_incident_pir_data.json` |
+| Severity | `severity_classifier.py <file>`: weighted revenue, user scope, data/security, criticality, blast radius; escalation path | Shared incident schema (`assets/sample_incident_data.json`). Needs `incident` plus at least one `impact` field; it will not score a title alone | `incident_classifier.py --input <file>`: keyword triage from `{description, service, affected_users, business_impact}`. Exits 2 when the text matches no severity keyword and gives no percentage or impact level |
+| Timeline | `timeline_reconstructor.py --input <events.json>`: merges multi-source events, phases, gaps; reports how many events it read and skipped | List of `{timestamp, source, type, message, severity, actor}` (`assets/sound_timeline_events.json`) | `incident_timeline_builder.py <file>`: MTTD/MTTR and comms from the shared schema (MTTD needs a `trigger` event before the first detection, else N/A) |
+| Review | `postmortem_generator.py <file>`: summary, timing metrics vs internal heuristic targets (a missed target is a finding, exit 1), a 5-Whys worksheet of generic prompts you answer yourself, coverage gaps, per-item findings | Shared schema with `incident.title` and `resolution.root_cause` or `contributing_factors` | `pir_generator.py --incident <file> --rca-method {five_whys,fishbone,timeline,bow_tie}`: PIR from the flat schema in `assets/sound_pir_data.json` |
 
-Exit codes: 0 report produced, 2 bad input (missing file, invalid JSON, wrong shape). `severity_classifier.py` exits 0 for any classified severity; add `--fail-on SEV1|SEV2|SEV3` to exit 1 when the incident is at or above that level (for paging or CI gates). It also accepts `--format json|markdown`; each tool lists its flags under `--help`.
+`pir_generator.py` organises the cause data you supply: `root_cause` (or `technical_details.root_cause`), `contributing_factors`, `five_whys`, `action_items` (or `preliminary_action_items`) with `owner`, `priority`, `deadline`. It does not guess causes from keywords. `--action-items` drafts an item (labelled suggested, no owner) for each stated cause that no supplied item mentions. `--rca-method timeline` needs `--timeline <timeline_reconstructor JSON output>`.
+
+Timing targets in `postmortem_generator.py` (for example 30 min to detect a SEV2) and the 15/30-minute gap thresholds are internal heuristics, not industry surveys. Replace them with your own SLOs.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings the user must act on: gaps, missing owners/deadlines/phases, or (`severity_classifier.py`, `incident_classifier.py`) a severity at or above `--fail-on SEV1\|SEV2\|SEV3` |
+| 2 | Unusable input: missing file, bad JSON, wrong shape, no events, no impact data, no cause data. One-line message on stderr, never a traceback |
+
+Without `--fail-on` the two severity tools exit 0 for any classified severity. All tools accept `--format text|json` (`markdown` where listed in `--help`); `--json` is an alias. Text and markdown output end with a verdict line (`PASS`, `FIX n issues`, or the severity).
 
 ## Anti-Patterns
 
@@ -104,9 +133,10 @@ Exit codes: 0 report produced, 2 bad input (missing file, invalid JSON, wrong sh
 
 ## Files
 
-- `scripts/` — the six tools above (three primary, three alternatives).
-- `assets/sample_incident_data.json` (shared schema), `assets/sample_incident_classification.json` and `assets/simple_incident.json` (triage input), `assets/sample_timeline_events.json` and `assets/simple_timeline_events.json` (events), `assets/sample_incident_pir_data.json` (PIR input), `assets/incident_report_template.md`, `assets/runbook_template.md`.
-- `expected_outputs/` — reference outputs for the samples.
+- `scripts/`: the six tools above (three primary, three alternatives).
+- `assets/contract.json`: the 25 runs the contract checker executes (`python3 scripts/skill_contract_check.py --skill engineering/incident-commander` from the repo root).
+- `assets/sound_*` (exit 0), `assets/sample_*` and `assets/flawed_*` (exit 1), `assets/malformed_*` (exit 2): one set per tool. `simple_incident.json` and `simple_timeline_events.json` are minimal extra inputs. `incident_report_template.md`, `runbook_template.md` are blank templates.
+- `expected_outputs/`: reference outputs for the samples (timestamps differ per run).
 
 ## Reference Documentation
 

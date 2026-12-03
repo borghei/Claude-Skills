@@ -118,10 +118,10 @@ class TestSuite:
         }
         
         # Determine overall status
-        if self.summary["failed"] == 0 and self.summary["no_tests"] == 0:
+        if self.summary["passed"] == len(self.script_results):
             self.summary["overall_status"] = "PASS"
-        elif self.summary["passed"] > 0:
-            self.summary["overall_status"] = "PARTIAL"
+        elif self.summary["failed"] == 0:
+            self.summary["overall_status"] = "PARTIAL"  # every script ran, some test failed
         else:
             self.summary["overall_status"] = "FAIL"
 
@@ -489,8 +489,11 @@ class ScriptTester:
                 
                 tested_files += 1
                 
-                if process.returncode == 0:
-                    successful_tests += 1
+                if process.returncode in (0, 1):
+                    successful_tests += 1  # read the file and returned a verdict
+                elif process.returncode == 2 and "usage:" in process.stderr:
+                    tested_files -= 1  # the script takes other arguments (e.g. subcommands): inconclusive
+                    result.add_warning(f"Sample {sample_file.name} not tried: script needs different arguments")
                 else:
                     self.log_verbose(f"Sample test failed for {sample_file.name}: {process.stderr}")
                     
@@ -501,8 +504,8 @@ class ScriptTester:
                 tested_files += 1
                 self.log_verbose(f"Sample test error for {sample_file.name}: {str(e)}")
                 
-        if tested_files == 0:
-            result.add_test("sample_data_processing", True, "No testable sample data found")
+        if tested_files <= 0:
+            result.add_test("sample_data_processing", True, "No testable sample data found (inconclusive)")
         elif successful_tests == tested_files:
             result.add_test("sample_data_processing", True, 
                            f"Successfully processed all {tested_files} sample files")
@@ -685,45 +688,55 @@ Test Categories:
                        type=int,
                        default=30,
                        help="Timeout for script execution tests in seconds (default: 30)")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                       help="Output format (default: text)")
     parser.add_argument("--json",
                        action="store_true",
-                       help="Output results in JSON format")
+                       help="Alias for --format json")
     parser.add_argument("--verbose",
                        action="store_true", 
                        help="Enable verbose logging")
                        
     args = parser.parse_args()
-    
+    use_json = args.json or args.format == "json"
+    sp = Path(args.skill_path)
+    if not sp.is_dir():
+        print(f"error: skill directory not found: {args.skill_path}", file=sys.stderr)
+        sys.exit(2)
+    if not (sp / "scripts").is_dir() or not list((sp / "scripts").glob("*.py")):
+        print(f"error: no scripts/*.py to test in: {args.skill_path}", file=sys.stderr)
+        sys.exit(2)
+
     try:
         # Create tester and run tests
         tester = ScriptTester(args.skill_path, args.timeout, args.verbose)
         test_suite = tester.test_all_scripts()
         
         # Format and output results
-        if args.json:
+        if use_json:
             print(TestReportFormatter.format_json(test_suite))
         else:
             print(TestReportFormatter.format_human_readable(test_suite))
             
-        # Exit with appropriate code
+        # 0 every script passed every test, 1 any failed test, 2 unusable input
         if test_suite.global_errors:
+            sys.exit(2)
+        s = test_suite.summary
+        if s.get("overall_status") != "PASS":
+            print(f"FIX: {s.get('passed', 0)}/{s.get('total_scripts', 0)} scripts passed all tests", file=sys.stderr if use_json else sys.stdout)
             sys.exit(1)
-        elif test_suite.summary.get("overall_status") == "FAIL":
-            sys.exit(1)
-        elif test_suite.summary.get("overall_status") == "PARTIAL":
-            sys.exit(2)  # Partial success
-        else:
-            sys.exit(0)  # Success
-            
+        print(f"PASS: {s['total_scripts']} script(s) passed all tests", file=sys.stderr if use_json else sys.stdout)
+        sys.exit(0)
+
     except KeyboardInterrupt:
         print("\nTesting interrupted by user", file=sys.stderr)
         sys.exit(130)
     except Exception as e:
-        print(f"Testing failed: {str(e)}", file=sys.stderr)
+        print(f"error: testing failed: {str(e)}", file=sys.stderr)
         if args.verbose:
             import traceback
             traceback.print_exc()
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -435,7 +435,7 @@ def main():
     parser.add_argument("--ha", action="store_true", help="Enable HA configuration")
     parser.add_argument("--no-tls", action="store_true", help="Disable TLS (dev only)")
     parser.add_argument("--no-audit", action="store_true", help="Disable audit logging")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
                         help="Output format")
 
     args = parser.parse_args()
@@ -448,6 +448,17 @@ def main():
             print(f"Error: Unknown secrets engine '{e}'. Supported: {SUPPORTED_ENGINES}", file=sys.stderr)
             sys.exit(2)
 
+    for m in auth_methods:
+        if m not in SUPPORTED_AUTH:
+            print(f"Error: Unknown auth method '{m}'. Supported: {SUPPORTED_AUTH}", file=sys.stderr)
+            sys.exit(2)
+    if not engines or "" in engines or "" in auth_methods:
+        print("Error: empty engine or auth method name in the comma-separated list", file=sys.stderr)
+        sys.exit(2)
+    if args.no_tls and args.env == "production":
+        print("Warning: --no-tls with --env production sends secrets in clear text; use for development only",
+              file=sys.stderr)
+
     config = VaultConfig(
         environment=args.env,
         secrets_engines=engines,
@@ -459,7 +470,7 @@ def main():
 
     if args.output_dir:
         save_configs(config, Path(args.output_dir))
-        print(f"Configurations saved to {args.output_dir}/")
+        print(f"Configurations saved to {args.output_dir}/\nPASS: wrote vault.hcl plus {len(engines)} engine, {len(auth_methods)} auth and 1 policy file(s)")
     elif args.format == "json":
         data = {
             "environment": config.environment,
@@ -475,6 +486,7 @@ def main():
         print(json.dumps(data, indent=2))
     else:
         print(format_output(config))
+        print(f"PASS: generated {3 + len(engines) + len(auth_methods) - 2} file(s) as text; review before applying")
 
 
 if __name__ == "__main__":

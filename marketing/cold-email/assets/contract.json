@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/sample_subjects.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/flawed_subjects.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/malformed_subjects.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "--file",
+        "assets/flawed_subjects.txt",
+        "--company",
+        "Northwind",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/subject_line_scorer.py",
+      "args": [
+        "asdf qwer zxcv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/deliverability_checker.py",
+      "args": [
+        "assets/sample_email.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/deliverability_checker.py",
+      "args": [
+        "assets/flawed_email.txt",
+        "--first-name",
+        "Priya",
+        "--company",
+        "Northwind"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/deliverability_checker.py",
+      "args": [
+        "assets/malformed_email.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/deliverability_checker.py",
+      "args": [
+        "assets/flawed_message.eml",
+        "--daily-volume",
+        "6000",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/sequence_optimizer.py",
+      "args": [
+        "assets/sample_sequence.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/sequence_optimizer.py",
+      "args": [
+        "assets/flawed_sequence.json",
+        "--company",
+        "Northwind"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/sequence_optimizer.py",
+      "args": [
+        "assets/malformed_sequence.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/sequence_optimizer.py",
+      "args": [
+        "assets/flawed_sequence.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

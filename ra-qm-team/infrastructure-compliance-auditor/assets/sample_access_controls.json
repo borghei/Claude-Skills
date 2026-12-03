@@ -1,0 +1,91 @@
+{
+  "idp": {
+    "deployed": true,
+    "all_apps_integrated": true,
+    "admin_hardware_mfa": true,
+    "audit_logs_to_siem": true
+  },
+  "sso": {
+    "protocol_saml_oidc": true,
+    "session_timeout_8h": true,
+    "local_auth_disabled": true,
+    "scim_enabled": true,
+    "deprovision_revokes_sessions": true
+  },
+  "mfa": {
+    "enforced_all_accounts": true,
+    "phishing_resistant_privileged": true,
+    "sms_prohibited": true,
+    "totp_accepted": true,
+    "hardware_keys_all_admins": true,
+    "recovery_process_documented": true,
+    "enrollment_100_percent": true,
+    "total_users": 120,
+    "enrolled_users": 120,
+    "hardware_key_users": 120,
+    "admin_count": 6,
+    "admins_with_hardware_keys": 6
+  },
+  "hardware_keys": {
+    "issued_to_admins": true,
+    "backup_keys_issued": true,
+    "pin_configured": true,
+    "inventory_maintained": true,
+    "lost_key_process": true,
+    "required_high_value": true
+  },
+  "pam": {
+    "jit_access_enabled": true,
+    "approval_required": true,
+    "session_time_limited": true,
+    "session_recording": true,
+    "break_glass_documented": true,
+    "inventory_quarterly_review": true,
+    "no_permanent_admins": true
+  },
+  "rbac": {
+    "model_documented": true,
+    "quarterly_recertification": true,
+    "separation_of_duties": true,
+    "default_deny": true,
+    "changes_logged": true
+  },
+  "service_accounts": {
+    "no_shared_credentials": true,
+    "least_privilege": true,
+    "rotation_90_days": true,
+    "inventory_with_owner": true,
+    "unused_disabled": true,
+    "accounts": [
+      {
+        "name": "ci-deploy",
+        "owner": "platform-team",
+        "shared_credentials": false,
+        "rotation_overdue": false,
+        "excessive_permissions": false
+      }
+    ]
+  },
+  "api_keys": {
+    "scoped_minimum": true,
+    "have_expiration": true,
+    "usage_monitored": true,
+    "inventory_maintained": true
+  },
+  "ssh": {
+    "strong_key_algorithms": true,
+    "certificate_based": true,
+    "passphrase_required": true,
+    "key_inventory": true,
+    "annual_rotation": true,
+    "root_login_disabled": true,
+    "password_auth_disabled": true
+  },
+  "zero_trust": {
+    "identity_based_access": true,
+    "device_posture_check": true,
+    "no_network_trust": true,
+    "continuous_verification": true,
+    "microsegmentation": true
+  }
+}

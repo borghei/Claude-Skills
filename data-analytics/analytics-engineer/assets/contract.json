@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/dbt_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/quality_scorer.py",
+      "args": [
+        "--model",
+        "fct_orders",
+        "--manifest",
+        "assets/manifest_sound.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/quality_scorer.py",
+      "args": [
+        "--model",
+        "fct_orders",
+        "--manifest",
+        "assets/manifest_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/quality_scorer.py",
+      "args": [
+        "--model",
+        "fct_orders",
+        "--manifest",
+        "assets/manifest_malformed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/quality_scorer.py",
+      "args": [
+        "--model",
+        "fct_orders",
+        "--manifest",
+        "assets/manifest_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/impact_analyzer.py",
+      "args": [
+        "--model",
+        "dim_customer",
+        "--manifest",
+        "assets/manifest_sound.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/impact_analyzer.py",
+      "args": [
+        "--model",
+        "fct_orders",
+        "--manifest",
+        "assets/manifest_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/impact_analyzer.py",
+      "args": [
+        "--model",
+        "dim_customer",
+        "--manifest",
+        "assets/manifest_malformed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/impact_analyzer.py",
+      "args": [
+        "--model",
+        "fct_orders",
+        "--manifest",
+        "assets/manifest_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/doc_generator.py",
+      "args": [
+        "--model",
+        "stg_orders",
+        "--manifest",
+        "assets/manifest_sound.json",
+        "--catalog",
+        "assets/catalog_prod.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/doc_generator.py",
+      "args": [
+        "--model",
+        "stg_orders",
+        "--manifest",
+        "assets/manifest_flawed.json",
+        "--catalog",
+        "assets/catalog_prod.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/doc_generator.py",
+      "args": [
+        "--model",
+        "stg_orders",
+        "--manifest",
+        "assets/manifest_malformed.json",
+        "--catalog",
+        "assets/catalog_prod.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/doc_generator.py",
+      "args": [
+        "--model",
+        "stg_orders",
+        "--manifest",
+        "assets/manifest_flawed.json",
+        "--catalog",
+        "assets/catalog_prod.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/schema_diff.py",
+      "args": [
+        "--source",
+        "assets/catalog_prod.json",
+        "--target",
+        "assets/catalog_dev_sound.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/schema_diff.py",
+      "args": [
+        "--source",
+        "assets/catalog_prod.json",
+        "--target",
+        "assets/catalog_dev_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/schema_diff.py",
+      "args": [
+        "--source",
+        "assets/catalog_prod.json",
+        "--target",
+        "assets/manifest_malformed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/schema_diff.py",
+      "args": [
+        "--source",
+        "assets/catalog_prod.json",
+        "--target",
+        "assets/catalog_dev_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

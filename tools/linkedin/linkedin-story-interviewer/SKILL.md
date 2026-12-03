@@ -100,7 +100,7 @@ validate the result with the audit before any draft touches it.
 
 ```bash
 python3 tools/linkedin/linkedin-story-interviewer/scripts/story_bank_audit.py \
-  --input tools/linkedin/linkedin-story-interviewer/assets/sample_story_bank.json \
+  tools/linkedin/linkedin-story-interviewer/assets/flawed_story_bank.json \
   --today 2026-10-07
 ```
 
@@ -119,7 +119,7 @@ python3 tools/linkedin/linkedin-story-interviewer/scripts/story_bank_audit.py \
 
 ```bash
 python3 tools/linkedin/linkedin-story-interviewer/scripts/story_bank_audit.py \
-  --input tools/linkedin/linkedin-story-interviewer/assets/sample_story_bank.json \
+  tools/linkedin/linkedin-story-interviewer/assets/flawed_story_bank.json \
   --format json --today 2026-10-07
 ```
 
@@ -135,16 +135,35 @@ python3 tools/linkedin/linkedin-story-interviewer/scripts/story_bank_audit.py \
 
 ```bash
 python3 tools/linkedin/linkedin-story-interviewer/scripts/story_bank_audit.py \
-  --input tools/linkedin/linkedin-story-interviewer/assets/sample_story_bank.json \
+  tools/linkedin/linkedin-story-interviewer/assets/flawed_story_bank.json \
   --min-per-pillar 3 --today 2026-10-07 --fail-on blocker
 ```
 
-The sample bank fails this gate on purpose (exit 1): entry S-005 names a
-customer that the same file lists under `naming.never`.
+`assets/flawed_story_bank.json` fails this gate on purpose (exit 1): entry S-005
+names a customer that the same file lists under `naming.never`.
+`assets/sample_story_bank.json` is the clean counterpart (exit 0).
 
-**Exit-code contract.** `0` audit completed; `1` a finding reached the
-`--fail-on` level; `2` the file is missing, unreadable, not JSON or not shaped
-like a bank.
+Real output (excerpt, `assets/flawed_story_bank.json`, `--today 2026-10-07`):
+
+```
+VERDICT: not safe to draft from: resolve the blockers first
+Findings: 1 blocker, 4 fix, 7 note
+[BLOCKER] SB-001  S-005: Entry mentions a name on the never-name list
+          evidence: contains 'Halvorsen Foods'
+          do: Rewrite the entry without the name, or move the name to ask_first after getting consent.
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no blocker or fix finding (notes alone pass) |
+| 1 | A blocker or fix finding exists; `--fail-on blocker\|fix\|note\|never` moves the line |
+| 2 | Unusable input: file missing, not JSON, not shaped like a bank, or no entries |
+
+`--format json` (alias `--json`) returns the full report including the whole
+agenda; text mode prints the top three questions. `story_bank_rules.py` is a
+helper module (`--list-rules` prints its catalogue), not an audit command.
 
 ## Decision frameworks
 
@@ -214,12 +233,15 @@ Tools overview and reference documentation for this skill:
 
 | File | Purpose |
 |------|---------|
-| `scripts/story_bank_audit.py` | Validates a bank file, checks entries against the naming and no-go lists, reports ready and unused material per pillar and kind, and prints an ordered agenda of questions for the next session; optional gate via `--fail-on` |
+| `scripts/story_bank_audit.py` | Validates a bank file, checks entries against the naming and no-go lists, reports ready and unused material per pillar and kind, and prints an ordered agenda of questions for the next session; gate level via `--fail-on` |
 | `scripts/story_bank_rules.py` | Rule data behind the audit: the seven entry kinds, the fields each kind needs, the soft-phrase vocabulary, the rule catalogue and the follow-up questions; `--list-rules` prints them |
 | `references/interview-method.md` | How to run a session: opening, following, pressing once, handling silence and refusal, closing, and the single-post variant |
 | `references/question-sets.md` | Questions grouped by entry kind, with the reason each one works and a list of questions that reliably produce nothing |
 | `references/story-bank-format.md` | The story bank file specification: every field, allowed values, readiness rules, privacy handling and how other skills may consume it |
-| `assets/sample_story_bank.json` | Ten-entry bank for a fictional operations lead, with deliberate defects that exercise every audit rule class |
+| `assets/sample_story_bank.json` | Clean thirteen-entry bank for a fictional operations lead (audit exits 0) |
+| `assets/flawed_story_bank.json` | Ten-entry bank with deliberate defects that exercise the audit rule classes (exit 1) |
+| `assets/malformed_story_bank.json` | Truncated JSON (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/story_bank_template.json` | Empty bank with one example entry per common kind, ready to copy |
 | `assets/interview_session_template.md` | Session notes sheet: agenda, raw answers, pressed points, refusals, entries to write |
 | `assets/draft_seed_template.md` | Six-slot seed that a single-post session hands to drafting |

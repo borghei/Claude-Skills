@@ -1,0 +1,12 @@
+{
+  "breach_id": "BR-2026-001",
+  "description": "Misdirected email with one customer's invoice",
+  "t0": "2026-04-10T08:00:00",
+  "applies": ["gdpr_72h_sa"],
+  "events": [
+    {"timestamp": "2026-04-10T08:30:00", "action": "Breach confirmed", "category": "detection", "hours_from_t0": 0.5, "checklist_item": "C1"},
+    {"timestamp": "2026-04-11T10:00:00", "action": "SA notified via portal", "category": "notification", "hours_from_t0": 26.0}
+  ],
+  "completed_actions": ["C1", "C8"],
+  "notifications_sent": [{"deadline": "gdpr_72h_sa", "sent_at": "2026-04-11T10:00:00", "note": "portal ref 4471"}]
+}

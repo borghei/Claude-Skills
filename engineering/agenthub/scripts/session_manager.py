@@ -31,6 +31,50 @@ def load_json(path):
         sys.exit(2)
 
 
+def load_agents_file(path, what):
+    """Load a JSON object with a non-empty 'agents' map, else exit 2."""
+    data = load_json(path)
+    if not isinstance(data, dict) or not isinstance(data.get("agents"), dict) or not data["agents"]:
+        print(f"Error: {path} is not a {what} file (needs a non-empty 'agents' object)", file=sys.stderr)
+        sys.exit(2)
+    check_agents(data, path, "session" if what == "session" else "workflow")
+    return data
+
+
+def check_agents(data, path, kind):
+    """Validate the agents map shape; exit 2 with one line on the first problem."""
+    def bad(msg):
+        print(f"Error: {path}: {msg}", file=sys.stderr)
+        sys.exit(2)
+
+    def is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    agents = data["agents"]
+    if kind == "session" and not (data.get("session_id") or data.get("workflow_name")):
+        bad("not a session file (needs 'session_id' or 'workflow_name')")
+    for aid, a in agents.items():
+        if not isinstance(a, dict):
+            bad(f"agent '{aid}' must be an object, got {type(a).__name__}")
+        for key in ("dependencies", "inputs"):
+            v = a.get(key)
+            if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                bad(f"agent '{aid}': '{key}' must be a list of strings")
+        if kind == "session":
+            if not isinstance(a.get("state"), str):
+                bad(f"agent '{aid}': 'state' must be a string")
+            if a.get("outputs") is not None and not isinstance(a["outputs"], (dict, list)):
+                bad(f"agent '{aid}': 'outputs' must be an object or list")
+            for key in ("duration_s", "eval_score"):
+                if a.get(key) is not None and not is_num(a[key]):
+                    bad(f"agent '{aid}': '{key}' must be a number")
+        else:
+            if a.get("outputs") is not None and not (isinstance(a["outputs"], list) and all(isinstance(x, str) for x in a["outputs"])):
+                bad(f"agent '{aid}': 'outputs' must be a list of strings")
+            if a.get("config") is not None and not isinstance(a["config"], dict):
+                bad(f"agent '{aid}': 'config' must be an object")
+
+
 def save_json(data, path):
     """Save JSON to file."""
     with open(path, "w") as f:
@@ -39,7 +83,7 @@ def save_json(data, path):
 
 def cmd_create(args):
     """Create a new orchestration session from a workflow definition."""
-    workflow = load_json(args.workflow)
+    workflow = load_agents_file(args.workflow, "workflow")
     agents_def = workflow.get("agents", {})
     config = workflow.get("config", {})
 
@@ -95,7 +139,7 @@ def cmd_create(args):
 
 def cmd_status(args):
     """Show current session status."""
-    session = load_json(args.session)
+    session = load_agents_file(args.session, "session")
     agents = session.get("agents", {})
 
     by_state = {}
@@ -152,11 +196,15 @@ def cmd_status(args):
 
 def cmd_update(args):
     """Update an agent's state in the session."""
-    session = load_json(args.session)
+    session = load_agents_file(args.session, "session")
     agents = session.get("agents", {})
 
+    if not 0.0 <= (args.eval_score if args.eval_score is not None else 0.0) <= 1.0:
+        print(f"Error: --eval-score {args.eval_score} is outside 0-1", file=sys.stderr)
+        sys.exit(2)
     if args.agent not in agents:
-        return {"action": "update", "error": f"Agent '{args.agent}' not found"}
+        print(f"Error: agent '{args.agent}' not in session; known: {', '.join(agents)}", file=sys.stderr)
+        sys.exit(2)
 
     agent = agents[args.agent]
     old_state = agent["state"]
@@ -184,7 +232,11 @@ def cmd_update(args):
         try:
             agent["outputs"] = json.loads(args.output_data)
         except json.JSONDecodeError:
-            agent["outputs"] = {"raw": args.output_data}
+            print("Error: --output-data must be valid JSON (an object or list)", file=sys.stderr)
+            sys.exit(2)
+        if not isinstance(agent["outputs"], (dict, list)):
+            print("Error: --output-data must be a JSON object or list", file=sys.stderr)
+            sys.exit(2)
 
     # Update eval score if provided
     if args.eval_score is not None:
@@ -239,7 +291,7 @@ def cmd_update(args):
 
 def cmd_history(args):
     """Show session event history."""
-    session = load_json(args.session)
+    session = load_agents_file(args.session, "session")
     history = session.get("history", [])
     return {
         "action": "history",
@@ -253,7 +305,8 @@ def cmd_list(args):
     """List all sessions in a directory."""
     sessions_dir = Path(args.dir)
     if not sessions_dir.is_dir():
-        return {"action": "list", "error": f"'{args.dir}' is not a directory"}
+        print(f"Error: '{args.dir}' is not a directory", file=sys.stderr)
+        sys.exit(2)
 
     sessions = []
     for jf in sorted(sessions_dir.glob("session-*.json")):
@@ -331,6 +384,7 @@ def main():
         description="Manage orchestration sessions for multi-agent workflows.",
     )
     parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
 
     sub = parser.add_subparsers(dest="command")
 
@@ -357,6 +411,7 @@ def main():
     p_list.add_argument("--dir", required=True, help="Directory containing session files")
 
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     if not args.command:
         parser.print_help()
@@ -376,6 +431,12 @@ def main():
         print(json.dumps(result, indent=2, default=str))
     else:
         print(format_human(result))
+
+    if args.command == "status" and result["health"] in ("BLOCKED", "AT_RISK"):
+        failed = [a for a, d in result["agents"].items() if d["state"] == "FAILED"]
+        print(f"FIX {result['health']}: failed agent(s) {', '.join(failed)}. Retry with "
+              f"`update --agent <id> --state RUNNING` or mark SKIPPED.", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

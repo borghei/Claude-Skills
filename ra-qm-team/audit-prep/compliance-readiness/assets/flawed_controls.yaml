@@ -1,0 +1,11 @@
+# Flawed: several controls false, several not stated
+controls:
+  info_security_policy: true
+  access_controls: false
+  encryption_at_rest: true
+  encryption_in_transit: true
+  logging_monitoring: false
+  incident_response: false
+  vulnerability_management: true
+  backup_dr_tested: false
+  risk_assessment_annual: true

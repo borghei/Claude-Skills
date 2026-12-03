@@ -10,51 +10,44 @@ Assesses organizational readiness against all 5 DORA pillars with per-pillar sco
 
 ```bash
 # Generate assessment template
-python scripts/dora_readiness_checker.py --template > assessment.json
+python3 scripts/dora_readiness_checker.py --template > assessment.json
 
-# Run full readiness assessment
-python scripts/dora_readiness_checker.py --config assessment.json
+# Run full readiness assessment (positional input; --config is an equivalent alias)
+python3 scripts/dora_readiness_checker.py assets/sound_assessment.json
 
-# Assess specific pillars only
-python scripts/dora_readiness_checker.py --config assessment.json --pillars 1 3 4 --json
+# Assess specific pillars only, JSON output
+python3 scripts/dora_readiness_checker.py assets/sound_assessment.json --pillars 1 3 4 --format json
 
-# Generate report with JSON output
-python scripts/dora_readiness_checker.py --config assessment.json --output readiness_report.json --json
+# Write the report to a file
+python3 scripts/dora_readiness_checker.py assets/sound_assessment.json --format json --output readiness_report.json
 ```
 
 **Features:**
 - Assessment against all 5 DORA pillars
-- Per-pillar readiness scoring (0–100)
-- Overall readiness score
-- ICT risk management framework validation
-- Incident management readiness check
-- Third-party risk management assessment
-- Resilience testing program evaluation
+- Per-pillar readiness scoring (0-100) and overall score
 - Gap analysis with prioritized remediation recommendations
 
 ---
 
 ## DORA Incident Classifier
 
-Classifies ICT incidents per DORA criteria and determines reporting obligations.
+Classifies ICT incidents per DORA Art. 18 / RTS 2024/1772 criteria and determines reporting obligations. Criteria are enums, not yes/no.
 
 ```bash
-# Classify an incident interactively
-python scripts/dora_incident_classifier.py --clients-affected 5000 --duration-hours 4 --data-loss yes --services-critical yes --economic-impact 500000
+# Classify from flags
+python3 scripts/dora_incident_classifier.py --clients-affected 5000 --duration-hours 4 --data-loss integrity --services-critical critical --economic-impact 500000
 
 # Classify from JSON input
-python scripts/dora_incident_classifier.py --config incident.json --json
+python3 scripts/dora_incident_classifier.py assets/flawed_incident.json --format json
 
-# Generate incident notification template
-python scripts/dora_incident_classifier.py --config incident.json --generate-template --output notification.json
+# Generate incident notification templates
+python3 scripts/dora_incident_classifier.py assets/flawed_incident.json --generate-template --output notification.json
 ```
 
 **Features:**
-- Incident classification per Article 18 criteria
-- Major incident determination
-- Reporting deadline calculation (4h initial, 72h intermediate, 1 month final)
-- Incident notification template generation
-- Severity scoring and impact assessment
+- Per-criterion evaluation against Art. 18 thresholds; major / not major / undetermined verdict
+- Reporting deadline calculation (4h initial, 72h intermediate, final report one month after the intermediate report, approximated as 30 days in the output)
+- Notification templates; entity LEI and contact fields are left null for the entity to fill
 
 ---
 
@@ -66,10 +59,10 @@ Assesses organizational readiness against all 5 DORA pillars with per-pillar sco
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--config <file>` | Yes (unless `--template`) | Path to JSON assessment configuration file |
+| `input` / `--config <file>` | Yes (unless `--template`) | Path to JSON assessment file (positional or flag) |
 | `--template` | No | Generate blank assessment template to stdout |
 | `--pillars <nums>` | No | Assess specific pillars only (e.g., `--pillars 1 3 4`) |
-| `--json` | No | Output results in JSON format for automation |
+| `--format text\|json` | No | Output format (`--json` is an alias) |
 | `--output <file>` | No | Export report to specified file path |
 
 **Output:** Overall readiness score (0-100), per-pillar readiness scores, ICT risk management framework validation, incident management readiness, third-party risk assessment, resilience testing evaluation, and prioritized remediation recommendations.
@@ -80,15 +73,15 @@ Classifies ICT incidents per DORA Article 18 criteria and determines reporting o
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--config <file>` | No | Path to JSON incident description file |
+| `input` / `--config <file>` | No | Path to JSON incident file |
 | `--template` | No | Generate blank incident input template to stdout |
 | `--clients-affected <num>` | No | Number of clients/financial counterparts affected |
 | `--duration-hours <num>` | No | Duration of the incident in hours |
-| `--data-loss <yes/no>` | No | Whether data loss occurred (availability, integrity, or confidentiality) |
-| `--services-critical <yes/no>` | No | Whether critical or important functions were affected |
+| `--data-loss <none\|availability\|authenticity\|integrity\|confidentiality\|multiple>` | No | Type of data loss |
+| `--services-critical <non_critical\|important\|critical\|multiple_critical>` | No | Criticality of affected services |
 | `--economic-impact <num>` | No | Estimated economic impact in EUR |
-| `--json` | No | Output results in JSON format |
+| `--format text\|json` | No | Output format (`--json` is an alias) |
 | `--generate-template` | No | Generate incident notification template for competent authority |
 | `--output <file>` | No | Export report or template to specified file path |
 
-**Output:** Incident severity scoring per Article 18 criteria, major incident determination, reporting deadline calculation (initial 4h, intermediate 72h, final 1 month), and notification template generation.
+**Output:** Per-criterion Article 18 evaluation, major incident determination, reporting deadlines (initial 4h, intermediate 72h, final one month after intermediate, approximated as 30 days), and notification template generation.

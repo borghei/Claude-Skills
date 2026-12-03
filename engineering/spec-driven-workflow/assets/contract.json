@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/spec_lint.py",
+      "args": [
+        "--spec",
+        "assets/sound_spec.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/spec_lint.py",
+      "args": [
+        "--spec",
+        "assets/sample_spec.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/spec_lint.py",
+      "args": [
+        "--spec",
+        "assets/malformed_spec.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/spec_lint.py",
+      "args": [
+        "--spec",
+        "assets/sample_spec.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/spec_parse.py",
+      "args": [
+        "--spec",
+        "assets/sound_spec.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/spec_parse.py",
+      "args": [
+        "--spec",
+        "assets/sound_spec.md",
+        "--baseline",
+        "assets/flawed_baseline.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/spec_parse.py",
+      "args": [
+        "--spec",
+        "assets/sample_spec.md",
+        "--require-acceptance"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/spec_parse.py",
+      "args": [
+        "--spec",
+        "assets/malformed_spec.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/spec_parse.py",
+      "args": [
+        "--spec",
+        "assets/sound_spec.md",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/trace_coverage.py",
+      "args": [
+        "--requirements",
+        "assets/sound_requirements.json",
+        "--index",
+        "assets/sound_trace_index.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/trace_coverage.py",
+      "args": [
+        "--requirements",
+        "assets/sample_requirements.json",
+        "--index",
+        "assets/sample_trace_index.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/trace_coverage.py",
+      "args": [
+        "--requirements",
+        "assets/malformed_requirements.json",
+        "--index",
+        "assets/sound_trace_index.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/trace_coverage.py",
+      "args": [
+        "--requirements",
+        "assets/sample_requirements.json",
+        "--index",
+        "assets/sample_trace_index.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -24,15 +24,15 @@ yolo export model=best.pt format=onnx simplify=True dynamic=True
 
 ```bash
 # Training
-python train_net.py --config-file configs/COCO-Detection/faster_rcnn_R_50_FPN_3x.yaml \
+python3 train_net.py --config-file configs/COCO-Detection/faster_rcnn_R_50_FPN_3x.yaml \
     --num-gpus 1 OUTPUT_DIR ./output
 
 # Evaluation
-python train_net.py --config-file configs/faster_rcnn.yaml --eval-only \
+python3 train_net.py --config-file configs/faster_rcnn.yaml --eval-only \
     MODEL.WEIGHTS output/model_final.pth
 
 # Inference
-python demo.py --config-file configs/faster_rcnn.yaml \
+python3 demo.py --config-file configs/faster_rcnn.yaml \
     --input images/*.jpg --output results/ \
     --opts MODEL.WEIGHTS output/model_final.pth
 ```
@@ -41,13 +41,13 @@ python demo.py --config-file configs/faster_rcnn.yaml \
 
 ```bash
 # Training
-python tools/train.py configs/faster_rcnn/faster-rcnn_r50_fpn_1x_coco.py
+python3 tools/train.py configs/faster_rcnn/faster-rcnn_r50_fpn_1x_coco.py
 
 # Testing
-python tools/test.py configs/faster_rcnn.py checkpoints/latest.pth --eval bbox
+python3 tools/test.py configs/faster_rcnn.py checkpoints/latest.pth --eval bbox
 
 # Inference
-python demo/image_demo.py demo.jpg configs/faster_rcnn.py checkpoints/latest.pth
+python3 demo/image_demo.py demo.jpg configs/faster_rcnn.py checkpoints/latest.pth
 ```
 
 ### Model Optimization

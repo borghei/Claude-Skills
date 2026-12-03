@@ -1,9 +1,10 @@
 ---
 name: git-worktree-manager
 description: >
-  Run parallel Git worktrees without collisions: a port block per worktree, .env sync,
-  health checks for stale or dirty trees, and safe cleanup of merged ones. Use when several
-  branches or agents need running dev servers at once.
+  Run parallel Git worktrees without collisions: a port block per worktree, health checks
+  (stale, missing, detached, merged, .env and lockfile drift, port clashes) and safe cleanup of
+  merged ones. Use when several branches or agents need dev servers at once, or when a repo with
+  many worktrees needs an audit.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -22,11 +23,11 @@ metadata:
 ---
 # Git Worktree Manager
 
-Plain `git worktree add/remove` is the easy part. The agent uses this skill for what git does not do: give every worktree its own port block so dev servers and Docker services do not collide, carry `.env` files across, spot worktrees that are stale, dirty or tracking deleted branches, and remove merged ones without losing uncommitted work. It suits multi-agent setups where each agent or terminal owns one worktree.
+Plain `git worktree add/remove` is the easy part. The agent uses this skill for what git does not do: give every worktree its own port block so dev servers and Docker services do not collide, carry `.env` files across, spot worktrees that are stale, dirty or tracking deleted branches, and remove merged ones without losing uncommitted work. Each finding comes with the command or edit that fixes it. It suits multi-agent setups where each agent or terminal owns one worktree.
 
 ## Core Capabilities
 
-- **Worktree lifecycle** — create worktrees from new or existing branches with deterministic naming, copy `.env` files, install dependencies by lockfile detection, list with clean/dirty + ahead/behind status, and safely remove with uncommitted-change detection.
+- **Worktree lifecycle** — create worktrees from new or existing branches with deterministic naming (`wt-<last path segment of the branch>`, next to the main checkout), list with clean/dirty + ahead/behind status, and remove with uncommitted-change detection. Copying `.env` files and installing dependencies is done by the `setup-worktree.sh` script in the references.
 - **Port allocation** — deterministic per-worktree assignment (`base + index * stride`), collision detection against running processes, persistent map in `.worktree-ports.json`, and Docker Compose override generation.
 - **Multi-agent isolation** — one branch per worktree, one agent per worktree, no shared state, conflict-free parallel execution, task-ID mapping for traceability.
 - **Cleanup automation** — stale detection by age, merged-branch detection for safe removal, dirty-state warnings, and bulk cleanup with safety confirmations.
@@ -51,8 +52,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflow
 
-1. **Create** the worktree with `worktree_manager.py create <branch> --base main`; it names the directory deterministically, copies `.env` files and installs dependencies from the lockfile it finds.
-2. **Assign ports** with `port_allocator.py assign <worktree-name>`: a block at `base + index * stride`, checked against listening processes and recorded in `.worktree-ports.json`. Use the Docker Compose override in [references/setup-and-ports.md](references/setup-and-ports.md) to apply it.
+1. **Create** the worktree with `worktree_manager.py create <branch> --base main`; it names the directory deterministically. Copy `.env` files and install dependencies with the setup script in [references/setup-and-ports.md](references/setup-and-ports.md).
+2. **Assign ports** with `port_allocator.py assign <worktree-name>`: a block at `base + index * stride`, refused when a process already listens on it, recorded in `.worktree-ports-registry.json` (repo root) and `.worktree-ports.json` (worktree). Use the Docker Compose override in [references/setup-and-ports.md](references/setup-and-ports.md) to apply it.
 3. **Work**: one branch and one agent per worktree, no shared mutable state.
 4. **Check health** with `worktree_validator.py` (stale trees, missing directories, deleted branches, `.env` parity, port conflicts, lockfile drift).
 5. **Clean up** with `worktree_manager.py cleanup --dry-run` first, then without `--dry-run`; dirty worktrees are reported, not deleted. Run `port_allocator.py sync` afterwards to free released blocks.
@@ -60,22 +61,69 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-Run inside any git repository:
+Every tool reads the repository given by `--repo` (default: the current directory) and supports
+`--format text|json` (`--json` is an alias). To try the tools on a generated repository with known
+problems:
 
 ```bash
-python3 scripts/worktree_manager.py list                          # worktrees with clean/dirty and ahead/behind
-python3 scripts/port_allocator.py status                          # current port blocks
-python3 scripts/worktree_validator.py --stale-days 14 --json      # health report
-python3 scripts/worktree_manager.py cleanup --stale-days 30 --dry-run
+python3 scripts/make_sample_repo.py --out-dir demo --scenario flawed
+python3 scripts/worktree_validator.py --repo demo/repo
+python3 scripts/worktree_manager.py list --repo demo/repo
+python3 scripts/port_allocator.py status --repo demo/repo
+python3 scripts/worktree_manager.py cleanup --stale-days 30 --dry-run --repo demo/repo
 ```
+
+Real output of the validator on that repository (excerpt, paths shortened):
+
+```text
+Repository: demo/repo
+Read 7 worktree(s) (6 linked); checks: stale, missing, branch, env, ports, lockfile
+
+[ERROR] missing: Worktree directory does not exist. Run 'git worktree prune'.
+    path:   demo/wt-gone
+    branch: feat/gone
+    fix:    git worktree prune
+
+[ERROR] ports: Port 3010 (app) conflicts with demo/wt-auth.
+    path:   demo/wt-billing
+    fix:    python3 scripts/port_allocator.py release wt-billing && python3 scripts/port_allocator.py assign wt-billing
+
+[WARNING] env: .env is missing 2 key(s) present in main: API_KEY, PORT
+    path:   demo/wt-billing
+    fix:    add API_KEY, PORT to demo/wt-billing/.env
+...
+2 error(s), 3 warning(s), 1 info note(s).
+FIX 5 issues
+```
+
+The same command on `--scenario sound` prints `PASS` and exits 0.
 
 ## Tools Overview
 
-| Tool | Subcommands and flags | Exit codes |
-|------|-----------------------|------------|
-| `worktree_manager.py` | `list`, `create <branch> [--base]`, `remove <name>`, `cleanup [--stale-days N] [--dry-run]`; `--json` | 0, 1 git operation failed, 2 no subcommand or not inside a repository |
-| `port_allocator.py` | `status`, `assign <name> [--index] [--branch]`, `release <name>`, `check`, `sync`; `--json` | 0, 1 operation failed, 2 no subcommand or not inside a repository |
-| `worktree_validator.py` | `--checks stale,missing,branch,env,ports,lockfile`, `--stale-days`, `--json` | 0 no errors (warnings allowed), 1 errors found, 2 unknown check or not inside a repository |
+| Tool | Subcommands and flags |
+|------|-----------------------|
+| `worktree_manager.py` | `list [--target BRANCH] [--stale-days N]`, `create <branch> [--base]`, `remove <path> [--force]`, `cleanup [--stale-days N] [--target BRANCH] [--dry-run]` |
+| `port_allocator.py` | `status`, `assign <name> [--index N] [--branch B] [--base-port NAME=PORT] [--stride N]`, `release <name>`, `check --port 3010,5442`, `sync [--dry-run]` |
+| `worktree_validator.py` | `--checks stale,missing,branch,env,ports,lockfile`, `--stale-days N` |
+| `make_sample_repo.py` | `--out-dir DIR --scenario sound\|flawed`: builds a throwaway repository to try the tools on |
+
+All except `make_sample_repo.py` also take `--repo PATH` and `--format text|json`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean, or the operation succeeded (`PASS`) |
+| 1 | Findings the user must act on (`FIX n issues`): missing, merged or stale worktrees, errors or warnings from the validator, orphaned or duplicate port allocations, busy or taken ports, a dirty tree that blocks removal, a git operation that failed |
+| 2 | Unusable input (`BLOCKED: ...` on stderr): `--repo` is not a git repository, unknown check name, bad port or index, unreadable registry, no subcommand |
+
+## Notes on how it judges
+
+- **Merged** means the target branch (origin/HEAD, else `main`, else `master`; override with `--target`) contains every commit of the branch and has moved past it. A fresh branch still on the target tip is not merged.
+- **Stale** is a heuristic: the worktree directory's modification time is older than `--stale-days` (default 14). Editing a file inside a subdirectory does not refresh it, so treat it as a prompt to look, not proof.
+- **Lockfile drift** compares modification times, not contents (heuristic). **Env parity** compares variable names only; values are never printed.
+- Default base ports (app 3000, database 5432, redis 6379, api 8000, stride 10) are conventions used only when no registry exists; set your own on the first `assign` with `--base-port app=4000 --stride 20`.
+- `cleanup` never removes the main checkout or a dirty worktree, and never deletes branches.
 
 ## Anti-Patterns
 
@@ -93,7 +141,9 @@ python3 scripts/worktree_manager.py cleanup --stale-days 30 --dry-run
 
 ## Files
 
-- `scripts/worktree_manager.py`, `scripts/port_allocator.py`, `scripts/worktree_validator.py` — the tools above. They read the current repository; there is no sample data.
+- `scripts/worktree_manager.py`, `scripts/port_allocator.py`, `scripts/worktree_validator.py` — the tools above; they read the repository you point them at.
+- `scripts/make_sample_repo.py` — generates a sound or flawed sample repository on demand (nothing is written unless you pass `--out-dir`).
+- `assets/contract.json` — the checked runs (sound, flawed, malformed, JSON) behind the exit codes; `assets/malformed_repo.txt` is the not-a-repository input.
 
 ## Reference Documentation
 

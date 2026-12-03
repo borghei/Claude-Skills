@@ -11,6 +11,9 @@ that would most raise each score.
 
 Stdlib only. Deterministic. Text (default) or JSON output.
 
+Exit codes: 0 every insight meets --min-band, 1 at least one is still a hypothesis,
+2 unusable input. Evidence items must carry an explicit kind (nothing is defaulted).
+
 Usage:
     python3 insight_confidence_scorer.py --input evidence.json
     python3 insight_confidence_scorer.py --input evidence.json --format json
@@ -45,7 +48,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-# Observed behaviour is the strongest evidence a discovery study can produce.
+# Internal heuristic weights and ceilings (not published benchmarks): observed behaviour
+# is the strongest evidence a discovery study can produce.
 KIND_WEIGHT = {
     "observed": 1.0,
     "artefact": 0.85,
@@ -77,8 +81,12 @@ def band_for(score: float) -> str:
 
 def score_insight(insight: dict[str, Any]) -> dict[str, Any]:
     """Score one insight from its evidence volume, diversity, and participant spread."""
+    if not isinstance(insight, dict):
+        raise ValueError("each insight must be an object with id, claim and evidence")
     insight_id = str(insight.get("id", "?"))
     evidence = insight.get("evidence") or []
+    if not isinstance(evidence, list) or not all(isinstance(e, dict) for e in evidence):
+        raise ValueError(f"insight '{insight_id}': evidence must be a list of objects")
     if not evidence:
         return {
             "id": insight_id, "claim": insight.get("claim", ""),
@@ -95,7 +103,10 @@ def score_insight(insight: dict[str, Any]) -> dict[str, Any]:
     sources: set[str] = set()
 
     for item in evidence:
-        kind = str(item.get("kind", "reported")).lower()
+        if not item.get("kind"):
+            raise ValueError(f"insight '{insight_id}' has an evidence item with no 'kind'; "
+                             f"expected one of {sorted(KIND_WEIGHT)}")
+        kind = str(item["kind"]).lower()
         if kind not in KIND_WEIGHT:
             raise ValueError(
                 f"insight '{insight_id}' has evidence kind '{kind}'; "
@@ -103,10 +114,14 @@ def score_insight(insight: dict[str, Any]) -> dict[str, Any]:
             )
         weighted_volume += KIND_WEIGHT[kind]
         kinds[kind] += 1
-        if item.get("participant"):
-            participants.add(str(item["participant"]))
-        if item.get("source"):
-            sources.add(str(item["source"]))
+        for f in ("participant", "source"):
+            if not isinstance(item.get(f), str) or not item[f].strip():
+                raise ValueError(f"insight '{insight_id}' has an evidence item with no '{f}'")
+        if "weight" in item and (isinstance(item["weight"], bool)
+                                 or not isinstance(item["weight"], (int, float))):
+            raise ValueError(f"insight '{insight_id}': evidence 'weight' must be a number")
+        participants.add(item["participant"])
+        sources.add(item["source"])
 
     volume_score = VOLUME_MAX * min(weighted_volume / VOLUME_SATURATION, 1.0)
     diversity_score = DIVERSITY_MAX * min(len(sources) / DIVERSITY_SATURATION, 1.0)
@@ -162,8 +177,12 @@ def _biggest_gap(participants: int, sources: int, kinds: Counter[str],
 
 def analyse(payload: dict[str, Any], min_band: str = "moderate") -> dict[str, Any]:
     """Score every insight and partition them against the decision threshold."""
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be a JSON object with an 'insights' list")
+    if not isinstance(payload.get("study"), str) or not payload["study"].strip():
+        raise ValueError("payload is missing 'study' (a non-empty study name)")
     insights = payload.get("insights") or []
-    if not insights:
+    if not isinstance(insights, list) or not insights:
         raise ValueError("payload must contain a non-empty 'insights' list")
     if min_band not in BAND_ORDER:
         raise ValueError(f"min_band '{min_band}'; expected one of {sorted(BAND_ORDER)}")
@@ -180,6 +199,10 @@ def analyse(payload: dict[str, Any], min_band: str = "moderate") -> dict[str, An
         "decision_ready_count": len(decision_ready),
         "hypothesis_count": len(hypotheses),
         "insights": sorted(scored, key=lambda s: -s["score"]),
+        "verdict": ("PASS" if not hypotheses else
+                    f"FIX {len(hypotheses)} insight(s) below the '{min_band}' bar"),
+        "next_actions": [f"{s['id']}: {s['biggest_gap']}" for s in
+                         sorted(hypotheses, key=lambda s: -s["score"])[:3]],
         "summary": (f"{len(decision_ready)} of {len(scored)} insights meet the "
                     f"'{min_band}' bar; the rest must be labelled as hypotheses "
                     "if they appear in a readout"),
@@ -202,6 +225,13 @@ def render_text(report: dict[str, Any]) -> str:
         lines.append(f"  gap: {s['biggest_gap']}")
         lines.append("")
     lines.append(report["summary"])
+    if report["next_actions"]:
+        lines.append("")
+        lines.append("Next actions (closest to the bar first):")
+        for i, act in enumerate(report["next_actions"], 1):
+            lines.append(f"  {i}. {act}")
+    lines.append("")
+    lines.append(report["verdict"])
     return "\n".join(lines)
 
 
@@ -220,6 +250,8 @@ def parse_args() -> argparse.Namespace:
                              "decision-ready (default: moderate)")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format; text is the default")
+    parser.add_argument("--json", action="store_true",
+                        help="Legacy alias for --format json")
     parser.add_argument("--output", help="Write output to this file instead of stdout")
     return parser.parse_args()
 
@@ -230,7 +262,8 @@ def main() -> int:
     try:
         payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
         report = analyse(payload, args.min_band)
-        out = json.dumps(report, indent=2) if args.format == "json" else render_text(report)
+        out = (json.dumps(report, indent=2) if args.format == "json" or args.json
+               else render_text(report))
         if args.output:
             Path(args.output).write_text(out, encoding="utf-8")
             print(f"wrote {args.output}", file=sys.stderr)
@@ -238,15 +271,15 @@ def main() -> int:
             print(out)
     except OSError as exc:
         print(f"error: cannot read or write file: {exc}", file=sys.stderr)
-        return 1
+        return 2
     except json.JSONDecodeError as exc:
         print(f"error: --input is not valid JSON: {exc}", file=sys.stderr)
-        return 1
-    except (ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
+        return 2
+    except (ValueError, KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:
         print(f"error: invalid synthesis payload: {exc}", file=sys.stderr)
-        return 1
+        return 2
 
-    return 0
+    return 0 if report["hypothesis_count"] == 0 else 1
 
 
 if __name__ == "__main__":

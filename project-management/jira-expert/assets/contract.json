@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/board_optimizer.py",
+      "args": [
+        "assets/sound_board.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/board_optimizer.py",
+      "args": [
+        "assets/flawed_board.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/board_optimizer.py",
+      "args": [
+        "assets/malformed_board.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/board_optimizer.py",
+      "args": [
+        "assets/flawed_board.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/issue_quality_checker.py",
+      "args": [
+        "assets/sound_issues.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/issue_quality_checker.py",
+      "args": [
+        "assets/flawed_issues.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/issue_quality_checker.py",
+      "args": [
+        "assets/malformed_issues.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/issue_quality_checker.py",
+      "args": [
+        "assets/flawed_issues.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/workflow_analyzer.py",
+      "args": [
+        "assets/sound_transitions.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/workflow_analyzer.py",
+      "args": [
+        "assets/flawed_transitions.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/workflow_analyzer.py",
+      "args": [
+        "assets/malformed_transitions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/workflow_analyzer.py",
+      "args": [
+        "assets/flawed_transitions.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

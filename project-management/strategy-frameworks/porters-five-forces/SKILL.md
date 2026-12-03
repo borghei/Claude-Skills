@@ -51,13 +51,29 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # Sound analysis: two dominant forces, three moves, exit 0
 python3 project-management/strategy-frameworks/porters-five-forces/scripts/five_forces_scorer.py \
-  --input project-management/strategy-frameworks/porters-five-forces/assets/sample_forces.json --format markdown
+  project-management/strategy-frameworks/porters-five-forces/assets/sample_forces.json
+```
+
+Real output (excerpt). The sample file is illustrative: its figures and sources are fictional, written only to show the input shape.
+
+```
+## Attractiveness: **Unattractive (heuristic: sum 11-15 of 15)**
+_Heuristic sum: 12/15 (low 1, medium 2, high 3)_
+**Dominant (high) forces:** supplier_power, substitute_threat
+## Findings
+_No findings._
+PASS
 ```
 
 ```bash
-# "Software", a missing force and an invalid rating: exit 1
+# "Software", a missing force and an invalid rating: exit 1, each finding quotes the input and gives a fix
 python3 project-management/strategy-frameworks/porters-five-forces/scripts/five_forces_scorer.py \
-  --input project-management/strategy-frameworks/porters-five-forces/assets/sample_forces_flawed.json --format markdown
+  project-management/strategy-frameworks/porters-five-forces/assets/sample_forces_flawed.json
+```
+
+```
+| fail | buyer_power | intensity must be low/medium/high (got "strong") | set "intensity" to one of low, medium, high ... |
+FIX 2 blocking issue(s), 8 warning(s)
 ```
 
 ```bash
@@ -67,9 +83,17 @@ python3 project-management/strategy-frameworks/porters-five-forces/scripts/five_
 
 ## Tools Overview
 
-`five_forces_scorer.py` is the quality gate for this skill. **What the scorer checks:** an industry definition of useful length; all five forces rated with a valid intensity (fail otherwise); at least two factors and some evidence per force; all-medium ratings; strategy implications present with 1-5 high-priority moves. It sums intensities (low 1, medium 2, high 3) into an attractiveness band and reports "Not rated" while any force is missing. It does not judge whether the factors or evidence are right.
+`five_forces_scorer.py` is the quality gate for this skill. **What it checks:** an industry definition of useful length; all five forces rated with a valid intensity (fail otherwise); at least two factors and some evidence per force; all-medium ratings; strategy implications present, with 1-5 high-priority moves and one for each force rated high. It reports how many forces it read, and sums intensities (low 1, medium 2, high 3) into an attractiveness band that is a heuristic, not a benchmark; no band is shown while any force is unrated. It does not judge whether the factors or evidence are right. Each finding quotes the input and gives a fix; at most three next actions are listed.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (missing industry, an unscored force, an invalid intensity) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+Input is positional or `--input FILE`; `--format text` (default, markdown) or `--format json` (`--json` alias); `--output FILE`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | no fail findings (warnings may remain) |
+| `1` | at least one fail finding: missing industry, an unscored force (including `forces` missing or not an object), an invalid intensity, `strategy_implications` not a list. These are findings about the analysis, not unreadable input |
+| `2` | unusable input: no file, unreadable file, invalid JSON, empty `{}`, or top level not an object |
 
 ## Workflow
 
@@ -77,7 +101,7 @@ python3 project-management/strategy-frameworks/porters-five-forces/scripts/five_
 2. **Rate each force** low, medium or high using the sub-factors in `references/five-forces-deep.md`, with at least two factors and the evidence behind them. Rating everything medium usually means the factors were not weighed.
 3. **Name the dominant forces** (usually one or two): they set the profit pool.
 4. **Translate to moves.** For each high force, pick the counter from `references/five-forces-and-strategy.md` (barriers, diversifying supply or buyers, defending the value proposition, niching or consolidating) and mark 2-3 as high priority. For margin diagnosis, rate the industry then and now and name the force that shifted.
-5. **Audit.** Write the analysis as JSON (schema in `--help`; `assets/sample_forces.json` is a complete example) and run the scorer.
+5. **Audit.** Write the analysis as JSON (schema in `--help`; `assets/sample_forces.json` is a complete example with illustrative, fictional data) and run the scorer.
 
 ## Anti-Patterns
 
@@ -124,6 +148,8 @@ python3 project-management/strategy-frameworks/porters-five-forces/scripts/five_
 | `scripts/five_forces_scorer.py` | Five Forces audit and attractiveness band |
 | `assets/sample_forces.json` | HR analytics SaaS analysis; exits 0 |
 | `assets/sample_forces_flawed.json` | Broad industry, missing force, invalid rating; exits 1 |
+| `assets/malformed_forces.json` | Not JSON; exits 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/five_forces_template.md` | Fill-in template |
 
 ## Reference Documentation

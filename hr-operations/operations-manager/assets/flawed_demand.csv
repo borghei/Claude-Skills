@@ -1,0 +1,8 @@
+period,team,demand_hours,priority,project
+Week 1,Support,180,critical,Backlog
+Week 2,Support,200,critical,Backlog
+Week 1,Fulfilment,215,medium,Orders
+Week 2,Fulfilment,225,high,Orders
+Week 1,Finance Ops,70,medium,Close
+Week 2,Finance Ops,60,medium,Close
+Week 1,Data Team,40,high,Migration

@@ -1,0 +1,67 @@
+{
+  "platform": "linkedin",
+  "total_spend": 2400,
+  "value_per_engagement": 3.0,
+  "posts": [
+    {
+      "post_id": "li_101",
+      "content_type": "document",
+      "likes": 41,
+      "comments": 6,
+      "shares": 2,
+      "reach": 14800,
+      "impressions": 22100,
+      "clicks": 38
+    },
+    {
+      "post_id": "li_102",
+      "content_type": "text",
+      "likes": 12,
+      "comments": 1,
+      "shares": 0,
+      "reach": 9600,
+      "impressions": 13900,
+      "clicks": 11
+    },
+    {
+      "post_id": "li_103",
+      "content_type": "video",
+      "likes": 27,
+      "comments": 3,
+      "shares": 1,
+      "reach": 31000,
+      "impressions": 18200,
+      "clicks": 20
+    },
+    {
+      "post_id": "li_104",
+      "content_type": "image",
+      "likes": 18,
+      "comments": 2,
+      "shares": 0,
+      "reach": null,
+      "impressions": 15400,
+      "clicks": 9
+    },
+    {
+      "post_id": "li_105",
+      "content_type": "text",
+      "likes": "n/a",
+      "comments": 4,
+      "shares": 1,
+      "reach": 11200,
+      "impressions": 16000,
+      "clicks": 14
+    },
+    {
+      "post_id": "li_106",
+      "content_type": "image",
+      "likes": 9,
+      "comments": 0,
+      "shares": 0,
+      "reach": 10400,
+      "impressions": 14100,
+      "clicks": 7
+    }
+  ]
+}

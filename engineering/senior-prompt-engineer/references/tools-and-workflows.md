@@ -6,13 +6,13 @@ Read this when running the optimizer/evaluator/orchestrator tools or executing a
 
 ```bash
 # Analyze and optimize a prompt file
-python scripts/prompt_optimizer.py prompts/my_prompt.txt --analyze
+python3 scripts/prompt_optimizer.py prompts/my_prompt.txt --analyze
 
 # Evaluate RAG retrieval quality
-python scripts/rag_evaluator.py --contexts contexts.json --questions questions.json
+python3 scripts/rag_evaluator.py --contexts contexts.json --questions questions.json
 
 # Visualize agent workflow from definition
-python scripts/agent_orchestrator.py agent_config.yaml --visualize
+python3 scripts/agent_orchestrator.py agent_config.yaml --visualize
 ```
 
 ---
@@ -29,7 +29,7 @@ Analyzes prompts for token efficiency, clarity, and structure. Generates optimiz
 **Usage:**
 ```bash
 # Analyze a prompt file
-python scripts/prompt_optimizer.py prompt.txt --analyze
+python3 scripts/prompt_optimizer.py prompt.txt --analyze
 
 # Output:
 # Token count: 847
@@ -45,13 +45,13 @@ python scripts/prompt_optimizer.py prompt.txt --analyze
 #   3. Clarify "analyze" -> "list the top 3 issues with severity ratings"
 
 # Generate optimized version
-python scripts/prompt_optimizer.py prompt.txt --optimize --output optimized.txt
+python3 scripts/prompt_optimizer.py prompt.txt --optimize --output optimized.txt
 
 # Count tokens for cost estimation
-python scripts/prompt_optimizer.py prompt.txt --tokens --model claude-sonnet-5-5
+python3 scripts/prompt_optimizer.py prompt.txt --tokens --model claude-sonnet-5-5
 
 # Extract and manage few-shot examples
-python scripts/prompt_optimizer.py prompt.txt --extract-examples --output examples.json
+python3 scripts/prompt_optimizer.py prompt.txt --extract-examples --output examples.json
 ```
 
 ---
@@ -66,7 +66,7 @@ Evaluates Retrieval-Augmented Generation quality by measuring context relevance 
 **Usage:**
 ```bash
 # Evaluate retrieval quality
-python scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json
+python3 scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json
 
 # Output:
 # === RAG Evaluation Report ===
@@ -90,11 +90,11 @@ python scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.j
 #   2. Add metadata filtering for date-sensitive queries
 
 # Evaluate with custom metrics
-python scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json \
+python3 scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json \
     --metrics relevance,faithfulness,coverage
 
 # Export detailed results
-python scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json \
+python3 scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json \
     --output report.json --verbose
 ```
 
@@ -110,7 +110,7 @@ Parses agent definitions and visualizes execution flows. Validates tool configur
 **Usage:**
 ```bash
 # Validate agent configuration
-python scripts/agent_orchestrator.py agent.yaml --validate
+python3 scripts/agent_orchestrator.py agent.yaml --validate
 
 # Output:
 # === Agent Validation Report ===
@@ -133,7 +133,7 @@ python scripts/agent_orchestrator.py agent.yaml --validate
 #   2. Consider adding early exit condition for simple queries
 
 # Visualize agent workflow (ASCII)
-python scripts/agent_orchestrator.py agent.yaml --visualize
+python3 scripts/agent_orchestrator.py agent.yaml --visualize
 
 # Output:
 # ┌─────────────────────────────────────────┐
@@ -168,7 +168,7 @@ python scripts/agent_orchestrator.py agent.yaml --visualize
 #          └─────────────────┘
 
 # Export workflow as Mermaid diagram
-python scripts/agent_orchestrator.py agent.yaml --visualize --format mermaid
+python3 scripts/agent_orchestrator.py agent.yaml --visualize --diagram mermaid
 ```
 
 ---
@@ -181,7 +181,7 @@ Use when improving an existing prompt's performance or reducing token costs.
 
 **Step 1: Baseline current prompt**
 ```bash
-python scripts/prompt_optimizer.py current_prompt.txt --analyze --output baseline.json
+python3 scripts/prompt_optimizer.py current_prompt.txt --analyze --output baseline.json
 ```
 
 **Step 2: Identify issues**
@@ -200,12 +200,12 @@ Review the analysis report for:
 
 **Step 4: Generate optimized version**
 ```bash
-python scripts/prompt_optimizer.py current_prompt.txt --optimize --output optimized.txt
+python3 scripts/prompt_optimizer.py current_prompt.txt --optimize --output optimized.txt
 ```
 
 **Step 5: Compare results**
 ```bash
-python scripts/prompt_optimizer.py optimized.txt --analyze --compare baseline.json
+python3 scripts/prompt_optimizer.py optimized.txt --analyze --compare baseline.json
 # Shows: token reduction, clarity improvement, issues resolved
 ```
 
@@ -246,8 +246,8 @@ Output: {"product_name": "laptop", "sentiment": "mixed", "features_mentioned": [
 
 **Step 4: Validate example quality**
 ```bash
-python scripts/prompt_optimizer.py prompt_with_examples.txt --validate-examples
-# Checks: consistency, coverage, format alignment
+python3 scripts/prompt_optimizer.py prompt_with_examples.txt --extract-examples
+# Prints the Input/Output pairs found; read them for consistency, coverage and format alignment
 ```
 
 **Step 5: Test with held-out cases**
@@ -288,7 +288,8 @@ Start your response with { and end with }
 
 **Step 4: Validate outputs**
 ```bash
-python scripts/prompt_optimizer.py structured_prompt.txt --validate-schema schema.json
+python3 scripts/prompt_optimizer.py structured_prompt.txt --analyze
+# Flags a missing output-format instruction; validate real model outputs against your schema in your own test suite
 ```
 
 ---
@@ -309,18 +310,18 @@ python scripts/prompt_optimizer.py structured_prompt.txt --validate-schema schem
 
 ```bash
 # Prompt Analysis
-python scripts/prompt_optimizer.py prompt.txt --analyze          # Full analysis
-python scripts/prompt_optimizer.py prompt.txt --tokens           # Token count only
-python scripts/prompt_optimizer.py prompt.txt --optimize         # Generate optimized version
+python3 scripts/prompt_optimizer.py prompt.txt --analyze          # Full analysis
+python3 scripts/prompt_optimizer.py prompt.txt --tokens           # Token count only
+python3 scripts/prompt_optimizer.py prompt.txt --optimize         # Generate optimized version
 
 # RAG Evaluation
-python scripts/rag_evaluator.py --contexts ctx.json --questions q.json  # Evaluate
-python scripts/rag_evaluator.py --contexts ctx.json --compare baseline  # Compare to baseline
+python3 scripts/rag_evaluator.py --contexts ctx.json --questions q.json  # Evaluate
+python3 scripts/rag_evaluator.py --contexts ctx.json --questions q.json --compare report.json  # report.json from an earlier --format json run
 
 # Agent Development
-python scripts/agent_orchestrator.py agent.yaml --validate       # Validate config
-python scripts/agent_orchestrator.py agent.yaml --visualize      # Show workflow
-python scripts/agent_orchestrator.py agent.yaml --estimate-cost --input-price 0.003 --output-price 0.015  # example prices
+python3 scripts/agent_orchestrator.py agent.yaml --validate       # Validate config
+python3 scripts/agent_orchestrator.py agent.yaml --visualize      # Show workflow
+python3 scripts/agent_orchestrator.py agent.yaml --estimate-cost --input-price 0.003 --output-price 0.015  # example prices
 ```
 
 ---
@@ -359,7 +360,7 @@ python scripts/agent_orchestrator.py agent.yaml --estimate-cost --input-price 0.
 
 **Usage:**
 ```bash
-python scripts/prompt_optimizer.py <prompt_file> [options]
+python3 scripts/prompt_optimizer.py <prompt_file> [options]
 ```
 
 **Parameters:**
@@ -379,7 +380,7 @@ python scripts/prompt_optimizer.py <prompt_file> [options]
 
 **Example:**
 ```bash
-python scripts/prompt_optimizer.py prompt.txt --analyze --model claude-sonnet-5-5 --json
+python3 scripts/prompt_optimizer.py prompt.txt --analyze --model claude-sonnet-5-5 --json
 ```
 
 **Output Formats:**
@@ -397,7 +398,7 @@ python scripts/prompt_optimizer.py prompt.txt --analyze --model claude-sonnet-5-
 
 **Usage:**
 ```bash
-python scripts/rag_evaluator.py --contexts <contexts.json> --questions <questions.json> [options]
+python3 scripts/rag_evaluator.py --contexts <contexts.json> --questions <questions.json> [options]
 ```
 
 **Parameters:**
@@ -414,7 +415,7 @@ python scripts/rag_evaluator.py --contexts <contexts.json> --questions <question
 
 **Example:**
 ```bash
-python scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json --k 10 --verbose --output report.json
+python3 scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.json --k 10 --verbose --output report.json
 ```
 
 **Output Formats:**
@@ -430,7 +431,7 @@ python scripts/rag_evaluator.py --contexts retrieved.json --questions eval_set.j
 
 **Usage:**
 ```bash
-python scripts/agent_orchestrator.py <config_file> [options]
+python3 scripts/agent_orchestrator.py <config_file> [options]
 ```
 
 **Parameters:**
@@ -440,20 +441,21 @@ python scripts/agent_orchestrator.py <config_file> [options]
 | `config` | _(positional)_ | string | _(required)_ | Path to agent configuration file (YAML or JSON) |
 | `--validate` | `-V` | flag | off | Validate agent configuration (errors, warnings, tool status). Runs by default if no other action is specified |
 | `--visualize` | `-v` | flag | off | Generate workflow diagram |
-| `--format` | `-f` | choice | `ascii` | Visualization format. Choices: `ascii`, `mermaid` |
+| `--diagram` | | choice | `ascii` | Diagram style for `--visualize`: `ascii` or `mermaid` |
+| `--format` | `-f` | choice | `text` | Output format: `text` or `json` (`ascii`/`mermaid` still accepted as aliases for `--diagram`) |
 | `--estimate-cost` | `-e` | flag | off | Estimate token usage and costs (requires `--input-price` and `--output-price`) |
 | `--input-price` / `--output-price` | | float | none | Price per 1K tokens from the provider's pricing page |
 | `--runs` | `-r` | int | `100` | Daily run count for monthly cost projection |
 | `--output` | `-o` | string | _(none)_ | Write output to this file path |
-| `--json` | `-j` | flag | off | Output validation and cost results as JSON |
+| `--json` | `-j` | flag | off | Alias for `--format json`: one JSON document with `validation`, `diagram`, `cost`, `verdict` |
 
 **Example:**
 ```bash
-python scripts/agent_orchestrator.py agent.yaml --validate --visualize --format mermaid --output workflow.md
+python3 scripts/agent_orchestrator.py agent.yaml --validate --visualize --diagram mermaid --output workflow.md
 ```
 
 **Output Formats:**
 - **Validation (text):** Agent info, tool status with OK/WARN indicators, flow analysis (max iterations, token estimate, loop detection), errors, and warnings
 - **Validation (JSON, `--json`):** Structured `ValidationResult` object with keys: `is_valid`, `errors`, `warnings`, `tool_status`, `estimated_tokens_per_run`, `potential_infinite_loop`, `max_depth`
-- **Visualization (`--visualize`):** ASCII box-drawing diagram (default) or Mermaid flowchart (`--format mermaid`) showing the agent pattern flow and registered tools
+- **Visualization (`--visualize`):** ASCII box-drawing diagram (default) or Mermaid flowchart (`--diagram mermaid`) showing the agent pattern flow and registered tools
 - **Cost estimation (`--estimate-cost`):** Token range per run, cost range per run, and projected monthly cost at the specified daily run rate

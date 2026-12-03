@@ -15,15 +15,15 @@ metadata:
 ---
 # TDD Guide
 
-The agent guides red-green-refactor TDD workflows, generates framework-specific test stubs from requirements, parses coverage reports to identify prioritized gaps, and calculates test quality metrics including smell detection and assertion density. Supports Jest, Pytest, JUnit, Vitest, and Mocha.
+The agent guides red-green-refactor TDD workflows, generates framework-specific test stubs from requirements, parses coverage reports to identify prioritized gaps, and reports per-test quality findings (missing assertions, sleeps, branching, vague names). Supports Jest, Pytest, JUnit, Vitest, and Mocha.
 
 ## Core Capabilities
 
 - **Red-green-refactor guidance** — phase validation (RED/GREEN/REFACTOR), cycle tracking, refactoring suggestions
 - **Test generation** — produce test cases and framework-specific stubs from user stories, acceptance criteria, and API specs
 - **Coverage gap analysis** — parse LCOV/JSON/XML reports, identify files below threshold, prioritize P0/P1/P2
-- **Test quality metrics** — cyclomatic/cognitive complexity, assertion density, isolation, naming, and test smell detection
-- **Multi-framework support** — convert tests and generate fixtures/mocks across Jest, Vitest, Pytest, JUnit, TestNG, Mocha, Jasmine
+- **Test quality findings** — per-test assertion counts and smell detection with line quotes and fixes
+- **Multi-framework support** — convert a test file's suite and test names to Jest, Vitest, Mocha, Pytest, unittest, JUnit or TestNG (bodies become failing stubs that point at the source line to port), and generate seeded fixtures/mocks
 
 ## When to Use
 
@@ -50,30 +50,48 @@ it parses LCOV, Istanbul JSON or Cobertura XML, lists every file below the thres
 its uncovered lines, and exits 1 while any gap remains.
 
 ```bash
-python scripts/tdd.py coverage assets/sample_coverage_gaps.lcov --threshold 80     # exit 1, lists gaps
-python scripts/tdd.py coverage assets/sample_coverage_report.lcov --threshold 80   # exit 0
-python scripts/tdd.py generate assets/sample_input_python.json --module discount  # pytest stubs
-python scripts/tdd.py quality tests/test_discount.py --format json               # assertion density, smells
+python3 scripts/tdd.py coverage assets/sample_coverage_gaps.lcov --threshold 80     # exit 1, lists gaps
+python3 scripts/tdd.py coverage assets/sample_coverage_report.lcov --threshold 80   # exit 0
+python3 scripts/tdd.py generate assets/sample_input_python.json --module discount  # pytest stubs
+python3 scripts/tdd.py quality assets/flawed_tests.py --format json               # exit 1, findings with fixes
+python3 scripts/tdd.py coverage assets/sample_coverage_gaps.lcov --format markdown  # paste-ready gap report
+python3 scripts/tdd.py phase red --test assets/sample_jest_test.ts --status failed   # exit 0: RED step done
+python3 scripts/tdd.py fixtures assets/sample_fixture_spec.json --fixture-format python
+python3 scripts/tdd.py convert assets/sample_jest_test.ts --to pytest
 ```
 
 ## Tools Overview
 
 | Subcommand | What it does | Key flags |
 |------------|--------------|-----------|
-| `coverage <report>` | Per-file line/branch gaps, uncovered lines, prioritised P0-P2 recommendations | `--threshold` (default 80), `--format text/json` |
+| `coverage <report>` | Per-file line/branch gaps, uncovered lines, prioritised P0-P2 recommendations | `--threshold` (default 80), `--format text/json/markdown` |
 | `generate <input.json>` | Test stubs from user stories, acceptance criteria, error and edge cases (Jest, Vitest, Pytest, JUnit, Mocha) | `--framework`, `--module`, `-o`, `--format` |
-| `quality <test file>` | Test count, assertions per test, isolation, naming, smells, quality score | `--format` |
+| `quality <test file>` | Reads each test (Python, JS/TS, Java); flags no-assertion, assertion-roulette (>5, heuristic), sleep, conditional logic, vague or duplicate names, each with the line quoted and a fix. No composite score. Exits 1 on findings | `--format text/json` |
+| `phase red\|green\|refactor` | Checks one step: RED needs a test with assertions that failed; GREEN needs passing tests and a small implementation; REFACTOR needs tests still passing. Quality improvement is a heuristic (distinct lines, identifier length) and shows `--` when nothing is measurable | `--test`, `--impl`, `--before`/`--after`, `--status failed\|passed` |
+| `fixtures <spec.json>` | Boundary values per field, edge-case scenarios (auth, payment, form, api, file_upload) and seeded mock records from a schema | `--count`, `--seed`, `--fixture-format json\|python\|yaml`, `-o` |
+| `convert <test file>` | Reads Python, JS/TS or Java tests and writes the same suite and test names in the target framework; each body is a failing stub citing the source line, so assertions are ported by hand | `--to`, `-o`, `--format` |
+
+Real output of `python3 scripts/tdd.py quality assets/flawed_tests.py`:
+
+```
+Read 2 test(s), 7 assertion(s) from assets/flawed_tests.py
+  line 3 [no-assertion] def test1():
+    '1' runs code but checks nothing, so it cannot fail
+    fix: add an assertion on the return value or side effect; for an error path use toThrow() / pytest.raises
+  ...
+FIX 6 issue(s)
+```
 
 Generated stubs raise or throw until you write the real assertion, so they start RED by
 design; a stub that passes before the code exists proves nothing.
 
-Exit codes: `0` ok (coverage: every file meets the threshold); `1` coverage gaps found;
-`2` bad input (missing or empty file, unknown report format, invalid JSON, unknown framework).
+Exit codes: `0` ok (coverage: every file meets the threshold; quality: no findings; phase: step complete); `1` coverage
+gaps found, quality findings, or the phase step is not complete; `2` bad input (missing or empty file, unknown
+report format, invalid JSON, unknown framework, a phase step without its files or `--status`,
+a fixture spec with nothing to generate, a file with no tests to convert or score).
 
-The other modules (`tdd_workflow.py` phase validation, `fixture_generator.py`
-boundary values and mocks, `framework_adapter.py` cross-framework conversion,
-`output_formatter.py`) are libraries; import them with `PYTHONPATH=scripts` as shown in
-`references/tool-reference.md`.
+Every module behind these subcommands can also be imported with `PYTHONPATH=scripts`, as shown
+in `references/tool-reference.md`.
 
 ## Workflow
 
@@ -99,7 +117,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 - Unit test generation, scaffolding, and stub creation for Jest, Pytest, JUnit, Vitest, and Mocha
 - Static coverage report parsing (LCOV, JSON/Istanbul, XML/Cobertura) with gap identification and prioritized recommendations
 - Red-green-refactor workflow guidance with phase validation and cycle tracking
-- Test quality assessment including complexity analysis, isolation scoring, naming quality, and test smell detection
+- Test quality findings (missing assertions, sleeps, branching, vague names) per test
 
 **This skill does NOT cover:**
 - Integration, end-to-end, or performance test generation -- see `senior-qa` for E2E patterns and `senior-devops` for load testing
@@ -128,11 +146,15 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/tdd.py` | CLI: `coverage`, `generate`, `quality` |
-| `scripts/coverage_analyzer.py`, `test_generator.py`, `metrics_calculator.py`, `format_detector.py` | Libraries behind the CLI |
-| `scripts/tdd_workflow.py`, `fixture_generator.py`, `framework_adapter.py`, `output_formatter.py` | Import-only libraries |
+| `scripts/tdd.py` | CLI: `coverage`, `generate`, `quality`, `phase`, `fixtures`, `convert` |
+| `scripts/coverage_analyzer.py`, `test_generator.py`, `metrics_calculator.py`, `format_detector.py`, `output_formatter.py` | Libraries behind `coverage`, `generate` and `quality` |
+| `scripts/tdd_workflow.py`, `fixture_generator.py`, `framework_adapter.py` | Libraries behind `phase`, `fixtures` and `convert` |
 | `assets/sample_coverage_report.lcov` | Fully covered report (coverage exits 0) |
 | `assets/sample_coverage_gaps.lcov` | Report with an untested function and branches (exits 1) |
 | `assets/sample_input_python.json`, `sample_input_typescript.json` | Requirements inputs for `generate` |
-| `assets/expected_output.json` | Example combined output |
+| `assets/sample_fixture_spec.json` | Fixture spec (schema, boundaries, payment edge cases) for `fixtures` |
+| `assets/sample_jest_test.ts` | Jest test file for `convert` and `phase red` |
+| `assets/sound_tests.py`, `flawed_tests.py`, `malformed_tests.txt` | `quality` samples (exit 0, 1, 2); `malformed_input.json`, `malformed_coverage.lcov` are exit-2 inputs |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
+| `assets/expected_output.json` | Example combined output (illustrative, not a live run) |
 | `references/*.md` | Workflows, API reference, practices, frameworks, CI, troubleshooting |

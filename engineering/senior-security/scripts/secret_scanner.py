@@ -246,16 +246,23 @@ SECRET_PATTERNS = [
 ]
 
 
+STATS = {"files": 0, "lines": 0, "unreadable": 0}
+
+
 def scan_file(file_path: Path, patterns: List[SecretPattern]) -> List[SecretFinding]:
     """Scan a single file for secrets."""
     findings = []
     extension = file_path.suffix.lower()
 
     try:
-        content = file_path.read_text(encoding='utf-8', errors='ignore')
+        content = file_path.read_text(encoding='utf-8', errors='strict')
         lines = content.split('\n')
     except Exception:
+        STATS["unreadable"] += 1
         return findings
+    if content.strip() and any(extension in p.file_extensions for p in patterns):
+        STATS["files"] += 1
+        STATS["lines"] += len(lines)
 
     for pattern in patterns:
         if extension not in pattern.file_extensions:
@@ -327,6 +334,12 @@ def scan_directory(dir_path: Path, patterns: List[SecretPattern],
     ))
 
 
+def verdict_line(findings: List[SecretFinding]) -> str:
+    if findings:
+        return f"FIX {len(findings)} secret(s): rotate each exposed credential, then remove it from the code"
+    return "PASS: no secrets matched"
+
+
 def format_text_report(findings: List[SecretFinding], path: str) -> str:
     """Format findings as text report."""
     lines = []
@@ -334,6 +347,8 @@ def format_text_report(findings: List[SecretFinding], path: str) -> str:
     lines.append("SECRET SCAN REPORT")
     lines.append("=" * 70)
     lines.append(f"Target: {path}")
+    lines.append(f"Read: {STATS['files']} file(s), {STATS['lines']} line(s); {STATS['unreadable']} skipped as binary or unreadable")
+    lines.append(verdict_line(findings))
     lines.append("")
 
     # Summary
@@ -381,6 +396,8 @@ def format_json_report(findings: List[SecretFinding], path: str) -> Dict:
     """Format findings as JSON."""
     return {
         "target": path,
+        "verdict": verdict_line(findings),
+        "read": {"files": STATS["files"], "lines": STATS["lines"], "skipped_unreadable": STATS["unreadable"]},
         "scan_date": __import__('datetime').datetime.now().isoformat(),
         "summary": {
             "total": len(findings),
@@ -493,6 +510,11 @@ Examples:
     else:
         findings = scan_directory(path, patterns)
 
+    if STATS["files"] == 0:
+        print(f"error: nothing scannable in {path} (empty, binary, or no file type the patterns cover; "
+              f"{STATS['unreadable']} skipped)", file=sys.stderr)
+        sys.exit(2)
+
     # Format output
     if args.format == "json":
         output = json.dumps(format_json_report(findings, str(path)), indent=2)
@@ -508,7 +530,7 @@ Examples:
         print(output)
 
     # Exit code based on findings
-    if any(f.severity in (Severity.CRITICAL, Severity.HIGH) for f in findings):
+    if findings:
         sys.exit(1)
 
 

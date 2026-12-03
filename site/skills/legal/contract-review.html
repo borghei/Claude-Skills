@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Contract Review - Claude Skills</title>
-  <meta name="description" content="Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions">
+  <meta name="description" content="Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line wi">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html">
   <meta property="og:title" content="Contract Review - Claude Skills">
-  <meta property="og:description" content="Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions">
+  <meta property="og:description" content="Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line wi">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Contract Review", "description": "Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Contract Review", "description": "Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line with a fix, and drafts prioritised redlines with fallbacks. Use when reviewing a vendor, SaaS or services agreement before signing or when you need redline wording.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Contract Review</h1>
-    <p class="page-subtitle">Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions.</p>
+    <p class="page-subtitle">Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line with a fix, and drafts prioritised redlines with fallbacks. Use when reviewing a vendor, SaaS or services agreement before signing or when you need redline wording.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">contract-review</span><span class="tag">redline</span><span class="tag">negotiation</span><span class="tag">risk-assessment</span><span class="tag">legal</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Contract Review (Legal domain).
 
-Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions.
+Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line with a fix, and drafts prioritised redlines with fallbacks. Use when reviewing a vendor, SaaS or services agreement before signing or when you need redline wording.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Automated contract review tools that analyze agree
 
@@ -427,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Contract Review (Legal domain).
 
-Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions.
+Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line with a fix, and drafts prioritised redlines with fallbacks. Use when reviewing a vendor, SaaS or services agreement before signing or when you need redline wording.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Automated contract review tools that analyze agree
 
@@ -507,66 +509,63 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Run from the skill folder. Exit codes for both tools: `0` no findings, `1` findings to act on, `2` unusable input (missing or empty file, fewer than 30 words, no contract language, invalid analysis JSON). Every finding quotes the contract line and gives a fix. Input is a positional path, `--input`, or `-` for stdin; `--format text|json` (`--json` is a legacy alias); `-o FILE` writes the report.
+
 ### Contract Analyzer
 
-Analyzes contract text files for clause types, missing standard clauses, and risk indicators.
-
 ```bash
-# Analyze a contract file
-python scripts/contract_analyzer.py contract.txt
-
-# JSON output for pipeline integration
-python scripts/contract_analyzer.py agreement.md --json
-
-# Save analysis to file
-python scripts/contract_analyzer.py contract.txt --output analysis.json --json
+python3 scripts/contract_analyzer.py assets/flawed_vendor_agreement.txt
+python3 scripts/contract_analyzer.py assets/flawed_vendor_agreement.txt --format json -o analysis.json
 ```
 
-**What it detects:**
-- Clause types: Limitation of Liability, Indemnification, IP, Data Protection, Term &amp; Termination, Governing Law, Reps &amp; Warranties, Force Majeure, Confidentiality, Payment Terms
-- Missing standard clauses against a baseline checklist
-- Risk indicators: uncapped liability, perpetual terms, unilateral indemnification, automatic renewal without opt-out, broad IP assignment, unlimited audit rights
+Real output (excerpt):
 
-**Risk Classification:**
+```
+CONTRACT ANALYSIS REPORT
+==================================================
+File: flawed_vendor_agreement.txt  (read 174 words, 28 lines, 8 clause types recognised)
+Overall Risk: RED
+Risk Summary: RED=3  YELLOW=4  GREEN=1  MISSING=2
+
+--- RED ---
+  [RED] Limitation of Liability (limitation_of_liability)
+    - Uncapped liability exposure [line 15]
+...
+FIX 12 issues
+```
+
+- Clauses detected: liability, indemnification, IP, audit rights, data protection, term and termination, governing law, warranties, force majeure, confidentiality, payment terms (heading near line start, else 3+ keyword hits).
+- Risk patterns: uncapped liability, liability section without cap language, consequential damages, one-sided indemnity, broad IP assignment, perpetual term, auto-renewal, no cure period, unlimited audit, no breach notification, jurisdiction, jury waiver, as-is warranty.
+- Missing-clause baseline (internal heuristic, not a legal standard): liability, indemnification, IP, data protection, term, governing law, confidentiality.
+- Limits: English pattern matching, first match per pattern; a clause found only through a risk pattern does not count as present.
 
 | Level | Meaning | Action |
 |-------|---------|--------|
 | RED | Deal-breaker risk | Must negotiate before signing |
-| YELLOW | Material concern | Should negotiate, may accept with mitigation |
-| GREEN | Standard or favorable | Acceptable as-is |
+| YELLOW | Material concern or missing standard clause | Should negotiate |
+| GREEN | No flagged pattern | Still needs counsel review |
 
 ---
 
 ### Redline Generator
 
-Takes contract analysis JSON and generates formatted redline suggestions with priority tiers.
+Turns the analyzer&#x27;s JSON into redlines. Wording is drafted for the customer/buyer side; swap sides if you represent the vendor.
 
 ```bash
-# Generate redlines from analysis
-python scripts/contract_analyzer.py contract.txt --json --output analysis.json
-python scripts/redline_generator.py analysis.json
-
-# JSON output
-python scripts/redline_generator.py analysis.json --json
-
-# Save redlines to file
-python scripts/redline_generator.py analysis.json --output redlines.md
+python3 scripts/contract_analyzer.py assets/flawed_vendor_agreement.txt --format json -o analysis.json
+python3 scripts/redline_generator.py analysis.json -o redlines.md
+python3 scripts/redline_generator.py analysis.json --format json
 ```
 
-**Output includes:**
-- Priority tier (Must-Have / Should-Have / Nice-to-Have)
-- Preferred redline language
-- Rationale for each change
-- Fallback position if counterparty rejects
-- Negotiation notes
-
-**Priority Tiers:**
+Each redline has the flagged quote, preferred language, rationale, fallback and a negotiation note, grouped by tier:
 
 | Tier | Label | Description |
 |------|-------|-------------|
 | 1 | Must-Have | Deal-breakers; walk away if rejected |
 | 2 | Should-Have | Strong preferences; push hard but negotiable |
 | 3 | Nice-to-Have | Concession candidates; trade for Tier 1-2 wins |
+
+Tiers and &quot;common negotiating position&quot; wording are the skill&#x27;s heuristics, not sourced benchmarks. The 72-hour breach notice follows GDPR Art. 33 (2016).
 
 ---
 
@@ -602,7 +601,7 @@ Negotiation priority framework with:
 ### Standard Contract Review
 
 1. **Ingest** -- Save contract as `.txt` or `.md` file
-2. **Analyze** -- Run `contract_analyzer.py` with `--json` flag
+2. **Analyze** -- Run `contract_analyzer.py` with `--format json`
 3. **Review findings** -- Check RED items first, then YELLOW
 4. **Generate redlines** -- Run `redline_generator.py` on analysis output
 5. **Prioritize** -- Focus on Must-Have redlines, prepare fallbacks for Should-Have
@@ -621,10 +620,10 @@ Negotiation priority framework with:
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| `Error: File not found` | Contract file path is incorrect or file does not exist | Verify the file path; use absolute paths if relative paths fail |
+| `error: file not found` (exit 2) | Contract file path is incorrect or file does not exist | Verify the file path; use absolute paths if relative paths fail |
 | No clauses detected | Contract uses unusual formatting or non-standard clause headers | Ensure contract is plain text; strip PDF artifacts before analysis |
 | All clauses marked GREEN | Contract is genuinely favorable, or text extraction missed key sections | Manually verify critical clauses (liability, indemnification, IP) are present in the input file |
-| Redline generator produces empty output | Analysis JSON has no YELLOW or RED findings | Confirm analysis JSON is valid; re-run analyzer if contract was updated |
+| Redline generator prints PASS with 0 redlines | Analysis JSON has no YELLOW or RED findings and nothing missing | Confirm analysis JSON is valid; re-run analyzer if contract was updated |
 | False positive on uncapped liability | Liability section references a cap elsewhere in the document | Review the full Limitation of Liability section; the tool scans for cap keywords within each clause boundary |
 | Missing clause false positive | Clause exists but uses non-standard heading (e.g., &quot;Damages Cap&quot; instead of &quot;Limitation of Liability&quot;) | The analyzer checks multiple heading variants; add custom aliases if your organization uses unique terminology |
 
@@ -632,12 +631,10 @@ Negotiation priority framework with:
 
 ## Success Criteria
 
-- **Contract review time reduced by 50%:** Automated clause identification and risk classification eliminates manual scanning.
-- **Zero missed RED-severity clauses:** Every uncapped liability, unilateral indemnification, and broad IP assignment is flagged before human review.
-- **Redline generation under 2 minutes:** From analysis JSON to prioritized redline document.
-- **Consistent risk classification across reviewers:** GREEN/YELLOW/RED framework eliminates subjective assessments.
-- **100% of contracts reviewed with structured output:** Every agreement gets a clause inventory and risk report before negotiation begins.
-- **Negotiation success rate above 80% on Must-Have items:** Tier 1 redlines with prepared fallbacks improve negotiation outcomes.
+- Every RED and YELLOW finding quotes the contract line and carries a fix.
+- A known-good agreement (`assets/sample_msa.txt`) exits 0; a flawed one exits 1; text with no contract language exits 2.
+- Every Must-Have redline has a fallback ready before negotiation starts.
+- Counsel reviews the output before anything is signed.
 
 ---
 
@@ -672,82 +669,14 @@ Negotiation priority framework with:
 
 ## Tool Reference
 
-### contract_analyzer.py
+| Tool | Input | Flags | Exit |
+|------|-------|-------|------|
+| `scripts/contract_analyzer.py` | contract `.txt`/`.md`, or `-` | `--input`, `--format text\|json`, `--json`, `-o` | 0 clean, 1 findings, 2 unusable |
+| `scripts/redline_generator.py` | analyzer JSON, or `-` | `--input`, `--format text\|json`, `--json`, `-o` | 0 none needed, 1 redlines, 2 unusable |
 
-**Purpose:** Analyzes contract text files for clause types, identifies missing standard clauses, and flags risk indicators with GREEN/YELLOW/RED severity classification.
+Analyzer JSON carries `verdict`, `read` (words, lines, clauses), `clauses_found[].findings[]` (`flag`, `severity`, `rule`, `line`, `quote`, `fix`), `missing_clauses`, `risk_summary`, `next_actions` (max 3). Redline JSON carries `verdict`, `redlines[]` and `total`.
 
-**Usage:**
-
-```bash
-python scripts/contract_analyzer.py &lt;contract_file&gt; [--json] [--output FILE]
-```
-
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `contract_file` | *(positional)* | | Path to contract text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example Output (JSON):**
-
-```json
-{
-  &quot;file&quot;: &quot;vendor_agreement.txt&quot;,
-  &quot;clauses_found&quot;: [
-    {
-      &quot;type&quot;: &quot;limitation_of_liability&quot;,
-      &quot;severity&quot;: &quot;RED&quot;,
-      &quot;text_snippet&quot;: &quot;...liability shall not be limited...&quot;,
-      &quot;risk_flags&quot;: [&quot;uncapped_liability&quot;],
-      &quot;notes&quot;: &quot;No liability cap found; uncapped exposure&quot;
-    }
-  ],
-  &quot;missing_clauses&quot;: [&quot;force_majeure&quot;, &quot;data_protection&quot;],
-  &quot;risk_summary&quot;: {&quot;RED&quot;: 2, &quot;YELLOW&quot;: 3, &quot;GREEN&quot;: 5},
-  &quot;overall_risk&quot;: &quot;RED&quot;
-}
-```
-
----
-
-### redline_generator.py
-
-**Purpose:** Takes contract analysis JSON and generates formatted redline suggestions with priority tiers, rationale, and fallback positions.
-
-**Usage:**
-
-```bash
-python scripts/redline_generator.py &lt;analysis_json&gt; [--json] [--output FILE]
-```
-
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `analysis_json` | *(positional)* | | Path to contract analysis JSON file |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example Output:**
-
-```
-REDLINE SUGGESTIONS
-===================
-
-[MUST-HAVE] Limitation of Liability — Uncapped Liability
-  Severity: RED
-  Preferred: &quot;Aggregate liability shall not exceed 12 months of fees paid.&quot;
-  Rationale: Uncapped liability creates unlimited financial exposure.
-  Fallback: &quot;Aggregate liability shall not exceed 24 months of fees paid.&quot;
-
-[SHOULD-HAVE] Indemnification — Unilateral Indemnification
-  Severity: YELLOW
-  Preferred: &quot;Each party shall indemnify the other for breaches of this Agreement.&quot;
-  Rationale: Mutual indemnification balances risk between parties.
-  Fallback: &quot;Indemnification obligations shall be subject to the liability cap.&quot;
-```
+Samples: `assets/sample_msa.txt` (exit 0), `assets/flawed_vendor_agreement.txt` (exit 1), `assets/malformed_contract.txt` (exit 2), plus matching `*_analysis.json` files for the redline tool.
 
 ---
 
@@ -775,7 +704,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Contract Review&quot;**
-   - Description: &quot;Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions.&quot;
+   - Description: &quot;Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line with a fix, and drafts prioritised redlines with fallbacks. Use when reviewing a vendor, SaaS or services agreement before signing or when you need redline wording.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -836,66 +765,63 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Run from the skill folder. Exit codes for both tools: `0` no findings, `1` findings to act on, `2` unusable input (missing or empty file, fewer than 30 words, no contract language, invalid analysis JSON). Every finding quotes the contract line and gives a fix. Input is a positional path, `--input`, or `-` for stdin; `--format text|json` (`--json` is a legacy alias); `-o FILE` writes the report.
+
 ### Contract Analyzer
 
-Analyzes contract text files for clause types, missing standard clauses, and risk indicators.
-
 ```bash
-# Analyze a contract file
-python scripts/contract_analyzer.py contract.txt
-
-# JSON output for pipeline integration
-python scripts/contract_analyzer.py agreement.md --json
-
-# Save analysis to file
-python scripts/contract_analyzer.py contract.txt --output analysis.json --json
+python3 scripts/contract_analyzer.py assets/flawed_vendor_agreement.txt
+python3 scripts/contract_analyzer.py assets/flawed_vendor_agreement.txt --format json -o analysis.json
 ```
 
-**What it detects:**
-- Clause types: Limitation of Liability, Indemnification, IP, Data Protection, Term &amp; Termination, Governing Law, Reps &amp; Warranties, Force Majeure, Confidentiality, Payment Terms
-- Missing standard clauses against a baseline checklist
-- Risk indicators: uncapped liability, perpetual terms, unilateral indemnification, automatic renewal without opt-out, broad IP assignment, unlimited audit rights
+Real output (excerpt):
 
-**Risk Classification:**
+```
+CONTRACT ANALYSIS REPORT
+==================================================
+File: flawed_vendor_agreement.txt  (read 174 words, 28 lines, 8 clause types recognised)
+Overall Risk: RED
+Risk Summary: RED=3  YELLOW=4  GREEN=1  MISSING=2
+
+--- RED ---
+  [RED] Limitation of Liability (limitation_of_liability)
+    - Uncapped liability exposure [line 15]
+...
+FIX 12 issues
+```
+
+- Clauses detected: liability, indemnification, IP, audit rights, data protection, term and termination, governing law, warranties, force majeure, confidentiality, payment terms (heading near line start, else 3+ keyword hits).
+- Risk patterns: uncapped liability, liability section without cap language, consequential damages, one-sided indemnity, broad IP assignment, perpetual term, auto-renewal, no cure period, unlimited audit, no breach notification, jurisdiction, jury waiver, as-is warranty.
+- Missing-clause baseline (internal heuristic, not a legal standard): liability, indemnification, IP, data protection, term, governing law, confidentiality.
+- Limits: English pattern matching, first match per pattern; a clause found only through a risk pattern does not count as present.
 
 | Level | Meaning | Action |
 |-------|---------|--------|
 | RED | Deal-breaker risk | Must negotiate before signing |
-| YELLOW | Material concern | Should negotiate, may accept with mitigation |
-| GREEN | Standard or favorable | Acceptable as-is |
+| YELLOW | Material concern or missing standard clause | Should negotiate |
+| GREEN | No flagged pattern | Still needs counsel review |
 
 ---
 
 ### Redline Generator
 
-Takes contract analysis JSON and generates formatted redline suggestions with priority tiers.
+Turns the analyzer&#x27;s JSON into redlines. Wording is drafted for the customer/buyer side; swap sides if you represent the vendor.
 
 ```bash
-# Generate redlines from analysis
-python scripts/contract_analyzer.py contract.txt --json --output analysis.json
-python scripts/redline_generator.py analysis.json
-
-# JSON output
-python scripts/redline_generator.py analysis.json --json
-
-# Save redlines to file
-python scripts/redline_generator.py analysis.json --output redlines.md
+python3 scripts/contract_analyzer.py assets/flawed_vendor_agreement.txt --format json -o analysis.json
+python3 scripts/redline_generator.py analysis.json -o redlines.md
+python3 scripts/redline_generator.py analysis.json --format json
 ```
 
-**Output includes:**
-- Priority tier (Must-Have / Should-Have / Nice-to-Have)
-- Preferred redline language
-- Rationale for each change
-- Fallback position if counterparty rejects
-- Negotiation notes
-
-**Priority Tiers:**
+Each redline has the flagged quote, preferred language, rationale, fallback and a negotiation note, grouped by tier:
 
 | Tier | Label | Description |
 |------|-------|-------------|
 | 1 | Must-Have | Deal-breakers; walk away if rejected |
 | 2 | Should-Have | Strong preferences; push hard but negotiable |
 | 3 | Nice-to-Have | Concession candidates; trade for Tier 1-2 wins |
+
+Tiers and &quot;common negotiating position&quot; wording are the skill&#x27;s heuristics, not sourced benchmarks. The 72-hour breach notice follows GDPR Art. 33 (2016).
 
 ---
 
@@ -931,7 +857,7 @@ Negotiation priority framework with:
 ### Standard Contract Review
 
 1. **Ingest** -- Save contract as `.txt` or `.md` file
-2. **Analyze** -- Run `contract_analyzer.py` with `--json` flag
+2. **Analyze** -- Run `contract_analyzer.py` with `--format json`
 3. **Review findings** -- Check RED items first, then YELLOW
 4. **Generate redlines** -- Run `redline_generator.py` on analysis output
 5. **Prioritize** -- Focus on Must-Have redlines, prepare fallbacks for Should-Have
@@ -950,10 +876,10 @@ Negotiation priority framework with:
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| `Error: File not found` | Contract file path is incorrect or file does not exist | Verify the file path; use absolute paths if relative paths fail |
+| `error: file not found` (exit 2) | Contract file path is incorrect or file does not exist | Verify the file path; use absolute paths if relative paths fail |
 | No clauses detected | Contract uses unusual formatting or non-standard clause headers | Ensure contract is plain text; strip PDF artifacts before analysis |
 | All clauses marked GREEN | Contract is genuinely favorable, or text extraction missed key sections | Manually verify critical clauses (liability, indemnification, IP) are present in the input file |
-| Redline generator produces empty output | Analysis JSON has no YELLOW or RED findings | Confirm analysis JSON is valid; re-run analyzer if contract was updated |
+| Redline generator prints PASS with 0 redlines | Analysis JSON has no YELLOW or RED findings and nothing missing | Confirm analysis JSON is valid; re-run analyzer if contract was updated |
 | False positive on uncapped liability | Liability section references a cap elsewhere in the document | Review the full Limitation of Liability section; the tool scans for cap keywords within each clause boundary |
 | Missing clause false positive | Clause exists but uses non-standard heading (e.g., &quot;Damages Cap&quot; instead of &quot;Limitation of Liability&quot;) | The analyzer checks multiple heading variants; add custom aliases if your organization uses unique terminology |
 
@@ -961,12 +887,10 @@ Negotiation priority framework with:
 
 ## Success Criteria
 
-- **Contract review time reduced by 50%:** Automated clause identification and risk classification eliminates manual scanning.
-- **Zero missed RED-severity clauses:** Every uncapped liability, unilateral indemnification, and broad IP assignment is flagged before human review.
-- **Redline generation under 2 minutes:** From analysis JSON to prioritized redline document.
-- **Consistent risk classification across reviewers:** GREEN/YELLOW/RED framework eliminates subjective assessments.
-- **100% of contracts reviewed with structured output:** Every agreement gets a clause inventory and risk report before negotiation begins.
-- **Negotiation success rate above 80% on Must-Have items:** Tier 1 redlines with prepared fallbacks improve negotiation outcomes.
+- Every RED and YELLOW finding quotes the contract line and carries a fix.
+- A known-good agreement (`assets/sample_msa.txt`) exits 0; a flawed one exits 1; text with no contract language exits 2.
+- Every Must-Have redline has a fallback ready before negotiation starts.
+- Counsel reviews the output before anything is signed.
 
 ---
 
@@ -1001,82 +925,14 @@ Negotiation priority framework with:
 
 ## Tool Reference
 
-### contract_analyzer.py
+| Tool | Input | Flags | Exit |
+|------|-------|-------|------|
+| `scripts/contract_analyzer.py` | contract `.txt`/`.md`, or `-` | `--input`, `--format text\|json`, `--json`, `-o` | 0 clean, 1 findings, 2 unusable |
+| `scripts/redline_generator.py` | analyzer JSON, or `-` | `--input`, `--format text\|json`, `--json`, `-o` | 0 none needed, 1 redlines, 2 unusable |
 
-**Purpose:** Analyzes contract text files for clause types, identifies missing standard clauses, and flags risk indicators with GREEN/YELLOW/RED severity classification.
+Analyzer JSON carries `verdict`, `read` (words, lines, clauses), `clauses_found[].findings[]` (`flag`, `severity`, `rule`, `line`, `quote`, `fix`), `missing_clauses`, `risk_summary`, `next_actions` (max 3). Redline JSON carries `verdict`, `redlines[]` and `total`.
 
-**Usage:**
-
-```bash
-python scripts/contract_analyzer.py &lt;contract_file&gt; [--json] [--output FILE]
-```
-
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `contract_file` | *(positional)* | | Path to contract text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example Output (JSON):**
-
-```json
-{
-  &quot;file&quot;: &quot;vendor_agreement.txt&quot;,
-  &quot;clauses_found&quot;: [
-    {
-      &quot;type&quot;: &quot;limitation_of_liability&quot;,
-      &quot;severity&quot;: &quot;RED&quot;,
-      &quot;text_snippet&quot;: &quot;...liability shall not be limited...&quot;,
-      &quot;risk_flags&quot;: [&quot;uncapped_liability&quot;],
-      &quot;notes&quot;: &quot;No liability cap found; uncapped exposure&quot;
-    }
-  ],
-  &quot;missing_clauses&quot;: [&quot;force_majeure&quot;, &quot;data_protection&quot;],
-  &quot;risk_summary&quot;: {&quot;RED&quot;: 2, &quot;YELLOW&quot;: 3, &quot;GREEN&quot;: 5},
-  &quot;overall_risk&quot;: &quot;RED&quot;
-}
-```
-
----
-
-### redline_generator.py
-
-**Purpose:** Takes contract analysis JSON and generates formatted redline suggestions with priority tiers, rationale, and fallback positions.
-
-**Usage:**
-
-```bash
-python scripts/redline_generator.py &lt;analysis_json&gt; [--json] [--output FILE]
-```
-
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `analysis_json` | *(positional)* | | Path to contract analysis JSON file |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example Output:**
-
-```
-REDLINE SUGGESTIONS
-===================
-
-[MUST-HAVE] Limitation of Liability — Uncapped Liability
-  Severity: RED
-  Preferred: &quot;Aggregate liability shall not exceed 12 months of fees paid.&quot;
-  Rationale: Uncapped liability creates unlimited financial exposure.
-  Fallback: &quot;Aggregate liability shall not exceed 24 months of fees paid.&quot;
-
-[SHOULD-HAVE] Indemnification — Unilateral Indemnification
-  Severity: YELLOW
-  Preferred: &quot;Each party shall indemnify the other for breaches of this Agreement.&quot;
-  Rationale: Mutual indemnification balances risk between parties.
-  Fallback: &quot;Indemnification obligations shall be subject to the liability cap.&quot;
-```
+Samples: `assets/sample_msa.txt` (exit 0), `assets/flawed_vendor_agreement.txt` (exit 1), `assets/malformed_contract.txt` (exit 2), plus matching `*_analysis.json` files for the redline tool.
 
 ---
 
@@ -1104,7 +960,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Contract Review&quot;**
-   - Description: &quot;Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use when reviewing vendor contracts, SaaS agreements, service agreements, or generating redline suggestions.&quot;
+   - Description: &quot;Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP assignment, perpetual term, no breach notice) and missing standard clauses, quotes the offending line with a fix, and drafts prioritised redlines with fallbacks. Use when reviewing a vendor, SaaS or services agreement before signing or when you need redline wording.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1165,7 +1021,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/contract-review/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/contract-review/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

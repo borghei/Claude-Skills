@@ -23,6 +23,9 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
 
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from repo_source import resolve_repo  # noqa: E402
+
 
 # --- Git Data Collection ---
 
@@ -265,10 +268,13 @@ def hourly_distribution(commits: list[dict]) -> dict[int, int]:
 
 # --- Cycle Time Estimation ---
 
-def estimate_cycle_time(merges: list[dict], commits: list[dict], repo: str = ".") -> float:
-    """Estimate average cycle time (hours) from branch commits to merge."""
+def estimate_cycle_time(merges: list[dict], commits: list[dict], repo: str = ".") -> float | None:
+    """Estimate average cycle time (hours) from branch commits to merge.
+
+    Returns None when no merge commit has branch data (squash/rebase workflows):
+    the value is unknown, not zero."""
     if not merges:
-        return 0.0
+        return None
     cycle_times = []
     commit_dates = {c["hash"]: parse_datetime(c["date"]) for c in commits}
 
@@ -292,7 +298,7 @@ def estimate_cycle_time(merges: list[dict], commits: list[dict], repo: str = "."
                 cycle_times.append(hours)
 
     if not cycle_times:
-        return 0.0
+        return None
     return sum(cycle_times) / len(cycle_times)
 
 
@@ -329,7 +335,7 @@ def analyze_period(since: str, until: str, repo: str, gap_minutes: int) -> dict:
     cycle_time = estimate_cycle_time(merges, commits, repo)
 
     # PR metrics
-    avg_pr_size = int(round(sum(pr_sizes) / len(pr_sizes))) if pr_sizes else 0
+    avg_pr_size = int(round(sum(pr_sizes) / len(pr_sizes))) if pr_sizes else None
     throughput = round(len(commits) / days, 1) if days > 0 else 0
     deploy_freq = round(len(merges) / days, 1) if days > 0 else 0
 
@@ -341,9 +347,9 @@ def analyze_period(since: str, until: str, repo: str, gap_minutes: int) -> dict:
         "total_commits": len(commits),
         "total_merges": len(merges),
         "loc": loc,
-        "avg_pr_size_loc": int(avg_pr_size),
+        "avg_pr_size_loc": avg_pr_size,
         "throughput_per_day": throughput,
-        "cycle_time_hours": round(cycle_time, 1),
+        "cycle_time_hours": round(cycle_time, 1) if cycle_time is not None else None,
         "deploy_frequency_per_day": deploy_freq,
         "commit_types": dict(sorted(type_counts.items(), key=lambda x: -x[1])),
         "hourly_distribution": hourly,
@@ -381,12 +387,12 @@ def compare_periods(current: dict, previous: dict) -> dict:
         ("avg_pr_size_loc", "Avg PR Size"),
     ]
     for key, label in compare_keys:
-        cur = current.get(key, 0)
-        prev = previous.get(key, 0)
+        cur = current.get(key)
+        prev = previous.get(key)
         deltas[label] = {
             "current": cur,
             "previous": prev,
-            "delta": compute_delta(cur, prev),
+            "delta": compute_delta(cur, prev) if cur is not None and prev is not None else "N/A",
         }
     # LOC comparison
     deltas["LOC Net"] = {
@@ -417,6 +423,7 @@ def format_text(data: dict, comparison: dict | None = None) -> str:
     lines = [
         f"Sprint Velocity Report ({p['since']} to {p['until']})",
         "=" * 55,
+        f"Read: {data['total_commits']} commits, {data['total_merges']} merge commits, {data['author_count']} authors",
         "",
     ]
 
@@ -425,16 +432,18 @@ def format_text(data: dict, comparison: dict | None = None) -> str:
         lines.append(f"{'Metric':<25} {'Current':>10} {'Previous':>10} {'Delta':>10}")
         lines.append("-" * 55)
         for label, vals in comparison.items():
-            cur = vals["current"]
-            prev = vals["previous"]
+            cur = "n/a" if vals["current"] is None else vals["current"]
+            prev = "n/a" if vals["previous"] is None else vals["previous"]
             delta = vals["delta"]
             lines.append(f"{label:<25} {str(cur):>10} {str(prev):>10} {delta:>10}")
     else:
         lines.append(f"  Throughput:       {data['throughput_per_day']} commits/day")
         lines.append(f"  LOC Net:          {data['loc']['net']:+,} lines (added: {data['loc']['added']:,}, removed: {data['loc']['removed']:,})")
         lines.append(f"  PRs Merged:       {data['total_merges']}")
-        lines.append(f"  Avg PR Size:      {data['avg_pr_size_loc']} LOC")
-        lines.append(f"  Cycle Time:       {data['cycle_time_hours']} hours")
+        apr = data['avg_pr_size_loc']
+        cth = data['cycle_time_hours']
+        lines.append(f"  Avg PR Size:      {str(apr) + ' LOC' if apr is not None else 'n/a (no merge commits in window)'}")
+        lines.append(f"  Cycle Time:       {str(cth) + ' hours' if cth is not None else 'n/a (no merge commits with branch data; squash/rebase history has none)'}")
         lines.append(f"  Deploy Frequency: {data['deploy_frequency_per_day']}/day")
         lines.append(f"  Unique Authors:   {data['author_count']}")
 
@@ -470,8 +479,16 @@ def format_text(data: dict, comparison: dict | None = None) -> str:
 
 # --- CLI ---
 
+class OneLineParser(argparse.ArgumentParser):
+    """argparse that reports usage errors as one line with exit 2."""
+
+    def error(self, message):
+        print(f"Error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
+    parser = OneLineParser(
         description="Sprint Velocity Analyzer — analyze git history for velocity metrics"
     )
     parser.add_argument("--days", type=int, default=7,
@@ -485,14 +502,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--gap-minutes", type=int, default=45,
                         help="Session gap threshold in minutes (default: 45)")
     parser.add_argument("--repo", type=str, default=".",
-                        help="Path to git repository (default: current directory)")
+                        help="Path to a git repository, or a .bundle file (default: current directory)")
     parser.add_argument("-f", "--format", choices=["text", "json"], default="text",
                         help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json")
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
+    args.repo = resolve_repo(args.repo)
     for flag in ("since", "until"):
         value = getattr(args, flag, None)
         if value:
@@ -522,6 +542,13 @@ def main():
         d_since = d_until - timedelta(days=days)
         since_date = d_since.strftime("%Y-%m-%d")
 
+    if not args.since and not 1 <= args.days <= 3650:
+        print(f"Error: --days must be between 1 and 3650, got {args.days}", file=sys.stderr)
+        sys.exit(2)
+    if since_date >= until_date:
+        print(f"Error: window is empty or reversed ({since_date} to {until_date}); --since must be before --until", file=sys.stderr)
+        sys.exit(2)
+
     # Validate repo
     check = run_git(["rev-parse", "--is-inside-work-tree"], args.repo)
     if check != "true":
@@ -530,6 +557,9 @@ def main():
 
     # Analyze current period
     current = analyze_period(since_date, until_date, args.repo, args.gap_minutes)
+    if current["total_commits"] == 0:
+        print(f"Error: no commits in {args.repo} between {since_date} and {until_date}; widen the window", file=sys.stderr)
+        sys.exit(2)
 
     # Optionally analyze previous period
     comparison = None

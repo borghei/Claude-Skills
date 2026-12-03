@@ -1,0 +1,3 @@
+{"agent_id": "agent_2", "documents": [
+ {"filename": "nda_acme_beta.txt", "extractions": {
+  "Governing Law": {"value": "New York", "citation": "line 3", "confidence": "SURE"}}}]}

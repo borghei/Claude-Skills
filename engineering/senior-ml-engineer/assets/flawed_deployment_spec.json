@@ -1,0 +1,10 @@
+{
+  "name": "fraud-scorer",
+  "framework": "xgboost",
+  "model_file": "model.json",
+  "image": "fraud-scorer:latest",
+  "port": 80,
+  "replicas": 1,
+  "resources": {"cpu_limit": "1"},
+  "env": {"DB_PASSWORD": "hunter2"}
+}

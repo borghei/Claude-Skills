@@ -26,9 +26,33 @@ def _file_exists(root, *candidates):
     return None
 
 
+SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv", "venv", "vendor", "dist", "build", "target"}
+
+
 def _glob_any(root, pattern):
-    """Return True if any file matches the glob pattern."""
-    return bool(list(Path(root).glob(pattern)))
+    """Return True if any non-vendored path matches the glob pattern."""
+    for m in Path(root).glob(pattern):
+        if not any(part in SKIP_DIRS for part in m.relative_to(root).parts):
+            return True
+    return False
+
+
+def _has_files(root):
+    """True when the directory holds at least one file outside vendored/hidden folders."""
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".git")]
+        if filenames:
+            return True
+    return False
+
+
+def _pyproject_has_tooling(root):
+    """pyproject.toml only counts as lint config when it has a linter/formatter table."""
+    try:
+        text = (Path(root) / "pyproject.toml").read_text(errors="ignore")
+    except OSError:
+        return False
+    return any(t in text for t in ("[tool.ruff", "[tool.black", "[tool.flake8", "[tool.pylint", "[tool.isort", "[tool.mypy"))
 
 
 def _file_has_content(root, filename, min_lines=3):
@@ -78,8 +102,8 @@ def run_checks(root):
         "found": readme,
         "recommendation": (
             None if readme and _file_has_content(root, readme)
-            else "README exists but is too short" if readme
-            else "Add a README.md with project overview, setup steps, and usage examples"
+            else f"{readme} has under 3 non-empty lines; add what the project is, how to install, run and test it" if readme
+            else "Create README.md with three headings: what it is, setup (install/run/test commands), usage"
         ),
     })
 
@@ -93,7 +117,7 @@ def run_checks(root):
         "found": env_file,
         "recommendation": (
             None if env_file
-            else "Add .env.example listing all required environment variables with descriptions"
+            else "Create .env.example with one KEY=placeholder line per variable the code reads (grep for process.env / os.environ)"
         ),
     })
 
@@ -120,9 +144,10 @@ def run_checks(root):
         "found": ".gitignore has .env pattern" if env_ignored else None,
         "recommendation": (
             None if env_ignored and not env_committed
-            else "SECURITY: .env file is committed! Add .env to .gitignore and remove from tracking"
+            else "SECURITY: a .env file is present and .gitignore does not exclude it. Run: "
+                 "echo '.env' >> .gitignore && git rm --cached .env"
             if env_committed and not env_ignored
-            else "Add .env to .gitignore to prevent accidental secret commits"
+            else "Run: echo '.env' >> .gitignore (stops accidental secret commits)"
         ),
     })
 
@@ -138,7 +163,7 @@ def run_checks(root):
         "found": makefile or (f"package.json scripts: {', '.join(pkg_scripts[:5])}" if pkg_scripts else None),
         "recommendation": (
             None if has_runner
-            else "Add a Makefile or package.json scripts for common tasks (build, test, lint, dev)"
+            else "Add package.json \"scripts\" or a Makefile with dev, test and lint targets"
         ),
     })
 
@@ -156,7 +181,7 @@ def run_checks(root):
         "found": lock,
         "recommendation": (
             None if lock
-            else "Commit a dependency lock file to ensure reproducible builds"
+            else "Generate and commit the lock file (npm install / poetry lock / uv lock / go mod tidy)"
         ),
     })
 
@@ -180,7 +205,7 @@ def run_checks(root):
         "found": ci_found,
         "recommendation": (
             None if ci_found
-            else "Add CI/CD configuration to automate testing and deployment"
+            else "Add .github/workflows/ci.yml (or your CI's file) that installs and runs the test command"
         ),
     })
 
@@ -190,9 +215,10 @@ def run_checks(root):
         "eslint.config.js", "eslint.config.mjs",
         ".prettierrc", ".prettierrc.json", "prettier.config.js",
         "biome.json", "biome.jsonc",
-        ".flake8", ".pylintrc", "pyproject.toml", "setup.cfg",
-        ".rubocop.yml", ".golangci.yml",
+        ".flake8", ".pylintrc", ".rubocop.yml", ".golangci.yml",
     )
+    if not lint_config and _pyproject_has_tooling(root):
+        lint_config = "pyproject.toml (linter/formatter table)"
     results.append({
         "id": "linter",
         "name": "Linting/formatting configuration",
@@ -201,7 +227,7 @@ def run_checks(root):
         "found": lint_config,
         "recommendation": (
             None if lint_config
-            else "Add linter/formatter config for consistent code style"
+            else "Add a linter/formatter config (eslint.config.js, .prettierrc, biome.json, ruff in pyproject.toml)"
         ),
     })
 
@@ -223,7 +249,7 @@ def run_checks(root):
         "found": "Test files detected" if has_tests else None,
         "recommendation": (
             None if has_tests
-            else "Add tests to verify setup correctness and prevent regressions"
+            else "Add at least one test file (*.test.*, test_*.py or tests/) so a newcomer can verify their setup"
         ),
     })
 
@@ -237,7 +263,7 @@ def run_checks(root):
         "found": contrib,
         "recommendation": (
             None if contrib
-            else "Add CONTRIBUTING.md with PR process, coding standards, and review expectations"
+            else "Create CONTRIBUTING.md: branch naming, PR process, review expectations"
         ),
     })
 
@@ -251,7 +277,7 @@ def run_checks(root):
         "found": lic,
         "recommendation": (
             None if lic
-            else "Add a LICENSE file to clarify usage and contribution terms"
+            else "Add a LICENSE file (choose a licence; copy its text)"
         ),
     })
 
@@ -267,7 +293,7 @@ def run_checks(root):
             "found": compose,
             "recommendation": (
                 None if compose
-                else "Dockerfile found but no docker-compose. Add docker-compose.yml for local infrastructure"
+                else "Dockerfile found but no compose file. Add docker-compose.yml for the local database/cache services"
             ),
         })
 
@@ -281,115 +307,81 @@ def run_checks(root):
         "found": editor,
         "recommendation": (
             None if editor
-            else "Add .editorconfig for consistent indentation across editors"
+            else "Add .editorconfig with root = true and indent_style/indent_size"
         ),
     })
 
     return results
 
 
-def compute_score(results):
-    """Compute an overall setup health score."""
-    weights = {"critical": 3, "recommended": 2, "nice-to-have": 1}
-    total = 0
-    earned = 0
-    for r in results:
-        w = weights.get(r["severity"], 1)
-        total += w
-        if r["status"] == "pass":
-            earned += w
-        elif r["status"] == "warn":
-            earned += w * 0.5
-    return round((earned / total) * 100) if total > 0 else 0
-
-
-def format_human(results, score, project_path):
-    """Format results as human-readable text."""
-    lines = []
-    lines.append(f"{'=' * 60}")
-    lines.append(f"  SETUP VALIDATION: {Path(project_path).name}")
-    lines.append(f"{'=' * 60}")
-    lines.append(f"\nProject: {project_path}")
-    lines.append(f"Score:   {score}/100\n")
-
-    status_icons = {"pass": "[PASS]", "warn": "[WARN]", "fail": "[FAIL]"}
-    severity_order = {"critical": 0, "recommended": 1, "nice-to-have": 2}
-    sorted_results = sorted(results, key=lambda r: (severity_order.get(r["severity"], 9), r["status"] != "fail"))
-
-    for r in sorted_results:
-        icon = status_icons.get(r["status"], "[????]")
-        lines.append(f"  {icon}  {r['name']} ({r['severity']})")
+def format_human(results, project_path, read):
+    """Format results as human-readable text. No numeric score: a checklist count is the honest summary."""
+    bad = [r for r in results if r["status"] != "pass"]
+    lines = [f"Project: {project_path}", f"Read: {read} (checked {len(results)} items)", ""]
+    sev = {"critical": 0, "recommended": 1, "nice-to-have": 2}
+    for r in sorted(results, key=lambda r: (r["status"] == "pass", sev.get(r["severity"], 9))):
+        tag = {"pass": "PASS", "warn": "WARN", "fail": "FAIL"}.get(r["status"], "????")
+        lines.append(f"[{tag}] {r['name']} ({r['severity']})")
         if r["found"]:
-            lines.append(f"         Found: {r['found']}")
+            lines.append(f"       found: {r['found']}")
         if r["recommendation"]:
-            lines.append(f"         -> {r['recommendation']}")
+            lines.append(f"       fix: {r['recommendation']}")
+    lines.append("")
+    nxt = [r for r in sorted(bad, key=lambda r: (r["status"] != "fail", sev.get(r["severity"], 9)))][:3]
+    if nxt:
+        lines.append("Next actions (ranked):")
+        lines += [f"  {i}. {r['recommendation']}" for i, r in enumerate(nxt, 1)]
         lines.append("")
-
-    pass_count = sum(1 for r in results if r["status"] == "pass")
-    warn_count = sum(1 for r in results if r["status"] == "warn")
-    fail_count = sum(1 for r in results if r["status"] == "fail")
-    lines.append(f"--- Summary ---")
-    lines.append(f"  Passed: {pass_count}  |  Warnings: {warn_count}  |  Failed: {fail_count}")
-    lines.append(f"  Health Score: {score}/100")
-
-    if score >= 80:
-        lines.append("\n  Verdict: Setup is well-configured for onboarding.")
-    elif score >= 50:
-        lines.append("\n  Verdict: Setup needs improvement. Address failed checks first.")
+        lines.append(f"FIX {len(bad)} of {len(results)} setup checks")
     else:
-        lines.append("\n  Verdict: Setup has significant gaps. New developers will struggle.")
-
-    lines.append(f"\n{'=' * 60}")
+        lines.append(f"PASS all {len(results)} setup checks")
     return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate a project's development setup completeness.",
+        description="Validate a project's development setup completeness. "
+                    "Exit 0 all checks pass, 1 any warn/fail, 2 unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
             "  %(prog)s /path/to/project\n"
-            "  %(prog)s . --json\n"
-            "  %(prog)s ~/my-app --json | jq '.results[] | select(.status==\"fail\")'\n"
+            "  %(prog)s . --format json\n"
+            "  %(prog)s ~/my-app --format json | jq '.results[] | select(.status==\"fail\")'\n"
         ),
     )
-    parser.add_argument(
-        "directory",
-        nargs="?",
-        default=".",
-        help="Project directory to validate (default: current directory)",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON instead of human-readable format",
-    )
+    parser.add_argument("directory", nargs="?", default=".",
+                        help="Project directory to validate (default: current directory)")
+    parser.add_argument("--format", choices=["text", "json"], default=None, help="text (default) or json")
+    parser.add_argument("--json", action="store_true", dest="json_output",
+                        help="Alias for --format json")
     args = parser.parse_args()
+    fmt = args.format or ("json" if args.json_output else "text")
 
     target = Path(args.directory).resolve()
     if not target.is_dir():
-        print(f"Error: '{args.directory}' is not a valid directory.", file=sys.stderr)
+        print(f"Error: '{args.directory}' is not a directory.", file=sys.stderr)
+        sys.exit(2)
+    if not _has_files(target):
+        print(f"Error: '{args.directory}' contains no files to check.", file=sys.stderr)
         sys.exit(2)
 
     results = run_checks(str(target))
-    score = compute_score(results)
-
-    if args.json_output:
-        output = {
+    bad = [r for r in results if r["status"] != "pass"]
+    if fmt == "json":
+        print(json.dumps({
             "project_name": target.name,
             "project_path": str(target),
-            "score": score,
+            "verdict": "FIX" if bad else "PASS",
             "total_checks": len(results),
             "passed": sum(1 for r in results if r["status"] == "pass"),
             "warnings": sum(1 for r in results if r["status"] == "warn"),
             "failed": sum(1 for r in results if r["status"] == "fail"),
             "results": results,
-        }
-        print(json.dumps(output, indent=2))
+        }, indent=2))
     else:
-        print(format_human(results, score, str(target)))
+        print(format_human(results, str(target), "directory listing and manifests"))
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":

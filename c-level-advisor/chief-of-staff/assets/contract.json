@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/routing_engine.py",
+      "args": [
+        "assets/sample_question.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/routing_engine.py",
+      "args": [
+        "assets/flawed_question.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/routing_engine.py",
+      "args": [
+        "assets/malformed_question.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/routing_engine.py",
+      "args": [
+        "assets/flawed_question.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/synthesis_generator.py",
+      "args": [
+        "assets/sample_contributions.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/synthesis_generator.py",
+      "args": [
+        "assets/flawed_contributions.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/synthesis_generator.py",
+      "args": [
+        "assets/malformed_contributions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/synthesis_generator.py",
+      "args": [
+        "assets/flawed_contributions.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ecosystem_mapper.py",
+      "args": [
+        "assets/sample_ecosystem.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ecosystem_mapper.py",
+      "args": [
+        "assets/flawed_ecosystem.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ecosystem_mapper.py",
+      "args": [
+        "assets/malformed_ecosystem.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ecosystem_mapper.py",
+      "args": [
+        "assets/flawed_ecosystem.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/routing_engine.py",
+      "args": [
+        "--list-topics"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ecosystem_mapper.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 1
+    }
+  ]
+}

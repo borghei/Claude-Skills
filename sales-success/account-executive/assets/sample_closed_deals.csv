@@ -1,0 +1,22 @@
+name,outcome,amount,cycle_days,competitor,industry,lead_source,loss_reason
+WinRef0,won,30000,40,Rival A,SaaS,referral,
+WinRef1,won,34000,40,Rival A,SaaS,referral,
+WinRef2,won,38000,40,Rival A,SaaS,referral,
+WinRef3,won,42000,40,Rival A,SaaS,referral,
+WinRef4,won,46000,40,Rival A,SaaS,referral,
+WinRef5,won,50000,40,Rival A,SaaS,referral,
+WinRef6,won,54000,40,Rival A,SaaS,referral,
+WinRef7,won,58000,40,Rival A,SaaS,referral,
+LossRef0,lost,35000,45,Rival A,SaaS,referral,Chose incumbent
+LossRef1,lost,35000,45,Rival A,SaaS,referral,Chose incumbent
+WinCold0,won,28000,70,Rival B,Retail,cold outbound,
+WinCold1,won,28000,70,Rival B,Retail,cold outbound,
+LossCold0,lost,30000,75,Rival B,Retail,cold outbound,Price too high
+LossCold1,lost,30000,75,Rival B,Retail,cold outbound,Price too high
+LossCold2,lost,30000,75,Rival B,Retail,cold outbound,Price too high
+LossCold3,lost,30000,75,Rival B,Retail,cold outbound,Price too high
+LossCold4,lost,30000,75,Rival B,Retail,cold outbound,Price too high
+LossCold5,lost,30000,75,Rival B,Retail,cold outbound,No decision
+LossCold6,lost,30000,75,Rival B,Retail,cold outbound,No decision
+LossCold7,lost,30000,75,Rival B,Retail,cold outbound,No decision
+Pending1,open,50000,,,,,

@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/forecast_analyzer.py",
+      "args": [
+        "assets/sample_forecast_history.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/forecast_analyzer.py",
+      "args": [
+        "assets/flawed_forecast_history.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/forecast_analyzer.py",
+      "args": [
+        "assets/malformed_forecast_history.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/forecast_analyzer.py",
+      "args": [
+        "assets/flawed_forecast_history.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/quota_calculator.py",
+      "args": [
+        "assets/sample_team.csv",
+        "--weeks-elapsed",
+        "8",
+        "--total-weeks",
+        "13"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/quota_calculator.py",
+      "args": [
+        "assets/flawed_team.csv",
+        "--weeks-elapsed",
+        "8",
+        "--total-weeks",
+        "13"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/quota_calculator.py",
+      "args": [
+        "assets/malformed_team.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/quota_calculator.py",
+      "args": [
+        "assets/flawed_team.csv",
+        "--weeks-elapsed",
+        "8",
+        "--total-weeks",
+        "13",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/territory_planner.py",
+      "args": [
+        "assets/sample_accounts.csv",
+        "--reps",
+        "assets/sample_reps.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/territory_planner.py",
+      "args": [
+        "assets/flawed_accounts.csv",
+        "--reps",
+        "assets/sample_reps.csv",
+        "--strategy",
+        "geographic"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/territory_planner.py",
+      "args": [
+        "assets/malformed_accounts.csv",
+        "--reps",
+        "3"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/territory_planner.py",
+      "args": [
+        "assets/flawed_accounts.csv",
+        "--reps",
+        "assets/sample_reps.csv",
+        "--strategy",
+        "geographic",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

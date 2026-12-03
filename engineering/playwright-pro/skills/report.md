@@ -24,7 +24,7 @@ reporter: [
 
 Use the `test_report_parser.py` script:
 ```bash
-python scripts/test_report_parser.py test-results.json --flaky-threshold 3
+python3 scripts/test_report_parser.py test-results.json --flaky-threshold 3
 ```
 
 This produces:

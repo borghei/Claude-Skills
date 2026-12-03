@@ -1,0 +1,1 @@
+this is just a paragraph of prose with no speaker labels at all, nothing to extract here.

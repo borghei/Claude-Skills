@@ -24,7 +24,7 @@ python3 scripts/loop_designer.py --role "Senior Software Engineer" --level senio
 | `--competencies` | `str` | No | — | Comma-separated list of specific competencies to focus on |
 | `--input` | `str` | No | — | Input JSON file with role definition |
 | `--output` | `str` | No | — | Output directory or file path |
-| `--format` | `str` | No | `both` | Output format: `json`, `text`, or `both` |
+| `--format` | `str` | No | `text` | Output format: `json`, `text`, or `both` (both only with `--output`) |
 
 **Example:**
 ```bash
@@ -34,7 +34,7 @@ python3 scripts/loop_designer.py --role "Staff Data Scientist" --level staff --c
 **Output Formats:**
 - **JSON:** Structured loop definition with rounds array, competency mappings, time allocations, and scorecard templates suitable for programmatic consumption.
 - **Text:** Human-readable interview guide with formatted round descriptions, interviewer requirements, and evaluation criteria.
-- **Both (default):** With `--output`, writes JSON and text files there; without `--output`, prints the text report to stdout and writes nothing.
+- **Both (only with `--output`):** With `--output`, writes JSON and text files there; without `--output`, prints the text report to stdout and writes nothing.
 
 ### question_bank_generator.py
 
@@ -56,7 +56,7 @@ python3 scripts/question_bank_generator.py --role "Frontend Engineer" --competen
 | `--num-questions` | `int` | No | `20` | Number of questions to generate |
 | `--input` | `str` | No | — | Input JSON file with role requirements |
 | `--output` | `str` | No | — | Output directory or file path |
-| `--format` | `str` | No | `both` | Output format: `json`, `text`, or `both` |
+| `--format` | `str` | No | `text` | Output format: `json`, `text`, or `both` (both only with `--output`) |
 
 **Example:**
 ```bash
@@ -66,7 +66,7 @@ python3 scripts/question_bank_generator.py --role "Product Manager" --level mid 
 **Output Formats:**
 - **JSON:** Array of question objects each containing the question text, competency area, difficulty level, scoring rubric (1-4 scale), follow-up probes, and calibration examples (poor/good/great answers).
 - **Text:** Formatted question bank grouped by competency with inline scoring guidance and example answers for interviewer reference.
-- **Both (default):** With `--output`, writes JSON and text files there; without `--output`, prints the text report to stdout and writes nothing.
+- **Both (only with `--output`):** With `--output`, writes JSON and text files there; without `--output`, prints the text report to stdout and writes nothing.
 
 ### hiring_calibrator.py
 
@@ -87,7 +87,7 @@ python3 scripts/hiring_calibrator.py --input interview_results.json --analysis-t
 | `--trend-analysis` | flag | No | `false` | Enable trend analysis over time |
 | `--period` | `str` | No | `monthly` | Trend period: `daily`, `weekly`, `monthly`, `quarterly` |
 | `--output` | `str` | No | — | Output file path |
-| `--format` | `str` | No | `both` | Output format: `json`, `text`, or `both` |
+| `--format` | `str` | No | `text` | Output format: `json`, `text`, or `both` (both only with `--output`) |
 
 **Example:**
 ```bash
@@ -97,7 +97,7 @@ python3 scripts/hiring_calibrator.py --input q1_interviews.json --analysis-type 
 **Output Formats:**
 - **JSON:** Structured calibration report containing score distributions, interviewer deviation metrics, bias indicators, trend data (if enabled), and prioritized coaching recommendations.
 - **Text:** Human-readable report with summary statistics, flagged interviewers, bias findings, and actionable improvement recommendations formatted for management review.
-- **Both (default):** With `--output`, writes JSON and text files there; without `--output`, prints the text report to stdout and writes nothing.
+- **Both (only with `--output`):** With `--output`, writes JSON and text files there; without `--output`, prints the text report to stdout and writes nothing.
 
 ## Troubleshooting
 
@@ -114,9 +114,7 @@ python3 scripts/hiring_calibrator.py --input q1_interviews.json --analysis-type 
 ## Success Criteria
 
 - **Interview loop coverage:** Every generated loop maps 100% of required competencies to at least one round with a dedicated scoring dimension.
-- **Question bank diversity:** Generated banks contain no more than 15% duplicate or near-duplicate questions across competency areas.
-- **Calibration detection accuracy:** Bias detection flags interviewer score deviation greater than 0.5 standard deviations from the team mean with at least 80% precision.
-- **Time-to-design reduction:** Designing a complete interview loop (rounds, scorecards, question sets) takes under 10 minutes compared to the typical 2-4 hours of manual design.
-- **Rubric consistency:** Generated scoring rubrics achieve inter-rater reliability (Cohen's kappa) of 0.7 or higher when tested with calibration panels.
-- **Candidate experience alignment:** Loops designed with this tool target a candidate experience satisfaction score of 4.0/5.0 or above.
-- **Hiring quality signal:** Organizations using the calibrator report a correlation of 0.6 or higher between interview scores and 6-month performance reviews.
+- **Question bank diversity:** check a generated bank for repeated or near-duplicate questions before use; no rate is claimed.
+- **Calibration detection:** an interviewer is flagged when their mean differs from the team mean by about 0.5 score points (an internal heuristic, not a validated precision figure). Check each flag's quoted evidence by hand.
+- **Design effort:** the tools produce a first draft in seconds; how much review time that saves is not measured here.
+- **Rubric consistency:** test rubrics with your own calibration panel and measure agreement (for example Cohen's kappa) yourself; no figure is claimed.

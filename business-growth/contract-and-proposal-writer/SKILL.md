@@ -1,9 +1,10 @@
 ---
 name: contract-and-proposal-writer
 description: >
-  Generate business documents — contracts, proposals, SOWs, NDAs, MSAs — with
-  jurisdiction-aware clauses for US, EU, UK, and DACH. Use when starting client
-  engagements, writing proposals, drafting agreements, or needing GDPR-compliant DPAs.
+  Draft contracts, proposals, SOWs, NDAs and MSAs with jurisdiction-aware clauses (US, EU, UK, DACH),
+  and check them with scripts: missing or unfilled clauses, risky changes between two versions,
+  and a proposal price against a budget. Use when starting a client engagement, writing a proposal,
+  drafting or reviewing an agreement, comparing redlines, or pricing a project.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -381,54 +382,76 @@ done
 
 ## Tool Reference
 
+All tools are standard-library Python, read your files, print a verdict line last, and support `--format text|json` (`--json` is a legacy alias). The clause lists and risk lists are internal checklists (heuristics), not legal advice.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every required clause present and filled / no risk-bearing change / estimate passes the checks you gave |
+| 1 | Findings to act on (each quotes your input and gives a fix) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, no recognised clause names, bad numbers (one-line message on stderr) |
+
 ### 1. contract_clause_checker.py
 
-**Purpose:** Validate a contract document (as structured JSON) against required clauses for a given jurisdiction and engagement type.
+Input JSON: `{"metadata": {"personal_data": true}, "clauses": {"parties": "...", "liability_cap": "..."}}`. Clause names are listed in the script (`parties`, `scope_of_work`, `payment_terms`, `liability_cap`, `governing_law`, `dpa`, ...). Missing, empty (`TBD`) and `[BRACKETED]` clauses are findings; each comes with model wording to adapt.
 
 ```bash
-python scripts/contract_clause_checker.py contract.json --jurisdiction us-delaware
-python scripts/contract_clause_checker.py contract.json --jurisdiction eu --json
+python3 scripts/contract_clause_checker.py assets/flawed_contract.json --jurisdiction us-delaware --type fixed-price
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `contract.json` | Yes | JSON file with contract clauses and metadata |
-| `--jurisdiction` | No | Jurisdiction to check against: us-delaware, eu, uk, dach (default: us-delaware) |
-| `--type` | No | Contract type: fixed-price, hourly, retainer, nda, msa (default: fixed-price) |
-| `--json` | No | Output results as JSON |
+Real output (excerpt):
 
-### 2. proposal_cost_estimator.py
+```
+Read: 7 clauses (7 recognised); ignored unknown names: none
+Complete: 5 of 15 required clauses
 
-**Purpose:** Generate a project cost estimate with phase breakdown, payment schedule, and margin analysis.
+[PLACEHOLDER] parties (Parties and legal names): unfilled [BRACKETED] placeholder
+  Found: "[CLIENT LEGAL NAME] and Northwind Studio LLC"
+  Fix: Replace [CLIENT LEGAL NAME] with the agreed value before sending.
+[EMPTY] payment_terms (Payment terms and schedule): clause present but has no content
+  Found: "TBD"
+...
+FIX 10 issues
+```
+
+Flags: `--jurisdiction us-delaware|eu|uk|dach`, `--type fixed-price|hourly|retainer|nda|msa`, `--input FILE`. If `metadata.personal_data` or `metadata.b2c` is absent the tool says so and assumes false.
+
+### 2. contract_comparison_analyzer.py
 
 ```bash
-python scripts/proposal_cost_estimator.py --hourly-rate 150 --hours 200 --phases 4
-python scripts/proposal_cost_estimator.py --hourly-rate 150 --hours 200 --phases 4 --json
+python3 scripts/contract_comparison_analyzer.py assets/contract_v1.json assets/contract_v2_risky.json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--hourly-rate` | Yes | Hourly rate in dollars |
-| `--hours` | Yes | Estimated total hours |
-| `--phases` | No | Number of project phases (default: 3) |
-| `--margin` | No | Desired profit margin percentage (default: 20) |
-| `--currency` | No | Currency code (default: USD) |
-| `--json` | No | Output results as JSON |
+Flags changed risk clauses (liability cap, indemnification, IP, governing law, payment, ...), removed key clauses and newly added non-competes, each with the question or counter-position to settle. Exit 0 when nothing risk-bearing changed (other changes are still listed).
 
-### 3. contract_comparison_analyzer.py
+### 3. proposal_cost_estimator.py
 
-**Purpose:** Compare two contract versions and identify differences in key clauses, payment terms, and risk areas.
+Prices from your rate and hours, with optional checks. Input by flags or `--input` JSON (`hourly_rate`, `hours`, `phases`, `markup`, `budget`, `min_rate`).
 
 ```bash
-python scripts/contract_comparison_analyzer.py contract_v1.json contract_v2.json
-python scripts/contract_comparison_analyzer.py contract_v1.json contract_v2.json --json
+python3 scripts/proposal_cost_estimator.py --hourly-rate 150 --hours 200 --phases 4 --budget 30000 --min-rate 200
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `contract_v1.json` | Yes | JSON file with first contract version |
-| `contract_v2.json` | Yes | JSON file with second contract version |
-| `--json` | No | Output results as JSON |
+| Flag | Description |
+|------|-------------|
+| `--hourly-rate`, `--hours` | Required (or via `--input`) |
+| `--phases` | 1-5 (default 3); out of range exits 2 |
+| `--markup` | Percent on cost (default 20). `--margin` is a legacy alias and is still a markup; the output states the true margin on price. Negative, inf and nan values exit 2; unknown keys in an `--input` file are listed under assumptions |
+| `--hours-per-week`, `--contingency`, `--weights` | Override the heuristic defaults (30 h/week, 15%, 10/50/20/15/5 split) |
+| `--budget`, `--min-rate` | Exit 1 with a concrete fix if the quote exceeds the budget or the effective rate is below the minimum |
+
+Real output (excerpt):
+
+```
+Base USD 30,000.00 | Markup USD 6,000.00 | Total USD 36,000.00 | Effective rate USD 180.00/h
+...
+[BUDGET] total USD 36000.00 vs budget USD 30000.00
+  Fix: Cut about 33 hours of scope (to 167 h) or raise the budget to 36000.00; list the cut items as out of scope.
+FIX 2 issues
+```
+
+Sound, flawed and malformed samples for every tool are in `assets/`, declared in `assets/contract.json`.
 
 ---
 
@@ -436,7 +459,7 @@ python scripts/contract_comparison_analyzer.py contract_v1.json contract_v2.json
 
 | Problem | Likely Cause | Solution |
 |---------|-------------|----------|
-| Placeholders left in final document | Rushed filling process | Use contract_clause_checker.py to scan for unfilled [BRACKETED] placeholders before sending |
+| Placeholders left in final document | Rushed filling process | Run `python3 scripts/contract_clause_checker.py contract.json` to find unfilled [BRACKETED] placeholders before sending |
 | IP clause is unenforceable in EU/DACH | Using US work-for-hire language in EU context | Switch to explicit Nutzungsrechte transfer for DACH; use separate written assignment deed for EU |
 | Client disputes scope after signing | Vague acceptance criteria or missing change order process | Define "accepted" = written sign-off within X business days; include change order clause with pricing mechanism |
 | Payment disputes on hourly contracts | No time tracking requirement or unclear invoicing terms | Specify time tracking tool, invoicing frequency (monthly), and payment terms (net-30) in the contract |

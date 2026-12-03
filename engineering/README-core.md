@@ -362,11 +362,11 @@ cat SKILL.md
 ls references/
 
 # 3. Run the scripts
-python scripts/[script-name].py --help
+python3 scripts/[script-name].py --help
 
 # Example: Generate architecture diagrams
 cd senior-architect
-python scripts/architecture_diagram_generator.py --type c4 --output ./docs
+python3 scripts/architecture_diagram_generator.py --type c4 --output ./docs
 ```
 
 ### Skill Selection Guide
@@ -401,15 +401,15 @@ python scripts/architecture_diagram_generator.py --type c4 --output ./docs
 ```bash
 # Step 1: Design architecture
 cd senior-architect
-python scripts/project_architect.py my-app --pattern microservices
+python3 scripts/project_architect.py my-app --pattern microservices
 
 # Step 2: Scaffold project
 cd ../senior-fullstack
-python scripts/project_scaffolder.py my-app --type nextjs-graphql
+python3 scripts/project_scaffolder.py my-app --type nextjs-graphql
 
 # Step 3: Setup CI/CD
 cd ../senior-devops
-python scripts/pipeline_generator.py ../my-app --platform github-actions
+python3 scripts/pipeline_generator.py ../my-app --platform github-actions
 ```
 
 ### Workflow 2: Code Review Process
@@ -417,13 +417,13 @@ python scripts/pipeline_generator.py ../my-app --platform github-actions
 ```bash
 # Step 1: Analyze PR
 cd code-reviewer
-python scripts/pr_analyzer.py ../my-app
+python3 scripts/pr_analyzer.py ../my-app
 
 # Step 2: Check quality
-python scripts/code_quality_checker.py ../my-app
+python3 scripts/code_quality_checker.py ../my-app
 
 # Step 3: Generate report
-python scripts/review_report_generator.py ../my-app --output review.md
+python3 scripts/review_report_generator.py ../my-app --output review.md
 ```
 
 ### Workflow 3: Security Audit
@@ -431,13 +431,13 @@ python scripts/review_report_generator.py ../my-app --output review.md
 ```bash
 # Step 1: Scan for vulnerabilities
 cd senior-secops
-python scripts/security_scanner.py ../my-app
+python3 scripts/security_scanner.py ../my-app
 
 # Step 2: Assess risks
-python scripts/vulnerability_assessor.py ../my-app
+python3 scripts/vulnerability_assessor.py ../my-app
 
 # Step 3: Check compliance
-python scripts/compliance_checker.py ../my-app --standard soc2
+python3 scripts/compliance_checker.py ../my-app --standard soc2
 ```
 
 ---

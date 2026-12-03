@@ -17,17 +17,17 @@ Code Review → Security Scan → Performance Profile → Release Readiness
 **Example:** Pre-release quality gate
 
 ```bash
-# Step 1: Code quality
-python engineering/code-reviewer/scripts/code_quality_analyzer.py .
+# Step 1: Code quality (exit 1 = findings to fix)
+python3 engineering/code-reviewer/scripts/code_quality_checker.py .
 
-# Step 2: Security check
-python engineering/senior-security/scripts/security_scanner.py .
+# Step 2: Secrets check
+python3 engineering/senior-security/scripts/secret_scanner.py .
 
-# Step 3: Performance check
-python engineering/performance-profiler/scripts/profiler.py .
+# Step 3: Tech-debt inventory
+python3 engineering/tech-debt-tracker/scripts/debt_scanner.py . --format text
 
-# Step 4: Release readiness
-python engineering/release-manager/scripts/release_readiness.py .
+# Step 4: Release pre-flight (git state, tests, changelog) from the repo you are releasing
+python3 engineering/release-orchestrator/scripts/preflight_checker.py --repo .
 ```
 
 **When to use:** Linear workflows where order matters and each step validates a different dimension.
@@ -54,7 +54,7 @@ A top-level agent delegates subtasks to specialized agents.
 
 ```
 cs-tech-lead
-├── delegates to cs-code-auditor (code quality)
+├── delegates to cs-tech-lead (code quality)
 ├── delegates to cs-security-engineer (security)
 └── synthesizes findings into architecture review
 ```

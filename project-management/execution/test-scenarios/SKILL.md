@@ -1,8 +1,8 @@
 ---
 name: test-scenarios
 description: >
-  Writes QA cases from a feature spec across happy, edge, error, empty,
-  concurrent, accessibility and security paths, then audits coverage. Use when
+  Audits a hand-written QA scenario list (JSON) for coverage gaps across happy,
+  edge, error, empty, concurrent, accessibility and security paths. Use when
   planning QA for a feature, or finding coverage gaps after an incident.
 license: MIT + Commons Clause
 metadata:
@@ -52,13 +52,13 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # Signup form with full coverage: exit 0
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios.json
 ```
 
 ```bash
 # Payment step with no error or security scenarios and a mistyped category: exit 1
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json
 ```
 
 ```bash
@@ -70,7 +70,15 @@ python3 project-management/execution/test-scenarios/scripts/test_scenario_genera
 
 `test_scenario_generator.py` is the quality gate for this skill. **What the audit checks:** scenario counts per category against the feature type's recommended range (fail when happy path, edge, error or security has none; warn when below range; info when above); unknown category names; concurrency for collaborative features; localization when several locales are supported; cross-platform coverage; at least one P0. It counts; it does not judge whether a scenario is any good.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (a core category with zero scenarios) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+**Exit codes:** `0` no fail or warn findings · `1` at least one fail (a core category with zero scenarios) or warn (below range, unknown category or priority, duplicate, no P0) · `2` unreadable file, invalid JSON, or `scenarios` missing, empty or not a list of objects. Input is a positional file or `--input`; `--format text|json` (`markdown` and `--json` are aliases), `--output FILE`. Every finding quotes the scenario and gives a fix; the ranges are an internal heuristic, not a benchmark.
+
+Real output (`sample_scenarios_flawed.json`, trimmed):
+
+```
+- [fail] error: 0 error scenario(s); heuristic range for payment is 8-12. Fix: add failure cases, e.g. ...
+- [warn] category: scenario S-003 'Card declined shows a message' has unknown category "eror"; it is not counted. Fix: use 'error'
+FIX 2 gap(s) and 8 warning(s)
+```
 
 ## Workflow
 
@@ -127,6 +135,8 @@ More gaps with fixes: `references/coverage-anti-patterns.md`.
 | `scripts/test_scenario_generator.py` | Coverage audit by category (it does not generate scenarios) |
 | `assets/sample_scenarios.json` | Signup form, 19 scenarios; exits 0 |
 | `assets/sample_scenarios_flawed.json` | Under-covered payment step; exits 1 |
+| `assets/malformed_scenarios.json` | `scenarios` is a string; exits 2 |
+| `assets/contract.json` | Declared runs for the contract check |
 | `assets/scenario_template.md` | Scenario template |
 
 ## Reference Documentation

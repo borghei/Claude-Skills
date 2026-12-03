@@ -1,0 +1,10 @@
+name,stage,amount,created_date,close_date,stage_date
+Acme Platform,Proposal,500000,2026-01-10,2026-03-28,2026-02-24
+Northwind,Negotiation,400000,2026-01-05,2026-03-20,2026-02-25
+Contoso,Demo,300000,2026-02-01,2026-03-30,2026-02-22
+Fabrikam,Discovery,250000,2026-02-10,2026-03-31,2026-02-20
+Tailspin,Proposal,350000,2026-01-20,2026-03-25,2026-02-23
+Wingtip,Evaluation,300000,2026-02-05,2026-03-29,2026-02-21
+Old Win A,Closed Won,100000,2025-11-01,2025-12-20,
+Old Win B,Closed Won,120000,2025-10-01,2025-12-01,
+Old Loss,Closed Lost,90000,2025-10-15,2025-12-10,

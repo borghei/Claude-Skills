@@ -11,6 +11,8 @@ Usage:
     python ccpa_data_mapper.py --input inventory.json
     python ccpa_data_mapper.py --input inventory.json --output report.json
     python ccpa_data_mapper.py --input inventory.json --flow-diagram
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -218,61 +220,81 @@ TEMPLATE = {
 }
 
 
-def validate_inventory(data: Dict) -> List[str]:
-    """Validate the data inventory structure and content."""
-    warnings = []
-    systems = data.get("data_systems", [])
+class InputError(Exception):
+    pass
 
-    if not systems:
-        warnings.append("No data systems defined in inventory")
-        return warnings
 
-    for i, system in enumerate(systems):
-        name = system.get("system_name", f"System {i+1}")
+LIST_FIELDS = ["pi_categories", "spi_categories", "collection_sources", "business_purposes",
+               "commercial_purposes", "shared_with", "sold_to", "service_providers",
+               "contractors", "third_parties", "transfer_destinations"]
 
+
+def check_structure(data: Any) -> None:
+    """Raise InputError when the inventory cannot be mapped at all."""
+    if not isinstance(data, dict):
+        raise InputError("inventory must be a JSON object with a 'data_systems' list (see --template)")
+    systems = data.get("data_systems")
+    if not isinstance(systems, list) or not systems:
+        raise InputError("'data_systems' must be a non-empty list (see --template)")
+    for i, sysm in enumerate(systems, 1):
+        if not isinstance(sysm, dict):
+            raise InputError(f"data_systems[{i}] must be an object, got {type(sysm).__name__}")
+        for k in LIST_FIELDS:
+            if k in sysm and not isinstance(sysm[k], list):
+                raise InputError(f"data_systems[{i}].{k} must be a list, got {sysm[k]!r}")
+        for k in ("system_name", "retention_period"):
+            if k in sysm and not isinstance(sysm[k], str):
+                raise InputError(f"data_systems[{i}].{k} must be a string, got {sysm[k]!r}")
+        c = sysm.get("consumer_count_estimate", 0)
+        if isinstance(c, bool) or not isinstance(c, (int, float)):
+            raise InputError(f"data_systems[{i}].consumer_count_estimate must be a number, got {c!r}")
+
+
+def validate_inventory(data: Dict) -> List[Dict]:
+    """Return findings: each quotes the system, names the rule and gives a fix."""
+    findings = []
+
+    def add(system, rule, detail, fix):
+        findings.append({"system": system, "rule": rule, "detail": detail, "fix": fix})
+
+    for i, system in enumerate(data.get("data_systems", []), 1):
+        name = system.get("system_name") or f"system #{i}"
         if not system.get("system_name"):
-            warnings.append(f"System {i+1}: Missing system name")
-
+            add(name, "inventory completeness", f"data_systems[{i}] has no system_name",
+                f"Set data_systems[{i}].system_name to the real system name.")
         if not system.get("pi_categories"):
-            warnings.append(f"{name}: No PI categories specified")
-
+            add(name, "§1798.100(a)", "no pi_categories listed",
+                "List the PI categories it holds, from: " + ", ".join(PI_CATEGORIES))
         if not system.get("collection_sources"):
-            warnings.append(f"{name}: No collection sources specified")
-
+            add(name, "§1798.110(c)(2)", "no collection_sources listed",
+                "List where the data comes from (e.g. \"consumer\", \"data broker\").")
         if not system.get("business_purposes"):
-            warnings.append(f"{name}: No business purposes specified")
-
+            add(name, "§1798.100(a)(1)", "no business_purposes listed",
+                "List the disclosed purposes for processing (e.g. \"order fulfilment\").")
         if not system.get("retention_period"):
-            warnings.append(f"{name}: No retention period specified (required under CPRA §1798.100(a)(3))")
-
-        # Validate PI category names
+            add(name, "§1798.100(a)(3)", "no retention_period",
+                "Set retention_period to a concrete period (e.g. \"24 months after last order\").")
         for cat in system.get("pi_categories", []):
             if cat not in PI_CATEGORIES:
-                warnings.append(
-                    f"{name}: Unknown PI category '{cat}'. "
-                    f"Valid categories: {', '.join(PI_CATEGORIES.keys())}"
-                )
-
-        # Validate SPI category names
+                add(name, "category vocabulary", f"unknown PI category '{cat}'",
+                    f"Replace '{cat}' with one of: {', '.join(PI_CATEGORIES)}")
         for spi in system.get("spi_categories", []):
             if spi not in SPI_CATEGORIES:
-                warnings.append(
-                    f"{name}: Unknown SPI category '{spi}'. "
-                    f"Valid categories: {', '.join(SPI_CATEGORIES.keys())}"
-                )
-
-        # Check security controls for SPI
+                add(name, "category vocabulary", f"unknown SPI category '{spi}'",
+                    f"Replace '{spi}' with one of: {', '.join(SPI_CATEGORIES)}")
         if system.get("spi_categories") and not system.get("encryption_at_rest"):
-            warnings.append(f"{name}: Contains SPI but encryption at rest not enabled")
-
+            add(name, "§1798.150(a)(1)", f"holds SPI {system['spi_categories']} but encryption_at_rest is false/missing",
+                "Enable encryption at rest for this system and set encryption_at_rest to true.")
         if system.get("spi_categories") and not system.get("access_controls"):
-            warnings.append(f"{name}: Contains SPI but access controls not implemented")
-
-        # Check cross-border transfers
+            add(name, "§1798.150(a)(1)", "holds SPI but access_controls is false/missing",
+                "Restrict access to named roles and set access_controls to true.")
         if system.get("cross_border_transfer") and not system.get("transfer_destinations"):
-            warnings.append(f"{name}: Cross-border transfer enabled but no destinations specified")
-
-    return warnings
+            add(name, "inventory completeness", "cross_border_transfer is true but transfer_destinations is empty",
+                "List each destination country in transfer_destinations.")
+        if (system.get("sold_to") or system.get("shared_with")) and not system.get("third_parties"):
+            add(name, "§1798.115(c)", "sells/shares PI but lists no third_parties",
+                "Name the third parties receiving the PI in third_parties (needed for the privacy policy).")
+    return findings
 
 
 def map_pi_categories(data: Dict) -> Dict:
@@ -550,7 +572,7 @@ def generate_flow_diagram(data: Dict) -> str:
 
 def generate_report(data: Dict) -> Dict:
     """Generate comprehensive data mapping report."""
-    warnings = validate_inventory(data)
+    findings = validate_inventory(data)
     pi_map = map_pi_categories(data)
     spi_map = map_spi_categories(data)
     flows = map_data_flows(data)
@@ -570,7 +592,6 @@ def generate_report(data: Dict) -> Dict:
                 spi_risks.append(f"{spi_id}: Missing access controls in {', '.join(spi_info['systems'])}")
 
     report = {
-        "report_date": datetime.now().isoformat(),
         "organization": data.get("organization", {}).get("name", "Unknown"),
         "summary": {
             "total_data_systems": total_systems,
@@ -620,17 +641,19 @@ def generate_report(data: Dict) -> Dict:
             "flows": flows
         },
         "recipients": recipients,
-        "validation_warnings": warnings,
+        "findings": findings,
+        "next_actions": [f"{f['system']}: {f['fix']}" for f in findings[:3]],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
         "privacy_policy_disclosures_needed": {
             "pi_categories_collected": active_pi,
             "spi_categories_collected": active_spi,
-            "pi_categories_sold_or_shared": list(set(
+            "pi_categories_sold_or_shared": sorted(set(
                 cat for flow in flows["selling"] + flows["sharing"]
                 for cat in flow.get("pi_categories", [])
             )),
             "third_party_categories": list(recipients["third_parties"].keys()),
             "service_provider_list": list(recipients["service_providers"].keys()),
-            "cross_border_destinations": list(set(
+            "cross_border_destinations": sorted(set(
                 dest for flow in flows["cross_border"]
                 for dest in flow.get("destinations", [])
             ))
@@ -649,7 +672,6 @@ def format_text_report(report: Dict) -> str:
     lines.append("CCPA/CPRA DATA MAPPING REPORT")
     lines.append("=" * 60)
     lines.append(f"Organization: {report['organization']}")
-    lines.append(f"Report Date: {report['report_date']}")
     lines.append("")
 
     lines.append("-" * 60)
@@ -718,94 +740,84 @@ def format_text_report(report: Dict) -> str:
     lines.append(f"  Third Parties: {', '.join(disclosures.get('third_party_categories', [])) or 'None'}")
     lines.append("")
 
-    # Warnings
-    warnings = report.get("validation_warnings", [])
-    if warnings:
+    findings = report.get("findings", [])
+    if findings:
         lines.append("-" * 60)
-        lines.append("VALIDATION WARNINGS")
+        lines.append(f"FINDINGS ({len(findings)})")
         lines.append("-" * 60)
-        for w in warnings:
-            lines.append(f"  [WARN] {w}")
+        for f in findings:
+            lines.append(f"  [{f['system']}] {f['detail']}")
+            lines.append(f"      Rule: {f['rule']}")
+            lines.append(f"      Fix:  {f['fix']}")
         lines.append("")
-
-    lines.append("=" * 60)
-    lines.append("End of Report")
-    lines.append("=" * 60)
-
+        lines.append("Next actions")
+        for i, a in enumerate(report["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+        lines.append("")
+    lines.append(report["verdict"])
     return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="CCPA Data Mapper — maps personal information categories, "
-                    "identifies SPI, and tracks data flows for CCPA/CPRA compliance."
-    )
-    parser.add_argument(
-        "--input", "-i",
-        help="Path to JSON data inventory file"
-    )
-    parser.add_argument(
-        "--template", "-t",
-        action="store_true",
-        help="Output a blank data inventory template (JSON)"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Path to write the mapping report"
-    )
-    parser.add_argument(
-        "--json", "-j",
-        action="store_true",
-        help="Output results as JSON (default is human-readable text)"
-    )
-    parser.add_argument(
-        "--flow-diagram",
-        action="store_true",
-        help="Generate text-based data flow diagram"
-    )
+        description="CCPA Data Mapper - maps personal information categories, identifies "
+                    "SPI and tracks data flows from a data inventory. Exit 0 clean, "
+                    "1 findings, 2 unusable input.")
+    parser.add_argument("inventory", nargs="?", help="inventory JSON (same as --input)")
+    parser.add_argument("--input", "-i", help="Path to JSON data inventory file")
+    parser.add_argument("--template", "-t", action="store_true",
+                        help="Output a blank data inventory template (JSON)")
+    parser.add_argument("--output", "-o", help="Path to write the mapping report")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default text)")
+    parser.add_argument("--json", "-j", action="store_true", help="Alias for --format json")
+    parser.add_argument("--flow-diagram", action="store_true",
+                        help="Generate text-based data flow diagram")
     args = parser.parse_args()
 
     if args.template:
         print(json.dumps(TEMPLATE, indent=2))
-        return
+        return 0
 
-    if not args.input:
-        parser.error("--input is required (or use --template to generate a blank inventory)")
-
+    path = args.input or args.inventory
+    if not path:
+        print("Error: no input. Pass an inventory JSON path (or --template to create one).",
+              file=sys.stderr)
+        return 2
     try:
-        with open(args.input, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        check_structure(data)
     except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Error: file not found: {path}", file=sys.stderr)
+        return 2
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {path}: {e}", file=sys.stderr)
+        return 2
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    if args.flow_diagram:
-        output = generate_flow_diagram(data)
-        if args.output:
-            with open(args.output, "w") as f:
-                f.write(output)
-            print(f"Flow diagram written to {args.output}")
-        else:
-            print(output)
-        return
+        print(f"Error: invalid JSON in {path}: {e}", file=sys.stderr)
+        return 2
+    except InputError as e:
+        print(f"Error: {path}: {e}", file=sys.stderr)
+        return 2
 
     report = generate_report(data)
-
-    if args.json:
+    if args.flow_diagram:
+        output = generate_flow_diagram(data) + "\n\n" + report["verdict"]
+    elif args.json or args.format == "json":
         output = json.dumps(report, indent=2)
     else:
         output = format_text_report(report)
 
     if args.output:
-        with open(args.output, "w") as f:
+        with open(args.output, "w", encoding="utf-8") as f:
             f.write(output)
         print(f"Report written to {args.output}")
+        print(report["verdict"])
     else:
         print(output)
+    return 0 if not report["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

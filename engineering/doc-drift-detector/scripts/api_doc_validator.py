@@ -191,7 +191,8 @@ def extract_signatures(source_path: str, include_private: bool = False) -> List[
         with open(source_path, "r", encoding="utf-8", errors="ignore") as f:
             source = f.read()
         tree = ast.parse(source, filename=source_path)
-    except (SyntaxError, OSError, IOError):
+    except (SyntaxError, OSError, IOError, ValueError):
+        UNPARSEABLE.append(source_path)
         return signatures
 
     rel_path = source_path  # Will be made relative by caller
@@ -324,6 +325,7 @@ def extract_documented_items(doc_path: str) -> Dict[str, Dict[str, Any]]:
                 "line": i + 1,
                 "kind": "function",
                 "file": doc_path,
+                "text": line.strip(),
                 "parameters": [],
             }
             current_item = func_name
@@ -350,6 +352,7 @@ def extract_documented_items(doc_path: str) -> Dict[str, Dict[str, Any]]:
                     "line": i + 1,
                     "kind": "function",
                     "file": doc_path,
+                    "text": line.strip(),
                     "parameters": params,
                 }
 
@@ -361,6 +364,8 @@ def extract_documented_items(doc_path: str) -> Dict[str, Dict[str, Any]]:
             current_params.append({
                 "name": param_name,
                 "annotation": param_type,
+                "line": i + 1,
+                "text": line.strip(),
             })
 
     # Finalize last item
@@ -398,43 +403,86 @@ def extract_all_documented_items(
     return all_items
 
 
+UNPARSEABLE: List[str] = []  # source files that could not be parsed (reported, never silently dropped)
+
+
 # --- Validation ---
+
+import builtins as _builtins
+import difflib
+import keyword
+
+_IGNORED_NAMES = set(dir(_builtins)) | set(keyword.kwlist)
+
+
+def _stub(sig: "SourceSignature") -> str:
+    params = [p for p in sig.parameters if p.get("name") not in ("self", "cls")]
+    head = f"### `{sig.qualified_name}({', '.join(p['name'] for p in params)})`"
+    lines = [head, ""]
+    for p in params:
+        ann = f" ({p['annotation']})" if p.get("annotation") else ""
+        lines.append(f"- `{p['name'].lstrip('*')}`{ann}: TODO describe")
+    return "\n".join(lines)
+
 
 def validate_api_docs(
     source_sigs: Dict[str, List[SourceSignature]],
     documented_items: Dict[str, Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    """Compare source signatures against documented items and find mismatches."""
+    """Compare source signatures against documented items and find mismatches.
+
+    Every issue carries the quoted source/doc line ("quote") and a concrete "fix".
+    """
     issues = []
 
-    # Build lookup of all source signatures by name and qualified name
     source_by_name: Dict[str, SourceSignature] = {}
-    for file_sigs in source_sigs.values():
+    module_names = set()
+    class_names = set()
+    for fname, file_sigs in source_sigs.items():
+        module_names.add(os.path.splitext(os.path.basename(fname))[0])
         for sig in file_sigs:
             source_by_name[sig.name] = sig
             source_by_name[sig.qualified_name] = sig
+            if sig.kind == "class":
+                class_names.add(sig.name)
 
-    documented_names = set(documented_items.keys())
+    # Documented names that refer to builtins or third-party/stdlib objects are not ours to check.
+    documented: Dict[str, Dict[str, Any]] = {}
+    for name, item in documented_items.items():
+        if name in _IGNORED_NAMES:
+            continue
+        if "." in name:
+            root, last = name.split(".")[0], name.split(".")[-1]
+            if root in module_names and last in source_by_name:
+                name = last
+            elif root not in class_names and root not in module_names:
+                continue
+        documented[name] = item
+
+    documented_names = set(documented.keys())
     source_names = set(source_by_name.keys())
 
     # 1. Documented but not in source (removed or renamed)
-    for name in documented_names:
+    for name in sorted(documented_names):
         if name not in source_names:
-            doc_item = documented_items[name]
+            doc_item = documented[name]
+            close = difflib.get_close_matches(name, sorted(source_names), n=1, cutoff=0.6)
+            fix = (f"Rename the doc entry to `{close[0]}` (closest name in source) if it was renamed; "
+                   f"otherwise delete the section")
             issues.append({
                 "type": "documented_not_in_source",
                 "severity": "high",
                 "name": name,
                 "doc_file": doc_item.get("file", "unknown"),
                 "doc_line": doc_item.get("line", 0),
+                "quote": doc_item.get("text", ""),
                 "description": f"'{name}' is documented but not found in source code (removed or renamed)",
+                "fix": fix,
             })
 
     # 2. In source but not documented
-    for name, sig in source_by_name.items():
-        # Skip qualified names that are also present as simple names
+    for name, sig in sorted(source_by_name.items()):
         if "." in name and name.split(".")[-1] in source_by_name:
-            # Only report on the simple name to avoid duplicates
             continue
         if name not in documented_names and sig.qualified_name not in documented_names:
             if not sig.is_private:
@@ -445,65 +493,73 @@ def validate_api_docs(
                     "source_file": sig.file_path,
                     "source_line": sig.line_number,
                     "description": f"'{sig.qualified_name}' ({sig.kind}) exists in source but is not documented",
+                    "fix": "Add this entry to the API doc:\n" + _stub(sig),
                 })
 
     # 3. Parameter mismatches
-    for name in documented_names & source_names:
+    for name in sorted(documented_names & source_names):
         sig = source_by_name[name]
-        doc_item = documented_items[name]
+        doc_item = documented[name]
 
         doc_params = doc_item.get("parameters", [])
         source_params = sig.parameters
-
         if not doc_params and not source_params:
             continue
 
-        doc_param_names = {p["name"] for p in doc_params if "name" in p}
-        source_param_names = {
-            p["name"].lstrip("*") for p in source_params if "name" in p
-        }
+        doc_param_names = {p["name"].lstrip("*") for p in doc_params if "name" in p}
+        source_param_names = {p["name"].lstrip("*") for p in source_params if "name" in p}
+        sig_text = f"{sig.name}({', '.join(p['name'] for p in source_params if p['name'] not in ('self', 'cls'))})"
 
-        # Parameters in source but not in docs
-        missing_in_docs = source_param_names - doc_param_names
-        for param in missing_in_docs:
-            if param not in ("self", "cls"):
-                issues.append({
-                    "type": "missing_param_in_docs",
-                    "severity": "medium",
-                    "name": name,
-                    "parameter": param,
-                    "source_file": sig.file_path,
-                    "source_line": sig.line_number,
-                    "description": f"Parameter '{param}' of '{name}' exists in source but not in docs",
-                })
+        for param in sorted(source_param_names - doc_param_names):
+            if param in ("self", "cls"):
+                continue
+            issues.append({
+                "type": "missing_param_in_docs",
+                "severity": "medium",
+                "name": name,
+                "parameter": param,
+                "source_file": sig.file_path,
+                "source_line": sig.line_number,
+                "doc_file": doc_item.get("file", "unknown"),
+                "doc_line": doc_item.get("line", 0),
+                "quote": doc_item.get("text", ""),
+                "description": f"Parameter '{param}' of '{name}' exists in source ({sig_text}) but not in docs",
+                "fix": f"Add under `{name}` in the doc: - `{param}`: TODO describe",
+            })
 
-        # Parameters in docs but not in source
-        extra_in_docs = doc_param_names - source_param_names
-        for param in extra_in_docs:
+        for param in sorted(doc_param_names - source_param_names):
+            dp = next((p for p in doc_params if p.get("name", "").lstrip("*") == param), {})
+            close = difflib.get_close_matches(param, sorted(source_param_names), n=1, cutoff=0.6)
+            fix = (f"Rename `{param}` to `{close[0]}` in the doc (closest source parameter)"
+                   if close else f"Delete `{param}` from the doc; source signature is {sig_text}")
             issues.append({
                 "type": "extra_param_in_docs",
                 "severity": "medium",
                 "name": name,
                 "parameter": param,
                 "doc_file": doc_item.get("file", "unknown"),
-                "doc_line": doc_item.get("line", 0),
-                "description": f"Parameter '{param}' documented for '{name}' but not in source",
+                "doc_line": dp.get("line", doc_item.get("line", 0)),
+                "quote": dp.get("text", doc_item.get("text", "")),
+                "description": f"Parameter '{param}' documented for '{name}' but not in source ({sig_text})",
+                "fix": fix,
             })
 
-    # 4. Deprecated items still documented without deprecation notice
-    for name in documented_names & source_names:
+    # 4. Deprecated in source, still documented (low: informational, does not fail the run)
+    for name in sorted(documented_names & source_names):
         sig = source_by_name[name]
         if sig.is_deprecated:
-            doc_item = documented_items[name]
-            # Check if doc mentions "deprecated"
-            # This is a simple heuristic; we check the item's doc context
+            doc_item = documented[name]
             issues.append({
                 "type": "deprecated_still_documented",
                 "severity": "low",
                 "name": name,
                 "source_file": sig.file_path,
                 "source_line": sig.line_number,
-                "description": f"'{name}' has @deprecated decorator but may still be documented as current",
+                "doc_file": doc_item.get("file", "unknown"),
+                "doc_line": doc_item.get("line", 0),
+                "quote": doc_item.get("text", ""),
+                "description": f"'{name}' has a @deprecated decorator but is documented",
+                "fix": f"Add a 'Deprecated' note and the replacement to the `{name}` entry",
             })
 
     return issues
@@ -511,19 +567,28 @@ def validate_api_docs(
 
 # --- Report ---
 
-def generate_report(issues: List[Dict[str, Any]], source_count: int, doc_count: int, as_json: bool = False) -> str:
+FAILING = ("high", "medium")
+
+
+def generate_report(issues: List[Dict[str, Any]], source_count: int, doc_count: int,
+                    as_json: bool = False, doc_files: int = 0, unparseable: Optional[List[str]] = None) -> str:
     """Generate a validation report."""
+    unparseable = unparseable or []
+    failing = [i for i in issues if i.get("severity") in FAILING]
+    verdict = "FIX" if failing else "PASS"
     report_data = {
+        "verdict": verdict,
         "summary": {
             "source_signatures": source_count,
+            "doc_files_read": doc_files,
             "documented_items": doc_count,
             "total_issues": len(issues),
+            "unparseable_source_files": unparseable,
             "by_type": {},
             "by_severity": {},
         },
         "issues": issues,
     }
-
     for issue in issues:
         itype = issue.get("type", "unknown")
         sev = issue.get("severity", "unknown")
@@ -533,25 +598,20 @@ def generate_report(issues: List[Dict[str, Any]], source_count: int, doc_count: 
     if as_json:
         return json.dumps(report_data, indent=2, default=str)
 
-    lines = []
-    lines.append("API Documentation Validation Report")
-    lines.append("=" * 60)
-    lines.append(f"Source signatures found: {source_count}")
-    lines.append(f"Documented items found:  {doc_count}")
-    lines.append(f"Issues found:            {len(issues)}")
+    lines = ["API Documentation Validation Report", "=" * 60,
+             f"Source signatures read:  {source_count}",
+             f"Doc files read:          {doc_files}",
+             f"Documented items parsed: {doc_count}",
+             f"Issues found:            {len(issues)}"]
+    if unparseable:
+        lines.append(f"Could not parse (syntax error): {', '.join(unparseable)}")
     lines.append("")
 
-    if not issues:
-        lines.append("No issues found. API documentation matches source code.")
-        return "\n".join(lines)
-
-    # Group by severity
-    severity_order = ["high", "medium", "low"]
-    for severity in severity_order:
+    for severity in ["high", "medium", "low"]:
         sev_issues = [i for i in issues if i.get("severity") == severity]
         if not sev_issues:
             continue
-        lines.append(f"{severity.upper()} ({len(sev_issues)} issues):")
+        lines.append(f"{severity.upper()} ({len(sev_issues)}):")
         lines.append("-" * 40)
         for issue in sev_issues:
             lines.append(f"  [{issue.get('type', 'unknown')}] {issue['description']}")
@@ -559,23 +619,26 @@ def generate_report(issues: List[Dict[str, Any]], source_count: int, doc_count: 
                 lines.append(f"    Source: {issue['source_file']}:{issue.get('source_line', '?')}")
             if "doc_file" in issue:
                 lines.append(f"    Doc:    {issue['doc_file']}:{issue.get('doc_line', '?')}")
+            if issue.get("quote"):
+                lines.append(f"    Quote:  {issue['quote']}")
+            lines.append("    Fix:    " + issue["fix"].replace("\n", "\n            "))
             lines.append("")
-        lines.append("")
 
-    # Summary by type
-    lines.append("SUMMARY BY TYPE:")
-    lines.append("-" * 40)
-    type_labels = {
-        "undocumented": "Undocumented items",
-        "documented_not_in_source": "Documented but not in source",
-        "missing_param_in_docs": "Missing parameters in docs",
-        "extra_param_in_docs": "Extra parameters in docs",
-        "deprecated_still_documented": "Deprecated items still documented",
-    }
-    for itype, count in sorted(report_data["summary"]["by_type"].items()):
-        label = type_labels.get(itype, itype)
-        lines.append(f"  {label}: {count}")
-
+    lines.append("NEXT ACTIONS:")
+    order = ["documented_not_in_source", "extra_param_in_docs", "missing_param_in_docs", "undocumented"]
+    n = 0
+    for t in order:
+        c = report_data["summary"]["by_type"].get(t, 0)
+        if c and n < 3:
+            n += 1
+            lines.append(f"  {n}. {t}: {c} - apply the Fix lines above")
+    if n == 0:
+        lines.append("  none")
+    lines.append("")
+    if failing:
+        lines.append(f"FIX {len(failing)} issue(s) ({len(issues) - len(failing)} informational)")
+    else:
+        lines.append(f"PASS {source_count} signature(s) checked against {doc_count} documented item(s)")
     return "\n".join(lines)
 
 
@@ -586,52 +649,61 @@ def main():
         description="Validate API documentation against Python source code",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("source_path", help="Path to Python source directory")
+    parser.add_argument("source_path", help="Path to Python source (file or directory)")
     parser.add_argument("doc_path", help="Path to API documentation (file or directory)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--recursive", action="store_true", help="Recursively scan doc directory")
     parser.add_argument("--include-private", action="store_true", help="Include private (_prefixed) items")
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
+
+    def bail(msg: str) -> None:
+        print(f"BLOCKED: {msg}", file=sys.stderr)
+        sys.exit(2)
 
     source_path = os.path.abspath(args.source_path)
     doc_path = os.path.abspath(args.doc_path)
 
     if not os.path.exists(source_path):
-        print(f"Error: Source path '{source_path}' does not exist", file=sys.stderr)
-        sys.exit(2)
-
+        bail(f"source path '{source_path}' does not exist")
     if not os.path.exists(doc_path):
-        print(f"Error: Doc path '{doc_path}' does not exist", file=sys.stderr)
-        sys.exit(2)
+        bail(f"doc path '{doc_path}' does not exist")
 
-    # Extract source signatures
     if os.path.isfile(source_path) and source_path.endswith(".py"):
         sigs = extract_signatures(source_path, args.include_private)
         source_sigs = {os.path.basename(source_path): sigs}
     elif os.path.isdir(source_path):
         source_sigs = extract_all_signatures(source_path, args.include_private)
     else:
-        print(f"Error: Source path must be a Python file or directory", file=sys.stderr)
-        sys.exit(2)
+        bail("source path must be a .py file or a directory of Python files")
 
-    # Extract documented items
-    documented_items = extract_all_documented_items(doc_path, recursive=args.recursive)
-
-    # Count totals
     source_count = sum(len(sigs) for sigs in source_sigs.values())
+    if source_count == 0:
+        bail(f"no Python functions or classes found in '{source_path}'"
+             + (f" ({len(UNPARSEABLE)} file(s) failed to parse)" if UNPARSEABLE else ""))
+
+    if os.path.isfile(doc_path):
+        doc_files = 1 if doc_path.endswith((".md", ".rst")) else 0
+    else:
+        doc_files = 0
+        for root, dirs, files in os.walk(doc_path):
+            doc_files += sum(1 for f in files if f.endswith((".md", ".rst")))
+            if not args.recursive:
+                break
+    if doc_files == 0:
+        bail(f"no .md or .rst documentation files found at '{doc_path}'"
+             + ("" if args.recursive or os.path.isfile(doc_path) else " (try --recursive)"))
+
+    documented_items = extract_all_documented_items(doc_path, recursive=args.recursive)
     doc_count = len(documented_items)
 
-    # Validate
     issues = validate_api_docs(source_sigs, documented_items)
+    print(generate_report(issues, source_count, doc_count, as_json=as_json,
+                          doc_files=doc_files, unparseable=list(UNPARSEABLE)))
 
-    # Report
-    report = generate_report(issues, source_count, doc_count, as_json=args.json)
-    print(report)
-
-    # Exit code
-    has_high = any(i.get("severity") == "high" for i in issues)
-    sys.exit(1 if has_high else 0)
+    sys.exit(1 if any(i.get("severity") in FAILING for i in issues) else 0)
 
 
 if __name__ == "__main__":

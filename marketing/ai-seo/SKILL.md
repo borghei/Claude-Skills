@@ -4,7 +4,8 @@ description: >
   Optimize content to rank in AI search engines (AI Overviews, Perplexity,
   ChatGPT) via generative engine optimization (GEO), citability audits, and
   schema markup. Use when optimizing for AI search, generative search, or LLM
-  visibility.
+  visibility, when auditing a page for AI citability, when checking which
+  passage answers a query, or when classifying keywords by intent for AI answers.
 license: MIT
 metadata:
   version: 1.0.0
@@ -32,9 +33,7 @@ Generative engine optimization (GEO) for getting cited by AI search platforms �
 - [How AI Search Differs from Traditional SEO](#how-ai-search-differs-from-traditional-seo)
 - [The Three Pillars of AI Citability](#the-three-pillars-of-ai-citability)
 - [Core Workflows](#core-workflows)
-- [Content Patterns That Get Cited](#content-patterns-that-get-cited)
-- [Schema Markup for AI Discovery](#schema-markup-for-ai-discovery)
-- [Bot Access Configuration](#bot-access-configuration)
+- [Content Patterns, Schema, and Bot Access](#content-patterns-schema-and-bot-access)
 - [Monitoring and Tracking](#monitoring-and-tracking)
 - [Best Practices](#best-practices)
 - [Anti-Patterns](#anti-patterns)
@@ -178,7 +177,7 @@ Google-Extended   # Gemini training + grounding (not AI Overviews / AI Mode)
 Applebot-Extended # Apple Intelligence training
 ```
 
-If a search/retrieval crawler is blocked, that is the single highest priority fix — zero visibility on that platform until resolved. A blocked training crawler is a policy choice, not a visibility bug. See [Bot Access Configuration](#bot-access-configuration) for the full matrix.
+If a search/retrieval crawler is blocked, that is the single highest priority fix — zero visibility on that platform until resolved. A blocked training crawler is a policy choice, not a visibility bug. See [Bot Access Configuration](#content-patterns-schema-and-bot-access) for the full matrix.
 
 **Step 2: Citation Testing**
 
@@ -291,198 +290,9 @@ Create a network of credible references:
 
 ---
 
-## Content Patterns That Get Cited
+## Content Patterns, Schema, and Bot Access
 
-### Pattern 1: Definition Block
-
-```markdown
-**[Term]** is [concise definition in 1-2 sentences]. [One sentence of context
-explaining why it matters or how it differs from related concepts].
-```
-
-Place within the first 200 words. No hedging, no preamble.
-
-### Pattern 2: Numbered Steps
-
-Requirements for AI extraction:
-- Steps are numbered (not bulleted)
-- Each step starts with an action verb
-- Each step is self-contained (could be quoted alone)
-- 5-10 steps maximum (AI truncates longer lists)
-- Each step has a brief explanation (1-2 sentences)
-
-### Pattern 3: Comparison Table
-
-Two-column or multi-column tables with clean headers:
-
-```markdown
-| Dimension | Option A | Option B |
-|-----------|----------|----------|
-| Price | $X/mo | $Y/mo |
-| Key Feature | Description | Description |
-| Best For | Use case | Use case |
-```
-
-### Pattern 4: FAQ Block
-
-Explicit Q&A pairs. Questions should match natural language queries:
-
-```markdown
-### What is [topic]?
-[Direct answer in 1-2 sentences.]
-
-### How does [topic] work?
-[Step-by-step explanation.]
-```
-
-The visible Q&A structure is what matters for extraction. FAQPage markup is optional — Google no longer shows FAQ rich results (removed May 2026).
-
-### Pattern 5: Attributed Statistics
-
-```markdown
-According to [Source Name] ([Year]), X% of [population] [finding].
-```
-
-Complete attribution is critical. Unattributed statistics get deprioritized because AI cannot verify the source.
-
-### Pattern 6: Expert Quote Block
-
-```markdown
-"[Quote]" — [Name], [Role] at [Organization]
-```
-
-Named experts with credentials produce citable units AI systems pick up.
-
----
-
-## Schema Markup for AI Discovery
-
-### Priority Implementations
-
-Google states that no special schema.org markup is needed to appear in AI Overviews or AI Mode ([AI features and your website](https://developers.google.com/search/docs/appearance/ai-features)). Prioritize schema that still produces Google rich results or clarifies entities (Article, Product, Organization, BreadcrumbList); treat FAQPage and HowTo as optional vocabulary.
-
-**FAQPage Schema (optional — FAQ rich results removed from Google Search in May 2026):**
-
-```json
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What is [topic]?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "[Direct answer]"
-      }
-    }
-  ]
-}
-```
-
-**HowTo Schema (optional — HowTo rich results removed from Google Search in 2023):**
-
-```json
-{
-  "@context": "https://schema.org",
-  "@type": "HowTo",
-  "name": "How to [do thing]",
-  "step": [
-    {
-      "@type": "HowToStep",
-      "name": "Step name",
-      "text": "Step description"
-    }
-  ]
-}
-```
-
-**Article Schema (still eligible for rich results; establishes author and date signals):**
-
-```json
-{
-  "@context": "https://schema.org",
-  "@type": "Article",
-  "headline": "Title",
-  "author": {
-    "@type": "Person",
-    "name": "Author Name",
-    "url": "https://author-page"
-  },
-  "datePublished": "2026-01-15",
-  "dateModified": "2026-03-01"
-}
-```
-
-Validate all schema at schema.org/validator before deployment.
-
----
-
-## Bot Access Configuration
-
-### AI Crawler Matrix (as of September 2026)
-
-The major AI vendors now split crawling by purpose, so search visibility and training can be controlled separately.
-
-| Vendor | User agent | Purpose | Blocking it means | Honors robots.txt |
-|--------|-----------|---------|-------------------|-------------------|
-| OpenAI | `GPTBot` | Model training | Content excluded from future training | Yes |
-| OpenAI | `OAI-SearchBot` | ChatGPT search index | Not surfaced/cited in ChatGPT search answers | Yes |
-| OpenAI | `ChatGPT-User` | Fetches a page when a user's request needs it | User-initiated; OpenAI says robots.txt rules "may not apply" | Not guaranteed |
-| Anthropic | `ClaudeBot` | Model training | Future content excluded from training | Yes |
-| Anthropic | `Claude-SearchBot` | Claude search index | Reduced visibility in Claude search answers | Yes |
-| Anthropic | `Claude-User` | Fetches a page when a Claude user asks | Claude cannot retrieve your page for users | Yes |
-| Perplexity | `PerplexityBot` | Perplexity search index | Not surfaced/linked in Perplexity answers | Yes |
-| Perplexity | `Perplexity-User` | Fetches a page for a user's question | Perplexity says this fetcher generally ignores robots.txt | No |
-| Google | `Googlebot` | Google Search, **including AI Overviews and AI Mode** | Removes you from Google Search entirely | Yes |
-| Google | `Google-Extended` (robots.txt token, not a separate crawler) | Gemini training and grounding in some Google systems; also limits training of the models behind Search generative AI features | Does not remove you from Google Search, ranking, AI Overviews or AI Mode | Yes |
-
-Sources: [OpenAI crawlers](https://developers.openai.com/api/docs/bots), [Anthropic crawlers](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler), [Perplexity crawlers](https://docs.perplexity.ai/guides/bots), [Google common crawlers](https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers).
-
-**Google AI Overviews / AI Mode opt-out:** `Google-Extended` does not control appearance in them — they are served from Googlebot's index. Your options (as of September 2026):
-
-- **Search Console "Search generative AI" control** (Settings > Search generative AI; rolled out to all sites August 31, 2026) — excludes the site's links and content from AI Overviews, AI Mode, and generative AI features in Discover, without affecting ranking or inclusion in the rest of Search. Takes effect within a few days ([help](https://support.google.com/webmasters/answer/16908024)).
-- **Page-level snippet controls** — `nosnippet`, `data-nosnippet`, `max-snippet` limit what can be shown, but also limit how the page appears in regular Search results.
-- **`noindex`** — removes the page from Google Search entirely.
-
-### Recommended robots.txt Configuration
-
-```
-# Allow AI search / retrieval crawlers (visibility)
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: Claude-SearchBot
-Allow: /
-
-User-agent: Claude-User
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-# Training crawlers — Allow or Disallow per your content policy;
-# this choice does not affect AI search citation
-User-agent: GPTBot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: Applebot-Extended
-Allow: /
-```
-
-### Training vs. Citation Access
-
-Allowing AI citation while blocking training is enforceable for OpenAI, Anthropic, and Perplexity: allow the search crawler (`OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`) and disallow the training crawler (`GPTBot`, `ClaudeBot`). Blocking one does not block the other.
-
-Google works differently: `Google-Extended` limits training and Gemini grounding but not appearance in AI Overviews or AI Mode. To keep regular Search visibility but leave AI Overviews / AI Mode, use the Search Console Search generative AI control (as of September 2026); snippet controls and `noindex` also work but cost regular Search presentation.
-
-Recommendation: Always allow the search/retrieval crawlers if you want AI citation visibility; decide on training crawlers as a separate content-licensing policy.
+Definition blocks, numbered steps, comparison tables, FAQ blocks, attributed statistics, expert quotes, JSON-LD schema examples, the AI crawler matrix and the robots.txt template live in [references/patterns-schema-and-bot-access.md](references/patterns-schema-and-bot-access.md). Read it when writing a page or editing robots.txt. The three crawler rules to remember: search/retrieval crawlers decide AI-answer visibility; training crawlers do not; Google AI Overviews use Googlebot.
 
 ---
 
@@ -638,13 +448,42 @@ Diagnostic checklist when you lose a citation:
 
 ## Scripts
 
+Three stdlib Python tools. Each reads your file or keywords, quotes what it found and gives a fix per finding. Thresholds are internal heuristics, not platform rules; no score or grade is shown because none could be validated.
+
 ```bash
-# Analyze content for AI citability signals
-python scripts/content_scorer.py page.html --json
+# Citability audit of one page (Markdown or HTML)
+python3 scripts/content_scorer.py assets/flawed_page.md
 
-# Simulate how content might appear in AI search results
-python scripts/serp_simulator.py --query "what is cloud cost optimization" --content page.md
+# Which passage best answers a query (term-overlap simulation)
+python3 scripts/serp_simulator.py --content assets/sample_page.md --query "what is rightsizing"
 
-# Analyze keyword opportunities for AI search visibility
-python scripts/keyword_analyzer.py --keywords keywords.csv --json
+# Intent and page format per keyword (CSV with keyword/query/term column, or one per line)
+python3 scripts/keyword_analyzer.py --keywords assets/sample_keywords.csv --format json
 ```
+
+All three accept `--format text|json` (`--json` is an alias) and `--input` for the file (`-` reads stdin).
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to fix (`FIX n issues`); `keyword_analyzer.py` returns 1 when a keyword has no intent word and stays unclassified; `serp_simulator.py` returns 1 when no block contains at least half the query terms |
+| 2 | Unusable input: missing, empty, too short (under 30 words for the audit, 20 for the simulator), non-UTF-8, or an empty keyword list. One-line `ERROR:` message on stderr |
+
+### Real output
+
+`python3 scripts/content_scorer.py assets/flawed_page.md` (excerpt):
+
+```
+Read assets/flawed_page.md: markdown, 94 words, 0 H2, 0 question headings, 0 numbered steps, 0 table rows
+
+1. [extractability] faq_headings
+   Found: 0 question-style H2/H3 headings
+   Rule: at least 2 headings phrased as the question a user asks (heuristic)
+   Fix: Rename a heading to a question, e.g. "## What is Our Platform?" and answer it in the next 40-60 words.
+...
+FIX 14 issues
+```
+
+`assets/sample_page.md` exits 0 with `PASS`. Samples and the runs the checker replays are in `assets/contract.json`.

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/claudemd_optimizer.py", "args": ["assets/sample_claude.md"], "exit": 0},
+    {"tool": "scripts/claudemd_optimizer.py", "args": ["assets/flawed_claude.md"], "exit": 1},
+    {"tool": "scripts/claudemd_optimizer.py", "args": ["assets/malformed_claude.md"], "exit": 2},
+    {"tool": "scripts/claudemd_optimizer.py", "args": ["assets/flawed_claude.md", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/sample_project"], "exit": 0},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/flawed_project", "--context-window", "20000"], "exit": 1},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/malformed_claude.md"], "exit": 2},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/flawed_project", "--context-window", "20000", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/skill_scaffolder.py", "args": ["demo-skill", "-o", ".", "--description", "Checks demo files. Use when testing the scaffolder."], "exit": 0},
+    {"tool": "scripts/skill_scaffolder.py", "args": ["Bad Name", "-o", "."], "exit": 2},
+    {"tool": "scripts/skill_scaffolder.py", "args": ["demo-json", "-o", ".", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

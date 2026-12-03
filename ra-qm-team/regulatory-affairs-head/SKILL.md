@@ -1,9 +1,10 @@
 ---
 name: regulatory-affairs-head
 description: >
-  Senior Regulatory Affairs Manager for HealthTech and MedTech. Use for regulatory
-  strategy, FDA 510(k)/PMA/De Novo submissions, EU MDR CE marking, global market
-  access, and regulatory intelligence.
+  Senior Regulatory Affairs Manager for HealthTech and MedTech. Use when planning
+  regulatory strategy, FDA 510(k)/PMA/De Novo submissions, EU MDR CE marking, global
+  market access or regulatory intelligence, and when auditing a submissions tracker
+  JSON for overdue targets, missing dates and stale records.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -55,7 +56,7 @@ The agent develops regulatory strategy aligned with business objectives and prod
 | Risk Level | Low-Moderate | Low-Moderate | High |
 | Clinical Data | Usually not required | May be required | Required |
 | Review Time | 90 days (MDUFA) | 150 days | 180 days |
-| User Fee | ~$22K (2024) | ~$135K | ~$440K |
+| User Fee | Changes every October: check the current FDA MDUFA fee schedule | same | same |
 | Best For | Me-too devices | Novel low-risk | High-risk, novel |
 
 ### Example: Regulatory Strategy Output
@@ -318,17 +319,33 @@ Is predicate device available?
 
 ### Scripts
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| [regulatory_tracker.py](scripts/regulatory_tracker.py) | Track submission status and timelines | `python regulatory_tracker.py --help` |
+| Tool | Purpose |
+|------|---------|
+| [regulatory_tracker.py](scripts/regulatory_tracker.py) | Audit a submissions JSON file: status summary, overdue targets, missing or inconsistent dates, stale records |
 
 ```bash
-# Example: Track active submissions
-python scripts/regulatory_tracker.py --status active --format markdown
-
-# Example: Check overdue submissions
-python scripts/regulatory_tracker.py --overdue --notify
+python3 scripts/regulatory_tracker.py assets/flawed_submissions.json --today 2026-12-03
 ```
+
+Real output (excerpt):
+
+```
+Read 4 submission record(s); as of 2026-12-03.
+Status: PLANNING 1, UNDER_REVIEW 1, ADDITIONAL_INFO_REQUESTED 1, APPROVED 1
+Findings:
+- [overdue] SUB-2025-010: target_approval_date 2026-06-30, status UNDER_REVIEW, 156 days past
+  fix: re-baseline target_approval_date with the authority's current goal date, or close the record
+...
+FIX 8 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: no findings |
+| 1 | `FIX n issues`: findings to act on |
+| 2 | Unusable input: missing file, invalid JSON, empty file or `{}`, wrong shape (one-line `ERROR:` on stderr) |
 
 ### References
 
@@ -340,6 +357,8 @@ python scripts/regulatory_tracker.py --overdue --notify
 | [iso-regulatory-requirements.md](references/iso-regulatory-requirements.md) | ISO 13485, 14971, 10993, IEC 62304, 62366 requirements |
 
 ### Key Performance Indicators
+
+Targets below are internal heuristics, not regulatory requirements.
 
 | KPI | Target | Calculation |
 |-----|--------|-------------|
@@ -365,9 +384,9 @@ python scripts/regulatory_tracker.py --overdue --notify
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Regulatory tracker shows "No existing data file found" | Data file does not exist at the expected path | Create an initial submissions JSON file or use the tracker to add a first submission. The tool creates the file on first save. |
-| Submission status shows as PLANNING when it should be SUBMITTED | Status not updated after submission | Update the submission record with `submission_status: SUBMITTED` and `submission_date`. The tracker does not auto-detect FDA ESG submission status. |
-| Overdue notification fires for approved submission | `actual_approval_date` field not populated | Update the record with the actual approval date. The tracker compares `target_approval_date` against today when `actual_approval_date` is null. |
+| Tracker exits 2 with "file not found" or "no submissions found" | Wrong path, invalid JSON or an empty file | Pass the path to a non-empty submissions JSON file (see `assets/sound_submissions.json`). |
+| Submission status shows as PLANNING when it should be SUBMITTED | Status not updated after submission | Edit the record: `submission_status: SUBMITTED` and `submission_date`. The tracker does not read FDA ESG status. |
+| Overdue finding for an approved submission | Status still not APPROVED | Set `submission_status` to APPROVED and add `actual_approval_date`; overdue only skips APPROVED, REJECTED and WITHDRAWN records. |
 | 510(k) pathway selected but clinical data still needed | Novel technology or uncertain predicate | Schedule a Pre-Submission (Q-Sub) meeting with FDA. Novel technologies or complex testing may require clinical evidence even under the 510(k) pathway. |
 | Notified Body timeline exceeds plan | NB capacity constraints (common in 2025-2026) | Engage the NB as early as possible (6+ months before target submission). The number of designated MDR NBs has grown to ~50 as of 2024, but capacity remains tight for complex device classes. |
 | EUDAMED registration blocked | EUDAMED modules not yet mandatory or data upload issues | Develop a secure process for uploading device data into EUDAMED. Certain modules become mandatory in 2026. Prepare data structures proactively. |
@@ -425,13 +444,21 @@ python scripts/regulatory_tracker.py --overdue --notify
 
 ### regulatory_tracker.py
 
-Tracks regulatory submission status, timelines, and overdue notifications across all markets.
+Read-only audit of a submissions file. It never writes the file and has no demo data.
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--status` | No | Filter submissions by status: `active`, `planning`, `submitted`, `approved`, `all` |
-| `--overdue` | No | Show only submissions past their target approval date without an actual approval date |
-| `--notify` | No | Generate notification alerts for overdue or at-risk submissions |
-| `--format` | No | Output format: `markdown` for formatted text, omit for default display |
+```
+python3 scripts/regulatory_tracker.py <submissions.json> [--status all|active|<STATUS>] [--overdue]
+                                      [--today YYYY-MM-DD] [--format text|json]
+```
 
-Note: The tracker operates on a `regulatory_submissions.json` data file (default path). Submissions are added and updated programmatically through the `RegulatoryTracker` class API. The tool supports submission types: FDA_510K, FDA_PMA, FDA_DE_NOVO, EU_MDR_CE, ISO_CERTIFICATION, GLOBAL_REGULATORY.
+| Flag | Description |
+|------|-------------|
+| `input` (or `--input`) | Submissions file: object keyed by id, a list, or `{"submissions": [...]}` |
+| `--status` | Filter the listing: `all`, `active`, or one status (PLANNING, IN_PREPARATION, SUBMITTED, UNDER_REVIEW, ADDITIONAL_INFO_REQUESTED, APPROVED, REJECTED, WITHDRAWN) |
+| `--overdue` | Report only overdue findings |
+| `--today` | Fix the as-of date for reproducible runs |
+| `--format` | `text` (markdown table plus findings) or `json`; `--json` is an alias |
+
+Record fields: `submission_id`, `product_name`, `submission_type` (FDA_510K, FDA_PMA, FDA_DE_NOVO, EU_MDR_CE, ISO_CERTIFICATION, GLOBAL_REGULATORY), `submission_status`, `submission_date`, `target_approval_date`, `actual_approval_date`, `last_updated` (dates as YYYY-MM-DD), `notes`.
+
+Rules checked: overdue, missing-submission-date, missing-approval-date, approval-date-without-approval, target-before-submission, no-target-date, stale-record (internal heuristic: active record not updated for more than 30 days), no-response-plan, bad-date, bad-status, bad-type, duplicate-id, missing-id. Samples: `assets/sound_submissions.json` (exit 0), `assets/flawed_submissions.json` (exit 1), `assets/malformed_submissions.json` (exit 2).

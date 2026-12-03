@@ -1,0 +1,1 @@
+{"arr": 1000000, "quarterly_expenses": 300000, "cash_balance": 500000, "scenarios": {"base": {"probability": 0.5, "quarterly_arr_growth_pct": 5}}}

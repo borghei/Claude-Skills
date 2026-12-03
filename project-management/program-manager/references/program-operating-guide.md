@@ -78,7 +78,7 @@ Critical Path: A (Design) -> B (API) -> C (Integration) -> D (Launch)
 The agent creates a resource allocation plan:
 
 ```bash
-python scripts/resource_allocator.py --resources resources.json
+python3 scripts/resource_allocator.py --resources resources.json
 ```
 
 Output shows each person's total and effective allocation across projects, FTE per project, average utilization, and flags anyone over-allocated (above 100%) or under-utilized. It reports the current allocation; a month-by-month forecast and budget have to be built from it by hand.
@@ -130,25 +130,25 @@ KEY METRICS:
 `portfolio.json` follows the template that `python scripts/portfolio_dashboard.py --example` prints.
 
 ```text
-$ python scripts/portfolio_dashboard.py --portfolio portfolio.json
-Portfolio Dashboard: Digital Transformation Portfolio
-Date: 2026-10-23  |  Programs: 2
-======================================================================
-Portfolio Health: ON TRACK
-RAG: GREEN=1 | AMBER=1 | RED=0
-Budget: $1,520,000 / $2,800,000 (54.3%)
+$ python3 scripts/portfolio_dashboard.py --portfolio assets/sample_portfolio.json
+Portfolio Dashboard: Digital Transformation Portfolio (as of 2026-03-25)
+Read 2 programs, 3 projects, 12 milestones.
+RAG: GREEN 2 | AMBER 0 | RED 0
+Budget: 1,120,000 / 2,800,000 (40.0%)
 Milestones: 8/12 (66.7%)
 
-  [AMBER] Customer Platform Modernization  (Phase: Execution)
-       Schedule: -3 days  |  Budget: 70%  |  Risks: 1 high
-       Benefits: $1,200,000 / $5,000,000 (24%)
-         - API Migration: Complete (100%)  Next: N/A (Done)
-         - Frontend Rebuild: In Progress (60%)  Next: Beta Release (2026-04-15)
+  [GREEN] Customer Platform Modernization  (phase: Execution)
+       Schedule -3d | Budget 50% | High risks 0
+       Benefits 1,200,000 / 5,000,000 (24%)
+         - API Migration: Complete (100%) next: N/A
+         - Frontend Rebuild: In Progress (60%) next: Beta Release
 
-  [GREEN] Data Analytics Platform  (Phase: Planning)
-       Schedule: +0 days  |  Budget: 15%  |  Risks: 0 high
-       Benefits: $0 / $2,000,000 (0%)
-         - Data Lake Setup: In Progress (33%)  Next: Schema Design Complete (2026-04-01)
+  [GREEN] Data Analytics Platform  (phase: Planning)
+       Schedule +0d | Budget 15% | High risks 0
+       Benefits 0 / 2,000,000 (0%)
+         - Data Lake Setup: In Progress (33%) next: Schema Design Complete
+
+PASS
 ```
 
 ## Stakeholder Management
@@ -191,7 +191,7 @@ The agent maintains a program risk register scored by Probability x Impact (1-5 
 | `milestone_tracker.py` | Milestone status and trend analysis | `python scripts/milestone_tracker.py --milestones milestones.json` |
 | `resource_allocator.py` | Allocation across projects, over- and under-allocation | `python scripts/resource_allocator.py --resources resources.json` |
 
-Each tool prints an input template with `--example` and supports `--json`.
+Each tool prints an input template with `--example`, supports `--format text|json` (`--json` is an alias), and exits 0 clean, 1 findings, 2 unusable input.
 
 ## Troubleshooting
 

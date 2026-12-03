@@ -1,34 +1,30 @@
 #!/usr/bin/env python3
 """
-Org Health Scorer - Score organizational health from workforce metrics.
+Org Health Scorer - check department people metrics against heuristic thresholds.
 
-Reads a CSV of organizational metrics per department/team and computes a
-composite health score across six dimensions: retention, engagement,
-performance, development, compensation, and diversity.
+Reads a CSV with one row per department and reports, for each department, which
+metrics breach a threshold, the exact value that did, and the action to take.
+A department is only scored on a dimension when ALL of that dimension's metrics
+are present in the file. Missing or unparseable metrics are reported as missing;
+they are never replaced with a default. Dimension weights and thresholds are
+internal heuristics (stated in the output), not published benchmarks.
 
 Usage:
-    python org_health_scorer.py --file org_metrics.csv
-    python org_health_scorer.py --file org_metrics.csv --json
-    python org_health_scorer.py --file org_metrics.csv --threshold 60
+    python org_health_scorer.py org_metrics.csv
+    python org_health_scorer.py --file org_metrics.csv --format json
+    python org_health_scorer.py org_metrics.csv --threshold 60
 
-Input CSV columns:
-    department              - Department or team name
-    headcount               - Total headcount
-    voluntary_turnover_pct  - Voluntary turnover rate (e.g., 12 for 12%)
-    regrettable_turnover_pct - Regrettable turnover as % of total exits
-    engagement_score        - Engagement survey score (1-100 scale)
-    enps                    - Employee Net Promoter Score (-100 to 100)
-    high_performer_pct      - Percentage rated as high performers
-    low_performer_pct       - Percentage rated as low performers
-    promotion_rate_pct      - Annual promotion rate
-    training_hours_avg      - Average training hours per employee
-    compa_ratio_avg         - Average compa-ratio (actual/midpoint)
-    open_role_pct           - Open roles as % of headcount
-    diversity_pct           - Underrepresented group representation %
-    manager_score           - Manager effectiveness score (1-5)
-    span_of_control         - Average direct reports per manager
+Input CSV columns (department is required; every metric is optional):
+    department, headcount,
+    voluntary_turnover_pct, regrettable_turnover_pct   (retention, 0-100)
+    engagement_score (0-100), enps (-100..100)          (engagement)
+    high_performer_pct, low_performer_pct               (performance, 0-100)
+    promotion_rate_pct (0-100), training_hours_avg      (development)
+    compa_ratio_avg                                     (compensation, 0.3-2.5)
+    open_role_pct (0-100), span_of_control, manager_score (1-5)   (structure)
 
-Output: Per-department health scores with dimension breakdowns and recommendations.
+Exit codes: 0 no findings, 1 findings (a threshold breach, a department below
+--threshold, or a department with too little data to score), 2 unusable input.
 """
 
 import argparse
@@ -37,402 +33,320 @@ import json
 import os
 import sys
 
-
-# --- Scoring functions for each dimension (0-100) ---
-
-def score_retention(turnover_pct: float, regrettable_pct: float) -> tuple:
-    """Score retention health."""
-    # Voluntary turnover: <10% excellent, 10-15% good, 15-20% concerning, >20% critical
-    if turnover_pct <= 8:
-        turn_score = 100
-    elif turnover_pct <= 12:
-        turn_score = 85
-    elif turnover_pct <= 15:
-        turn_score = 70
-    elif turnover_pct <= 20:
-        turn_score = 50
-    elif turnover_pct <= 25:
-        turn_score = 30
-    else:
-        turn_score = 15
-
-    # Regrettable: <20% excellent, 20-30% good, >30% concerning
-    if regrettable_pct <= 15:
-        reg_score = 100
-    elif regrettable_pct <= 25:
-        reg_score = 80
-    elif regrettable_pct <= 35:
-        reg_score = 60
-    else:
-        reg_score = 35
-
-    score = round(turn_score * 0.6 + reg_score * 0.4)
-    issues = []
-    if turnover_pct > 15:
-        issues.append(f"Voluntary turnover at {turnover_pct:.1f}% exceeds 15% threshold")
-    if regrettable_pct > 30:
-        issues.append(f"Regrettable turnover at {regrettable_pct:.1f}% exceeds 30% threshold")
-    return score, issues
-
-
-def score_engagement(engagement: float, enps: float) -> tuple:
-    """Score engagement health."""
-    # Engagement: 80+ excellent, 70-80 good, 60-70 fair, <60 poor
-    if engagement >= 80:
-        eng_score = 100
-    elif engagement >= 70:
-        eng_score = 80
-    elif engagement >= 60:
-        eng_score = 60
-    elif engagement >= 50:
-        eng_score = 40
-    else:
-        eng_score = 20
-
-    # eNPS: 40+ excellent, 20-40 good, 0-20 fair, <0 poor
-    if enps >= 40:
-        enps_score = 100
-    elif enps >= 20:
-        enps_score = 80
-    elif enps >= 0:
-        enps_score = 55
-    elif enps >= -20:
-        enps_score = 30
-    else:
-        enps_score = 15
-
-    score = round(eng_score * 0.6 + enps_score * 0.4)
-    issues = []
-    if engagement < 65:
-        issues.append(f"Engagement score {engagement:.0f} below 65 threshold")
-    if enps < 10:
-        issues.append(f"eNPS at {enps:.0f} below minimum of 10")
-    return score, issues
-
-
-def score_performance(high_perf_pct: float, low_perf_pct: float) -> tuple:
-    """Score performance distribution health."""
-    # High performers: 15-25% is healthy
-    if 15 <= high_perf_pct <= 25:
-        hp_score = 100
-    elif 10 <= high_perf_pct < 15 or 25 < high_perf_pct <= 35:
-        hp_score = 75
-    elif high_perf_pct > 35:
-        hp_score = 50  # Rating inflation
-    else:
-        hp_score = 50
-
-    # Low performers: 5-10% is healthy (shows differentiation)
-    if 5 <= low_perf_pct <= 10:
-        lp_score = 100
-    elif 3 <= low_perf_pct < 5:
-        lp_score = 80
-    elif low_perf_pct < 3:
-        lp_score = 60  # Possible lack of differentiation
-    elif low_perf_pct <= 20:
-        lp_score = 50
-    else:
-        lp_score = 30
-
-    score = round(hp_score * 0.6 + lp_score * 0.4)
-    issues = []
-    if high_perf_pct > 35:
-        issues.append(f"High performer rate {high_perf_pct:.1f}% suggests rating inflation")
-    if low_perf_pct < 3:
-        issues.append(f"Low performer rate {low_perf_pct:.1f}% suggests lack of differentiation")
-    if low_perf_pct > 15:
-        issues.append(f"Low performer rate {low_perf_pct:.1f}% is elevated")
-    return score, issues
-
-
-def score_development(promotion_rate: float, training_hours: float) -> tuple:
-    """Score development investment health."""
-    # Promotion rate: 8-12% is healthy
-    if 8 <= promotion_rate <= 15:
-        promo_score = 100
-    elif 5 <= promotion_rate < 8:
-        promo_score = 70
-    elif promotion_rate > 15:
-        promo_score = 70  # Possible title inflation
-    else:
-        promo_score = 40
-
-    # Training hours: 40+ excellent, 20-40 good, <20 concerning
-    if training_hours >= 40:
-        train_score = 100
-    elif training_hours >= 25:
-        train_score = 80
-    elif training_hours >= 15:
-        train_score = 60
-    else:
-        train_score = 35
-
-    score = round(promo_score * 0.5 + train_score * 0.5)
-    issues = []
-    if promotion_rate < 5:
-        issues.append(f"Promotion rate {promotion_rate:.1f}% below 5% may indicate career stagnation")
-    if training_hours < 15:
-        issues.append(f"Average training {training_hours:.0f} hrs below 15 hr minimum")
-    return score, issues
-
-
-def score_compensation(compa_ratio: float) -> tuple:
-    """Score compensation health."""
-    # Target: 0.95-1.05
-    if 0.95 <= compa_ratio <= 1.05:
-        score = 100
-    elif 0.90 <= compa_ratio < 0.95 or 1.05 < compa_ratio <= 1.10:
-        score = 80
-    elif 0.85 <= compa_ratio < 0.90 or 1.10 < compa_ratio <= 1.15:
-        score = 60
-    elif 0.80 <= compa_ratio < 0.85:
-        score = 40
-    else:
-        score = 25
-
-    issues = []
-    if compa_ratio < 0.90:
-        issues.append(f"Compa-ratio {compa_ratio:.2f} significantly below midpoint")
-    if compa_ratio > 1.10:
-        issues.append(f"Compa-ratio {compa_ratio:.2f} significantly above midpoint")
-    return score, issues
-
-
-def score_structure(open_role_pct: float, span: float, manager_score: float) -> tuple:
-    """Score organizational structure health."""
-    # Open roles: <5% healthy, 5-10% manageable, >10% strained
-    if open_role_pct <= 5:
-        open_score = 100
-    elif open_role_pct <= 10:
-        open_score = 75
-    elif open_role_pct <= 15:
-        open_score = 50
-    else:
-        open_score = 25
-
-    # Span of control: 5-8 is optimal
-    if 5 <= span <= 8:
-        span_score = 100
-    elif 4 <= span < 5 or 8 < span <= 10:
-        span_score = 75
-    elif 3 <= span < 4 or 10 < span <= 12:
-        span_score = 50
-    else:
-        span_score = 30
-
-    # Manager score: 4.0+ excellent
-    if manager_score >= 4.0:
-        mgr_score = 100
-    elif manager_score >= 3.5:
-        mgr_score = 75
-    elif manager_score >= 3.0:
-        mgr_score = 50
-    else:
-        mgr_score = 30
-
-    score = round(open_score * 0.3 + span_score * 0.3 + mgr_score * 0.4)
-    issues = []
-    if open_role_pct > 10:
-        issues.append(f"Open role rate {open_role_pct:.1f}% indicates capacity strain")
-    if span < 4 or span > 10:
-        issues.append(f"Span of control {span:.1f} outside 5-8 optimal range")
-    if manager_score < 3.5:
-        issues.append(f"Manager effectiveness {manager_score:.1f} below 3.5 threshold")
-    return score, issues
-
-
+# (heuristic) dimension weights, percent
 DIMENSION_WEIGHTS = {
-    "retention": 25,
-    "engagement": 25,
-    "performance": 15,
-    "development": 15,
-    "compensation": 10,
-    "structure": 10,
+    "retention": 25, "engagement": 25, "performance": 15,
+    "development": 15, "compensation": 10, "structure": 10,
+}
+MIN_DIMENSIONS = 3  # fewer scored dimensions than this => department not scored
+
+# field -> (low, high) accepted range; values outside are treated as unparseable
+RANGES = {
+    "headcount": (0, 1e6),
+    "voluntary_turnover_pct": (0, 100), "regrettable_turnover_pct": (0, 100),
+    "engagement_score": (0, 100), "enps": (-100, 100),
+    "high_performer_pct": (0, 100), "low_performer_pct": (0, 100),
+    "promotion_rate_pct": (0, 100), "training_hours_avg": (0, 2000),
+    "compa_ratio_avg": (0.3, 2.5), "open_role_pct": (0, 100),
+    "span_of_control": (0, 200), "manager_score": (1, 5),
+}
+
+DIMENSION_FIELDS = {
+    "retention": ["voluntary_turnover_pct", "regrettable_turnover_pct"],
+    "engagement": ["engagement_score", "enps"],
+    "performance": ["high_performer_pct", "low_performer_pct"],
+    "development": ["promotion_rate_pct", "training_hours_avg"],
+    "compensation": ["compa_ratio_avg"],
+    "structure": ["open_role_pct", "span_of_control", "manager_score"],
 }
 
 
-def safe_float(val: str, default: float = 0.0) -> float:
+class InputError(Exception):
+    pass
+
+
+# ---- dimension scores (0-100), heuristic bands ----
+
+def score_retention(turnover, regrettable):
+    t = 100 if turnover <= 8 else 85 if turnover <= 12 else 70 if turnover <= 15 else 50 if turnover <= 20 else 30 if turnover <= 25 else 15
+    r = 100 if regrettable <= 15 else 80 if regrettable <= 25 else 60 if regrettable <= 35 else 35
+    return round(t * 0.6 + r * 0.4)
+
+
+def score_engagement(eng, enps):
+    e = 100 if eng >= 80 else 80 if eng >= 70 else 60 if eng >= 60 else 40 if eng >= 50 else 20
+    n = 100 if enps >= 40 else 80 if enps >= 20 else 55 if enps >= 0 else 30 if enps >= -20 else 15
+    return round(e * 0.6 + n * 0.4)
+
+
+def score_performance(high, low):
+    if 15 <= high <= 25:
+        h = 100
+    elif 10 <= high < 15 or 25 < high <= 35:
+        h = 75
+    else:
+        h = 50
+    if 5 <= low <= 10:
+        l = 100
+    elif 3 <= low < 5:
+        l = 80
+    elif low < 3:
+        l = 60
+    elif low <= 20:
+        l = 50
+    else:
+        l = 30
+    return round(h * 0.6 + l * 0.4)
+
+
+def score_development(promo, hours):
+    p = 100 if 8 <= promo <= 15 else 70 if 5 <= promo < 8 or promo > 15 else 40
+    t = 100 if hours >= 40 else 80 if hours >= 25 else 60 if hours >= 15 else 35
+    return round(p * 0.5 + t * 0.5)
+
+
+def score_compensation(cr):
+    if 0.95 <= cr <= 1.05:
+        return 100
+    if 0.90 <= cr < 0.95 or 1.05 < cr <= 1.10:
+        return 80
+    if 0.85 <= cr < 0.90 or 1.10 < cr <= 1.15:
+        return 60
+    if 0.80 <= cr < 0.85:
+        return 40
+    return 25
+
+
+def score_structure(open_pct, span, mgr):
+    o = 100 if open_pct <= 5 else 75 if open_pct <= 10 else 50 if open_pct <= 15 else 25
+    if 5 <= span <= 8:
+        s = 100
+    elif 4 <= span < 5 or 8 < span <= 10:
+        s = 75
+    elif 3 <= span < 4 or 10 < span <= 12:
+        s = 50
+    else:
+        s = 30
+    m = 100 if mgr >= 4.0 else 75 if mgr >= 3.5 else 50 if mgr >= 3.0 else 30
+    return round(o * 0.3 + s * 0.3 + m * 0.4)
+
+
+SCORERS = {
+    "retention": score_retention, "engagement": score_engagement,
+    "performance": score_performance, "development": score_development,
+    "compensation": score_compensation, "structure": score_structure,
+}
+
+# threshold checks: (dimension, field, test, rule text, fix text template)
+# fix templates may use {dept} and {value}
+CHECKS = [
+    ("retention", "voluntary_turnover_pct", lambda v: v > 15, "> 15% voluntary turnover (heuristic)",
+     "Run stay interviews with the top performers in {dept} this month and pull exit reasons by manager; target below 15%."),
+    ("retention", "regrettable_turnover_pct", lambda v: v > 30, "> 30% of exits regrettable (heuristic)",
+     "Review the regrettable exits in {dept} for a common manager or pay band; open counter-offer review for the next at-risk high performer."),
+    ("engagement", "engagement_score", lambda v: v < 65, "< 65 of 100 (heuristic)",
+     "Hold a survey read-out in {dept} within 30 days and commit to the two lowest-scoring items with an owner and date."),
+    ("engagement", "enps", lambda v: v < 10, "eNPS < 10 (heuristic)",
+     "Interview detractors in {dept} (5 conversations) and publish one change in response."),
+    ("performance", "high_performer_pct", lambda v: v > 35, "> 35% rated high (heuristic; rating inflation)",
+     "Re-calibrate {dept}: each top rating needs two documented behavioral examples; expect a lower share."),
+    ("performance", "low_performer_pct", lambda v: v < 3, "< 3% rated low (heuristic; no differentiation)",
+     "Ask {dept} managers to justify an all-high distribution with evidence in the next calibration."),
+    ("performance", "low_performer_pct", lambda v: v > 15, "> 15% rated low (heuristic)",
+     "Check whether {dept} has a role-fit or hiring-quality problem before opening performance plans in bulk."),
+    ("development", "promotion_rate_pct", lambda v: v < 5, "< 5% annual promotion rate (heuristic)",
+     "List employees in {dept} past their level's typical tenure and review each for promotion or a stated gap."),
+    ("development", "training_hours_avg", lambda v: v < 15, "< 15 training hours per head (heuristic)",
+     "Set a 20-hour per-head learning budget for {dept} and book the first sessions this quarter."),
+    ("compensation", "compa_ratio_avg", lambda v: v < 0.90, "compa-ratio < 0.90",
+     "Run compensation_analyzer.py on {dept} and fund market adjustments for everyone below band minimum first."),
+    ("compensation", "compa_ratio_avg", lambda v: v > 1.10, "compa-ratio > 1.10",
+     "Check {dept} for employees above band maximum; freeze merit increases there or re-band the role."),
+    ("structure", "open_role_pct", lambda v: v > 10, "> 10% of headcount open (heuristic)",
+     "Prioritize the open roles in {dept} by revenue impact and close or freeze the bottom third."),
+    ("structure", "span_of_control", lambda v: v < 4 or v > 10, "span outside 4-10 (heuristic)",
+     "Re-cut reporting lines in {dept} toward 5-8 direct reports per manager."),
+    ("structure", "manager_score", lambda v: v < 3.5, "manager score < 3.5 of 5 (heuristic)",
+     "Start a manager coaching track in {dept} and re-survey in two quarters."),
+]
+
+
+def parse_value(raw, field):
+    """Return float or None (blank/unparseable/out of range)."""
+    if raw is None or not str(raw).strip():
+        return None
     try:
-        return float(val)
-    except (ValueError, TypeError):
-        return default
+        v = float(str(raw).strip().rstrip("%"))
+    except ValueError:
+        return None
+    lo, hi = RANGES[field]
+    return v if lo <= v <= hi else None
 
 
-def read_csv_file(path: str) -> list:
+def read_rows(path):
     if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    with open(path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    required = {"department", "headcount"}
-    if rows:
-        missing = required - set(rows[0].keys())
-        if missing:
-            print(f"Error: Missing required columns: {', '.join(missing)}", file=sys.stderr)
-            sys.exit(1)
+        raise InputError(f"file not found: {path}")
+    try:
+        with open(path, "r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+            header = [h.strip() for h in (reader.fieldnames or [])]
+    except (UnicodeDecodeError, csv.Error) as e:
+        raise InputError(f"cannot read {path} as CSV: {e}")
+    if "department" not in header:
+        raise InputError("missing required column 'department' (found: %s)" % (", ".join(header) or "none"))
+    if not any(h in RANGES for h in header):
+        raise InputError("no metric columns found; expected at least one of: " + ", ".join(RANGES))
+    rows = [{(k or "").strip(): v for k, v in r.items()} for r in rows]
+    rows = [r for r in rows if (r.get("department") or "").strip()]
+    if not rows:
+        raise InputError("no data rows with a department name")
     return rows
 
 
-def score_department(row: dict) -> dict:
-    """Score a single department."""
-    dept = row["department"]
-    hc = safe_float(row.get("headcount", 0))
+def score_department(row):
+    dept = row["department"].strip()
+    vals, missing = {}, []
+    for field in RANGES:
+        if field == "headcount":
+            continue
+        v = parse_value(row.get(field), field)
+        if v is None:
+            missing.append({"field": field, "raw": (row.get(field) or "").strip()})
+        else:
+            vals[field] = v
+    hc = parse_value(row.get("headcount"), "headcount")
 
-    retention_score, retention_issues = score_retention(
-        safe_float(row.get("voluntary_turnover_pct", 12)),
-        safe_float(row.get("regrettable_turnover_pct", 25)),
-    )
-    engagement_s, engagement_issues = score_engagement(
-        safe_float(row.get("engagement_score", 70)),
-        safe_float(row.get("enps", 20)),
-    )
-    performance_s, performance_issues = score_performance(
-        safe_float(row.get("high_performer_pct", 18)),
-        safe_float(row.get("low_performer_pct", 7)),
-    )
-    development_s, development_issues = score_development(
-        safe_float(row.get("promotion_rate_pct", 10)),
-        safe_float(row.get("training_hours_avg", 25)),
-    )
-    compensation_s, compensation_issues = score_compensation(
-        safe_float(row.get("compa_ratio_avg", 1.0)),
-    )
-    structure_s, structure_issues = score_structure(
-        safe_float(row.get("open_role_pct", 5)),
-        safe_float(row.get("span_of_control", 6)),
-        safe_float(row.get("manager_score", 3.8)),
-    )
+    dims = {}
+    for dim, fields in DIMENSION_FIELDS.items():
+        if all(f in vals for f in fields):
+            dims[dim] = SCORERS[dim](*[vals[f] for f in fields])
 
-    # Weighted overall
-    overall = round(
-        retention_score * DIMENSION_WEIGHTS["retention"] / 100
-        + engagement_s * DIMENSION_WEIGHTS["engagement"] / 100
-        + performance_s * DIMENSION_WEIGHTS["performance"] / 100
-        + development_s * DIMENSION_WEIGHTS["development"] / 100
-        + compensation_s * DIMENSION_WEIGHTS["compensation"] / 100
-        + structure_s * DIMENSION_WEIGHTS["structure"] / 100
-    )
+    findings = []
+    for dim, field, test, rule, fix in CHECKS:
+        if field in vals and test(vals[field]):
+            findings.append({
+                "department": dept, "dimension": dim, "field": field, "value": vals[field],
+                "rule": rule, "fix": fix.format(dept=dept, value=vals[field]),
+            })
 
-    # Health level
-    if overall >= 80:
-        health = "HEALTHY"
-    elif overall >= 65:
-        health = "WATCH"
-    elif overall >= 50:
-        health = "AT_RISK"
-    else:
-        health = "CRITICAL"
-
-    all_issues = retention_issues + engagement_issues + performance_issues + development_issues + compensation_issues + structure_issues
-
+    overall = None
+    if len(dims) >= MIN_DIMENSIONS:
+        wsum = sum(DIMENSION_WEIGHTS[d] for d in dims)
+        overall = round(sum(dims[d] * DIMENSION_WEIGHTS[d] for d in dims) / wsum)
     return {
         "department": dept,
-        "headcount": int(hc),
+        "headcount": int(hc) if hc is not None else None,
         "overall_score": overall,
-        "health_level": health,
-        "dimensions": {
-            "retention": {"score": retention_score, "weight": DIMENSION_WEIGHTS["retention"], "issues": retention_issues},
-            "engagement": {"score": engagement_s, "weight": DIMENSION_WEIGHTS["engagement"], "issues": engagement_issues},
-            "performance": {"score": performance_s, "weight": DIMENSION_WEIGHTS["performance"], "issues": performance_issues},
-            "development": {"score": development_s, "weight": DIMENSION_WEIGHTS["development"], "issues": development_issues},
-            "compensation": {"score": compensation_s, "weight": DIMENSION_WEIGHTS["compensation"], "issues": compensation_issues},
-            "structure": {"score": structure_s, "weight": DIMENSION_WEIGHTS["structure"], "issues": structure_issues},
-        },
-        "all_issues": all_issues,
+        "dimensions_scored": sorted(dims),
+        "dimension_scores": dims,
+        "missing_metrics": missing,
+        "findings": findings,
     }
 
 
-def compute_org_summary(results: list) -> dict:
-    """Compute org-level summary."""
-    total_hc = sum(r["headcount"] for r in results)
-    # Weighted average by headcount
-    if total_hc > 0:
-        weighted_score = sum(r["overall_score"] * r["headcount"] for r in results) / total_hc
+def run(rows, threshold):
+    depts = [score_department(r) for r in rows]
+    findings, notes = [], []
+    for d in depts:
+        findings.extend(d["findings"])
+        if d["overall_score"] is None:
+            notes.append({
+                "department": d["department"], "dimension": "data", "field": "metrics",
+                "value": f"{len(d['dimensions_scored'])} of {len(DIMENSION_FIELDS)} dimensions complete",
+                "rule": f"need at least {MIN_DIMENSIONS} complete dimensions to score",
+                "fix": "Fill these columns for %s: %s." % (
+                    d["department"], ", ".join(m["field"] for m in d["missing_metrics"]) or "all metric columns"),
+            })
+        elif d["overall_score"] < threshold:
+            notes.append({
+                "department": d["department"], "dimension": "overall", "field": "overall_score",
+                "value": d["overall_score"], "rule": f"score below --threshold {threshold:g}",
+                "fix": "Work the findings listed for %s, highest-weight dimension first." % d["department"],
+            })
+    all_findings = findings + notes
+    scored = [d for d in depts if d["overall_score"] is not None]
+    tot_hc = sum(d["headcount"] or 0 for d in scored)
+    if scored:
+        if tot_hc:
+            org = round(sum(d["overall_score"] * (d["headcount"] or 0) for d in scored) / tot_hc)
+        else:
+            org = round(sum(d["overall_score"] for d in scored) / len(scored))
     else:
-        weighted_score = sum(r["overall_score"] for r in results) / max(1, len(results))
-
-    health_dist = {"HEALTHY": 0, "WATCH": 0, "AT_RISK": 0, "CRITICAL": 0}
-    for r in results:
-        health_dist[r["health_level"]] += 1
-
+        org = None
+    weight = {"retention": 0, "engagement": 1, "performance": 2, "development": 3, "compensation": 4, "structure": 5}
+    ranked = sorted(all_findings, key=lambda f: (f["dimension"] == "data", -DIMENSION_WEIGHTS.get(f["dimension"], 0)))
+    actions = []
+    for f in ranked:
+        if f["fix"] not in actions:
+            actions.append(f["fix"])
+        if len(actions) == 3:
+            break
     return {
-        "total_departments": len(results),
-        "total_headcount": int(total_hc),
-        "org_health_score": round(weighted_score),
-        "health_distribution": health_dist,
+        "verdict": "PASS" if not all_findings else f"FIX {len(all_findings)} issues",
+        "read": {"departments": len(depts), "scored": len(scored),
+                 "unscored": [d["department"] for d in depts if d["overall_score"] is None]},
+        "org_score_headcount_weighted": org,
+        "basis": "Weights and thresholds are internal heuristics, not published benchmarks.",
+        "departments": depts,
+        "findings": all_findings,
+        "next_actions": actions,
     }
 
 
-def format_human(results: list, summary: dict, threshold: float) -> str:
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("ORGANIZATIONAL HEALTH REPORT")
-    lines.append("=" * 70)
-    lines.append("")
-
-    health_label = "HEALTHY" if summary["org_health_score"] >= 80 else "WATCH" if summary["org_health_score"] >= 65 else "AT RISK" if summary["org_health_score"] >= 50 else "CRITICAL"
-    lines.append(f"  Org Health Score:      {summary['org_health_score']}/100 ({health_label})")
-    lines.append(f"  Total Headcount:       {summary['total_headcount']}")
-    lines.append(f"  Departments Assessed:  {summary['total_departments']}")
-    dist = summary["health_distribution"]
-    lines.append(f"  Health Distribution:   Healthy: {dist['HEALTHY']} | Watch: {dist['WATCH']} | At Risk: {dist['AT_RISK']} | Critical: {dist['CRITICAL']}")
-    lines.append("")
-
-    lines.append("-" * 70)
-    lines.append("DEPARTMENT SCORES")
-    lines.append("-" * 70)
-    lines.append(f"  {'Department':<22} {'HC':>5} {'Score':>6} {'Status':<10} {'Ret':>4} {'Eng':>4} {'Perf':>5} {'Dev':>4} {'Comp':>5} {'Str':>4}")
-    lines.append(f"  {'-'*22} {'-'*5} {'-'*6} {'-'*10} {'-'*4} {'-'*4} {'-'*5} {'-'*4} {'-'*5} {'-'*4}")
-
-    for r in sorted(results, key=lambda x: x["overall_score"]):
-        d = r["dimensions"]
-        lines.append(
-            f"  {r['department']:<22} {r['headcount']:>5} {r['overall_score']:>5}/100 {r['health_level']:<10} "
-            f"{d['retention']['score']:>4} {d['engagement']['score']:>4} {d['performance']['score']:>5} "
-            f"{d['development']['score']:>4} {d['compensation']['score']:>5} {d['structure']['score']:>4}"
-        )
-
-    # Issues for departments below threshold
-    flagged = [r for r in results if r["overall_score"] < threshold]
-    if flagged:
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append(f"ISSUES (Departments Below {threshold} Threshold)")
-        lines.append("-" * 70)
-        for r in sorted(flagged, key=lambda x: x["overall_score"]):
-            lines.append(f"\n  {r['department']} ({r['overall_score']}/100 - {r['health_level']})")
-            for issue in r["all_issues"]:
-                lines.append(f"    - {issue}")
-
-    lines.append("")
-    return "\n".join(lines)
+def format_text(res, threshold):
+    L = ["ORG HEALTH CHECK", ""]
+    r = res["read"]
+    L.append(f"Read: {r['departments']} departments, {r['scored']} scored"
+             + (f", not scored: {', '.join(r['unscored'])}" if r["unscored"] else ""))
+    if res["org_score_headcount_weighted"] is not None:
+        L.append(f"Org score (headcount-weighted, heuristic): {res['org_score_headcount_weighted']}/100")
+    L.append(res["basis"])
+    L.append("")
+    L.append(f"{'Department':<22} {'HC':>5} {'Score':>6}  Scored dimensions (score)")
+    for d in sorted(res["departments"], key=lambda x: (x["overall_score"] is None, x["overall_score"] or 0)):
+        s = "n/a" if d["overall_score"] is None else str(d["overall_score"])
+        dims = ", ".join(f"{k} {v}" for k, v in d["dimension_scores"].items()) or "none"
+        L.append(f"{d['department']:<22} {d['headcount'] if d['headcount'] is not None else '?':>5} {s:>6}  {dims}")
+    miss = [(d["department"], d["missing_metrics"]) for d in res["departments"] if d["missing_metrics"]]
+    if miss:
+        L += ["", "Missing or unparseable metrics (not scored, not defaulted):"]
+        for name, ms in miss:
+            L.append(f"  {name}: " + ", ".join(m["field"] + (f" (got '{m['raw']}')" if m["raw"] else "") for m in ms))
+    if res["findings"]:
+        L += ["", "Findings:"]
+        for i, f in enumerate(res["findings"], 1):
+            L.append(f"  {i}. [{f['department']}] {f['field']} = {f['value']}  rule: {f['rule']}")
+            L.append(f"     fix: {f['fix']}")
+        L += ["", "Next actions:"]
+        for i, a in enumerate(res["next_actions"], 1):
+            L.append(f"  {i}. {a}")
+    L += ["", res["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score organizational health from workforce metrics."
-    )
-    parser.add_argument("--file", required=True, help="Path to org metrics CSV")
-    parser.add_argument("--threshold", type=float, default=65, help="Score threshold for flagging (default: 65)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    args = parser.parse_args()
-
-    rows = read_csv_file(args.file)
-    if not rows:
-        print("Error: No data found in CSV file.", file=sys.stderr)
-        sys.exit(1)
-
-    results = [score_department(row) for row in rows]
-    summary = compute_org_summary(results)
-
-    if args.json:
-        output = {"summary": summary, "departments": results}
-        print(json.dumps(output, indent=2))
-    else:
-        print(format_human(results, summary, args.threshold))
+    p = argparse.ArgumentParser(description="Check department people metrics against heuristic thresholds.")
+    p.add_argument("input", nargs="?", help="org metrics CSV (or use --file)")
+    p.add_argument("--file", help="org metrics CSV")
+    p.add_argument("--threshold", type=float, default=65, help="flag departments scoring below this (default: 65)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.error = lambda m: (print(f"BLOCKED: {m.splitlines()[0]}", file=sys.stderr), sys.exit(2))
+    a = p.parse_args()
+    path = a.file or a.input
+    fmt = "json" if a.json else a.format
+    try:
+        if not path:
+            raise InputError("no input file given (pass a CSV path or --file)")
+        rows = read_rows(path)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    res = run(rows, a.threshold)
+    print(json.dumps(res, indent=2) if fmt == "json" else format_text(res, a.threshold))
+    return 0 if not res["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

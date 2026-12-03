@@ -115,11 +115,13 @@ Ingests interview JSON and produces themed clusters, an opportunity solution tre
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--input` | string | (required unless `--demo`) | Path to interview JSON file (see `assets/interview_input_template.json`) |
-| `--format` | string | `markdown` | Output format: `json`, `markdown`, `mermaid`, `confluence`, `notion`, `linear` |
+| `--input` or positional | string | (required unless `--demo`) | Path to interview JSON file (see `assets/interview_input_template.json`) |
+| `--format` | string | `text` | `text` (= markdown), `json`, `markdown`, `mermaid`, `confluence`, `notion`, `linear`; `--json` is an alias for `--format json` |
 | `--output` | string | stdout | Output file path; if omitted, prints to stdout |
-| `--outcome` | string | "Improve customer outcome" | Top-of-tree outcome label |
+| `--outcome` | string | `study.outcome`; if neither is set the tree says "(outcome not set)" and a finding is raised | Top-of-tree outcome label |
 | `--min-strength` | int | 1 | Drop themes below this evidence strength (1-3) |
-| `--demo` | flag | off | Generate sample synthesis using a built-in fixture |
+| `--demo` | flag | off | Run on a built-in fixture; output is labelled DEMO DATA |
+
+Exit codes: 0 no evidence gaps, 1 evidence gaps (findings printed), 2 unusable input.
 
 **Mermaid diagram type:** `graph LR` (opportunity solution tree).

@@ -1,0 +1,12 @@
+{
+  "value_metric": "per_seat",
+  "scales_with_customer_value": true,
+  "metric_easy_to_understand": true,
+  "metric_gameable": false,
+  "tiers": [
+    {"name": "Starter", "price_monthly": 29, "features": ["5 projects", "Email support"]},
+    {"name": "Pro", "price_monthly": 79, "is_recommended": true, "features": ["5 projects", "Email support", "Unlimited projects", "API access"]},
+    {"name": "Enterprise", "price_monthly": 249, "features": ["5 projects", "Email support", "Unlimited projects", "API access", "SSO", "SCIM", "Audit logs", "SLA", "Dedicated support", "Custom integrations", "Advanced security"]}
+  ],
+  "signals": {"trial_to_paid_pct": 22, "monthly_churn_pct": 2.1, "years_since_price_change": 1, "annual_plan_adoption_pct": 55}
+}

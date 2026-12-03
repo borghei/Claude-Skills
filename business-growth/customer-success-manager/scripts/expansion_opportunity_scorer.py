@@ -2,412 +2,217 @@
 """
 Expansion Opportunity Scorer
 
-Analyses customer product adoption depth, maps whitespace for unused
-features/products, estimates revenue opportunities, and prioritises
-expansion plays by effort vs impact.
+Finds seat, tier, module and department expansion opportunities from the
+contract, product_usage and departments fields of each customer, and ranks
+them by estimated revenue per unit of effort.
+
+Revenue figures are internal heuristics (a fraction of current ARR, or a tier
+price multiplier), NOT quotes or forecasts. Replace the constants with your
+price list before using the numbers in a plan. Fields that are missing are
+reported as missing and the opportunity is skipped, never guessed. A customer
+whose adopted modules average under 30% usage is "not expansion-ready": the
+tool reports an enablement finding instead of sales plays.
 
 Usage:
-    python expansion_opportunity_scorer.py customer_data.json
-    python expansion_opportunity_scorer.py customer_data.json --format json
+    python3 expansion_opportunity_scorer.py customers.json
+    python3 expansion_opportunity_scorer.py customers.json --format json
+
+Exit codes: 0 nothing to act on, 1 opportunities / readiness findings / unscored, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
+
+from cs_common import Section, add_standard_args, die, ident, load_customers, money, parse_args, top_number
+
+TIER_UPLIFT = {"starter": 1.0, "professional": 1.8, "enterprise": 3.0, "enterprise_plus": 4.5}
+MODULE_FRACTION = {"analytics_module": 0.15, "integrations_module": 0.12, "api_access": 0.10,
+                   "advanced_reporting": 0.18, "security_module": 0.20, "automation_module": 0.15,
+                   "collaboration_module": 0.10, "data_export": 0.08, "custom_workflows": 0.22,
+                   "sso_module": 0.08, "audit_module": 0.10}
+SEAT_GROWTH = {"enterprise": 0.25, "mid-market": 0.20, "smb": 0.15}
+SEAT_UTILISATION_TRIGGER = 0.90
+READY_MIN_USAGE = 30.0
+EFFORT_COST = {"low": 1.0, "medium": 2.0, "high": 3.0}
+NOTE = "Revenue figures are heuristics (share of current ARR / tier multiplier), not quotes."
 
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
-
-# Tier pricing multipliers (relative to current plan price)
-TIER_UPLIFT: Dict[str, float] = {
-    "starter": 1.0,
-    "professional": 1.8,
-    "enterprise": 3.0,
-    "enterprise_plus": 4.5,
-}
-
-# Module revenue estimates as a fraction of base ARR
-MODULE_REVENUE_FRACTION: Dict[str, float] = {
-    "core_platform": 0.00,        # Already included in base
-    "analytics_module": 0.15,
-    "integrations_module": 0.12,
-    "api_access": 0.10,
-    "advanced_reporting": 0.18,
-    "security_module": 0.20,
-    "automation_module": 0.15,
-    "collaboration_module": 0.10,
-    "data_export": 0.08,
-    "custom_workflows": 0.22,
-    "sso_module": 0.08,
-    "audit_module": 0.10,
-}
-
-# Effort classification for different expansion types
-EFFORT_MAP: Dict[str, str] = {
-    "upsell_tier": "medium",
-    "cross_sell_module": "low",
-    "seat_expansion": "low",
-    "department_expansion": "high",
-}
-
-# Usage thresholds for recommendations
-HIGH_USAGE_THRESHOLD = 75   # % usage indicates readiness for more
-LOW_ADOPTION_THRESHOLD = 30  # % usage is too low to push expansion there
+def opp(category: str, revenue: float, effort: str, evidence: str, fix: str) -> Dict[str, Any]:
+    return {"category": category, "estimated_revenue": round(revenue), "effort": effort,
+            "priority_value": round(revenue / EFFORT_COST[effort]), "evidence": evidence, "fix": fix}
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+def analyse(customer: Dict[str, Any], index: int) -> Dict[str, Any]:
+    cid, name = ident(customer, index)
+    invalid: List[str] = []
+    arr = top_number(customer, "arr", invalid)
+    seg_raw = customer.get("segment")
+    segment = seg_raw.strip().lower() if isinstance(seg_raw, str) else None
+    base = {"customer_id": cid, "name": name, "segment": segment, "arr": arr, "invalid": invalid}
+
+    if arr is None or arr <= 0:
+        return {**base, "scored": False, "reason": f"arr={customer.get('arr')!r} is missing or not a positive number; revenue cannot be estimated",
+                "opportunities": [], "next_actions": ["Add the customer's current arr and re-run."]}
+    contract = Section(customer, "contract", invalid)
+    products = customer.get("product_usage")
+    if products is not None and not isinstance(products, dict):
+        invalid.append(f"product_usage={products!r} (expected an object)")
+        products = None
+    depts = Section(customer, "departments", invalid)
+    if not contract.has_any() and not products and not depts.has_any():
+        return {**base, "scored": False, "reason": "none of contract, product_usage or departments was provided",
+                "opportunities": [], "next_actions": ["Add contract, product_usage and departments and re-run."]}
+
+    missing: List[str] = []
+    skipped: List[str] = []
+    opps: List[Dict[str, Any]] = []
+    findings: List[Dict[str, str]] = []
+
+    # adoption readiness
+    usage_vals = []
+    adopted = 0
+    total = 0
+    for mod, data in (products or {}).items():
+        if not isinstance(data, dict):
+            invalid.append(f"product_usage.{mod}={data!r} (expected an object)")
+            continue
+        total += 1
+        if data.get("adopted") is True:
+            adopted += 1
+            pct = data.get("usage_pct")
+            if isinstance(pct, (int, float)) and not isinstance(pct, bool):
+                usage_vals.append(float(pct))
+    avg_usage = round(sum(usage_vals) / len(usage_vals), 1) if usage_vals else None
+    ready = not (avg_usage is not None and avg_usage < READY_MIN_USAGE)
+    if products is None or not total:
+        missing.append("product_usage")
+    elif avg_usage is None:
+        missing.append("product_usage.*.usage_pct (readiness not checked)")
+    if not ready:
+        findings.append({"rule": f"adopted modules average {avg_usage:g}% usage, below the {READY_MIN_USAGE:g}% readiness floor (internal heuristic)",
+                         "fix": "Do not sell yet: run an adoption plan on the adopted modules first, and re-run this tool when average usage is above 30%."})
+
+    licensed, active = contract.num("licensed_seats"), contract.num("active_seats")
+    utilisation = None
+    if licensed and active is not None and licensed > 0:
+        utilisation = active / licensed
+        factor = SEAT_GROWTH.get(segment or "", None)
+        if utilisation >= SEAT_UTILISATION_TRIGGER and ready:
+            if factor is None:
+                skipped.append("seat expansion: segment unknown, no growth factor")
+            else:
+                opps.append(opp("seat_expansion", arr * factor, "low",
+                                f"contract.active_seats = {active:g} of licensed_seats = {licensed:g} ({utilisation:.0%}, trigger {SEAT_UTILISATION_TRIGGER:.0%})",
+                                f"Offer about {int(licensed * factor)} extra seats ({factor:.0%} of licensed) before the next billing date."))
+    else:
+        missing.append("contract.licensed_seats/active_seats")
+
+    tier = contract.text("plan_tier")
+    avail = contract.data.get("available_tiers")
+    if tier is None or not isinstance(avail, list):
+        missing.append("contract.plan_tier/available_tiers")
+    elif tier not in TIER_UPLIFT:
+        skipped.append(f"tier upgrade: plan_tier={tier!r} has no price model (known: {', '.join(TIER_UPLIFT)})")
+    elif ready:
+        higher = sorted((t for t in (str(x).lower() for x in avail) if TIER_UPLIFT.get(t, 0) > TIER_UPLIFT[tier]),
+                        key=lambda t: TIER_UPLIFT[t])
+        if higher:
+            nxt = higher[0]
+            inc = arr / TIER_UPLIFT[tier] * TIER_UPLIFT[nxt] - arr
+            opps.append(opp("tier_upgrade", inc, "medium", f"contract.plan_tier = {tier!r}, next available tier {nxt!r}",
+                            f"Propose {nxt} (about +{money(inc)} ARR) only after naming one capability they already hit the limit of."))
+
+    for mod, data in (products or {}).items():
+        if not isinstance(data, dict) or data.get("adopted") is not False:
+            continue
+        frac = MODULE_FRACTION.get(mod.lower())
+        if frac is None:
+            if mod.lower() != "core_platform":
+                skipped.append(f"module {mod}: no revenue model")
+            continue
+        if ready:
+            opps.append(opp("module_cross_sell", arr * frac, "low", f"product_usage.{mod}.adopted = false",
+                            f"Demo {mod} to the champion using their own data; target about {money(arr * frac)} ARR ({frac:.0%} of current)."))
+
+    current = depts.data.get("current")
+    potential = depts.data.get("potential")
+    if not isinstance(current, list) or not isinstance(potential, list):
+        missing.append("departments.current/potential")
+    elif not current:
+        skipped.append("department expansion: no current departments to base an estimate on")
+    elif ready:
+        have = {str(d).lower() for d in current}
+        per = arr / len(current) * 0.8
+        for d in potential:
+            if str(d).lower() not in have:
+                opps.append(opp("department_expansion", per, "high", f"departments.potential includes {d!r}, not in current",
+                                f"Ask the champion for an intro to the {d} lead; offer a 2-week pilot (about {money(per)} ARR if it converts)."))
+
+    opps.sort(key=lambda o: o["priority_value"], reverse=True)
+    next_actions = [o["fix"] for o in opps[:3]] or [f["fix"] for f in findings[:1]]
+    return {**base, "scored": True, "ready": ready, "adoption": {"modules_total": total, "modules_adopted": adopted,
+            "avg_usage_pct": avg_usage, "seat_utilisation_pct": round(utilisation * 100, 1) if utilisation is not None else None},
+            "total_estimated_revenue": sum(o["estimated_revenue"] for o in opps), "opportunities": opps,
+            "findings": findings, "missing": missing, "skipped": skipped, "next_actions": next_actions}
 
 
-def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> float:
-    """Return numerator / denominator, or *default* when denominator is zero."""
-    if denominator == 0:
-        return default
-    return numerator / denominator
-
-
-def clamp(value: float, lo: float = 0.0, hi: float = 100.0) -> float:
-    """Clamp *value* between *lo* and *hi*."""
-    return max(lo, min(hi, value))
-
-
-def estimate_seat_expansion_revenue(
-    arr: float, licensed: int, active: int, segment: str
-) -> Tuple[float, str]:
-    """Estimate revenue from seat expansion.
-
-    Returns (estimated_revenue, rationale).
-    """
-    utilisation = safe_divide(active, licensed)
-    if utilisation >= 0.90:
-        # Near capacity -- likely needs more seats
-        growth_factor = {"enterprise": 0.25, "mid-market": 0.20, "smb": 0.15}
-        factor = growth_factor.get(segment.lower(), 0.15)
-        revenue = round(arr * factor, 0)
-        return revenue, f"Seat utilisation at {utilisation:.0%} -- likely needs {int(licensed * factor)} additional seats"
-    return 0.0, f"Seat utilisation at {utilisation:.0%} -- not yet at expansion threshold"
-
-
-def estimate_tier_upgrade_revenue(
-    arr: float, current_tier: str, available_tiers: List[str]
-) -> Tuple[float, Optional[str], str]:
-    """Estimate revenue from tier upgrade.
-
-    Returns (estimated_revenue, target_tier, rationale).
-    """
-    current_mult = TIER_UPLIFT.get(current_tier.lower(), 1.0)
-    best_revenue = 0.0
-    best_tier = None
-    rationale = "Already on highest tier"
-
-    for tier in available_tiers:
-        tier_mult = TIER_UPLIFT.get(tier.lower(), 1.0)
-        if tier_mult > current_mult:
-            # Calculate revenue as the incremental ARR from upgrading
-            base_arr = safe_divide(arr, current_mult)
-            upgrade_arr = base_arr * tier_mult
-            incremental = upgrade_arr - arr
-            if incremental > best_revenue:
-                # Pick the next tier up (not skip tiers)
-                if best_tier is None or tier_mult < TIER_UPLIFT.get(best_tier.lower(), 999):
-                    best_revenue = round(incremental, 0)
-                    best_tier = tier
-                    rationale = f"Upgrade from {current_tier} to {tier} adds ${incremental:,.0f} ARR"
-
-    return best_revenue, best_tier, rationale
-
-
-def estimate_module_revenue(
-    arr: float, product_usage: Dict[str, Dict[str, Any]]
-) -> List[Dict[str, Any]]:
-    """Identify cross-sell opportunities from unadopted modules.
-
-    Returns list of opportunity dicts.
-    """
-    opportunities: List[Dict[str, Any]] = []
-
-    for module_name, module_data in product_usage.items():
-        adopted = module_data.get("adopted", False)
-        usage_pct = module_data.get("usage_pct", 0)
-        fraction = MODULE_REVENUE_FRACTION.get(module_name.lower(), 0.10)
-
-        if not adopted and fraction > 0:
-            revenue = round(arr * fraction, 0)
-            opportunities.append({
-                "module": module_name,
-                "type": "cross_sell",
-                "estimated_revenue": revenue,
-                "effort": "low",
-                "rationale": f"Module not adopted -- ${revenue:,.0f} potential ARR",
-            })
-        elif adopted and usage_pct < LOW_ADOPTION_THRESHOLD and fraction > 0:
-            # Already adopted but underutilised -- focus on enablement, not expansion
-            pass  # Skip -- needs enablement, not a sales motion
-
-    return opportunities
-
-
-def estimate_department_expansion_revenue(
-    arr: float,
-    current_departments: List[str],
-    potential_departments: List[str],
-    segment: str,
-) -> List[Dict[str, Any]]:
-    """Estimate revenue from expanding to new departments."""
-    opportunities: List[Dict[str, Any]] = []
-    current_set = {d.lower() for d in current_departments}
-    per_dept_estimate = safe_divide(arr, max(len(current_departments), 1))
-
-    for dept in potential_departments:
-        if dept.lower() not in current_set:
-            # Estimate each new department at the average per-department ARR
-            revenue = round(per_dept_estimate * 0.8, 0)  # Slight discount for new dept
-            opportunities.append({
-                "department": dept,
-                "type": "expansion",
-                "estimated_revenue": revenue,
-                "effort": "high",
-                "rationale": f"Expand to {dept} department -- est. ${revenue:,.0f} ARR",
-            })
-
-    return opportunities
-
-
-# ---------------------------------------------------------------------------
-# Priority Scoring
-# ---------------------------------------------------------------------------
-
-
-def priority_score(revenue: float, effort: str) -> float:
-    """Calculate priority score (higher = better).
-
-    Favours high revenue with low effort.
-    """
-    effort_multiplier = {"low": 3.0, "medium": 2.0, "high": 1.0}
-    mult = effort_multiplier.get(effort.lower(), 1.0)
-    # Normalise revenue to a 0-100 scale (assume max single opportunity is $200k)
-    rev_score = clamp(safe_divide(revenue, 2000.0))  # $200k => 100
-    return round(rev_score * mult, 1)
-
-
-# ---------------------------------------------------------------------------
-# Main Analysis
-# ---------------------------------------------------------------------------
-
-
-def analyse_expansion(customer: Dict[str, Any]) -> Dict[str, Any]:
-    """Analyse expansion opportunities for a single customer."""
-    arr = customer.get("arr", 0)
-    segment = customer.get("segment", "mid-market").lower()
-    contract = customer.get("contract", {})
-    product_usage = customer.get("product_usage", {})
-    departments = customer.get("departments", {})
-
-    all_opportunities: List[Dict[str, Any]] = []
-
-    # 1. Seat expansion
-    licensed = contract.get("licensed_seats", 0)
-    active = contract.get("active_seats", 0)
-    seat_rev, seat_rationale = estimate_seat_expansion_revenue(arr, licensed, active, segment)
-    if seat_rev > 0:
-        all_opportunities.append({
-            "type": "expansion",
-            "category": "seat_expansion",
-            "estimated_revenue": seat_rev,
-            "effort": "low",
-            "rationale": seat_rationale,
-            "priority_score": priority_score(seat_rev, "low"),
-        })
-
-    # 2. Tier upgrade
-    current_tier = contract.get("plan_tier", "").lower()
-    available_tiers = contract.get("available_tiers", [])
-    tier_rev, target_tier, tier_rationale = estimate_tier_upgrade_revenue(arr, current_tier, available_tiers)
-    if tier_rev > 0 and target_tier:
-        all_opportunities.append({
-            "type": "upsell",
-            "category": "tier_upgrade",
-            "target_tier": target_tier,
-            "estimated_revenue": tier_rev,
-            "effort": "medium",
-            "rationale": tier_rationale,
-            "priority_score": priority_score(tier_rev, "medium"),
-        })
-
-    # 3. Module cross-sell
-    module_opps = estimate_module_revenue(arr, product_usage)
-    for opp in module_opps:
-        opp["category"] = "module_cross_sell"
-        opp["priority_score"] = priority_score(opp["estimated_revenue"], opp["effort"])
-        all_opportunities.append(opp)
-
-    # 4. Department expansion
-    current_depts = departments.get("current", [])
-    potential_depts = departments.get("potential", [])
-    dept_opps = estimate_department_expansion_revenue(arr, current_depts, potential_depts, segment)
-    for opp in dept_opps:
-        opp["category"] = "department_expansion"
-        opp["priority_score"] = priority_score(opp["estimated_revenue"], opp["effort"])
-        all_opportunities.append(opp)
-
-    # Sort by priority score descending
-    all_opportunities.sort(key=lambda o: o["priority_score"], reverse=True)
-
-    # Adoption depth summary
-    total_modules = len(product_usage)
-    adopted_modules = sum(1 for m in product_usage.values() if m.get("adopted", False))
-    avg_usage = round(
-        safe_divide(
-            sum(m.get("usage_pct", 0) for m in product_usage.values() if m.get("adopted", False)),
-            max(adopted_modules, 1),
-        ),
-        1,
-    )
-
-    total_estimated_revenue = sum(o["estimated_revenue"] for o in all_opportunities)
-
-    return {
-        "customer_id": customer.get("customer_id", "unknown"),
-        "name": customer.get("name", "Unknown"),
-        "segment": segment,
-        "arr": arr,
-        "adoption_summary": {
-            "total_modules": total_modules,
-            "adopted_modules": adopted_modules,
-            "adoption_rate": round(safe_divide(adopted_modules, total_modules) * 100, 1) if total_modules > 0 else 0,
-            "avg_usage_pct": avg_usage,
-            "seat_utilisation": round(safe_divide(active, max(licensed, 1)) * 100, 1),
-            "current_tier": current_tier,
-            "departments_covered": len(current_depts),
-            "departments_potential": len(potential_depts),
-        },
-        "total_estimated_revenue": round(total_estimated_revenue, 0),
-        "opportunity_count": len(all_opportunities),
-        "opportunities": all_opportunities,
-    }
-
-
-# ---------------------------------------------------------------------------
-# Output Formatting
-# ---------------------------------------------------------------------------
+def verdict(results: List[Dict[str, Any]]) -> str:
+    act = [r for r in results if not r["scored"] or r.get("findings")]
+    n = sum(len(r["opportunities"]) for r in results)
+    if not act:
+        return f"PASS: {len(results)} customers read, none unscored or not expansion-ready ({n} opportunities listed for follow-up)"
+    return f"FIX {len(act)} of {len(results)} customers are unscored or not expansion-ready ({n} opportunities listed)"
 
 
 def format_text(results: List[Dict[str, Any]]) -> str:
-    """Format results as human-readable text."""
-    lines: List[str] = []
-    lines.append("=" * 72)
-    lines.append("EXPANSION OPPORTUNITY REPORT")
-    lines.append("=" * 72)
-    lines.append("")
-
-    total_rev = sum(r["total_estimated_revenue"] for r in results)
-    total_opps = sum(r["opportunity_count"] for r in results)
-
-    lines.append(f"Portfolio Summary: {len(results)} customers")
-    lines.append(f"  Total Expansion Revenue Potential: ${total_rev:,.0f}")
-    lines.append(f"  Total Opportunities Identified:    {total_opps}")
-    lines.append("")
-
-    # Sort customers by total estimated revenue descending
-    sorted_results = sorted(results, key=lambda r: r["total_estimated_revenue"], reverse=True)
-
-    for r in sorted_results:
-        lines.append("-" * 72)
-        lines.append(f"Customer: {r['name']} ({r['customer_id']})")
-        lines.append(f"Segment:  {r['segment'].title()}  |  Current ARR: ${r['arr']:,.0f}")
-        lines.append(f"Total Expansion Potential: ${r['total_estimated_revenue']:,.0f}  ({r['opportunity_count']} opportunities)")
-        lines.append("")
-
-        adoption = r["adoption_summary"]
-        lines.append("  Adoption Summary:")
-        lines.append(f"    Modules Adopted:    {adoption['adopted_modules']}/{adoption['total_modules']} ({adoption['adoption_rate']}%)")
-        lines.append(f"    Avg Module Usage:   {adoption['avg_usage_pct']}%")
-        lines.append(f"    Seat Utilisation:   {adoption['seat_utilisation']}%")
-        lines.append(f"    Current Tier:       {adoption['current_tier'].title()}")
-        lines.append(f"    Departments:        {adoption['departments_covered']} active, {adoption['departments_potential']} potential")
-
+    out = [verdict(results), "", NOTE]
+    for r in sorted(results, key=lambda r: r.get("total_estimated_revenue", -1), reverse=True):
+        out.append("-" * 70)
+        out.append(f"{r['name']} ({r['customer_id']})  {r['segment'] or 'segment n/a'}  ARR {money(r['arr']) if r['arr'] is not None else 'not given'}")
+        if not r["scored"]:
+            out.append(f"  NOT SCORED: {r['reason']}")
+            continue
+        a = r["adoption"]
+        out.append(f"  Adoption: {a['modules_adopted']}/{a['modules_total']} modules, avg usage {a['avg_usage_pct']}%, seat utilisation {a['seat_utilisation_pct']}%")
+        for f in r["findings"]:
+            out.append(f"  - NOT EXPANSION-READY: {f['rule']}")
+            out.append(f"    Fix: {f['fix']}")
+        for o in r["opportunities"]:
+            out.append(f"  - {o['category']}: ~{money(o['estimated_revenue'])} ARR, effort {o['effort']}  <- {o['evidence']}")
+            out.append(f"    Fix: {o['fix']}")
+        if r["missing"]:
+            out.append(f"  Not provided (skipped, not guessed): {', '.join(r['missing'])}")
+        if r["skipped"]:
+            out.append(f"  Not modelled: {'; '.join(r['skipped'])}")
+        if r["invalid"]:
+            out.append(f"  Ignored invalid values: {'; '.join(r['invalid'])}")
         if r["opportunities"]:
-            lines.append("")
-            lines.append("  Opportunities (ranked by priority):")
-            for i, opp in enumerate(r["opportunities"], 1):
-                opp_type = opp.get("type", "unknown").title()
-                category = opp.get("category", "").replace("_", " ").title()
-                rev = opp["estimated_revenue"]
-                effort = opp.get("effort", "unknown").title()
-                pri = opp.get("priority_score", 0)
-                lines.append(f"    {i}. [{opp_type}] {category}")
-                lines.append(f"       Revenue: ${rev:,.0f}  |  Effort: {effort}  |  Priority: {pri}")
-                lines.append(f"       {opp.get('rationale', '')}")
-        else:
-            lines.append("")
-            lines.append("  No expansion opportunities identified at this time.")
-
-        lines.append("")
-
-    lines.append("=" * 72)
-    return "\n".join(lines)
-
-
-def format_json(results: List[Dict[str, Any]]) -> str:
-    """Format results as JSON."""
-    total_rev = sum(r["total_estimated_revenue"] for r in results)
-    total_opps = sum(r["opportunity_count"] for r in results)
-    output = {
-        "report": "expansion_opportunities",
-        "summary": {
-            "total_customers": len(results),
-            "total_estimated_revenue": total_rev,
-            "total_opportunities": total_opps,
-        },
-        "customers": sorted(results, key=lambda r: r["total_estimated_revenue"], reverse=True),
-    }
-    return json.dumps(output, indent=2)
-
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
+            out.append(f"  Total estimated: ~{money(r['total_estimated_revenue'])}")
+        if r["next_actions"]:
+            out.append("  Next actions:")
+            for i, x in enumerate(r["next_actions"], 1):
+                out.append(f"    {i}. {x}")
+    return "\n".join(out)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Score expansion opportunities with adoption analysis and revenue estimation."
-    )
-    parser.add_argument("input_file", help="Path to JSON file containing customer data")
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        dest="output_format",
-        help="Output format (default: text)",
-    )
-    args = parser.parse_args()
-
-    try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    customers = data.get("customers", [])
-    if not customers:
-        print("Error: No customer records found in input file.", file=sys.stderr)
-        sys.exit(1)
-
-    results = [analyse_expansion(c) for c in customers]
-
-    if args.output_format == "json":
-        print(format_json(results))
+    parser = add_standard_args(argparse.ArgumentParser(description="Find and rank expansion opportunities from the fields supplied."))
+    args, path = parse_args(parser)
+    customers = load_customers(path)
+    results = [analyse(c, i) for i, c in enumerate(customers, 1)]
+    if not any(r["scored"] for r in results):
+        die("no customer could be scored (" + "; ".join(f"{r['customer_id']}: {r['reason']}" for r in results[:3]) + ")")
+    if args.fmt == "json":
+        print(json.dumps({"report": "expansion_opportunities", "verdict": verdict(results), "note": NOTE,
+                          "summary": {"customers_read": len(results), "scored": sum(r["scored"] for r in results),
+                                      "total_opportunities": sum(len(r["opportunities"]) for r in results),
+                                      "total_estimated_revenue": sum(r.get("total_estimated_revenue", 0) for r in results)},
+                          "customers": results}, indent=2))
     else:
         print(format_text(results))
+    sys.exit(0 if verdict(results).startswith("PASS") else 1)
 
 
 if __name__ == "__main__":

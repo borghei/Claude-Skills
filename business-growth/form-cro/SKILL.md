@@ -1,9 +1,11 @@
 ---
 name: form-cro
 description: >
-  Form optimization for lead capture, contact, demo request, application, and
-  checkout forms. Covers field-cost analysis, multi-step form design, validation
-  UX, mobile optimization, and A/B testing frameworks.
+  Audits a form config for conversion friction (required-field count, high-friction
+  and enrichable fields, generic CTA, mobile, trust, validation), estimates the
+  abandonment cost of each field, and sizes an A/B test. Use when optimizing a
+  lead capture, contact, demo request, application or checkout form, deciding which
+  fields to cut, or planning a form experiment.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -401,53 +403,53 @@ Track these events in your analytics:
 
 ## Tool Reference
 
-### 1. form_scorer.py
-
-**Purpose:** Score a form against CRO best practices across field count, field types, CTA quality, mobile readiness, and trust signals.
+Run from the skill folder. Samples live in `assets/`: `sample_form.json` / `sample_fields.json` (sound), `flawed_*.json` (flawed), `malformed_*.json` (unusable). Replace them with your own file of the same shape.
 
 ```bash
-python scripts/form_scorer.py form_config.json
-python scripts/form_scorer.py form_config.json --json
+cd business-growth/form-cro
+python3 scripts/form_scorer.py assets/flawed_form.json
+python3 scripts/field_cost_analyzer.py assets/flawed_fields.json --monthly-visitors 5000 --current-rate 20 --value-per-lead 80
+python3 scripts/ab_test_calculator.py --baseline 25 --lift 10 --traffic 60
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `form_config.json` | Yes | JSON file with form fields, CTA, and context metadata |
-| `--json` | No | Output results as JSON |
+| Tool | Input | Flags |
+|------|-------|-------|
+| `form_scorer.py` | JSON file `{"form": {type, multi_step, fields[], cta, mobile_optimized, ...}}` (positional or `--input`) | `--format text\|json` (`--json` is an alias) |
+| `field_cost_analyzer.py` | JSON file `{"fields": [{label, type, required}]}` | `--format`, `--monthly-visitors`, `--current-rate` (percent), `--value-per-lead` |
+| `ab_test_calculator.py` | none | `--baseline` (percent), `--lift` (relative percent), `--traffic` (visitors/day), `--confidence` (default 95), `--max-days` (default 60), `--format` |
 
-### 2. field_cost_analyzer.py
+There are no defaults for visitors, rate or lead value. Dollar impact is printed only when all three are given.
 
-**Purpose:** Calculate the estimated abandonment cost of each form field and recommend fields to remove, keep, or make enrichable.
+### Exit codes
 
-```bash
-python scripts/field_cost_analyzer.py form_fields.json
-python scripts/field_cost_analyzer.py form_fields.json --json
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings: each quotes the input and gives a concrete fix |
+| 2 | Unusable input (missing file, bad JSON, empty fields, baseline 0 or 95+ with a lift that exceeds 100%, traffic 0, confidence out of range): one `BLOCKED:` line, no traceback |
+
+### Heuristics, not measurements
+
+The per-field drop percentages in `field_cost_analyzer.py` come from an internal heuristic table, and the dollar estimate assumes 70% of the drop from removed fields is recovered. Both are labelled as heuristics in the output. Treat them as a ranking aid, then confirm with your own field-level analytics. The A/B sample size is a standard two-proportion z-test at 80% power.
+
+### Real output (`form_scorer.py assets/flawed_form.json`, abridged)
+
+```
+Form type: demo
+Read: 7 fields (7 required)
+
+[HIGH] Field: "Phone number" (phone, required)
+  rule: high-friction field (heuristic)
+  fix:  set "Phone number" optional, or ask for it on a second step after the email is captured
+...
+[HIGH] CTA: "Submit"
+  rule: generic button text names no outcome
+  fix:  rewrite as "Book My Demo" (first person, states what the visitor gets)
+
+FIX 14 issues
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `form_fields.json` | Yes | JSON file with form fields and their types |
-| `--json` | No | Output results as JSON |
-| `--monthly-visitors` | No | Monthly form visitors for dollar impact estimate (default: 1000) |
-| `--current-rate` | No | Current form completion rate as percentage (default: 25) |
-| `--value-per-lead` | No | Dollar value per lead for ROI calculation (default: 50) |
-
-### 3. ab_test_calculator.py
-
-**Purpose:** Calculate A/B test sample size, duration, and statistical significance for form optimization experiments.
-
-```bash
-python scripts/ab_test_calculator.py --baseline 25 --lift 10 --traffic 500
-python scripts/ab_test_calculator.py --baseline 25 --lift 10 --traffic 500 --json
-```
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--baseline` | Yes | Current conversion rate as percentage (e.g., 25 for 25%) |
-| `--lift` | Yes | Minimum detectable lift as percentage (e.g., 10 for 10% relative lift) |
-| `--traffic` | Yes | Daily traffic (visitors per day to the form) |
-| `--confidence` | No | Confidence level as percentage (default: 95) |
-| `--json` | No | Output results as JSON |
+`field_cost_analyzer.py` on the flawed sample ends with `After cuts: 38.2% rate, +$72,800/mo` under the stated assumption; `ab_test_calculator.py` at 60 visitors/day reports 162 days needed and exits 1.
 
 ---
 

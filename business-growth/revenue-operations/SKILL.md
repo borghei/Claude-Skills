@@ -1,8 +1,11 @@
 ---
 name: revenue-operations
 description: >
-  Analyzes pipeline coverage, tracks forecast accuracy with MAPE, and calculates
-  GTM efficiency metrics for SaaS revenue optimization
+  Checks a sales pipeline export, forecast-vs-actual history and SaaS financials
+  against coverage, aging, concentration, MAPE/bias and GTM-efficiency rules, and
+  returns findings with the number to change. Use when reviewing pipeline health
+  before a forecast call, measuring forecast accuracy, or auditing Magic Number,
+  LTV:CAC, CAC payback, burn multiple, Rule of 40 and NDR for a board or QBR.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -39,23 +42,54 @@ Before running the analysis, settle the inputs below. When one is missing or vag
 
 - **Which analysis:** pipeline health, forecast accuracy, or GTM efficiency (selects the script and its input schema).
 - **Quota / target:** the number pipeline coverage and Magic Number are measured against.
-- **Data export readiness:** deals with stage/value/age/close-date, or forecast-vs-actual periods (the tools consume specific JSON; forecast trend needs 3+ periods).
+- **Data export readiness:** deals with stage/value/age/close-date, or forecast-vs-actual periods (the tools consume specific JSON; forecast trend needs 4+ periods).
 - **Company stage + sales motion:** seed vs growth, PLG vs enterprise (benchmarks vary widely by stage and motion).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Quick Start
 
+Run from this skill's folder. Each tool reads your JSON export (positional path or `--input`).
+
 ```bash
-# Analyze pipeline health and coverage
-python scripts/pipeline_analyzer.py --input assets/sample_pipeline_data.json --format text
-
-# Track forecast accuracy over multiple periods
-python scripts/forecast_accuracy_tracker.py assets/sample_forecast_data.json --format text
-
-# Calculate GTM efficiency metrics
-python scripts/gtm_efficiency_calculator.py assets/sample_gtm_data.json --format text
+python3 scripts/pipeline_analyzer.py assets/sample_pipeline_data.json
+python3 scripts/forecast_accuracy_tracker.py assets/sample_forecast_data.json
+python3 scripts/gtm_efficiency_calculator.py assets/sample_gtm_data.json --format json
 ```
+
+Real output of `python3 scripts/pipeline_analyzer.py assets/flawed_pipeline_data.json` (excerpt):
+
+```text
+Pipeline read: 17 of 17 deals (15 open, 2 won, 0 lost)
+Coverage: $1.75M open / $900.0K quota = 1.95x (target 3x (internal heuristic))
+Stage reach (snapshot proxy, not cohort conversion): Discovery->Qualification 12/17; Qualification->Proposal 9/12; Proposal->Negotiation 5/9; Negotiation->Closed Won 2/5
+
+Findings
+1. [high] coverage: open pipeline $1.75M vs quota $900.0K = 1.95x
+   Rule: 3x open pipeline / quota (internal heuristic; the right ratio is 1 / win rate)
+   Fix: Add $945.0K of qualified open pipeline to reach 3x, about 8 deals at your current average open-deal size; or re-base the quota if it is stale.
+2. [high] concentration: Horizon Telecom (D014): $900.0K = 51.3% of open pipeline
+   Rule: >40% high, >25% medium (internal heuristic)
+   Fix: Build pipeline so no single deal exceeds 25%: need $1.84M more open pipeline excluding Horizon Telecom, and give this deal an exec sponsor and a mutual close plan.
+3. [medium] aging: Vertex Solutions (D011) in Proposal: 95 days old, $110.0K
+...
+
+FIX 7 issues
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings. Yellow GTM metrics appear under "Watch" and do not fail. |
+| 1 | Findings: each quotes your value, the rule and threshold, and a concrete fix |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, no usable rows (one `BLOCKED:` line, no traceback) |
+
+All three accept `--format text|json` (`--json` is a legacy alias). Anything the input cannot support
+(no cycle length, no lost deals, zero denominators, fewer than 4 periods for a trend) is listed under
+"Not assessed" / "Not computed" and is never scored as 0 or filled with a default. All thresholds are
+internal rules of thumb and are labelled as such; the three samples in `assets/` are
+`sample_*` (exit 0), `flawed_*` (exit 1) and `malformed_*` (exit 2).
 
 ---
 
@@ -72,19 +106,19 @@ Analyzes sales pipeline health including coverage ratios, stage conversion rates
 
 ```bash
 # Text report (human-readable)
-python scripts/pipeline_analyzer.py --input pipeline.json --format text
+python3 scripts/pipeline_analyzer.py --input pipeline.json --format text
 
 # JSON output (for dashboards/integrations)
-python scripts/pipeline_analyzer.py --input pipeline.json --format json
+python3 scripts/pipeline_analyzer.py --input pipeline.json --format json
 ```
 
 **Key Metrics Calculated:**
-- **Pipeline Coverage Ratio** -- Total pipeline value / quota target (healthy: 3-4x)
+- **Pipeline Coverage Ratio** -- Total pipeline value / quota target (3x threshold, internal heuristic)
 - **Stage Conversion Rates** -- Stage-to-stage progression rates
-- **Sales Velocity** -- (Opportunities x Avg Deal Size x Win Rate) / Avg Sales Cycle
-- **Deal Aging** -- Flags deals exceeding 2x average cycle time per stage
+- **Sales Velocity** -- (Open deals x Avg Won Deal Size x Win Rate) / Avg Cycle; only when `lost_stages` and closed deals are present
+- **Deal Aging** -- Flags open deals older than 2x `average_cycle_days` (derived from won deals only if omitted)
 - **Concentration Risk** -- Warns when >40% of pipeline is in a single deal
-- **Coverage Gap Analysis** -- Identifies quarters with insufficient pipeline
+- **Quarter Coverage** -- Per-quarter coverage when `quarterly_quota` is given; past-due close dates when `as_of` (or `--as-of`) is given
 
 **Input Schema:**
 
@@ -93,6 +127,8 @@ python scripts/pipeline_analyzer.py --input pipeline.json --format json
   "quota": 500000,
   "stages": ["Discovery", "Qualification", "Proposal", "Negotiation", "Closed Won"],
   "average_cycle_days": 45,
+  "as_of": "2025-02-01",
+  "lost_stages": ["Closed Lost"],
   "deals": [
     {
       "id": "D001",
@@ -118,20 +154,19 @@ Tracks forecast accuracy over time using MAPE, detects systematic bias, analyzes
 
 ```bash
 # Track forecast accuracy
-python scripts/forecast_accuracy_tracker.py forecast_data.json --format text
+python3 scripts/forecast_accuracy_tracker.py forecast_data.json --format text
 
 # JSON output for trend analysis
-python scripts/forecast_accuracy_tracker.py forecast_data.json --format json
+python3 scripts/forecast_accuracy_tracker.py forecast_data.json --format json
 ```
 
 **Key Metrics Calculated:**
 - **MAPE** -- Mean Absolute Percentage Error: mean(|actual - forecast| / |actual|) x 100
 - **Forecast Bias** -- Over-forecasting (positive) vs under-forecasting (negative) tendency
-- **Weighted Accuracy** -- MAPE weighted by deal value for materiality
 - **Period Trends** -- Improving, stable, or declining accuracy over time
 - **Category Breakdown** -- Accuracy by rep, product, segment, or any custom dimension
 
-**Accuracy Ratings:**
+**Accuracy thresholds (internal heuristics, not published benchmarks; findings fire above 15% MAPE, 10% net bias, 25% on one rep/segment):**
 | Rating | MAPE Range | Interpretation |
 |--------|-----------|----------------|
 | Excellent | <10% | Highly predictable, data-driven process |
@@ -161,16 +196,16 @@ python scripts/forecast_accuracy_tracker.py forecast_data.json --format json
 Calculates core SaaS GTM efficiency metrics with industry benchmarking, ratings, and improvement recommendations.
 
 **Input:** JSON file with revenue, cost, and customer metrics
-**Output:** Magic Number, LTV:CAC, CAC Payback, Burn Multiple, Rule of 40, NDR with ratings
+**Output:** Magic Number, LTV:CAC, CAC Payback, Burn Multiple, Rule of 40, NDR with Green/Yellow/Red against rule-of-thumb thresholds (no percentile claims). Only Red is a finding. Missing fields are derived where possible (net new ARR from current - prior ARR) and reported as derived.
 
 **Usage:**
 
 ```bash
 # Calculate all GTM efficiency metrics
-python scripts/gtm_efficiency_calculator.py gtm_data.json --format text
+python3 scripts/gtm_efficiency_calculator.py gtm_data.json --format text
 
 # JSON output for dashboards
-python scripts/gtm_efficiency_calculator.py gtm_data.json --format json
+python3 scripts/gtm_efficiency_calculator.py gtm_data.json --format json
 ```
 
 **Key Metrics Calculated:**
@@ -223,7 +258,7 @@ Use this workflow for your weekly pipeline inspection cadence.
 
 1. **Generate pipeline report:**
    ```bash
-   python scripts/pipeline_analyzer.py --input current_pipeline.json --format text
+   python3 scripts/pipeline_analyzer.py --input current_pipeline.json --format text
    ```
 
 2. **Review key indicators:**
@@ -242,7 +277,7 @@ Use monthly or quarterly to evaluate and improve forecasting discipline.
 
 1. **Generate accuracy report:**
    ```bash
-   python scripts/forecast_accuracy_tracker.py forecast_history.json --format text
+   python3 scripts/forecast_accuracy_tracker.py forecast_history.json --format text
    ```
 
 2. **Analyze patterns:**
@@ -260,7 +295,7 @@ Use quarterly or during board prep to evaluate go-to-market efficiency.
 
 1. **Calculate efficiency metrics:**
    ```bash
-   python scripts/gtm_efficiency_calculator.py quarterly_data.json --format text
+   python3 scripts/gtm_efficiency_calculator.py quarterly_data.json --format text
    ```
 
 2. **Benchmark against targets:**
@@ -303,7 +338,7 @@ Combine all three tools for a comprehensive QBR analysis.
 | [Forecast Report Template](assets/forecast_report_template.md) | Forecast accuracy reporting and trend analysis |
 | [GTM Dashboard Template](assets/gtm_dashboard_template.md) | GTM efficiency dashboard for leadership review |
 | [Sample Pipeline Data](assets/sample_pipeline_data.json) | Example input for pipeline_analyzer.py |
-| [Expected Output](assets/expected_output.json) | Reference output from pipeline_analyzer.py |
+| [Flawed Pipeline Data](assets/flawed_pipeline_data.json) | Input that produces findings (exit 1) |
 
 ---
 
@@ -314,13 +349,14 @@ Combine all three tools for a comprehensive QBR analysis.
 Analyzes sales pipeline health including coverage ratios, stage conversion rates, sales velocity, deal aging risks, and concentration risks.
 
 ```bash
-python scripts/pipeline_analyzer.py --input pipeline.json --format text
-python scripts/pipeline_analyzer.py --input pipeline.json --format json
+python3 scripts/pipeline_analyzer.py --input pipeline.json --format text
+python3 scripts/pipeline_analyzer.py --input pipeline.json --format json
 ```
 
 | Flag | Type | Description |
 |------|------|-------------|
-| `--input` | required | Path to JSON file with deals, quota, and stage configuration |
+| `--input` or positional | required | Path to JSON file with deals, quota, and stage configuration |
+| `--as-of` | optional | YYYY-MM-DD date for past-due close-date checks |
 | `--format` | optional | Output format: `text` (default) or `json` |
 
 ### 2. forecast_accuracy_tracker.py
@@ -328,8 +364,8 @@ python scripts/pipeline_analyzer.py --input pipeline.json --format json
 Tracks forecast accuracy over time using MAPE, detects systematic bias, analyzes trends, and provides category-level breakdowns.
 
 ```bash
-python scripts/forecast_accuracy_tracker.py forecast_data.json --format text
-python scripts/forecast_accuracy_tracker.py forecast_data.json --format json
+python3 scripts/forecast_accuracy_tracker.py forecast_data.json --format text
+python3 scripts/forecast_accuracy_tracker.py forecast_data.json --format json
 ```
 
 | Flag | Type | Description |
@@ -342,8 +378,8 @@ python scripts/forecast_accuracy_tracker.py forecast_data.json --format json
 Calculates core SaaS GTM efficiency metrics with industry benchmarking, ratings, and improvement recommendations.
 
 ```bash
-python scripts/gtm_efficiency_calculator.py gtm_data.json --format text
-python scripts/gtm_efficiency_calculator.py gtm_data.json --format json
+python3 scripts/gtm_efficiency_calculator.py gtm_data.json --format text
+python3 scripts/gtm_efficiency_calculator.py gtm_data.json --format json
 ```
 
 | Flag | Type | Description |
@@ -375,7 +411,7 @@ python scripts/gtm_efficiency_calculator.py gtm_data.json --format json
 - LTV:CAC ratio exceeds 3:1 with CAC payback under 18 months
 - Rule of 40 score exceeds 40% (revenue growth % + FCF margin %)
 - Net Dollar Retention exceeds 110% driven by expansion revenue
-- Deal slippage rate drops below 30% (improved from 2024 industry average of 44%)
+- Deal slippage rate drops below 30% (set your own baseline from your last four quarters)
 
 ---
 
@@ -385,7 +421,7 @@ python scripts/gtm_efficiency_calculator.py gtm_data.json --format json
 
 **Out of scope:** CRM system administration or data extraction (tools consume JSON exports), deal-level sales coaching (tools flag deals but do not prescribe sales tactics), marketing attribution modeling, customer success health scoring (use customer-success-manager skill), and real-time pipeline monitoring. Tools analyze point-in-time snapshots; continuous monitoring requires integration with CRM/BI platforms.
 
-**Limitations:** Benchmarks are based on aggregate SaaS industry data and vary by company stage (seed, Series A-C, growth, public), vertical, and sales motion (PLG vs enterprise). Pipeline analysis assumes deal data includes accurate stage, value, age, and close date fields. Forecast accuracy requires minimum 3 periods for trend analysis. GTM metrics require accurate financial data that may not be available in early-stage companies.
+**Limitations:** Benchmarks are based on aggregate SaaS industry data and vary by company stage (seed, Series A-C, growth, public), vertical, and sales motion (PLG vs enterprise). Pipeline analysis assumes deal data includes accurate stage, value, age, and close date fields. Forecast accuracy requires minimum 4 periods for trend analysis (fewer than 3 is flagged as anecdotal). GTM metrics require accurate financial data that may not be available in early-stage companies.
 
 ---
 

@@ -1,0 +1,13 @@
+{"schema":1,"runs":[
+{"tool":"scripts/revenue_waterfall_analyzer.py","args":["assets/sample_revenue.json"],"exit":0},
+{"tool":"scripts/revenue_waterfall_analyzer.py","args":["assets/flawed_revenue.json"],"exit":1},
+{"tool":"scripts/revenue_waterfall_analyzer.py","args":["assets/malformed_revenue.json"],"exit":2},
+{"tool":"scripts/revenue_waterfall_analyzer.py","args":["assets/flawed_revenue.json","--format","json"],"exit":1,"json":true},
+{"tool":"scripts/pipeline_coverage_calculator.py","args":["assets/sample_pipeline.json"],"exit":0},
+{"tool":"scripts/pipeline_coverage_calculator.py","args":["assets/flawed_pipeline.json"],"exit":1},
+{"tool":"scripts/pipeline_coverage_calculator.py","args":["assets/malformed_pipeline.json"],"exit":2},
+{"tool":"scripts/pipeline_coverage_calculator.py","args":["assets/flawed_pipeline.json","--format","json"],"exit":1,"json":true},
+{"tool":"scripts/sales_efficiency_scorer.py","args":["assets/sample_sales.json"],"exit":0},
+{"tool":"scripts/sales_efficiency_scorer.py","args":["assets/flawed_sales.json"],"exit":1},
+{"tool":"scripts/sales_efficiency_scorer.py","args":["assets/malformed_sales.json"],"exit":2},
+{"tool":"scripts/sales_efficiency_scorer.py","args":["assets/flawed_sales.json","--format","json"],"exit":1,"json":true}]}

@@ -2,17 +2,19 @@
 """
 Twitter/X Growth Tracker
 
-Tracks follower growth, engagement rates, and identifies best posting times
-from analytics data. Supports daily, weekly, and monthly period analysis.
+Reads a daily analytics CSV and compares each period with YOUR previous
+period: follower growth, engagement rate, posting frequency. No outside
+benchmarks are applied.
 
-Expected CSV columns: date, followers, impressions, engagements, likes,
-  retweets, replies, tweets_posted, profile_visits
+Columns: date, followers (required); impressions, engagements, likes,
+retweets, replies, tweets_posted, profile_visits (optional; reported as
+missing when absent, never scored as zero). Lines starting with '#' ignored.
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python growth_tracker.py analytics.csv
-    python growth_tracker.py analytics.csv --period monthly
-    python growth_tracker.py analytics.csv --format json
-    python growth_tracker.py analytics.csv --compare-periods
+    python3 growth_tracker.py analytics.csv
+    python3 growth_tracker.py analytics.csv --period monthly --format json
 """
 
 import argparse
@@ -22,342 +24,231 @@ import statistics
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
+
+MIN_DAYS = 7                 # heuristic: fewer days is not a trend
+ER_DROP = 20.0               # heuristic: flag engagement-rate drop >= 20% vs previous period
+NUM = ["impressions", "engagements", "likes", "retweets", "replies", "tweets_posted", "profile_visits"]
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
-def parse_date(date_str: str) -> Optional[datetime]:
-    """Parse date from common formats."""
-    if not date_str or date_str.strip() == "":
-        return None
+class InputError(Exception):
+    pass
+
+
+def parse_date(s: str) -> Optional[datetime]:
     for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y"):
         try:
-            return datetime.strptime(date_str.strip(), fmt)
+            return datetime.strptime((s or "").strip(), fmt)
         except ValueError:
             continue
     return None
 
 
-def safe_int(val: str, default: int = 0) -> int:
+def to_int(v) -> Optional[int]:
     try:
-        return int(float(val))
+        return int(float(str(v).replace(",", "").strip()))
     except (ValueError, TypeError):
-        return default
+        return None
 
 
-def load_analytics(filepath: str) -> List[Dict[str, Any]]:
-    """Load analytics data from CSV."""
-    data = []
-    with open(filepath, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            dt = parse_date(row.get("date", ""))
-            if not dt:
-                continue
-            entry = {
-                "date": dt,
-                "followers": safe_int(row.get("followers", "0")),
-                "impressions": safe_int(row.get("impressions", "0")),
-                "engagements": safe_int(row.get("engagements", "0")),
-                "likes": safe_int(row.get("likes", "0")),
-                "retweets": safe_int(row.get("retweets", "0")),
-                "replies": safe_int(row.get("replies", "0")),
-                "tweets_posted": safe_int(row.get("tweets_posted", "0")),
-                "profile_visits": safe_int(row.get("profile_visits", "0")),
-            }
-            data.append(entry)
-    return sorted(data, key=lambda x: x["date"])
+def load(path: str) -> Dict[str, Any]:
+    try:
+        with open(path, "r", newline="", encoding="utf-8") as f:
+            lines = [ln for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
+    except FileNotFoundError:
+        raise InputError(f"file not found: {path}")
+    except (UnicodeDecodeError, OSError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not lines:
+        raise InputError("file is empty")
+    reader = csv.DictReader(lines)
+    cols = [c.strip().lower() for c in (reader.fieldnames or [])]
+    reader.fieldnames = cols
+    if "date" not in cols or "followers" not in cols:
+        raise InputError("missing required column(s): date, followers; found: " + ", ".join(cols))
+    rows, skipped = [], 0
+    for r in reader:
+        dt, fol = parse_date(r.get("date", "")), to_int(r.get("followers"))
+        if dt is None or fol is None or fol <= 0:
+            skipped += 1
+            continue
+        e = {"date": dt, "followers": fol}
+        for c in NUM:
+            e[c] = to_int(r.get(c)) if c in cols else None
+        rows.append(e)
+    rows.sort(key=lambda x: x["date"])
+    if len({r["date"] for r in rows}) < MIN_DAYS:
+        raise InputError(f"need at least {MIN_DAYS} dated rows with followers, found {len(rows)}")
+    return {"rows": rows, "skipped": skipped, "missing": [c for c in NUM if c not in cols]}
 
 
-def group_by_period(data: List[Dict], period: str) -> Dict[str, List[Dict]]:
-    """Group data entries by period."""
-    groups = defaultdict(list)
-    for entry in data:
-        dt = entry["date"]
-        if period == "daily":
-            key = dt.strftime("%Y-%m-%d")
+def group(rows, period):
+    g = defaultdict(list)
+    for r in rows:
+        d = r["date"]
+        if period == "monthly":
+            k = d.strftime("%Y-%m")
         elif period == "weekly":
-            # Start of week (Monday)
-            start = dt - timedelta(days=dt.weekday())
-            key = f"{start.strftime('%Y-%m-%d')} to {(start + timedelta(days=6)).strftime('%Y-%m-%d')}"
-        elif period == "monthly":
-            key = dt.strftime("%Y-%m")
+            s = d - timedelta(days=d.weekday())
+            k = f"{s:%Y-%m-%d} to {s + timedelta(days=6):%Y-%m-%d}"
         else:
-            key = dt.strftime("%Y-%m-%d")
-        groups[key].append(entry)
-    return dict(sorted(groups.items()))
+            k = d.strftime("%Y-%m-%d")
+        g[k].append(r)
+    return dict(sorted(g.items()))
 
 
-def calculate_period_metrics(entries: List[Dict]) -> Dict[str, Any]:
-    """Calculate aggregate metrics for a period."""
-    if not entries:
-        return {}
+def total(entries, col):
+    vals = [e[col] for e in entries if e[col] is not None]
+    return sum(vals) if vals else None
 
-    followers_start = entries[0]["followers"]
-    followers_end = entries[-1]["followers"]
-    follower_growth = followers_end - followers_start
 
-    total_impressions = sum(e["impressions"] for e in entries)
-    total_engagements = sum(e["engagements"] for e in entries)
-    total_likes = sum(e["likes"] for e in entries)
-    total_retweets = sum(e["retweets"] for e in entries)
-    total_replies = sum(e["replies"] for e in entries)
-    total_tweets = sum(e["tweets_posted"] for e in entries)
-    total_profile_visits = sum(e["profile_visits"] for e in entries)
-
-    eng_rate = (total_engagements / total_impressions * 100) if total_impressions > 0 else 0
-
-    # Per-tweet metrics
-    per_tweet_impressions = total_impressions / total_tweets if total_tweets > 0 else 0
-    per_tweet_engagements = total_engagements / total_tweets if total_tweets > 0 else 0
-
-    # Follower conversion rate (profile visits to followers)
-    conversion_rate = (follower_growth / total_profile_visits * 100) if total_profile_visits > 0 and follower_growth > 0 else 0
-
+def metrics(entries, prev_followers):
+    start = prev_followers if prev_followers is not None else entries[0]["followers"]
+    end = entries[-1]["followers"]
+    imp, eng = total(entries, "impressions"), total(entries, "engagements")
+    tw, pv = total(entries, "tweets_posted"), total(entries, "profile_visits")
     return {
-        "days": len(entries),
-        "followers_start": followers_start,
-        "followers_end": followers_end,
-        "follower_growth": follower_growth,
-        "follower_growth_pct": round(follower_growth / followers_start * 100, 2) if followers_start > 0 else 0,
-        "total_impressions": total_impressions,
-        "total_engagements": total_engagements,
-        "engagement_rate": round(eng_rate, 2),
-        "total_likes": total_likes,
-        "total_retweets": total_retweets,
-        "total_replies": total_replies,
-        "total_tweets_posted": total_tweets,
-        "total_profile_visits": total_profile_visits,
-        "per_tweet_impressions": round(per_tweet_impressions, 0),
-        "per_tweet_engagements": round(per_tweet_engagements, 1),
-        "profile_conversion_rate": round(conversion_rate, 2),
+        "days": len(entries), "followers_start": start, "followers_end": end,
+        "follower_growth": end - start,
+        "follower_growth_pct": round((end - start) / start * 100, 2),
+        "impressions": imp, "engagements": eng, "tweets_posted": tw, "profile_visits": pv,
+        "engagement_rate": round(eng / imp * 100, 2) if imp and eng is not None else None,
+        "followers_per_100_profile_visits": round((end - start) / pv * 100, 1) if pv and end > start else None,
     }
 
 
-def calculate_growth_trajectory(data: List[Dict]) -> Dict[str, Any]:
-    """Calculate growth trends and projections."""
-    if len(data) < 2:
-        return {"trend": "insufficient_data"}
-
-    followers = [(e["date"], e["followers"]) for e in data if e["followers"] > 0]
-    if len(followers) < 2:
-        return {"trend": "insufficient_data"}
-
-    # Daily growth rates
-    daily_growth = []
-    for i in range(1, len(followers)):
-        days_diff = (followers[i][0] - followers[i-1][0]).days
-        if days_diff > 0 and followers[i-1][1] > 0:
-            growth = (followers[i][1] - followers[i-1][1]) / days_diff
-            daily_growth.append(growth)
-
-    if not daily_growth:
-        return {"trend": "flat"}
-
-    avg_daily = statistics.mean(daily_growth)
-    recent_daily = statistics.mean(daily_growth[-7:]) if len(daily_growth) >= 7 else avg_daily
-
-    current = followers[-1][1]
-    # Projections
-    days_to_next_milestone = None
-    milestones = [100, 500, 1000, 5000, 10000, 25000, 50000, 100000]
-    next_milestone = None
-    for m in milestones:
-        if current < m:
-            next_milestone = m
-            if recent_daily > 0:
-                days_to_next_milestone = int((m - current) / recent_daily)
-            break
-
-    # Trend direction
-    if len(daily_growth) >= 14:
-        first_half = statistics.mean(daily_growth[:len(daily_growth)//2])
-        second_half = statistics.mean(daily_growth[len(daily_growth)//2:])
-        if second_half > first_half * 1.1:
-            trend = "accelerating"
-        elif second_half < first_half * 0.9:
-            trend = "decelerating"
-        else:
-            trend = "steady"
-    else:
-        trend = "steady"
-
-    return {
-        "trend": trend,
-        "avg_daily_growth": round(avg_daily, 1),
-        "recent_daily_growth": round(recent_daily, 1),
-        "current_followers": current,
-        "next_milestone": next_milestone,
-        "days_to_milestone": days_to_next_milestone,
-        "projected_30d": int(current + recent_daily * 30),
-        "projected_90d": int(current + recent_daily * 90),
-    }
+def trajectory(rows):
+    pts = [(r["date"], r["followers"]) for r in rows]
+    diffs = []
+    for (d0, f0), (d1, f1) in zip(pts, pts[1:]):
+        n = (d1 - d0).days
+        if n > 0:
+            diffs.append((f1 - f0) / n)
+    if len(diffs) < MIN_DAYS - 1:
+        return None
+    recent = statistics.mean(diffs[-7:])
+    cur = pts[-1][1]
+    return {"current": cur, "avg_daily": round(statistics.mean(diffs), 1), "recent_daily": round(recent, 1),
+            "projected_30d_linear": int(cur + recent * 30),
+            "note": "linear extrapolation of the last 7 daily changes; not a forecast"}
 
 
-def find_best_posting_patterns(data: List[Dict]) -> Dict[str, Any]:
-    """Identify best posting frequency and patterns."""
-    if not data:
-        return {}
-
-    # Correlation between tweets posted and engagement
-    daily_data = [(e["tweets_posted"], e["engagements"], e["impressions"]) for e in data if e["tweets_posted"] > 0]
-
-    frequency_buckets = defaultdict(list)
-    for tweets, eng, imp in daily_data:
-        eng_rate = (eng / imp * 100) if imp > 0 else 0
-        if tweets <= 1:
-            frequency_buckets["1 tweet/day"].append(eng_rate)
-        elif tweets <= 3:
-            frequency_buckets["2-3 tweets/day"].append(eng_rate)
-        elif tweets <= 5:
-            frequency_buckets["4-5 tweets/day"].append(eng_rate)
-        else:
-            frequency_buckets["6+ tweets/day"].append(eng_rate)
-
-    freq_analysis = {}
-    for bucket, rates in frequency_buckets.items():
-        if rates:
-            freq_analysis[bucket] = {
-                "days": len(rates),
-                "avg_engagement_rate": round(statistics.mean(rates), 2),
-            }
-
-    # Best day of week
-    dow_data = defaultdict(list)
-    for e in data:
-        day = e["date"].strftime("%A")
-        if e["impressions"] > 0:
-            eng_rate = e["engagements"] / e["impressions"] * 100
-            dow_data[day].append(eng_rate)
-
-    day_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    dow_analysis = {}
-    for day in day_order:
-        if day in dow_data:
-            dow_analysis[day] = {
-                "avg_engagement_rate": round(statistics.mean(dow_data[day]), 2),
-                "days_sampled": len(dow_data[day]),
-            }
-
-    return {
-        "posting_frequency": freq_analysis,
-        "day_of_week": dow_analysis,
-    }
+def patterns(rows):
+    freq, dow = defaultdict(list), defaultdict(list)
+    for e in rows:
+        if e["impressions"] and e["engagements"] is not None:
+            rate = e["engagements"] / e["impressions"] * 100
+            dow[e["date"].strftime("%A")].append(rate)
+            if e["tweets_posted"]:
+                b = "1/day" if e["tweets_posted"] == 1 else "2-3/day" if e["tweets_posted"] <= 3 else "4+/day"
+                freq[b].append(rate)
+    f = lambda g: {k: {"days": len(v), "avg_engagement_rate": round(statistics.mean(v), 2)} for k, v in g.items()}
+    return {"posting_frequency": f(freq), "day_of_week": {d: f(dow)[d] for d in DAYS if d in dow}}
 
 
-def format_number(n: int) -> str:
-    if n >= 1_000_000:
-        return f"{n/1_000_000:.1f}M"
-    elif n >= 1_000:
-        return f"{n/1_000:.1f}K"
-    return str(n)
+def find(periods):
+    """Compare each of the last three periods with the one before it."""
+    keys = list(periods)
+    out = []
+    for idx in range(max(1, len(keys) - 3), len(keys)):
+        cur_k, prev_k = keys[idx], keys[idx - 1]
+        cur, prev = periods[cur_k], periods[prev_k]
+        out.extend(compare(cur_k, prev_k, cur, prev))
+    return out
 
 
-def print_human(period_data: Dict[str, Dict], trajectory: Dict,
-                patterns: Dict, period_type: str) -> None:
-    """Print growth report in human-readable format."""
-    print("=" * 65)
-    print(f"  X/Twitter Growth Report ({period_type})")
-    print("=" * 65)
-
-    # Trajectory
-    t = trajectory
-    if t.get("trend") != "insufficient_data":
-        print(f"\n  --- Growth Trajectory ---")
-        print(f"  Current Followers:   {format_number(t['current_followers'])}")
-        print(f"  Trend:               {t['trend']}")
-        print(f"  Avg Daily Growth:    {t['avg_daily_growth']:+.1f} followers/day")
-        print(f"  Recent Daily Growth: {t['recent_daily_growth']:+.1f} followers/day")
-        print(f"  30-Day Projection:   {format_number(t['projected_30d'])}")
-        print(f"  90-Day Projection:   {format_number(t['projected_90d'])}")
-        if t.get("next_milestone"):
-            days = t["days_to_milestone"]
-            if days and days > 0:
-                print(f"  Next Milestone:      {format_number(t['next_milestone'])} (est. {days} days)")
-
-    # Period breakdown
-    print(f"\n  --- Period Breakdown ---")
-    print(f"  {'Period':<22} {'Followers':>10} {'Growth':>8} {'Eng Rate':>9} {'Tweets':>7} {'Impressions':>12}")
-    print(f"  {'-'*22} {'-'*10} {'-'*8} {'-'*9} {'-'*7} {'-'*12}")
-
-    for period_key, metrics in period_data.items():
-        growth_str = f"{metrics['follower_growth']:+,}"
-        print(f"  {period_key:<22} {metrics['followers_end']:>10,} {growth_str:>8} "
-              f"{metrics['engagement_rate']:>8.2f}% {metrics['total_tweets_posted']:>7} "
-              f"{format_number(metrics['total_impressions']):>12}")
-
-    # Posting patterns
-    freq = patterns.get("posting_frequency", {})
-    if freq:
-        print(f"\n  --- Posting Frequency Impact ---")
-        for bucket, stats in sorted(freq.items()):
-            bar = "#" * max(1, int(stats["avg_engagement_rate"] * 3))
-            print(f"  {bucket:<20} {stats['avg_engagement_rate']:.2f}% eng (n={stats['days']})  {bar}")
-
-    dow = patterns.get("day_of_week", {})
-    if dow:
-        print(f"\n  --- Day of Week Performance ---")
-        for day, stats in dow.items():
-            bar = "#" * max(1, int(stats["avg_engagement_rate"] * 3))
-            print(f"  {day:<12} {stats['avg_engagement_rate']:.2f}% eng  {bar}")
-
-    # Health assessment
-    print(f"\n  --- Assessment ---")
-    last_period = list(period_data.values())[-1] if period_data else {}
-    if last_period:
-        eng = last_period.get("engagement_rate", 0)
-        if eng >= 6:
-            print(f"  Engagement rate is excellent ({eng:.2f}%)")
-        elif eng >= 3:
-            print(f"  Engagement rate is good ({eng:.2f}%)")
-        elif eng >= 1:
-            print(f"  Engagement rate is average ({eng:.2f}%) - focus on content quality")
-        else:
-            print(f"  Engagement rate is low ({eng:.2f}%) - review content strategy")
-
-        growth_pct = last_period.get("follower_growth_pct", 0)
-        if growth_pct > 10:
-            print(f"  Strong follower growth ({growth_pct:.1f}%)")
-        elif growth_pct > 0:
-            print(f"  Positive follower growth ({growth_pct:.1f}%)")
-        elif growth_pct == 0:
-            print(f"  Flat follower growth - increase content volume or try new formats")
-        else:
-            print(f"  Follower decline ({growth_pct:.1f}%) - investigate content and engagement strategy")
-
-    print()
+def compare(cur_k, prev_k, cur, prev):
+    out = []
+    if cur["follower_growth"] < 0:
+        out.append({"rule": "follower-decline",
+                    "evidence": f"{cur_k}: followers {cur['followers_start']:,} -> {cur['followers_end']:,} "
+                                f"({cur['follower_growth']:+,})",
+                    "threshold": "net follower change below 0",
+                    "fix": f"Export the posts from {cur_k} and run: python3 scripts/tweet_analyzer.py <tweets.csv>; "
+                           "stop the format with the lowest engagement rate for two weeks."})
+    elif cur["follower_growth"] == 0 and cur["days"] >= 7:
+        out.append({"rule": "flat-growth",
+                    "evidence": f"{cur_k}: followers stayed at {cur['followers_end']:,} over {cur['days']} days",
+                    "threshold": "zero net change over 7+ days",
+                    "fix": "Put the best-performing post type from tweet_analyzer.py into this week's schedule 3 times."})
+    ce, pe = cur["engagement_rate"], prev["engagement_rate"]
+    if ce is not None and pe:
+        drop = (pe - ce) / pe * 100
+        if drop >= ER_DROP:
+            out.append({"rule": "engagement-rate-drop",
+                        "evidence": f"{prev_k}: {pe}% -> {cur_k}: {ce}% (-{drop:.0f}%)",
+                        "threshold": f"drop of {ER_DROP:.0f}% or more vs previous period (heuristic)",
+                        "fix": f"Re-run tweet_analyzer.py on the {cur_k} tweets and repeat the format with the highest rate; "
+                               "cut the lowest-rate format from the next 7 posts."})
+    ct, pt = cur["tweets_posted"], prev["tweets_posted"]
+    if ct is not None and pt and cur["days"] >= 7 and prev["days"] > 0:
+        # compare posts per day so a partial period is not read as a drop in pace
+        cpace, ppace = ct / cur["days"], pt / prev["days"]
+        if cpace < ppace * 0.5:
+            out.append({"rule": "posting-volume-drop",
+                        "evidence": f"{prev_k}: {pt} tweets in {prev['days']} days ({ppace:.1f}/day) -> "
+                                    f"{cur_k}: {ct} tweets in {cur['days']} days ({cpace:.1f}/day)",
+                        "threshold": "posts per day under half the previous period's pace (heuristic)",
+                        "fix": f"Schedule at least {round(ppace * cur['days'])} posts for the next {cur['days']} days "
+                               "(your previous pace)."})
+    return out
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Track follower growth, engagement rates, and best posting times"
-    )
-    parser.add_argument("file", help="CSV file with analytics data")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument("--period", choices=["daily", "weekly", "monthly"], default="weekly",
-                        help="Aggregation period (default: weekly)")
-    args = parser.parse_args()
-
-    data = load_analytics(args.file)
-    if not data:
-        print("Error: No valid analytics data found", file=sys.stderr)
-        sys.exit(1)
-
-    grouped = group_by_period(data, args.period)
-    period_metrics = {k: calculate_period_metrics(v) for k, v in grouped.items()}
-    trajectory = calculate_growth_trajectory(data)
-    patterns = find_best_posting_patterns(data)
-
-    if args.format == "json":
-        output = {
-            "period_type": args.period,
-            "periods": period_metrics,
-            "trajectory": trajectory,
-            "posting_patterns": patterns,
-        }
-        print(json.dumps(output, indent=2, default=str))
+    p = argparse.ArgumentParser(description="Track follower growth and engagement from a daily analytics CSV")
+    p.add_argument("file", help="CSV file with daily analytics")
+    p.add_argument("--format", choices=["text", "human", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--period", choices=["daily", "weekly", "monthly"], default="weekly")
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    try:
+        d = load(a.file)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    rows = d["rows"]
+    grouped = group(rows, a.period)
+    periods, prev_end = {}, None
+    for k, v in grouped.items():
+        periods[k] = metrics(v, prev_end)
+        prev_end = v[-1]["followers"]
+    findings = find(periods)
+    traj, pat = trajectory(rows), patterns(rows)
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    actions = [f["fix"] for f in findings][:3]
+    res = {"verdict": verdict, "period": a.period, "rows_read": len(rows), "rows_skipped": d["skipped"],
+           "columns_missing": d["missing"], "periods": periods, "trajectory": traj,
+           "posting_patterns": pat, "findings": findings, "next_actions": actions}
+    if fmt == "json":
+        print(json.dumps(res, indent=2))
     else:
-        print_human(period_metrics, trajectory, patterns, args.period)
+        out = [f"Read {a.file}: {len(rows)} days, {d['skipped']} skipped (bad date or followers)."]
+        if d["missing"]:
+            out.append("Columns absent (metrics shown as n/a, not zero): " + ", ".join(d["missing"]))
+        out.append(f"\n{'Period':<25}{'Followers':>10}{'Growth':>8}{'Eng%':>7}{'Tweets':>7}")
+        for k, m in periods.items():
+            er = f"{m['engagement_rate']:.2f}" if m["engagement_rate"] is not None else "n/a"
+            tw = m["tweets_posted"] if m["tweets_posted"] is not None else "n/a"
+            out.append(f"{k:<25}{m['followers_end']:>10,}{m['follower_growth']:>+8,}{er:>7}{tw:>7}")
+        if traj:
+            out.append(f"\nTrajectory: {traj['recent_daily']:+.1f} followers/day recently; "
+                       f"30-day linear projection {traj['projected_30d_linear']:,} ({traj['note']})")
+        if pat["posting_frequency"]:
+            out.append("Engagement by posting frequency: " + ", ".join(
+                f"{k} {v['avg_engagement_rate']}% (n={v['days']})" for k, v in sorted(pat["posting_frequency"].items())))
+        if findings:
+            out.append("\nFindings:")
+            for i, f in enumerate(findings, 1):
+                out.append(f"  {i}. {f['rule']}: {f['evidence']}\n     rule: {f['threshold']}\n     fix: {f['fix']}")
+            out.append("\nNext actions:")
+            for i, x in enumerate(actions, 1):
+                out.append(f"  {i}. {x}")
+        out.append(f"\n{verdict if findings else 'PASS: latest period holds up against the previous one'}")
+        print("\n".join(out))
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

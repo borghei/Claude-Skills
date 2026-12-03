@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aws Solution Architect - Claude Skills</title>
-  <meta name="description" content="Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda">
+  <meta name="description" content="Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/aws-solution-architect.html">
   <meta property="og:title" content="Aws Solution Architect - Claude Skills">
-  <meta property="og:description" content="Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda">
+  <meta property="og:description" content="Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/aws-solution-architect.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Aws Solution Architect", "description": "Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda, API Gateway, and DynamoDB.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/aws-solution-architect.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Aws Solution Architect", "description": "Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/aws-solution-architect.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Aws Solution Architect</h1>
-    <p class="page-subtitle">Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda, API Gateway, and DynamoDB.</p>
+    <p class="page-subtitle">Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">aws</span><span class="tag">serverless</span><span class="tag">cloudformation</span><span class="tag">cost-optimization</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Aws Solution Architect (Engineering domain).
 
-Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda, API Gateway, and DynamoDB.
+Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill.
 
 Design scalable, cost-effective AWS architectures for startups with infrastructure-as-code templates — recommend the right pattern, generate CloudFormation/CDK/Terraform, and optimize spend. - **Architecture design** — recommend serverless, three-tier, microservices, data-pipeline, GraphQL, IoT, or 
 
@@ -403,6 +405,7 @@ Design scalable, cost-effective AWS architectures for startups with infrastructu
 - Cost estimate as budget
 
 ## Frameworks &amp; Templates You Know
+- template; `--format json` gives machine output. Full parameters:
 - Templates straight to production
 
 ## How to Help
@@ -423,7 +426,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Aws Solution Architect (Engineering domain).
 
-Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda, API Gateway, and DynamoDB.
+Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill.
 
 Design scalable, cost-effective AWS architectures for startups with infrastructure-as-code templates — recommend the right pattern, generate CloudFormation/CDK/Terraform, and optimize spend. - **Architecture design** — recommend serverless, three-tier, microservices, data-pipeline, GraphQL, IoT, or 
 
@@ -433,6 +436,7 @@ Design scalable, cost-effective AWS architectures for startups with infrastructu
 - Cost estimate as budget
 
 ## Frameworks &amp; Templates You Know
+- template; `--format json` gives machine output. Full parameters:
 - Templates straight to production
 
 ## How to Help
@@ -494,35 +498,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start Workflow
 
-Each script is a command-line tool and an importable class. Every CLI prints an input template
-with `--example` and supports `--format json`. Full parameters:
+Each script is a command-line tool and an importable class. `--example` prints an input
+template; `--format json` gives machine output. Full parameters:
 [references/tool-reference.md](references/tool-reference.md).
 
 ```bash
-# 1. Pattern, service stack and rough monthly cost from requirements
-python scripts/architecture_designer.py --input assets/sample_input.json          # Modern Three-Tier
-python scripts/architecture_designer.py --input assets/sample_input.json --format json   # = assets/expected_output.json
+# 1. Pattern, service stack, rough monthly cost, and conflicts with your budget/team
+python3 scripts/architecture_designer.py assets/sample_input_fits.json
+python3 scripts/architecture_designer.py assets/flawed_input.json --format json
 
-# 2. Serverless IaC skeleton (SAM, CDK TypeScript or Terraform)
-python scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --format terraform --output /tmp/main.tf
+# 2. Serverless IaC skeleton (CloudFormation SAM, CDK TypeScript or Terraform)
+python3 scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --template terraform --output main.tf
 
 # 3. Savings from a resource inventory and current spend
-python scripts/cost_optimizer.py --resources assets/sample_resources.json --monthly-spend 2000
+python3 scripts/cost_optimizer.py assets/sample_resources.json --monthly-spend 2000
+```
+
+Real output of the third command (trimmed):
+
+```
+FIX 8 findings: potential savings $159.15/month of $2,000.00 (7.96%)
+Read: cloudwatch_log_groups, ec2_instances, elastic_ips, has_budget_alerts, ...
+Savings are heuristics (flat percentages of the costs you supplied), not AWS quotes.
+- [high] EC2: EC2 instances with &lt;10% CPU utilization: t3.large (8% CPU)
+    Fix: Stop or terminate idle instances, or downsize to smaller instance types (saves ~$30/month)
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Notes |
 |------|---------|-------|
-| `architecture_designer.py` | Recommend a pattern + service stack + cost estimate from requirements | `--example` prints the requirements fields |
-| `serverless_stack.py` | Generate CloudFormation (SAM) / CDK / Terraform serverless templates | `--app-name` must be lowercase letters, digits and hyphens; `--region` must look like `us-east-1` |
-| `cost_optimizer.py` | Analyze inventory + spend into prioritized savings recommendations | `--example` prints the inventory shape |
+| `architecture_designer.py` | Recommend a pattern + service stack + cost estimate, then check it against your budget and team | Requires `application_type` and `expected_users`; other missing fields are listed as assumed defaults. `--example` prints the shape |
+| `serverless_stack.py` | Generate CloudFormation (SAM) / CDK / Terraform serverless templates | `--app-name` lowercase letters, digits, hyphens; `--region` like `us-east-1`; `--template` picks the type |
+| `cost_optimizer.py` | Inventory + spend into prioritized savings findings | Needs a resources JSON with at least one known key and `--monthly-spend`. `--example` prints the shape |
 
-**Exit codes (all three):** `0` output written; `2` missing or invalid input file, invalid
-`--app-name` or `--region`. They are advisory: a costly design still exits 0.
+## Exit codes
 
-Cost figures are rough list-price ranges for comparing options, not a quote; price the final
-design in the AWS Pricing Calculator.
+| Code | `architecture_designer.py` | `cost_optimizer.py` | `serverless_stack.py` |
+|------|---------------------------|---------------------|-----------------------|
+| 0 | recommendation fits your budget and team | no findings | template generated |
+| 1 | conflicts found (budget, team fit) | savings or hygiene findings | not used |
+| 2 | missing/invalid input file, unknown `application_type`, non-positive numbers | unreadable file, no known keys, listed costs exceed `--monthly-spend` | invalid `--app-name` or `--region` |
+
+Text output starts with a verdict line (`PASS` or `FIX n ...`). Cost figures are heuristic
+list-price estimates for comparing options, not a quote; the optimizer&#x27;s savings are flat
+percentages of the costs you supply (30% for commitment pricing, 50% for downsizing idle
+instances). Price the final design in the AWS Pricing Calculator.
 
 **Done when:**
 1. The chosen pattern is justified against the requirements (traffic, data, team skills, budget), not only the designer&#x27;s pick.
@@ -550,7 +571,7 @@ design in the AWS Pricing Calculator.
 ## Files
 
 - `scripts/architecture_designer.py`, `scripts/serverless_stack.py`, `scripts/cost_optimizer.py` — the three CLIs above.
-- `assets/sample_input.json` and `assets/expected_output.json` (designer input and its JSON output), `assets/sample_resources.json` (optimizer input).
+- `assets/` — samples per exit code (`sample_input_fits.json`, `flawed_input.json`, `malformed_input.json`, `nonsense_input.json`, `sample_resources.json`, `clean_resources.json`, `malformed_resources.json`), `sample_input.json` + `expected_output.json`, and `contract.json`.
 - `references/` — workflow, patterns, service selection, best practices, tool reference.
 
 ## Reference Documentation
@@ -614,7 +635,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Aws Solution Architect&quot;**
-   - Description: &quot;Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda, API Gateway, and DynamoDB.&quot;
+   - Description: &quot;Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -670,35 +691,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start Workflow
 
-Each script is a command-line tool and an importable class. Every CLI prints an input template
-with `--example` and supports `--format json`. Full parameters:
+Each script is a command-line tool and an importable class. `--example` prints an input
+template; `--format json` gives machine output. Full parameters:
 [references/tool-reference.md](references/tool-reference.md).
 
 ```bash
-# 1. Pattern, service stack and rough monthly cost from requirements
-python scripts/architecture_designer.py --input assets/sample_input.json          # Modern Three-Tier
-python scripts/architecture_designer.py --input assets/sample_input.json --format json   # = assets/expected_output.json
+# 1. Pattern, service stack, rough monthly cost, and conflicts with your budget/team
+python3 scripts/architecture_designer.py assets/sample_input_fits.json
+python3 scripts/architecture_designer.py assets/flawed_input.json --format json
 
-# 2. Serverless IaC skeleton (SAM, CDK TypeScript or Terraform)
-python scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --format terraform --output /tmp/main.tf
+# 2. Serverless IaC skeleton (CloudFormation SAM, CDK TypeScript or Terraform)
+python3 scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --template terraform --output main.tf
 
 # 3. Savings from a resource inventory and current spend
-python scripts/cost_optimizer.py --resources assets/sample_resources.json --monthly-spend 2000
+python3 scripts/cost_optimizer.py assets/sample_resources.json --monthly-spend 2000
+```
+
+Real output of the third command (trimmed):
+
+```
+FIX 8 findings: potential savings $159.15/month of $2,000.00 (7.96%)
+Read: cloudwatch_log_groups, ec2_instances, elastic_ips, has_budget_alerts, ...
+Savings are heuristics (flat percentages of the costs you supplied), not AWS quotes.
+- [high] EC2: EC2 instances with &lt;10% CPU utilization: t3.large (8% CPU)
+    Fix: Stop or terminate idle instances, or downsize to smaller instance types (saves ~$30/month)
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Notes |
 |------|---------|-------|
-| `architecture_designer.py` | Recommend a pattern + service stack + cost estimate from requirements | `--example` prints the requirements fields |
-| `serverless_stack.py` | Generate CloudFormation (SAM) / CDK / Terraform serverless templates | `--app-name` must be lowercase letters, digits and hyphens; `--region` must look like `us-east-1` |
-| `cost_optimizer.py` | Analyze inventory + spend into prioritized savings recommendations | `--example` prints the inventory shape |
+| `architecture_designer.py` | Recommend a pattern + service stack + cost estimate, then check it against your budget and team | Requires `application_type` and `expected_users`; other missing fields are listed as assumed defaults. `--example` prints the shape |
+| `serverless_stack.py` | Generate CloudFormation (SAM) / CDK / Terraform serverless templates | `--app-name` lowercase letters, digits, hyphens; `--region` like `us-east-1`; `--template` picks the type |
+| `cost_optimizer.py` | Inventory + spend into prioritized savings findings | Needs a resources JSON with at least one known key and `--monthly-spend`. `--example` prints the shape |
 
-**Exit codes (all three):** `0` output written; `2` missing or invalid input file, invalid
-`--app-name` or `--region`. They are advisory: a costly design still exits 0.
+## Exit codes
 
-Cost figures are rough list-price ranges for comparing options, not a quote; price the final
-design in the AWS Pricing Calculator.
+| Code | `architecture_designer.py` | `cost_optimizer.py` | `serverless_stack.py` |
+|------|---------------------------|---------------------|-----------------------|
+| 0 | recommendation fits your budget and team | no findings | template generated |
+| 1 | conflicts found (budget, team fit) | savings or hygiene findings | not used |
+| 2 | missing/invalid input file, unknown `application_type`, non-positive numbers | unreadable file, no known keys, listed costs exceed `--monthly-spend` | invalid `--app-name` or `--region` |
+
+Text output starts with a verdict line (`PASS` or `FIX n ...`). Cost figures are heuristic
+list-price estimates for comparing options, not a quote; the optimizer&#x27;s savings are flat
+percentages of the costs you supply (30% for commitment pricing, 50% for downsizing idle
+instances). Price the final design in the AWS Pricing Calculator.
 
 **Done when:**
 1. The chosen pattern is justified against the requirements (traffic, data, team skills, budget), not only the designer&#x27;s pick.
@@ -726,7 +764,7 @@ design in the AWS Pricing Calculator.
 ## Files
 
 - `scripts/architecture_designer.py`, `scripts/serverless_stack.py`, `scripts/cost_optimizer.py` — the three CLIs above.
-- `assets/sample_input.json` and `assets/expected_output.json` (designer input and its JSON output), `assets/sample_resources.json` (optimizer input).
+- `assets/` — samples per exit code (`sample_input_fits.json`, `flawed_input.json`, `malformed_input.json`, `nonsense_input.json`, `sample_resources.json`, `clean_resources.json`, `malformed_resources.json`), `sample_input.json` + `expected_output.json`, and `contract.json`.
 - `references/` — workflow, patterns, service selection, best practices, tool reference.
 
 ## Reference Documentation
@@ -790,7 +828,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Aws Solution Architect&quot;**
-   - Description: &quot;Design AWS serverless architectures for startups with IaC. Use when designing serverless architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating to AWS across Lambda, API Gateway, and DynamoDB.&quot;
+   - Description: &quot;Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -850,21 +888,30 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/aws-solution-architect/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>Each script is a command-line tool and an importable class. Every CLI prints an input template
-with `--example` and supports `--format json`. Full parameters:
+  <h2>Quick Start</h2>Each script is a command-line tool and an importable class. `--example` prints an input
+template; `--format json` gives machine output. Full parameters:
 [references/tool-reference.md](references/tool-reference.md).
 
-<pre><code># 1. Pattern, service stack and rough monthly cost from requirements
-python scripts/architecture_designer.py --input assets/sample_input.json          # Modern Three-Tier
-python scripts/architecture_designer.py --input assets/sample_input.json --format json   # = assets/expected_output.json
+<pre><code># 1. Pattern, service stack, rough monthly cost, and conflicts with your budget/team
+python3 scripts/architecture_designer.py assets/sample_input_fits.json
+python3 scripts/architecture_designer.py assets/flawed_input.json --format json
 
-# 2. Serverless IaC skeleton (SAM, CDK TypeScript or Terraform)
-python scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --format terraform --output /tmp/main.tf
+# 2. Serverless IaC skeleton (CloudFormation SAM, CDK TypeScript or Terraform)
+python3 scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --template terraform --output main.tf
 
 # 3. Savings from a resource inventory and current spend
-python scripts/cost_optimizer.py --resources assets/sample_resources.json --monthly-spend 2000
+python3 scripts/cost_optimizer.py assets/sample_resources.json --monthly-spend 2000
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the third command (trimmed):
+
+<pre><code>FIX 8 findings: potential savings $159.15/month of $2,000.00 (7.96%)
+Read: cloudwatch_log_groups, ec2_instances, elastic_ips, has_budget_alerts, ...
+Savings are heuristics (flat percentages of the costs you supplied), not AWS quotes.
+- [high] EC2: EC2 instances with &lt;10% CPU utilization: t3.large (8% CPU)
+    Fix: Stop or terminate idle instances, or downsize to smaller instance types (saves ~$30/month)
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/aws-solution-architect/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Issue Quality Checker - Evaluate Jira issue quality against best practices.
+"""Issue Quality Checker - audit exported Jira issues for completeness.
 
-Reads a set of Jira issues and scores them for completeness, clarity, and
-adherence to team standards. Produces a quality report with actionable fixes.
+Each failed check quotes the issue and gives a concrete fix. Per-issue percent
+is an internal weighted heuristic (weights below); it is shown beside the
+failures that explain it.
 
 Usage:
-    python issue_quality_checker.py --issues issues.json
-    python issue_quality_checker.py --issues issues.json --json
-    python issue_quality_checker.py --example
+    python3 issue_quality_checker.py issues.json
+    python3 issue_quality_checker.py --issues issues.json --format json
+    python3 issue_quality_checker.py --example
+
+Exit codes: 0 every issue passes every check, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -15,330 +18,149 @@ import json
 import re
 import sys
 
-
-QUALITY_CHECKS = {
-    "has_summary": {"weight": 10, "description": "Issue has a non-empty summary"},
-    "summary_length": {"weight": 5, "description": "Summary is 10-80 characters (concise but descriptive)"},
-    "has_description": {"weight": 15, "description": "Issue has a non-empty description"},
-    "description_length": {"weight": 5, "description": "Description is at least 50 characters"},
-    "has_acceptance_criteria": {"weight": 15, "description": "Description contains acceptance criteria"},
-    "has_assignee": {"weight": 10, "description": "Issue is assigned to someone"},
-    "has_priority": {"weight": 5, "description": "Priority is set"},
-    "has_story_points": {"weight": 10, "description": "Story points are estimated (for stories)"},
-    "has_labels": {"weight": 5, "description": "At least one label is applied"},
-    "has_epic_link": {"weight": 10, "description": "Issue is linked to an epic"},
-    "has_sprint": {"weight": 5, "description": "Issue is assigned to a sprint"},
-    "no_vague_summary": {"weight": 5, "description": "Summary does not use vague words like 'fix stuff', 'update things'"},
+CHECKS = {
+    "has_summary": (10, "Issue has a non-empty summary", "Write a summary that names the change, e.g. 'Add <feature> for <user>'."),
+    "summary_length": (5, "Summary is 10-80 characters", "Rewrite the summary to 10-80 characters."),
+    "has_description": (15, "Issue has a description", "Add a description: context, what changes, why."),
+    "description_length": (5, "Description is at least 50 characters", "Expand the description to at least 50 characters."),
+    "has_acceptance_criteria": (15, "Description contains acceptance criteria", "Add an '## Acceptance Criteria' section with '- [ ]' items."),
+    "has_assignee": (10, "Issue has an assignee", "Assign an owner."),
+    "has_priority": (5, "Priority is set", "Set Priority (Highest/High/Medium/Low)."),
+    "has_story_points": (10, "Story or task has a story-point estimate", "Estimate the issue in story points (> 0)."),
+    "has_labels": (5, "At least one label", "Add a label for the area, e.g. 'onboarding'."),
+    "has_epic_link": (10, "Linked to an epic (not applied to epics)", "Set the parent epic."),
+    "has_sprint": (5, "Assigned to a sprint", "Add to a sprint, or leave in backlog on purpose and ignore this."),
+    "no_vague_summary": (5, "Summary is not a vague placeholder", "Rename the summary to say what changes and where."),
 }
+VAGUE = [r"\bfix stuff\b", r"\bupdate things\b", r"\bmisc\b", r"\bvarious\b", r"\btodo\b", r"\bwip\b",
+         r"\btest$", r"^bug$", r"^task$", r"^story$"]
+FIELDS = ("summary", "description", "assignee", "priority", "story_points", "labels", "epic_link", "sprint")
+AC = [r"acceptance criteria", r"\bac\b.*:", r"given.*when.*then", r"\[ \]", r"\[x\]"]
 
 
-def load_data(path: str) -> dict:
-    """Load issues from JSON file."""
-    try:
-        with open(path, "r") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
-        fail(f"cannot read {path}: {e}")
-    if not isinstance(data, dict):
-        fail(f"{path}: top level must be a JSON object (see --example)")
-    return data
-
-
-def fail(msg: str) -> None:
-    """Bad input: one line on stderr, exit 2."""
+def fail(msg):
     print(f"Error: {msg}", file=sys.stderr)
     sys.exit(2)
 
 
-VAGUE_PATTERNS = [
-    r"\bfix stuff\b",
-    r"\bupdate things\b",
-    r"\bmisc\b",
-    r"\bvarious\b",
-    r"\btodo\b",
-    r"\bwip\b",
-    r"\btest$",
-    r"^bug$",
-    r"^task$",
-    r"^story$",
-]
+def load_data(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail(f"cannot read {path}: {e}")
+    if not isinstance(data, dict):
+        fail(f"{path}: top level must be a JSON object (run --example for the format)")
+    issues = data.get("issues")
+    if not isinstance(issues, list) or not issues or not all(isinstance(i, dict) for i in issues):
+        fail(f"{path}: 'issues' must be a non-empty list of objects (run --example for the format)")
+    for n, i in enumerate(issues, 1):
+        if not any(k in i for k in FIELDS):
+            fail(f"{path}: issue #{n} has none of the issue fields ({', '.join(FIELDS)}); this is not an issue export (run --example for the format)")
+    return data
 
 
-def check_issue(issue: dict) -> dict:
-    """Run quality checks on a single issue."""
-    key = issue.get("key", "UNKNOWN")
-    issue_type = issue.get("type", "Story").lower()
-    summary = issue.get("summary", "").strip()
-    description = issue.get("description", "").strip()
-    assignee = issue.get("assignee", "")
-    priority = issue.get("priority", "")
-    story_points = issue.get("story_points")
-    labels = issue.get("labels", [])
-    epic_link = issue.get("epic_link", "")
-    sprint = issue.get("sprint", "")
+def s(v):
+    return v.strip() if isinstance(v, str) else ""
 
-    results = {}
-    total_possible = 0
-    total_earned = 0
 
-    # has_summary
-    check = QUALITY_CHECKS["has_summary"]
-    passed = len(summary) > 0
-    results["has_summary"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # summary_length
-    check = QUALITY_CHECKS["summary_length"]
-    passed = 10 <= len(summary) <= 80
-    results["summary_length"] = {"passed": passed, "weight": check["weight"], "value": len(summary)}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # has_description
-    check = QUALITY_CHECKS["has_description"]
-    passed = len(description) > 0
-    results["has_description"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # description_length
-    check = QUALITY_CHECKS["description_length"]
-    passed = len(description) >= 50
-    results["description_length"] = {"passed": passed, "weight": check["weight"], "value": len(description)}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # has_acceptance_criteria
-    check = QUALITY_CHECKS["has_acceptance_criteria"]
-    ac_patterns = [r"acceptance criteria", r"\bac\b.*:", r"given.*when.*then", r"\[ \]", r"\[x\]", r"- \[ \]"]
-    passed = any(re.search(p, description, re.IGNORECASE) for p in ac_patterns)
-    results["has_acceptance_criteria"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # has_assignee
-    check = QUALITY_CHECKS["has_assignee"]
-    passed = bool(assignee)
-    results["has_assignee"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # has_priority
-    check = QUALITY_CHECKS["has_priority"]
-    passed = bool(priority) and priority.lower() not in ("none", "")
-    results["has_priority"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # has_story_points (only for stories)
-    check = QUALITY_CHECKS["has_story_points"]
-    if issue_type in ("story", "task"):
-        passed = story_points is not None and story_points > 0
-        results["has_story_points"] = {"passed": passed, "weight": check["weight"]}
-        total_possible += check["weight"]
-        if passed:
-            total_earned += check["weight"]
-
-    # has_labels
-    check = QUALITY_CHECKS["has_labels"]
-    passed = len(labels) > 0
-    results["has_labels"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # has_epic_link
-    check = QUALITY_CHECKS["has_epic_link"]
-    passed = bool(epic_link)
-    results["has_epic_link"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # has_sprint
-    check = QUALITY_CHECKS["has_sprint"]
-    passed = bool(sprint)
-    results["has_sprint"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    # no_vague_summary
-    check = QUALITY_CHECKS["no_vague_summary"]
-    passed = not any(re.search(p, summary, re.IGNORECASE) for p in VAGUE_PATTERNS)
-    results["no_vague_summary"] = {"passed": passed, "weight": check["weight"]}
-    total_possible += check["weight"]
-    if passed:
-        total_earned += check["weight"]
-
-    score = round(total_earned / total_possible * 100, 1) if total_possible > 0 else 0
-
-    # Failures
-    failures = [
-        {"check": k, "description": QUALITY_CHECKS[k]["description"]}
-        for k, v in results.items()
-        if not v["passed"]
-    ]
-
-    return {
-        "key": key,
-        "type": issue.get("type", "Unknown"),
-        "summary": summary[:60] + "..." if len(summary) > 60 else summary,
-        "score": score,
-        "checks_passed": sum(1 for v in results.values() if v["passed"]),
-        "checks_total": len(results),
-        "failures": failures,
+def check_issue(issue):
+    key = s(issue.get("key")) or "(no key)"
+    itype = s(issue.get("type")).lower()  # "" = not given; type-specific checks are skipped
+    summary, desc = s(issue.get("summary")), s(issue.get("description"))
+    sp = issue.get("story_points")
+    labels = issue.get("labels")
+    r = {
+        "has_summary": bool(summary),
+        "summary_length": 10 <= len(summary) <= 80,
+        "has_description": bool(desc),
+        "description_length": len(desc) >= 50,
+        "has_acceptance_criteria": any(re.search(p, desc, re.I | re.S) for p in AC),
+        "has_assignee": bool(s(issue.get("assignee"))),
+        "has_priority": s(issue.get("priority")).lower() not in ("", "none"),
+        "has_labels": isinstance(labels, list) and len(labels) > 0,
+        "has_sprint": bool(s(issue.get("sprint"))),
+        "no_vague_summary": bool(summary) and not any(re.search(p, summary, re.I) for p in VAGUE),
     }
+    if itype in ("story", "task"):  # needs a stated type
+        r["has_story_points"] = isinstance(sp, (int, float)) and not isinstance(sp, bool) and sp > 0
+    if itype and itype != "epic":
+        r["has_epic_link"] = bool(s(issue.get("epic_link")))
+    possible = sum(CHECKS[k][0] for k in r)
+    earned = sum(CHECKS[k][0] for k, v in r.items() if v)
+    failures = []
+    for k, ok in r.items():
+        if ok:
+            continue
+        found = {"has_summary": "summary empty", "summary_length": f"summary {summary!r} ({len(summary)} chars)",
+                 "description_length": f"description {len(desc)} chars", "no_vague_summary": f"summary {summary!r}"}.get(k, "missing")
+        failures.append({"check": k, "rule": CHECKS[k][1], "found": found, "fix": CHECKS[k][2]})
+    return {"key": key, "type": issue.get("type") or "(type not given)", "summary": summary[:60],
+            "score_pct": round(earned / possible * 100, 1) if possible else 0.0, "failures": failures}
 
 
-def analyze_issues(data: dict) -> dict:
-    """Analyze all issues and produce aggregate report."""
-    project = data.get("project", "Unknown")
-    issues = data.get("issues", [])
-
-    results = [check_issue(issue) for issue in issues]
-    scores = [r["score"] for r in results]
-    avg_score = round(sum(scores) / len(scores), 1) if scores else 0
-
-    # Aggregate failure counts
-    failure_counts = {}
-    for r in results:
+def analyze(data):
+    res = [check_issue(i) for i in data["issues"]]
+    counts = {}
+    for r in res:
         for f in r["failures"]:
-            check = f["check"]
-            failure_counts[check] = failure_counts.get(check, 0) + 1
-
-    top_failures = sorted(failure_counts.items(), key=lambda x: x[1], reverse=True)
-
-    # Quality distribution
-    excellent = sum(1 for s in scores if s >= 90)
-    good = sum(1 for s in scores if 70 <= s < 90)
-    fair = sum(1 for s in scores if 50 <= s < 70)
-    poor = sum(1 for s in scores if s < 50)
-
-    if avg_score >= 85:
-        rating = "Excellent"
-    elif avg_score >= 70:
-        rating = "Good"
-    elif avg_score >= 50:
-        rating = "Needs Improvement"
-    else:
-        rating = "Poor"
-
+            counts[f["check"]] = counts.get(f["check"], 0) + 1
+    top = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    total = sum(len(r["failures"]) for r in res)
     return {
-        "project": project,
-        "total_issues": len(issues),
-        "average_score": avg_score,
-        "rating": rating,
-        "distribution": {"excellent": excellent, "good": good, "fair": fair, "poor": poor},
-        "top_failures": [
-            {"check": t[0], "count": t[1], "description": QUALITY_CHECKS.get(t[0], {}).get("description", "")}
-            for t in top_failures[:5]
-        ],
-        "issues": results,
+        "verdict": "PASS" if not total else f"FIX {total} gap{'s' if total != 1 else ''} in {sum(1 for r in res if r['failures'])} of {len(res)} issues",
+        "project": data.get("project") or "(not given)",
+        "issues_read": len(res),
+        "average_score_pct": round(sum(r["score_pct"] for r in res) / len(res), 1),
+        "score_note": "internal weighted heuristic (weights in CHECKS); a percent per issue, not a benchmark",
+        "top_gaps": [{"check": k, "issues": n, "fix": CHECKS[k][2]} for k, n in top],
+        "findings": res,
+        "next_actions": [f"{CHECKS[k][2]} ({n} issue{'s' if n != 1 else ''})" for k, n in top[:3]],
     }
 
 
-def print_report(result: dict) -> None:
-    """Print human-readable quality report."""
-    print(f"\nIssue Quality Report: {result['project']}")
-    print(f"Issues Analyzed: {result['total_issues']}")
-    print("=" * 60)
-    print(f"Average Quality Score: {result['average_score']:.1f}% ({result['rating']})")
-
-    d = result["distribution"]
-    print(f"\nDistribution:")
-    print(f"  Excellent (90+): {d['excellent']}")
-    print(f"  Good (70-89):    {d['good']}")
-    print(f"  Fair (50-69):    {d['fair']}")
-    print(f"  Poor (<50):      {d['poor']}")
-
-    if result["top_failures"]:
-        print(f"\nTop Quality Gaps:")
-        for f in result["top_failures"]:
-            print(f"  [{f['count']} issues] {f['description']}")
-
-    print(f"\nPer-Issue Scores:")
-    print(f"  {'Key':<15} {'Type':<10} {'Score':>6}  {'Issues'}")
-    print(f"  {'-'*15} {'-'*10} {'-'*6}  {'-'*30}")
-    for issue in sorted(result["issues"], key=lambda x: x["score"]):
-        failures_str = ", ".join(f["check"] for f in issue["failures"][:3])
-        if len(issue["failures"]) > 3:
-            failures_str += f" +{len(issue['failures'])-3} more"
-        print(f"  {issue['key']:<15} {issue['type']:<10} {issue['score']:>5.0f}%  {failures_str}")
-
-    print()
+def print_report(r):
+    print(f"Project {r['project']}: read {r['issues_read']} issues; average {r['average_score_pct']}% ({r['score_note']})")
+    for x in sorted(r["findings"], key=lambda x: x["score_pct"]):
+        print(f"\n{x['key']} [{x['type']}] {x['score_pct']:.0f}%  {x['summary']!r}")
+        for f in x["failures"]:
+            print(f"  - {f['check']}: {f['found']}. Fix: {f['fix']}")
+    if r["next_actions"]:
+        print("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
 
-def print_example() -> None:
-    """Print example issues JSON."""
-    example = {
-        "project": "PROJ",
-        "issues": [
-            {
-                "key": "PROJ-101",
-                "type": "Story",
-                "summary": "Add user onboarding wizard for new signups",
-                "description": "## Acceptance Criteria\n- [ ] Wizard appears on first login\n- [ ] User can skip at any step\n- [ ] Progress is saved if user leaves",
-                "assignee": "alice",
-                "priority": "High",
-                "story_points": 5,
-                "labels": ["onboarding"],
-                "epic_link": "PROJ-50",
-                "sprint": "Sprint 24",
-            },
-            {
-                "key": "PROJ-102",
-                "type": "Bug",
-                "summary": "fix stuff",
-                "description": "",
-                "assignee": "",
-                "priority": "",
-                "story_points": None,
-                "labels": [],
-                "epic_link": "",
-                "sprint": "",
-            },
-        ],
-    }
-    print(json.dumps(example, indent=2))
+def print_example():
+    print(json.dumps({"project": "PROJ", "issues": [{
+        "key": "PROJ-101", "type": "Story", "summary": "Add user onboarding wizard for new signups",
+        "description": "## Acceptance Criteria\n- [ ] Wizard appears on first login\n- [ ] User can skip at any step\n- [ ] Progress is saved if user leaves",
+        "assignee": "alice", "priority": "High", "story_points": 5, "labels": ["onboarding"],
+        "epic_link": "PROJ-50", "sprint": "Sprint 24"}]}, indent=2))
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Evaluate Jira issue quality against best practices."
-    )
-    parser.add_argument("--issues", type=str, help="Path to issues JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (--json is the same as --format json)")
-    parser.add_argument("--example", action="store_true", help="Print example input JSON and exit")
-    args = parser.parse_args()
-
-    if args.example:
+    p = argparse.ArgumentParser(description="Audit exported Jira issues for completeness.")
+    p.add_argument("issues_pos", nargs="?", metavar="ISSUES", help="issues JSON file")
+    p.add_argument("--issues", "--input", dest="issues", help="issues JSON file")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--example", action="store_true", help="print a valid input and exit")
+    a = p.parse_args()
+    if a.example:
         print_example()
-        return
-
-    if not args.issues:
-        parser.error("--issues is required (use --example to see the expected format)")
-
-    data = load_data(args.issues)
-    try:
-        result = analyze_issues(data)
-    except (AttributeError, TypeError, KeyError, ValueError) as e:
-        fail(f"unexpected input shape ({type(e).__name__}: {e}); run --example for the format")
-
-    if args.json or args.format == "json":
-        print(json.dumps(result, indent=2))
+        return 0
+    path = a.issues or a.issues_pos
+    if not path:
+        fail("no input file (pass an issues JSON file or run --example)")
+    r = analyze(load_data(path))
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_report(result)
+        print_report(r)
+    return 1 if any(x["failures"] for x in r["findings"]) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

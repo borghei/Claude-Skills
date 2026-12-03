@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/audit_schedule_optimizer.py",
+      "args": [
+        "assets/sample_processes.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/audit_schedule_optimizer.py",
+      "args": [
+        "assets/flawed_processes.json",
+        "--today",
+        "2026-12-03"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/audit_schedule_optimizer.py",
+      "args": [
+        "assets/malformed_processes.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/audit_schedule_optimizer.py",
+      "args": [
+        "assets/flawed_processes.json",
+        "--today",
+        "2026-12-03",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

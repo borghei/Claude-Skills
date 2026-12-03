@@ -1,0 +1,6 @@
+Jane Doe, Backend Engineer
+Skills: Python, PostgreSQL, Kubernetes, Docker, Terraform, AWS, REST, CI/CD
+- Designed REST APIs in Python serving payments platform traffic, cutting p95 latency 40 percent.
+- Built automated tests and CI/CD pipelines on AWS, reducing release time from 2 days to 3 hours.
+- Ran Kubernetes and Docker services on AWS with Terraform and observability dashboards.
+- Mentored four engineers and owned production reliability for the payments platform.

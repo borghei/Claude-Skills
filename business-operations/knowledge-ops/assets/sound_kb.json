@@ -1,0 +1,56 @@
+{
+  "docs": [
+    {
+      "path": "runbooks/oncall.md",
+      "title": "On-call runbook",
+      "owner": "priya.raman",
+      "updated": "2026-07-01",
+      "tier": "critical",
+      "word_count": 900,
+      "views_90d": 200,
+      "links_to": [
+        "onboarding/first-week.md",
+        "eng/architecture.md"
+      ]
+    },
+    {
+      "path": "onboarding/first-week.md",
+      "title": "First week",
+      "owner": "sam.oyelaran",
+      "updated": "2026-07-01",
+      "tier": "core",
+      "word_count": 900,
+      "views_90d": 200,
+      "links_to": [
+        "eng/architecture.md",
+        "how-to/expenses.md"
+      ]
+    },
+    {
+      "path": "eng/architecture.md",
+      "title": "Architecture overview",
+      "owner": "dana.whitfield",
+      "updated": "2026-07-01",
+      "tier": "core",
+      "word_count": 900,
+      "views_90d": 200,
+      "links_to": [
+        "how-to/expenses.md",
+        "runbooks/oncall.md"
+      ]
+    },
+    {
+      "path": "how-to/expenses.md",
+      "title": "Expense claims",
+      "owner": "marco.li",
+      "updated": "2026-07-01",
+      "tier": "reference",
+      "word_count": 900,
+      "views_90d": 200,
+      "links_to": [
+        "runbooks/oncall.md",
+        "onboarding/first-week.md"
+      ]
+    }
+  ]
+}

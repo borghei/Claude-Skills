@@ -1,0 +1,7 @@
+video_id,title,views,ctr_pct,has_face,has_text,text_words,colors_dominant,emotion
+V001,How to Scale,15000,8.2,yes,yes,3,red-yellow,surprise
+V002,Pricing Teardown,12000,7.9,yes,yes,2,red-yellow,surprise
+V003,Hiring First Sales Rep,9000,8.0,yes,yes,3,red-yellow,surprise
+V004,Tech Review,8500,3.1,no,yes,8,blue-white,neutral
+V005,Tool Roundup,6000,2.8,no,yes,7,blue-white,neutral
+V006,Industry Report,5000,3.0,no,yes,9,blue-white,neutral

@@ -6,7 +6,7 @@
       "product_type": "existing"
     },
     {
-      "hypothesis_text": "At least 10% of visitors will sign up for the waitlist after reading the value proposition",
+      "hypothesis_text": "At least 10% of visitors will sign up for the waitlist within 14 days of reading the value proposition",
       "target_segment": "developers building internal tools",
       "product_type": "new"
     }

@@ -1,0 +1,21 @@
+{
+  "queries": [
+    {
+      "id": "orders_by_date",
+      "type": "SELECT",
+      "table": "orders",
+      "description": "Orders in a date range",
+      "where_conditions": [
+        {
+          "column": "created_at",
+          "operator": ">="
+        }
+      ],
+      "join_conditions": [],
+      "order_by": [],
+      "group_by": [],
+      "frequency": 400,
+      "avg_execution_time_ms": 85.0
+    }
+  ]
+}

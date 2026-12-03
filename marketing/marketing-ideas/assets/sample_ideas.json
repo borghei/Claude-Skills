@@ -1,0 +1,8 @@
+{"filters": {"stage": "growth", "budget": "medium", "goal": "leads", "timeline": "quick"},
+ "ideas": [
+ {"name": "Retargeting ads", "category": "paid", "impact": "high", "effort": "low", "budget": "low", "timeline": "quick", "stages": ["growth", "scale"], "goals": ["leads"]},
+ {"name": "Free ROI calculator", "category": "lead_magnet", "impact": "high", "effort": "medium", "budget": "low", "timeline": "medium", "stages": ["early", "growth"], "goals": ["leads"]},
+ {"name": "Founder newsletter", "category": "email", "impact": "high", "effort": "low", "budget": "free", "timeline": "quick", "stages": ["early", "growth"], "goals": ["authority", "retention"]},
+ {"name": "Community building", "category": "social", "impact": "high", "effort": "high", "budget": "medium", "timeline": "long", "stages": ["growth", "scale"], "goals": ["retention"]},
+ {"name": "Programmatic SEO", "category": "content_seo", "impact": "high", "effort": "high", "budget": "high", "timeline": "long", "stages": ["growth", "scale"], "goals": ["leads"]}
+ ]}

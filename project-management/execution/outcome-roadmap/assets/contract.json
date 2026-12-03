@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/roadmap_transformer.py",
+      "args": [
+        "assets/sample_roadmap_clean.json",
+        "--as-of",
+        "Q3 2026"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/roadmap_transformer.py",
+      "args": [
+        "assets/flawed_roadmap.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/roadmap_transformer.py",
+      "args": [
+        "assets/sample_roadmap.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/roadmap_transformer.py",
+      "args": [
+        "assets/malformed_roadmap.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/roadmap_transformer.py",
+      "args": [
+        "assets/flawed_roadmap.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/roadmap_transformer.py",
+      "args": [
+        "assets/sample_roadmap_clean.json",
+        "--as-of",
+        "Q3 2026",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

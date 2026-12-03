@@ -1,0 +1,25 @@
+{
+  "company": "Northwind Analytics",
+  "currency": "USD",
+  "discount_rate": 0.12,
+  "exit_revenue_multiple": 4,
+  "initial_investment": 6000000,
+  "base_case": {
+    "revenue": 12000000,
+    "cogs": 2800000,
+    "operating_expenses": 8600000,
+    "cash": 9000000,
+    "monthly_burn": 150000
+  },
+  "scenarios": [
+    {"name": "Expansion", "probability": 0.3, "growth_rate": 0.45, "opex_growth": 0.25,
+     "cogs_ratio": 0.22, "capex_ratio": 0.04, "working_capital_pct": 0.08,
+     "assumptions": ["EU launch in Q2", "Two enterprise logos per quarter"]},
+    {"name": "Plan", "probability": 0.5, "growth_rate": 0.3, "opex_growth": 0.15,
+     "capex_ratio": 0.04, "working_capital_pct": 0.08,
+     "assumptions": ["Current funnel conversion holds"]},
+    {"name": "Downside", "probability": 0.2, "growth_rate": 0.1, "growth_model": "linear",
+     "opex_growth": 0.04, "cogs_ratio": 0.26, "capex_ratio": 0.03, "working_capital_pct": 0.08,
+     "assumptions": ["Two largest customers churn", "Hiring freeze from month 3"]}
+  ]
+}

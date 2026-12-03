@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Launch Timeline Generator - Generate phased launch timelines with milestones.
 
-Creates a week-by-week launch plan based on tier, launch date, and channel strategy.
+Creates a dated week-by-week launch plan from a launch date and tier. The task
+templates are an internal heuristic (lead times are not industry benchmarks);
+dates, warnings and any custom tasks come from your input.
 
 Usage:
-    python launch_timeline_generator.py --date 2026-04-15 --tier 1
-    python launch_timeline_generator.py config.json --json
+    python3 launch_timeline_generator.py --date 2027-04-14 --tier 1
+    python3 launch_timeline_generator.py config.json --format json
+    config.json: {"launch_date": "2027-04-14", "tier": 2, "custom_tasks": [{"task": "...", "owner": "...", "week_offset": -3}]}
+
+Exit codes: 0 timeline written, 2 unusable input (bad date, tier, file or config).
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 
 TIER_1_TIMELINE = [
@@ -101,125 +106,133 @@ TIER_2_TIMELINE = [
 ]
 
 
-def generate_timeline(launch_date, tier=1, custom_tasks=None):
-    """Generate a dated timeline from launch date and tier."""
-    template = TIER_1_TIMELINE if tier == 1 else TIER_2_TIMELINE
+TIER_3_TIMELINE = [
+    {"week_offset": -1, "phase": "Preparation", "tasks": [
+        {"task": "Write changelog entry or short post", "owner": "Content", "priority": "high"},
+        {"task": "Update help docs and tooltips", "owner": "Support", "priority": "medium"},
+        {"task": "Tell support what changed", "owner": "Product", "priority": "medium"},
+    ]},
+    {"week_offset": 0, "phase": "LAUNCH", "tasks": [
+        {"task": "Publish changelog and send segment email", "owner": "Content", "priority": "high"},
+    ]},
+]
 
-    if isinstance(launch_date, str):
-        launch_date = datetime.strptime(launch_date, "%Y-%m-%d")
+TEMPLATES = {1: TIER_1_TIMELINE, 2: TIER_2_TIMELINE, 3: TIER_3_TIMELINE}
+PRIORITIES = ("critical", "high", "medium", "low")
 
-    phases = []
-    all_tasks = []
 
-    for phase_template in template:
-        offset_days = phase_template["week_offset"] * 7
-        phase_start = launch_date + timedelta(days=offset_days)
+class Unusable(Exception):
+    pass
 
-        phase = {
-            "phase": phase_template["phase"],
-            "start_date": phase_start.strftime("%Y-%m-%d"),
-            "week_offset": phase_template["week_offset"],
-            "tasks": [],
-        }
 
-        for task in phase_template["tasks"]:
-            task_entry = {
-                "task": task["task"],
-                "owner": task["owner"],
-                "priority": task["priority"],
-                "due_date": phase_start.strftime("%Y-%m-%d"),
-                "status": "pending",
-            }
-            phase["tasks"].append(task_entry)
-            all_tasks.append(task_entry)
+def parse_date(value, what="launch_date"):
+    if not isinstance(value, str):
+        raise Unusable(f"{what} is missing or not a string; expected YYYY-MM-DD")
+    try:
+        return datetime.strptime(value.strip(), "%Y-%m-%d")
+    except ValueError:
+        raise Unusable(f"{what} {value!r} is not a valid YYYY-MM-DD date")
 
-        phases.append(phase)
 
-    # Add custom tasks
-    if custom_tasks:
-        for ct in custom_tasks:
-            offset = ct.get("week_offset", 0)
-            task_date = launch_date + timedelta(days=offset * 7)
-            task_entry = {
-                "task": ct.get("task", "Custom task"),
-                "owner": ct.get("owner", "TBD"),
-                "priority": ct.get("priority", "medium"),
-                "due_date": task_date.strftime("%Y-%m-%d"),
-                "status": "pending",
-            }
-            all_tasks.append(task_entry)
+def generate_timeline(launch_date, tier=1, custom_tasks=None, today=None):
+    template = TEMPLATES[tier]
+    today = today or date.today()
+    phases, all_tasks, warnings = [], [], []
+    for pt in template:
+        start = launch_date + timedelta(weeks=pt["week_offset"])
+        tasks = [dict(t, due_date=start.strftime("%Y-%m-%d"), status="pending") for t in pt["tasks"]]
+        phases.append({"phase": pt["phase"], "start_date": start.strftime("%Y-%m-%d"),
+                       "week_offset": pt["week_offset"], "tasks": tasks})
+        all_tasks += tasks
 
-    total_duration = (phases[-1]["start_date"] if phases else launch_date.strftime("%Y-%m-%d"))
-    prep_start = phases[0]["start_date"] if phases else launch_date.strftime("%Y-%m-%d")
+    extra = []
+    for i, ct in enumerate(custom_tasks or [], 1):
+        if not isinstance(ct, dict) or not isinstance(ct.get("task"), str) or not ct["task"].strip():
+            raise Unusable(f"custom_tasks[{i}] needs a 'task' string")
+        wk = ct.get("week_offset", 0)
+        if isinstance(wk, bool) or not isinstance(wk, (int, float)):
+            raise Unusable(f"custom_tasks[{i}].week_offset must be a number of weeks relative to launch")
+        pr = ct.get("priority", "medium")
+        if pr not in PRIORITIES:
+            raise Unusable(f"custom_tasks[{i}].priority {pr!r} must be one of {', '.join(PRIORITIES)}")
+        entry = {"task": ct["task"].strip(), "owner": ct.get("owner", "unassigned"), "priority": pr,
+                 "due_date": (launch_date + timedelta(weeks=wk)).strftime("%Y-%m-%d"), "status": "pending", "custom": True}
+        extra.append(entry)
+        all_tasks.append(entry)
+
+    prep = launch_date + timedelta(weeks=template[0]["week_offset"])
+    weekday = launch_date.strftime("%A")
+    if launch_date.weekday() >= 5:
+        warnings.append(f"Launch date {launch_date:%Y-%m-%d} is a {weekday}: weekend launches reach work audiences poorly (heuristic). Move to Tuesday-Thursday.")
+    elif launch_date.weekday() in (0, 4):
+        warnings.append(f"Launch date {launch_date:%Y-%m-%d} is a {weekday}: Monday and Friday launches are usually avoided (heuristic; Product Hunt guidance is Tuesday-Thursday). Move to Tuesday-Thursday.")
+    if launch_date.date() < today:
+        warnings.append(f"Launch date {launch_date:%Y-%m-%d} is in the past (today {today}). Pass a future date.")
+    elif prep.date() < today:
+        late = (today - prep.date()).days
+        warnings.append(f"Preparation should have started {prep:%Y-%m-%d} ({late} days ago): compress phases or move the launch to {(today + (launch_date - prep)):%Y-%m-%d} or later.")
 
     return {
-        "tier": tier,
-        "launch_date": launch_date.strftime("%Y-%m-%d"),
-        "preparation_start": prep_start,
-        "total_tasks": len(all_tasks),
-        "critical_tasks": len([t for t in all_tasks if t["priority"] == "critical"]),
-        "phases": phases,
+        "tier": tier, "launch_date": launch_date.strftime("%Y-%m-%d"), "launch_weekday": weekday,
+        "preparation_start": prep.strftime("%Y-%m-%d"),
+        "total_tasks": len(all_tasks), "critical_tasks": sum(t["priority"] == "critical" for t in all_tasks),
+        "warnings": warnings, "phases": phases, "custom_tasks": extra,
     }
 
 
-def format_report(timeline):
-    """Format human-readable timeline."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append(f"LAUNCH TIMELINE (Tier {timeline['tier']})")
-    lines.append("=" * 70)
-    lines.append(f"Launch Date:       {timeline['launch_date']}")
-    lines.append(f"Prep Starts:       {timeline['preparation_start']}")
-    lines.append(f"Total Tasks:       {timeline['total_tasks']}")
-    lines.append(f"Critical Tasks:    {timeline['critical_tasks']}")
-    lines.append("")
-
-    for phase in timeline["phases"]:
-        is_launch = "LAUNCH" in phase["phase"].upper()
-        marker = ">>>" if is_launch else "---"
-        lines.append(f"{marker} {phase['phase']} (Week {phase['week_offset']:+d}, {phase['start_date']}) {marker}")
-
-        for task in phase["tasks"]:
-            priority_marker = {"critical": "!!!", "high": "!!", "medium": "!", "low": ""}[task["priority"]]
-            lines.append(f"    [{task['priority'][:1].upper()}] {priority_marker} {task['task']} ({task['owner']})")
+def format_report(tl):
+    lines = [f"TIMELINE READY: Tier {tl['tier']} launch {tl['launch_date']} ({tl['launch_weekday']}), "
+             f"prep starts {tl['preparation_start']}, {tl['total_tasks']} tasks ({tl['critical_tasks']} critical)", ""]
+    for w in tl["warnings"]:
+        lines.append(f"WARNING: {w}")
+    if tl["warnings"]:
         lines.append("")
-
+    lines += ["| Due | Phase | Priority | Task | Owner |", "|---|---|---|---|---|"]
+    for ph in tl["phases"]:
+        for t in ph["tasks"]:
+            lines.append(f"| {t['due_date']} | {ph['phase']} | {t['priority']} | {t['task']} | {t['owner']} |")
+    for t in tl["custom_tasks"]:
+        lines.append(f"| {t['due_date']} | custom | {t['priority']} | {t['task']} | {t['owner']} |")
     return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate phased launch timelines")
-    parser.add_argument("input", nargs="?", help="JSON config file")
-    parser.add_argument("--date", help="Launch date (YYYY-MM-DD)")
-    parser.add_argument("--tier", type=int, choices=[1, 2], default=1, help="Launch tier")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                config = json.load(f)
-            launch_date = config.get("launch_date", config.get("date"))
-            tier = config.get("tier", args.tier)
-            custom_tasks = config.get("custom_tasks", [])
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-    elif args.date:
-        launch_date = args.date
-        tier = args.tier
-        custom_tasks = []
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    timeline = generate_timeline(launch_date, tier, custom_tasks)
-
-    if args.json_output:
-        print(json.dumps(timeline, indent=2))
-    else:
-        print(format_report(timeline))
+    p = argparse.ArgumentParser(description="Generate a dated launch timeline from a launch date and tier")
+    p.add_argument("input", nargs="?", help="JSON config file (launch_date, tier, custom_tasks)")
+    p.add_argument("--date", help="Launch date (YYYY-MM-DD); overrides the file")
+    p.add_argument("--tier", type=int, choices=[1, 2, 3], help="Launch tier (default: file value, else 1)")
+    p.add_argument("--today", help="Treat this YYYY-MM-DD as today (for reproducible warnings)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
+    args = p.parse_args()
+    try:
+        config = {}
+        if args.input:
+            try:
+                config = json.load(open(args.input, encoding="utf-8"))
+            except (OSError, UnicodeDecodeError) as e:
+                raise Unusable(f"cannot read {args.input}: {e.__class__.__name__}")
+            except json.JSONDecodeError as e:
+                raise Unusable(f"{args.input} is not valid JSON ({e.msg} at line {e.lineno})")
+            if not isinstance(config, dict):
+                raise Unusable("config must be a JSON object")
+        raw = args.date or config.get("launch_date") or config.get("date")
+        if raw is None:
+            raise Unusable("no launch date: pass --date YYYY-MM-DD or a config file with launch_date")
+        tier = args.tier or config.get("tier") or 1
+        if tier not in TEMPLATES:
+            raise Unusable(f"tier must be 1, 2 or 3 (got {tier!r}); Tier 4 changelog entries need no timeline")
+        custom = config.get("custom_tasks") or []
+        if not isinstance(custom, list):
+            raise Unusable("custom_tasks must be a list")
+        today = parse_date(args.today, "--today").date() if args.today else None
+        tl = generate_timeline(parse_date(raw), tier, custom, today)
+    except Unusable as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(tl, indent=2) if (args.format == "json" or args.json_output) else format_report(tl))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

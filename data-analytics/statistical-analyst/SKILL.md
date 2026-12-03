@@ -7,11 +7,11 @@ description: >
   a claim.
 license: MIT + Commons Clause
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: borghei
   category: data-analytics
   domain: statistics
-  updated: 2026-07-21
+  updated: 2026-12-03
   tags: [statistics, hypothesis-testing, effect-size, power-analysis, experimentation]
 ---
 
@@ -117,6 +117,32 @@ python3 data-analytics/statistical-analyst/scripts/run_test.py \
   --test welch_t --comparisons 4 --format json
 ```
 
+## Exit codes and output
+
+| Code | `test_selector.py` | `run_test.py` | `stats_core.py` / `test_impl.py --selftest` |
+|------|--------------------|---------------|---------------------------------------------|
+| 0 | design sized, no warning | test ran, no assumption warning | every check matches its reference value |
+| 1 | design warnings (underpowered, multiple comparisons, not randomized, peeked) | assumption warnings (small counts, small n, unequal variances): use the fallback test | a check failed: do not trust results |
+| 2 | file missing, not JSON, not an object | file missing, not JSON, unknown test, wrong shape | could not complete |
+
+Text output starts with one verdict line (`PASS: ...` or `FIX n ...`); errors print one `BLOCKED:`
+line on stderr. Every command takes `--format json`.
+
+```text
+$ python3 data-analytics/statistical-analyst/scripts/run_test.py --input data-analytics/statistical-analyst/assets/sample_experiment.json
+PASS: two-proportion z ran with no assumption warning
+Test: two-proportion z
+==================================================================
+  rate baseline          0.0824
+  rate variant           0.0942
+  ...
+  p-value                0.037577
+  Cohen's h              0.0416 (negligible)
+  95% CI                 [0.000674, 0.02294] via Newcombe hybrid score
+------------------------------------------------------------------
+Verdict: Statistically significant but the effect is negligible. Decide on the effect size and its interval, not on the p-value — at this sample size trivial differences reach significance.
+```
+
 ## Decision frameworks
 
 ### Test selection
@@ -157,11 +183,14 @@ Per group, α = 0.05, power = 0.80:
 
 | Baseline rate | Relative effect to detect | n per group |
 |---------------|---------------------------|-------------|
-| 2% | +10% | ~78,000 |
-| 8% | +10% | ~28,500 |
-| 8% | +25% | ~4,900 |
-| 20% | +10% | ~9,000 |
-| 20% | +25% | ~1,600 |
+| 2% | +10% | ~80,700 |
+| 8% | +10% | ~18,900 |
+| 8% | +25% | ~3,200 |
+| 20% | +10% | ~6,500 |
+| 20% | +25% | ~1,100 |
+
+Computed with `test_selector.py` (two-sided, unpooled normal approximation). Reproduce any row by
+setting `baseline_rate` and `mde_relative` in a question file.
 
 Most product experiments are sized by "how long can we wait," which is how
 underpowered studies get written up as "no difference."
@@ -208,6 +237,10 @@ underpowered studies get written up as "no difference."
 | `assets/sample_revenue.json` | Continuous order-value data for Welch's t |
 | `assets/sample_contingency.json` | 3x4 contingency table for chi-square |
 | `assets/sample_session_times.json` | Right-skewed time-on-task data for Mann-Whitney |
+| `assets/sound_question.json` | A sized, single-comparison design: the selector exits 0 |
+| `assets/flawed_experiment.json` | Two-proportion data with fewer than 5 conversions in one arm: `run_test.py` exits 1 |
+| `assets/malformed_question.json`, `assets/malformed_experiment.json` | Broken JSON and a one-arm export: both exit 2 |
+| `assets/contract.json` | Every command run with its expected exit code |
 | `assets/experiment_design_template.md` | Pre-registration template: question, primary metric, decision threshold, sizing, stopping rule, deviations log |
 
 ## Scope & Limitations

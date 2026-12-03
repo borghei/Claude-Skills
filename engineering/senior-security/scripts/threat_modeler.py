@@ -24,7 +24,7 @@ Usage:
 import argparse
 import json
 import sys
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 from dataclasses import dataclass, asdict
 from enum import Enum
 
@@ -553,26 +553,48 @@ FLOW_CHECKS = [
 ]
 
 
-def analyze_design(design: Dict) -> List[Dict]:
-    """Derive threats from the flows in a design model."""
+def _norm(text: str) -> str:
+    """Lower-case and treat '_' and '-' as spaces, so 'user_data' matches 'user data'."""
+    return " ".join(str(text).lower().replace("_", " ").replace("-", " ").split())
+
+
+def parse_assets(raw: Optional[str]) -> List[str]:
+    """Split the --assets value into names, dropping blanks."""
+    return [a.strip() for a in (raw or "").split(",") if a.strip()]
+
+
+def analyze_design(design: Dict, assets: Sequence[str] = ()) -> List[Dict]:
+    """Derive threats from the flows in a design model.
+
+    A flow is sensitive when its `data` names a built-in sensitive word or one of `assets`;
+    sensitive flows get one step more severity (except denial of service).
+    """
     found = []
     for i, flow in enumerate(design["flows"], 1):
         label = f"{flow.get('from', '?')} -> {flow.get('to', '?')} ({flow.get('data', 'data')})"
         crosses = bool(flow.get("crosses_boundary"))
-        sensitive = any(w in str(flow.get("data", "")).lower() for w in SENSITIVE_WORDS)
+        data = _norm(flow.get("data", ""))
+        carried = [a for a in assets if _norm(a) and _norm(a) in data]
+        sensitive = any(w in str(flow.get("data", "")).lower() for w in SENSITIVE_WORDS) or bool(carried)
         for flag, boundary_only, category, name, likelihood, severity, fixes in FLOW_CHECKS:
             if flag not in flow or flow[flag] or (boundary_only and not crosses):
                 continue  # unspecified flags are reported as gaps below, not as threats
             sev = min(5, severity + (1 if sensitive and category != STRIDECategory.DENIAL_OF_SERVICE.value else 0))
             threat = Threat(category, name, f"Flow {i}: {label}", f"{flag} = false", "Depends on the data carried",
                             likelihood, sev, fixes)
-            found.append({"flow": i, "flow_label": label, "category": category, "threat": name,
-                          "risk_score": threat.risk_score, "risk_level": threat.risk_level, "mitigations": fixes})
+            entry = {"flow": i, "flow_label": label, "category": category, "threat": name,
+                     "risk_score": threat.risk_score, "risk_level": threat.risk_level, "mitigations": fixes}
+            if assets:
+                entry["assets"] = carried
+            found.append(entry)
         missing = [flag for flag, *_ in FLOW_CHECKS if flag not in flow]
         if missing:
-            found.append({"flow": i, "flow_label": label, "category": "Unknown", "threat": "Unspecified controls",
-                          "risk_score": 0, "risk_level": "Unknown",
-                          "mitigations": [f"State whether the flow is {', '.join(missing)}"]})
+            entry = {"flow": i, "flow_label": label, "category": "Unknown", "threat": "Unspecified controls",
+                     "risk_score": 0, "risk_level": "Unknown",
+                     "mitigations": [f"State whether the flow is {', '.join(missing)}"]}
+            if assets:
+                entry["assets"] = carried
+            found.append(entry)
     return sorted(found, key=lambda t: t["risk_score"], reverse=True)
 
 
@@ -584,7 +606,8 @@ def load_design(path: str) -> Dict:
         sys.exit(_bad(f"design file not found: {path}"))
     except (OSError, json.JSONDecodeError) as exc:
         sys.exit(_bad(f"cannot read design {path}: {exc}"))
-    if not isinstance(design, dict) or not isinstance(design.get("flows"), list) or not design["flows"]:
+    if (not isinstance(design, dict) or not isinstance(design.get("flows"), list) or not design["flows"]
+            or not all(isinstance(f, dict) for f in design["flows"])):
         sys.exit(_bad(f"{path} needs a non-empty 'flows' list of objects (from, to, data, crosses_boundary, ...)"))
     return design
 
@@ -627,12 +650,17 @@ Examples:
     )
     parser.add_argument(
         "--assets", "-a",
-        help="Comma-separated list of assets to protect"
+        help="Comma-separated list of assets to protect. With --design, a flow whose 'data' names one "
+             "counts as sensitive (one step more severity); with --component they are listed in the report"
+    )
+    parser.add_argument(
+        "--format", "-f", choices=["text", "json"], default="text",
+        help="Output format (default: text)"
     )
     parser.add_argument(
         "--json",
         action="store_true",
-        help="Output as JSON"
+        help="Alias for --format json"
     )
     parser.add_argument(
         "--interactive", "-i",
@@ -650,6 +678,9 @@ Examples:
     )
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    args.json = args.format == "json"
 
     if args.interactive:
         interactive_mode()
@@ -659,15 +690,36 @@ Examples:
         list_all_threats()
         return
 
+    assets = parse_assets(args.assets)
+
     if args.design:
         design = load_design(args.design)
-        threats = analyze_design(design)
-        if args.json:
-            output = json.dumps({"design": design.get("name", args.design), "threats": threats}, indent=2)
+        threats = analyze_design(design, assets)
+        blocking = sum(1 for t in threats if t["risk_level"] in ("High", "Critical"))
+        flags = [f[0] for f in FLOW_CHECKS]
+        unassessed = [i for i, f in enumerate(design["flows"], 1) if not any(k in f for k in flags)]
+        if blocking:
+            verdict = f"FIX {blocking} High/Critical threat(s): apply the listed mitigations"
+        elif unassessed:
+            verdict = (f"UNCONFIRMED: flow(s) {', '.join(map(str, unassessed))} state no controls "
+                       f"({', '.join(flags)}), so nothing was assessed there")
         else:
-            lines = [f"Design threat model: {design.get('name', args.design)}", "=" * 60]
+            verdict = "PASS: no High/Critical threats on the modelled flows"
+        n_flows = len(design["flows"])
+        if args.json:
+            result = {"design": design.get("name", args.design), "verdict": verdict, "flows_read": n_flows,
+                      "threats": threats}
+            if assets:
+                result["assets"] = assets
+            output = json.dumps(result, indent=2)
+        else:
+            lines = [f"Design threat model: {design.get('name', args.design)}", "=" * 60,
+                     f"Read {n_flows} flow(s). {verdict}"]
+            if assets:
+                lines.append(f"Assets to protect: {', '.join(assets)} (flows carrying one count as sensitive)")
             for t in threats:
-                lines.append(f"[{t['risk_level']}] {t['category']}: {t['threat']}  (flow {t['flow']}: {t['flow_label']})")
+                carried = f"  assets: {', '.join(t['assets'])}" if t.get("assets") else ""
+                lines.append(f"[{t['risk_level']}] {t['category']}: {t['threat']}  (flow {t['flow']}: {t['flow_label']}){carried}")
                 lines += [f"    - {m}" for m in t["mitigations"]]
             if not threats:
                 lines.append("No missing controls on the modelled flows.")
@@ -677,17 +729,31 @@ Examples:
                 fh.write(output)
         else:
             print(output)
-        sys.exit(1 if any(t["risk_level"] in ("High", "Critical") for t in threats) else 0)
+        sys.exit(1 if blocking or unassessed else 0)
 
     if not args.component:
         parser.error("--component or --design is required (or use --interactive)")
 
     threats = get_threats_for_component(args.component)
+    note = ("GENERIC CHECKLIST: the same threats for any component name; risk and DREAD numbers are library "
+            "heuristics, not derived from your system. Use --design for a model of your own data flows.")
+    cverdict = "CHECKLIST: review each threat against your system (exit 0 by design)"
 
     if args.json:
-        output = json.dumps(format_json_report(args.component, threats), indent=2)
+        report = format_json_report(args.component, threats)
+        report["note"] = note
+        report["verdict"] = cverdict
+        if assets:
+            report["assets"] = assets
+        output = json.dumps(report, indent=2)
     else:
         output = format_threat_report(args.component, threats)
+        output = output.replace("\n\n", f"\n{note}\n{cverdict}\n\n", 1)
+        if assets:
+            # The component checklist is generic: assets are recorded, they do not change the threats
+            header, _, rest = output.partition("\n\n")
+            output = (f"{header}\nAssets to protect: {', '.join(assets)} "
+                      f"(recorded only; use --design to score flows that carry them)\n\n{rest}")
 
     if args.output:
         with open(args.output, 'w') as f:

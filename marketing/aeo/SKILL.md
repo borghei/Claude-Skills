@@ -1,9 +1,12 @@
 ---
 name: aeo
 description: >
-  Answer Engine Optimization (AEO): optimize content to be cited by LLMs
-  (ChatGPT, Claude, Perplexity, Gemini) in their answers. Use when designing
-  content for LLM citation, auditing citability, or structuring Q&A schema.
+  Answer Engine Optimization (AEO): checks a page for the structures LLM answers
+  quote (definition first, tables, numbered steps, sourced numbers, question
+  headings, visible date), generates FAQ/HowTo JSON-LD from the page's own Q&A,
+  and tallies brand mentions and cited URLs in saved LLM answers. Use when
+  auditing a page for LLM citability, adding Q&A schema, or measuring whether
+  ChatGPT, Claude, Perplexity or Gemini name your brand.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -48,12 +51,7 @@ Three distinct (but overlapping) practices. Confusing them leads to wasted inves
 
 ### Strategic positioning
 
-For most B2B brands:
-- **Traditional SEO**: still 50-70% of organic traffic. Don't abandon.
-- **AI-SEO**: emerging 10-20% of search-driven engagement. Growing fast.
-- **AEO**: 5-15% of LLM-mediated user discovery. Largest growth potential.
-
-Optimize content for all three simultaneously; the techniques substantially overlap.
+For most B2B brands, traditional SEO still drives most organic traffic and should not be abandoned. AI-SEO and AEO are growing surfaces; measure your own referral share (analytics referrer reports for chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com) before shifting budget. This skill carries no market-share figures because none are stable enough to quote. The techniques substantially overlap, so optimize for all three together.
 
 ---
 
@@ -138,10 +136,26 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py --path ./content`
-2. **Add Q&A schema to high-value pages**: `python3 scripts/schema_qa_generator.py --content article.md`
-3. **Track citations from competitors**: save the answers the AI assistants gave to your target queries, then run `python3 scripts/citation_extractor.py --responses responses.json --brands "Your Brand,Competitor A"`
-4. **Iterate**: monthly content review with AEO scoring
+1. **Audit existing content**: `python3 scripts/aeo_content_auditor.py ./content`
+2. **Add Q&A schema to high-value pages**: `python3 scripts/schema_qa_generator.py article.md`
+3. **Track citations**: save the answers assistants gave to your target queries (JSON, see `python3 scripts/citation_extractor.py --help`), then `python3 scripts/citation_extractor.py responses.json --brands "Your Brand,Competitor A"` (the first brand is yours).
+4. **Iterate**: re-run monthly.
+
+### Real run
+
+```
+$ python3 scripts/aeo_content_auditor.py assets/flawed_article.md
+## assets/flawed_article.md (180 words, 2 headings): 6 to fix
+- FIX definition-first: opening: "Welcome to the best platform for modern teams."
+  Fix: Start with a one-sentence definition, e.g. "Our Platform is <what it is> that <what it does for whom>."
+- FIX sourced-numbers: 1 of 1 numeric claims lack a source, e.g. "Teams switch to us and see 87% faster results and save $12,000 per year."
+- FIX image-alt: 2 of 2 image(s) without alt text, e.g. "hero.png"
+FIX 6 issues
+```
+
+### Exit codes
+
+All three scripts: `0` clean (or schema generated), `1` findings (or nothing extractable: `schema_qa_generator.py` prints `BLOCKED:` plus the fix), `2` unusable input (missing, empty, under the minimum length, wrong JSON shape; one-line message on stderr, never a traceback). All accept `--format text|json` (legacy `--json`, `--path`, `--content`, `--responses` still work) and `--output FILE`. Passing sound samples are in `assets/` (`sample_*`, `flawed_*`, `malformed_*`).
 
 ---
 
@@ -160,8 +174,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow: Audit individual content piece
 
-1. Run `scripts/aeo_content_auditor.py --path article.md --format markdown`
-2. Review per-pattern scoring (5 patterns above)
+1. Run `python3 scripts/aeo_content_auditor.py article.md`
+2. Review the PASS/FIX list (there is no blended score; each check is yes/no)
 3. Identify gaps: missing definition, no table, no clear steps, no stats, no list
 4. Restructure to add 2-3 missing patterns
 5. Optionally add FAQ schema with `scripts/schema_qa_generator.py` (no Google rich result; low impact)
@@ -178,7 +192,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow: Measure AEO performance
 
-1. **Citation rate**: % of queries where your brand is cited (target: 30%+ for category leaders)
+1. **Citation rate**: % of queries where your brand is cited (set your own baseline from the first run; no industry benchmark is quoted here)
 2. **Brand mention rate**: % of queries where your brand is mentioned (cited or not)
 3. **Source quality**: are you cited as primary source or supporting?
 4. **Click-through from citations**: traffic attributable to LLM citations (requires source tracking)
@@ -224,7 +238,7 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/aeo_content_auditor.py` | Score content for AEO patterns (definition, table, steps, stats, list, structure markers) |
+| `scripts/aeo_content_auditor.py` | Pass/fail checks for definition-first, table, steps, sourced numbers, headings, date, alt text, with quoted evidence and a fix each |
 | `scripts/citation_extractor.py` | Parse LLM responses (saved transcripts) for brand citations + competitive analysis |
 | `scripts/schema_qa_generator.py` | Generate JSON-LD FAQ schema from content (FAQPage / QAPage / HowTo) |
 
@@ -246,10 +260,10 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 - Writing the content itself and building backlinks or other authority signals
 
 **Important Caveats:**
-- The skill does not query any LLM. You run the queries, save the responses, and pass them to `citation_extractor.py`; its sentiment labels come from a basic keyword list.
+- The skill does not query any LLM. You run the queries, save the responses, and pass them to `citation_extractor.py`; its sentiment labels come from a basic keyword list, and share of mentions from fewer than about 10 saved answers is anecdotal.
 - The auditor checks whether patterns are present. It does not judge accuracy, authority or whether an LLM will cite the page.
 - Google gives no rich result for FAQ or HowTo markup and says AI features need no special schema, so generated schema is optional and low impact.
-- LLM citation behaviour and AI search features change often. The per-LLM table and the traffic-share estimates describe a point in time and can go stale.
+- LLM citation behaviour and AI search features change often. The per-LLM table describes a point in time and can go stale.
 
 ---
 
@@ -264,7 +278,7 @@ Optimize content with structure markers (headings, lists, tables) and authority 
 ## Related skills
 
 - `marketing/ai-seo` — AI search engine ranking (Perplexity, Google AI Overviews); complementary to AEO
-- `marketing/seo-specialist` — traditional SEO (Google rankings); foundational; still 50-70% of organic
+- `marketing/seo-specialist` — traditional SEO (Google rankings); foundational
 - `marketing/seo-audit` — technical SEO audit
 - `marketing/programmatic-seo` — scaled content production with SEO patterns
-- `c-level-advisor/cs-cmo-advisor` — strategic AEO investment decisions
+- `marketing/agents/cs-marketing-lead` — AEO investment and priority decisions

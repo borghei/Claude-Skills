@@ -1,0 +1,10 @@
+{
+ "predictions": [
+  {
+   "id": "M1",
+   "statement": "x",
+   "confidence": "high",
+   "outcome": true
+  }
+ ]
+}

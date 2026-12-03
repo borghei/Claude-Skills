@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Data Breach Response - Claude Skills</title>
-  <meta name="description" content="Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.">
+  <meta name="description" content="Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breac">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html">
   <meta property="og:title" content="Data Breach Response - Claude Skills">
-  <meta property="og:description" content="Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.">
+  <meta property="og:description" content="Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breac">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Data Breach Response", "description": "Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Data Breach Response", "description": "Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breach has just been discovered, when you must decide whether to notify the supervisory authority or data subjects, or when you need a timestamped response log from the moment of awareness (T0).", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Data Breach Response</h1>
-    <p class="page-subtitle">Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.</p>
+    <p class="page-subtitle">Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breach has just been discovered, when you must decide whether to notify the supervisory authority or data subjects, or when you need a timestamped response log from the moment of awareness (T0).</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">data-breach</span><span class="tag">gdpr</span><span class="tag">enisa</span><span class="tag">incident-response</span><span class="tag">notification</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Data Breach Response (Legal domain).
 
-Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.
+Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breach has just been discovered, when you must decide whether to notify the supervisory authority or data subjects, or when you need a timestamped response log from the moment of awareness (T0).
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Incident response and legal compliance for persona
 
@@ -406,9 +408,8 @@ Data breach incident response with ENISA severity scoring, notification timeline
 - Emergency Mode (&lt;12h Remaining)
 
 ## Frameworks &amp; Templates You Know
-- Generate input template
-- python scripts/breach_severity_calculator.py --template
-- | `--template` | No | Generate input template |
+- | `--input &lt;file&gt;` | JSON with the `--template` keys; flags override it |
+- | `--template` | Print an input template, exit 0 |
 
 ## How to Help
 When the user asks for help in this domain:
@@ -428,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Data Breach Response (Legal domain).
 
-Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.
+Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breach has just been discovered, when you must decide whether to notify the supervisory authority or data subjects, or when you need a timestamped response log from the moment of awareness (T0).
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Incident response and legal compliance for persona
 
@@ -441,9 +442,8 @@ Data breach incident response with ENISA severity scoring, notification timeline
 - Emergency Mode (&lt;12h Remaining)
 
 ## Frameworks &amp; Templates You Know
-- Generate input template
-- python scripts/breach_severity_calculator.py --template
-- | `--template` | No | Generate input template |
+- | `--input &lt;file&gt;` | JSON with the `--template` keys; flags override it |
+- | `--template` | Print an input template, exit 0 |
 
 ## How to Help
 When the user asks for help in this domain:
@@ -509,70 +509,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both tools exit `0` (nothing needs action), `1` (findings: notification due, deadline expired, met late or inside its urgent window) or `2` (unusable input: bad value, bad date, unreadable or non-timeline file; one-line message on stderr). Both accept `--format text|json` (`--json` is an alias), and `--now &lt;ISO time&gt;` for reproducible runs.
+
 ### Breach Severity Calculator
 
-Calculates ENISA breach severity score from breach parameters. Determines notification obligations based on severity verdict.
+Scores SE = (DPC x EI) + CB, names the band, lists duties for the regimes you pass in `--regimes` (default `gdpr`; also `ccpa`, `hipaa`, `pci`, `nis2`), and with `--t0` computes which deadlines are open or expired. Each finding quotes the score or deadline and gives the fix. Output ends with `PASS` or `FIX n finding(s)` and a paste-ready breach register entry.
 
 ```bash
-# Calculate severity from parameters
-python scripts/breach_severity_calculator.py \
-  --dpc 3 --ei 0.75 \
-  --confidentiality 0.5 --integrity 0.25 --availability 0 \
-  --malicious
-
-# JSON output
-python scripts/breach_severity_calculator.py \
-  --dpc 2 --ei 0.5 --confidentiality 0.5 --json
-
-# With T0 timestamp for countdown
-python scripts/breach_severity_calculator.py \
-  --dpc 3 --ei 1.0 --confidentiality 0.5 \
-  --t0 &quot;2026-04-10T08:00:00&quot; --json
-
-# Generate input template
-python scripts/breach_severity_calculator.py --template
+python3 scripts/breach_severity_calculator.py --dpc 3 --ei 0.75 --confidentiality 0.5 --malicious \
+  --t0 2026-04-10T08:00:00 --now 2026-04-10T20:00:00 --regimes gdpr,pci
+python3 scripts/breach_severity_calculator.py --input assets/flawed_breach.json --format json
+python3 scripts/breach_severity_calculator.py --template &gt; breach.json   # fill dpc/ei, then --input breach.json
 ```
 
-**Output includes:**
-- ENISA severity score (SE)
-- Severity verdict: LOW / MEDIUM / HIGH / VERY HIGH
-- Notification obligations (SA, data subjects, public)
-- Time remaining for GDPR 72h notification from T0
+Real output (excerpt):
+
+```
+Read: DPC 3, EI 0.75, regimes gdpr, pci, T0 2026-04-10T08:00:00
+SE = (3 x 0.75) + 1.0 = 3.25
+Verdict: HIGH
+Deadlines:
+  [OK] GDPR Art. 33 SA notification (72h): due 2026-04-13T08:00:00 (60.0h)
+  [OK] PCI card-brand notice (24h, contract term): due 2026-04-11T08:00:00 (12.0h)
+Findings:
+  1. [severity-band] SE = (3 x 0.75) + 1.0 = 3.25 (rule: MEDIUM &gt;= 2, HIGH &gt;= 3, VERY HIGH &gt;= 4 (ENISA 2013))
+     Fix: Notify the supervisory authority within 72h of T0; notify data subjects without undue delay
+FIX 1 finding(s): severity HIGH
+```
+
+Limits: ENISA bands are a scoring aid, not the legal test. A LOW score still needs a reasoned entry in the breach register (Art. 33(5)). The PCI 24h figure is a typical contract term (heuristic): check your merchant agreement. Only the regimes you list are assessed; nothing is assumed.
 
 ---
 
 ### Breach Timeline Tracker
 
-Tracks breach response timeline from T0 (moment of awareness). Records events, monitors deadlines, and generates status dashboards.
+Keeps a JSON record from T0. Deadlines you track (`--applies`, default `gdpr_72h_sa`; others: `nis2_24h_ew`, `nis2_72h`, `pci_24h`, `dpa_24h`, `dpa_48h`) are MET, MET LATE, OPEN, URGENT or EXPIRED, judged against the notifications you record with `notify`. Checklist items are ticked only when you pass `--item C1..C14` to `event` (no keyword guessing).
 
 ```bash
-# Initialize a new breach timeline
-python scripts/breach_timeline_tracker.py init \
-  --breach-id &quot;BR-2026-001&quot; --t0 &quot;2026-04-10T08:00:00&quot; \
-  --description &quot;Unauthorized database access&quot; \
-  --output breach_timeline.json
-
-# Record an event
-python scripts/breach_timeline_tracker.py event \
-  --timeline breach_timeline.json \
-  --action &quot;Containment team activated&quot; --category containment
-
-# View status dashboard
-python scripts/breach_timeline_tracker.py status --timeline breach_timeline.json
-
-# Check deadlines
-python scripts/breach_timeline_tracker.py deadlines --timeline breach_timeline.json
-
-# JSON status output
-python scripts/breach_timeline_tracker.py status --timeline breach_timeline.json --json
+python3 scripts/breach_timeline_tracker.py init --breach-id BR-2026-001 --t0 2026-04-10T08:00:00 \
+  --description &quot;Unauthorized database access&quot; --applies gdpr_72h_sa,pci_24h --output breach.json
+python3 scripts/breach_timeline_tracker.py event --timeline breach.json --action &quot;Access revoked&quot; --category containment --item C3
+python3 scripts/breach_timeline_tracker.py notify --timeline breach.json --deadline gdpr_72h_sa --at 2026-04-11T16:00:00
+python3 scripts/breach_timeline_tracker.py status --timeline breach.json
+python3 scripts/breach_timeline_tracker.py deadlines --timeline breach.json --format json
 ```
 
-**Tracks:**
-- GDPR 72-hour SA notification deadline
-- DPA contractual deadlines (24h / 48h processor notification)
-- NIS2 24-hour early warning and 72-hour notification
-- Completed vs. pending response actions
-- Time elapsed and time remaining per deadline
+`init` refuses to overwrite an existing file unless `--force`. `status` prints a markdown timeline table as the artifact.
 
 ---
 
@@ -783,30 +765,29 @@ Quick reference for notification obligations per regulation and severity.
 
 ### breach_severity_calculator.py
 
-Calculates ENISA breach severity score and determines notification obligations.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--dpc &lt;1-4&gt;` | Yes | Data Processing Context: 1=Simple demographic, 2=Behavioral/financial, 3=Sensitive personal, 4=Special category/highly sensitive |
-| `--ei &lt;0.25-1.0&gt;` | Yes | Ease of Identification: 0.25=Negligible, 0.5=Limited, 0.75=Significant, 1.0=Maximum |
-| `--confidentiality &lt;0/0.25/0.5&gt;` | No | Confidentiality loss score (default 0) |
-| `--integrity &lt;0/0.25/0.5&gt;` | No | Integrity loss score (default 0) |
-| `--availability &lt;0/0.25/0.5&gt;` | No | Availability loss score (default 0) |
-| `--malicious` | No | Flag for malicious intent (adds +0.5 to CB) |
-| `--t0 &lt;ISO datetime&gt;` | No | T0 timestamp for deadline calculation |
-| `--template` | No | Generate input template |
-| `--json` | No | Output in JSON format |
+| Flag | Description |
+|------|-------------|
+| `--input &lt;file&gt;` | JSON with the `--template` keys; flags override it |
+| `--dpc &lt;1-4&gt;` | Required (flag or file). 1 demographic, 2 behavioral/financial, 3 sensitive, 4 special category |
+| `--ei &lt;0.25/0.5/0.75/1.0&gt;` | Required (flag or file). Ease of identification |
+| `--confidentiality`, `--integrity`, `--availability &lt;0/0.25/0.5&gt;` | Loss scores, omitted means 0 |
+| `--malicious` | Adds 0.5 to CB |
+| `--t0 &lt;ISO&gt;` | Moment of awareness; enables deadline status |
+| `--regimes &lt;list&gt;` | `gdpr,ccpa,hipaa,pci,nis2` (default `gdpr`) |
+| `--now &lt;ISO&gt;` | Override current time |
+| `--template` | Print an input template, exit 0 |
+| `--format text\|json`, `--json` | Output format |
 
 ### breach_timeline_tracker.py
 
-Tracks breach response timeline, events, and regulatory deadlines.
+| Subcommand | Arguments |
+|------------|-----------|
+| `init` | `--breach-id`, `--t0`, `--description` required; `--applies`, `--output`, `--force` |
+| `event` | `--timeline`, `--action`, `--category` required; `--item C#`, `--at` |
+| `notify` | `--timeline`, `--deadline` required; `--at`, `--note` |
+| `status`, `deadlines` | `--timeline` required; `--now` |
 
-| Subcommand | Description |
-|------------|-------------|
-| `init` | Initialize breach timeline (`--breach-id`, `--t0`, `--description` required, `--output` optional) |
-| `event` | Record event (`--timeline`, `--action`, `--category` required) |
-| `status` | View status dashboard (`--timeline` required, `--json` optional) |
-| `deadlines` | Check deadline status (`--timeline` required, `--json` optional) |
+Samples for every command are in `assets/` (`sound_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the runs.
 
 ---
 
@@ -834,7 +815,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Data Breach Response&quot;**
-   - Description: &quot;Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.&quot;
+   - Description: &quot;Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breach has just been discovered, when you must decide whether to notify the supervisory authority or data subjects, or when you need a timestamped response log from the moment of awareness (T0).&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -895,70 +876,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both tools exit `0` (nothing needs action), `1` (findings: notification due, deadline expired, met late or inside its urgent window) or `2` (unusable input: bad value, bad date, unreadable or non-timeline file; one-line message on stderr). Both accept `--format text|json` (`--json` is an alias), and `--now &lt;ISO time&gt;` for reproducible runs.
+
 ### Breach Severity Calculator
 
-Calculates ENISA breach severity score from breach parameters. Determines notification obligations based on severity verdict.
+Scores SE = (DPC x EI) + CB, names the band, lists duties for the regimes you pass in `--regimes` (default `gdpr`; also `ccpa`, `hipaa`, `pci`, `nis2`), and with `--t0` computes which deadlines are open or expired. Each finding quotes the score or deadline and gives the fix. Output ends with `PASS` or `FIX n finding(s)` and a paste-ready breach register entry.
 
 ```bash
-# Calculate severity from parameters
-python scripts/breach_severity_calculator.py \
-  --dpc 3 --ei 0.75 \
-  --confidentiality 0.5 --integrity 0.25 --availability 0 \
-  --malicious
-
-# JSON output
-python scripts/breach_severity_calculator.py \
-  --dpc 2 --ei 0.5 --confidentiality 0.5 --json
-
-# With T0 timestamp for countdown
-python scripts/breach_severity_calculator.py \
-  --dpc 3 --ei 1.0 --confidentiality 0.5 \
-  --t0 &quot;2026-04-10T08:00:00&quot; --json
-
-# Generate input template
-python scripts/breach_severity_calculator.py --template
+python3 scripts/breach_severity_calculator.py --dpc 3 --ei 0.75 --confidentiality 0.5 --malicious \
+  --t0 2026-04-10T08:00:00 --now 2026-04-10T20:00:00 --regimes gdpr,pci
+python3 scripts/breach_severity_calculator.py --input assets/flawed_breach.json --format json
+python3 scripts/breach_severity_calculator.py --template &gt; breach.json   # fill dpc/ei, then --input breach.json
 ```
 
-**Output includes:**
-- ENISA severity score (SE)
-- Severity verdict: LOW / MEDIUM / HIGH / VERY HIGH
-- Notification obligations (SA, data subjects, public)
-- Time remaining for GDPR 72h notification from T0
+Real output (excerpt):
+
+```
+Read: DPC 3, EI 0.75, regimes gdpr, pci, T0 2026-04-10T08:00:00
+SE = (3 x 0.75) + 1.0 = 3.25
+Verdict: HIGH
+Deadlines:
+  [OK] GDPR Art. 33 SA notification (72h): due 2026-04-13T08:00:00 (60.0h)
+  [OK] PCI card-brand notice (24h, contract term): due 2026-04-11T08:00:00 (12.0h)
+Findings:
+  1. [severity-band] SE = (3 x 0.75) + 1.0 = 3.25 (rule: MEDIUM &gt;= 2, HIGH &gt;= 3, VERY HIGH &gt;= 4 (ENISA 2013))
+     Fix: Notify the supervisory authority within 72h of T0; notify data subjects without undue delay
+FIX 1 finding(s): severity HIGH
+```
+
+Limits: ENISA bands are a scoring aid, not the legal test. A LOW score still needs a reasoned entry in the breach register (Art. 33(5)). The PCI 24h figure is a typical contract term (heuristic): check your merchant agreement. Only the regimes you list are assessed; nothing is assumed.
 
 ---
 
 ### Breach Timeline Tracker
 
-Tracks breach response timeline from T0 (moment of awareness). Records events, monitors deadlines, and generates status dashboards.
+Keeps a JSON record from T0. Deadlines you track (`--applies`, default `gdpr_72h_sa`; others: `nis2_24h_ew`, `nis2_72h`, `pci_24h`, `dpa_24h`, `dpa_48h`) are MET, MET LATE, OPEN, URGENT or EXPIRED, judged against the notifications you record with `notify`. Checklist items are ticked only when you pass `--item C1..C14` to `event` (no keyword guessing).
 
 ```bash
-# Initialize a new breach timeline
-python scripts/breach_timeline_tracker.py init \
-  --breach-id &quot;BR-2026-001&quot; --t0 &quot;2026-04-10T08:00:00&quot; \
-  --description &quot;Unauthorized database access&quot; \
-  --output breach_timeline.json
-
-# Record an event
-python scripts/breach_timeline_tracker.py event \
-  --timeline breach_timeline.json \
-  --action &quot;Containment team activated&quot; --category containment
-
-# View status dashboard
-python scripts/breach_timeline_tracker.py status --timeline breach_timeline.json
-
-# Check deadlines
-python scripts/breach_timeline_tracker.py deadlines --timeline breach_timeline.json
-
-# JSON status output
-python scripts/breach_timeline_tracker.py status --timeline breach_timeline.json --json
+python3 scripts/breach_timeline_tracker.py init --breach-id BR-2026-001 --t0 2026-04-10T08:00:00 \
+  --description &quot;Unauthorized database access&quot; --applies gdpr_72h_sa,pci_24h --output breach.json
+python3 scripts/breach_timeline_tracker.py event --timeline breach.json --action &quot;Access revoked&quot; --category containment --item C3
+python3 scripts/breach_timeline_tracker.py notify --timeline breach.json --deadline gdpr_72h_sa --at 2026-04-11T16:00:00
+python3 scripts/breach_timeline_tracker.py status --timeline breach.json
+python3 scripts/breach_timeline_tracker.py deadlines --timeline breach.json --format json
 ```
 
-**Tracks:**
-- GDPR 72-hour SA notification deadline
-- DPA contractual deadlines (24h / 48h processor notification)
-- NIS2 24-hour early warning and 72-hour notification
-- Completed vs. pending response actions
-- Time elapsed and time remaining per deadline
+`init` refuses to overwrite an existing file unless `--force`. `status` prints a markdown timeline table as the artifact.
 
 ---
 
@@ -1169,30 +1132,29 @@ Quick reference for notification obligations per regulation and severity.
 
 ### breach_severity_calculator.py
 
-Calculates ENISA breach severity score and determines notification obligations.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--dpc &lt;1-4&gt;` | Yes | Data Processing Context: 1=Simple demographic, 2=Behavioral/financial, 3=Sensitive personal, 4=Special category/highly sensitive |
-| `--ei &lt;0.25-1.0&gt;` | Yes | Ease of Identification: 0.25=Negligible, 0.5=Limited, 0.75=Significant, 1.0=Maximum |
-| `--confidentiality &lt;0/0.25/0.5&gt;` | No | Confidentiality loss score (default 0) |
-| `--integrity &lt;0/0.25/0.5&gt;` | No | Integrity loss score (default 0) |
-| `--availability &lt;0/0.25/0.5&gt;` | No | Availability loss score (default 0) |
-| `--malicious` | No | Flag for malicious intent (adds +0.5 to CB) |
-| `--t0 &lt;ISO datetime&gt;` | No | T0 timestamp for deadline calculation |
-| `--template` | No | Generate input template |
-| `--json` | No | Output in JSON format |
+| Flag | Description |
+|------|-------------|
+| `--input &lt;file&gt;` | JSON with the `--template` keys; flags override it |
+| `--dpc &lt;1-4&gt;` | Required (flag or file). 1 demographic, 2 behavioral/financial, 3 sensitive, 4 special category |
+| `--ei &lt;0.25/0.5/0.75/1.0&gt;` | Required (flag or file). Ease of identification |
+| `--confidentiality`, `--integrity`, `--availability &lt;0/0.25/0.5&gt;` | Loss scores, omitted means 0 |
+| `--malicious` | Adds 0.5 to CB |
+| `--t0 &lt;ISO&gt;` | Moment of awareness; enables deadline status |
+| `--regimes &lt;list&gt;` | `gdpr,ccpa,hipaa,pci,nis2` (default `gdpr`) |
+| `--now &lt;ISO&gt;` | Override current time |
+| `--template` | Print an input template, exit 0 |
+| `--format text\|json`, `--json` | Output format |
 
 ### breach_timeline_tracker.py
 
-Tracks breach response timeline, events, and regulatory deadlines.
+| Subcommand | Arguments |
+|------------|-----------|
+| `init` | `--breach-id`, `--t0`, `--description` required; `--applies`, `--output`, `--force` |
+| `event` | `--timeline`, `--action`, `--category` required; `--item C#`, `--at` |
+| `notify` | `--timeline`, `--deadline` required; `--at`, `--note` |
+| `status`, `deadlines` | `--timeline` required; `--now` |
 
-| Subcommand | Description |
-|------------|-------------|
-| `init` | Initialize breach timeline (`--breach-id`, `--t0`, `--description` required, `--output` optional) |
-| `event` | Record event (`--timeline`, `--action`, `--category` required) |
-| `status` | View status dashboard (`--timeline` required, `--json` optional) |
-| `deadlines` | Check deadline status (`--timeline` required, `--json` optional) |
+Samples for every command are in `assets/` (`sound_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the runs.
 
 ---
 
@@ -1220,7 +1182,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Data Breach Response&quot;**
-   - Description: &quot;Data breach incident response with ENISA severity scoring, notification timelines, and compliance tracking. Use for breach assessment and response.&quot;
+   - Description: &quot;Scores a personal data breach with the ENISA severity formula, lists the notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines with met/late/expired status. Use when a breach has just been discovered, when you must decide whether to notify the supervisory authority or data subjects, or when you need a timestamped response log from the moment of awareness (T0).&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1281,7 +1243,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/data-breach-response/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/data-breach-response/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

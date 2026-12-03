@@ -1,0 +1,7 @@
+{
+  "sequence_name": "Pasted from a spreadsheet",
+  "sequence_type": "welcome",
+  "emails": [
+    {"position": 1, "subject": "Welcome", "day": 0, "sent": "1,200", "delivered": "1,188", "clicked": "214"}
+  ]
+}

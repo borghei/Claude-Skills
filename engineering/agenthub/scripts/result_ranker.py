@@ -20,6 +20,40 @@ from collections import defaultdict
 from pathlib import Path
 
 
+def check_agents(data, path, kind):
+    """Validate the agents map shape; exit 2 with one line on the first problem."""
+    def bad(msg):
+        print(f"Error: {path}: {msg}", file=sys.stderr)
+        sys.exit(2)
+
+    def is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    agents = data["agents"]
+    if kind == "session" and not (data.get("session_id") or data.get("workflow_name")):
+        bad("not a session file (needs 'session_id' or 'workflow_name')")
+    for aid, a in agents.items():
+        if not isinstance(a, dict):
+            bad(f"agent '{aid}' must be an object, got {type(a).__name__}")
+        for key in ("dependencies", "inputs"):
+            v = a.get(key)
+            if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                bad(f"agent '{aid}': '{key}' must be a list of strings")
+        if kind == "session":
+            if not isinstance(a.get("state"), str):
+                bad(f"agent '{aid}': 'state' must be a string")
+            if a.get("outputs") is not None and not isinstance(a["outputs"], (dict, list)):
+                bad(f"agent '{aid}': 'outputs' must be an object or list")
+            for key in ("duration_s", "eval_score"):
+                if a.get(key) is not None and not is_num(a[key]):
+                    bad(f"agent '{aid}': '{key}' must be a number")
+        else:
+            if a.get("outputs") is not None and not (isinstance(a["outputs"], list) and all(isinstance(x, str) for x in a["outputs"])):
+                bad(f"agent '{aid}': 'outputs' must be a list of strings")
+            if a.get("config") is not None and not isinstance(a["config"], dict):
+                bad(f"agent '{aid}': 'config' must be an object")
+
+
 def load_session(path):
     """Load session with agent outputs."""
     try:
@@ -31,6 +65,7 @@ def load_session(path):
     if not isinstance(data, dict) or not isinstance(data.get("agents"), dict):
         print(f"Error: {path} is not a session file (no 'agents' object)", file=sys.stderr)
         sys.exit(2)
+    check_agents(data, path, "session")
     return data
 
 
@@ -61,15 +96,14 @@ def score_output(output):
     non_empty = sum(1 for v in output_data.values() if v)
     scores["completeness"] = non_empty / total_fields if total_fields > 0 else 0
 
-    # Depth: total content length across all output fields
+    # Size is reported (chars) but not scored: length does not measure quality.
     total_length = 0
     for value in output_data.values():
         if isinstance(value, str):
             total_length += len(value)
         elif isinstance(value, (list, dict)):
             total_length += len(json.dumps(value))
-    # Normalize: 500 chars is minimal, 5000 is good, cap at 1.0
-    scores["depth"] = min(1.0, total_length / 5000) if total_length > 0 else 0
+    scores["chars"] = total_length
 
     # Structure: presence of structured data (lists, dicts, headers)
     has_structure = 0
@@ -88,7 +122,7 @@ def score_output(output):
         scores["eval"] = None
 
     # Composite score
-    weights = {"completeness": 0.3, "depth": 0.3, "structure": 0.2}
+    weights = {"completeness": 0.3, "structure": 0.2}
     weighted_sum = sum(scores[k] * w for k, w in weights.items())
     total_weight = sum(weights.values())
 
@@ -225,13 +259,14 @@ def format_human(result, action):
     elif action == "rank":
         output.append(f"\nRanked Outputs ({len(result['ranked'])} agents)")
         output.append("-" * 60)
-        output.append(f"  {'Rank':<6} {'Agent':<20} {'Score':>8} {'Comp':>6} {'Depth':>6} {'Struct':>6}")
-        output.append(f"  {'─' * 6} {'─' * 20} {'─' * 8} {'─' * 6} {'─' * 6} {'─' * 6}")
+        output.append(f"  {'Rank':<6} {'Agent':<20} {'Score':>8} {'Comp':>6} {'Chars':>6} {'Struct':>6} {'Eval':>6}")
+        output.append(f"  {'─' * 6} {'─' * 20} {'─' * 8} {'─' * 6} {'─' * 6} {'─' * 6} {'─' * 6}")
         for i, r in enumerate(result["ranked"], 1):
             s = r["scores"]
             output.append(
                 f"  {i:<6} {r['agent_id']:<20} {s['composite']:>8.3f} "
-                f"{s['completeness']:>5.2f} {s['depth']:>5.2f} {s['structure']:>5.2f}"
+                f"{s['completeness']:>5.2f} {s['chars']:>6d} {s['structure']:>6.2f} "
+                f"{('%.2f' % s['eval']) if s['eval'] is not None else 'n/a':>6}"
             )
 
     elif action == "merge":
@@ -253,7 +288,8 @@ def format_human(result, action):
                 output.append(f"  Runner-up: {merge_result['runner_up']} (score: {merge_result['runner_up_score']:.3f})")
 
         elif strategy == "chain":
-            output.append(f"  Terminal agent: {merge_result.get('terminal_agent', '?')}")
+            output.append(f"  Terminal agent: {merge_result.get('terminal_agent')} (eval {merge_result.get('eval_score')})")
+            output.append(f"  Output fields: {', '.join(merge_result.get('output', {}).keys())}")
 
     return "\n".join(output)
 
@@ -269,7 +305,10 @@ def main():
     parser.add_argument("--merge", choices=["synthesize", "rank-select", "chain"], help="Merge strategy")
     parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
 
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     session_path = Path(args.session)
     if not session_path.exists():
@@ -304,6 +343,18 @@ def main():
         print(json.dumps(result, indent=2, default=str))
     else:
         print(format_human(result, action))
+
+    problem = None
+    if not outputs:
+        problem = "BLOCKED: no COMPLETED agent has recorded outputs; record them with session_manager.py update --state COMPLETED --output-data '{...}'"
+    elif action == "merge" and result["merge_result"].get("error"):
+        problem = ("BLOCKED: " + result["merge_result"]["error"] +
+                   "; finish the terminal agent (see board_manager.py) or use --merge rank-select")
+    if problem:
+        print(problem, file=sys.stderr)
+        sys.exit(1)
+    if action == "rank":
+        print("\nSCORE = heuristic (completeness 0.3, structure 0.2, your eval_score 0.2). Read the top output before trusting the order.")
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ metadata:
 
 The agent builds a power x interest map with each person's stance, then an engagement plan that matches cadence to influence and gives every blocker a conversion plan. The point is to have no surprise vetoes late in the initiative.
 
-**Done looks like:** stakeholders listed broadly (sponsors, decision-makers, veto holders, implementers, users, external parties), each rated power and interest 1-5 with a stance from champion to blocker; quadrant cadences met (manage closely weekly or tighter with an owner, keep satisfied at least monthly); every skeptic and blocker with a conversion plan; `stakeholder_analyzer.py` exits 0.
+**Done looks like:** stakeholders listed broadly (sponsors, decision-makers, veto holders, implementers, users, external parties), each rated power and interest 1-5 with a stance from champion to blocker; quadrant cadences met (manage closely weekly or tighter with an owner, keep satisfied at least monthly); every skeptic and blocker with a conversion plan; `stakeholder_analyzer.py` exits 0 (no fail or warn findings).
 
 ## When to Use
 
@@ -46,28 +46,44 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root.
+
 ```bash
-# Six-person billing rollout map with cadences and a skeptic plan: exit 0
+# Sound map: exit 0
 python3 project-management/execution/stakeholder-map/scripts/stakeholder_analyzer.py \
-  --input project-management/execution/stakeholder-map/assets/sample_stakeholders.json --format markdown
+  project-management/execution/stakeholder-map/assets/sample_stakeholders.json
 ```
 
 ```bash
-# High-power blocker with no plan, missing owners and cadences: exit 1
+# Flawed map (unplanned high-power blocker, missing owners and cadences): exit 1
 python3 project-management/execution/stakeholder-map/scripts/stakeholder_analyzer.py \
-  --input project-management/execution/stakeholder-map/assets/sample_stakeholders_flawed.json --format markdown
+  project-management/execution/stakeholder-map/assets/sample_stakeholders_flawed.json
 ```
 
-```bash
-# Input schema and flags
-python3 project-management/execution/stakeholder-map/scripts/stakeholder_analyzer.py --help
+Real output of the second command (excerpt):
+
 ```
+Severity: fail 1 | warn 8 | info 1
+
+| fail | Tom Okafor | blocker (power 5) has no conversion plan | Write the plan for Tom Okafor: their real objection, ... |
+| warn | Priya Raman | Manage-Closely (power 5, interest 5) needs bi-weekly or tighter; cadence is missing | Set "engagement_cadence": "weekly" and book the recurring 1:1 with Priya Raman. |
+...
+FIX 9 issues
+```
+
+`--format json` gives the same report as JSON (`verdict`, `read`, `issues` with a `fix` each, `next_actions`); `--input FILE` is the same as the positional file; `--output FILE` writes the report.
 
 ## Tools Overview
 
-`stakeholder_analyzer.py` is the quality gate for this skill. **What the analyzer checks:** each stakeholder named, with power and interest in 1-5 and a valid stance; manage-closely people with weekly-or-tighter cadence and an owner; keep-satisfied people with at least monthly cadence and an owner; skeptics and blockers with a conversion plan (fail for a blocker with power 4-5); at least one manage-closely stakeholder; a thin list for an initiative labelled "major". It checks only the people listed and cannot find who is missing.
+`stakeholder_analyzer.py` audits the map you give it. It reports how many stakeholders it read and how many it could place on the grid; an entry with a missing or out-of-range power or interest is reported, not scored as zero. Checks (internal heuristics of this skill, not external benchmarks): each stakeholder named with a valid stance; manage-closely people (power and interest 4+) with bi-weekly-or-tighter cadence and an owner; keep-satisfied people (power 4+, interest below 4) with monthly-or-tighter cadence and an owner; skeptics and blockers with a conversion plan (fail for a blocker with power 4-5, warn otherwise); at least one manage-closely stakeholder; a thin list (under 5) for an initiative labelled "major" (info only). Every finding quotes the value and gives a fix, and the report lists at most three ranked next actions. It cannot find who is missing.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (an unnamed stakeholder, no stakeholders, a high-power blocker without a plan) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | No fail or warn findings (info notes do not count) |
+| `1` | At least one fail or warn finding; text output ends with `FIX n issues` |
+| `2` | Unusable input: no file, unreadable, invalid JSON, top level not an object, or `stakeholders` missing, empty or containing non-objects |
 
 ## Workflow
 
@@ -77,7 +93,7 @@ python3 project-management/execution/stakeholder-map/scripts/stakeholder_analyze
 4. **Find the people to convert:** high power, high interest, not yet supporters.
 5. **Set engagement per quadrant.** Manage closely: weekly 1:1 and co-authoring. Keep satisfied: monthly pre-briefs so they do not tune in late and veto. Keep informed: updates and a visible place for their concerns. Monitor: light touch.
 6. **Plan each blocker.** The real objection (often not the stated one), the evidence that might move them, who they listen to, and whether to convert, neutralise or out-vote. Escalate when their authority is structurally needed; never route around legal, security, compliance or finance approvers.
-7. **Audit.** Write the map as JSON (schema in `--help`; `assets/sample_stakeholders.json`) and run the analyzer. It must pass with no fail findings; then verify that each warning is fixed. Refresh the map each quarter or project phase.
+7. **Audit.** Write the map as JSON (schema in `--help`; `assets/sample_stakeholders.json`) and run the analyzer. It must exit 0, so fix every fail and warn finding. Refresh the map each quarter or project phase.
 
 Engagement patterns for sponsors, powerful skeptics, powerless advocates and absent leaders are in the appendix of `references/stakeholder-mapping-framework.md`.
 
@@ -128,6 +144,8 @@ More with fixes: `references/stakeholder-anti-patterns.md`.
 | `scripts/stakeholder_analyzer.py` | Stakeholder map audit |
 | `assets/sample_stakeholders.json` | Billing rollout map; exits 0 |
 | `assets/sample_stakeholders_flawed.json` | Map with an unplanned high-power blocker; exits 1 |
+| `assets/malformed_stakeholders.json` | Empty stakeholder list; exits 2 |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |
 | `assets/stakeholder_map_template.md` | Fill-in template |
 
 ## Reference Documentation

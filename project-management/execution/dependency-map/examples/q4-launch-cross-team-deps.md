@@ -59,7 +59,7 @@ Key decision quoted: *"We are not adding a fifth team to absorb the Conway patte
 
 ## Critical path (zero or negative slack chain)
 
-Determined by `dependency_graph.py --critical-path`:
+Determined by `dependency_graph.py --input deps.json --format markdown (Critical Path section)`:
 
 ```
 [Start]

@@ -8,7 +8,7 @@ Read this when running `chunking_optimizer.py`, `retrieval_evaluator.py`, or `ra
 
 **Usage:**
 ```bash
-python chunking_optimizer.py <directory> [options]
+python3 chunking_optimizer.py <directory> [options]
 ```
 
 **Flags / Parameters:**
@@ -23,7 +23,7 @@ python chunking_optimizer.py <directory> [options]
 
 **Example:**
 ```bash
-python chunking_optimizer.py ./docs --output results.json --extensions .txt .md --verbose
+python3 chunking_optimizer.py ./docs --output results.json --extensions .txt .md --verbose
 ```
 
 **Output Formats:**
@@ -38,7 +38,7 @@ python chunking_optimizer.py ./docs --output results.json --extensions .txt .md 
 
 **Usage:**
 ```bash
-python retrieval_evaluator.py <queries> <corpus> <ground_truth> [options]
+python3 retrieval_evaluator.py <queries> <corpus> <ground_truth> [options]
 ```
 
 **Flags / Parameters:**
@@ -55,7 +55,7 @@ python retrieval_evaluator.py <queries> <corpus> <ground_truth> [options]
 
 **Example:**
 ```bash
-python retrieval_evaluator.py queries.json ./corpus ground_truth.json --output eval.json --k-values 1 5 10 --verbose
+python3 retrieval_evaluator.py queries.json ./corpus ground_truth.json --output eval.json --k-values 1 5 10 --verbose
 ```
 
 **Output Formats:**
@@ -70,7 +70,7 @@ python retrieval_evaluator.py queries.json ./corpus ground_truth.json --output e
 
 **Usage:**
 ```bash
-python rag_pipeline_designer.py <requirements> [options]
+python3 rag_pipeline_designer.py <requirements> [options]
 ```
 
 **Flags / Parameters:**
@@ -83,7 +83,7 @@ python rag_pipeline_designer.py <requirements> [options]
 
 **Example:**
 ```bash
-python rag_pipeline_designer.py requirements.json --output pipeline_design.json --verbose
+python3 rag_pipeline_designer.py requirements.json --output pipeline_design.json --verbose
 ```
 
 **Output Formats:**

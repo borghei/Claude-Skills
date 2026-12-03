@@ -1,0 +1,4 @@
+[
+ {"name":"Monthly Revenue","formula":"SUM(amount)","data_source":"orders","column":"amount","aggregation":"sum","owner":"Finance","dimensions":["region","product_line"],"target":100000,"warning_pct":0.9,"critical_pct":0.8,"higher_is_better":true,"granularity":"monthly"},
+ {"name":"Active Customers","formula":"COUNT(DISTINCT customer_id)","data_source":"orders","column":"customer_id","aggregation":"count_distinct","owner":"Sales","dimensions":["region"],"granularity":"weekly"}
+]

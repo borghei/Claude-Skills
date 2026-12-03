@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""
-branch_naming_validator.py — Lint branch names against a convention.
+"""Lint branch names against a naming convention.
 
-Reads a text file of branch names (one per line) or JSON list; validates
-against a configurable pattern; flags issues.
+Reads a text file of branch names (one per line, `#` comments allowed, `git branch` output
+with a leading `* ` accepted) or a JSON list / {"branches": [...]}. Every failing name gets
+the rule it broke and a suggested rename.
 
-Stdlib only. JSON or markdown output.
+Default pattern (a heuristic convention, override with --pattern): a Conventional-Commit
+type, a slash, then a lowercase-hyphen slug that may start with a tracker id:
+  feat/saved-searches   fix/PAY-12-card-timeout
+Long-lived names (main, master, develop, ...) are counted as reserved and are not findings.
 
 Usage:
-    python3 branch_naming_validator.py --input branches.txt
-    python3 branch_naming_validator.py --input branches.json --format markdown
-    python3 branch_naming_validator.py --input branches.txt \\
-        --pattern "^(feature|fix|chore|hotfix|refactor|docs|test)/[A-Z]+-[0-9]+-[a-z0-9-]+$"
+  python3 branch_naming_validator.py branches.txt
+  python3 branch_naming_validator.py --input branches.json --format json
+  python3 branch_naming_validator.py --input branches.txt --pattern '^(feat|fix)/[a-z0-9-]+$'
 
-Input formats:
-- .txt: one branch name per line, # comments allowed
-- .json: ["branch-1","branch-2"] OR {"branches": [...]}
+Exit codes: 0 = every branch conforms, 1 = at least one violation, 2 = input missing,
+unreadable, empty or an invalid --pattern. Standard library only; no network.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -27,114 +27,122 @@ import sys
 from pathlib import Path
 from typing import Any
 
-
-DEFAULT_PATTERN = r"^(feature|fix|chore|hotfix|refactor|docs|test)/[A-Z]+-[0-9]+-[a-z0-9-]+$"
+TYPES = "feat|feature|fix|chore|hotfix|refactor|docs|test|perf|ci"
+DEFAULT_PATTERN = rf"^({TYPES})/([A-Za-z]+-[0-9]+-)?[a-z0-9]+(-[a-z0-9]+)*$"
 RESERVED = {"main", "master", "dev", "develop", "staging", "production", "release", "HEAD"}
+MAX_LEN = 70
 
 
 def load_branches(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
     if path.suffix.lower() == ".json":
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, list):
-            return [str(x) for x in data]
+        data = json.loads(text)
         if isinstance(data, dict):
-            return [str(x) for x in (data.get("branches") or [])]
-        return []
-    branches: list[str] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+            data = data.get("branches")
+        if not isinstance(data, list):
+            raise ValueError("JSON must be a list or an object with a 'branches' list")
+        return [str(x).strip() for x in data if str(x).strip()]
+    out = []
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        # Strip "* " from `git branch` output
         if line.startswith("* "):
             line = line[2:].strip()
-        branches.append(line)
-    return branches
+        out.append(line)
+    return out
+
+
+def suggest(name: str) -> str:
+    """Propose a conforming name from a bad one."""
+    head, _, rest = name.partition("/")
+    if not rest:
+        head, rest = "feat", name
+    head = head.lower() if head.lower() in TYPES.split("|") else "feat"
+    slug = re.sub(r"[^a-z0-9]+", "-", rest.lower()).strip("-") or "change"
+    return f"{head}/{slug}"[:MAX_LEN].rstrip("-")
 
 
 def validate(branches: list[str], pattern: str) -> list[dict[str, Any]]:
     rx = re.compile(pattern)
-    results: list[dict[str, Any]] = []
+    results = []
     for b in branches:
-        issues: list[str] = []
         if b in RESERVED:
-            results.append({"branch": b, "status": "reserved", "issues": ["reserved branch (main/dev/etc)"]})
+            results.append({"branch": b, "status": "reserved", "issues": [], "fix": ""})
             continue
-        if " " in b:
+        issues = []
+        if re.search(r"\s", b):
             issues.append("contains whitespace")
-        if any(c in b for c in ("..", "~", "^", ":", "?", "*", "[", "\\")):
-            issues.append("contains invalid characters")
-        if len(b) > 70:
-            issues.append(f"too long ({len(b)} chars; target ≤70)")
-        if b != b.lower():
-            issues.append("contains uppercase characters (convention prefers lowercase)")
-        if not rx.match(b):
-            issues.append(f"does not match pattern: {pattern}")
+        bad = [c for c in ("..", "~", "^", ":", "?", "*", "[", "\\") if c in b]
+        if bad:
+            issues.append(f"contains characters git rejects: {' '.join(bad)}")
+        if len(b) > MAX_LEN:
+            issues.append(f"too long ({len(b)} chars, limit {MAX_LEN})")
         if "_" in b:
-            issues.append("contains underscore (convention prefers hyphens)")
-
+            issues.append("contains underscore (use hyphens)")
+        if not rx.match(b):
+            issues.append(f"does not match pattern {pattern}")
         if issues:
-            results.append({"branch": b, "status": "fail", "issues": issues})
+            results.append({"branch": b, "status": "fail", "issues": issues,
+                            "fix": f"rename to `{suggest(b)}`" if pattern == DEFAULT_PATTERN
+                            else "rename so it matches the --pattern"})
         else:
-            results.append({"branch": b, "status": "pass", "issues": []})
+            results.append({"branch": b, "status": "pass", "issues": [], "fix": ""})
     return results
 
 
-def render_markdown(results: list[dict[str, Any]], pattern: str) -> str:
+def render_text(results: list[dict[str, Any]], pattern: str, md: bool) -> str:
+    n = lambda s: sum(1 for r in results if r["status"] == s)
+    verdict = (f"FIX {n('fail')} of {len(results)} branch names" if n("fail")
+               else f"PASS: {len(results)} branch names checked")
     lines = []
-    lines.append("# Branch Naming Validation\n")
-    lines.append(f"Pattern: `{pattern}`\n")
-    pass_count = sum(1 for r in results if r["status"] == "pass")
-    fail_count = sum(1 for r in results if r["status"] == "fail")
-    reserved_count = sum(1 for r in results if r["status"] == "reserved")
-    lines.append(f"Total: {len(results)} | pass: {pass_count} | fail: {fail_count} | reserved: {reserved_count}\n")
-    lines.append("## Results")
-    lines.append("| Status | Branch | Issues |")
-    lines.append("|--------|--------|--------|")
+    if md:
+        lines += ["# Branch naming", f"Pattern: `{pattern}`", ""]
+    else:
+        lines += [f"Read {len(results)} branch names; pattern {pattern}"]
     for r in results:
-        issues = "; ".join(r["issues"]) if r["issues"] else "—"
-        lines.append(f"| {r['status']} | {r['branch']} | {issues} |")
+        if r["status"] == "fail":
+            lines.append(f"  FAIL {r['branch']}: {'; '.join(r['issues'])}\n       fix: {r['fix']}")
+    lines.append(f"{n('pass')} pass, {n('fail')} fail, {n('reserved')} reserved (skipped)")
+    lines.append(verdict)
     return "\n".join(lines)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Validate git branch names against a convention",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="Branches file (txt or json)")
-    p.add_argument("--pattern", default=DEFAULT_PATTERN,
-                  help="Regex pattern branches must match")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
-
-
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Validate git branch names against a convention")
+    p.add_argument("input_pos", nargs="?", help="branches file (txt or json)")
+    p.add_argument("--input", help="branches file (txt or json)")
+    p.add_argument("--pattern", default=DEFAULT_PATTERN, help="regex a branch must match")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file")
+    a = p.parse_args()
+    src = a.input or a.input_pos
+    if not src:
+        print("error: give a branches file (positional or --input)", file=sys.stderr)
+        return 2
     try:
-        branches = load_branches(Path(args.input))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        re.compile(a.pattern)
+    except re.error as e:
+        print(f"error: invalid --pattern: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
+    try:
+        branches = load_branches(Path(src))
+    except (OSError, ValueError, UnicodeDecodeError) as e:  # JSONDecodeError is a ValueError
+        print(f"error: cannot read {src}: {e}", file=sys.stderr)
         return 2
-
-    results = validate(branches, args.pattern)
-
-    if args.format == "markdown":
-        out = render_markdown(results, args.pattern)
-    else:
-        out = json.dumps({"pattern": args.pattern, "results": results}, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    if not branches:
+        print(f"error: {src} contains no branch names", file=sys.stderr)
+        return 2
+    results = validate(branches, a.pattern)
+    fmt = "json" if a.json else a.format
+    out = (json.dumps({"pattern": a.pattern, "read": len(results), "results": results}, indent=2)
+           if fmt == "json" else render_text(results, a.pattern, fmt == "markdown"))
+    if a.output:
+        Path(a.output).write_text(out + "\n", encoding="utf-8")
     else:
         print(out)
-    return 0
+    return 1 if any(r["status"] == "fail" for r in results) else 0
 
 
 if __name__ == "__main__":

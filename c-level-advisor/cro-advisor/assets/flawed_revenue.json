@@ -1,0 +1,3 @@
+{"company":"Leaky Co","periods":[
+{"period":"2026-Q1","opening_arr":4000000,"new_logo_arr":600000,"expansion_arr":100000,"contraction_arr":120000,"churned_arr":200000},
+{"period":"2026-Q2","opening_arr":4380000,"new_logo_arr":600000,"expansion_arr":80000,"contraction_arr":200000,"churned_arr":420000}]}

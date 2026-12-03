@@ -12,6 +12,7 @@ Output: tool schemas (OpenAI + Anthropic format) + validation rules + example us
 """
 
 import json
+from datetime import datetime, timezone
 import argparse
 import sys
 import re
@@ -828,8 +829,8 @@ class ToolSchemaGenerator:
             "side_effects": description.side_effects,
             "dependencies": description.dependencies,
             "security_requirements": description.security_requirements,
-            "generated_at": "2024-01-15T10:30:00Z",
             "schema_version": "1.0",
+            "rate_limits_source": "provided" if description.rate_limits else "category template default (heuristic, set rate_limits to override)",
             "input_parameters": len(input_params),
             "output_parameters": len(output_params),
             "required_parameters": sum(1 for p in input_params if p.required),
@@ -863,133 +864,150 @@ def _load_json(path):
     return data
 
 
+VALID_TYPES = {"str", "string", "text", "int", "integer", "float", "number", "bool", "boolean",
+               "list", "array", "dict", "object", "null", "none"}
+VAGUE = ("does stuff", "handles data", "do things", "various things", "misc", "helper")
+OPTIONAL_TOOL_DEFAULTS = {"category": "api", "outputs": [], "error_conditions": [], "side_effects": [],
+                          "dependencies": [], "examples": [], "security_requirements": [], "rate_limits": {}}
+
+
+def _fail(msg):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def _build_tool(raw, idx):
+    """Validate one tool entry and return (ToolDescription, notes). Exit 2 when unusable."""
+    if not isinstance(raw, dict):
+        _fail(f"tools[{idx}] must be an object")
+    for k in ("name", "purpose", "inputs"):
+        if k not in raw:
+            _fail(f"tools[{idx}] ({raw.get('name', 'unnamed')}) is missing required field '{k}'")
+    if not isinstance(raw["name"], str) or not raw["name"].strip():
+        _fail(f"tools[{idx}].name must be a non-empty string")
+    if not isinstance(raw["purpose"], str):
+        _fail(f"tools[{idx}].purpose must be a string")
+    if not isinstance(raw["inputs"], list) or not all(isinstance(i, dict) for i in raw["inputs"]):
+        _fail(f"tools[{idx}].inputs must be a list of objects")
+    known = set(ToolDescription.__dataclass_fields__)
+    kwargs = {k: v for k, v in raw.items() if k in known}
+    kwargs.setdefault("idempotent", False)
+    for k, d in OPTIONAL_TOOL_DEFAULTS.items():
+        kwargs.setdefault(k, d)
+    return ToolDescription(**kwargs)
+
+
+def _tool_findings(raw):
+    """Quality checks on the tool description itself. Heuristics, each with a fix."""
+    name = raw["name"]
+    out = []
+
+    def add(rule, quote, problem, fix):
+        out.append({"tool": name, "rule": rule, "input": quote, "problem": problem, "fix": fix})
+
+    purpose = raw["purpose"].strip()
+    if len(purpose) < 20 or any(v in purpose.lower() for v in VAGUE):
+        add("purpose-specific (heuristic: >= 20 chars, no vague phrases)", f'purpose="{purpose}"',
+            "the model chooses tools from this sentence alone",
+            "state what the tool does, on what input, and when not to call it")
+    if not raw["inputs"]:
+        add("has-inputs", "inputs=[]", "a tool with no parameters gets no properties in its schema",
+            "list each parameter with name, type and description")
+    for p in raw["inputs"]:
+        pn = p.get("name")
+        if not pn:
+            add("param-named", str(p)[:60], "parameter has no name", "add a 'name'")
+            continue
+        t = str(p.get("type", "")).lower()
+        if t not in VALID_TYPES:
+            add("param-type-known", f'{pn}: type="{p.get("type")}"',
+                "missing or unknown type is silently emitted as string",
+                "use one of string, integer, number, boolean, array, object")
+        if not str(p.get("description", "")).strip():
+            add("param-described", f"{pn}: no description", "the model cannot tell when or how to fill it",
+                f'add "description" for {pn} with units, format and limits')
+        if t in ("string", "str", "text") and not any(k in p for k in ("max_length", "enum", "pattern", "format")):
+            add("string-bounded (heuristic)", f"{pn}: type=string, no max_length/enum/pattern",
+                "unbounded free text invites oversized or malformed calls",
+                f'add "max_length" (or "enum"/"pattern") to {pn}')
+    if raw.get("side_effects") and "idempotent" not in raw:
+        add("idempotency-stated", f'side_effects={raw["side_effects"]}', "tool changes state but idempotency is not declared",
+            'add "idempotent": true or false so callers know whether retry is safe')
+    if not raw.get("error_conditions"):
+        add("errors-listed", "error_conditions missing", "callers cannot tell failures from empty results",
+            'add "error_conditions" such as "rate limit exceeded", "invalid input"')
+    return out
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Tool Schema Generator for AI Agents")
-    parser.add_argument("input_file", help="JSON file with tool descriptions")
-    parser.add_argument("-o", "--output", help="Also write PREFIX.json (plus extra files with --format both). Without -o no file is written; the summary prints to stdout (--format json prints the JSON report instead)")
-    parser.add_argument("--format", choices=["json", "both"], default="both", 
-                       help="Output format")
-    parser.add_argument("--validate", action="store_true", 
-                       help="Validate generated schemas")
-    
+    parser = argparse.ArgumentParser(description="Tool Schema Generator for AI Agents. Reads tool descriptions and "
+                                     "emits OpenAI and Anthropic schemas, plus quality findings on the descriptions.")
+    parser.add_argument("input_file", help='JSON file: {"tools": [{"name", "purpose", "inputs": [...]}]}')
+    parser.add_argument("-o", "--output", help="Also write PREFIX.json (plus _openai/_anthropic/_validation/_examples with --format both)")
+    parser.add_argument("--format", choices=["text", "json", "both"], default="text",
+                        help="text (default) or json on stdout; 'both' also writes the extra files with -o")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
-    
+    fmt = "json" if args.json else args.format
+
+    data = _load_json(args.input_file)
+    raw_tools = data.get("tools")
+    if not isinstance(raw_tools, list) or not raw_tools:
+        _fail(f'{args.input_file} must contain a non-empty "tools" list')
+
+    descriptions = [_build_tool(t, i) for i, t in enumerate(raw_tools)]
+    findings = []
+    for t in raw_tools:
+        findings.extend(_tool_findings(t))
     try:
-        # Load tool descriptions
-        tools_data = _load_json(args.input_file)
-        
-        # Parse tool descriptions
-        tool_descriptions = []
-        for tool_data in tools_data.get("tools", []):
-            tool_desc = ToolDescription(**tool_data)
-            tool_descriptions.append(tool_desc)
-        
-        # Generate schemas
         generator = ToolSchemaGenerator()
-        schemas = []
-        
-        for description in tool_descriptions:
-            schema = generator.generate_tool_schema(description)
-            schemas.append(schema)
-            print(f"Generated schema for: {schema.name}", file=sys.stderr)
-        
-        # Prepare output
-        output_data = {
-            "tool_schemas": [asdict(schema) for schema in schemas],
-            "metadata": {
-                "generated_by": "tool_schema_generator.py",
-                "input_file": args.input_file,
-                "tool_count": len(schemas),
-                "generation_timestamp": "2024-01-15T10:30:00Z",
-                "schema_version": "1.0"
-            },
-            "validation_summary": {
-                "total_tools": len(schemas),
-                "total_parameters": sum(schema.metadata["input_parameters"] for schema in schemas),
-                "total_validation_rules": sum(len(schema.validation_rules) for schema in schemas),
-                "total_examples": sum(len(schema.examples) for schema in schemas)
-            }
-        }
-        
-        # Output files
-        # Files are written only with -o. Without it nothing touches the disk; the summary
-        # (and validation results) still print to stdout, and --format json prints the report.
-        output_prefix = args.output
-        if not output_prefix and args.format == "json":
-            print(json.dumps(output_data, indent=2, default=str))
-            return
-        
-        if output_prefix and args.format in ["json", "both"]:
-            with open(f"{output_prefix}.json", 'w') as f:
-                json.dump(output_data, f, indent=2, default=str)
-            print(f"JSON output written to {output_prefix}.json", file=sys.stderr)
-        
-        if output_prefix and args.format == "both":
-            # Generate separate files for different formats
-            
-            # OpenAI format
-            openai_schemas = {
-                "functions": [schema.openai_schema for schema in schemas]
-            }
-            with open(f"{output_prefix}_openai.json", 'w') as f:
-                json.dump(openai_schemas, f, indent=2)
-            print(f"OpenAI schemas written to {output_prefix}_openai.json", file=sys.stderr)
-            
-            # Anthropic format
-            anthropic_schemas = {
-                "tools": [schema.anthropic_schema for schema in schemas]
-            }
-            with open(f"{output_prefix}_anthropic.json", 'w') as f:
-                json.dump(anthropic_schemas, f, indent=2)
-            print(f"Anthropic schemas written to {output_prefix}_anthropic.json", file=sys.stderr)
-            
-            # Validation rules
-            validation_data = {
-                "validation_rules": {schema.name: schema.validation_rules for schema in schemas}
-            }
-            with open(f"{output_prefix}_validation.json", 'w') as f:
-                json.dump(validation_data, f, indent=2)
-            print(f"Validation rules written to {output_prefix}_validation.json", file=sys.stderr)
-            
-            # Usage examples
-            examples_data = {
-                "examples": {schema.name: schema.examples for schema in schemas}
-            }
-            with open(f"{output_prefix}_examples.json", 'w') as f:
-                json.dump(examples_data, f, indent=2)
-            print(f"Usage examples written to {output_prefix}_examples.json", file=sys.stderr)
-        
-        # Print summary
-        print(f"\nSchema Generation Summary:")
-        print(f"Tools processed: {len(schemas)}")
-        print(f"Total input parameters: {sum(schema.metadata['input_parameters'] for schema in schemas)}")
-        print(f"Total validation rules: {sum(len(schema.validation_rules) for schema in schemas)}")
-        print(f"Total examples generated: {sum(len(schema.examples) for schema in schemas)}")
-        
-        # Validation if requested
-        if args.validate:
-            print("\nValidation Results:")
-            for schema in schemas:
-                validation_errors = []
-                
-                # Basic validation checks
-                if not schema.openai_schema.get("parameters", {}).get("properties"):
-                    validation_errors.append("Missing input parameters")
-                
-                if not schema.examples:
-                    validation_errors.append("No usage examples")
-                
-                if not schema.validation_rules:
-                    validation_errors.append("No validation rules defined")
-                
-                if validation_errors:
-                    print(f"  {schema.name}: {', '.join(validation_errors)}")
-                else:
-                    print(f"  {schema.name}: ✓ Valid")
-        
+        schemas = [generator.generate_tool_schema(d) for d in descriptions]
     except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(2)
+        _fail(f"could not generate schemas: {e}")
+
+    verdict = ("FIX %d issue%s" % (len(findings), "" if len(findings) == 1 else "s")) if findings else "PASS"
+    output_data = {
+        "verdict": verdict,
+        "findings": findings,
+        "tool_schemas": [asdict(schema) for schema in schemas],
+        "metadata": {"generated_by": "tool_schema_generator.py", "input_file": args.input_file,
+                     "tool_count": len(schemas),
+                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                     "schema_version": "1.0"},
+        "validation_summary": {
+            "total_tools": len(schemas),
+            "total_parameters": sum(s.metadata["input_parameters"] for s in schemas),
+            "total_validation_rules": sum(len(s.validation_rules) for s in schemas),
+            "total_examples": sum(len(s.examples) for s in schemas)},
+    }
+
+    prefix = args.output
+    if prefix:
+        with open(f"{prefix}.json", 'w') as f:
+            json.dump(output_data, f, indent=2, default=str)
+        if fmt == "both":
+            with open(f"{prefix}_openai.json", 'w') as f:
+                json.dump({"functions": [s.openai_schema for s in schemas]}, f, indent=2)
+            with open(f"{prefix}_anthropic.json", 'w') as f:
+                json.dump({"tools": [s.anthropic_schema for s in schemas]}, f, indent=2)
+            with open(f"{prefix}_validation.json", 'w') as f:
+                json.dump({"validation_rules": {s.name: s.validation_rules for s in schemas}}, f, indent=2)
+            with open(f"{prefix}_examples.json", 'w') as f:
+                json.dump({"examples": {s.name: s.examples for s in schemas}}, f, indent=2)
+
+    if fmt == "json":
+        print(json.dumps(output_data, indent=2, default=str))
+    else:
+        vs = output_data["validation_summary"]
+        print(f"Read {vs['total_tools']} tools, {vs['total_parameters']} parameters from {args.input_file}")
+        for s in schemas:
+            print(f"  {s.name}: {s.metadata['input_parameters']} params "
+                  f"({s.metadata['required_parameters']} required), {len(s.validation_rules)} validated, "
+                  f"rate limits: {'provided' if s.metadata['rate_limits_source'] == 'provided' else 'template default'}")
+        for i, f in enumerate(findings, 1):
+            print(f"\n[{i}] {f['tool']} / {f['rule']}: {f['input']}\n    {f['problem']}\n    fix: {f['fix']}")
+        print("\n" + verdict)
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

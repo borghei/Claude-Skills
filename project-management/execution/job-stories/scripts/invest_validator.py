@@ -41,12 +41,14 @@ def load_data(path: str, key: str) -> dict:
 
 
 def validate_invest(item: dict) -> dict:
-    title = item.get("title", "Untitled")
-    description = item.get("description", "")
-    acceptance_criteria = item.get("acceptance_criteria", [])
-    dependencies = item.get("dependencies", [])
+    title = item.get("title") if isinstance(item.get("title"), str) and item.get("title").strip() else "Untitled"
+    description = item.get("description") if isinstance(item.get("description"), str) else ""
+    acceptance_criteria = [a for a in item.get("acceptance_criteria", []) if isinstance(a, str) and a.strip()]
+    dependencies = [str(d) for d in item.get("dependencies", [])]
     story_points = item.get("story_points")
-    sprint_fit = item.get("fits_in_sprint", None)
+    if isinstance(story_points, bool) or not isinstance(story_points, (int, float)):
+        story_points = None
+    sprint_fit = item.get("fits_in_sprint") if isinstance(item.get("fits_in_sprint"), bool) else None
 
     checks = {}
 
@@ -55,58 +57,70 @@ def validate_invest(item: dict) -> dict:
     checks["independent"] = {
         "passed": not has_deps,
         "detail": f"Has {len(dependencies)} dependency(ies): {', '.join(dependencies[:3])}" if has_deps else "No blocking dependencies",
-        "fix": "Reorder backlog or combine dependent items" if has_deps else None,
+        "fix": "Reorder the backlog so '%s' ships first, or merge it into this item" % dependencies[0] if has_deps else None,
     }
 
     # Negotiable
     impl_words = [r"\buse React\b", r"\buse API\b", r"\buse SQL\b", r"\bimplement with\b", r"\bmust use\b", r"\brequires \w+ library\b"]
-    is_prescriptive = any(re.search(p, description, re.IGNORECASE) for p in impl_words)
+    hit = next((m.group(0) for p in impl_words if (m := re.search(p, description, re.IGNORECASE))), None)
     checks["negotiable"] = {
-        "passed": not is_prescriptive,
-        "detail": "Description prescribes implementation approach" if is_prescriptive else "Implementation approach is negotiable",
-        "fix": "Remove implementation details from description -- describe the What, not the How" if is_prescriptive else None,
+        "passed": hit is None,
+        "detail": f"Description prescribes the implementation: '{hit}'" if hit else "Implementation approach is negotiable",
+        "fix": f"Delete '{hit}' from the description and state the capability instead (the What, not the How)" if hit else None,
     }
 
     # Valuable
-    has_outcome = bool(item.get("outcome") or item.get("so_that") or item.get("why"))
+    has_outcome = any(isinstance(item.get(k), str) and item.get(k).strip() for k in ("outcome", "so_that", "why"))
     value_words = [r"\breduce\b", r"\bincrease\b", r"\bimprove\b", r"\benable\b", r"\bsave\b", r"\beliminate\b"]
     has_value_language = any(re.search(p, description, re.IGNORECASE) for p in value_words)
+    ok = has_outcome or has_value_language
     checks["valuable"] = {
-        "passed": has_outcome or has_value_language,
-        "detail": "Clear value proposition" if (has_outcome or has_value_language) else "No clear user or business value stated",
-        "fix": "Add a Why or outcome statement connecting to user benefit or business objective" if not (has_outcome or has_value_language) else None,
+        "passed": ok,
+        "detail": "Clear value proposition" if ok else "No 'outcome'/'so_that'/'why' field and no value verb (reduce, increase, improve, enable, save, eliminate) in the description",
+        "fix": None if ok else "Add an 'outcome' field, e.g. 'Reduce weekly budget review from 30 to 5 minutes'",
     }
 
-    # Estimable
+    # Estimable (internal heuristic: 50+ characters of description and 2+ criteria)
     desc_length = len(description)
-    has_ac = len(acceptance_criteria) >= 2
+    est_ok = desc_length >= 50 and len(acceptance_criteria) >= 2
     checks["estimable"] = {
-        "passed": desc_length >= 50 and has_ac,
-        "detail": f"Description: {desc_length} chars, {len(acceptance_criteria)} AC" if desc_length >= 50 and has_ac else "Insufficient detail for estimation",
-        "fix": "Add more context to description and at least 4 acceptance criteria" if not (desc_length >= 50 and has_ac) else None,
+        "passed": est_ok,
+        "detail": f"Description: {desc_length} chars, {len(acceptance_criteria)} AC" if est_ok
+        else f"Description is {desc_length} chars with {len(acceptance_criteria)} AC (heuristic minimum: 50 chars and 2 AC)",
+        "fix": None if est_ok else "Expand the description to 50+ characters and add at least 2 acceptance criteria",
     }
 
-    # Small
+    # Small: points <= 8 (internal heuristic), else an explicit fits_in_sprint, else unknown
     if sprint_fit is not None:
-        is_small = sprint_fit
+        small, detail = sprint_fit, "Marked as fitting in a sprint" if sprint_fit else "Marked as not fitting in a sprint"
     elif story_points is not None:
-        is_small = story_points <= 8
+        small, detail = story_points <= 8, f"Story points: {story_points:g} (heuristic limit: 8)"
     else:
-        word_count = len(description.split())
-        is_small = word_count < 200 and len(acceptance_criteria) <= 10
+        small, detail = False, "Not assessed: no 'story_points' or 'fits_in_sprint' given"
     checks["small"] = {
-        "passed": is_small,
-        "detail": f"Story points: {story_points}" if story_points else ("Fits in sprint" if is_small else "May be too large for one sprint"),
-        "fix": "Split by user segment, scenario, or outcome to fit in one sprint" if not is_small else None,
+        "passed": small,
+        "detail": detail,
+        "fix": None if small else ("Estimate the item and add 'story_points'" if story_points is None and sprint_fit is None
+                                   else "Split by user segment, scenario or outcome until each piece is 8 points or fewer"),
     }
 
-    # Testable
-    testable_ac = sum(1 for ac in acceptance_criteria if any(re.search(p, ac.lower()) for p in [r"\bshows\b", r"\bdisplays\b", r"\benables\b", r"\bprevents\b", r"\bwithin\b", r"\bwhen\b", r"\bif\b"]))
-    has_testable_ac = testable_ac >= 2 or len(acceptance_criteria) >= 4
+    # Testable: criteria that name an observable behaviour
+    markers = [r"\bshows\b", r"\bdisplays\b", r"\benables\b", r"\bprevents\b", r"\bwithin\b", r"\bwhen\b", r"\bif\b"]
+    testable_ac = sum(1 for ac in acceptance_criteria if any(re.search(p, ac.lower()) for p in markers))
+    has_testable_ac = testable_ac >= 2
+    untestable = [ac for ac in acceptance_criteria if not any(re.search(p, ac.lower()) for p in markers)]
+    if not acceptance_criteria:
+        t_detail = "No acceptance criteria"
+    elif has_testable_ac:
+        t_detail = f"{testable_ac}/{len(acceptance_criteria)} criteria are clearly testable"
+    else:
+        t_detail = f"{testable_ac}/{len(acceptance_criteria)} criteria are clearly testable; e.g. '{untestable[0]}'"
     checks["testable"] = {
         "passed": has_testable_ac,
-        "detail": f"{testable_ac}/{len(acceptance_criteria)} criteria are clearly testable" if acceptance_criteria else "No acceptance criteria",
-        "fix": "Rewrite criteria as observable outcomes: '[Thing] [does] [expected behavior] [under condition]'" if not has_testable_ac else None,
+        "detail": t_detail,
+        "fix": None if has_testable_ac else (
+            f"Rewrite '{untestable[0]}' as '[Thing] [shows/enables/prevents ...] [under condition or within N seconds]'"
+            if untestable else "Write at least 2 criteria, each observable under a stated condition"),
     }
 
     passed = sum(1 for c in checks.values() if c["passed"])
@@ -151,7 +165,7 @@ def analyze_items(data: dict) -> dict:
 
 
 def print_report(result: dict) -> None:
-    print(f"\nINVEST Validation")
+    print("INVEST Validation")
     print(f"Items: {result['total_items']}")
     print("=" * 60)
     print(f"Sprint Ready: {result['sprint_ready']}  |  Needs Refinement: {result['needs_refinement']}  |  Not Ready: {result['not_ready']}")
@@ -165,7 +179,9 @@ def print_report(result: dict) -> None:
             print(f"    Fixes needed:")
             for fix in item["fixes"]:
                 print(f"      - {fix['criterion'].upper()}: {fix['action']}")
+    flagged = result["total_items"] - result["sprint_ready"]
     print()
+    print("PASS: all items sprint ready" if not flagged else f"FIX {flagged} of {result['total_items']} items")
 
 
 def print_example() -> None:

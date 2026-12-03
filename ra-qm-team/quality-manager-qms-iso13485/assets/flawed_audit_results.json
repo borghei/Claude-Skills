@@ -1,0 +1,17 @@
+[
+  {
+    "clause": "8.5.2",
+    "result": "NC",
+    "evidence": "CAPA-014 closed without effectiveness check"
+  },
+  {
+    "clause": "8.5.3",
+    "result": "C",
+    "evidence": ""
+  },
+  {
+    "clause": "9.9",
+    "result": "C",
+    "evidence": "x"
+  }
+]

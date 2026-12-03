@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/tenant_config_validator.py",
+      "args": [
+        "--config",
+        "assets/sample_tenant_config.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tenant_config_validator.py",
+      "args": [
+        "--config",
+        "assets/flawed_tenant_config.json",
+        "--src",
+        "assets/flawed_src"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tenant_config_validator.py",
+      "args": [
+        "--config",
+        "assets/malformed_tenant_config.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tenant_config_validator.py",
+      "args": [
+        "--config",
+        "assets/flawed_tenant_config.json",
+        "--src",
+        "assets/flawed_src",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/feature_flag_manager.py",
+      "args": [
+        "--store",
+        "assets/sample_flags.json",
+        "list"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feature_flag_manager.py",
+      "args": [
+        "--store",
+        "assets/sample_flags.json",
+        "evaluate",
+        "--key",
+        "sso",
+        "--plan",
+        "free"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feature_flag_manager.py",
+      "args": [
+        "--store",
+        "assets/sample_flags.json",
+        "--format",
+        "json",
+        "evaluate",
+        "--key",
+        "sso",
+        "--plan",
+        "pro"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/feature_flag_manager.py",
+      "args": [
+        "--store",
+        "assets/sample_flags.json",
+        "evaluate",
+        "--key",
+        "missing"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/feature_flag_manager.py",
+      "args": [
+        "--store",
+        "assets/malformed_flags.json",
+        "list"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/saas_scaffolder.py",
+      "args": [
+        "--name",
+        "acme",
+        "--auth",
+        "clerk",
+        "--payments",
+        "none",
+        "--tenancy",
+        "none",
+        "--output",
+        "out/acme"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/saas_scaffolder.py",
+      "args": [
+        "--name",
+        "acme",
+        "--dry-run",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/saas_scaffolder.py",
+      "args": [
+        "--name",
+        "Bad Name",
+        "--dry-run"
+      ],
+      "exit": 2
+    }
+  ]
+}

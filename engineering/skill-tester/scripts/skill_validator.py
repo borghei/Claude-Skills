@@ -867,6 +867,7 @@ Tier Options:
   BASIC     - 1+ script with argparse and a main guard
   STANDARD  - adds assets/ and references/, JSON output and help text
   POWERFUL  - 2+ scripts, expected_outputs/, error handling
+  Exit codes: 0 pass, 1 errors or score under 60, 2 unusable path (missing, or no SKILL.md).
   (all tiers: SKILL.md 40-500 non-blank lines, detail in references/)
         """
     )
@@ -876,9 +877,11 @@ Tier Options:
     parser.add_argument("--tier", 
                        choices=["BASIC", "STANDARD", "POWERFUL"],
                        help="Target tier for validation (optional)")
-    parser.add_argument("--json", 
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                       help="Output format (default: text)")
+    parser.add_argument("--json",
                        action="store_true",
-                       help="Output results in JSON format")
+                       help="Alias for --format json")
     parser.add_argument("--verbose", 
                        action="store_true",
                        help="Enable verbose logging")
@@ -888,6 +891,10 @@ Tier Options:
     if not Path(args.skill_path).is_dir():
         print(f"error: skill directory not found: {args.skill_path}", file=sys.stderr)
         sys.exit(2)
+    if not (Path(args.skill_path) / "SKILL.md").is_file():
+        print(f"error: not a skill directory (no SKILL.md): {args.skill_path}", file=sys.stderr)
+        sys.exit(2)
+    use_json = args.json or args.format == "json"
 
     try:
         # Create validator and run validation
@@ -895,26 +902,27 @@ Tier Options:
         report = validator.validate_skill_structure()
         
         # Format and output report
-        if args.json:
+        if use_json:
             print(ReportFormatter.format_json(report))
         else:
             print(ReportFormatter.format_human_readable(report))
             
         # Exit with error code if validation failed
         if report.errors or report.overall_score < 60:
+            print(f"FIX {len(report.errors)} error(s), score {report.overall_score:.1f}", file=sys.stderr if use_json else sys.stdout)
             sys.exit(1)
-        else:
-            sys.exit(0)
+        print(f"PASS score {report.overall_score:.1f}", file=sys.stderr if use_json else sys.stdout)
+        sys.exit(0)
             
     except KeyboardInterrupt:
         print("\nValidation interrupted by user", file=sys.stderr)
         sys.exit(130)
     except Exception as e:
-        print(f"Validation failed: {str(e)}", file=sys.stderr)
+        print(f"error: validation failed: {str(e)}", file=sys.stderr)
         if args.verbose:
             import traceback
             traceback.print_exc()
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+{"dossier_subject": "Northwind Freight (flawed sample)",
+ "claims": [
+  {"id": "C-001", "statement": "Northwind raised a Series B in March 2026.", "significance": "high",
+   "sources": [
+    {"name": "Press release", "reliability_code": "B", "independent_from": []},
+    {"name": "News article repeating it", "reliability_code": "B", "independent_from": ["Press release"]}]},
+  {"id": "C-002", "statement": "Northwind lost its largest customer.", "significance": "high",
+   "sources": [{"name": "Forum post", "reliability_code": "E"}]},
+  {"id": "C-003", "statement": "Northwind plans a new hub.", "significance": "medium", "sources": []}
+ ]}

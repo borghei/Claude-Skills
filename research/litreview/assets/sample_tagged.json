@@ -1,0 +1,6 @@
+{"review_name": "Time-restricted eating and HbA1c",
+ "themes": ["HbA1c reduction", "Adherence"],
+ "sources": [
+  {"id": "S-001", "citation": "Ng 2024", "quality": "high", "theme_findings": [{"theme": "HbA1c reduction", "stance": "supports", "note": "-0.5 pt vs control"}, {"theme": "Adherence", "stance": "supports", "note": "86% completion"}]},
+  {"id": "S-002", "citation": "Okafor 2023", "quality": "high", "theme_findings": [{"theme": "HbA1c reduction", "stance": "supports", "note": "-0.4 pt"}, {"theme": "Adherence", "stance": "supports", "note": "80% completion"}]},
+  {"id": "S-003", "citation": "Lindqvist 2022", "quality": "medium", "theme_findings": [{"theme": "HbA1c reduction", "stance": "supports", "note": "-0.3 pt"}, {"theme": "Adherence", "stance": "supports", "note": "78% completion"}]}]}

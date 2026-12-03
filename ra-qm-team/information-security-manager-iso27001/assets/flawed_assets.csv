@@ -1,0 +1,5 @@
+id,name,type,owner,classification
+A1,Patient database,Information,DBA Team,critical
+A2,EHR application,Software,,critical
+A3,Admin credentials,Access,Security,critical
+A4,Backup tapes,Hardware,IT Ops,high

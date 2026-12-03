@@ -7,54 +7,25 @@ The bundle is self-contained: no @import, no web fonts, no external assets.
 It is meant to be pasted into a <style> block of a standalone HTML document.
 
 Usage:
+    python3 theme_builder.py assets/sample_tokens.json
     python3 theme_builder.py --input tokens.json
     python3 theme_builder.py --input tokens.json --out theme.css --format text
     python3 theme_builder.py --input tokens.json --format css > theme.css
     python3 theme_builder.py --input tokens.json --format json
+
+Exit codes: 0 bundle built, 2 unusable input (missing file, bad JSON, missing blocks,
+unresolvable color or non-numeric scale value). Run token_linter.py first for findings.
 """
 
 import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-HEX_CHARS = set("0123456789abcdefABCDEF")
-
-
-def load_tokens(path: Path) -> Dict[str, Any]:
-    """Load and minimally validate a token JSON file."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise SystemExit(f"error: token file not found: {path}")
-    except json.JSONDecodeError as exc:
-        raise SystemExit(f"error: {path} is not valid JSON ({exc.msg}, line {exc.lineno})")
-    if not isinstance(data, dict):
-        raise SystemExit("error: token file must contain a JSON object at the top level")
-    for key in ("typography", "spacing", "palette", "roles"):
-        if key not in data:
-            raise SystemExit(f"error: token file is missing required key '{key}'")
-    return data
-
-
-def resolve_color(value: str, palette: Dict[str, Dict[str, str]]) -> str:
-    """Resolve a role value ('ramp.step' or a literal hex) to a hex string."""
-    value = str(value).strip()
-    if value.startswith("#"):
-        body = value[1:]
-        if len(body) in (3, 6) and all(c in HEX_CHARS for c in body):
-            return value.lower()
-        raise SystemExit(f"error: '{value}' is not a valid hex color")
-    if "." not in value:
-        raise SystemExit(f"error: role value '{value}' must be 'ramp.step' or a hex color")
-    ramp, step = value.split(".", 1)
-    if ramp not in palette:
-        raise SystemExit(f"error: role references unknown palette ramp '{ramp}'")
-    if step not in palette[ramp]:
-        raise SystemExit(f"error: ramp '{ramp}' has no step '{step}'")
-    return str(palette[ramp][step]).lower()
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tokenlib import (TokenError, fail, load_tokens, number,  # noqa: E402
+                      require_blocks, require_palette_roles, resolve_color)
 
 def type_scale(typography: Dict[str, Any]) -> List[Tuple[str, float]]:
     """Compute px sizes for each named step of a modular type scale.
@@ -62,29 +33,38 @@ def type_scale(typography: Dict[str, Any]) -> List[Tuple[str, float]]:
     The step named 'base' anchors the scale at base_px; steps before it are
     divided by the ratio, steps after are multiplied.
     """
-    base = float(typography.get("base_px", 16))
-    ratio = float(typography.get("ratio", 1.25))
-    steps: List[str] = list(typography.get("steps", ["sm", "base", "lg"]))
+    base = number(typography.get("base_px"), "typography.base_px", 16)
+    ratio = number(typography.get("ratio"), "typography.ratio", 1.25)
+    steps: List[str] = typography.get("steps", ["sm", "base", "lg"])
+    if not isinstance(steps, list):
+        raise TokenError("typography.steps must be a list")
     if "base" not in steps:
-        raise SystemExit("error: typography.steps must include a step named 'base'")
+        raise TokenError("typography.steps must include a step named 'base'")
     if ratio <= 1:
-        raise SystemExit("error: typography.ratio must be greater than 1")
+        raise TokenError("typography.ratio must be greater than 1")
     anchor = steps.index("base")
     return [(name, round(base * (ratio ** (i - anchor)), 2)) for i, name in enumerate(steps)]
 
 
 def spacing_scale(spacing: Dict[str, Any]) -> List[Tuple[str, float]]:
     """Compute px values for each multiple of the spacing base unit."""
-    base = float(spacing.get("base_px", 8))
+    base = number(spacing.get("base_px"), "spacing.base_px", 8)
     out: List[Tuple[str, float]] = []
     for step in spacing.get("steps", [0, 1, 2, 4]):
         name = str(step).replace(".", "_")
-        out.append((name, round(base * float(step), 2)))
+        out.append((name, round(base * number(step, "spacing.steps entry"), 2)))
     return out
 
 
 def build_css(tokens: Dict[str, Any]) -> str:
     """Render the full themed CSS bundle from resolved tokens."""
+    try:
+        return _build_css(tokens)
+    except ValueError as exc:
+        raise TokenError(str(exc))
+
+
+def _build_css(tokens: Dict[str, Any]) -> str:
     typo = tokens["typography"]
     palette = tokens["palette"]
     roles = tokens["roles"]
@@ -201,7 +181,7 @@ def output(summary: Dict[str, Any], css: str, fmt: str, out_path: Path) -> None:
     if fmt == "json":
         print(json.dumps(summary, indent=2))
         return
-    print(f"Theme: {summary['theme']}")
+    print(f"Read tokens: theme '{summary['theme']}'")
     print(f"  type steps    : {len(summary['type_steps'])} "
           f"({min(summary['type_steps'].values())}px - {max(summary['type_steps'].values())}px)")
     print(f"  spacing steps : {len(summary['spacing_steps'])}")
@@ -213,36 +193,41 @@ def output(summary: Dict[str, Any], css: str, fmt: str, out_path: Path) -> None:
         print(f"  written to    : {out_path}")
     else:
         print("  (use --out PATH to write the CSS, or --format css to print it)")
+    print("PASS: bundle built")
 
 
-def main() -> None:
-    """Parse arguments, build the theme, and report."""
+def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(
         description="Compile design tokens into a single inlinable themed CSS bundle.")
-    parser.add_argument("--input", required=True,
-                        help="path to the design-token JSON file")
-    parser.add_argument("--out",
-                        help="write the generated CSS bundle to this path")
+    parser.add_argument("source", nargs="?", help="path to the design-token JSON file")
+    parser.add_argument("--input", help="same as the positional path")
+    parser.add_argument("--out", help="write the generated CSS bundle to this path")
     parser.add_argument("--format", choices=["text", "json", "css"], default="text",
                         help="stdout format: text summary (default), json summary, or raw css")
-    args = parser.parse_args()
-
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    args = parser.parse_args(argv)
+    path = args.input or args.source
+    if not path:
+        fail("give a token file: theme_builder.py tokens.json")
     try:
-        tokens = load_tokens(Path(args.input))
+        tokens = load_tokens(Path(path))
+        require_blocks(tokens, ["typography", "spacing"])
+        require_palette_roles(tokens)
+        for mode in ("light", "dark"):
+            if not isinstance(tokens["roles"].get(mode), dict) or not tokens["roles"][mode]:
+                raise TokenError(f"roles.{mode} is missing or empty; the bundle needs both modes")
         css = build_css(tokens)
-        out_path = Path(args.out) if args.out else None
-        if out_path:
+        summary = summarize(tokens, css)
+    except TokenError as exc:
+        fail(str(exc))
+    out_path = Path(args.out) if args.out else None
+    if out_path:
+        try:
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(css, encoding="utf-8")
-        output(summarize(tokens, css), css, args.format, out_path)
-    except SystemExit:
-        raise
-    except OSError as exc:
-        print(f"error: could not write output ({exc})", file=sys.stderr)
-        sys.exit(1)
-    except Exception as exc:  # noqa: BLE001 - surface an actionable message
-        print(f"error: theme build failed ({type(exc).__name__}: {exc})", file=sys.stderr)
-        sys.exit(1)
+        except OSError as exc:
+            fail(f"could not write {out_path} ({exc.strerror})")
+    output(summary, css, "json" if args.json else args.format, out_path)
 
 
 if __name__ == "__main__":

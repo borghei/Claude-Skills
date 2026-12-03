@@ -1,0 +1,31 @@
+{
+  "domain": "example.com",
+  "records": {
+    "example.com": {
+      "TXT": [
+        "v=spf1 +all"
+      ],
+      "CAA": [],
+      "DS": [],
+      "DNSKEY": []
+    },
+    "_dmarc.example.com": {
+      "TXT": [
+        "v=DMARC1; p=none"
+      ]
+    },
+    "blog.example.com": {
+      "CNAME": [
+        "oldblog.herokuapp.com."
+      ]
+    },
+    "shop.example.com": {
+      "CNAME": [
+        "shop-1234.myshopify.com."
+      ]
+    }
+  },
+  "resolvable": [
+    "shop-1234.myshopify.com"
+  ]
+}

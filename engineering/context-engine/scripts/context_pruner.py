@@ -5,11 +5,19 @@ Removes blank lines, comment blocks, redundant sections, verbose patterns,
 and boilerplate to compress context while preserving high-signal code.
 Implements the Adaptive Compression pattern from the Context Engine skill.
 
+Pruning is lossy and line-based: it does not parse code, so a '#' line inside a
+multi-line string can be treated as a comment, and repeated 3-line blocks are replaced
+by a marker. Use it to shrink what you load for reading, not to rewrite source.
+
 Usage:
-    python context_pruner.py path/to/file.py
-    python context_pruner.py path/to/file.py --aggressive --json
-    python context_pruner.py path/to/dir --output pruned_output/
-    cat context.txt | python context_pruner.py --stdin
+    python3 context_pruner.py path/to/file.py
+    python3 context_pruner.py path/to/file.py --aggressive --format json
+    python3 context_pruner.py path/to/dir --output pruned_output/
+    cat notes.md | python3 context_pruner.py --stdin --prose
+
+Exit codes: 0 pruned (the report says how much), 2 unusable input (missing path,
+empty, binary or no readable files). With --stdin the pruned text goes to stdout and
+the one-line verdict to stderr.
 """
 
 import argparse
@@ -317,10 +325,15 @@ def prune_content(content, level="moderate", prose=False):
 def prune_file(file_path, level, output_dir=None):
     """Prune a single file and optionally write output."""
     try:
-        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-            content = f.read()
+        with open(file_path, "rb") as f:
+            raw = f.read()
     except (OSError, IOError) as e:
-        return {"path": str(file_path), "error": str(e)}
+        return {"path": str(file_path), "error": e.strerror or str(e)}
+    if b"\0" in raw[:4096]:
+        return {"path": str(file_path), "error": "binary file"}
+    content = raw.decode("utf-8", errors="replace")
+    if not content.strip():
+        return {"path": str(file_path), "error": "empty file"}
 
     pruned, stats = prune_content(content, level, prose=Path(file_path).suffix.lower() in PROSE_SUFFIXES)
     stats["path"] = str(file_path)
@@ -376,7 +389,7 @@ def format_human(results):
         lines.append(f"\n  File: {r['path']}")
         lines.append(f"    Lines: {r['original_lines']} -> {r['pruned_lines']} ({r['lines_removed']} removed)")
         lines.append(f"    Tokens: ~{r['original_tokens']:,} -> ~{r['pruned_tokens']:,} ({r['tokens_saved']:,} saved)")
-        lines.append(f"    Compression: {r['compression_ratio'] * 100:.1f}%")
+        lines.append(f"    Saved: {(1 - r['compression_ratio']) * 100:.1f}% (kept {r['compression_ratio'] * 100:.1f}%)")
 
         if r.get("operations"):
             lines.append("    Operations:")
@@ -392,15 +405,23 @@ def format_human(results):
     lines.append("\n" + "-" * 60)
     lines.append(f"  Total tokens saved: ~{total_saved:,}")
     if total_original > 0:
-        lines.append(f"  Overall compression: {(total_original - total_saved) / total_original * 100:.1f}%")
+        lines.append(f"  Overall saved: {total_saved / total_original * 100:.1f}% (kept {(total_original - total_saved) / total_original * 100:.1f}%)")
     lines.append("")
     return "\n".join(lines)
+
+
+def verdict_line(results):
+    ok = [r for r in results if "error" not in r]
+    saved = sum(r["tokens_saved"] for r in ok)
+    orig = sum(r["original_tokens"] for r in ok)
+    pct = f" ({saved * 100 // orig}% of {orig:,})" if orig else ""
+    return f"PASS: pruned {len(ok)} file(s), ~{saved:,} tokens saved{pct}; token counts are estimates (4 chars/token)"
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Prune context by removing low-relevance content, redundancy, and verbose patterns.",
-        epilog="Example: python context_pruner.py src/main.py --aggressive --json",
+        epilog="Example: python3 context_pruner.py src/main.py --aggressive --format json",
     )
     parser.add_argument("path", nargs="?", help="File or directory to prune")
     parser.add_argument("--stdin", action="store_true", help="Read content from stdin")
@@ -409,42 +430,64 @@ def main():
     parser.add_argument("--aggressive", action="store_true", help="Shortcut for --level aggressive")
     parser.add_argument("--output", type=str, help="Output directory for pruned files")
     parser.add_argument("--max-files", type=int, default=50, help="Max files to process (default: 50)")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
     parser.add_argument("--prose", action="store_true",
                         help="Treat --stdin input as prose (Markdown/text): keep headings and rules")
 
     args = parser.parse_args()
     level = "aggressive" if args.aggressive else args.level
+    as_json = args.json_output or args.format == "json"
 
     if not args.path and not args.stdin:
-        parser.print_help(sys.stderr)
+        print("BLOCKED: give a file/directory or --stdin", file=sys.stderr)
         sys.exit(2)
 
     results = []
 
     if args.stdin:
         content = sys.stdin.read()
+        if not content.strip():
+            print("BLOCKED: stdin is empty", file=sys.stderr)
+            sys.exit(2)
+        if "\0" in content[:4096]:
+            print("BLOCKED: stdin looks binary", file=sys.stderr)
+            sys.exit(2)
         pruned, stats = prune_content(content, level, prose=args.prose)
         stats["path"] = "<stdin>"
-        if not args.json_output:
+        if stats["tokens_saved"] <= 0:
+            print("BLOCKED: nothing to prune in stdin input (no comments, docstrings, imports, duplicates or blank runs found)",
+                  file=sys.stderr)
+            sys.exit(2)
+        if not as_json:
             print(pruned)
+            print(verdict_line([stats]), file=sys.stderr)
             return
-        stats.pop("pruned_content", None)
         results.append(stats)
-    elif args.path:
+    else:
         files = collect_files(args.path, max_files=args.max_files)
         if not files:
-            print(f"Error: No files found at '{args.path}'", file=sys.stderr)
+            print(f"BLOCKED: no prunable files at '{args.path}'", file=sys.stderr)
             sys.exit(2)
         for f in files:
             r = prune_file(f, level, output_dir=args.output)
             r.pop("pruned_content", None)
             results.append(r)
+        if all("error" in r for r in results):
+            print("BLOCKED: nothing prunable: " + "; ".join(f"{r['path']} ({r['error']})" for r in results[:3]),
+                  file=sys.stderr)
+            sys.exit(2)
 
-    if args.json_output:
-        print(json.dumps(results, indent=2))
+    if sum(r.get("tokens_saved", 0) for r in results if "error" not in r) <= 0:
+        print("BLOCKED: nothing to prune (no comments, docstrings, imports, duplicates or blank runs found): "
+              + ", ".join(r["path"] for r in results[:3]), file=sys.stderr)
+        sys.exit(2)
+
+    if as_json:
+        print(json.dumps({"verdict": "PASS", "level": level, "files": results}, indent=2))
     else:
         print(format_human(results))
+        print(verdict_line(results))
 
 
 if __name__ == "__main__":

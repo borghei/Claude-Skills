@@ -1,16 +1,18 @@
 ---
 name: ab-test-setup
 description: >
-  Design and analyze A/B tests: sample size, test duration, and statistical
-  significance for conversion experiments. Use when setting up an A/B test,
-  calculating sample size, designing an experiment, or analyzing results.
+  Calculates A/B test sample size and duration, writes a reviewable test plan,
+  and analyzes conversion results (z-test, confidence interval, sample ratio
+  check, ship/revert/inconclusive verdict). Use when setting up an A/B test,
+  sizing an experiment, checking whether a test ran long enough, or deciding
+  whether to ship a variant from visitor and conversion counts.
 license: MIT + Commons Clause
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: borghei
   category: marketing
   domain: experimentation
-  updated: 2026-04-02
+  updated: 2026-12-03
   tags: [ab-testing, experimentation, statistics, sample-size, conversion-rate]
 ---
 # A/B Test Setup Skill
@@ -33,101 +35,78 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Calculate required sample sizes for a test
-python scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --power 0.80
-
-# Design a complete A/B test plan
-python scripts/test_designer.py test_config.json
-
-# Analyze A/B test results
-python scripts/results_analyzer.py results.json
+python3 scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 1000
+python3 scripts/test_designer.py assets/sample_config.json
+python3 scripts/results_analyzer.py assets/flawed_results.json
 ```
+
+Real output (excerpt) of the last command:
+
+```
+Difference: +0.139 pp (+3.08% relative)
+z = 0.511, p = 0.6093 (alpha 0.05), 95% CI [-0.394, +0.672] pp, Cohen's h 0.007
+
+Verdict: INVALID (sample ratio mismatch)
+- sample ratio mismatch, p < 0.001 (allocation from input): `control=12500, treatment=11200, expected 11850 / 11850 (chi2 p=3.1e-17)`. Fix: Do not trust this result. Audit assignment, bot filtering and redirects, then re-run
+FIX 1 of 1 test(s) need action
+```
+
+Every finding quotes the offending input and gives a fix. All tools accept `--format text|json` (`--json` is an alias).
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `sample_size_calculator`: plan fits `--max-days` (or no traffic given). `test_designer`: no gaps. `results_analyzer`: every test is a significant win with a healthy split |
+| 1 | Findings to act on: plan too long, config gaps, loss, inconclusive result, sample ratio mismatch, thin data |
+| 2 | Unusable input (bad flag value, empty or non-JSON file, missing field, conversions greater than visitors). One `BLOCKED:` line, no traceback |
 
 ## Tools Overview
 
-| Tool | Purpose | Input | Output |
-|------|---------|-------|--------|
-| `sample_size_calculator.py` | Sample size calculation | Baseline rate, MDE, power | Required samples + duration |
-| `test_designer.py` | Test plan design | JSON test config | Complete test plan document |
-| `results_analyzer.py` | Results analysis | JSON with test results | Statistical analysis + recommendation |
+| Tool | Purpose | Input |
+|------|---------|-------|
+| `sample_size_calculator.py` | Visitors per arm and days needed | `--baseline`, `--mde` (relative lift), optional `--daily-traffic`, `--variants`, `--max-days` |
+| `test_designer.py` | Test plan with decision rule, timeline, checklist | JSON config (required fields below) |
+| `results_analyzer.py` | Z-test, CI, Cohen's h, sample ratio mismatch check, verdict | JSON counts; `--batch` for many tests; `--bayesian` adds a seeded Beta-Binomial comparison |
+| `abstats.py` | Shared helper module (not a command) | |
+
+Notes on behaviour: with more than 2 variants the sample size uses a Bonferroni alpha (alpha / (variants - 1)). The 14-day floor, 30-day and 56-day length limits, 3-secondary-metric limit and the 1% low-baseline flag are internal heuristics, labelled as such in the output. The sample-ratio alarm (p < 0.001) is a common platform convention. `test_designer` never invents defaults: missing required fields exit 2, and a missing `daily_traffic`, hypothesis or guardrail list is reported as a gap.
 
 ## Workflows
 
 ### Workflow 1: New A/B Test Setup
-
-1. Define hypothesis and success metric
-2. Run `sample_size_calculator.py` with baseline conversion and minimum detectable effect
-3. Create test configuration JSON (see Common Patterns)
-4. Run `test_designer.py` to generate complete test plan
-5. Share plan with stakeholders for alignment before launch
+1. Define the hypothesis and the single primary metric.
+2. `python3 scripts/sample_size_calculator.py --baseline <rate> --mde <lift> --daily-traffic <n>`; if it exits 1, apply the suggested MDE or add traffic.
+3. Write the config (see below; `assets/sample_config.json`) and run `python3 scripts/test_designer.py <config>`; close every gap until it prints PASS.
+4. Share the plan before launch; check the visitor split after day 1.
 
 ### Workflow 2: Test Results Analysis
+1. Put counts in JSON (`assets/sample_results.json`); include `allocation` so the split check uses your real design.
+2. `python3 scripts/results_analyzer.py <file> --bayesian`
+3. Act on the verdict: SHIP, REVERT, INCONCLUSIVE (the fix states the lift your sample could detect) or INVALID (fix assignment first).
 
-1. Collect test results into JSON format
-2. Run `results_analyzer.py` to get statistical significance
-3. Review confidence interval, p-value, and effect size
-4. Check for segment-level effects if overall result is inconclusive
-5. Make ship/no-ship decision based on analysis
-
-### Workflow 3: Experimentation Program Review
-
-1. Compile results from multiple past tests
-2. Run `results_analyzer.py --batch` on all results
-3. Review win rate, average effect size, and velocity
-4. Identify patterns in winning vs losing tests
-5. Optimize test pipeline based on learnings
+### Workflow 3: Program Review
+`python3 scripts/results_analyzer.py assets/sample_batch.json --batch` reports ship / revert / inconclusive / invalid counts across tests.
 
 ## Reference Documentation
 
-See `references/ab-testing-guide.md` for comprehensive methodology covering:
-- Statistical foundations (z-tests, confidence intervals)
-- Sample size theory and trade-offs
-- Common experimentation pitfalls
-- Multi-variant and sequential testing
-- Bayesian vs frequentist approaches
+`references/ab-testing-guide.md`: statistical foundations, sample size theory, pitfalls, sequential and Bayesian approaches.
 
-## Common Patterns
+## Config and Results Formats
 
-### Pattern: Test Configuration JSON
+Config (`test_designer.py`; required: `test_name`, `hypothesis`, `metric_primary`, `baseline_rate`, `minimum_detectable_effect`, `variants`; `daily_traffic` means eligible visitors per day, all arms combined):
 ```json
-{
-  "test_name": "Homepage CTA Button Color",
-  "hypothesis": "Changing the CTA button from blue to green will increase click-through rate",
-  "metric_primary": "cta_click_rate",
-  "metric_secondary": ["signup_rate", "bounce_rate"],
-  "baseline_rate": 0.045,
-  "minimum_detectable_effect": 0.10,
-  "significance_level": 0.05,
-  "power": 0.80,
-  "variants": [
-    {"name": "control", "description": "Current blue CTA button"},
-    {"name": "treatment", "description": "Green CTA button"}
-  ],
-  "daily_traffic": 5000,
-  "allocation": {"control": 0.50, "treatment": 0.50}
-}
+{"test_name": "Homepage CTA colour", "hypothesis": "... will increase cta_click_rate because ...",
+ "metric_primary": "cta_click_rate", "baseline_rate": 0.045, "minimum_detectable_effect": 0.15,
+ "daily_traffic": 5000, "variants": [{"name": "control", "description": "Blue"}, {"name": "treatment", "description": "Green"}],
+ "guardrail_metrics": [{"metric": "bounce_rate", "threshold": "no more than +5% relative"}]}
 ```
 
-### Pattern: Test Results JSON
+Results (`results_analyzer.py`; exactly two arms named `control` and `treatment`, or a list of two):
 ```json
-{
-  "test_name": "Homepage CTA Button Color",
-  "variants": {
-    "control": {"visitors": 12500, "conversions": 563},
-    "treatment": {"visitors": 12500, "conversions": 625}
-  },
-  "metric": "cta_click_rate",
-  "significance_level": 0.05
-}
+{"test_name": "Homepage CTA colour", "allocation": {"control": 0.5, "treatment": 0.5},
+ "variants": {"control": {"visitors": 12500, "conversions": 563}, "treatment": {"visitors": 12480, "conversions": 702}}}
 ```
-
-### Quick Reference: Common Effect Sizes
-
-| Context | Small Effect | Medium Effect | Large Effect |
-|---------|-------------|---------------|--------------|
-| Conversion Rate | 2-5% relative | 5-15% relative | > 15% relative |
-| Revenue per User | 1-3% | 3-8% | > 8% |
-| Engagement Rate | 3-5% | 5-10% | > 10% |
 
 ## Scope & Limitations
 
@@ -144,7 +123,6 @@ See `references/ab-testing-guide.md` for comprehensive methodology covering:
 - Deciding what to test on a page or form (see `business-growth/page-cro/` and `business-growth/form-cro/`)
 
 **Important Caveats:**
-- The tools model binary conversion metrics only. Visitor and conversion counts are entered by hand in JSON.
-- `results_analyzer.py` compares two variants (control and treatment). For A/B/n tests it does not compare every arm, and `sample_size_calculator.py` does not adjust alpha for multiple variants.
-- The tools do not check for sample ratio mismatch, segment effects, novelty effects or peeking. The reference guide explains these, but you have to check for them yourself.
-- The effect-size table is a rough guide. Your own baseline and MDE should drive the plan.
+- The tools model binary conversion metrics only. Visitor and conversion counts are entered by hand in JSON. `examples/test_results.csv` is a raw-log example only; the tools do not read CSV.
+- `results_analyzer.py` compares two variants (control and treatment). It exits 2 for A/B/n input; analyze arms pairwise in separate files. `sample_size_calculator.py` applies a Bonferroni alpha for more than 2 variants.
+- `results_analyzer.py` checks sample ratio mismatch; segment effects, novelty effects and peeking are not checked (see the reference guide).

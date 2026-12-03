@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/tokenlib.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/token_linter.py",
+      "args": [
+        "assets/sample_tokens.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/token_linter.py",
+      "args": [
+        "assets/sample_tokens_legacy.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/token_linter.py",
+      "args": [
+        "assets/malformed_tokens.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/token_linter.py",
+      "args": [
+        "assets/sample_tokens_legacy.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/contrast_validator.py",
+      "args": [
+        "assets/sample_tokens.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/contrast_validator.py",
+      "args": [
+        "assets/flawed_tokens_contrast.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/contrast_validator.py",
+      "args": [
+        "assets/malformed_tokens_no_pairings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/contrast_validator.py",
+      "args": [
+        "assets/flawed_tokens_contrast.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/contrast_validator.py",
+      "args": [
+        "assets/sample_tokens_legacy.json",
+        "--all-pairs"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/theme_builder.py",
+      "args": [
+        "assets/sample_tokens.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/theme_builder.py",
+      "args": [
+        "assets/sample_tokens.json",
+        "--out",
+        "build/theme.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/theme_builder.py",
+      "args": [
+        "assets/malformed_tokens.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/theme_builder.py",
+      "args": [
+        "assets/sample_tokens.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

@@ -50,14 +50,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 | `database_migration_tool.py` | PostgreSQL schema analysis, index suggestions, migrations with rollbacks | `python3 scripts/database_migration_tool.py schema.sql --analyze` |
 | `api_load_tester.py` | HTTP load test with latency percentiles, throughput and comparison; `--min-success` turns it into a CI gate | `python3 scripts/api_load_tester.py https://staging.example.com/health --concurrency 20 --duration 30 --min-success 99` |
 
-**Exit codes:** 0 done; 1 `api_load_tester.py` success rate below `--min-success`; 2 unusable input (unreadable spec, unsupported YAML, bad arguments). Without `--min-success` the load tester reports failures but exits 0, so set it in CI.
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean / done: `database_migration_tool.py --analyze` found no errors or warnings, `--suggest-indexes` found nothing to add, `--compare` wrote a migration, the scaffolder generated files, the load test succeeded. |
+| 1 | Findings: schema errors or warnings, missing indexes suggested, or the load tester saw no successful request (or a success rate below `--min-success`). |
+| 2 | Unusable input: missing or unreadable file, a schema with no `CREATE TABLE`, a spec that is not JSON or has no operations, a non-http(s) URL, bad flag values. |
+
+All three tools take `--format text|json` (`--json` is an alias); with JSON, stdout is one JSON document and progress text goes to stderr. The scaffolder requires `--output`. Index and filter/sort-column suggestions are heuristics (name patterns), not query-plan evidence; confirm with `EXPLAIN ANALYZE`. The load tester's latency thresholds (P95 200 ms, P99 500 ms, 99% success) are rules of thumb, not a standard.
 
 ## Quick Start
 
 ```bash
 # from engineering/senior-backend/; write generated code outside the repo
-python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze    # flags the unindexed orders.user_id
+python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze
 python3 scripts/api_scaffolder.py assets/sample_openapi.json --framework express --output "$(mktemp -d)"
+```
+
+Real output of the first command (exit 1):
+
+```
+Analysis Results:
+  Tables: 2
+  Errors: 0
+  Warnings: 1
+  Suggestions: 3
+
+WARNINGS:
+  [orders] Foreign key column 'user_id' is not indexed
+    Suggestion: CREATE INDEX idx_orders_user_id ON orders(user_id);
+FIX 1 issues
 ```
 
 Run load tests only against systems you own or are allowed to test, and never against production without agreement: the tester sends real traffic.
@@ -91,8 +114,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/api_scaffolder.py`, `scripts/database_migration_tool.py`, `scripts/api_load_tester.py` | CLIs (stdlib; PyYAML optional for flow-style YAML) |
-| `assets/sample_openapi.json` | Orders API with list and create operations |
-| `assets/sample_schema.sql` | Two tables with an unindexed foreign key |
+| `assets/sample_openapi.json` | Orders API with list and create operations (scaffolder: exit 0) |
+| `assets/sample_schema.sql`, `assets/flawed_schema.sql` | Unindexed foreign key; no primary key and bad naming (exit 1) |
+| `assets/sound_schema.sql` | Indexed schema (exit 0) |
+| `assets/schema_v2.sql` | `sample_schema.sql` plus a column, for `--compare` |
+| `assets/malformed_schema.sql`, `assets/malformed_openapi.json`, `assets/empty_paths_openapi.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` (the load tester has no passing sample: it needs a live server) |
 
 ## Scope & Limitations
 

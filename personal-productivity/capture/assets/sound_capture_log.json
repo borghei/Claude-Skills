@@ -1,0 +1,7 @@
+{"items": [
+  {"id": "S1", "text": "Call the dentist to move Thursday's appointment", "captured_at": "2026-07-20", "source": "phone-voice-memo"},
+  {"id": "S2", "text": "Email Dana the signed contract redline", "captured_at": "2026-07-21", "source": "inbox"},
+  {"id": "S3", "text": "Book the conference hotel for September", "captured_at": "2026-07-18", "source": "inbox"},
+  {"id": "S4", "text": "Read the incident write-up from Tuesday", "captured_at": "2026-07-17", "source": "slack"},
+  {"id": "S5", "text": "Pay the electricity invoice", "captured_at": "2026-07-19", "source": "notebook"}
+]}

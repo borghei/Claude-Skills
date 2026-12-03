@@ -6,6 +6,11 @@ Determines which privacy regulations apply to an organization based on location,
 data subjects, data types, and processing activities. Maps obligations per regulation
 and flags gaps where current practices may not meet requirements.
 
+Exit codes: 0 no gaps (or gap analysis not requested), 1 gaps found, 2 unusable input
+(unknown location/data type/activity/practice, unreadable profile). Gap risk is an internal
+heuristic (how many applicable regulations require the practice); penalties and deadlines are
+statutory figures to verify against current law, not legal advice.
+
 Usage:
     python privacy_regulation_checker.py --org-location DE --data-subjects EU,US --data-types personal,sensitive --processing-activities marketing,analytics
     python privacy_regulation_checker.py --org-location US-CA --data-subjects EU,BR --data-types personal --processing-activities ecommerce --json
@@ -15,7 +20,6 @@ Usage:
 import argparse
 import json
 import sys
-from datetime import datetime
 from typing import Dict, List, Optional, Set, Tuple
 
 
@@ -239,6 +243,7 @@ REGION_MAPPING = {
     "AU": ["privacy_act_au"],
     "CN": ["pipl"],
     "UK": ["uk_gdpr"],
+    "GB": ["uk_gdpr"],
 }
 
 EU_COUNTRIES = {"AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR",
@@ -257,6 +262,34 @@ CURRENT_PRACTICES_EXPECTED = {
     "transfer_mechanism": "International transfer safeguards",
     "vendor_management": "Processor/vendor DPA management",
 }
+
+
+KNOWN_DATA_TYPES = {"personal", "sensitive", "financial", "health", "biometric", "children"}
+KNOWN_ACTIVITIES = {"marketing", "analytics", "hr", "ecommerce", "profiling", "healthcare", "research"}
+
+# Concrete step per missing practice.
+PRACTICE_FIX = {
+    "consent_mechanism": "Add an opt-in consent capture with a timestamped log and a one-click withdrawal path",
+    "breach_process": "Write a breach runbook: triage owner, 72-hour regulator clock (GDPR/UK GDPR/PDPA) and a notification template",
+    "retention_policy": "Publish a retention schedule: one row per data category with period, trigger and deletion method",
+    "dpo_appointed": "Appoint a DPO (or the designated accountable person where the law says so) and publish contact details",
+    "dsr_process": "Stand up a DSR intake and tracker: python3 scripts/dsr_tracker.py add --type access --regulation <reg> ...",
+    "privacy_notice": "Publish a privacy notice covering purposes, legal basis, recipients, retention, rights and contact",
+    "ropa": "Start a record of processing: one row per activity with purpose, data categories, recipients, transfers, retention",
+    "dpia_process": "Adopt a DPIA template and a screening rule (profiling, sensitive data, large-scale monitoring)",
+    "transfer_mechanism": "List every cross-border transfer and attach a mechanism (adequacy, SCCs/IDTA, or the local equivalent)",
+    "vendor_management": "Inventory processors and sign a DPA with each (see references/dpa_review_checklist.md)",
+}
+
+
+class InputError(Exception):
+    """Unusable input: reported on one line, exit 2."""
+
+
+def check_known(values: List[str], known: Set[str], label: str) -> None:
+    bad = [v for v in values if v.lower() not in known]
+    if bad:
+        raise InputError(f"unknown {label} {', '.join(repr(b) for b in bad)}; valid: {', '.join(sorted(known))}")
 
 
 def resolve_regions(locations: List[str]) -> Set[str]:
@@ -291,7 +324,7 @@ def determine_applicable(org_location: str, data_subjects: List[str],
             reasons.append(f"Data subjects located in: {', '.join(matching)}")
 
         risk_factors = []
-        if "sensitive" in data_types or "health" in data_types or "biometric" in data_types:
+        if {"sensitive", "health", "biometric"} & set(data_types):
             risk_factors.append("Processes sensitive/special category data — heightened obligations")
         if "children" in data_types:
             risk_factors.append("Processes children's data — additional consent requirements")
@@ -311,6 +344,7 @@ def determine_applicable(org_location: str, data_subjects: List[str],
             "breach_notification_hours": reg.get("breach_notification_hours"),
             "dpo_required": reg["dpo_required"],
             "max_penalty": reg.get("max_penalty_amount", "N/A"),
+            "verify_scope": reg["applies_when"],
         })
     return applicable
 
@@ -318,7 +352,7 @@ def determine_applicable(org_location: str, data_subjects: List[str],
 def gap_analysis(applicable: List[Dict], current_practices: List[str]) -> List[Dict]:
     """Analyze gaps between current practices and regulatory requirements."""
     gaps = []
-    practice_set = set(p.strip().lower() for p in current_practices)
+    practice_set = set(p.strip().lower() for p in current_practices if p.strip())
 
     required_map = {
         "consent_mechanism": ["gdpr", "lgpd", "popia", "pipeda", "pdpa", "pipl", "uk_gdpr"],
@@ -347,109 +381,120 @@ def gap_analysis(applicable: List[Dict], current_practices: List[str]) -> List[D
                 "missing": True,
                 "required_by": [REGULATIONS[r]["name"] for r in affected_regs],
                 "risk": risk,
+                "fix": PRACTICE_FIX[practice_key],
             })
     return sorted(gaps, key=lambda g: {"critical": 0, "high": 1, "medium": 2}.get(g["risk"], 3))
 
 
-def format_text(applicable: List[Dict], gaps: Optional[List[Dict]] = None) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("PRIVACY REGULATION APPLICABILITY REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append("=" * 70)
+def next_actions(gaps: Optional[List[Dict]]) -> List[str]:
+    return [f"{g['fix']} ({g['description']}; required by {', '.join(g['required_by'])})" for g in (gaps or [])[:3]]
 
+
+def format_text(applicable: List[Dict], gaps: Optional[List[Dict]], params: Dict) -> str:
+    lines = [f"PRIVACY REGULATION CHECK: org in {params['org_location']}, subjects in {', '.join(params['data_subjects'])}; "
+             f"read {len(params['data_types'])} data type(s), {len(params['processing_activities'])} activity(ies)"]
     if not applicable:
-        lines.append("\nNo applicable regulations identified for the given parameters.")
-        return "\n".join(lines)
-
-    lines.append(f"\nApplicable Regulations: {len(applicable)}\n")
-
+        lines.append("\nNo regulation in this tool's table matches those locations (nine regimes are covered).")
     for reg in applicable:
-        lines.append("-" * 50)
-        lines.append(f"  {reg['name']}")
-        lines.append(f"  {reg['full_name']}")
-        lines.append(f"  Reasons:")
-        for r in reg["reasons"]:
-            lines.append(f"    - {r}")
-        if reg["risk_factors"]:
-            lines.append(f"  Risk Factors:")
-            for rf in reg["risk_factors"]:
-                lines.append(f"    ! {rf}")
-        lines.append(f"  DPO Required: {'Yes' if reg['dpo_required'] else 'No'}")
-        lines.append(f"  DSR Deadline: {reg['dsr_deadline_days']} days (ext. +{reg['dsr_extension_days']}d)")
-        breach = reg.get("breach_notification_hours")
-        lines.append(f"  Breach Notification: {f'{breach} hours' if breach else 'As soon as reasonably possible'}")
-        lines.append(f"  Max Penalty: {reg['max_penalty']}")
-        lines.append(f"  Key Obligations:")
-        for ob in reg["obligations"]:
-            lines.append(f"    - {ob}")
-        lines.append(f"  Data Subject Rights: {', '.join(reg['data_subject_rights'])}")
-        lines.append("")
-
-    if gaps is not None:
-        lines.append("=" * 70)
-        lines.append("GAP ANALYSIS")
-        lines.append("=" * 70)
-        if not gaps:
-            lines.append("\nNo gaps identified — all expected practices in place.")
-        else:
-            for g in gaps:
-                risk_icon = {"critical": "[!!!]", "high": "[!!]", "medium": "[!]"}.get(g["risk"], "[?]")
-                lines.append(f"\n{risk_icon} {g['risk'].upper()}: {g['description']}")
-                lines.append(f"    Status: MISSING")
-                lines.append(f"    Required by: {', '.join(g['required_by'])}")
-
+        lines.append(f"\n{reg['name']}  ({reg['full_name']})")
+        lines += [f"  Why: {r}" for r in reg["reasons"]]
+        lines += [f"  Risk factor: {rf}" for rf in reg["risk_factors"]]
+        lines.append(f"  Verify scope: {reg['verify_scope']} (thresholds are not tested here)")
+        lines.append(f"  DPO / accountable person required: {'yes' if reg['dpo_required'] else 'no'}")
+        lines.append(f"  DSR deadline: {reg['dsr_deadline_days']} days (+{reg['dsr_extension_days']}d extension)")
+        b = reg.get("breach_notification_hours")
+        lines.append(f"  Breach notification: {f'{b} hours' if b else 'no fixed hour limit in this table; notify without undue delay'}")
+        lines.append(f"  Max penalty: {reg['max_penalty']}")
+        lines.append("  Obligations: " + "; ".join(reg["obligations"]))
+        lines.append("  Data subject rights: " + ", ".join(reg["data_subject_rights"]))
+    if gaps is None:
+        lines.append("\nGap analysis not run: pass --current-practices to compare against "
+                     + ", ".join(sorted(CURRENT_PRACTICES_EXPECTED)) + ".")
+    else:
+        lines.append("\nGAPS (risk = how many applicable regulations require it; internal heuristic)")
+        for g in gaps:
+            lines.append(f"  [{g['risk'].upper()}] {g['description']}: MISSING, required by {', '.join(g['required_by'])}")
+            lines.append(f"    Fix: {g['fix']}")
+        acts = next_actions(gaps)
+        if acts:
+            lines.append("\nNext actions:")
+            lines += [f"  {i}. {a}" for i, a in enumerate(acts, 1)]
+    lines.append("\n" + (f"FIX {len(gaps)} gap(s)" if gaps else "PASS" if gaps is not None else f"DONE: {len(applicable)} regulation(s) apply"))
     return "\n".join(lines)
+
+
+def split(text) -> List[str]:
+    if isinstance(text, list):
+        return [str(t).strip() for t in text if str(t).strip()]
+    return [t.strip() for t in str(text or "").split(",") if t.strip()]
+
+
+def load_profile(path: str) -> Dict:
+    try:
+        with open(path) as f:
+            prof = json.load(f)
+    except (OSError, ValueError) as e:
+        raise InputError(f"cannot read profile {path}: {e}")
+    if not isinstance(prof, dict):
+        raise InputError(f"profile {path} must be a JSON object")
+    return prof
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Determine applicable privacy regulations for an organization"
-    )
-    parser.add_argument("--org-location", required=True, help="Organization HQ (ISO code: DE, US-CA, SG, etc.)")
-    parser.add_argument("--data-subjects", required=True, help="Data subject locations (comma-separated: EU,US,BR)")
-    parser.add_argument("--data-types", required=True, help="Data types (comma-separated: personal,sensitive,financial,health,biometric,children)")
-    parser.add_argument("--processing-activities", required=True, help="Activities (comma-separated: marketing,analytics,hr,ecommerce,profiling,healthcare,research)")
-    parser.add_argument("--current-practices", default=None, help="Current practices for gap analysis (comma-separated)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-
+        description="Determine applicable privacy regulations for an organization. "
+                    "Exit 0 clean, 1 gaps found, 2 unusable input.")
+    parser.add_argument("input", nargs="?", help="JSON profile (keys: org_location, data_subjects, data_types, processing_activities, current_practices); flags override it")
+    parser.add_argument("--org-location", help="Organization HQ (ISO code: DE, US-CA, SG, UK, etc.)")
+    parser.add_argument("--data-subjects", help="Data subject locations (comma-separated: EU,US,BR)")
+    parser.add_argument("--data-types", help="Data types: " + ",".join(sorted(KNOWN_DATA_TYPES)))
+    parser.add_argument("--processing-activities", help="Activities: " + ",".join(sorted(KNOWN_ACTIVITIES)))
+    parser.add_argument("--current-practices", default=None, help="Practices in place, for gap analysis: " + ",".join(sorted(CURRENT_PRACTICES_EXPECTED)))
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
 
     try:
-        subjects = [s.strip() for s in args.data_subjects.split(",")]
-        data_types = [d.strip() for d in args.data_types.split(",")]
-        activities = [a.strip() for a in args.processing_activities.split(",")]
+        prof = load_profile(args.input) if args.input else {}
+        org = (args.org_location or prof.get("org_location") or "").strip()
+        subjects = split(args.data_subjects if args.data_subjects is not None else prof.get("data_subjects"))
+        data_types = [d.lower() for d in split(args.data_types if args.data_types is not None else prof.get("data_types"))]
+        activities = [a.lower() for a in split(args.processing_activities if args.processing_activities is not None else prof.get("processing_activities"))]
+        cp = args.current_practices if args.current_practices is not None else prof.get("current_practices")
+        practices = None if cp is None else [p.lower() for p in split(cp)]
 
-        applicable = determine_applicable(args.org_location, subjects, data_types, activities)
+        missing = [n for n, v in (("org location", org), ("data subjects", subjects), ("data types", data_types),
+                                  ("processing activities", activities)) if not v]
+        if missing:
+            raise InputError("missing " + ", ".join(missing) + " (flags or a JSON profile)")
+        valid_loc = set(REGION_MAPPING) | EU_COUNTRIES
+        for label, locs in (("org location", [org]), ("data subject location", subjects)):
+            bad = [l for l in locs if l.upper() not in valid_loc]
+            if bad:
+                raise InputError(f"unknown {label} {', '.join(repr(b) for b in bad)}; valid: EU/EEA country codes, "
+                                 + ", ".join(sorted(REGION_MAPPING)))
+        check_known(data_types, KNOWN_DATA_TYPES, "data type")
+        check_known(activities, KNOWN_ACTIVITIES, "processing activity")
+        if practices is not None:
+            check_known(practices, set(CURRENT_PRACTICES_EXPECTED), "practice")
 
-        gaps = None
-        if args.current_practices:
-            practices = [p.strip() for p in args.current_practices.split(",")]
-            gaps = gap_analysis(applicable, practices)
+        applicable = determine_applicable(org, subjects, data_types, activities)
+        gaps = gap_analysis(applicable, practices) if practices is not None else None
+        params = {"org_location": org, "data_subjects": subjects, "data_types": data_types,
+                  "processing_activities": activities}
 
-        if args.json:
-            output = {
-                "report_date": datetime.now().isoformat(),
-                "parameters": {
-                    "org_location": args.org_location,
-                    "data_subjects": subjects,
-                    "data_types": data_types,
-                    "processing_activities": activities,
-                },
-                "applicable_regulations": applicable,
-                "total_applicable": len(applicable),
-            }
+        if args.json or args.format == "json":
+            out = {"verdict": f"FIX {len(gaps)} gap(s)" if gaps else "PASS" if gaps is not None else f"DONE: {len(applicable)} regulation(s) apply",
+                   "parameters": params, "applicable_regulations": applicable, "total_applicable": len(applicable)}
             if gaps is not None:
-                output["gap_analysis"] = gaps
-                output["total_gaps"] = len(gaps)
-            print(json.dumps(output, indent=2))
+                out.update(gap_analysis=gaps, total_gaps=len(gaps), next_actions=next_actions(gaps))
+            print(json.dumps(out, indent=2))
         else:
-            print(format_text(applicable, gaps))
-
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+            print(format_text(applicable, gaps, params))
+        sys.exit(1 if gaps else 0)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

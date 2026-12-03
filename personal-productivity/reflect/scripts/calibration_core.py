@@ -22,36 +22,68 @@ MIN_TOTAL_N = 20
 
 def load_predictions(path: Path) -> List[Dict[str, Any]]:
     """Load prediction records from a JSON list or an object with a 'predictions' key."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise ValueError(f"{path.name} is not UTF-8 text")
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path.name} is not valid JSON ({exc.msg}, line {exc.lineno})")
     if isinstance(data, dict):
         if "predictions" not in data:
             raise ValueError(
                 f"{path.name} is a JSON object with no 'predictions' key "
-                f"(found: {', '.join(sorted(data)) or 'nothing'}) — expected a prediction log")
+                f"(found: {', '.join(sorted(data)) or 'nothing'}) - expected a prediction log")
         preds = data["predictions"]
     else:
         preds = data
     if not isinstance(preds, list):
         raise ValueError("log must be a JSON list or an object with a 'predictions' list")
     if not preds:
-        raise ValueError("prediction log is empty — nothing to score")
+        raise ValueError("prediction log is empty - nothing to score")
+    for n, pred in enumerate(preds, start=1):
+        if not isinstance(pred, dict):
+            raise ValueError(f"entry {n} is not an object: {json.dumps(pred)[:60]}")
     return preds
+
+
+TRUE_WORDS = {"true"}
+FALSE_WORDS = {"false"}
+PENDING_WORDS = {"unresolved", "pending", ""}
 
 
 def normalise(pred: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Validate one prediction; return None when it is not yet resolved."""
+    label = f"prediction {pred.get('id', '?')}"
     if "confidence" not in pred:
-        raise KeyError(f"prediction missing 'confidence': {pred}")
-    confidence = float(pred["confidence"])
-    if confidence > 1:
+        raise ValueError(f"{label} has no 'confidence': {json.dumps(pred)[:80]}")
+    raw = pred["confidence"]
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        raise ValueError(f"{label}: confidence {raw!r} is not a number")
+    try:
+        confidence = float(raw)
+    except ValueError:
+        raise ValueError(f"{label}: confidence {raw!r} is not a number")
+    if confidence != confidence:
+        raise ValueError(f"{label}: confidence is NaN")
+    if 1 < confidence < 2:
+        raise ValueError(f"{label}: confidence {raw!r} is ambiguous - use 0-1 (e.g. 0.7) or whole percent 2-100 (e.g. 70)")
+    if confidence >= 2:  # 2-100 is read as percent; 0-1 is a probability (1 = 100%)
         confidence /= 100.0
     if not 0.0 <= confidence <= 1.0:
-        raise ValueError(f"confidence must be 0-1 or 0-100: {pred}")
+        raise ValueError(f"{label}: confidence {raw!r} must be 0-1 or 0-100")
     outcome = pred.get("outcome")
-    if outcome is None or (isinstance(outcome, str) and outcome.lower() in {"unresolved", "pending", ""}):
+    if outcome is None or (isinstance(outcome, str) and outcome.strip().lower() in PENDING_WORDS):
         return None
     if isinstance(outcome, str):
-        outcome = outcome.lower() in {"true", "yes", "hit", "correct", "1"}
+        word = outcome.strip().lower()
+        if word in TRUE_WORDS:
+            outcome = True
+        elif word in FALSE_WORDS:
+            outcome = False
+        else:
+            raise ValueError(f"{label}: outcome {outcome!r} is not true/false or pending")
+    elif not isinstance(outcome, bool):
+        raise ValueError(f"{label}: outcome {outcome!r} is not true/false or pending")
     return {
         "id": str(pred.get("id", "?")),
         "statement": str(pred.get("statement", "")),
@@ -144,31 +176,3 @@ def domain_breakdown(preds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             "gap": round(mean_conf - observed, 3),
         })
     return sorted(rows, key=lambda r: -r["brier"])
-
-
-def interpret(brier: float, gap: float, total: int, skill: float) -> List[str]:
-    """Turn the numbers into statements about what to change."""
-    notes: List[str] = []
-    if total < MIN_TOTAL_N:
-        notes.append(
-            f"Only {total} resolved predictions — below {MIN_TOTAL_N}, calibration estimates are "
-            "too noisy to act on. Keep logging before drawing conclusions.")
-    if gap > MEANINGFUL_GAP:
-        notes.append(
-            f"Overconfident by {gap:.0%} overall. The standard correction is to shade every stated "
-            "confidence toward 50% by roughly that margin, then re-measure in a quarter.")
-    elif gap < -MEANINGFUL_GAP:
-        notes.append(
-            f"Underconfident by {abs(gap):.0%} overall — you know more than you claim. This costs "
-            "you decisiveness; state the confidence you actually hold.")
-    else:
-        notes.append(f"Well calibrated overall (gap {gap:+.0%}). Stated confidence can be trusted as an input to decisions.")
-    if skill <= 0:
-        notes.append(
-            "Skill score at or below zero: these forecasts carry no more information than always "
-            "predicting the base rate. Check whether the predictions are specific enough to be wrong.")
-    elif skill < 0.15:
-        notes.append(f"Skill score {skill:.2f} — barely beating the base rate. Predictions may be too safe to be useful.")
-    if brier < 0.15:
-        notes.append(f"Brier {brier:.3f} is strong; the main gains left are in resolution, not reliability.")
-    return notes

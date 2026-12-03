@@ -3,7 +3,9 @@ name: cpo-advisor
 description: >
   Strategic product leadership for scaling companies: product vision, portfolio
   strategy, and PMF measurement. Use when setting product vision, managing a
-  product portfolio, measuring PMF, or designing product teams.
+  product portfolio (BCG map, invest/maintain/harvest/kill), checking PMF from
+  retention and Sean Ellis data, ranking a backlog with RICE/ICE, or designing
+  product teams.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -92,7 +94,8 @@ Everything else is delegation.
 | Retention | 30% | D30 < 15% (consumer) or < 40% (B2B) | D30 15-30% / 40-60% | D30 > 30% / > 60% |
 | Engagement | 25% | DAU/MAU < 15% | DAU/MAU 15-35% | DAU/MAU > 35% |
 | Satisfaction | 25% | Sean Ellis < 25% "very disappointed" | 25-40% | > 40% |
-| Growth | 20% | No organic growth | Some organic, mostly paid | > 50% organic |
+| Growth | 10% | No organic growth | Some organic, mostly paid | > 50% organic |
+| Activation | 10% | Activation < 20% (B2B) / < 15% (consumer) | 20-40% / 15-30% | > 60% / > 50% |
 
 ### PMF Decision Tree
 
@@ -339,48 +342,44 @@ Every product team should operate as a trio: PM + Designer + Tech Lead.
 
 ## Tool Reference
 
-### 1. product_portfolio_analyzer.py
+All three tools read a JSON file (positional or `--input`), take `--format text|json` (`--json` is an alias), and share the exit codes below. Missing fields are reported, never defaulted. Sample inputs live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); field names are in each script's docstring.
 
-Analyzes a product portfolio using BCG matrix classification (Star/Cash Cow/Question Mark/Dog), calculates portfolio health scores, identifies investment misalignment, and generates rebalancing recommendations.
-
-```bash
-python scripts/product_portfolio_analyzer.py --input portfolio.json --json
-python scripts/product_portfolio_analyzer.py --input portfolio.json
-```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with products (revenue, growth rate, market share, engineering investment %, retention) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
-
-### 2. feature_prioritizer.py
-
-Prioritizes features using RICE scoring (Reach x Impact x Confidence / Effort). Supports custom weights, generates stack-ranked backlogs, and flags scoring anomalies.
+| Tool | Input | What it judges |
+|------|-------|----------------|
+| `scripts/product_portfolio_analyzer.py` | products with growth, relative share, revenue, engineering %, retention trend | BCG class, posture, engineering alignment, stale Question Marks, Kill-product spend |
+| `scripts/feature_prioritizer.py` | features with reach, impact, confidence, effort (`--method rice`, `ice` or `weighted`; weighted needs a `weights` object in the file) | stack-ranked backlog, outliers, uniform confidence, high-impact/low-confidence bets, skipped features |
+| `scripts/product_health_scorer.py` | `business_model` (`b2b_saas` or `consumer`) and a `metrics` object, optional `previous_period_metrics` | per-metric score vs cut-offs, trend, PMF level (needs D30, Sean Ellis, organic %) |
 
 ```bash
-python scripts/feature_prioritizer.py --input features.json --json
-python scripts/feature_prioritizer.py --input features.json --method rice
+python3 scripts/product_portfolio_analyzer.py assets/flawed_portfolio.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with features (reach, impact, confidence, effort, optional category) |
-| `--method` | optional | Scoring method: `rice` (default), `ice`, or `weighted` |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output (excerpt):
 
-### 3. product_health_scorer.py
-
-Scores product health across 5 dimensions: retention (D30/D90), engagement (DAU/MAU), satisfaction (NPS/Sean Ellis), growth (organic %), and activation (time to value). Generates PMF assessment and trend analysis.
+```
+FIX 5 issues  company=Acme
+Read: 3 products, total revenue 6,400,000; BCG cut-offs growth >= 20%, share >= 1x
+| Old Mobile | Dog | Kill | 4.7 | 40 | NO |
+- [misaligned_investment] Old Mobile: 40% engineering is above the 10% ceiling for Kill (rule: posture bounds (internal heuristic))
+  Fix: cut "Old Mobile" by 30 points of engineering and reassign to an Invest product
+```
 
 ```bash
-python scripts/product_health_scorer.py --input product_data.json --json
-python scripts/product_health_scorer.py --input product_data.json
+python3 scripts/feature_prioritizer.py assets/sample_features.json --method ice
+python3 scripts/product_health_scorer.py assets/sample_product.json --format json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with product metrics across retention, engagement, satisfaction, growth, and activation |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings; each quotes the input value, the rule and a concrete fix |
+| 2 | Unusable input (missing, empty, not JSON, wrong shape, out-of-range number); one-line message on stderr |
+
+### Thresholds
+
+BCG cut-offs (growth 20%, relative share 1.0x), posture engineering bounds (Invest >= 25%, Maintain 10-30%, Harvest <= 15%, Kill <= 10%) and the health-scorer retention, engagement, NPS and growth cut-offs are internal heuristics, not published statistics; override the BCG cut-offs with `growth_threshold_pct` and `share_threshold` in the portfolio file. The Sean Ellis 40% "very disappointed" line is the published PMF rule of thumb. The health score weights the five dimensions 30/25/25/10/10 and renormalises over the dimensions you supplied.
 
 ---
 

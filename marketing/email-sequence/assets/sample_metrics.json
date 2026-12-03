@@ -1,0 +1,11 @@
+{
+  "sequence_name": "Acme Analytics welcome",
+  "sequence_type": "welcome",
+  "emails": [
+    {"position": 1, "subject": "Welcome to Acme: connect your first data source", "day": 0, "sent": 1200, "delivered": 1188, "opened": 760, "clicked": 214, "converted": 31, "unsubscribed": 2, "complaints": 0},
+    {"position": 2, "subject": "Your first dashboard in 4 minutes", "day": 1, "sent": 1180, "delivered": 1172, "opened": 640, "clicked": 168, "converted": 19, "unsubscribed": 3, "complaints": 0},
+    {"position": 3, "subject": "How Northwind cut reporting time 40%", "day": 3, "sent": 1160, "delivered": 1154, "opened": 560, "clicked": 131, "converted": 12, "unsubscribed": 4, "complaints": 1},
+    {"position": 4, "subject": "Invite your team to the March workspace", "day": 6, "sent": 1140, "delivered": 1133, "opened": 520, "clicked": 122, "converted": 9, "unsubscribed": 3, "complaints": 0},
+    {"position": 5, "subject": "Your trial ends in 3 days", "day": 11, "sent": 1120, "delivered": 1114, "opened": 590, "clicked": 141, "converted": 24, "unsubscribed": 5, "complaints": 0}
+  ]
+}

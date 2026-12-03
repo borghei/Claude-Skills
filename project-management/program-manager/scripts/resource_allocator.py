@@ -1,243 +1,178 @@
 #!/usr/bin/env python3
-"""Resource Allocator - Analyze and optimize resource allocation across projects.
+"""Resource Allocator - allocation per person and project, over- and under-allocation.
 
-Reads resource allocation data and identifies over-allocation, conflicts,
-utilization gaps, and produces rebalancing recommendations.
+Reads allocation rows (person, project, allocation_pct) and reports who is over 100%,
+who is under 50%, who is split across many projects, and FTE per project. Every finding
+quotes the person's rows and names the allocation to move.
 
 Usage:
-    python resource_allocator.py --resources resources.json
-    python resource_allocator.py --resources resources.json --json
-    python resource_allocator.py --example
+    python3 resource_allocator.py --resources resources.json [--format text|json]
+    python3 resource_allocator.py --example
+
+Exit codes: 0 nothing to act on, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from collections import defaultdict
+from collections import OrderedDict
 
-
-def load_data(path: str) -> dict:
-    """Load resource data from JSON file."""
-    try:
-        with open(path, "r") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
-        fail(f"cannot read {path}: {e}")
-    if not isinstance(data, dict):
-        fail(f"{path}: top level must be a JSON object (see --example)")
-    return data
+UNDER_PCT = 50        # heuristic: below 50% total is flagged as under-used
+# Heuristic, not a benchmark: effective-capacity haircut for splitting one person across projects.
+SWITCH_PENALTY = {2: 10, 3: 20}
+SWITCH_PENALTY_4_PLUS = 40
+SWITCH_FLAG_PROJECTS = 3
 
 
 def fail(msg: str) -> None:
-    """Bad input: one line on stderr, exit 2."""
     print(f"Error: {msg}", file=sys.stderr)
     sys.exit(2)
 
 
+def load_data(path: str) -> dict:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail(f"cannot read {path}: {e}")
+    if not isinstance(data, dict):
+        fail(f"{path}: top level must be a JSON object (run --example for the format)")
+    return data
+
+
+def penalty(n: int) -> int:
+    return SWITCH_PENALTY_4_PLUS if n >= 4 else SWITCH_PENALTY.get(n, 0)
+
+
 def analyze_resources(data: dict) -> dict:
-    """Analyze resource allocation and identify conflicts."""
-    program = data.get("program", "Unknown")
-    resources = data.get("resources", [])
-    projects = data.get("projects", [])
+    rows = data.get("allocations")
+    if not isinstance(rows, list) or not rows:
+        fail("'allocations' must be a non-empty list (run --example for the format)")
+    people = OrderedDict()
+    projects = OrderedDict()
+    no_role = 0
+    for i, a in enumerate(rows):
+        where = f"allocations[{i}]"
+        if not isinstance(a, dict):
+            fail(f"{where}: must be an object")
+        for k in ("person", "project"):
+            if not isinstance(a.get(k), str) or not a[k].strip():
+                fail(f"{where}: missing '{k}'")
+        pct = a.get("allocation_pct")
+        if isinstance(pct, bool) or not isinstance(pct, (int, float)) or not 0 < pct <= 100:
+            fail(f"{where} ({a['person']} / {a['project']}): allocation_pct {pct!r} must be a number above 0 and at most 100")
+        role = a.get("role")
+        if not role:
+            no_role += 1
+            role = "(role not given)"
+        row = {"project": a["project"], "allocation_pct": pct, "role": role}
+        people.setdefault(a["person"], []).append(row)
+        projects.setdefault(a["project"], []).append({"person": a["person"], "pct": pct, "role": role})
 
-    # Build allocation map: person -> list of allocations
-    person_allocations = defaultdict(list)
-    project_allocations = defaultdict(list)
-
-    for alloc in data.get("allocations", []):
-        person = alloc.get("person", "Unknown")
-        project = alloc.get("project", "Unknown")
-        pct = alloc.get("allocation_pct", 0)
-        role = alloc.get("role", "Team Member")
-        period = alloc.get("period", "Current")
-
-        person_allocations[person].append({
-            "project": project,
-            "allocation_pct": pct,
-            "role": role,
-            "period": period,
-        })
-        project_allocations[project].append({
-            "person": person,
-            "allocation_pct": pct,
-            "role": role,
-        })
-
-    # Person-level analysis
-    person_results = []
-    over_allocated = []
-    under_allocated = []
-
-    for person, allocs in person_allocations.items():
-        total_pct = sum(a["allocation_pct"] for a in allocs)
-        project_count = len(allocs)
-
-        status = "Balanced"
-        if total_pct > 100:
-            status = "Over-Allocated"
-            over_allocated.append({"person": person, "total_pct": total_pct, "projects": project_count})
-        elif total_pct < 50:
-            status = "Under-Utilized"
-            under_allocated.append({"person": person, "total_pct": total_pct, "projects": project_count})
-        elif total_pct < 70:
-            status = "Available Capacity"
-
-        # Context switching penalty
-        switching_penalty = 0
-        if project_count >= 4:
-            switching_penalty = 40
-        elif project_count == 3:
-            switching_penalty = 20
-        elif project_count == 2:
-            switching_penalty = 10
-        effective_capacity = max(0, total_pct - switching_penalty)
-
-        person_results.append({
-            "person": person,
-            "total_allocation_pct": total_pct,
-            "effective_capacity_pct": effective_capacity,
-            "project_count": project_count,
-            "context_switching_penalty_pct": switching_penalty,
-            "status": status,
-            "allocations": allocs,
-        })
-
-    person_results.sort(key=lambda x: x["total_allocation_pct"], reverse=True)
-
-    # Project-level analysis
-    project_results = []
-    for proj_name in set(a["project"] for allocs in person_allocations.values() for a in allocs):
-        allocs = project_allocations.get(proj_name, [])
-        total_fte = sum(a["allocation_pct"] for a in allocs) / 100
-        headcount = len(allocs)
-        roles = list(set(a["role"] for a in allocs))
-
-        project_results.append({
-            "project": proj_name,
-            "total_fte": round(total_fte, 1),
-            "headcount": headcount,
-            "roles": roles,
-            "team": [{"person": a["person"], "pct": a["allocation_pct"], "role": a["role"]} for a in allocs],
-        })
-
-    project_results.sort(key=lambda x: x["total_fte"], reverse=True)
-
-    # Summary metrics
-    total_people = len(person_allocations)
-    total_fte = sum(p["total_allocation_pct"] for p in person_results) / 100
-    # Utilisation caps each person at 100% (nobody delivers 130%); demand keeps the raw total.
-    avg_utilization = sum(min(100, p["total_allocation_pct"]) for p in person_results) / total_people if total_people > 0 else 0
-    avg_demand = sum(p["total_allocation_pct"] for p in person_results) / total_people if total_people > 0 else 0
-    avg_projects_per_person = sum(p["project_count"] for p in person_results) / total_people if total_people > 0 else 0
-
-    # Recommendations
-    recs = []
-    if over_allocated:
-        for oa in over_allocated:
-            recs.append(f"{oa['person']} is at {oa['total_pct']}% across {oa['projects']} projects. Reduce allocation to <=100% to prevent burnout and quality issues.")
-    if under_allocated:
-        names = [ua["person"] for ua in under_allocated]
-        recs.append(f"Under-utilized: {', '.join(names)}. Consider reallocating to projects with resource gaps.")
-
-    high_switching = [p for p in person_results if p["context_switching_penalty_pct"] >= 20]
-    if high_switching:
-        for hs in high_switching:
-            recs.append(f"{hs['person']} works on {hs['project_count']} projects (effective capacity: {hs['effective_capacity_pct']}%). Consolidate to max 2 projects for productivity.")
-
-    if avg_utilization > 95:
-        recs.append("Team is near full utilization with no slack. Add buffer capacity (aim for 80-85% utilization) to absorb unplanned work.")
-
-    if not recs:
-        recs.append("Resource allocation looks balanced. Review monthly to catch emerging conflicts early.")
-
+    plist, findings = [], []
+    for person, allocs in people.items():
+        total = sum(x["allocation_pct"] for x in allocs)
+        n = len(allocs)
+        status = "Over-Allocated" if total > 100 else "Under-Utilized" if total < UNDER_PCT else "Balanced"
+        pen = penalty(n)
+        plist.append({"person": person, "total_allocation_pct": total, "effective_capacity_pct": max(0, min(total, 100) - pen),
+                      "project_count": n, "context_switching_penalty_pct": pen, "status": status, "allocations": allocs})
+        rows_txt = ", ".join(f"{x['project']} {x['allocation_pct']:g}%" for x in allocs)
+        if total > 100:
+            excess = total - 100
+            cand = sorted(allocs, key=lambda x: x["allocation_pct"])
+            pick = next((x for x in cand if x["allocation_pct"] >= excess), None)
+            if pick:
+                fix = f"Release {excess:g} points: drop {person} from {pick['project']} ({pick['allocation_pct']:g}%) or cut it to {pick['allocation_pct'] - excess:g}%."
+            else:
+                fix = f"Release {excess:g} points by moving {person} off {cand[0]['project']} ({cand[0]['allocation_pct']:g}%) and trimming the next-smallest row."
+            findings.append({"severity": 0, "rule": "over-allocated", "quote": f"{person}: {rows_txt} = {total:g}%",
+                             "message": f"{person} is allocated {total:g}% (limit 100%).", "fix": fix})
+        elif total < UNDER_PCT:
+            gaps = sorted(projects, key=lambda p: -sum(r["pct"] for r in projects[p]))
+            findings.append({"severity": 2, "rule": "under-utilized", "quote": f"{person}: {rows_txt} = {total:g}%",
+                             "message": f"{person} is allocated {total:g}% (flag threshold {UNDER_PCT}%, internal heuristic).",
+                             "fix": f"Give {person} {UNDER_PCT - total:g}+ more points on the project that needs it most (largest today: {gaps[0]}), or release the capacity to the portfolio."})
+        if n >= SWITCH_FLAG_PROJECTS:
+            findings.append({"severity": 1, "rule": "context-switching", "quote": f"{person}: {n} projects ({rows_txt})",
+                             "message": f"{person} is split across {n} projects; planning heuristic cuts effective capacity by {pen} points.",
+                             "fix": f"Consolidate {person} to at most 2 projects: keep {max(allocs, key=lambda x: x['allocation_pct'])['project']} and move the others to someone else."})
+    plist.sort(key=lambda x: -x["total_allocation_pct"])
+    prj = [{"project": p, "total_fte": round(sum(r["pct"] for r in rs) / 100, 2), "headcount": len(rs),
+            "roles": sorted({r["role"] for r in rs}), "team": rs} for p, rs in projects.items()]
+    prj.sort(key=lambda x: -x["total_fte"])
+    n_people = len(plist)
+    findings.sort(key=lambda f: f["severity"])
+    for f in findings:
+        del f["severity"]
     return {
-        "program": program,
+        "program": data.get("program") or "(not named)",
+        "read": {"allocation_rows": len(rows), "people": n_people, "projects": len(prj), "rows_without_role": no_role},
         "summary": {
-            "total_people": total_people,
-            "total_fte": round(total_fte, 1),
-            "avg_utilization_pct": round(avg_utilization, 1),
-            "avg_demand_pct": round(avg_demand, 1),
-            "avg_projects_per_person": round(avg_projects_per_person, 1),
-            "over_allocated_count": len(over_allocated),
-            "under_utilized_count": len(under_allocated),
+            "total_fte": round(sum(p["total_allocation_pct"] for p in plist) / 100, 2),
+            "avg_utilization_pct": round(sum(min(100, p["total_allocation_pct"]) for p in plist) / n_people, 1),
+            "avg_demand_pct": round(sum(p["total_allocation_pct"] for p in plist) / n_people, 1),
+            "over_allocated_count": sum(1 for p in plist if p["status"] == "Over-Allocated"),
+            "under_utilized_count": sum(1 for p in plist if p["status"] == "Under-Utilized"),
         },
-        "people": person_results,
-        "projects": project_results,
-        "recommendations": recs,
+        "people": plist, "projects": prj, "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
     }
 
 
-def print_report(result: dict) -> None:
-    """Print human-readable resource allocation report."""
-    s = result["summary"]
-    print(f"\nResource Allocation: {result['program']}")
-    print("=" * 70)
-    print(f"People: {s['total_people']}  |  Total FTE: {s['total_fte']}  |  Avg Utilization: {s['avg_utilization_pct']:.0f}% (demand {s['avg_demand_pct']:.0f}%)")
-    print(f"Avg Projects/Person: {s['avg_projects_per_person']:.1f}  |  Over-allocated: {s['over_allocated_count']}  |  Under-utilized: {s['under_utilized_count']}")
-
-    print(f"\nPerson Allocation:")
-    print(f"  {'Person':<20} {'Total':>6} {'Effective':>10} {'Projects':>9} {'Status'}")
-    print(f"  {'-'*20} {'-'*6} {'-'*10} {'-'*9} {'-'*15}")
-    for p in result["people"]:
-        print(f"  {p['person']:<20} {p['total_allocation_pct']:>5}% {p['effective_capacity_pct']:>9}% {p['project_count']:>9} {p['status']}")
-
-    print(f"\nProject Staffing:")
-    for proj in result["projects"]:
-        print(f"  {proj['project']}: {proj['total_fte']:.1f} FTE ({proj['headcount']} people)")
-        for member in proj["team"]:
-            print(f"    - {member['person']}: {member['pct']}% ({member['role']})")
-
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
-    print()
+def print_report(r: dict) -> None:
+    s, rd = r["summary"], r["read"]
+    print(f"Resource Allocation: {r['program']}")
+    print(f"Read {rd['allocation_rows']} rows: {rd['people']} people, {rd['projects']} projects"
+          + (f" ({rd['rows_without_role']} without a role)" if rd["rows_without_role"] else ""))
+    print(f"Total {s['total_fte']} FTE | utilization (capped at 100% each) {s['avg_utilization_pct']:.0f}% | demand {s['avg_demand_pct']:.0f}%")
+    print(f"\n  {'Person':<20} {'Total':>6} {'Effective':>10} {'Projects':>9}  Status")
+    for p in r["people"]:
+        print(f"  {p['person']:<20} {p['total_allocation_pct']:>5g}% {p['effective_capacity_pct']:>9g}% {p['project_count']:>9}  {p['status']}")
+    print("\n  Project staffing:")
+    for pr in r["projects"]:
+        print(f"    {pr['project']}: {pr['total_fte']:.2f} FTE, {pr['headcount']} people")
+    if r["findings"]:
+        print("\nFindings:")
+        for i, f in enumerate(r["findings"], 1):
+            print(f"  {i}. [{f['rule']}] {f['message']}\n     Input: {f['quote']}\n     Fix: {f['fix']}")
+        print("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
 
-def print_example() -> None:
-    """Print example resource data JSON."""
-    example = {
-        "program": "Digital Transformation",
-        "allocations": [
-            {"person": "Alice Chen", "project": "API Migration", "allocation_pct": 80, "role": "Tech Lead"},
-            {"person": "Alice Chen", "project": "Frontend Rebuild", "allocation_pct": 20, "role": "Advisor"},
-            {"person": "Bob Martinez", "project": "Frontend Rebuild", "allocation_pct": 100, "role": "Engineer"},
-            {"person": "Carol Davis", "project": "API Migration", "allocation_pct": 50, "role": "Engineer"},
-            {"person": "Carol Davis", "project": "Analytics Platform", "allocation_pct": 50, "role": "Engineer"},
-            {"person": "Carol Davis", "project": "DevOps Modernization", "allocation_pct": 30, "role": "Consultant"},
-            {"person": "Dave Wilson", "project": "Analytics Platform", "allocation_pct": 40, "role": "Data Engineer"},
-        ],
-    }
-    print(json.dumps(example, indent=2))
+EXAMPLE = {
+    "program": "Digital Transformation",
+    "allocations": [
+        {"person": "Alice Chen", "project": "API Migration", "allocation_pct": 80, "role": "Tech Lead"},
+        {"person": "Alice Chen", "project": "Frontend Rebuild", "allocation_pct": 20, "role": "Advisor"},
+        {"person": "Bob Martinez", "project": "Frontend Rebuild", "allocation_pct": 100, "role": "Engineer"},
+        {"person": "Carol Davis", "project": "API Migration", "allocation_pct": 50, "role": "Engineer"},
+        {"person": "Carol Davis", "project": "Analytics Platform", "allocation_pct": 50, "role": "Engineer"},
+    ],
+}
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze and optimize resource allocation across projects."
-    )
-    parser.add_argument("--resources", type=str, help="Path to resource allocation JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (--json is the same as --format json)")
-    parser.add_argument("--example", action="store_true", help="Print example resource data and exit")
-    args = parser.parse_args()
-
-    if args.example:
-        print_example()
+    p = argparse.ArgumentParser(description="Allocation per person and project. Exit 0 clean, 1 findings, 2 bad input.")
+    p.add_argument("--resources", help="Path to resource allocation JSON file")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    p.add_argument("--example", action="store_true", help="Print an input template and exit")
+    a = p.parse_args()
+    if a.example:
+        print(json.dumps(EXAMPLE, indent=2))
         return
-
-    if not args.resources:
-        parser.error("--resources is required (use --example to see the expected format)")
-
-    data = load_data(args.resources)
-    try:
-        result = analyze_resources(data)
-    except (AttributeError, TypeError, KeyError, ValueError) as e:
-        fail(f"unexpected input shape ({type(e).__name__}: {e}); run --example for the format")
-
-    if args.json or args.format == "json":
+    if not a.resources:
+        p.error("--resources is required (use --example to see the expected format)")
+    result = analyze_resources(load_data(a.resources))
+    if a.json or a.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

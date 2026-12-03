@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/dockerfile_analyzer.py", "args": ["assets/Dockerfile.sound"], "exit": 0},
+    {"tool": "scripts/dockerfile_analyzer.py", "args": ["assets/Dockerfile.flawed"], "exit": 1},
+    {"tool": "scripts/dockerfile_analyzer.py", "args": ["assets/Dockerfile.malformed"], "exit": 2},
+    {"tool": "scripts/dockerfile_analyzer.py", "args": ["assets/Dockerfile.flawed", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/compose_validator.py", "args": ["assets/docker-compose.sound.yml"], "exit": 0},
+    {"tool": "scripts/compose_validator.py", "args": ["assets/docker-compose.flawed.yml"], "exit": 1},
+    {"tool": "scripts/compose_validator.py", "args": ["assets/docker-compose.malformed.yml"], "exit": 2},
+    {"tool": "scripts/compose_validator.py", "args": ["assets/docker-compose.flawed.yml", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

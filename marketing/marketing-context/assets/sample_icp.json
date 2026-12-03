@@ -1,0 +1,8 @@
+{
+  "firmographics": {
+    "employees": {"min": 50, "max": 5000, "weight": 20},
+    "industry": {"values": ["saas", "fintech"], "weight": 20},
+    "geography": {"values": ["us", "uk", "germany"], "weight": 10}
+  },
+  "behavioral": {"pain_level": {"min": 3, "max": 5, "weight": 10}}
+}

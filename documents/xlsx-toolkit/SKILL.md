@@ -4,7 +4,9 @@ description: >
   Audit Microsoft Excel (.xlsx) workbooks for formula density, external
   references, named ranges, hidden sheets, and data validation. Use when
   reviewing a financial model, sharing a workbook externally, or checking for
-  data leakage.
+  data leakage. Reports hidden sheets, #REF! and error cells, external links
+  and broken named ranges with a fix each; exit 1 on findings. Use before
+  sending a workbook outside the team.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -60,10 +62,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/xlsx_auditor.py model.xlsx
+python3 scripts/xlsx_auditor.py assets/flawed_leaky.xlsx
 ```
 
-Outputs: sheet count and names, hidden-sheet count, cell count per sheet, formula count per sheet, external link count, named range count, data validation rule count.
+Real output (excerpt):
+
+```
+Pre-handoff findings:
+  [error-value] Model!B1 holds #REF!
+      fix: Fix the formula in Model!B1 or remove the cell.
+  [hidden-sheet] sheet 'Scratch' is hidden
+      fix: Unhide 'Scratch' and confirm it is meant to ship, or delete it before sending.
+  [external-link-local] external link: file:///C:/Users/me/Desktop/old-model.xlsx
+      fix: Local path will not exist on the recipient's machine. Data > Edit Links > Break Link, then paste values.
+
+FIX 5 issue(s)
+```
+
+Also prints sheet count, per-sheet cell and formula counts, named ranges, external links and validation rules.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No hidden sheets, error cells, broken references or external links |
+| 1 | Findings (each quotes the input and gives a fix) |
+| 2 | Unusable input: missing, empty, not a zip, no `xl/workbook.xml`, no sheets (one-line `BLOCKED:` message) |
+
+Samples: `assets/sample_clean.xlsx` (0), `assets/flawed_leaky.xlsx` (1), `assets/malformed_not_a_workbook.xlsx` (2).
 
 ---
 
@@ -117,9 +143,11 @@ Outputs: sheet count and names, hidden-sheet count, cell count per sheet, formul
 Reads a `.xlsx` file as a ZIP archive and parses OOXML directly.
 
 ```bash
-python scripts/xlsx_auditor.py model.xlsx
-python scripts/xlsx_auditor.py model.xlsx --json
+python3 scripts/xlsx_auditor.py model.xlsx
+python3 scripts/xlsx_auditor.py model.xlsx --format json   # --json is an alias
 ```
+
+**Findings (internal handoff heuristics, not an external standard):** hidden or unreadable sheets, error-value cells (`t="e"`), formulas containing `#REF!`, external links (flagged separately when the path is local), named ranges that resolve to `#REF!`.
 
 **Reports:**
 - Sheet list with name, hidden status, cell count, formula count, formula density %

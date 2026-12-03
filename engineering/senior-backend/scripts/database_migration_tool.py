@@ -15,6 +15,7 @@ import os
 import sys
 import json
 import argparse
+import contextlib
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -566,15 +567,18 @@ class DatabaseMigrationTool:
 
     def run(self, mode: str = 'analyze') -> Dict:
         """Execute the tool in specified mode."""
-        print(f"Database Migration Tool")
-        print(f"Schema: {self.schema_path}")
-        print("-" * 50)
-
         if not self.schema_path.exists():
             raise FileNotFoundError(f"Schema file not found: {self.schema_path}")
 
         schema_sql = self.schema_path.read_text()
         tables = self.parser.parse(schema_sql)
+        if not tables:
+            raise ValueError(f"no CREATE TABLE statements found in {self.schema_path} "
+                             f"({len(schema_sql.split())} words read)")
+
+        print(f"Database Migration Tool")
+        print(f"Schema: {self.schema_path}")
+        print("-" * 50)
 
         if self.verbose:
             print(f"Parsed {len(tables)} tables")
@@ -626,7 +630,7 @@ class DatabaseMigrationTool:
                     print(f"    {issue.suggestion}")
 
         return {
-            'status': 'success',
+            'status': 'findings' if (errors or warnings) else 'clean',
             'tables_count': len(tables),
             'issues': {
                 'errors': len(errors),
@@ -646,6 +650,8 @@ class DatabaseMigrationTool:
 
         new_sql = self.compare_path.read_text()
         new_tables = self.parser.parse(new_sql)
+        if not new_tables:
+            raise ValueError(f"no CREATE TABLE statements found in {self.compare_path}")
 
         generator = MigrationGenerator(old_tables, new_tables)
         up_sql, down_sql = generator.generate()
@@ -697,6 +703,13 @@ class DatabaseMigrationTool:
     def _suggest_indexes(self, tables: Dict[str, Table]) -> Dict:
         """Generate index suggestions."""
         suggestions = []
+        seen = set()
+
+        def add(entry):
+            key = (entry['table'], entry['column'])
+            if key not in seen:
+                seen.add(key)
+                suggestions.append(entry)
 
         for table_name, table in tables.items():
             # Get existing indexed columns
@@ -708,7 +721,7 @@ class DatabaseMigrationTool:
             # Suggest indexes for foreign keys
             for fk in table.foreign_keys:
                 if fk['column'] not in indexed:
-                    suggestions.append({
+                    add({
                         'table': table_name,
                         'column': fk['column'],
                         'reason': 'Foreign key',
@@ -724,28 +737,28 @@ class DatabaseMigrationTool:
 
                 # Foreign key pattern
                 if col_name.endswith('_id') and col_name not in indexed:
-                    suggestions.append({
+                    add({
                         'table': table_name,
                         'column': col_name,
-                        'reason': 'Likely foreign key',
+                        'reason': 'Likely foreign key (name ends in _id)',
                         'sql': f"CREATE INDEX idx_{table_name}_{col_name} ON {table_name}({col_name});"
                     })
 
                 # Status/type columns
                 elif col_lower in ['status', 'state', 'type', 'category']:
-                    suggestions.append({
+                    add({
                         'table': table_name,
                         'column': col_name,
-                        'reason': 'Common filter column',
+                        'reason': 'Common filter column (heuristic)',
                         'sql': f"CREATE INDEX idx_{table_name}_{col_name} ON {table_name}({col_name});"
                     })
 
                 # Timestamp columns
                 elif col_lower in ['created_at', 'updated_at']:
-                    suggestions.append({
+                    add({
                         'table': table_name,
                         'column': col_name,
-                        'reason': 'Common sort column',
+                        'reason': 'Common sort column (heuristic)',
                         'sql': f"CREATE INDEX idx_{table_name}_{col_name} ON {table_name}({col_name} DESC);"
                     })
 
@@ -773,7 +786,7 @@ class DatabaseMigrationTool:
             print(f"\nWritten to: {output_file}")
 
         return {
-            'status': 'success',
+            'status': 'findings' if suggestions else 'clean',
             'suggestions_count': len(suggestions),
             'suggestions': suggestions,
         }
@@ -821,12 +834,19 @@ Examples:
         help='Enable verbose output'
     )
     parser.add_argument(
+        '--format',
+        choices=['text', 'json'],
+        default='text',
+        help='Output format (default: text)'
+    )
+    parser.add_argument(
         '--json',
         action='store_true',
-        help='Output results as JSON'
+        help='Alias for --format json'
     )
 
     args = parser.parse_args()
+    as_json = args.json or args.format == 'json'
 
     # Determine mode
     if args.compare:
@@ -844,14 +864,29 @@ Examples:
             verbose=args.verbose,
         )
 
-        results = tool.run(mode=mode)
-
-        if args.json:
+        if as_json:
+            # keep stdout a single JSON document; progress text goes to stderr
+            with contextlib.redirect_stdout(sys.stderr):
+                results = tool.run(mode=mode)
             print(json.dumps(results, indent=2))
-
+        else:
+            results = tool.run(mode=mode)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
+
+    errors = results.get('issues', {}).get('errors', 0)
+    warnings = results.get('issues', {}).get('warnings', 0)
+    if mode == 'analyze':
+        verdict = f"FIX {errors + warnings} issues" if errors + warnings else "PASS"
+    elif mode == 'suggest-indexes':
+        n = results.get('suggestions_count', 0)
+        verdict = f"FIX {n} missing indexes" if n else "PASS"
+    else:
+        verdict = (f"DONE: {len(results['added_tables'])} tables added, "
+                   f"{len(results['removed_tables'])} removed")
+    print(verdict, file=sys.stderr if as_json else sys.stdout)
+    sys.exit(1 if results.get('status') == 'findings' else 0)
 
 
 if __name__ == "__main__":

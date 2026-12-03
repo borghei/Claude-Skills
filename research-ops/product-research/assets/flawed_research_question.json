@@ -1,0 +1,8 @@
+{
+  "question": "Do users like it?",
+  "question_type": "evaluative",
+  "decision": "Whether to launch",
+  "reversibility": "one_way_door",
+  "timeline_days": 1,
+  "participant_access": "none"
+}

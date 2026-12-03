@@ -1,0 +1,8 @@
+{"competitors": [
+ {"name": "Northwind CRM", "deal_frequency": 14, "threat_level": "critical",
+  "estimated_search_volume": {"singular_alternative": 1900, "plural_alternatives": 2400, "vs_page": 700}},
+ {"name": "Contoso Sales", "deal_frequency": 6, "threat_level": "high",
+  "estimated_search_volume": {"singular_alternative": 480, "plural_alternatives": 320, "vs_page": 150}},
+ {"name": "Fabrikam Pipeline", "deal_frequency": 2, "threat_level": "medium",
+  "estimated_search_volume": {"singular_alternative": 90, "plural_alternatives": 60, "vs_page": 30}}
+]}

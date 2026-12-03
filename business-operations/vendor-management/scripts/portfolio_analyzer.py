@@ -7,13 +7,17 @@ criticality, measures concentration with a Herfindahl index, and identifies
 consolidation candidates.
 
 Usage:
-    python3 portfolio_analyzer.py --input sample_portfolio.json --format json
+    python3 portfolio_analyzer.py assets/sample_portfolio.json
+    python3 portfolio_analyzer.py --input assets/sample_portfolio.json --format json
+
+Exit codes: 0 clean, 1 findings (urgent renewals, concentration, unowned contracts),
+2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -33,11 +37,17 @@ HHI_MODERATE = 1500
 # A category with this many vendors is a consolidation candidate.
 CONSOLIDATION_VENDOR_COUNT = 3
 
+# Single-vendor share of total spend that counts as a dependency (internal heuristic).
+SINGLE_VENDOR_SHARE = 0.25
+
 
 def risk_tier(vendor: Dict[str, Any]) -> Dict[str, Any]:
     """Derive a risk tier from data sensitivity, criticality and substitutability."""
-    data_class = str(vendor.get("data_classification", "internal")).lower()
-    criticality = str(vendor.get("business_criticality", "medium")).lower()
+    for key in ("data_classification", "business_criticality"):
+        if key not in vendor:
+            raise ValueError(f"vendor '{vendor.get('name')}' is missing '{key}' (no default is assumed)")
+    data_class = str(vendor["data_classification"]).lower()
+    criticality = str(vendor["business_criticality"]).lower()
     if data_class not in DATA_RISK:
         raise ValueError(
             f"vendor '{vendor.get('name')}' has data_classification '{data_class}'; "
@@ -51,12 +61,22 @@ def risk_tier(vendor: Dict[str, Any]) -> Dict[str, Any]:
 
     score = DATA_RISK[data_class] + CRITICALITY_RISK[criticality]
     drivers = [f"data: {data_class}", f"criticality: {criticality}"]
-    if not vendor.get("has_alternative", True):
+    # Optional modifiers: only counted when the input says so; an absent field adds nothing.
+    if vendor.get("has_alternative") is False:
         score += 2
         drivers.append("no ready alternative")
-    if vendor.get("subprocessors", False):
+    if vendor.get("network_access") is True:
+        score += 2
+        drivers.append("network access to our systems")
+    if vendor.get("subprocessors") is True:
         score += 1
         drivers.append("uses subprocessors")
+    if vendor.get("non_adequate_jurisdiction") is True:
+        score += 1
+        drivers.append("non-adequate jurisdiction")
+    if vendor.get("small_vendor") is True:
+        score += 1
+        drivers.append("vendor under 20 people")
 
     tier = (
         "TIER 1 (critical)" if score >= 8
@@ -79,10 +99,16 @@ def renewal_status(vendor: Dict[str, Any], as_of: date) -> Dict[str, Any]:
             f"vendor '{vendor.get('name')}' has renewal_date '{raw}'; expected YYYY-MM-DD"
         ) from exc
 
-    notice_days = int(vendor.get("notice_days", 0))
+    if "notice_days" not in vendor or "auto_renew" not in vendor:
+        raise ValueError(f"vendor '{vendor.get('name')}' needs 'notice_days' and 'auto_renew' (no default is assumed)")
+    notice_days = int(vendor["notice_days"])
+    if notice_days < 0:
+        raise ValueError(f"vendor '{vendor.get('name')}' has negative notice_days")
     days_to_renewal = (renewal - as_of).days
     days_to_notice = days_to_renewal - notice_days
-    auto_renew = bool(vendor.get("auto_renew", False))
+    if not isinstance(vendor["auto_renew"], bool):
+        raise ValueError(f"vendor '{vendor.get('name')}' auto_renew must be true or false")
+    auto_renew = vendor["auto_renew"]
 
     action = (
         "LOCKED — notice window missed, auto-renews" if days_to_notice < 0 and auto_renew
@@ -98,6 +124,7 @@ def renewal_status(vendor: Dict[str, Any], as_of: date) -> Dict[str, Any]:
         "days_to_renewal": days_to_renewal,
         "notice_days": notice_days,
         "days_to_notice_deadline": days_to_notice,
+        "notice_deadline": str(renewal - timedelta(days=notice_days)),
         "auto_renew": auto_renew,
         "action": action,
     }
@@ -143,12 +170,16 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
 
     vendors: List[Dict[str, Any]] = []
     for v in raw_vendors:
-        spend = float(v.get("annual_spend", 0))
+        if not isinstance(v, dict) or not v.get("name"):
+            raise ValueError("every vendor needs a 'name'")
+        if "annual_spend" not in v:
+            raise ValueError(f"vendor '{v['name']}' is missing 'annual_spend'")
+        spend = float(v["annual_spend"])
         if spend < 0:
             raise ValueError(f"vendor '{v.get('name')}' has negative annual_spend")
         record = {"name": v.get("name", "unnamed"), "annual_spend": spend,
-                  "category": v.get("category", "uncategorised"),
-                  "owner": v.get("owner", "unassigned")}
+                  "category": v.get("category") or "uncategorised",
+                  "owner": v.get("owner") or "unassigned"}
         record.update(risk_tier(v))
         record.update(renewal_status(v, as_of))
         vendors.append(record)
@@ -177,37 +208,52 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
         key=lambda v: v["days_to_renewal"],
     )
 
-    findings: List[str] = [
-        f"{v['name']}: {v['action']} ({v['annual_spend']:,.0f}/year)." for v in urgent
-    ]
+    findings: List[Dict[str, str]] = []
+    for v in urgent:
+        deadline = v["notice_deadline"]
+        if v["action"].startswith("LOCKED"):
+            fix = (f"Notice date {deadline} has passed. Ask the vendor in writing for a short extension or "
+                   "a renegotiation before renewal, and check the signed contract for a termination-for-convenience clause.")
+        elif v["action"].startswith("EXPIRED"):
+            fix = f"Notice date {deadline} has passed and it does not auto-renew: open the renewal talk now or plan the lapse."
+        else:
+            fix = f"Decide renew / renegotiate / exit and serve notice by {deadline} if there is any doubt."
+        findings.append(finding(
+            v["name"],
+            f"{v['name']}: {v['action']} ({v['annual_spend']:,.0f}/year, renews {v['renewal_date']}, {v['notice_days']}d notice).",
+            f"notice deadline within {NOTICE_URGENT_DAYS} days or already passed (internal heuristic)",
+            fix))
     top = max(vendors, key=lambda v: v["annual_spend"])
-    if top["spend_share"] > 0.25:
-        findings.append(
-            f"{top['name']} is {top['spend_share']:.0%} of total vendor spend. Single-vendor "
-            "concentration at this level is a negotiating weakness and a continuity risk."
-        )
+    if top["spend_share"] > SINGLE_VENDOR_SHARE:
+        findings.append(finding(
+            top["name"],
+            f"{top['name']} is {top['spend_share']:.0%} of total vendor spend ({top['annual_spend']:,.0f} of {total:,.0f}).",
+            f"single-vendor share above {SINGLE_VENDOR_SHARE:.0%} (internal heuristic)",
+            f"Qualify a second source for '{top['category']}' or trade volume for a price cap at the next renewal ({top['renewal_date']})."))
     if conc["band"] == "CONCENTRATED":
-        findings.append(
-            f"Category spend is concentrated (HHI {conc['hhi']:.0f}). "
-            "Leverage is high within categories but so is switching cost."
-        )
-    findings.extend(
-        f"Consolidation candidate: {c['vendor_count']} vendors in '{c['category']}' "
-        f"totalling {c['combined_spend']:,.0f}/year — {', '.join(c['vendors'])}."
-        for c in consolidation
-    )
-    tier1 = [v["name"] for v in vendors if v["tier"].startswith("TIER 1")]
-    if tier1:
-        findings.append(
-            f"{len(tier1)} Tier 1 vendor(s) requiring annual security review and a tested "
-            f"exit plan: {', '.join(tier1)}."
-        )
+        findings.append(finding(
+            "portfolio",
+            f"Category spend is concentrated (HHI {conc['hhi']:.0f}).",
+            f"HHI at or above {HHI_CONCENTRATED} (bands borrowed from the 2010 US merger-guideline HHI scale; used here as a heuristic)",
+            "Review the largest category for a second source; keep an exit plan for each vendor in it."))
+    for c in consolidation:
+        findings.append(finding(
+            c["category"],
+            f"{c['vendor_count']} vendors in '{c['category']}' totalling {c['combined_spend']:,.0f}/year: {', '.join(c['vendors'])}.",
+            f"{CONSOLIDATION_VENDOR_COUNT}+ vendors in one category (internal heuristic)",
+            f"Pick one primary vendor for '{c['category']}' and let the others lapse at their next notice deadlines."))
     unowned = [v["name"] for v in vendors if v["owner"] == "unassigned"]
     if unowned:
-        findings.append(
-            f"No internal owner assigned: {', '.join(unowned)}. "
-            "Unowned contracts are the ones that auto-renew."
-        )
+        findings.append(finding(
+            ", ".join(unowned),
+            f"No internal owner assigned: {', '.join(unowned)}.",
+            "every contract needs a named owner (unowned contracts auto-renew by default)",
+            "Set the 'owner' field for each, naming the person who will serve notice."))
+    tier1 = [v["name"] for v in vendors if v["tier"].startswith("TIER 1")]
+    notes = []
+    if tier1:
+        notes.append(f"{len(tier1)} Tier 1 vendor(s) need an annual security review and a tested exit plan: {', '.join(tier1)}.")
+
 
     tier_counts: Dict[str, int] = {}
     for v in vendors:
@@ -226,6 +272,8 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
             for v in upcoming
         ],
         "findings": findings,
+        "notes": notes,
+        "verdict": f"FIX {len(findings)} issue(s)" if findings else "PASS",
     }
 
 
@@ -258,41 +306,67 @@ def output(result: Dict[str, Any], fmt: str) -> None:
         print(f"  {r['name'][:26]:<28}{r['days_to_renewal']:>4}d   {r['action']}")
     if not result["renewals_in_horizon"]:
         print("  none within the horizon")
-    if result["findings"]:
+    print_findings(result)
+
+
+def run(parser_desc: str, sample: str, analyse_fn, output_fn) -> None:
+    """Shared command line: positional or --input, --format/--json, exit 0/1/2."""
+    parser = argparse.ArgumentParser(
+        description=parser_desc,
+        epilog="Exit codes: 0 clean, 1 findings to act on, 2 unusable input.",
+    )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help=f"JSON file (see assets/{sample})")
+    parser.add_argument("--input", dest="input_opt", help="JSON file (same as the positional argument)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = parser.parse_args()
+    path = args.input_opt or args.input_pos
+    if not path:
+        print("Error: no input file given (pass a JSON file path)", file=sys.stderr)
+        sys.exit(2)
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("top level of the JSON must be an object")
+        result = analyse_fn(data)
+    except FileNotFoundError:
+        print(f"Error: input file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except json.JSONDecodeError as exc:
+        print(f"Error: {path} is not valid JSON ({exc})", file=sys.stderr)
+        sys.exit(2)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
+        print(f"Error: unusable input in {path}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    fmt = "json" if args.json else args.format
+    output_fn(result, fmt)
+    sys.exit(1 if result["findings"] else 0)
+
+
+def finding(subject: str, issue: str, rule: str, fix: str) -> Dict[str, str]:
+    """One grounded finding: what was read, which rule it broke, and the fix."""
+    return {"subject": subject, "issue": issue, "rule": rule, "fix": fix}
+
+
+def print_findings(result: Dict[str, Any]) -> None:
+    """Print findings with their fixes and one verdict line."""
+    findings = result["findings"]
+    if findings:
         print()
         print("FINDINGS")
-        for f in result["findings"]:
-            print(f"  ! {f}")
+        for i, f in enumerate(findings, 1):
+            print(f"  {i}. {f['issue']}")
+            print(f"     Rule: {f['rule']}")
+            print(f"     Fix:  {f['fix']}")
+    for n in result.get("notes", []):
+        print(f"  note: {n}")
+    print()
+    print(f"FIX {len(findings)} issue(s)" if findings else "PASS: no findings")
 
 
 def main() -> None:
-    """Parse arguments, run the portfolio analysis, and print the result."""
-    parser = argparse.ArgumentParser(
-        description="Analyse a vendor portfolio for renewal risk, concentration and risk tier.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-    parser.add_argument(
-        "--input",
-        required=True,
-        help="Path to a portfolio JSON file (see assets/sample_portfolio.json)",
-    )
-    parser.add_argument(
-        "--format", choices=["text", "json"], default="text", help="Output format"
-    )
-    args = parser.parse_args()
-
-    try:
-        data = json.loads(Path(args.input).read_text(encoding="utf-8"))
-        output(analyse(data), args.format)
-    except FileNotFoundError:
-        print(f"Error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"Error: {args.input} is not valid JSON ({exc})", file=sys.stderr)
-        sys.exit(1)
-    except (ValueError, KeyError, TypeError) as exc:
-        print(f"Error: could not analyse portfolio — {exc}", file=sys.stderr)
-        sys.exit(1)
+    run("Analyse a vendor portfolio for renewal risk, concentration and risk tier.",
+        "sample_portfolio.json", analyse, output)
 
 
 if __name__ == "__main__":

@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -489,31 +491,53 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Review a file of queries (bundled sample: 8 findings; --strict exits 1 on any finding)
-python scripts/query_optimizer.py --file examples/queries.sql --strict
+# Review a file of queries (bundled flawed sample: 2 critical, 4 warnings, 2 info)
+python3 scripts/query_optimizer.py --file assets/flawed_queries.sql
 
 # Review one inline query
-python scripts/query_optimizer.py --query &quot;SELECT * FROM users WHERE name LIKE &#x27;%john%&#x27;&quot;
+python3 scripts/query_optimizer.py --query &quot;SELECT * FROM users WHERE name LIKE &#x27;%john%&#x27;&quot;
 
 # Document a schema
-python scripts/schema_explorer.py --file examples/schema.sql --format markdown
+python3 scripts/schema_explorer.py --file assets/sample_schema.sql --format markdown
 
 # Diff two schemas: additive change exits 0, drops exit 1 until reviewed
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_additive.sql
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_v2.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/sample_schema_additive.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/flawed_schema_drops.sql
+```
+
+Real output (`python3 scripts/query_optimizer.py --query &quot;SELECT id FROM users WHERE LOWER(email) = &#x27;a&#x27; AND deleted = NULL&quot;`):
+
+```text
+Read: 1 statement(s)
+Findings: 1 critical, 1 warnings, 0 info
+[CRITICAL]
+  [correctness] Using = or != with NULL always evaluates to NULL (unknown), not TRUE/FALSE.
+    Query: deleted = NULL
+    Fix: Write deleted IS NULL (or deleted IS NOT NULL for the negated forms).
+[WARNING]
+  [index] LOWER() wraps column email in the filter, so a plain index on email is not used.
+    Query: WHERE LOWER(email)
+    Fix: CREATE INDEX idx_users_email_lower ON users (LOWER(email));  or compare the bare column against a computed value / range.
+FIX 2 issue(s)
 ```
 
 ## Tools Overview
 
 | Tool | What it checks or produces | Key flags |
 |------|---------------------------|-----------|
-| `query_optimizer.py` | `SELECT *`, leading-wildcard `LIKE`, missing `WHERE`, correlated subqueries, join and `OR` patterns, `DISTINCT`, unbounded `ORDER BY`, `= NULL`; comments are ignored | `--file` or `--query`, `--format text/json`, `--strict` |
-| `schema_explorer.py` | Table catalog, columns with types/nullability/defaults, indexes, foreign keys | `--file`, `--format text/json/markdown` |
-| `migration_generator.py` | UP and commented DOWN SQL for added/dropped tables and columns and type changes, with a destructive-change banner | `--from`, `--to`, `--format`, `--allow-destructive` |
+| `query_optimizer.py` | `SELECT *`, leading-wildcard `LIKE`, missing `WHERE`, correlated subqueries, join and `OR` patterns, functions on filtered columns, `DISTINCT`, unbounded `ORDER BY`, large `OFFSET`, `= NULL`; comments are ignored. Each finding quotes the query text and gives a concrete fix | `--file` or `--query`, `--format text/json`, `--strict` |
+| `schema_explorer.py` | Table catalog, columns with types/nullability/defaults, indexes, foreign keys (table-level and inline `REFERENCES`), plus heuristic notes (no primary key, foreign key without a leading index, reference to an undefined table) | `--file`, `--format text/json/markdown` |
+| `migration_generator.py` | UP and commented DOWN SQL for added/dropped tables and columns and type/nullability changes. Column and table constraints are carried over as written. Destructive-change banner | `--from`, `--to`, `--format text/json`, `--allow-destructive` |
 
-Exit codes: `0` ok; `1` `query_optimizer.py --strict` found something, or
-`migration_generator.py` produced destructive steps (drops or type changes) without
-`--allow-destructive`; `2` bad input (file not found). Index changes are not diffed.
+## Exit Codes
+
+| Code | `query_optimizer.py` | `schema_explorer.py` | `migration_generator.py` |
+|------|----------------------|----------------------|--------------------------|
+| 0 | no critical or warning findings (info only counts with `--strict`) | schema documented | no destructive step, or `--allow-destructive` given |
+| 1 | critical or warning findings (any finding with `--strict`) | not used | drops or type/nullability changes present without `--allow-destructive` |
+| 2 | unreadable file, or no SELECT/INSERT/UPDATE/DELETE/WITH statement found | unreadable file, or no `CREATE TABLE` found | unreadable file, or no `CREATE TABLE` in either file |
+
+Every tool prints a one-line verdict (`PASS`, `FIX n issue(s)`, `BLOCKED`, `DONE`) and what it read. Index changes are not diffed.
 
 The optimizer reads query text only. For a real diagnosis ask for the plan
 (`EXPLAIN (ANALYZE, BUFFERS)` in PostgreSQL, `EXPLAIN ANALYZE` in MySQL 8) and trust it over
@@ -551,11 +575,11 @@ errors and sorts or hashes spilling to disk.
 ```bash
 # Lint SQL queries (--file takes one file, so loop over the directory)
 for f in queries/*.sql; do
-  python scripts/query_optimizer.py --file &quot;$f&quot; --format json --strict || exit 1
+  python3 scripts/query_optimizer.py --file &quot;$f&quot; --format json --strict || exit 1
 done
 
 # Generate schema docs
-python scripts/schema_explorer.py --file schema.sql --format markdown &gt; SCHEMA.md
+python3 scripts/schema_explorer.py --file assets/sample_schema.sql --format markdown &gt; SCHEMA.md
 ```
 
 ## Scope &amp; Limitations
@@ -634,9 +658,11 @@ python scripts/schema_explorer.py --file schema.sql --format markdown &gt; SCHEM
 | `scripts/query_optimizer.py` | Static SQL query review |
 | `scripts/schema_explorer.py` | Schema documentation from DDL |
 | `scripts/migration_generator.py` | Schema diff to UP/DOWN migration with destructive flags |
-| `examples/queries.sql` | Queries with deliberate anti-patterns |
-| `examples/schema.sql` | Six-table e-commerce schema |
-| `examples/schema_additive.sql`, `schema_v2.sql` | Target schemas: additive (exit 0) and destructive (exit 1) |
+| `assets/sample_queries.sql`, `flawed_queries.sql`, `malformed_queries.sql` | Optimizer inputs: exit 0, 1, 2 |
+| `assets/sample_schema.sql`, `sample_schema_additive.sql` | Six-table schema and an additive target (exit 0) |
+| `assets/flawed_schema_drops.sql`, `malformed_schema.sql` | Destructive target (exit 1) and non-DDL input (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
+| `examples/` | Original example schemas and queries |
 | `references/sql-optimization.md` | Index strategies, query patterns, anti-patterns |
 
 ---
@@ -716,31 +742,53 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Review a file of queries (bundled sample: 8 findings; --strict exits 1 on any finding)
-python scripts/query_optimizer.py --file examples/queries.sql --strict
+# Review a file of queries (bundled flawed sample: 2 critical, 4 warnings, 2 info)
+python3 scripts/query_optimizer.py --file assets/flawed_queries.sql
 
 # Review one inline query
-python scripts/query_optimizer.py --query &quot;SELECT * FROM users WHERE name LIKE &#x27;%john%&#x27;&quot;
+python3 scripts/query_optimizer.py --query &quot;SELECT * FROM users WHERE name LIKE &#x27;%john%&#x27;&quot;
 
 # Document a schema
-python scripts/schema_explorer.py --file examples/schema.sql --format markdown
+python3 scripts/schema_explorer.py --file assets/sample_schema.sql --format markdown
 
 # Diff two schemas: additive change exits 0, drops exit 1 until reviewed
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_additive.sql
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_v2.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/sample_schema_additive.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/flawed_schema_drops.sql
+```
+
+Real output (`python3 scripts/query_optimizer.py --query &quot;SELECT id FROM users WHERE LOWER(email) = &#x27;a&#x27; AND deleted = NULL&quot;`):
+
+```text
+Read: 1 statement(s)
+Findings: 1 critical, 1 warnings, 0 info
+[CRITICAL]
+  [correctness] Using = or != with NULL always evaluates to NULL (unknown), not TRUE/FALSE.
+    Query: deleted = NULL
+    Fix: Write deleted IS NULL (or deleted IS NOT NULL for the negated forms).
+[WARNING]
+  [index] LOWER() wraps column email in the filter, so a plain index on email is not used.
+    Query: WHERE LOWER(email)
+    Fix: CREATE INDEX idx_users_email_lower ON users (LOWER(email));  or compare the bare column against a computed value / range.
+FIX 2 issue(s)
 ```
 
 ## Tools Overview
 
 | Tool | What it checks or produces | Key flags |
 |------|---------------------------|-----------|
-| `query_optimizer.py` | `SELECT *`, leading-wildcard `LIKE`, missing `WHERE`, correlated subqueries, join and `OR` patterns, `DISTINCT`, unbounded `ORDER BY`, `= NULL`; comments are ignored | `--file` or `--query`, `--format text/json`, `--strict` |
-| `schema_explorer.py` | Table catalog, columns with types/nullability/defaults, indexes, foreign keys | `--file`, `--format text/json/markdown` |
-| `migration_generator.py` | UP and commented DOWN SQL for added/dropped tables and columns and type changes, with a destructive-change banner | `--from`, `--to`, `--format`, `--allow-destructive` |
+| `query_optimizer.py` | `SELECT *`, leading-wildcard `LIKE`, missing `WHERE`, correlated subqueries, join and `OR` patterns, functions on filtered columns, `DISTINCT`, unbounded `ORDER BY`, large `OFFSET`, `= NULL`; comments are ignored. Each finding quotes the query text and gives a concrete fix | `--file` or `--query`, `--format text/json`, `--strict` |
+| `schema_explorer.py` | Table catalog, columns with types/nullability/defaults, indexes, foreign keys (table-level and inline `REFERENCES`), plus heuristic notes (no primary key, foreign key without a leading index, reference to an undefined table) | `--file`, `--format text/json/markdown` |
+| `migration_generator.py` | UP and commented DOWN SQL for added/dropped tables and columns and type/nullability changes. Column and table constraints are carried over as written. Destructive-change banner | `--from`, `--to`, `--format text/json`, `--allow-destructive` |
 
-Exit codes: `0` ok; `1` `query_optimizer.py --strict` found something, or
-`migration_generator.py` produced destructive steps (drops or type changes) without
-`--allow-destructive`; `2` bad input (file not found). Index changes are not diffed.
+## Exit Codes
+
+| Code | `query_optimizer.py` | `schema_explorer.py` | `migration_generator.py` |
+|------|----------------------|----------------------|--------------------------|
+| 0 | no critical or warning findings (info only counts with `--strict`) | schema documented | no destructive step, or `--allow-destructive` given |
+| 1 | critical or warning findings (any finding with `--strict`) | not used | drops or type/nullability changes present without `--allow-destructive` |
+| 2 | unreadable file, or no SELECT/INSERT/UPDATE/DELETE/WITH statement found | unreadable file, or no `CREATE TABLE` found | unreadable file, or no `CREATE TABLE` in either file |
+
+Every tool prints a one-line verdict (`PASS`, `FIX n issue(s)`, `BLOCKED`, `DONE`) and what it read. Index changes are not diffed.
 
 The optimizer reads query text only. For a real diagnosis ask for the plan
 (`EXPLAIN (ANALYZE, BUFFERS)` in PostgreSQL, `EXPLAIN ANALYZE` in MySQL 8) and trust it over
@@ -778,11 +826,11 @@ errors and sorts or hashes spilling to disk.
 ```bash
 # Lint SQL queries (--file takes one file, so loop over the directory)
 for f in queries/*.sql; do
-  python scripts/query_optimizer.py --file &quot;$f&quot; --format json --strict || exit 1
+  python3 scripts/query_optimizer.py --file &quot;$f&quot; --format json --strict || exit 1
 done
 
 # Generate schema docs
-python scripts/schema_explorer.py --file schema.sql --format markdown &gt; SCHEMA.md
+python3 scripts/schema_explorer.py --file assets/sample_schema.sql --format markdown &gt; SCHEMA.md
 ```
 
 ## Scope &amp; Limitations
@@ -861,9 +909,11 @@ python scripts/schema_explorer.py --file schema.sql --format markdown &gt; SCHEM
 | `scripts/query_optimizer.py` | Static SQL query review |
 | `scripts/schema_explorer.py` | Schema documentation from DDL |
 | `scripts/migration_generator.py` | Schema diff to UP/DOWN migration with destructive flags |
-| `examples/queries.sql` | Queries with deliberate anti-patterns |
-| `examples/schema.sql` | Six-table e-commerce schema |
-| `examples/schema_additive.sql`, `schema_v2.sql` | Target schemas: additive (exit 0) and destructive (exit 1) |
+| `assets/sample_queries.sql`, `flawed_queries.sql`, `malformed_queries.sql` | Optimizer inputs: exit 0, 1, 2 |
+| `assets/sample_schema.sql`, `sample_schema_additive.sql` | Six-table schema and an additive target (exit 0) |
+| `assets/flawed_schema_drops.sql`, `malformed_schema.sql` | Destructive target (exit 1) and non-DDL input (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
+| `examples/` | Original example schemas and queries |
 | `references/sql-optimization.md` | Index strategies, query patterns, anti-patterns |
 
 ---
@@ -952,20 +1002,35 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/sql-database-assistant/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Review a file of queries (bundled sample: 8 findings; --strict exits 1 on any finding)
-python scripts/query_optimizer.py --file examples/queries.sql --strict
+  <h2>Quick Start</h2><pre><code># Review a file of queries (bundled flawed sample: 2 critical, 4 warnings, 2 info)
+python3 scripts/query_optimizer.py --file assets/flawed_queries.sql
 
 # Review one inline query
-python scripts/query_optimizer.py --query &quot;SELECT * FROM users WHERE name LIKE &#x27;%john%&#x27;&quot;
+python3 scripts/query_optimizer.py --query &quot;SELECT * FROM users WHERE name LIKE &#x27;%john%&#x27;&quot;
 
 # Document a schema
-python scripts/schema_explorer.py --file examples/schema.sql --format markdown
+python3 scripts/schema_explorer.py --file assets/sample_schema.sql --format markdown
 
 # Diff two schemas: additive change exits 0, drops exit 1 until reviewed
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_additive.sql
-python scripts/migration_generator.py --from examples/schema.sql --to examples/schema_v2.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/sample_schema_additive.sql
+python3 scripts/migration_generator.py --from assets/sample_schema.sql --to assets/flawed_schema_drops.sql
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output (`python3 scripts/query_optimizer.py --query "SELECT id FROM users WHERE LOWER(email) = 'a' AND deleted = NULL"`):
+
+<pre><code>Read: 1 statement(s)
+Findings: 1 critical, 1 warnings, 0 info
+[CRITICAL]
+  [correctness] Using = or != with NULL always evaluates to NULL (unknown), not TRUE/FALSE.
+    Query: deleted = NULL
+    Fix: Write deleted IS NULL (or deleted IS NOT NULL for the negated forms).
+[WARNING]
+  [index] LOWER() wraps column email in the filter, so a plain index on email is not used.
+    Query: WHERE LOWER(email)
+    Fix: CREATE INDEX idx_users_email_lower ON users (LOWER(email));  or compare the bare column against a computed value / range.
+FIX 2 issue(s)
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/sql-database-assistant/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

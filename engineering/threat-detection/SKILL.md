@@ -45,24 +45,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # Bundled sample: SQLi (plain and URL-encoded), traversal, command injection, XSS,
 # admin probes and a brute-force run -> 10 signals, exit 1
-python scripts/threat_signal_analyzer.py --file assets/sample_access_log.txt
+python3 scripts/threat_signal_analyzer.py --file assets/sample_access_log.txt
 
 # Clean traffic (including URL fragments and "--" in queries) -> no signals, exit 0
-python scripts/threat_signal_analyzer.py --file assets/sample_clean_log.txt
+python3 scripts/threat_signal_analyzer.py --file assets/sample_clean_log.txt
 
 # Analyze with specific threat category
-python scripts/threat_signal_analyzer.py --file access.log --category injection
+python3 scripts/threat_signal_analyzer.py --file access.log --category injection
 
 # JSON output for SIEM integration
-python scripts/threat_signal_analyzer.py --file auth.log --format json
+python3 scripts/threat_signal_analyzer.py --file auth.log --format json
 
 # Set minimum severity
-python scripts/threat_signal_analyzer.py --file access.log --min-severity high
+python3 scripts/threat_signal_analyzer.py --file access.log --min-severity high
 ```
 
-Exit codes: `0` no critical signal; `1` at least one critical signal (SQL or command
-injection); `2` bad input (file missing or unreadable). High-severity signals alone exit 0,
-so gate on the JSON `summary` if you need to fail on them.
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Log read, no signals (`PASS: no threat signals`) |
+| `1` | At least one signal reported at or above `--min-severity` (`FIX N signals (C critical)`) |
+| `2` | Unusable input: file missing, empty, binary, or no line with an IP or timestamp |
+
+Real output of `python3 scripts/threat_signal_analyzer.py --file assets/sample_access_log.txt`:
+
+```
+Log file: assets/sample_access_log.txt
+Read: 17 lines, 17 with an IP, 17 with a timestamp
+FIX 10 signals (3 critical)
+...
+  [brute_force] from 192.0.2.77 at 2026-10-14 09:05:00
+    Brute force attack: 6 failed login attempts from 192.0.2.77.
+    Evidence: Rule: >=5 failed-login lines per IP per file (heuristic). Failed attempts: 6, ...
+```
+
+`--json` is an alias for `--format json`. Thresholds (3, 5 failed logins; 200, 500 requests per IP per file) are internal heuristics.
 
 Request lines are URL-decoded (twice) before matching, so `%27%20OR%20%271%27%3D%271` is
 caught as a quoted tautology; evidence keeps the raw line. Brute force and flooding counts
@@ -105,10 +123,10 @@ Analyzes log files for suspicious activity patterns across multiple threat categ
 
 ```bash
 # Cron job: analyze auth logs every hour
-python scripts/threat_signal_analyzer.py --file /var/log/auth.log --format json --min-severity high > /tmp/threat_report.json
+python3 scripts/threat_signal_analyzer.py --file /var/log/auth.log --format json --min-severity high > /tmp/threat_report.json
 
 # CI/CD: scan application logs on deployment
-python scripts/threat_signal_analyzer.py --file app.log --category injection --format json
+python3 scripts/threat_signal_analyzer.py --file app.log --category injection --format json
 ```
 
 ## Scope & Limitations
@@ -184,5 +202,7 @@ python scripts/threat_signal_analyzer.py --file app.log --category injection --f
 |------|---------|
 | `scripts/threat_signal_analyzer.py` | Log scanner for injection, traversal, auth failures, probes and floods |
 | `assets/sample_access_log.txt` | Hostile sample: 10 signals across six categories (exit 1) |
+| `assets/malformed_log.txt` | Not a log (exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/sample_clean_log.txt` | Benign traffic, including look-alikes such as `#` fragments and `--` in queries (exit 0) |
 | `references/threat-indicators.md` | Attack categories, log formats, scanner indicators and response playbook |

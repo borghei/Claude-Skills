@@ -1,0 +1,4 @@
+# ISO 27001:2022 controls from our Statement of Applicability
+A.5.1
+A.5.2
+A.5.3

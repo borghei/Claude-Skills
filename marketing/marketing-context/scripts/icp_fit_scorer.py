@@ -1,210 +1,190 @@
 #!/usr/bin/env python3
-"""ICP Fit Scorer - Score prospects against Ideal Customer Profile criteria.
+"""ICP Fit Scorer - check prospects against YOUR ideal customer profile.
 
-Evaluates prospects on firmographic, technographic, and behavioral signals
-to produce an A/B/C/D fit score.
+The ICP comes from you (--icp file); there is no built-in profile. Each
+criterion is either a numeric range {"min":..,"max":..,"weight":..} or a value
+list {"values":[..],"weight":..}, grouped by category. A prospect field that is
+absent is reported as missing and left out of the fit percentage (it is never
+scored as zero); a prospect with under half of the ICP weight observable is
+reported UNSCORED rather than graded.
 
 Usage:
-    python icp_fit_scorer.py prospects.json --icp icp_config.json
-    python icp_fit_scorer.py prospects.json --json
-    python icp_fit_scorer.py --demo
+    python3 icp_fit_scorer.py prospects.json --icp icp.json
+    python3 icp_fit_scorer.py prospects.json --icp icp.json --min-fit 70 --format json
+    python3 icp_fit_scorer.py --demo            # labelled DEMO DATA
+
+Exit codes: 0 every prospect fits, 1 at least one prospect misses or is
+unscored, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
 
+MIN_COVERAGE = 0.5  # internal heuristic: below this share of ICP weight observable, do not score
 
-DEFAULT_ICP = {
+DEMO_ICP = {
     "firmographics": {
         "employees": {"min": 50, "max": 5000, "weight": 20},
-        "revenue": {"min": 5000000, "max": 500000000, "weight": 15},
-        "industry": {"values": ["saas", "technology", "fintech", "services"], "weight": 20},
-        "geography": {"values": ["us", "uk", "dach", "canada"], "weight": 10},
+        "industry": {"values": ["saas", "fintech"], "weight": 20},
+        "geography": {"values": ["us", "uk"], "weight": 10},
     },
-    "technographics": {
-        "tech_stack": {"values": ["salesforce", "hubspot", "slack", "jira"], "weight": 10},
-        "maturity": {"values": ["growth", "scale"], "weight": 5},
-    },
-    "behavioral": {
-        "funding_stage": {"values": ["series_a", "series_b", "series_c", "growth"], "weight": 10},
-        "pain_level": {"min": 3, "max": 5, "weight": 10},
-    },
+    "behavioral": {"pain_level": {"min": 3, "max": 5, "weight": 10}},
 }
-
-GRADE_THRESHOLDS = {
-    "A": 80,
-    "B": 60,
-    "C": 40,
-    "D": 0,
-}
+DEMO_PROSPECTS = [
+    {"name": "TechStart Inc", "employees": 120, "industry": "saas", "geography": "us", "pain_level": 4},
+    {"name": "BigCorp Ltd", "employees": 8000, "industry": "manufacturing", "geography": "uk", "pain_level": 2},
+    {"name": "SmallBiz", "employees": 15, "industry": "retail"},
+]
 
 
-def score_prospect(prospect, icp_config=None):
-    """Score a single prospect against ICP criteria."""
-    if icp_config is None:
-        icp_config = DEFAULT_ICP
+class InputError(Exception):
+    pass
 
-    total_score = 0
-    total_weight = 0
-    criteria_results = []
 
-    for category, criteria in icp_config.items():
-        for criterion, config in criteria.items():
-            weight = config.get("weight", 10)
-            total_weight += weight
-            prospect_value = prospect.get(criterion)
+def load_json(path, what):
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {what} {path}: {e}")
+    if not text.strip():
+        raise InputError(f"{what} {path} is empty")
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        raise InputError(f"{what} {path} is not valid JSON: {e}")
 
-            if prospect_value is None:
-                criteria_results.append({
-                    "criterion": criterion,
-                    "category": category,
-                    "status": "missing",
-                    "score": 0,
-                    "weight": weight,
-                })
+
+def validate_icp(icp):
+    if not isinstance(icp, dict) or not icp:
+        raise InputError("ICP must be a non-empty object: {category: {criterion: {...}}}")
+    rules = []
+    for cat, crits in icp.items():
+        if not isinstance(crits, dict):
+            raise InputError(f"ICP category '{cat}' must be an object of criteria")
+        for name, c in crits.items():
+            if not isinstance(c, dict) or not (("min" in c and "max" in c) or "values" in c):
+                raise InputError(f"ICP criterion '{name}' needs min+max or values")
+            w = c.get("weight", 10)
+            if not isinstance(w, (int, float)) or w <= 0:
+                raise InputError(f"ICP criterion '{name}' has a non-positive weight")
+            rules.append((cat, name, c, w))
+    return rules
+
+
+def score_prospect(p, rules):
+    total = sum(r[3] for r in rules)
+    earned = assessed = 0.0
+    crit = []
+    for cat, name, c, w in rules:
+        v = p.get(name)
+        if v is None or v == "" or v == []:
+            crit.append({"criterion": name, "status": "missing", "weight": w,
+                         "fix": f"Collect '{name}' for this prospect before judging fit."})
+            continue
+        assessed += w
+        if "values" in c:
+            have = {str(x).lower() for x in (v if isinstance(v, list) else [v])}
+            want = [str(x) for x in c["values"]]
+            ok = bool(have & {x.lower() for x in want})
+            rule = f"one of {want}"
+            fix = f"Out of ICP on {name}. Either disqualify, or add \"{v if not isinstance(v, list) else v[0]}\" to the '{name}' values if it is a segment you serve."
+        else:
+            try:
+                num = float(v)
+            except (TypeError, ValueError):
+                crit.append({"criterion": name, "status": "invalid", "value": v, "weight": w,
+                             "rule": f"number between {c['min']} and {c['max']}",
+                             "fix": f"'{name}' must be numeric; replace \"{v}\" with a number."})
+                assessed -= w
                 continue
-
-            score = 0
-            status = "no_match"
-
-            if "min" in config and "max" in config:
-                # Range check
-                val = float(prospect_value) if not isinstance(prospect_value, (int, float)) else prospect_value
-                if config["min"] <= val <= config["max"]:
-                    # Score based on position in range (center = best)
-                    mid = (config["min"] + config["max"]) / 2
-                    range_size = config["max"] - config["min"]
-                    distance = abs(val - mid) / (range_size / 2)
-                    score = max(0, (1 - distance * 0.3)) * weight
-                    status = "match"
-                elif val < config["min"]:
-                    # Below range: partial credit
-                    ratio = val / config["min"]
-                    score = max(0, ratio * 0.5) * weight
-                    status = "partial_below"
-                else:
-                    # Above range: partial credit
-                    ratio = config["max"] / val
-                    score = max(0, ratio * 0.5) * weight
-                    status = "partial_above"
-
-            elif "values" in config:
-                # List match
-                if isinstance(prospect_value, list):
-                    matches = len(set(v.lower() for v in prospect_value) & set(v.lower() for v in config["values"]))
-                    total_possible = len(config["values"])
-                    score = (matches / max(total_possible, 1)) * weight
-                    status = "match" if matches > 0 else "no_match"
-                else:
-                    val_lower = str(prospect_value).lower()
-                    if val_lower in [v.lower() for v in config["values"]]:
-                        score = weight
-                        status = "match"
-
-            total_score += score
-            criteria_results.append({
-                "criterion": criterion,
-                "category": category,
-                "value": prospect_value,
-                "score": round(score, 1),
-                "max_score": weight,
-                "status": status,
-            })
-
-    # Calculate percentage and grade
-    percentage = (total_score / max(total_weight, 1)) * 100
-    grade = "D"
-    for g, threshold in sorted(GRADE_THRESHOLDS.items()):
-        if percentage >= threshold:
-            grade = g
-
-    return {
-        "prospect": prospect.get("name", prospect.get("company", "Unknown")),
-        "score": round(total_score, 1),
-        "max_score": total_weight,
-        "percentage": round(percentage, 1),
-        "grade": grade,
-        "criteria": criteria_results,
-        "matched": len([c for c in criteria_results if c["status"] == "match"]),
-        "missing": len([c for c in criteria_results if c["status"] == "missing"]),
-    }
+            ok = c["min"] <= num <= c["max"]
+            rule = f"between {c['min']} and {c['max']}"
+            fix = (f"{name}={v} is {'below' if num < c['min'] else 'above'} the ICP range; "
+                   f"disqualify, or change the range to include {v} if you serve this size.")
+        if ok:
+            earned += w
+        crit.append({"criterion": name, "status": "match" if ok else "miss", "value": v, "weight": w,
+                     "rule": rule, **({} if ok else {"fix": fix})})
+    coverage = assessed / total
+    fit = round(100 * earned / assessed, 1) if assessed else None
+    return {"prospect": str(p.get("name") or p.get("company") or "unnamed"), "coverage_pct": round(100 * coverage, 1),
+            "fit_pct": fit, "criteria": crit, "assessed_weight": assessed, "total_weight": total}
 
 
-def get_demo_data():
-    return {
-        "prospects": [
-            {"name": "TechStart Inc", "employees": 120, "revenue": 15000000, "industry": "saas", "geography": "us", "tech_stack": ["salesforce", "slack"], "funding_stage": "series_a", "pain_level": 4},
-            {"name": "BigCorp Ltd", "employees": 8000, "revenue": 800000000, "industry": "manufacturing", "geography": "uk", "tech_stack": ["sap"], "funding_stage": "public", "pain_level": 2},
-            {"name": "GrowthCo", "employees": 250, "revenue": 30000000, "industry": "fintech", "geography": "us", "tech_stack": ["hubspot", "jira", "slack"], "funding_stage": "series_b", "pain_level": 5},
-            {"name": "SmallBiz", "employees": 15, "revenue": 500000, "industry": "retail", "geography": "canada", "tech_stack": [], "funding_stage": "seed", "pain_level": 3},
-        ],
-    }
+def verdict(r, min_fit):
+    if r["fit_pct"] is None or r["coverage_pct"] < 100 * MIN_COVERAGE:
+        return "UNSCORED"
+    return "FIT" if r["fit_pct"] >= min_fit else "NOT_FIT"
 
 
-def format_report(results):
-    """Format human-readable report."""
-    lines = []
-    lines.append("=" * 65)
-    lines.append("ICP FIT SCORING REPORT")
-    lines.append("=" * 65)
-
-    # Summary table
-    lines.append(f"{'Prospect':<25} {'Score':>8} {'Grade':>6} {'Matched':>8}")
-    lines.append("-" * 50)
-
-    for r in sorted(results, key=lambda x: x["percentage"], reverse=True):
-        lines.append(f"{r['prospect']:<25} {r['percentage']:>7.0f}% {r['grade']:>6} {r['matched']:>5}/{r['matched'] + r['missing']}")
-
-    lines.append("")
-
-    # Detailed per prospect
-    for r in sorted(results, key=lambda x: x["percentage"], reverse=True):
-        lines.append(f"--- {r['prospect']} (Grade: {r['grade']}, {r['percentage']:.0f}%) ---")
+def render(rep):
+    L = [f"Read {rep['prospects_read']} prospects against {rep['criteria_in_icp']} ICP criteria "
+         f"(fit threshold {rep['min_fit']}% is a heuristic; coverage = share of ICP weight we could observe)"]
+    if rep.get("demo"):
+        L.insert(0, "DEMO DATA - not your prospects")
+    L.append("")
+    for r in rep["results"]:
+        fit = "n/a" if r["fit_pct"] is None else f"{r['fit_pct']:.0f}%"
+        L.append(f"{r['prospect']}: {r['verdict']} (fit {fit}, coverage {r['coverage_pct']:.0f}%)")
         for c in r["criteria"]:
-            status_icon = {"match": "+", "partial_below": "~", "partial_above": "~", "no_match": "-", "missing": "?"}
-            icon = status_icon.get(c["status"], "?")
-            val = c.get("value", "N/A")
-            lines.append(f"  [{icon}] {c['criterion']:<20} {str(val):<20} ({c['score']:.0f}/{c['max_score']})")
-        lines.append("")
+            if c["status"] == "match":
+                L.append(f"    + {c['criterion']} = {c['value']} ({c['rule']})")
+            elif c["status"] == "missing":
+                L.append(f"    ? {c['criterion']} missing. Fix: {c['fix']}")
+            else:
+                L.append(f"    - {c['criterion']} = \"{c['value']}\" needs {c['rule']}. Fix: {c['fix']}")
+    if rep["next_actions"]:
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(rep["next_actions"], 1)]
+    L += ["", rep["verdict"]]
+    return "\n".join(L)
 
-    return "\n".join(lines)
 
-
-def main():
-    parser = argparse.ArgumentParser(description="Score prospects against ICP criteria")
-    parser.add_argument("input", nargs="?", help="JSON file with prospect data")
-    parser.add_argument("--icp", help="Custom ICP config JSON file")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
-
-    icp_config = DEFAULT_ICP
-    if args.icp:
-        with open(args.icp, "r") as f:
-            icp_config = json.load(f)
-
-    if args.demo:
-        data = get_demo_data()
-    elif args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    prospects = data.get("prospects", data) if isinstance(data, dict) else data
-    results = [score_prospect(p, icp_config) for p in prospects]
-
-    if args.json_output:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_report(results))
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Check prospects against a user-supplied ICP (range and value-list criteria)")
+    ap.add_argument("input", nargs="?", help="JSON file: list of prospects or {\"prospects\": [...]}")
+    ap.add_argument("--icp", help="ICP config JSON (required unless --demo)")
+    ap.add_argument("--min-fit", type=float, default=60.0, help="fit %% needed to count as FIT (default 60, heuristic)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    ap.add_argument("--demo", action="store_true", help="run on built-in DEMO DATA")
+    a = ap.parse_args(argv)
+    try:
+        if a.demo:
+            icp, data = DEMO_ICP, DEMO_PROSPECTS
+        else:
+            if not a.input or not a.icp:
+                raise InputError("need a prospects file and --icp icp.json (or --demo)")
+            icp, data = load_json(a.icp, "ICP"), load_json(a.input, "prospects")
+        rules = validate_icp(icp)
+        if isinstance(data, dict):
+            data = data.get("prospects")
+        if not isinstance(data, list) or not data or not all(isinstance(x, dict) for x in data):
+            raise InputError("prospects must be a non-empty list of objects")
+        names = {r[1] for r in rules}
+        if not any(names & set(p) for p in data):
+            raise InputError("no prospect has any field named in the ICP (" + ", ".join(sorted(names)) + ")")
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    results = []
+    for p in data:
+        r = score_prospect(p, rules)
+        r["verdict"] = verdict(r, a.min_fit)
+        results.append(r)
+    bad = [r for r in results if r["verdict"] != "PASS" and r["verdict"] != "FIT"]
+    actions = []
+    for r in sorted(bad, key=lambda r: (r["fit_pct"] is None, -(r["fit_pct"] or 0))):
+        first = next((c for c in r["criteria"] if c["status"] in ("miss", "invalid", "missing")), None)
+        if first:
+            actions.append(f"{r['prospect']} ({r['verdict']}): {first['fix']}")
+    rep = {"demo": a.demo, "prospects_read": len(results), "criteria_in_icp": len(rules), "min_fit": a.min_fit,
+           "results": results, "next_actions": actions[:3],
+           "verdict": "PASS" if not bad else f"FIX {len(bad)} of {len(results)} prospects outside ICP or unscored"}
+    print(json.dumps(rep, indent=2) if (a.format == "json" or a.json_alias) else render(rep))
+    return 0 if not bad else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

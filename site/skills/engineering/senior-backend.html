@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -482,14 +484,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 | `database_migration_tool.py` | PostgreSQL schema analysis, index suggestions, migrations with rollbacks | `python3 scripts/database_migration_tool.py schema.sql --analyze` |
 | `api_load_tester.py` | HTTP load test with latency percentiles, throughput and comparison; `--min-success` turns it into a CI gate | `python3 scripts/api_load_tester.py https://staging.example.com/health --concurrency 20 --duration 30 --min-success 99` |
 
-**Exit codes:** 0 done; 1 `api_load_tester.py` success rate below `--min-success`; 2 unusable input (unreadable spec, unsupported YAML, bad arguments). Without `--min-success` the load tester reports failures but exits 0, so set it in CI.
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean / done: `database_migration_tool.py --analyze` found no errors or warnings, `--suggest-indexes` found nothing to add, `--compare` wrote a migration, the scaffolder generated files, the load test succeeded. |
+| 1 | Findings: schema errors or warnings, missing indexes suggested, or the load tester saw no successful request (or a success rate below `--min-success`). |
+| 2 | Unusable input: missing or unreadable file, a schema with no `CREATE TABLE`, a spec that is not JSON or has no operations, a non-http(s) URL, bad flag values. |
+
+All three tools take `--format text|json` (`--json` is an alias); with JSON, stdout is one JSON document and progress text goes to stderr. The scaffolder requires `--output`. Index and filter/sort-column suggestions are heuristics (name patterns), not query-plan evidence; confirm with `EXPLAIN ANALYZE`. The load tester&#x27;s latency thresholds (P95 200 ms, P99 500 ms, 99% success) are rules of thumb, not a standard.
 
 ## Quick Start
 
 ```bash
 # from engineering/senior-backend/; write generated code outside the repo
-python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze    # flags the unindexed orders.user_id
+python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze
 python3 scripts/api_scaffolder.py assets/sample_openapi.json --framework express --output &quot;$(mktemp -d)&quot;
+```
+
+Real output of the first command (exit 1):
+
+```
+Analysis Results:
+  Tables: 2
+  Errors: 0
+  Warnings: 1
+  Suggestions: 3
+
+WARNINGS:
+  [orders] Foreign key column &#x27;user_id&#x27; is not indexed
+    Suggestion: CREATE INDEX idx_orders_user_id ON orders(user_id);
+FIX 1 issues
 ```
 
 Run load tests only against systems you own or are allowed to test, and never against production without agreement: the tester sends real traffic.
@@ -523,8 +548,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/api_scaffolder.py`, `scripts/database_migration_tool.py`, `scripts/api_load_tester.py` | CLIs (stdlib; PyYAML optional for flow-style YAML) |
-| `assets/sample_openapi.json` | Orders API with list and create operations |
-| `assets/sample_schema.sql` | Two tables with an unindexed foreign key |
+| `assets/sample_openapi.json` | Orders API with list and create operations (scaffolder: exit 0) |
+| `assets/sample_schema.sql`, `assets/flawed_schema.sql` | Unindexed foreign key; no primary key and bad naming (exit 1) |
+| `assets/sound_schema.sql` | Indexed schema (exit 0) |
+| `assets/schema_v2.sql` | `sample_schema.sql` plus a column, for `--compare` |
+| `assets/malformed_schema.sql`, `assets/malformed_openapi.json`, `assets/empty_paths_openapi.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` (the load tester has no passing sample: it needs a live server) |
 
 ## Scope &amp; Limitations
 
@@ -626,14 +655,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 | `database_migration_tool.py` | PostgreSQL schema analysis, index suggestions, migrations with rollbacks | `python3 scripts/database_migration_tool.py schema.sql --analyze` |
 | `api_load_tester.py` | HTTP load test with latency percentiles, throughput and comparison; `--min-success` turns it into a CI gate | `python3 scripts/api_load_tester.py https://staging.example.com/health --concurrency 20 --duration 30 --min-success 99` |
 
-**Exit codes:** 0 done; 1 `api_load_tester.py` success rate below `--min-success`; 2 unusable input (unreadable spec, unsupported YAML, bad arguments). Without `--min-success` the load tester reports failures but exits 0, so set it in CI.
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean / done: `database_migration_tool.py --analyze` found no errors or warnings, `--suggest-indexes` found nothing to add, `--compare` wrote a migration, the scaffolder generated files, the load test succeeded. |
+| 1 | Findings: schema errors or warnings, missing indexes suggested, or the load tester saw no successful request (or a success rate below `--min-success`). |
+| 2 | Unusable input: missing or unreadable file, a schema with no `CREATE TABLE`, a spec that is not JSON or has no operations, a non-http(s) URL, bad flag values. |
+
+All three tools take `--format text|json` (`--json` is an alias); with JSON, stdout is one JSON document and progress text goes to stderr. The scaffolder requires `--output`. Index and filter/sort-column suggestions are heuristics (name patterns), not query-plan evidence; confirm with `EXPLAIN ANALYZE`. The load tester&#x27;s latency thresholds (P95 200 ms, P99 500 ms, 99% success) are rules of thumb, not a standard.
 
 ## Quick Start
 
 ```bash
 # from engineering/senior-backend/; write generated code outside the repo
-python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze    # flags the unindexed orders.user_id
+python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze
 python3 scripts/api_scaffolder.py assets/sample_openapi.json --framework express --output &quot;$(mktemp -d)&quot;
+```
+
+Real output of the first command (exit 1):
+
+```
+Analysis Results:
+  Tables: 2
+  Errors: 0
+  Warnings: 1
+  Suggestions: 3
+
+WARNINGS:
+  [orders] Foreign key column &#x27;user_id&#x27; is not indexed
+    Suggestion: CREATE INDEX idx_orders_user_id ON orders(user_id);
+FIX 1 issues
 ```
 
 Run load tests only against systems you own or are allowed to test, and never against production without agreement: the tester sends real traffic.
@@ -667,8 +719,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/api_scaffolder.py`, `scripts/database_migration_tool.py`, `scripts/api_load_tester.py` | CLIs (stdlib; PyYAML optional for flow-style YAML) |
-| `assets/sample_openapi.json` | Orders API with list and create operations |
-| `assets/sample_schema.sql` | Two tables with an unindexed foreign key |
+| `assets/sample_openapi.json` | Orders API with list and create operations (scaffolder: exit 0) |
+| `assets/sample_schema.sql`, `assets/flawed_schema.sql` | Unindexed foreign key; no primary key and bad naming (exit 1) |
+| `assets/sound_schema.sql` | Indexed schema (exit 0) |
+| `assets/schema_v2.sql` | `sample_schema.sql` plus a column, for `--compare` |
+| `assets/malformed_schema.sql`, `assets/malformed_openapi.json`, `assets/empty_paths_openapi.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` (the load tester has no passing sample: it needs a live server) |
 
 ## Scope &amp; Limitations
 
@@ -771,12 +827,26 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/senior-backend/scripts/tool_name.py --help</code></pre>
   
   <h2>Quick Start</h2><pre><code># from engineering/senior-backend/; write generated code outside the repo
-python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze    # flags the unindexed orders.user_id
+python3 scripts/database_migration_tool.py assets/sample_schema.sql --analyze
 python3 scripts/api_scaffolder.py assets/sample_openapi.json --framework express --output &quot;$(mktemp -d)&quot;
 </code></pre>
 
+Real output of the first command (exit 1):
+
+<pre><code>Analysis Results:
+  Tables: 2
+  Errors: 0
+  Warnings: 1
+  Suggestions: 3
+
+WARNINGS:
+  [orders] Foreign key column &#x27;user_id&#x27; is not indexed
+    Suggestion: CREATE INDEX idx_orders_user_id ON orders(user_id);
+FIX 1 issues
+</code></pre>
+
 Run load tests only against systems you own or are allowed to test, and never against production without agreement: the tester sends real traffic.
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/senior-backend/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

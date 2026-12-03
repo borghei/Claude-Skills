@@ -1,0 +1,5 @@
+{"organization":"Acme Corp","as_of":"2026-03-21","products":[{"name":"Jira","tier":"Premium","cost_per_user_month":14,"total_licenses":4,"licenses_in_use":4,"users":[
+{"name":"Alice","email":"alice@acme.com","last_active":"2026-03-20"},
+{"name":"Bob","email":"bob@acme.com","last_active":"2026-03-18"},
+{"name":"Carol","email":"carol@acme.com","last_active":"2026-02-11"},
+{"name":"Dave","email":"dave@acme.com","last_active":"2026-03-01"}]}]}

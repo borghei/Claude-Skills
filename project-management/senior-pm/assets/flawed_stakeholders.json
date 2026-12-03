@@ -1,0 +1,32 @@
+{
+  "project": "Billing Rewrite",
+  "stakeholders": [
+    {
+      "name": "Ana Ruiz",
+      "role": "VP Engineering",
+      "power": 9,
+      "interest": 9,
+      "attitude": "supporter"
+    },
+    {
+      "name": "Bo Lang",
+      "role": "CFO",
+      "power": 9,
+      "interest": 3
+    },
+    {
+      "name": "Cy Park",
+      "role": "Support Lead",
+      "power": 3,
+      "interest": 8,
+      "attitude": "blocker"
+    },
+    {
+      "name": "Di Fox",
+      "role": "Head of Compliance",
+      "power": 8,
+      "interest": 8,
+      "attitude": "blocker"
+    }
+  ]
+}

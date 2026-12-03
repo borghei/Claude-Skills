@@ -1,0 +1,5 @@
+[{"month":"Jan","leads":850,"revenue":125000},{"month":"Feb","leads":900,"revenue":131000},
+ {"month":"Mar","leads":955,"revenue":138000},{"month":"Apr","leads":1000,"revenue":144000},
+ {"month":"May","leads":1060,"revenue":152000},{"month":"Jun","leads":1110,"revenue":158000},
+ {"month":"Jul","leads":1165,"revenue":166000},{"month":"Aug","leads":1215,"revenue":172000},
+ {"month":"Sep","leads":1270,"revenue":180000},{"month":"Oct","leads":1320,"revenue":186000}]

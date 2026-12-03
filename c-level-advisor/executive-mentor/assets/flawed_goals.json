@@ -1,0 +1,5 @@
+{"next_id": 4, "goals": [
+ {"id": 1, "goal": "Delegate all operational decisions", "category": "delegation", "owner": "Sam", "status": "in-progress", "progress": 20, "deadline": "2025-03-31", "created": "2024-10-01", "updated": "2025-01-01", "notes": []},
+ {"id": 2, "goal": "Hire a COO", "category": "people", "owner": "Sam", "status": "blocked", "progress": 30, "deadline": "2099-12-31", "created": "2026-01-01", "updated": "2026-02-01", "notes": []},
+ {"id": 3, "goal": "Weekly leadership review", "category": "execution", "owner": "Sam", "status": "completed", "progress": 100, "deadline": "2026-01-31", "created": "2025-12-01", "updated": "2026-01-15", "notes": []}
+]}

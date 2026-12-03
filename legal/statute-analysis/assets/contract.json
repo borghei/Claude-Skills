@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/statute_keyword_analyzer.py",
+      "args": [
+        "assets/sample_statute.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/statute_keyword_analyzer.py",
+      "args": [
+        "assets/flawed_statute.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/statute_keyword_analyzer.py",
+      "args": [
+        "assets/malformed_statute.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/statute_keyword_analyzer.py",
+      "args": [
+        "assets/nonsense_statute.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/statute_keyword_analyzer.py",
+      "args": [
+        "assets/flawed_statute.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/requirement_classifier.py",
+      "args": [
+        "assets/sample_requirements.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/requirement_classifier.py",
+      "args": [
+        "assets/flawed_requirements.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/requirement_classifier.py",
+      "args": [
+        "assets/malformed_requirements.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/requirement_classifier.py",
+      "args": [
+        "assets/flawed_requirements.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

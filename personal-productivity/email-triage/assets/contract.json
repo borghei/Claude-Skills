@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/email_classifier.py", "args": ["assets/sample_inbox.csv"], "exit": 0},
+    {"tool": "scripts/email_classifier.py", "args": ["assets/flawed_inbox.csv"], "exit": 1},
+    {"tool": "scripts/email_classifier.py", "args": ["assets/malformed_inbox.csv"], "exit": 2},
+    {"tool": "scripts/email_classifier.py", "args": ["assets/flawed_inbox.csv", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

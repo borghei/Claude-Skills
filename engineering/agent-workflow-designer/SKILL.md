@@ -1,9 +1,10 @@
 ---
 name: agent-workflow-designer
 description: >
-  Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs
-  them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a
-  lead with subagents.
+  Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and
+  prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or
+  a lead with subagents, when you have a steps/depends_on JSON file to check for cycles and
+  missing dependencies, or when deciding whether splitting into subagents is cheaper than one agent.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -95,6 +96,7 @@ reads its own `agents`/`dependencies` format rather than the `steps`/`depends_on
 # 1. Validate the DAG: cycles, missing dependencies, unreachable steps, dead ends, duplicate ids
 python3 scripts/workflow_validator.py assets/sample_workflow.json            # exit 0, VALID
 python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json     # exit 1, 4 errors
+python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json --format json
 
 # 2. Draw it (Mermaid) with detected patterns; --annotate-models / --annotate-cost add labels
 python3 scripts/workflow_visualizer.py assets/sample_workflow.json --annotate-models
@@ -105,6 +107,22 @@ python3 scripts/cost_estimator.py assets/sample_workflow.json --override-model c
 
 # 3b. Or compare a lead + scoped subagents topology against one strong agent
 python3 scripts/multi_agent_cost_estimator.py --file assets/sample_multi_agent_design.json
+```
+
+**Real output** (`workflow_validator.py assets/sample_workflow_flawed.json`, exit 1):
+
+```
+Workflow: broken-pipeline
+Status:   INVALID
+Steps:    4 read
+
+ERRORS (4):
+  [missing_dependency] Step 'publish' depends on 'approve' which does not exist
+      fix: Add a step with id 'approve', or remove 'approve' from 'publish'.depends_on.
+  [cycle_detected] Circular dependency among steps: ['plan', 'review', 'write']
+      fix: Break the loop: remove one depends_on edge among these steps ...
+  ...
+FIX 4 errors
 ```
 
 **Tools overview: which estimator.** Use `cost_estimator.py` when you have the step DAG and per-step token
@@ -119,9 +137,16 @@ otherwise at a placeholder rate for the tier its name suggests, and says so in t
 `multi_agent_cost_estimator.py` takes `--price tier=input/output`. Copy current rates from the
 provider's pricing page before quoting a dollar figure.
 
-**Exit codes.** `workflow_validator.py`: `0` valid, `1` structural errors, `2` unreadable or
-malformed input. The other three: `0` report printed, `2` unreadable or malformed input. All
-accept `--json` and `--stdin`.
+**Exit codes.** All four tools take `--format text|json` (`--json` is an alias) and `--stdin`.
+
+| Tool | 0 | 1 | 2 |
+|---|---|---|---|
+| `workflow_validator.py` | valid DAG (warnings allowed) | structural errors (cycle, missing dependency, unreachable, duplicate id, no entry) | unreadable, not JSON, no steps, a step that is not an object |
+| `workflow_visualizer.py` | diagram printed | not used | same unusable-input cases |
+| `cost_estimator.py` | every step priced | a step lacks `estimated_input_tokens`, `estimated_output_tokens` or `model` (listed, left out of totals; nothing is defaulted) | unusable input, or no step can be priced |
+| `multi_agent_cost_estimator.py` | split is cheaper than one strong agent | split is not cheaper (keep the single loop) | missing role fields (`tier`, `calls`, `input_tokens`, `output_tokens`), unknown price tier, all-zero tokens |
+
+Text output ends with a verdict line (`PASS` or `FIX n ...`); each validator error carries a `fix:` line.
 
 **Done when** this checklist holds:
 1. `workflow_validator.py` exits 0 on the final workflow file.
@@ -149,7 +174,7 @@ accept `--json` and `--stdin`.
 ## Files
 
 - `scripts/workflow_validator.py`, `scripts/workflow_visualizer.py`, `scripts/cost_estimator.py`, `scripts/multi_agent_cost_estimator.py` — the four CLIs above.
-- `assets/sample_workflow.json` (valid), `assets/sample_workflow_flawed.json` (cycle + missing dependency), `assets/sample_multi_agent_design.json`, `assets/sample_prices.json`.
+- `assets/sample_workflow.json` (valid), `assets/sample_workflow_flawed.json` (cycle + missing dependency), `assets/flawed_unpriced_workflow.json` (steps without token estimates), `assets/malformed_workflow.json` (exit 2), `assets/sample_multi_agent_design.json`, `assets/flawed_multi_agent_design.json` (split costs more), `assets/malformed_multi_agent_design.json` (exit 2), `assets/sample_prices.json`, `assets/contract.json`.
 - `references/` — pattern implementations, routing and cost, reliability, subagent scoping.
 
 ## Common Patterns

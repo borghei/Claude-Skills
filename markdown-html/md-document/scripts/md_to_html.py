@@ -13,11 +13,16 @@ Usage:
     python3 md_to_html.py --input report.md --out report.html
     python3 md_to_html.py --input report.md --out report.html --css theme.css
     python3 md_to_html.py --input report.md --toc-depth 3 --format json
+
+Exit codes: 0 converted and every reference resolves, 1 unresolved references or
+undefined footnotes (the output still contains visible defects), 2 unusable input
+(missing, unreadable, not UTF-8, empty, bad option value).
 """
 
 import argparse
 import html
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -72,9 +77,8 @@ def load_css(css_path: Optional[str], skill_root: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        raise SystemExit(
-            f"error: stylesheet not found: {path}\n"
-            "       pass --css PATH, or restore assets/document_theme.css")
+        print(f"error: stylesheet not found: {path}", file=sys.stderr)
+        raise SystemExit(2)
 
 
 def output(report: Dict[str, Any], out_path: Optional[Path], fmt: str) -> int:
@@ -95,7 +99,12 @@ def output(report: Dict[str, Any], out_path: Optional[Path], fmt: str) -> int:
         print(f"  UNDEFINED notes : {', '.join(report['undefined_footnotes'])}")
     print(f"  written to      : {out_path}" if out_path
           else "  (no --out given; nothing written)")
-    print(f"\nGATE: {'FAIL' if problems else 'PASS'}")
+    print(f"\n{'FIX ' + str(problems) + ' reference problem(s)' if problems else 'PASS'}")
+    for ref in report["unresolved_xrefs"]:
+        kind, _, name = ref.partition(":")
+        print(f"  fix: add {{#{ref}}} to the {kind} that [@{ref}] points at, or correct the reference")
+    for note in report["undefined_footnotes"]:
+        print(f"  fix: add a definition line [^{note}]: text")
     return problems
 
 
@@ -112,12 +121,27 @@ def main() -> None:
                         help="heading levels below H1 to list in the TOC (default: 2)")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="report format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument("--no-gate", action="store_true",
                         help="always exit 0, even with unresolved references")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
+    def bad(message: str) -> None:
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+    if not 1 <= args.toc_depth <= 5:
+        bad("--toc-depth must be between 1 and 5")
     try:
         md_text = Path(args.input).read_text(encoding="utf-8")
+        if not md_text.strip():
+            bad(f"{args.input} is empty; nothing to convert")
+        if "\x00" in md_text:
+            bad(f"{args.input} contains NUL bytes; not a markdown text file")
+        if not any(re.match(r"#{1,6}\s+\S", l) for l in md_text.split("\n")):
+            bad(f"{args.input} has no markdown headings; not a structured document")
         body, report = convert(md_text, args.toc_depth)
         css = load_css(args.css, Path(__file__).resolve().parent.parent)
         document = build_document(args.title or report["title"], body, css, args.lang)
@@ -127,15 +151,18 @@ def main() -> None:
             out_path.write_text(document, encoding="utf-8")
         problems = output(report, out_path, args.format)
     except FileNotFoundError:
-        print(f"error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+        bad(f"input file not found: {args.input}")
+    except UnicodeDecodeError:
+        bad(f"{args.input} is not valid UTF-8 text")
+    except OSError as exc:
+        bad(f"cannot read or write a file ({exc.strerror})")
     except SystemExit:
         raise
     except Exception as exc:  # noqa: BLE001 - surface an actionable message
         print(f"error: conversion failed ({type(exc).__name__}: {exc})", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     if problems and not args.no_gate:
-        sys.exit(2)  # 2 = gate failed (1 is reserved for tool errors)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

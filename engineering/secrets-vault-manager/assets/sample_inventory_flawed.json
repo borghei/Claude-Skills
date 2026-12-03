@@ -1,0 +1,30 @@
+{
+  "secrets": [
+    {
+      "name": "prod-database-root",
+      "classification": "critical",
+      "secret_type": "database",
+      "owner": "dba-team",
+      "last_rotated": "2026-11-20",
+      "compliance_tags": [
+        "soc2"
+      ]
+    },
+    {
+      "name": "stripe-api-key",
+      "classification": "high",
+      "secret_type": "api-key",
+      "owner": "payments-team",
+      "last_rotated": "2025-10-01",
+      "compliance_tags": [
+        "pci-dss"
+      ]
+    },
+    {
+      "name": "legacy-ftp-password",
+      "classification": "medium",
+      "secret_type": "password",
+      "owner": "infra-team"
+    }
+  ]
+}

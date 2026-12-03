@@ -3,13 +3,13 @@
 shadows, motion, breakpoints, z-index) from one brand colour and a style preset.
 
 Usage:
-    python3 design_token_generator.py [brand_color] [style] [output]
+    python3 design_token_generator.py brand_color [style] [output]
     python3 design_token_generator.py "#0066CC" modern json > tokens.json
     python3 design_token_generator.py "#8B4513" classic css
     python3 design_token_generator.py "#FF6B6B" playful scss
     python3 design_token_generator.py "#0066CC" --format text      # summary
 
-brand_color  #RRGGBB or #RGB (default #0066CC)
+brand_color  #RRGGBB or #RGB (required)
 style        modern | classic | playful (default modern)
 output       json | css | scss | summary (default json)
 --format     text | json | css | scss; overrides output (text = summary)
@@ -18,7 +18,7 @@ Primary and secondary scales are computed from the brand colour; everything else
 from ../references/token-presets.json. Semantic `contrast` is the first of white,
 neutral-900, black that reaches 4.5:1 on the base colour.
 Check the result with token_contrast_checker.py.
-Exit codes: 0 tokens written, 2 bad colour, unknown style or unreadable presets.
+Exit codes: 0 tokens written, 2 missing or bad colour, unknown style or unreadable presets.
 """
 
 import argparse
@@ -252,13 +252,14 @@ def summary(tokens: Dict, style: str, brand_color: str) -> str:
     """Short human-readable overview."""
     return "\n".join([
         "=" * 60, "DESIGN SYSTEM TOKENS", "=" * 60,
-        f"\n🎨 Style: {style}", f"🎨 Brand Color: {brand_color}", "\n📊 Generated Tokens:",
-        f"  • Colors: {len(tokens['colors'])} palettes",
-        f"  • Typography: {len(tokens['typography'])} categories",
-        f"  • Spacing: {len(tokens['spacing'])} values",
-        f"  • Shadows: {len(tokens['shadows'])} styles",
-        f"  • Breakpoints: {len(tokens['breakpoints'])} sizes",
-        "\n💾 Export formats available: json, css, scss",
+        f"\nStyle: {style}", f"Brand colour: {brand_color}", "\nGenerated tokens:",
+        f"  - Colour groups: {len(tokens['colors'])} ({', '.join(tokens['colors'])})",
+        f"  - Typography categories: {len(tokens['typography'])}",
+        f"  - Spacing values: {len(tokens['spacing'])}",
+        f"  - Shadow styles: {len(tokens['shadows'])}",
+        f"  - Breakpoints: {len(tokens['breakpoints'])}",
+        f"\nBrand on white: {contrast_ratio(brand_color, tokens['colors']['surface']['background']):.2f}:1 (run token_contrast_checker.py for the full check)",
+        "Export formats: json, css, scss",
     ])
 
 
@@ -266,7 +267,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate a design-token system from a brand colour and style preset.",
         epilog="Exit codes: 0 written, 2 bad colour, unknown style or unreadable presets.")
-    parser.add_argument("brand_color", nargs="?", default="#0066CC", help="brand colour, #RRGGBB or #RGB (default #0066CC)")
+    parser.add_argument("brand_color", help="brand colour, #RRGGBB or #RGB (required; no default is assumed)")
     parser.add_argument("style", nargs="?", default="modern", choices=STYLES, help="style preset (default modern)")
     parser.add_argument("output", nargs="?", default="json", choices=["json", "css", "scss", "summary"],
                         help="output format (default json)")

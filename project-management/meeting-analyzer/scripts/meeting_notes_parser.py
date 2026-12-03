@@ -4,9 +4,12 @@
 Pattern-rule extraction only — no model calls, no network, fully deterministic.
 
 Usage:
-    python3 meeting_notes_parser.py --input sample_notes.md
+    python3 meeting_notes_parser.py sample_notes.md
     python3 meeting_notes_parser.py --input sample_notes.md --format json
-    python3 meeting_notes_parser.py --input sample_notes.md --strict
+
+Exit codes: 0 every action has an owner and a date; 1 findings (an action is
+missing an owner or date, or nothing could be extracted); 2 unusable input
+(missing, unreadable, empty file).
 """
 
 import argparse
@@ -74,6 +77,10 @@ def read_notes(path: Path) -> List[str]:
         _die(f"error: notes file not found: {path}")
     except UnicodeDecodeError:
         _die(f"error: {path} is not UTF-8 text. Export notes as .md or .txt.")
+    except OSError as exc:
+        _die(f"error: cannot read {path}: {exc.strerror}")
+    if not raw.strip():
+        _die(f"error: {path} is empty - nothing to analyse")
     return [ln.rstrip() for ln in raw.splitlines()]
 
 
@@ -186,31 +193,69 @@ def classify(lines: List[str]) -> Dict[str, List[Dict[str, Any]]]:
                 gaps.append("no due date — reads as 'someday'" if not item["vague_due"]
                             else "due date is vague ('soon', 'next sprint') — pin a calendar date")
             item["gaps"] = gaps
+            item["fix"] = rewrite_action(text, item["owner"], item["due"])
             item["complete"] = not gaps
         out[kind].append(item)
     return out
 
 
-def build_report(path: Path, items: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
-    """Assemble extraction counts, completeness rate and a meeting verdict."""
+def rewrite_action(text: str, owner: Optional[str], due: Optional[str]) -> Optional[str]:
+    """Paste-ready rewrite of an incomplete action with placeholders for what is missing."""
+    if owner and due:
+        return None
+    body = re.sub(r"@[\w.\-]+\s*", "", text)
+    body = re.sub(r"^" + re.escape(owner) + r"\s+(?:will|to|owns|takes)\s+", "", body) if owner else body
+    body = re.sub(r"^(?:someone|somebody|we|the team|everyone)\s+(?:should|will|needs? to|to)\s+", "", body,
+                  flags=re.IGNORECASE)
+    body = re.sub(r"\s+[-\u2014]+\s*no date agreed\s*$", "", body, flags=re.IGNORECASE)
+    for pat in VAGUE_DATES:
+        body = re.sub(pat, "", body, flags=re.IGNORECASE)
+    body = re.sub(r"\s{2,}", " ", body).strip(" ,;.")
+    if len(body) > 90:
+        body = body[:87].rstrip() + "..."
+    return f"ACTION: {owner or '<owner name>'} to {body} by {due or '<YYYY-MM-DD>'}"
+
+
+def build_report(path: Path, items: Dict[str, List[Dict[str, Any]]], lines_read: int) -> Dict[str, Any]:
+    """Assemble extraction counts, completeness rate, findings and a verdict."""
     actions = items["actions"]
     complete = [a for a in actions if a["complete"]]
-    rate = round(len(complete) / len(actions) * 100, 1) if actions else 0.0
+    incomplete = [a for a in actions if not a["complete"]]
+    rate = round(len(complete) / len(actions) * 100, 1) if actions else None
     decisions = len(items["decisions"])
+    findings = [{"line": a["line"], "quote": a["text"], "rule": "; ".join(a["gaps"]), "fix": a["fix"]}
+                for a in incomplete]
     if decisions == 0 and not actions:
-        verdict = "NO OUTPUT — this meeting produced neither a decision nor an action. Cancel or restructure it."
+        verdict = ("FIX: nothing extractable - no decision or action cue found. "
+                   "Notes need lines like 'DECISION: ...' and 'ACTION: <Name> to <verb> by <date>'.")
+        findings.append({"line": None, "quote": None, "rule": "no decision or action cue in the notes",
+                         "fix": "Rewrite the key lines as 'DECISION: <what>. Approver: <Name>.' and "
+                                "'ACTION: <Name> to <verb> by <YYYY-MM-DD>'."})
+    elif incomplete:
+        verdict = (f"FIX {len(incomplete)} action(s): {len(incomplete)} of {len(actions)} lack an owner "
+                   f"or a date ({rate}% fully specified; 60% is this tool's heuristic line for "
+                   "'intentions, not commitments').")
     elif decisions == 0:
-        verdict = "NO DECISIONS — actions without decisions means the group is coordinating, not deciding. Consider async."
-    elif rate < 60 and actions:
-        verdict = f"WEAK ACCOUNTABILITY — only {rate}% of actions have both an owner and a date."
+        verdict = "PASS (note): every action is owned and dated, but no decision was recorded."
     else:
-        verdict = "HEALTHY — decisions recorded and actions are attributable."
+        verdict = "PASS: decisions recorded and every action has an owner and a date."
+    nxt = []
+    if incomplete:
+        nxt.append("Resolve the flagged owners and dates in the room or thread today; never guess them.")
+    if not decisions and actions:
+        nxt.append("Record the decision each action depends on as 'DECISION: ... Approver: <Name>'.")
+    if items["questions"]:
+        nxt.append(f"Assign an owner and a date to the {len(items['questions'])} open question(s).")
     return {
         "source": str(path),
+        "read": {"lines": lines_read, "decisions": decisions, "actions": len(actions),
+                 "questions": len(items["questions"])},
         "counts": {"decisions": decisions, "actions": len(actions), "questions": len(items["questions"])},
         "action_completeness_pct": rate,
-        "incomplete_actions": len(actions) - len(complete),
+        "incomplete_actions": len(incomplete),
         "verdict": verdict,
+        "findings": findings,
+        "next_actions": nxt[:3],
         **items,
     }
 
@@ -221,55 +266,65 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(json.dumps(report, indent=2))
         return
     c = report["counts"]
-    print(f"MEETING NOTES EXTRACTION — {report['source']}")
+    rate = report["action_completeness_pct"]
+    rate_txt = "no actions" if rate is None else f"{rate}% fully specified"
+    print(f"MEETING NOTES EXTRACTION - {report['source']}")
     print("=" * 66)
-    print(f"Decisions {c['decisions']} | Actions {c['actions']} "
-          f"({report['action_completeness_pct']}% fully specified) | Open questions {c['questions']}")
+    print(f"Read {report['read']['lines']} lines: decisions {c['decisions']} | "
+          f"actions {c['actions']} ({rate_txt}) | open questions {c['questions']}")
     print(f"\n{report['verdict']}\n")
     print("DECISIONS")
-    for d in report["decisions"] or []:
+    for d in report["decisions"]:
         print(f"  L{d['line']:<4} {d['text']}")
     if not report["decisions"]:
         print("  (none found)")
     print("\nACTION ITEMS")
-    for a in report["actions"] or []:
+    for a in report["actions"]:
         mark = "OK " if a["complete"] else "!! "
         print(f"  {mark}L{a['line']:<4} {a['text']}")
         print(f"        owner: {a['owner'] or '(none)':<14} due: {a['due'] or '(none)'}")
         for gap in a["gaps"]:
             print(f"        gap: {gap}")
+        if a["fix"]:
+            print(f"        fix: {a['fix']}")
     if not report["actions"]:
         print("  (none found)")
     print("\nOPEN QUESTIONS")
-    for q in report["questions"] or []:
+    for q in report["questions"]:
         print(f"  L{q['line']:<4} {q['text']}")
     if not report["questions"]:
         print("  (none found)")
+    if report["next_actions"]:
+        print("\nNEXT ACTIONS")
+        for i, n in enumerate(report["next_actions"], 1):
+            print(f"  {i}. {n}")
 
 
 def main() -> None:
     """Parse arguments, extract meeting artefacts and print the report."""
     parser = argparse.ArgumentParser(
         description="Extract decisions, actions and open questions from meeting notes "
-                    "using deterministic pattern rules.")
-    parser.add_argument("--input", required=True, help="path to a markdown or plain-text notes file")
+                    "using deterministic pattern rules. Exit 0 clean, 1 findings, 2 unusable input.")
+    parser.add_argument("notes", nargs="?", help="path to a markdown or plain-text notes file")
+    parser.add_argument("--input", dest="input_opt", help="same as the positional path")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="output format (default: text)")
-    parser.add_argument("--strict", action="store_true",
-                        help="exit 1 if any action item is missing an owner or a due date")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    target = args.input_opt or args.notes
+    if not target:
+        _die("error: give a notes file (positional or --input)")
+    fmt = "json" if args.json else args.format
     try:
-        path = Path(args.input)
-        report = build_report(path, classify(read_notes(path)))
-        output(report, args.format)
-        if args.strict and report["incomplete_actions"]:
-            print(f"\nstrict: {report['incomplete_actions']} action(s) missing an owner or a date",
-                  file=sys.stderr)
-            sys.exit(1)
+        path = Path(target)
+        lines = read_notes(path)
+        report = build_report(path, classify(lines), len(lines))
+        output(report, fmt)
+        sys.exit(1 if report["findings"] else 0)
     except SystemExit:
         raise
     except (re.error, AttributeError, TypeError, ValueError) as exc:
-        print(f"error: could not parse the notes — {exc}", file=sys.stderr)
+        print(f"error: could not parse the notes - {exc}", file=sys.stderr)
         sys.exit(2)
 
 

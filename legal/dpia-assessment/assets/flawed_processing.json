@@ -1,0 +1,17 @@
+{
+  "activity_name": "AI credit scoring",
+  "description": "AI-based credit scoring of retail banking customers using financial and behavioural data matched with third-party data from a data broker. Applications are automatically rejected below a score threshold.",
+  "purpose": "Automated loan eligibility decisions",
+  "legal_basis": "",
+  "data_categories": ["financial data", "location data", "browsing history", "health data"],
+  "data_subjects": ["retail customers", "applicants including students"],
+  "recipients": ["credit bureau"],
+  "retention_period": "",
+  "automated_decision_making": true,
+  "special_category_data": true,
+  "large_scale": true,
+  "systematic_monitoring": false,
+  "innovative_technology": true,
+  "vulnerable_data_subjects": false,
+  "notes": "Customers across the EU, millions of records"
+}

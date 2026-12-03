@@ -1,0 +1,416 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_sound.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_flawed.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/malformed_ui.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_sound.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_flawed.css"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/malformed_ui.css"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_sound.tsx"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_flawed.tsx"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_flawed.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_flawed.css",
+        "--context",
+        "assets/sample_context.md",
+        "--fail-on",
+        "advisory"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ui_slop_detector.py",
+      "args": [
+        "assets/sample_ui_sound.css",
+        "--context",
+        "assets/sample_context.md",
+        "--fail-on",
+        "advisory"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/command_router.py",
+      "args": [
+        "--report",
+        "assets/sample_detector_report.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/command_router.py",
+      "args": [
+        "--report",
+        "assets/sample_detector_report_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/command_router.py",
+      "args": [
+        "--report",
+        "assets/malformed_detector_report.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/command_router.py",
+      "args": [
+        "--plan",
+        "assets/sample_refinement_plan.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/command_router.py",
+      "args": [
+        "--plan",
+        "assets/sample_refinement_plan_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/command_router.py",
+      "args": [
+        "--plan",
+        "assets/malformed_refinement_plan.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/command_router.py",
+      "args": [
+        "--plan",
+        "assets/sample_refinement_plan_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/context_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_context.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/context_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_context_flawed.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/context_linter.py",
+      "args": [
+        "--input",
+        "assets/malformed_context.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/context_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_context_flawed.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ui_rules.py",
+      "args": [
+        "--contrast",
+        "#1a1a1a",
+        "#ffffff"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ui_rules.py",
+      "args": [
+        "--contrast",
+        "#999999",
+        "#ffffff"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ui_rules.py",
+      "args": [
+        "--contrast",
+        "notacolour",
+        "#ffffff"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ui_rules.py",
+      "args": [
+        "--list",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/system_checks.py",
+      "args": [
+        "assets/sample_ui_sound.css",
+        "--context",
+        "assets/sample_context.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/system_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.css",
+        "--context",
+        "assets/sample_context.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/system_checks.py",
+      "args": [
+        "assets/malformed_ui.css",
+        "--context",
+        "assets/sample_context.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/system_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.css",
+        "--context",
+        "assets/sample_context.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/css_checks.py",
+      "args": [
+        "assets/sample_ui_sound.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/css_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.css"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/css_checks.py",
+      "args": [
+        "assets/malformed_ui.css"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/css_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.css",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/markup_checks.py",
+      "args": [
+        "assets/sample_ui_sound.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/markup_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/markup_checks.py",
+      "args": [
+        "assets/malformed_ui.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/markup_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/extra_checks.py",
+      "args": [
+        "assets/sample_ui_sound.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/extra_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/extra_checks.py",
+      "args": [
+        "assets/malformed_ui.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/extra_checks.py",
+      "args": [
+        "assets/sample_ui_flawed.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/class_checks.py",
+      "args": [
+        "--classes",
+        "p-4 text-gray-900"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/class_checks.py",
+      "args": [
+        "--classes",
+        "border-l-4 border-blue-500 rounded-lg"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/class_checks.py",
+      "args": [
+        "--classes",
+        "  "
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/class_checks.py",
+      "args": [
+        "--classes",
+        "bg-clip-text text-transparent bg-gradient-to-r from-violet-500 to-cyan-500",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/css_parse.py",
+      "args": [
+        "assets/sample_ui_sound.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/css_parse.py",
+      "args": [
+        "assets/malformed_ui.css"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/css_parse.py",
+      "args": [
+        "assets/sample_ui_sound.css",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

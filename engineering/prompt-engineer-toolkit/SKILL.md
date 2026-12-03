@@ -1,8 +1,8 @@
 ---
 name: prompt-engineer-toolkit
 description: >
-  Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite
-  scoring with a CI gate. Use when changing a production prompt, building an eval suite,
+  Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores
+  recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prompt, building an eval suite,
   debugging a regression, or migrating to a new model.
 license: MIT + Commons Clause
 metadata:
@@ -60,18 +60,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # from engineering/prompt-engineer-toolkit/
-python3 scripts/prompt_analyzer.py assets/prompt_v1.txt     # 57/100: CoT scaffold, all-caps, vague words
+python3 scripts/prompt_analyzer.py assets/prompt_v1.txt
 python3 scripts/prompt_diff.py assets/prompt_v1.txt assets/prompt_v2.txt
-python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9   # exit 1: tc-004 breaks the JSON contract
+python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9
+```
+
+Real output of the last command (exit 1):
+
+```
+Eval score: 4 case(s) read; average 87.5%, 3 pass / 0 warn / 1 fail (heuristic thresholds: pass >= 0.8, warn >= 0.7)
+  [FAIL] tc-004 50% (1/2 checks)
+      pattern '^\\{.*\\}$' did not match "Sure! This looks like a feature request. {...}"; fix: tighten the output contract (e.g. 'Return JSON only, no preamble')
+FIX: 1 case(s) below pass; average 0.875 < --fail-under 0.9
 ```
 
 ## Tools Overview
 
-| Tool | Purpose | Key flags | Exit codes |
-|------|---------|-----------|------------|
-| `scripts/prompt_analyzer.py` | Clarity score with deductions (vague words, CoT scaffolding, all-caps emphasis), instruction density, few-shot coverage, layer coverage, token estimate | `files...`, `--json` | 0 analyzed; 2 missing file |
-| `scripts/prompt_diff.py` | Structural diff of two versions: sections, instructions added and removed, risk findings | `old new`, `--show-diff`, `--json` | 0 compared; 2 missing file |
-| `scripts/eval_scorer.py` | Scores outputs against `exact`, `contains` and `regex` expectations; per-tag and per-case results | `suite.json`, `--fail-under 0.8`, `--json` | 0 scored (at or above threshold); 1 below `--fail-under`; 2 unreadable or malformed suite |
+| Tool | Purpose | Key flags |
+|------|---------|-----------|
+| `scripts/prompt_analyzer.py` | Lints prompt text: vague wording, reasoning scaffolds, shouted emphasis, missing output contract. Each finding quotes the line and gives a rewrite. No composite score. | `files...`, `--format text\|json` (`--json` alias) |
+| `scripts/prompt_diff.py` | Diffs two versions: constraint sentences with no counterpart in the new text, dropped or swapped output-format keywords, fewer examples. Replacing shouted emphasis is not a finding; length growth is a note. | `old new`, `--show-diff`, `--format text\|json` |
+| `scripts/eval_scorer.py` | Scores recorded outputs against `exact`, `contains`, `not_contains`, `regex`, `max_tokens`, `required_fields`; failing checks quote the output and give a fix | `suite.json`, `--fail-under 0.9`, `--format text\|json` |
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings. `eval_scorer.py`: every case passes and the average is at or above `--fail-under`. |
+| 1 | Findings. `eval_scorer.py`: a case is below the pass threshold, or the average is below `--fail-under`. |
+| 2 | Unusable input: missing or unreadable file, empty or fewer than 5 words (prompts), invalid JSON, a case with no `actual` or no expectation (suites). One-line `BLOCKED:` message, no traceback. |
+
+Samples: `assets/prompt_v2.txt` (sound), `prompt_v1.txt` (flawed), `malformed_prompt.txt` (too short); `prompt_v3_regressed.txt` is a version that drops constraints and the JSON contract (diff v2 to v3 exits 1, v1 to v2 exits 0); `sound_eval_suite.json`, `sample_eval_suite.json` (one failing case), `malformed_eval_suite.json`. The runs are listed in `assets/contract.json`.
 
 The analyzer and diff are heuristics on text: they catch common smells, not whether the prompt works. Only the eval suite answers that.
 
@@ -102,7 +121,8 @@ The analyzer and diff are heuristics on text: they catch common smells, not whet
 | `scripts/prompt_analyzer.py`, `scripts/prompt_diff.py`, `scripts/eval_scorer.py` | Stdlib CLIs |
 | `assets/prompt_v1.txt` | Weak ticket-triage prompt (scaffolding, shouting, vague words) |
 | `assets/prompt_v2.txt` | Rewrite with goal, reasons, examples and a JSON contract |
-| `assets/sample_eval_suite.json` | Four cases; one breaks the JSON-only contract (75% average) |
+| `assets/sample_eval_suite.json` | Four cases; one breaks the JSON-only contract (87.5% average, exit 1) |
+| `assets/prompt_v3_regressed.txt`, `sound_eval_suite.json`, `malformed_*` | Regression, passing and unusable samples |
 
 ## Scope & Limitations
 

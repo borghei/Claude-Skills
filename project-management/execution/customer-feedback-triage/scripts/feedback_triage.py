@@ -9,17 +9,19 @@ response templates per item.
 
 Labels are placeholders unless items carry `opportunity_label`; replies are
 "exploring" unless an item carries `decision` (will-build / won't-build).
-Exit codes: 0 report written, 2 bad input. Formats: json|markdown|mermaid|
+Exit codes: 0 no findings, 1 findings to act on (unlabeled or unclassified
+clusters, one-account shouting), 2 unusable input. Formats: json|markdown|mermaid|
 confluence|notion|linear (PM SHARED_OUTPUT_SCHEMA).
 
 Usage:
-    python feedback_triage.py --demo
+    python feedback_triage.py --demo            # labelled DEMO DATA
     python feedback_triage.py --demo --format json
     python feedback_triage.py --input queue.json --format markdown
     python feedback_triage.py --input queue.json --threshold 5.0 --format linear
 """
 
 import argparse
+import html
 import json
 import math
 import re
@@ -62,7 +64,9 @@ KANO_WEIGHTS = {
     "delight": 3,
     "indifferent": 0,
     "reverse": -3,
+    "unclassified": 0,
 }
+KANO_CHOICES = ("basic", "performance", "delight", "indifferent", "reverse")
 
 DEFAULT_SEGMENT_WEIGHTS = {
     "enterprise": 4,
@@ -131,11 +135,11 @@ def classify_kano(text: str) -> str:
         for kw in keywords:
             if kw in text:
                 scores[cat] += 1
-    # Pick highest-scoring category; fall back to "performance" as the
-    # most common feature-request shape if nothing matches.
+    # Pick the highest-scoring category. No keyword hit means the tool cannot
+    # tell: report "unclassified" instead of inventing a category.
     best = max(scores.items(), key=lambda kv: kv[1])
     if best[1] == 0:
-        return "performance"
+        return "unclassified"
     return best[0]
 
 
@@ -212,10 +216,13 @@ def score_cluster(cluster: dict, segment_weights: dict, strategic_alignment_map:
     for item in items:
         guess = item.get("_kano") or classify_kano(item.get("raw_text", ""))
         kano_votes[guess] = kano_votes.get(guess, 0) + 1
-    if "basic" in kano_votes:
+    known = {k: v for k, v in kano_votes.items() if k != "unclassified"}
+    if "basic" in known:
         kano_cat = "basic"
+    elif known:
+        kano_cat = max(known.items(), key=lambda kv: kv[1])[0]
     else:
-        kano_cat = max(kano_votes.items(), key=lambda kv: kv[1])[0]
+        kano_cat = "unclassified"
     kano_weight = KANO_WEIGHTS.get(kano_cat, 0)
 
     # Volume: distinct customers
@@ -312,6 +319,8 @@ def response_for(item: dict, cluster_score: dict, threshold: float) -> dict:
     request_excerpt = (item.get("raw_text", "") or "")[:140]
     if cluster_score["category"] in ("bug", "question", "strategy"):
         suggested = "route:" + cluster_score["category"]
+    elif cluster_score["kano_category"] == "unclassified":
+        suggested = "needs Kano review"
     elif score >= threshold * 1.5:
         suggested = "will-build candidate"
     elif score >= threshold:
@@ -343,9 +352,12 @@ def build_routing(scores: list, threshold: float) -> dict:
         "to_docs": [],
         "to_strategy": [],
         "to_archive": [],
+        "to_review": [],
     }
     for s in scores:
-        if s["category"] == "bug":
+        if s["kano_category"] == "unclassified" and s["category"] == "feature_request":
+            routing["to_review"].append(s["cluster_id"])
+        elif s["category"] == "bug":
             routing["to_bug_tracker"].append(s["cluster_id"])
         elif s["category"] == "question":
             routing["to_docs"].append(s["cluster_id"])
@@ -428,9 +440,25 @@ def render_markdown(payload: dict) -> str:
     out = []
     out.append("# Customer Feedback Triage Report")
     out.append("")
+    out.append(data["verdict"])
+    out.append("")
+    if payload.get("demo"):
+        out.append("DEMO DATA: built-in sample queue, not your feedback.")
+        out.append("")
+    rd = data["read"]
+    out.append(f"Read {rd['items']} items into {rd['clusters']} clusters; "
+               f"{rd['items_without_segment']} without a segment (weighted as 'unknown').")
     out.append(f"Generated: {payload['generated_at']}")
     out.append(f"Schema: `{payload['schema']}`")
     out.append("")
+    if data["findings"]:
+        out.append("## Findings")
+        out.append("")
+        for f in data["findings"]:
+            out.append(f"- **{f['rule']}** ({f['cluster_id']}) {f['quote']}")
+            out.append(f"  - Problem: {f['problem']}")
+            out.append(f"  - Fix: {f['fix']}")
+        out.append("")
     out.append("## Clusters")
     out.append("")
     out.append("| Cluster | Opportunity | Category | Kano | Reqs | Customers | Segment max | Score | Above threshold |")
@@ -449,6 +477,8 @@ def render_markdown(payload: dict) -> str:
     out.append("")
     out.append("## Response drafts")
     out.append("")
+    out.append("")
+    out.append(data["verdict"])
     for r in data["responses"]:
         out.append(f"### {r['item_id']} — `{r['template']}` (suggested: {r['suggested_tier']})")
         out.append("")
@@ -471,6 +501,7 @@ def render_mermaid(payload: dict) -> str:
         "to_docs": "Docs / Support",
         "to_strategy": "Strategy / Exec",
         "to_archive": "Archive (won't build)",
+        "to_review": "Human review (Kano unknown)",
     }
     for dest, label in dest_labels.items():
         lines.append(f"    {dest}([{label}])")
@@ -494,7 +525,7 @@ def render_confluence(payload: dict) -> str:
     )
     for c in data["clusters"]:
         out.append(
-            f"<tr><td>{c['cluster_id']}</td><td>{c['opportunity_label']}</td>"
+            f"<tr><td>{c['cluster_id']}</td><td>{html.escape(c['opportunity_label'])}</td>"
             f"<td>{c['category']}</td><td>{c['kano_category']}</td>"
             f"<td>{c['request_count']}</td><td>{c['distinct_customers']}</td>"
             f"<td>{c['priority_score']}</td></tr>"
@@ -543,7 +574,7 @@ def render_linear(payload: dict) -> str:
         priority_label = "Urgent" if c["priority_score"] > 10 else "High" if c["priority_score"] > 6 else "Medium"
         out.append(f"## {c['opportunity_label']}")
         out.append("")
-        out.append(f"Priority: ~~{priority_label}~~")
+        out.append(f"Priority: {priority_label}")
         out.append(f"Cluster: `{c['cluster_id']}`")
         out.append(f"Kano: `{c['kano_category']}` ({c['request_count']} requests, {c['distinct_customers']} customers)")
         out.append("")
@@ -571,6 +602,9 @@ def validate_items(items: list) -> list:
         for field in required:
             if not item.get(field):
                 errors.append(f"item[{idx}] missing required field `{field}`")
+        k = item.get("kano")
+        if k is not None and str(k).lower() not in KANO_CHOICES:
+            errors.append(f"item[{idx}] `kano` must be one of {', '.join(KANO_CHOICES)}, got {k!r}")
     return errors
 
 
@@ -579,20 +613,60 @@ def parse_segment_weights(spec: str) -> dict:
     if not spec:
         return weights
     for pair in spec.split(","):
-        if "=" not in pair:
+        if not pair.strip():
             continue
+        if "=" not in pair:
+            raise ValueError(f"--segment-weights entry {pair!r} is not name=number")
         k, v = pair.split("=", 1)
         try:
             weights[k.strip().lower()] = float(v.strip())
         except ValueError:
-            pass
+            raise ValueError(f"--segment-weights entry {pair!r} is not name=number")
     return weights
+
+
+def excerpt(text: str, n: int = 90) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= n else text[: n - 1] + "..."
+
+
+def build_findings(clusters: list, scores: list, routing: dict) -> list:
+    """Things a person must act on before the triage can be trusted.
+
+    Thresholds are internal heuristics, not external benchmarks.
+    """
+    by_id = {c["cluster_id"]: c for c in clusters}
+    out = []
+    for s in scores:
+        items = by_id[s["cluster_id"]]["items"]
+        first = items[0]
+        if s["cluster_id"] in routing["to_prioritization"] and s["opportunity_label"].startswith("[write the job]"):
+            out.append({
+                "rule": "unlabeled-opportunity", "cluster_id": s["cluster_id"],
+                "quote": f"{first.get('id')}: \"{excerpt(first.get('raw_text'))}\"",
+                "problem": "cluster is routed to prioritization with only keyword soup as its label",
+                "fix": f'set "opportunity_label" on {first.get("id")} to the job behind the ask (a need, not a verb plus a file type)'})
+        if s["kano_category"] == "unclassified" and s["category"] == "feature_request":
+            out.append({
+                "rule": "unclassified-kano", "cluster_id": s["cluster_id"],
+                "quote": f"{first.get('id')}: \"{excerpt(first.get('raw_text'))}\"",
+                "problem": "no Kano keyword matched any item in the cluster, so its score weight is 0 and it is not scored",
+                "fix": f'add "kano": "basic|performance|delight|indifferent|reverse" to {first.get("id")}'})
+        n, d = s["request_count"], s["distinct_customers"]
+        if n >= 3 and d / n < 0.3:
+            out.append({
+                "rule": "one-account-shouting", "cluster_id": s["cluster_id"],
+                "quote": f"{n} requests from {d} customer(s): {', '.join(str(i) for i in s['item_ids'][:4])}",
+                "problem": f"distinct/total = {d}/{n} is under 0.3 (internal heuristic); volume is counted as {d}",
+                "fix": "ask CS and sales for other accounts that raised it before routing; until then treat it as one account's ask"})
+    return out
 
 
 def triage(items: list, segment_weights: dict, threshold: float) -> dict:
     # Pre-annotate each item with Kano + category guesses (consumed by clustering scorer).
     for item in items:
-        item["_kano"] = classify_kano(item.get("raw_text", ""))
+        override = str(item.get("kano") or "").lower()
+        item["_kano"] = override if override in KANO_CHOICES else classify_kano(item.get("raw_text", ""))
         item["_category"] = classify_category(item.get("raw_text", ""))
 
     clusters = cluster_items(items)
@@ -610,6 +684,9 @@ def triage(items: list, segment_weights: dict, threshold: float) -> dict:
     scores.sort(key=lambda x: -x["priority_score"])
 
     routing = build_routing(scores, threshold)
+    findings = build_findings(clusters, scores, routing)
+    no_segment = sum(1 for it in items if not it.get("segment"))
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
 
     # Build response drafts per item, using its cluster's score
     score_by_cluster = {s["cluster_id"]: s for s in scores}
@@ -623,6 +700,11 @@ def triage(items: list, segment_weights: dict, threshold: float) -> dict:
         "schema": SCHEMA,
         "generated_at": now_iso(),
         "data": {
+            "verdict": verdict,
+            "read": {"items": len(items), "clusters": len(clusters),
+                     "items_without_segment": no_segment,
+                     "note": "items without a segment are weighted as 'unknown'"},
+            "findings": findings,
             "clusters": scores,
             "routing": routing,
             "responses": responses,
@@ -640,9 +722,10 @@ def main():
     p.add_argument("--input", help="Path to JSON file with feedback items")
     p.add_argument("--demo", action="store_true", help="Run with built-in 12-item sample queue")
     p.add_argument(
-        "--format", choices=list(RENDERERS.keys()), default="markdown",
-        help="Output format (default: markdown)"
+        "--format", choices=list(RENDERERS.keys()) + ["text"], default="markdown",
+        help="Output format (default: markdown; text is an alias of markdown)"
     )
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Write output to file (default: stdout)")
     p.add_argument(
         "--segment-weights", default="",
@@ -655,9 +738,9 @@ def main():
         items = demo_items()
     elif args.input:
         try:
-            with open(args.input) as f:
+            with open(args.input, encoding="utf-8") as f:
                 payload = json.load(f)
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError) as e:  # includes UnicodeDecodeError
             print(f"Error reading input: {e}", file=sys.stderr)
             sys.exit(2)
         items = payload.get("items") if isinstance(payload, dict) else None
@@ -674,15 +757,32 @@ def main():
             print(f"  - {e}", file=sys.stderr)
         sys.exit(2)
 
-    segment_weights = parse_segment_weights(args.segment_weights)
+    try:
+        segment_weights = parse_segment_weights(args.segment_weights)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
     result = triage(items, segment_weights, args.threshold)
+    result["demo"] = bool(args.demo)
+    if args.demo:
+        result["data"]["demo_notice"] = "DEMO DATA: built-in sample queue, not your feedback"
 
-    rendered = RENDERERS[args.format](result)
+    fmt = "json" if args.json else ("markdown" if args.format == "text" else args.format)
+    rendered = RENDERERS[fmt](result)
+    verdict = result["data"]["verdict"]
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(rendered)
+        try:
+            with open(args.output, "w") as f:
+                f.write(rendered)
+        except OSError as e:
+            print(f"error: cannot write output: {e}", file=sys.stderr)
+            sys.exit(2)
+        print(f"wrote {args.output}; {verdict}")
     else:
         print(rendered)
+        if fmt not in ("markdown", "json"):
+            print(verdict, file=sys.stderr)
+    sys.exit(0 if not result["data"]["findings"] else 1)
 
 
 if __name__ == "__main__":

@@ -17,7 +17,9 @@ Usage:
 Scores are lexical (word overlap, ROUGE-L), not semantic: a paraphrased but correct answer
 scores low and a fluent answer that copies context words scores high. Use them to triage,
 then read the flagged answers.
-Exit codes: 0 ok, 1 average faithfulness below --min-faithfulness, 2 bad input.
+Exit codes: 0 clean, 1 findings (an unsupported claim, a question with no usable context, a retrieval
+miss, or average faithfulness below --min-faithfulness), 2 unusable input (missing or empty file,
+bad JSON, wrong shape, no answers to score). --format json (alias --json) prints one JSON document.
 """
 
 import argparse
@@ -66,6 +68,8 @@ class AnswerEvaluation:
 class RAGEvaluationReport:
     """Complete RAG evaluation report"""
     total_questions: int
+    answered_questions: int
+    unanswered_ids: List[str]
     avg_context_relevance: float
     avg_faithfulness: float
     avg_groundedness: float
@@ -339,14 +343,14 @@ def generate_recommendations(report: RAGEvaluationReport) -> List[str]:
         )
 
     retrieval = report.retrieval_metrics
-    if retrieval.get('precision_at_k', 0) < 0.7:
+    if retrieval.get('lexical_precision_at_k', 0) < 0.7:
         recommendations.append(
-            "Retrieval precision is low. Consider: re-ranking retrieved documents, "
+            "Lexical retrieval precision is low (heuristic target 0.7). Consider: re-ranking retrieved documents, "
             "using cross-encoder for reranking, or adjusting similarity threshold."
         )
 
     if not recommendations:
-        recommendations.append("All metrics meet targets. Consider A/B testing new improvements.")
+        recommendations.append("All metrics meet the heuristic targets; confirm on a labelled eval set.")
 
     return recommendations
 
@@ -367,25 +371,34 @@ def evaluate_rag_system(
 
     questions_with_context = 0
 
-    for q_data in questions:
+    unanswered = []
+    ids_in_contexts = any(c.get('question_id') is not None or c.get('query_id') is not None for c in contexts)
+
+    for q_index, q_data in enumerate(questions):
         question = q_data.get('question', q_data.get('query', ''))
-        question_id = q_data.get('id', str(questions.index(q_data)))
+        question_id = str(q_data.get('id', q_index))
         answer = q_data.get('answer', q_data.get('response', ''))
         expected = q_data.get('expected', q_data.get('ground_truth', ''))
 
         # Find contexts for this question
         q_contexts = []
         for ctx in contexts:
-            if ctx.get('question_id') == question_id or ctx.get('query_id') == question_id:
+            if str(ctx.get('question_id', ctx.get('query_id'))) == question_id:
                 q_contexts.append(ctx.get('content', ctx.get('text', '')))
 
-        # If no specific contexts, use all contexts (for simple datasets)
-        if not q_contexts:
+        # Contexts without any question_id are a shared pool for every question. When the
+        # contexts are keyed by question_id, a question with no match has no context (reported).
+        if not q_contexts and not ids_in_contexts:
             q_contexts = [ctx.get('content', ctx.get('text', ''))
                         for ctx in contexts[:k]]
 
         if q_contexts:
             questions_with_context += 1
+        else:
+            issues.append({
+                'type': 'no_context', 'question_id': question_id, 'question': question[:100],
+                'fix': f'Retrieval returned nothing for "{question[:60]}": add a {{"question_id": "{question_id}", '
+                       '"content": ...}} entry or fix the retriever; until then the answer cannot be grounded.'})
 
         # Evaluate context relevance
         context_evals = []
@@ -395,6 +408,8 @@ def evaluate_rag_system(
             all_context_scores.append(eval_result.relevance_score)
 
         # Evaluate answer faithfulness
+        if not answer:
+            unanswered.append(question_id)
         if answer and q_contexts:
             answer_eval = evaluate_answer_faithfulness(question, answer, q_contexts, question_id)
             all_faithfulness_scores.append(answer_eval.faithfulness_score)
@@ -405,16 +420,25 @@ def evaluate_rag_system(
                 issues.append({
                     'type': 'unsupported_claim',
                     'question_id': question_id,
-                    'claims': answer_eval.unsupported_claims[:3]
+                    'claims': answer_eval.unsupported_claims[:3],
+                    'fix': 'Remove or source each quoted claim: the retrieved context does not state it '
+                           '(a number absent from the context counts as unsupported). Add "answer only from the '
+                           'provided context; say you do not know otherwise" to the generation prompt.'
                 })
 
         # Check for low relevance contexts
         low_relevance = [e for e in context_evals if e.relevance_score < 0.5]
-        if low_relevance:
+        if context_evals and len(low_relevance) == len(context_evals):
+            best = max(e.relevance_score for e in context_evals)
             issues.append({
-                'type': 'low_relevance',
+                'type': 'retrieval_miss', 'severity': 'note',
                 'question_id': question_id,
-                'contexts': [e.context_id for e in low_relevance]
+                'question': question[:100],
+                'best_relevance': best,
+                'contexts': [e.context_id for e in low_relevance],
+                'fix': f'Note (lexical overlap cannot see paraphrase, so this does not fail the run): no retrieved context reaches relevance 0.5 for "{question[:60]}" (best {best}). '
+                       'Check chunking and the query; missing question terms: '
+                       + ', '.join(sorted({t for e in context_evals for t in e.missing_terms})[:6])
             })
 
         if verbose:
@@ -429,18 +453,21 @@ def evaluate_rag_system(
     avg_context_relevance = sum(all_context_scores) / len(all_context_scores) if all_context_scores else 0
     avg_faithfulness = sum(all_faithfulness_scores) / len(all_faithfulness_scores) if all_faithfulness_scores else 0
     avg_groundedness = sum(all_groundedness_scores) / len(all_groundedness_scores) if all_groundedness_scores else 0
+    answered = len(all_faithfulness_scores)
     coverage = questions_with_context / len(questions) if questions else 0
 
-    # Simulated retrieval metrics (based on relevance scores)
+    # Lexical proxy: share of retrieved contexts whose word overlap with the question exceeds 0.5.
+    # No relevance labels are supplied, so this is not true Precision@K.
     high_relevance = sum(1 for s in all_context_scores if s > 0.5)
     retrieval_metrics = {
-        'precision_at_k': round(high_relevance / len(all_context_scores) if all_context_scores else 0, 3),
-        'estimated_recall': round(coverage, 3),
+        'lexical_precision_at_k': round(high_relevance / len(all_context_scores) if all_context_scores else 0, 3),
         'k': k
     }
 
     report = RAGEvaluationReport(
         total_questions=len(questions),
+        answered_questions=answered,
+        unanswered_ids=unanswered,
         avg_context_relevance=round(avg_context_relevance, 3),
         avg_faithfulness=round(avg_faithfulness, 3),
         avg_groundedness=round(avg_groundedness, 3),
@@ -465,27 +492,33 @@ def format_report(report: RAGEvaluationReport) -> str:
     lines.append("")
 
     lines.append(f"📊 SUMMARY")
-    lines.append(f"  Questions evaluated: {report.total_questions}")
+    lines.append(f"  Questions read: {report.total_questions} ({report.answered_questions} with an answer scored)")
+    if report.unanswered_ids:
+        lines.append(f"  No answer to score (skipped, not counted as 0): {', '.join(report.unanswered_ids)}")
     lines.append(f"  Coverage: {report.coverage:.1%}")
     lines.append("")
 
     lines.append("📈 RETRIEVAL METRICS")
-    lines.append(f"  Context Relevance:    {report.avg_context_relevance:.2f} {'✅' if report.avg_context_relevance >= 0.8 else '⚠️'} (target: >0.80)")
-    lines.append(f"  Precision@{report.retrieval_metrics.get('k', 5)}:         {report.retrieval_metrics.get('precision_at_k', 0):.2f}")
+    lines.append(f"  Context Relevance:    {report.avg_context_relevance:.2f} {'✅' if report.avg_context_relevance >= 0.8 else '⚠️'} (heuristic target >0.80)")
+    lines.append(f"  Lexical precision@{report.retrieval_metrics.get('k', 5)}:         {report.retrieval_metrics.get('lexical_precision_at_k', 0):.2f} (lexical proxy, no relevance labels)")
     lines.append("")
 
     lines.append("📝 GENERATION METRICS")
-    lines.append(f"  Answer Faithfulness:  {report.avg_faithfulness:.2f} {'✅' if report.avg_faithfulness >= 0.95 else '⚠️'} (target: >0.95)")
-    lines.append(f"  Groundedness:         {report.avg_groundedness:.2f} {'✅' if report.avg_groundedness >= 0.85 else '⚠️'} (target: >0.85)")
+    lines.append(f"  Answer Faithfulness:  {report.avg_faithfulness:.2f} {'✅' if report.avg_faithfulness >= 0.95 else '⚠️'} (heuristic target >0.95)")
+    lines.append(f"  Groundedness:         {report.avg_groundedness:.2f} {'✅' if report.avg_groundedness >= 0.85 else '⚠️'} (heuristic target >0.85)")
     lines.append("")
 
     if report.issues:
-        lines.append(f"⚠️ ISSUES FOUND ({len(report.issues)})")
+        lines.append(f"⚠️ ISSUES AND NOTES ({len(report.issues)})")
         for issue in report.issues[:10]:
             if issue['type'] == 'unsupported_claim':
-                lines.append(f"  Q{issue['question_id']}: {len(issue.get('claims', []))} unsupported claim(s)")
-            elif issue['type'] == 'low_relevance':
-                lines.append(f"  Q{issue['question_id']}: Low relevance contexts: {issue.get('contexts', [])}")
+                for claim in issue.get('claims', []):
+                    lines.append(f"  {issue['question_id']}: unsupported claim: \"{claim}\"")
+            elif issue['type'] == 'retrieval_miss':
+                lines.append(f"  {issue['question_id']}: retrieval miss for \"{issue['question']}\" (best relevance {issue['best_relevance']})")
+            else:
+                lines.append(f"  {issue['question_id']}: no context for \"{issue['question']}\"")
+            lines.append(f"    Fix: {issue['fix']}")
         if len(report.issues) > 10:
             lines.append(f"  ... and {len(report.issues) - 10} more issues")
         lines.append("")
@@ -532,11 +565,14 @@ contexts.json:
                         help='Exit 1 when average faithfulness is below this value (0-1)')
     parser.add_argument('--k', type=int, default=5, help='Number of top contexts to evaluate (default: 5)')
     parser.add_argument('--output', '-o', help='Output file for detailed report (JSON)')
-    parser.add_argument('--json', '-j', action='store_true', help='Output as JSON instead of text')
+    parser.add_argument('--format', choices=['text', 'json'], default='text', help='Output format (default: text)')
+    parser.add_argument('--json', '-j', action='store_true', help='Alias for --format json')
     parser.add_argument('--verbose', '-v', action='store_true', help='Include per-question details')
     parser.add_argument('--compare', help='Compare with baseline report JSON')
 
     args = parser.parse_args()
+    if args.json:
+        args.format = 'json'
 
     # Load input files
     contexts_path = Path(args.contexts)
@@ -567,33 +603,57 @@ contexts.json:
             print(f"error: {label} file is empty", file=sys.stderr)
             sys.exit(2)
 
+    if not any(str(q.get('answer', q.get('response', ''))).strip() for q in questions):
+        print("error: no question has an answer/response to score", file=sys.stderr)
+        sys.exit(2)
+    if not any(str(c.get('content', c.get('text', ''))).strip() for c in contexts):
+        print("error: no context has content/text", file=sys.stderr)
+        sys.exit(2)
+    if args.k < 1:
+        print("error: --k must be at least 1", file=sys.stderr)
+        sys.exit(2)
+
     # Run evaluation
     report = evaluate_rag_system(questions, contexts, k=args.k, verbose=args.verbose)
 
-    # Compare with baseline
+    gate_failed = args.min_faithfulness is not None and report.avg_faithfulness < args.min_faithfulness
+    comparison = None
     if args.compare:
-        baseline_path = Path(args.compare)
-        if baseline_path.exists():
-            baseline = json.loads(baseline_path.read_text())
-            print("\n📊 COMPARISON WITH BASELINE")
-            print(f"  Relevance:    {baseline.get('avg_context_relevance', 0):.2f} -> {report.avg_context_relevance:.2f}")
-            print(f"  Faithfulness: {baseline.get('avg_faithfulness', 0):.2f} -> {report.avg_faithfulness:.2f}")
-            print(f"  Groundedness: {baseline.get('avg_groundedness', 0):.2f} -> {report.avg_groundedness:.2f}")
-            print()
+        try:
+            baseline = json.loads(Path(args.compare).read_text(encoding='utf-8'))
+            comparison = {k: [baseline[k], getattr(report, k)]
+                          for k in ('avg_context_relevance', 'avg_faithfulness', 'avg_groundedness')}
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"error: --compare needs a report saved from a previous --format json run "
+                  f"(missing key or bad file: {e})", file=sys.stderr)
+            sys.exit(2)
 
-    # Output
-    if args.json:
-        print(json.dumps(asdict(report), indent=2))
+    n_findings = sum(1 for i in report.issues if i.get('severity') != 'note') + int(gate_failed)
+    findings = n_findings > 0
+    verdict = f"FIX {n_findings} issue(s)" if findings else "PASS"
+    if args.format == 'json':
+        out = asdict(report)
+        out['verdict'] = verdict
+        if comparison:
+            out['comparison_baseline_to_now'] = comparison
+        if gate_failed:
+            out['gate'] = f"avg_faithfulness {report.avg_faithfulness} < --min-faithfulness {args.min_faithfulness}"
+        print(json.dumps(out, indent=2))
     else:
         print(format_report(report))
+        if comparison:
+            print("Comparison (baseline -> now)")
+            for k, (a, b) in comparison.items():
+                print(f"  {k}: {a:.2f} -> {b:.2f}")
+        if gate_failed:
+            print(f"Gate: average faithfulness {report.avg_faithfulness} is below --min-faithfulness {args.min_faithfulness}")
+        print(verdict)
 
-    # Save to file
     if args.output:
         Path(args.output).write_text(json.dumps(asdict(report), indent=2))
-        print(f"\nDetailed report saved to {args.output}", file=sys.stderr)
+        print(f"Detailed report saved to {args.output}", file=sys.stderr)
 
-    # Gate: below the faithfulness floor means answers make claims the contexts do not support
-    if args.min_faithfulness is not None and report.avg_faithfulness < args.min_faithfulness:
+    if findings:
         sys.exit(1)
 
 

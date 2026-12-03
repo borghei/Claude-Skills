@@ -453,7 +453,7 @@ Flag a context review when:
 
 ## Success Criteria
 
-- Context completeness score above 80% on context_completeness_checker.py (all 12 sections present with minimum depth)
+- `context_completeness_checker.py` prints PASS (all 12 sections present with minimum depth)
 - Every positioning claim traceable to specific customer feedback or data source
 - Customer language section contains 10+ verbatim quotes (not paraphrased summaries)
 - Context document reviewed and updated at least quarterly, with change log
@@ -477,6 +477,42 @@ Flag a context review when:
 
 | Script | Purpose | Usage |
 |--------|---------|-------|
-| `scripts/icp_fit_scorer.py` | Score prospects against ICP criteria with A/B/C/D grading | `python scripts/icp_fit_scorer.py prospects.json --icp icp_config.json --demo` |
-| `scripts/competitive_landscape_mapper.py` | Map competitive positioning, features, pricing, and identify gaps | `python scripts/competitive_landscape_mapper.py competitors.json --demo` |
-| `scripts/context_completeness_checker.py` | Audit marketing context document for missing or thin sections | `python scripts/context_completeness_checker.py context.md --json` |
+| `scripts/context_completeness_checker.py` | Report missing, empty (placeholder-only) or thin sections of a context doc, with a starter block per gap | `python3 scripts/context_completeness_checker.py assets/flawed_context.md` |
+| `scripts/icp_fit_scorer.py` | Check prospects against an ICP you supply: per-criterion match, miss or missing, with a fix | `python3 scripts/icp_fit_scorer.py assets/flawed_prospects.json --icp assets/sample_icp.json` |
+| `scripts/competitive_landscape_mapper.py` | Feature gaps, unique features, price position and missing data across competitors | `python3 scripts/competitive_landscape_mapper.py assets/flawed_competitors.json` |
+
+All three take `--format text|json` (`--json` still works) and exit `0` clean, `1` findings, `2` unusable input
+(missing, empty or unreadable file, invalid JSON, wrong shape; one-line message on stderr, never a traceback).
+`icp_fit_scorer.py` and `competitive_landscape_mapper.py` also accept `--demo`, which runs built-in sample data and
+labels the output `DEMO DATA`.
+
+- **Checker:** markdown sections are found by heading only (`## Brand Voice`); text under deeper subheadings counts
+  toward its parent. Words inside `[bracketed placeholders]` are not content. Minimum word counts are an internal
+  heuristic. JSON input uses one key per section (`brand_voice`, `proof_points`, ...). The 12 section names are listed
+  in the script.
+- **ICP scorer:** no built-in ICP; pass `--icp`. Criteria are `{"min","max","weight"}` ranges or `{"values","weight"}`
+  lists, grouped by category (see `assets/sample_icp.json`). A missing prospect field is reported as `missing` and left
+  out of the fit percentage; a prospect with under half of the ICP weight observable is `UNSCORED`, not graded.
+  `--min-fit` (default 60) is a heuristic threshold.
+- **Competitive mapper:** input needs `our_product` and `competitors` (see `assets/sample_competitors.json`). Features
+  match as exact lowercase strings, so use the same wording for every player. `tier` is `direct`, `adjacent` or
+  `status_quo`. Mixed currencies are flagged rather than compared.
+
+### Example
+
+```
+$ python3 scripts/context_completeness_checker.py assets/flawed_context.md
+Read assets/flawed_context.md: 0/12 sections substantive
+
+  [THIN   ] product_overview (4/50 words)
+  [THIN   ] target_audience (4/75 words)
+  [MISSING] buyer_personas (0/100 words)
+  ...
+Findings (highest weight first):
+- product_overview: heading "Product Overview" has 4 words, minimum 50 (internal heuristic)
+  Fix: Add description, category, product type, business model, pricing using real customer or product facts. Starter:
+       ## Product Overview
+       - One-line description: <what it is>
+...
+FIX 12 sections
+```

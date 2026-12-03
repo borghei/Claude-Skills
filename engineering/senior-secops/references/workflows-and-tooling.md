@@ -10,13 +10,13 @@ Scan source code for security vulnerabilities including hardcoded secrets, SQL i
 
 ```bash
 # Scan project for security issues
-python scripts/security_scanner.py /path/to/project
+python3 scripts/security_scanner.py /path/to/project
 
 # Filter by severity
-python scripts/security_scanner.py /path/to/project --severity high
+python3 scripts/security_scanner.py /path/to/project --severity high
 
 # JSON output for CI/CD
-python scripts/security_scanner.py /path/to/project --json --output report.json
+python3 scripts/security_scanner.py /path/to/project --json --output report.json
 ```
 
 **Detects:**
@@ -32,13 +32,13 @@ Scan dependencies for known CVEs across npm, Python, and Go ecosystems.
 
 ```bash
 # Assess project dependencies
-python scripts/vulnerability_assessor.py /path/to/project
+python3 scripts/vulnerability_assessor.py /path/to/project
 
 # Critical/high only
-python scripts/vulnerability_assessor.py /path/to/project --severity high
+python3 scripts/vulnerability_assessor.py /path/to/project --severity high
 
 # Export vulnerability report
-python scripts/vulnerability_assessor.py /path/to/project --json --output vulns.json
+python3 scripts/vulnerability_assessor.py /path/to/project --json --output vulns.json
 ```
 
 **Scans:**
@@ -50,7 +50,7 @@ python scripts/vulnerability_assessor.py /path/to/project --json --output vulns.
 - CVE IDs with CVSS scores
 - Affected package versions
 - Fixed versions for remediation
-- Overall risk score (0-100)
+- Fix version per vulnerable pin and the skipped (unpinned) entries
 
 ### 3. Compliance Checker
 
@@ -58,16 +58,16 @@ Verify security compliance against SOC 2, PCI-DSS, HIPAA, and GDPR frameworks.
 
 ```bash
 # Check all frameworks
-python scripts/compliance_checker.py /path/to/project
+python3 scripts/compliance_checker.py /path/to/project
 
 # Specific framework
-python scripts/compliance_checker.py /path/to/project --framework soc2
-python scripts/compliance_checker.py /path/to/project --framework pci-dss
-python scripts/compliance_checker.py /path/to/project --framework hipaa
-python scripts/compliance_checker.py /path/to/project --framework gdpr
+python3 scripts/compliance_checker.py /path/to/project --framework soc2
+python3 scripts/compliance_checker.py /path/to/project --framework pci-dss
+python3 scripts/compliance_checker.py /path/to/project --framework hipaa
+python3 scripts/compliance_checker.py /path/to/project --framework gdpr
 
 # Export compliance report
-python scripts/compliance_checker.py /path/to/project --json --output compliance.json
+python3 scripts/compliance_checker.py /path/to/project --json --output compliance.json
 ```
 
 **Verifies:**
@@ -86,18 +86,18 @@ Complete security assessment of a codebase.
 
 ```bash
 # Step 1: Scan for code vulnerabilities
-python scripts/security_scanner.py . --severity medium
+python3 scripts/security_scanner.py . --severity medium
 
 # Step 2: Check dependency vulnerabilities
-python scripts/vulnerability_assessor.py . --severity high
+python3 scripts/vulnerability_assessor.py . --severity high
 
 # Step 3: Verify compliance controls
-python scripts/compliance_checker.py . --framework all
+python3 scripts/compliance_checker.py . --framework all
 
 # Step 4: Generate combined report
-python scripts/security_scanner.py . --json --output security.json
-python scripts/vulnerability_assessor.py . --json --output vulns.json
-python scripts/compliance_checker.py . --json --output compliance.json
+python3 scripts/security_scanner.py . --json --output security.json
+python3 scripts/vulnerability_assessor.py . --json --output vulns.json
+python3 scripts/compliance_checker.py . --json --output compliance.json
 ```
 
 ### Workflow 2: CI/CD Security Gate
@@ -207,13 +207,13 @@ PHASE 5: POST-INCIDENT (24-72 hours)
 | `target` | Directory or file to scan |
 | `--severity, -s` | Minimum severity: critical, high, medium, low |
 | `--verbose, -v` | Show files as they're scanned |
-| `--json` | Output results as JSON |
+| `--format text\|json` | Output format (default text); `--json` is an alias |
 | `--output, -o` | Write results to file |
 
 **Exit Codes:**
 - `0`: No critical/high findings
 - `1`: Critical or high findings
-- `2`: Bad input (target not found)
+- `2`: Bad input (target not found, or no files to read)
 
 ### vulnerability_assessor.py
 
@@ -222,13 +222,13 @@ PHASE 5: POST-INCIDENT (24-72 hours)
 | `target` | Directory containing dependency files |
 | `--severity, -s` | Minimum severity: critical, high, medium, low |
 | `--verbose, -v` | Show files as they're scanned |
-| `--json` | Output results as JSON |
+| `--format text\|json` | Output format (default text); `--json` is an alias |
 | `--output, -o` | Write results to file |
 
 **Exit Codes:**
 - `0`: No critical/high findings
 - `1`: Critical or high findings
-- `2`: Bad input (target not found)
+- `2`: Bad input (target not found, or no files to read)
 
 ### compliance_checker.py
 
@@ -237,13 +237,13 @@ PHASE 5: POST-INCIDENT (24-72 hours)
 | `target` | Directory to check |
 | `--framework, -f` | Framework: soc2, pci-dss, hipaa, gdpr, all |
 | `--verbose, -v` | Show checks as they run |
-| `--json` | Output results as JSON |
+| `--format text\|json` | Output format (default text); `--json` is an alias |
 | `--output, -o` | Write results to file |
 
 **Exit Codes:**
-- `0`: Code-evidence score 70% or higher
-- `1`: Score below 70% (NON_COMPLIANT / CRITICAL_GAPS)
-- `2`: Bad input (target not found)
+- `0`: every control has code evidence
+- `1`: at least one control has no code evidence
+- `2`: Bad input (target not found, or no files to read)
 
 ## Tool Reference (detailed)
 
@@ -254,7 +254,7 @@ PHASE 5: POST-INCIDENT (24-72 hours)
 **Usage:**
 
 ```bash
-python scripts/security_scanner.py <target> [options]
+python3 scripts/security_scanner.py <target> [options]
 ```
 
 **Flags:**
@@ -264,20 +264,20 @@ python scripts/security_scanner.py <target> [options]
 | `target` | -- | positional | *(required)* | Directory or file to scan |
 | `--severity` | `-s` | choice | `low` | Minimum severity to report: `critical`, `high`, `medium`, `low`, `info` |
 | `--verbose` | `-v` | flag | off | Print each file path as it is scanned |
-| `--json` | -- | flag | off | Output results as JSON (to stdout or combined with `--output`) |
+| `--format` | -- | text/json | text | Output format; `--json` is an alias (stdout is pure JSON) |
 | `--output` | `-o` | string | -- | Write results to the specified file path |
 
 **Example:**
 
 ```bash
 # Scan current directory for high and critical findings, export JSON
-python scripts/security_scanner.py . --severity high --json --output security-report.json
+python3 scripts/security_scanner.py . --severity high --json --output security-report.json
 ```
 
 **Output Formats:**
 
 - **Human-readable (default):** Prints a summary table with severity counts and the top 5 findings including file path, line number, and description.
-- **JSON (`--json`):** Full structured report with `status`, `files_scanned`, `scan_duration_seconds`, `total_findings`, `severity_counts`, and a `findings` array. Each finding includes `rule_id`, `severity`, `category`, `title`, `description`, `file_path`, `line_number`, `code_snippet`, and `recommendation`.
+- **JSON (`--json`):** Full structured report with `status`, `files_scanned`, `scan_duration_seconds`, `total_findings`, `severity_counts`, and a `findings` array. Each finding includes `rule_id`, `severity`, `category`, `title`, `description`, `file_path`, `line_number`, `code_snippet` (secrets partly redacted), `recommendation`, and a concrete `fix`; plus `verdict` and `next_actions`.
 
 **Exit Codes:** `0` = no critical/high findings, `1` = critical or high findings present, `2` = bad input.
 
@@ -288,7 +288,7 @@ python scripts/security_scanner.py . --severity high --json --output security-re
 **Usage:**
 
 ```bash
-python scripts/vulnerability_assessor.py <target> [options]
+python3 scripts/vulnerability_assessor.py <target> [options]
 ```
 
 **Flags:**
@@ -298,20 +298,20 @@ python scripts/vulnerability_assessor.py <target> [options]
 | `target` | -- | positional | *(required)* | Directory containing dependency files |
 | `--severity` | `-s` | choice | `low` | Minimum severity to report: `critical`, `high`, `medium`, `low` |
 | `--verbose` | `-v` | flag | off | Print each dependency file path as it is scanned |
-| `--json` | -- | flag | off | Output results as JSON (to stdout or combined with `--output`) |
+| `--format` | -- | text/json | text | Output format; `--json` is an alias (stdout is pure JSON) |
 | `--output` | `-o` | string | -- | Write results to the specified file path |
 
 **Example:**
 
 ```bash
 # Assess dependencies, show only critical vulnerabilities
-python scripts/vulnerability_assessor.py /path/to/project --severity critical --verbose
+python3 scripts/vulnerability_assessor.py /path/to/project --severity critical --verbose
 ```
 
 **Output Formats:**
 
-- **Human-readable (default):** Prints a summary with files scanned, packages scanned, risk score (0-100), risk level (NONE/LOW/MEDIUM/HIGH/CRITICAL), severity counts, and the top 5 vulnerabilities sorted by CVSS score.
-- **JSON (`--json`):** Full structured report with `status`, `target`, `files_scanned`, `packages_scanned`, `scan_duration_seconds`, `total_vulnerabilities`, `risk_score`, `risk_level`, `severity_counts`, and a `vulnerabilities` array. Each vulnerability includes `cve_id`, `package`, `installed_version`, `fixed_version`, `severity`, `cvss_score`, `description`, `ecosystem`, and `recommendation`.
+- **Human-readable (default):** Prints a summary with files scanned, packages scanned, severity counts, every vulnerable pin sorted by CVSS with its fix, the unpinned entries it could not check, and a PASS / FIX verdict line. There is no risk score: it could not discriminate.
+- **JSON (`--json`):** Full structured report with `status`, `target`, `files_scanned`, `packages_scanned`, `scan_duration_seconds`, `total_vulnerabilities`, `severity_counts`, `skipped`, `advisory_source`, `verdict`, `next_actions`, and a `vulnerabilities` array. Each vulnerability includes `cve_id`, `package`, `installed_version`, `fixed_version`, `severity`, `cvss_score`, `description`, `ecosystem`, and `recommendation`.
 
 **Exit Codes:** `0` = no critical/high vulnerabilities, `1` = critical or high vulnerabilities present, `2` = bad input.
 
@@ -322,7 +322,7 @@ python scripts/vulnerability_assessor.py /path/to/project --severity critical --
 **Usage:**
 
 ```bash
-python scripts/compliance_checker.py <target> [options]
+python3 scripts/compliance_checker.py <target> [options]
 ```
 
 **Flags:**
@@ -332,20 +332,20 @@ python scripts/compliance_checker.py <target> [options]
 | `target` | -- | positional | *(required)* | Directory to check for compliance |
 | `--framework` | `-f` | choice | `all` | Compliance framework: `soc2`, `pci-dss`, `hipaa`, `gdpr`, `all` |
 | `--verbose` | `-v` | flag | off | Print each framework check as it runs |
-| `--json` | -- | flag | off | Output results as JSON (to stdout or combined with `--output`) |
+| `--format` | -- | text/json | text | Output format; `--json` is an alias (stdout is pure JSON) |
 | `--output` | `-o` | string | -- | Write results to the specified file path |
 
 **Example:**
 
 ```bash
 # Check SOC 2 compliance and export report
-python scripts/compliance_checker.py . --framework soc2 --json --output soc2-report.json
+python3 scripts/compliance_checker.py . --framework soc2 --json --output soc2-report.json
 ```
 
 **Output Formats:**
 
-- **Human-readable (default):** Prints compliance score as a percentage with level (COMPLIANT/PARTIALLY_COMPLIANT/NON_COMPLIANT/CRITICAL_GAPS), a passed/failed/warning/N/A breakdown, and the top 5 failed controls with severity and remediation recommendations.
-- **JSON (`--json`):** Full structured report with `status`, `target`, `framework`, `scan_duration_seconds`, `compliance_score`, `compliance_level`, `summary` (passed/failed/warnings/not_applicable/total), and a `controls` array. Each control includes `control_id`, `framework`, `category`, `title`, `description`, `status`, `evidence`, `recommendation`, and `severity`.
+- **Human-readable (default):** Prints an evidence-coverage percentage (heuristic, no compliance label), a passed/failed/partial breakdown, every failed or partial control with the number of files searched and the fix, and a verdict line.
+- **JSON (`--json`):** Full structured report with `status`, `target`, `framework`, `scan_duration_seconds`, `files_searched`, `evidence_coverage_pct`, `verdict`, `next_actions`, `summary` (passed/failed/warnings/not_applicable/total), and a `controls` array. Each control includes `control_id`, `framework`, `category`, `title`, `description`, `status`, `evidence`, `recommendation`, and `severity`.
 
 **Exit Codes:** `0` = code-evidence score 70%+, `1` = below 70%, `2` = bad input.
 

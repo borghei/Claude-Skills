@@ -1,6 +1,6 @@
 # Installation Guide - AI Skills Library
 
-Complete installation guide for all 403 production-ready skills across 21 domains, 973 Python tools, 76 agents, 26 slash commands, 21 compound sub-skills, 18 compliance frameworks and 6 CI/CD workflows. Works with Claude Code, Claude.ai, Cursor, Copilot, Codex, Gemini CLI, Windsurf, Cline, Aider, Goose, ChatGPT and more.
+Complete installation guide for all 403 production-ready skills across 21 domains, 1,044 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 18 compliance frameworks and 6 CI/CD workflows. Works with Claude Code, Claude.ai, Cursor, Copilot, Codex, Gemini CLI, Windsurf, Cline, Aider, Goose, ChatGPT and more.
 
 ## Table of Contents
 
@@ -50,7 +50,7 @@ This does not sync to Claude Desktop or the API.
 ```bash
 # In Claude Code, run:
 /plugin marketplace add borghei/Claude-Skills
-/plugin install marketings@claude-code-skills
+/plugin install marketing-skills@claude-code-skills
 ```
 
 Native integration with automatic updates and version management.
@@ -74,20 +74,20 @@ Skills install to `~/.codex/skills/`. See [OpenAI Codex Installation](#openai-co
 ```bash
 git clone https://github.com/borghei/Claude-Skills.git
 cd Claude-Skills
-python scripts/skill-installer.py install senior-fullstack --agent windsurf
+python3 scripts/skill-installer.py install senior-fullstack --agent project
 ```
 
-Windsurf auto-detects the `.windsurfrules` config file from the project root.
+The skill lands in `.skills/senior-fullstack/`. Add a line to your project's `.windsurfrules` telling Windsurf to read `.skills/senior-fullstack/SKILL.md`.
 
 ### For Cline Users
 
 ```bash
 git clone https://github.com/borghei/Claude-Skills.git
 cd Claude-Skills
-python scripts/skill-installer.py install senior-fullstack --agent cline
+python3 scripts/skill-installer.py install senior-fullstack --agent project
 ```
 
-Cline auto-detects the `.clinerules` config file from the project root.
+The skill lands in `.skills/senior-fullstack/`. Add a line to your project's `.clinerules` telling Cline to read `.skills/senior-fullstack/SKILL.md`.
 
 ### For Aider Users
 
@@ -95,7 +95,7 @@ Cline auto-detects the `.clinerules` config file from the project root.
 git clone https://github.com/borghei/Claude-Skills.git
 cd Claude-Skills
 # Aider reads AGENTS.md automatically
-python scripts/skill-installer.py list
+python3 scripts/skill-installer.py list
 ```
 
 ### For All Other Agents (Goose, Jules, RooCode, etc.)
@@ -123,27 +123,27 @@ Install **one skill per domain group** into your project with built-in auto-upda
 
 ```bash
 # List all 403 skills across 21 domains
-python scripts/skill-installer.py list
+python3 scripts/skill-installer.py list
 
 # List skills in a specific group
-python scripts/skill-installer.py list --group engineering
-python scripts/skill-installer.py list --group marketing
-python scripts/skill-installer.py list --group ra-qm-team
+python3 scripts/skill-installer.py list --group engineering
+python3 scripts/skill-installer.py list --group marketing
+python3 scripts/skill-installer.py list --group ra-qm-team
 ```
 
 ### Install a Skill
 
 ```bash
 # Install to generic .skills/ directory (default)
-python scripts/skill-installer.py install content-creator
+python3 scripts/skill-installer.py install content-creator
 
 # Install to a specific agent
-python scripts/skill-installer.py install senior-fullstack --agent claude
-python scripts/skill-installer.py install ceo-advisor --agent cursor
-python scripts/skill-installer.py install product-manager-toolkit --agent vscode
+python3 scripts/skill-installer.py install senior-fullstack --agent claude
+python3 scripts/skill-installer.py install ceo-advisor --agent cursor
+python3 scripts/skill-installer.py install product-manager-toolkit --agent vscode
 
 # Install with auto-update enabled
-python scripts/skill-installer.py install senior-devops --agent claude --auto-update
+python3 scripts/skill-installer.py install senior-devops --agent claude --auto-update
 ```
 
 **One-per-group policy:** By default, you can install one skill per domain group (e.g., one from `engineering`, one from `marketing`). Use `--force` to override.
@@ -152,24 +152,24 @@ python scripts/skill-installer.py install senior-devops --agent claude --auto-up
 
 ```bash
 # Update all skills with auto-update enabled
-python scripts/skill-installer.py update
+python3 scripts/skill-installer.py update
 
 # Update a specific skill (even without auto-update)
-python scripts/skill-installer.py update content-creator
+python3 scripts/skill-installer.py update content-creator
 ```
 
 ### Check Status
 
 ```bash
 # Show all installed skills
-python scripts/skill-installer.py status
-python scripts/skill-installer.py status --agent claude
+python3 scripts/skill-installer.py status
+python3 scripts/skill-installer.py status --agent claude
 ```
 
 ### Remove a Skill
 
 ```bash
-python scripts/skill-installer.py uninstall content-creator
+python3 scripts/skill-installer.py uninstall content-creator
 ```
 
 ### Available Domain Groups
@@ -210,7 +210,7 @@ This adds the skills library to your available marketplaces.
 # Install by domain — one plugin per domain (skill counts as of September 2026)
 /plugin install pm-skills@claude-code-skills                   # 74 project management skills
 /plugin install engineering-advanced-skills@claude-code-skills # 91 engineering skills
-/plugin install marketings@claude-code-skills                  # 41 marketing skills
+/plugin install marketing-skills@claude-code-skills                  # 41 marketing skills
 /plugin install c-level-skills@claude-code-skills              # 31 C-level advisory skills
 /plugin install ra-qm-skills@claude-code-skills                # 27 regulatory/quality skills
 /plugin install business-growth-skills@claude-code-skills      # 21 business & growth skills
@@ -248,14 +248,14 @@ npx @borghei/claude-skills add ai-content-disclosure
 /plugin update
 
 # Update specific plugin
-/plugin update marketings
+/plugin update marketing-skills
 ```
 
 ### Remove Skills
 
 ```bash
 # Remove specific plugin
-/plugin remove marketings
+/plugin remove marketing-skills
 
 # Remove marketplace
 /plugin marketplace remove claude-code-skills
@@ -462,10 +462,10 @@ Keep your installed skills up to date automatically.
 git pull origin main
 
 # Update all skills with auto-update enabled
-python scripts/skill-installer.py update
+python3 scripts/skill-installer.py update
 
 # Update a specific skill
-python scripts/skill-installer.py update senior-fullstack --agent claude
+python3 scripts/skill-installer.py update senior-fullstack --agent claude
 ```
 
 ### Method 2: GitHub Action (CI/CD)
@@ -488,7 +488,7 @@ jobs:
       - run: |
           git clone https://github.com/borghei/Claude-Skills.git /tmp/claude-skills
           cd /tmp/claude-skills
-          python scripts/skill-installer.py update --agent project
+          python3 scripts/skill-installer.py update --agent project
 ```
 
 ### Method 3: Git Submodule
@@ -605,16 +605,16 @@ cp -r engineering .github/skills/
 
 ```bash
 # Test marketing tools
-python marketing/content-creator/scripts/brand_voice_analyzer.py --help
-python marketing/content-creator/scripts/seo_optimizer.py --help
+python3 marketing/content-creator/scripts/brand_voice_analyzer.py --help
+python3 marketing/content-creator/scripts/seo_optimizer.py --help
 
 # Test C-level tools
-python c-level-advisor/cto-advisor/scripts/tech_debt_analyzer.py --help
-python c-level-advisor/ceo-advisor/scripts/strategy_analyzer.py --help
+python3 c-level-advisor/cto-advisor/scripts/tech_debt_analyzer.py --help
+python3 c-level-advisor/ceo-advisor/scripts/strategy_analyzer.py --help
 
 # Test product tools
-python product-team/product-manager-toolkit/scripts/rice_prioritizer.py --help
-python product-team/ui-design-system/scripts/design_token_generator.py --help
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py --help
+python3 product-team/ui-design-system/scripts/design_token_generator.py --help
 ```
 
 ---
@@ -665,10 +665,10 @@ ls ~/.config/goose/skills/
 echo "Sample content for analysis" > test-article.txt
 
 # Run brand voice analysis
-python ~/.claude/skills/content-creator/scripts/brand_voice_analyzer.py test-article.txt
+python3 ~/.claude/skills/content-creator/scripts/brand_voice_analyzer.py test-article.txt
 
 # Run SEO optimization
-python ~/.claude/skills/content-creator/scripts/seo_optimizer.py test-article.txt "sample keyword"
+python3 ~/.claude/skills/content-creator/scripts/seo_optimizer.py test-article.txt "sample keyword"
 ```
 
 ---
@@ -852,7 +852,7 @@ git clone https://github.com/borghei/Claude-Skills.git
 cd claude-skills
 
 # Generate symlinks (if not already present)
-python scripts/sync-codex-skills.py
+python3 scripts/sync-codex-skills.py
 
 # Install all skills to ~/.codex/skills/
 ./scripts/codex-install.sh
@@ -875,7 +875,7 @@ git clone https://github.com/borghei/Claude-Skills.git
 cd claude-skills
 
 REM Generate structure (if not already present)
-python scripts\sync-codex-skills.py
+python3 scripts\sync-codex-skills.py
 
 REM Install all skills to %USERPROFILE%\.codex\skills\
 scripts\codex-install.bat
@@ -964,5 +964,5 @@ See `.codex/skills-index.json` for the complete manifest with descriptions.
 ---
 
 **Last Updated:** December 2026
-**Skills Version:** 4.17.1 (403 production skills, 973 Python tools, 76 agents, 26 slash commands, 21 compound sub-skills, 6 CI/CD workflows)
+**Skills Version:** 5.0.0 (403 production skills, 1,044 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 6 CI/CD workflows)
 **Universal Installer:** [Agent Skills CLI](https://github.com/Karanjot786/agent-skills-cli)

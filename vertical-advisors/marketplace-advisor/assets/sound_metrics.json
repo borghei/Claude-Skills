@@ -1,0 +1,15 @@
+{
+  "market_unit": "Bay Area food delivery (sound)",
+  "active_supply_units": 1200,
+  "active_demand_units": 18000,
+  "transactions_per_period": 45000,
+  "period_days": 30,
+  "fill_rate_pct": 88.0,
+  "search_to_purchase_pct": 12.0,
+  "buyer_repeat_rate_90d_pct": 55.0,
+  "supplier_retention_90d_pct": 78.0,
+  "take_rate_pct": 22.0,
+  "blended_supplier_margin_pct": 15.0,
+  "gmv_per_period": 6800000.0,
+  "_comment": "Sound sample: every check passes."
+}

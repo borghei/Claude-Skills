@@ -1,20 +1,59 @@
 ---
 name: data-scientist
 description: >
-  Data science across machine learning, statistical modeling, and
-  experimentation. Use when selecting ML algorithms, engineering features,
-  designing A/B tests, evaluating model performance, or building predictive
-  pipelines.
+  Experiment design and A/B readouts (sample size, sample-ratio and contamination
+  checks, tests with intervals), feature screening for leakage, model evaluation
+  against a no-skill baseline, and fair experiment comparison. Use when sizing or
+  reading out an A/B test, choosing features, judging a model from its
+  predictions, or picking between training runs.
 license: MIT + Commons Clause
 metadata:
-  version: 1.0.0
+  version: 2.0.0
   author: borghei
   category: data-analytics
   domain: data-science
-  updated: 2026-03-31
+  updated: 2026-12-03
   tags: [data-science, machine-learning, statistics, modeling, analytics]
 ---
 # Data Scientist
+
+## What you get
+
+Point it at your per-user A/B export; get told whether the result can be trusted before you read the lift.
+
+**Before** (`assets/flawed_ab_test.csv`, 3,795 rows, planned 50/50 split):
+
+```
+user_id,variant,converted,revenue
+u10400,control,0,0
+u13925,treatment,0,0
+```
+
+**After running `hypothesis_tester.py abtest`** (exit 1):
+
+```
+FIX 3 issue(s) before using this result
+Sample ratio check: observed {'control': 2000, 'treatment': 1795}, expected [1897.5, 1897.5], chi-square 11.074, p=0.0009
+- treatment vs control: UNRELIABLE until the findings below are fixed. Significant: difference 0.03939 (95% CI 0.018589 to 0.060191) …
+
+1. [high] CROSS_ARM_UNITS
+   Problem:  35 user_id(s) appear in more than one arm, e.g. 'u11468' in control (line 54), treatment (line 2290)
+   Fix:      Assignment leaked. Drop these 35 units from every arm (or keep only their first exposure) and find the bucketing bug before trusting any result.
+```
+
+The "significant" lift is not believable until the bucketing bug is fixed. On the clean `assets/sound_ab_test.csv` the same command prints `PASS: test ran; treatment vs control: significant at alpha 0.05 (p=0.0084)`, exit 0.
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/hypothesis_tester.py abtest --file assets/flawed_ab_test.csv --group-col variant --metric-col converted --unit-col user_id
+python3 scripts/hypothesis_tester.py sample-size --baseline 0.08 --mde 0.10 --daily-traffic 4000
+python3 scripts/model_evaluator.py --file assets/flawed_predictions.csv
+```
+
+For the whole job end to end, use the `cs-data-scientist` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-data-scientist`).
+
+---
 
 The agent operates as a senior data scientist, selecting algorithms, engineering features, designing experiments, evaluating models, and translating predictions into business impact.
 
@@ -36,7 +75,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. **Engineer features** -- Create numerical transforms (log, binning), encode categoricals (one-hot, target, frequency), extract time components (hour, day-of-week, cyclical sin/cos). Select top features via importance, mutual information, or RFE.
 4. **Select and train models** -- Use the algorithm selection matrix below. Start simple (logistic/linear regression), then add complexity (Random Forest, XGBoost, neural nets) only if needed. Use cross-validation.
 5. **Evaluate rigorously** -- Report classification metrics (accuracy, precision, recall, F1, AUC-ROC) or regression metrics (MAE, RMSE, R-squared, MAPE). Compare against a baseline. Check for overfitting (train vs. test gap).
-6. **Communicate results** -- Present business impact (e.g., "model reduces false positives by 30%, saving $500K/yr"). Recommend deployment path or next experiment.
+6. **Communicate results** -- Present business impact (e.g., "cuts false positives by X%, worth $Y per year at current volume", with X and Y computed from the evaluation). Recommend deployment path or next experiment.
 
 ## Algorithm Selection Matrix
 
@@ -121,40 +160,19 @@ def evaluate_regressor(y_true, y_pred) -> dict:
 
 ## A/B Test Design and Analysis
 
-**Sample size calculation:**
-```python
-from scipy import stats
-import numpy as np
+Size the test before it starts, then read it out from the per-user export, not from a dashboard:
 
-def required_sample_size(baseline_rate: float, mde: float, alpha: float = 0.05, power: float = 0.8) -> int:
-    """Return required N per variant. mde is relative (e.g., 0.10 = 10% lift)."""
-    effect = baseline_rate * mde
-    z_a = stats.norm.ppf(1 - alpha / 2)
-    z_b = stats.norm.ppf(power)
-    p = baseline_rate
-    return int(np.ceil(2 * p * (1 - p) * (z_a + z_b) ** 2 / effect ** 2))
+```bash
+# Design: units per arm for an 8% baseline and a +10% relative lift, and how many days at 4,000 users/day
+python3 scripts/hypothesis_tester.py sample-size --baseline 0.08 --mde 0.10 --daily-traffic 4000
+# -> 18872 per group (37744 total), 10 days
 
-# Example: baseline 5% conversion, detect 10% relative lift
-# >>> required_sample_size(0.05, 0.10)  -> ~62,214 per variant
+# Readout: one row per user with the variant and the outcome
+python3 scripts/hypothesis_tester.py abtest --file assets/sound_ab_test.csv \
+  --group-col variant --metric-col converted --unit-col user_id
 ```
 
-**Result analysis:**
-```python
-def analyze_ab(control: np.ndarray, treatment: np.ndarray, alpha: float = 0.05) -> dict:
-    """Analyze A/B test with proportions z-test."""
-    n_c, n_t = len(control), len(treatment)
-    p_c, p_t = control.mean(), treatment.mean()
-    p_pool = (control.sum() + treatment.sum()) / (n_c + n_t)
-    se = np.sqrt(p_pool * (1 - p_pool) * (1/n_c + 1/n_t))
-    z = (p_t - p_c) / se
-    p_val = 2 * (1 - stats.norm.cdf(abs(z)))
-    return {
-        "control_rate": p_c, "treatment_rate": p_t,
-        "lift": (p_t - p_c) / p_c,
-        "p_value": p_val, "significant": p_val < alpha,
-        "ci_95": ((p_t - p_c) - 1.96 * se, (p_t - p_c) + 1.96 * se),
-    }
-```
+The readout checks the experiment before the result: sample-ratio mismatch (chi-square against the planned split, alarm at p < 0.001), users in more than one arm, users with several rows. Any of those makes the verdict `FIX` and marks the result *UNRELIABLE*. It then runs a two-proportion z test (0/1 outcome) or Welch's t test (numeric outcome) per variant, Bonferroni-adjusted when there are several variants, and reports the difference with its 95% interval and an effect size. A result is called significant only from that run; a non-significant result is reported as inconclusive with its interval, never as "no effect".
 
 ## Project Template
 
@@ -174,54 +192,81 @@ def analyze_ab(control: np.ndarray, treatment: np.ndarray, alpha: float = 0.05) 
 
 ## Scripts
 
+Standard library only; each reads the user's file or arguments. `scripts/stats_lib.py` (shared, not a command) holds exact t and chi-square distributions (regularized incomplete beta and gamma), so small samples get correct p-values.
+
 ```bash
-python scripts/experiment_tracker.py log --name "xgb_v2" --params '{"lr":0.1,"depth":6}' --metrics '{"f1":0.87,"auc":0.92}'
-python scripts/experiment_tracker.py list --sort-by f1 --top 5
-python scripts/experiment_tracker.py compare --ids 1 3 5 --json
-python scripts/hypothesis_tester.py ttest --file data.csv --col-a group_a --col-b group_b
-python scripts/hypothesis_tester.py proportion --successes-a 120 --trials-a 1000 --successes-b 145 --trials-b 1000
-python scripts/hypothesis_tester.py chi-square --file contingency.csv --json
-python scripts/feature_selector.py --file dataset.csv --target churn --top 10
-python scripts/feature_selector.py --file dataset.csv --target revenue --method correlation --json
+python3 scripts/hypothesis_tester.py abtest --file assets/sound_ab_test.csv --group-col variant --metric-col converted --unit-col user_id
+python3 scripts/hypothesis_tester.py proportion --successes-a 412 --trials-a 5000 --successes-b 471 --trials-b 5000
+python3 scripts/hypothesis_tester.py ttest --file assets/sample_paired.csv --col-a before --col-b after --paired
+python3 scripts/hypothesis_tester.py chi-square --file assets/sound_contingency.csv --format json
+python3 scripts/hypothesis_tester.py sample-size --baseline 0.08 --mde 0.10 --available-per-group 4000
+python3 scripts/feature_selector.py assets/flawed_churn.csv --target churned
+python3 scripts/model_evaluator.py assets/sound_predictions.csv --label-col y_true --score-col y_score --threshold 0.5
+python3 scripts/experiment_tracker.py log --log-file runs.json --name gbm_v2 --params '{"max_depth": 4}' --metrics '{"val_auc": 0.82}'
+python3 scripts/experiment_tracker.py compare --log-file assets/flawed_experiments.json --format json
 ```
 
-## Tool Reference
+| Tool | What it does | Findings it raises |
+|------|--------------|--------------------|
+| `hypothesis_tester.py` | `abtest` readout from a per-unit export; `proportion`, `ttest` (Welch or `--paired`), `chi-square` on a count table; `sample-size` for binary (`--baseline --mde`) or numeric (`--sd --mde-abs`) outcomes, with `--variants`, `--daily-traffic`, `--available-per-group`. All take `--alpha`, `--comparisons`, `--format`. | SAMPLE_RATIO_MISMATCH, CROSS_ARM_UNITS, REPEATED_UNITS, UNUSABLE_OUTCOME, SMALL_COUNTS, SMALL_SAMPLE, SMALL_EXPECTED_COUNTS (Cochran, 1954), INCOMPLETE_PAIRS, UNDERPOWERED (with the effect the available sample can detect) |
+| `feature_selector.py` | Ranks features by mutual information with the target (share of target entropy, Miller-Madow corrected), \|Pearson r\|, and single-feature accuracy vs the majority baseline | LEAKAGE, MISSINGNESS_LEAK, ID_LIKE, CONSTANT, HIGH_NULL, TARGET_MISSING; notes NEAR_CONSTANT, HIGH_CARDINALITY, WEAK_SIGNAL, IMBALANCED_TARGET |
+| `model_evaluator.py` | Classification: confusion matrix, accuracy vs majority baseline, precision/recall/F1, ROC-AUC with 95% CI (Hanley & McNeil, 1982), average precision, Brier vs base rate, calibration by quintile, F1-best threshold. Regression (`--task regression`): MAE, RMSE, R^2, bias, MAPE, mean-predictor MAE | BELOW_BASELINE, NO_SKILL, INVERTED_SCORES, SUSPICIOUSLY_PERFECT, WORSE_THAN_BASE_RATE, MISCALIBRATED, FEW_POSITIVES, WORSE_THAN_MEAN, BIASED; notes THRESHOLD, MAPE_ZEROS |
+| `experiment_tracker.py` | `log`, `list`, `compare` runs in a JSON file (`--log-file`, default `./experiments.json`); best per metric respects direction (loss/error/rmse lower is better, `--lower-better` for others) | NOT_COMPARABLE (different data/split), MISSING_METRIC, NON_NUMERIC_METRIC, TRAIN_ONLY_METRIC; notes WITHIN_NOISE, DIFFERENT_SEEDS |
 
-| Tool | Purpose | Key Flags |
-|------|---------|-----------|
-| `experiment_tracker.py` | Log, list, and compare experiments with parameters, metrics, and tags in a local JSON file | `log --name --params --metrics --tags`, `list --sort-by --top`, `compare --ids`, `--json` |
-| `hypothesis_tester.py` | Run statistical tests: Welch's t-test, paired t-test, proportion z-test, chi-square independence | `ttest --file --col-a --col-b [--paired]`, `proportion --successes-a --trials-a ...`, `chi-square --file`, `--json` |
-| `feature_selector.py` | Rank features by composite score (variance, correlation, mutual information, null rate) for a target column | `--file <csv>`, `--target <col>`, `--top <n>`, `--method all/correlation/mutual_info`, `--json` |
+Samples in `assets/` come as sound / flawed / malformed sets: `*_ab_test.csv`, `*_contingency.csv`, `*_churn.csv`, `*_predictions.csv`, `*_experiments.json`, plus `sample_paired.csv` for the paired t test. `assets/contract.json` lists the expected exit code of every run.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | The test or evaluation ran and nothing undermines it (notes may remain); `log`/`list` succeeded |
+| 1 | It ran, but a finding must be fixed before the result is used (SRM, leakage, below-baseline model, unfair comparison, underpowered plan) |
+| 2 | Unusable input: missing file or column, one group only, non-numeric counts, invalid JSON. One `BLOCKED:` line on stderr, never a traceback |
+
+### Real output
+
+```text
+$ python3 scripts/hypothesis_tester.py abtest --file assets/flawed_ab_test.csv --group-col variant --metric-col converted --unit-col user_id
+FIX 3 issue(s) before using this result
+Read: rows=3795, groups={'control': 2000, 'treatment': 1795}, control=control, outcome=binary (0/1), comparisons=1, alpha=0.05, adjusted_alpha=0.05
+Sample ratio check: observed {'control': 2000, 'treatment': 1795}, expected [1897.5, 1897.5], chi-square 11.074, p=0.0009
+
+| Comparison | A | B | Difference | 95% CI | p-value | Significant | Effect |
+|---|---|---|---|---|---|---|---|
+| treatment vs control | 0.101 | 0.14039 | 0.03939 | 0.018589 to 0.060191 | 0.0002 | yes (alpha 0.05) | Cohen's h 0.1213 (negligible) |
+
+- treatment vs control: UNRELIABLE until the findings below are fixed. Significant: difference 0.03939 ...
+```
 
 ## Troubleshooting
 
-| Problem | Likely Cause | Resolution |
+| Problem | Likely cause | Resolution |
 |---------|-------------|------------|
-| Model overfits (large train-test gap in metrics) | Too many features, insufficient regularization, or data leakage | Reduce feature count with `feature_selector.py`, add regularization, and audit feature engineering for temporal leakage |
-| A/B test shows significant result but tiny effect size | Large sample size makes small differences statistically significant | Always report effect size (Cohen's d) alongside p-value; use practical significance thresholds |
-| `hypothesis_tester.py` p-value differs from scipy | The tool uses normal/t-distribution approximations (standard library only) | For publication-grade analysis, validate with scipy.stats; the tool is designed for fast directional estimates |
-| Feature importance scores are near-zero for all features | Target variable has extremely low variance or the feature set lacks predictive signal | Check target distribution; consider feature engineering or collecting additional data sources |
-| `experiment_tracker.py` shows experiment IDs out of order | Experiments were logged non-sequentially or the log file was manually edited | IDs are auto-incremented; use `--sort-by` on a metric for meaningful ordering |
-| Chi-square test fails with "table must be at least 2x2" | CSV contingency table has fewer than 2 rows or 2 columns of numeric data | Ensure the CSV has a header row and at least 2x2 numeric cells; verify the format matches expectations |
-| Class imbalance causes misleading accuracy | Accuracy inflated by majority class predictions | Use F1, precision-recall, or AUC-ROC instead; apply SMOTE or class weights during training |
+| SAMPLE_RATIO_MISMATCH on a test that "looks fine" | Units lost or duplicated in one arm (redirects, bot filters, late assignment) | Do not read the result; find the leak, re-run on a clean window. Pass `--expected-split` if the plan was not equal |
+| REPEATED_UNITS | The export is per session or per event, not per user | Aggregate to one row per user (MAX for conversion, SUM for revenue) and re-run |
+| Significant result, negligible effect | Large samples make tiny differences significant | Decide on whether the whole 95% interval clears the smallest effect worth shipping |
+| LEAKAGE on a feature you trust | It is recorded after the outcome (refunds, cancellation fields) | Check when the field is written; if after the prediction moment, drop it |
+| BELOW_BASELINE with a good AUC | Imbalanced classes and a 0.5 threshold | Pick the threshold on validation data from error costs; report recall/precision, not accuracy |
+| NOT_COMPARABLE | Runs evaluated on different data versions or splits | Re-run on one split, or compare only within a split |
+| p-value differs slightly from another tool | Different interval method or continuity correction | The t and chi-square tails here are exact; the proportion interval is Wald (stated in the output) |
 
 ## Success Criteria
 
 - Every ML project follows the Define-Collect-Engineer-Train-Evaluate-Communicate workflow before deployment.
-- Feature selection is documented: `feature_selector.py` output is saved with the experiment record.
-- All experiments are tracked with `experiment_tracker.py` including parameters, metrics, and a descriptive name.
+- `feature_selector.py` runs on the training table before any model is trained, and every LEAKAGE finding is resolved.
+- Runs are compared with `experiment_tracker.py compare` only when it exits 0 (same data and split, same metrics).
 - Model evaluation reports include at least 3 metrics (e.g., F1, AUC-ROC, precision) and comparison against a baseline.
 - A/B tests pre-register the hypothesis, sample size calculation, and primary metric before data collection begins.
 - Statistical tests report effect size and confidence intervals, not just p-values.
-- Business impact is quantified in dollar terms or user-metric terms (e.g., "reduces false positives by 30%, saving $500K/yr").
+- Business impact is quantified in dollar terms or user-metric terms (computed from the evaluation, not estimated).
 
 ## Scope & Limitations
 
-**In scope:** Machine learning algorithm selection, feature engineering, model training and evaluation, A/B test design and analysis, statistical hypothesis testing, experiment tracking, and communicating results to stakeholders.
+**In scope:** experiment design and sizing, A/B readouts from raw exports, significance tests with intervals, feature screening, model evaluation from predictions, experiment comparison.
 
-**Out of scope:** Model deployment to production (see ml-ops-engineer), data pipeline infrastructure, dashboard development, and real-time serving architecture.
+**Out of scope:** training models (the snippets above show the shape; the tools evaluate their output), deployment and drift monitoring (`ml-ops-engineer`), test selection for unusual designs and multiplicity beyond Bonferroni (`statistical-analyst`), data-quality profiling (`data-analyst`).
 
-**Limitations:** The Python tools use only the Python standard library. `hypothesis_tester.py` uses normal and t-distribution approximations that are accurate for moderate sample sizes but should be validated with scipy for edge cases (very small n, extreme skew). `feature_selector.py` computes approximate mutual information using binned discretization -- for high-precision feature selection, use sklearn's mutual_info_classif or permutation importance. All tools process local files and do not integrate with MLflow, W&B, or other tracking platforms.
+**Limitations:** standard library only and in-memory CSV/JSON. Sequential (always-valid) testing is not implemented: if the test was peeked at, say so and treat the readout as exploratory. Mutual information on numeric features uses 10 equal-frequency bins, an approximation. Thresholds marked *heuristic* in the output (SRM alarm p < 0.001, leakage shares, calibration gap 0.10, 30 rows per class) are this skill's defaults, not published standards.
 
 ## Integration Points
 

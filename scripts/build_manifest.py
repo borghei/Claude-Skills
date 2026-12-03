@@ -178,6 +178,74 @@ def walk_skill_dir(skill_dir: Path) -> tuple[list[str], int]:
     return sorted(files), total
 
 
+def discover_skill_dirs() -> list[tuple[str, Path, str]]:
+    """Every skill folder as (domain, path, path relative to the domain), in manifest order.
+
+    The same walk main() does: a domain's direct children, plus one nested level for container
+    folders without their own SKILL.md (PM's discovery/, execution/ ...). Shared with the quality
+    scorer and the contract checker so they see exactly the skills the manifests list.
+    """
+    found: list[tuple[str, Path, str]] = []
+    for domain in DOMAINS:
+        domain_dir = REPO_ROOT / domain
+        if not domain_dir.is_dir():
+            continue
+        for skill_dir in sorted(domain_dir.iterdir()):
+            if not skill_dir.is_dir() or skill_dir.name.startswith("."):
+                continue
+            if (skill_dir / "SKILL.md").is_file():
+                found.append((domain, skill_dir, skill_dir.name))
+                continue
+            for nested in sorted(skill_dir.iterdir()):
+                if nested.is_dir() and not nested.name.startswith(".") and (nested / "SKILL.md").is_file():
+                    found.append((domain, nested, f"{skill_dir.name}/{nested.name}"))
+    return found
+
+
+_PLUGIN_PATH_RE = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]+)")
+
+
+def collect_agents(skills: list[dict]) -> list[dict]:
+    """Shipped agents (<domain>/agents/*.md) with the skills each one needs installed.
+
+    `uses` lists every skill the agent preloads or runs a file from, as {name, path, rel}: `rel` is
+    the skill folder relative to the plugin root, so an installer can rewrite
+    ${CLAUDE_PLUGIN_ROOT}/<rel>/... to wherever it put that skill.
+    """
+    by_rel = {}
+    for s in skills:
+        by_rel[(s["domain"], s["path"][len(s["domain"]) + 1:])] = s
+    agents = []
+    for domain in DOMAINS:
+        for md in sorted((REPO_ROOT / domain / "agents").glob("*.md")):
+            text = md.read_text(encoding="utf-8")
+            fm = parse_frontmatter(text)
+            # parse_frontmatter treats a top-level block list as a mapping, so read `skills:` directly
+            block = re.search(r"^skills:[ \t]*\n((?:[ \t]+-[ \t]*.+\n?)+)", text.split("\n---", 1)[0], re.M)
+            preload = [ln.split("-", 1)[1].strip().strip("'\"") for ln in block.group(1).splitlines()
+                       if ln.strip()] if block else []
+            used = {}
+            for (dom, rel), s in by_rel.items():
+                if dom == domain and (s["name"] in preload
+                                      or re.search(r"\$\{CLAUDE_PLUGIN_ROOT\}/" + re.escape(rel) + r"(?![\w.-])", text)):
+                    used[rel] = {"name": s["name"], "path": s["path"], "rel": rel}
+            desc = fm.get("description", "")
+            try:
+                plugin = json.loads((REPO_ROOT / domain / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"]
+            except (OSError, ValueError, KeyError):
+                plugin = None
+            agents.append({
+                "name": fm.get("name") or md.stem,
+                "domain": domain,
+                "plugin": plugin,
+                "description": re.sub(r"\s+", " ", desc).strip() if isinstance(desc, str) else "",
+                "path": str(md.relative_to(REPO_ROOT)),
+                "skills": list(preload),
+                "uses": [used[k] for k in sorted(used)],
+            })
+    return agents
+
+
 def build_skill_entry(domain: str, skill_dir: Path, rel_path: str | None = None) -> dict | None:
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
@@ -292,6 +360,10 @@ def main(argv: list[str]) -> int:
         "domain_count": len({s["domain"] for s in skills}),
         "skills": skills,
     }
+    agents = collect_agents(skills)
+    if agents:
+        manifest["agent_count"] = len(agents)
+        manifest["agents"] = agents
 
     _emit(MANIFEST_PATH, manifest, args.check, stale)
 

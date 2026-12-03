@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/snowflake_query_helper.py", "args": ["assets/sound_queries.sql"], "exit": 0},
+    {"tool": "scripts/snowflake_query_helper.py", "args": ["assets/flawed_queries.sql"], "exit": 1},
+    {"tool": "scripts/snowflake_query_helper.py", "args": ["assets/malformed_queries.sql"], "exit": 2},
+    {"tool": "scripts/snowflake_query_helper.py", "args": ["assets/flawed_queries.sql", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/snowflake_query_helper.py", "args": ["--action", "warehouse-sizing", "--workload", "etl", "--data-volume", "500GB", "--hours", "4", "--credit-price", "3"], "exit": 0},
+    {"tool": "scripts/snowflake_query_helper.py", "args": ["--action", "warehouse-sizing", "--workload", "etl", "--data-volume", "5TB", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/snowflake_query_helper.py", "args": ["--action", "warehouse-sizing", "--workload", "bi", "--data-volume", "banana"], "exit": 2}
+  ]
+}

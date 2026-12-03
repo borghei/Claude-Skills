@@ -490,14 +490,47 @@ CONTROL_STATUS_SCORES = {
 def load_config(path: str) -> dict:
     """Load organization controls configuration from JSON file."""
     try:
-        with open(path, "r") as f:
-            return json.load(f)
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
     except FileNotFoundError:
-        print(f"Error: Configuration file not found: {path}", file=sys.stderr)
-        sys.exit(1)
+        die(f"configuration file not found: {path}")
+    except (OSError, UnicodeDecodeError) as e:
+        die(f"cannot read {path}: {e}")
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in configuration file: {e}", file=sys.stderr)
-        sys.exit(1)
+        die(f"{path} is not valid JSON ({e})")
+    validate_config(data, path)
+    return data
+
+
+def die(msg: str):
+    """Unusable input: one line on stderr, exit 2."""
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def validate_config(data, path: str) -> None:
+    if not isinstance(data, dict):
+        die(f"{path}: top level must be a JSON object with a \"controls\" object")
+    controls = data.get("controls")
+    if not isinstance(controls, dict) or not controls:
+        die(f"{path}: no \"controls\" object (or it is empty); nothing to assess. "
+            "Run --generate-sample for the expected shape")
+    known = {c["config_key"] for cat in TSC_CONTROLS.values() for c in cat["controls"].values()}
+    if not (set(controls) & known):
+        die(f"{path}: none of the {len(controls)} control keys match a known control "
+            "(e.g. logical_access, incident_response). Run --generate-sample for the key list")
+    for key, val in controls.items():
+        st = val.get("status") if isinstance(val, dict) else val
+        if key in known and (not isinstance(st, str) or st not in CONTROL_STATUS_SCORES):
+            die(f"{path}: control \"{key}\" has status {st!r}; allowed: {', '.join(CONTROL_STATUS_SCORES)}")
+    org = data.get("organization")
+    if org is not None:
+        if not isinstance(org, dict):
+            die(f'{path}: "organization" must be an object')
+        for fld in ("tsc_scope", "cloud_providers"):
+            v = org.get(fld)
+            if v is not None and (not isinstance(v, list) or not all(isinstance(x, str) for x in v)):
+                die(f'{path}: organization.{fld} must be a list of strings')
 
 
 def assess_category(category_id: str, category_def: dict, org_controls: dict) -> dict:
@@ -509,11 +542,20 @@ def assess_category(category_id: str, category_def: dict, org_controls: dict) ->
     gaps = []
     implemented_count = 0
     total_applicable = 0
+    unassessed = []
 
     for control_id, control_def in controls.items():
         config_key = control_def["config_key"]
-        status = org_controls.get(config_key, "not_implemented")
         weight = control_def["weight"]
+        if config_key not in org_controls:
+            unassessed.append({
+                "control_id": control_id,
+                "name": control_def["name"],
+                "config_key": config_key,
+                "remediation": f'Add "{config_key}" to controls with one of: implemented, partially_implemented, planned, not_implemented, not_applicable.',
+            })
+            continue
+        status = org_controls[config_key]
 
         if isinstance(status, dict):
             status_value = status.get("status", "not_implemented")
@@ -551,6 +593,7 @@ def assess_category(category_id: str, category_def: dict, org_controls: dict) ->
                 "current_score": score,
                 "weight": weight,
                 "remediation": control_def["remediation"],
+                "notes": notes,
                 "priority": "critical" if weight >= 4 else "high" if weight >= 3 else "medium" if weight >= 2 else "low",
             })
 
@@ -564,7 +607,7 @@ def assess_category(category_id: str, category_def: dict, org_controls: dict) ->
         }
         results.append(result)
 
-    category_score = round(total_weighted_score / total_weight, 1) if total_weight > 0 else 0
+    category_score = round(total_weighted_score / total_weight, 1) if total_weight > 0 else None
 
     # Sort gaps by priority
     priority_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -579,7 +622,8 @@ def assess_category(category_id: str, category_def: dict, org_controls: dict) ->
         "total_applicable": total_applicable,
         "controls": results,
         "gaps": gaps,
-        "readiness": "ready" if category_score >= 80 else "needs_work" if category_score >= 50 else "not_ready",
+        "unassessed": unassessed,
+        "readiness": "unknown" if category_score is None else "ready" if category_score >= 80 else "needs_work" if category_score >= 50 else "not_ready",
     }
 
 
@@ -596,43 +640,65 @@ def get_cloud_mapping(category_id: str, category_def: dict) -> list:
     return mappings
 
 
+def top_actions(gaps: list, unassessed: list) -> list:
+    """At most three actions, highest weight first."""
+    out = []
+    for g in sorted(gaps, key=lambda g: (-g["weight"], g["current_score"])):
+        out.append(f"{g['control_id']} {g['name']} (is {g['status'].replace('_', ' ')}): {g['remediation']}")
+    if unassessed:
+        keys = ", ".join(u["config_key"] for u in unassessed[:5])
+        out.append(f"Add the {len(unassessed)} missing control key(s) to your file so they can be scored: {keys}"
+                   + (", ..." if len(unassessed) > 5 else ""))
+    return out[:3]
+
+
 def run_assessment(config: dict, categories: list[str] | None = None, include_cloud: bool = False) -> dict:
     """Run full SOC 2 readiness assessment."""
     org_controls = config.get("controls", {})
     org_info = config.get("organization", {})
 
+    scope = org_info.get("tsc_scope") if isinstance(org_info, dict) else None
     if categories:
         active_categories = {k: v for k, v in TSC_CONTROLS.items() if k in categories}
+    elif isinstance(scope, list) and scope:
+        wanted = set(scope) | {"security"}  # Security (common criteria) is mandatory in SOC 2
+        active_categories = {k: v for k, v in TSC_CONTROLS.items() if k in wanted}
     else:
         active_categories = TSC_CONTROLS
 
     category_results = []
     all_gaps = []
-    total_score = 0
-    category_count = 0
-
+    all_unassessed = []
     for cat_id, cat_def in active_categories.items():
         result = assess_category(cat_id, cat_def, org_controls)
         category_results.append(result)
-        total_score += result["score"]
-        category_count += 1
         all_gaps.extend(result["gaps"])
+        all_unassessed.extend(result["unassessed"])
 
-    overall_score = round(total_score / category_count, 1) if category_count > 0 else 0
+    scored = [c["score"] for c in category_results if c["score"] is not None]
+    overall_score = round(sum(scored) / len(scored), 1) if scored else None
+    n_total = sum(len(c["controls"]) + len(c["unassessed"]) for c in category_results)
+    n_assessed = sum(len(c["controls"]) for c in category_results)
 
-    # Determine overall readiness
-    if overall_score >= 80:
+    # Heuristic bands (internal, not an AICPA threshold): the AICPA sets no readiness score.
+    if overall_score is None:
+        overall_readiness = "unknown"
+        readiness_message = "No applicable controls were assessed."
+    elif overall_score >= 80:
         overall_readiness = "ready"
-        readiness_message = "Organization is ready to engage an auditor for SOC 2 examination."
+        readiness_message = "Scored controls are mostly in place (heuristic band >= 80)."
     elif overall_score >= 60:
         overall_readiness = "nearly_ready"
-        readiness_message = "Organization needs targeted remediation before engaging an auditor. Focus on critical and high-priority gaps."
+        readiness_message = "Targeted remediation needed; start with the critical and high gaps (heuristic band 60-79)."
     elif overall_score >= 40:
         overall_readiness = "needs_work"
-        readiness_message = "Significant control gaps exist. Recommend 8-16 weeks of remediation before audit engagement."
+        readiness_message = "Significant control gaps (heuristic band 40-59)."
     else:
         overall_readiness = "not_ready"
-        readiness_message = "Organization is not ready for SOC 2 audit. Recommend comprehensive compliance program implementation (16-24 weeks minimum)."
+        readiness_message = "Most controls are missing or only planned (heuristic band < 40)."
+    if all_unassessed:
+        overall_readiness = "incomplete"
+        readiness_message += f" {len(all_unassessed)} control(s) were not in your file and are NOT scored."
 
     # Count gaps by priority
     gap_summary = {"critical": 0, "high": 0, "medium": 0, "low": 0}
@@ -647,8 +713,14 @@ def run_assessment(config: dict, categories: list[str] | None = None, include_cl
         "readiness_message": readiness_message,
         "gap_summary": gap_summary,
         "total_gaps": len(all_gaps),
+        "controls_assessed": n_assessed,
+        "controls_in_scope": n_total,
+        "unassessed": all_unassessed,
+        "next_actions": top_actions(all_gaps, all_unassessed),
         "categories": category_results,
     }
+    n_issues = len(all_gaps) + len(all_unassessed)
+    assessment["verdict"] = "PASS" if n_issues == 0 else f"FIX {n_issues} issue{'s' if n_issues != 1 else ''}"
 
     if include_cloud:
         cloud_mappings = []
@@ -680,10 +752,12 @@ def format_human_readable(assessment: dict) -> str:
     if org:
         lines.append(f"Organization: {org.get('name', 'N/A')}")
         lines.append(f"Assessment Date: {assessment['assessment_date'][:10]}")
-        lines.append(f"Scope: {', '.join(org.get('tsc_scope', ['Security']))}")
-        lines.append("")
+    lines.append(f"Scope assessed: {', '.join(c['category_id'] for c in assessment['categories'])}")
+    lines.append(f"Read: {assessment['controls_assessed']} of {assessment['controls_in_scope']} in-scope controls found in your file")
+    lines.append("")
 
-    lines.append(f"OVERALL READINESS SCORE: {assessment['overall_score']}/100")
+    sc = assessment['overall_score']
+    lines.append(f"READINESS (heuristic, weighted status average of assessed controls): {'n/a' if sc is None else str(sc) + '/100'} (based on {assessment['controls_assessed']} of {assessment['controls_in_scope']} controls in scope)")
     lines.append(f"Status: {assessment['overall_readiness'].upper().replace('_', ' ')}")
     lines.append(f"Assessment: {assessment['readiness_message']}")
     lines.append("")
@@ -699,11 +773,12 @@ def format_human_readable(assessment: dict) -> str:
     lines.append("CATEGORY SCORES")
     lines.append("-" * 78)
     for cat in assessment["categories"]:
-        bar_filled = int(cat["score"] / 5)
+        bar_filled = int((cat["score"] or 0) / 5)
         bar_empty = 20 - bar_filled
         bar = "#" * bar_filled + "." * bar_empty
         status_icon = "PASS" if cat["readiness"] == "ready" else "WARN" if cat["readiness"] == "needs_work" else "FAIL"
-        lines.append(f"  [{status_icon}] {cat['category_name']:<35} [{bar}] {cat['score']:>5.1f}/100  ({cat['implemented']}/{cat['total_applicable']} controls)")
+        score_txt = "  n/a" if cat["score"] is None else f"{cat['score']:>5.1f}"
+        lines.append(f"  [{status_icon}] {cat['category_name']:<35} [{bar}] {score_txt}/100  ({cat['implemented']}/{cat['total_applicable']} controls)")
     lines.append("")
 
     # Detailed gaps by category
@@ -721,9 +796,18 @@ def format_human_readable(assessment: dict) -> str:
         for gap in cat["gaps"]:
             priority_tag = f"[{gap['priority'].upper()}]"
             lines.append(f"    {priority_tag:<12} {gap['control_id']}: {gap['name']}")
-            lines.append(f"                 Status: {gap['status'].replace('_', ' ')}")
-            lines.append(f"                 Action: {gap['remediation']}")
+            lines.append(f"                 Your input: {gap['status']}" + (f' ("{gap["notes"]}")' if gap.get("notes") else ""))
+            lines.append(f"                 Fix: {gap['remediation']}")
             lines.append("")
+
+    if assessment["unassessed"]:
+        lines.append("-" * 78)
+        lines.append("NOT IN YOUR FILE (not scored)")
+        lines.append("-" * 78)
+        for u in assessment["unassessed"]:
+            lines.append(f"    {u['control_id']}: {u['name']}  [key: {u['config_key']}]")
+            lines.append(f"                 Fix: {u['remediation']}")
+        lines.append("")
 
     # Cloud mappings
     if "cloud_mappings" in assessment and assessment["cloud_mappings"]:
@@ -738,9 +822,12 @@ def format_human_readable(assessment: dict) -> str:
                     lines.append(f"      {provider.upper()}: {', '.join(services)}")
         lines.append("")
 
-    lines.append("=" * 78)
-    lines.append("END OF REPORT")
-    lines.append("=" * 78)
+    if assessment["next_actions"]:
+        lines.append("NEXT ACTIONS")
+        for i, a in enumerate(assessment["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+        lines.append("")
+    lines.append(assessment["verdict"])
 
     return "\n".join(lines)
 
@@ -854,7 +941,7 @@ Control Status Values (in config JSON):
     )
     parser.add_argument(
         "--format",
-        choices=["human", "json"],
+        choices=["human", "text", "json"],
         default="human",
         help="Output format (default: human)",
     )
@@ -864,6 +951,7 @@ Control Status Values (in config JSON):
         choices=["security", "availability", "processing_integrity", "confidentiality", "privacy"],
         help="Specific TSC categories to assess (default: all)",
     )
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--cloud-mapping",
         action="store_true",
@@ -882,15 +970,16 @@ Control Status Values (in config JSON):
         return
 
     if not args.config:
-        parser.error("--config is required unless using --generate-sample")
+        die("--config is required unless using --generate-sample")
 
     config = load_config(args.config)
     assessment = run_assessment(config, args.categories, args.cloud_mapping)
 
-    if args.format == "json":
+    if args.format == "json" or args.json:
         print(json.dumps(assessment, indent=2))
     else:
         print(format_human_readable(assessment))
+    sys.exit(0 if assessment["verdict"] == "PASS" else 1)
 
 
 if __name__ == "__main__":

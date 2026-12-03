@@ -6,10 +6,13 @@ produces a tailored review checklist. Checklist items are selected based on
 which file categories appear in the change set: API routes, database files,
 frontend components, config, tests, infrastructure, etc.
 
+Exit codes: 0 checklist generated, 2 unusable input (no valid file paths, unreadable
+diff). Every checklist section names the changed files that triggered it.
+
 Usage:
-    git diff --name-only main...HEAD | python review_checklist_generator.py
-    python review_checklist_generator.py --files src/auth.ts src/db/migrate.sql
-    python review_checklist_generator.py --diff-file /tmp/pr-123.diff --json
+    git diff --name-only main...HEAD | python3 review_checklist_generator.py
+    python3 review_checklist_generator.py src/auth.ts src/db/migrate.sql
+    python3 review_checklist_generator.py --diff-file pr-123.diff --format json
 """
 
 import argparse
@@ -213,24 +216,18 @@ def get_category_label(cat_name: str) -> str:
 
 
 def build_checklist(categories: Dict[str, List[str]]) -> OrderedDict:
-    """Build a tailored checklist based on detected categories."""
+    """Build a tailored checklist; each section records the files that triggered it."""
     checklist = OrderedDict()
-
-    # Always include base items
-    checklist["Scope & Context"] = [
-        {"check": item[1], "tag": item[0]} for item in CHECKLIST_ITEMS["always"]
-    ]
-
-    # Add category-specific items
-    for cat_name in categories:
+    checklist["Scope & Context"] = {
+        "triggered_by": [],
+        "items": [{"check": i[1], "tag": i[0]} for i in CHECKLIST_ITEMS["always"]],
+    }
+    for cat_name, files in categories.items():
         if cat_name in CHECKLIST_ITEMS:
-            section_label = get_category_label(cat_name)
-            items = [
-                {"check": item[1], "tag": item[0]}
-                for item in CHECKLIST_ITEMS[cat_name]
-            ]
-            checklist[section_label] = items
-
+            checklist[get_category_label(cat_name)] = {
+                "triggered_by": files,
+                "items": [{"check": i[1], "tag": i[0]} for i in CHECKLIST_ITEMS[cat_name]],
+            }
     return checklist
 
 
@@ -250,7 +247,8 @@ def generate_report(file_paths: List[str]) -> Dict:
     categories = classify_files(file_paths)
     checklist = build_checklist(categories)
 
-    total_items = sum(len(items) for items in checklist.values())
+    total_items = sum(len(sec["items"]) for sec in checklist.values())
+    uncategorized = categories.get("other", [])
 
     category_summary = {}
     for cat_name, files in sorted(categories.items()):
@@ -261,6 +259,9 @@ def generate_report(file_paths: List[str]) -> Dict:
         }
 
     return {
+        "verdict": f"PASS: {total_items} checks across {len(checklist)} sections",
+        "read": {"files": len(file_paths), "uncategorized": len(uncategorized)},
+        "uncategorized_files": uncategorized,
         "total_files": len(file_paths),
         "categories_detected": list(categories.keys()),
         "total_checklist_items": total_items,
@@ -272,13 +273,7 @@ def generate_report(file_paths: List[str]) -> Dict:
 def format_human(result: Dict) -> str:
     """Format the checklist report for human reading."""
     lines = []
-    lines.append("=" * 60)
-    lines.append("  PR REVIEW CHECKLIST")
-    lines.append("=" * 60)
-    lines.append("")
-    lines.append(f"Files Analyzed:      {result['total_files']}")
-    lines.append(f"Categories Detected: {', '.join(result['categories_detected'])}")
-    lines.append(f"Checklist Items:     {result['total_checklist_items']}")
+    lines.append(f"Read {result['read']['files']} changed files; categories: {', '.join(result['categories_detected'])}.")
     lines.append("")
 
     # Category summary
@@ -291,73 +286,74 @@ def format_human(result: Dict) -> str:
             lines.append(f"    ... and {info['file_count'] - 5} more")
     lines.append("")
 
-    # Checklist
-    lines.append("-" * 60)
-    lines.append("CHECKLIST")
-    lines.append("-" * 60)
-
-    for section, items in result["checklist"].items():
+    for section, sec in result["checklist"].items():
         lines.append("")
         lines.append(f"### {section}")
-        for item in items:
-            lines.append(f"  [ ] [{item['tag']}] {item['check']}")
-
+        if sec["triggered_by"]:
+            shown = ", ".join(sec["triggered_by"][:4]) + (" ..." if len(sec["triggered_by"]) > 4 else "")
+            lines.append(f"(because of: {shown})")
+        for item in sec["items"]:
+            lines.append(f"- [ ] [{item['tag']}] {item['check']}")
+    if result["uncategorized_files"]:
+        lines.append("")
+        lines.append("No category matched (only the base checks apply): " + ", ".join(result["uncategorized_files"][:8]))
     lines.append("")
-    lines.append("=" * 60)
-    lines.append(f"Total: {result['total_checklist_items']} items to verify")
-    lines.append("=" * 60)
+    lines.append(result["verdict"])
     return "\n".join(lines)
 
 
-def main():
+def looks_like_path(p: str) -> bool:
+    return bool(p) and "\x00" not in p and not re.search(r"\s{2,}", p) and ("/" in p or "." in p) and len(p) < 300
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate PR review checklists based on changed file types and patterns.",
-        epilog="Example: git diff --name-only main...HEAD | python review_checklist_generator.py",
+        description="Generate a PR review checklist from the changed file paths (or a diff).",
+        epilog="Example: git diff --name-only main...HEAD | python3 review_checklist_generator.py",
     )
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--files", "-f",
-        nargs="+",
-        help="List of changed file paths to analyze.",
-    )
-    group.add_argument(
-        "--diff-file", "-d",
-        help="Path to a unified diff file (extracts file paths from diff headers).",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON.",
-    )
+    parser.add_argument("paths", nargs="*", help="changed file paths; omit to read paths (or a diff) from stdin")
+    parser.add_argument("--files", "-f", nargs="+", help="changed file paths (same as positional)")
+    parser.add_argument("--diff-file", "-d", "--input", dest="diff_file", help="unified diff file to take paths from")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="alias for --format json")
     args = parser.parse_args()
 
-    if args.files:
-        file_paths = args.files
-    elif args.diff_file:
-        try:
+    raw = (args.files or []) + args.paths
+    try:
+        if args.diff_file:
             with open(args.diff_file, "r", encoding="utf-8", errors="replace") as fh:
-                diff_text = fh.read()
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.diff_file}", file=sys.stderr)
-            sys.exit(2)
-        file_paths = extract_files_from_diff(diff_text)
-    else:
-        if sys.stdin.isatty():
-            print("Reading file paths from stdin (one per line)...", file=sys.stderr)
-        file_paths = [line.strip() for line in sys.stdin if line.strip()]
+                raw += extract_files_from_diff(fh.read())
+        elif not raw:
+            if sys.stdin.isatty():
+                print("error: no input: pass file paths, --diff-file, or pipe paths or a diff on stdin", file=sys.stderr)
+                return 2
+            text = sys.stdin.read()
+            if "diff --git" in text:
+                raw = extract_files_from_diff(text)
+            else:
+                raw = [line.strip() for line in text.splitlines() if line.strip()]
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
+    file_paths = []
+    for p in raw:
+        if looks_like_path(p) and p not in file_paths:
+            file_paths.append(p)
     if not file_paths:
-        print("Error: No file paths provided.", file=sys.stderr)
-        sys.exit(2)
+        print("error: no valid file paths found in the input", file=sys.stderr)
+        return 2
 
     result = generate_report(file_paths)
-
-    if args.json_output:
+    skipped = [p for p in raw if not looks_like_path(p)]
+    if skipped:
+        print(f"note: ignored {len(skipped)} entries that are not file paths: {', '.join(skipped[:3])}", file=sys.stderr)
+    if args.json_output or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print(format_human(result))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

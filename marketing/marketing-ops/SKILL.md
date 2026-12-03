@@ -1,10 +1,11 @@
 ---
 name: marketing-ops
 description: >
-  Central marketing operations hub for MarTech stack, automation, attribution,
-  campaign orchestration, and skill routing. Use when routing marketing
-  questions, orchestrating multi-skill campaigns, or managing the MarTech stack
-  and automation.
+  Marketing operations hub: routes marketing questions to the right skill,
+  sequences multi-skill campaigns, and runs three checks on your own data -
+  MarTech stack audit, campaign budget split, lead-scoring validation. Use when
+  auditing a tool inventory, allocating a budget across campaigns, testing
+  whether lead scores predict conversion, or orchestrating a campaign.
 license: MIT
 metadata:
   version: 1.0.0
@@ -419,7 +420,7 @@ For each area, score 1-5:
 
 | Symptom | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Marketing and sales disagree on lead quality | Lead scoring thresholds not aligned or model not validated against outcomes | Run lead_scoring_simulator.py with historical data; validate that high-scored leads convert at 2x+ the rate of low-scored |
+| Marketing and sales disagree on lead quality | Lead scoring thresholds not aligned or model not validated against outcomes | Run lead_scoring_simulator.py with historical data; validate that high-scored leads convert at 2x+ the rate of low-scored (working target, not a benchmark) |
 | MarTech stack costs growing 20%+ YoY without proportional ROI | Tool proliferation without consolidation; unused tools not audited | Run martech_stack_auditor.py quarterly; cut tools with <30% utilization; consolidate overlapping categories |
 | Campaign data siloed across platforms, attribution impossible | No unified UTM standard; tools not integrated through CRM | Standardize UTM parameters (lowercase, hyphens, documented registry); require CRM integration for every tool |
 | Lead routing to sales takes >24 hours | Manual handoff process; no automation between marketing automation and CRM | Implement automated lead routing rules; route hot leads (76+ score) within 15 minutes |
@@ -453,8 +454,38 @@ For each area, score 1-5:
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/martech_stack_auditor.py` | Audit MarTech stack for gaps, redundancies, and optimization opportunities | `python scripts/martech_stack_auditor.py stack.json --demo` |
-| `scripts/campaign_budget_allocator.py` | Allocate marketing budget across campaigns by priority and performance | `python scripts/campaign_budget_allocator.py campaigns.json --budget 100000 --strategy balanced` |
-| `scripts/lead_scoring_simulator.py` | Simulate and validate lead scoring models against actual outcomes | `python scripts/lead_scoring_simulator.py leads.json --demo` |
+All three read your JSON, print a verdict line (`PASS: no findings` or `FIX n issues`), quote the offending input in every finding, and give a concrete fix. Standard library only, no network. `--format text|json` (default text; `--json` is an alias). `--demo` runs on built-in sample data and labels the output `DEMO DATA`.
+
+| Script | Input | What it checks |
+|--------|-------|----------------|
+| `scripts/martech_stack_auditor.py` | list of tools: `name`, `category` required; `annual_cost`, `utilization_pct`, `crm_connected`, `owner`, `active_users` optional | missing owners, tools not connected to the CRM, utilization below `--min-utilization` (default 30), overlapping tools in one category, missing critical/high categories |
+| `scripts/campaign_budget_allocator.py` | `{"budget": N, "campaigns": [...]}`; each needs `name`, `priority`, `objective`, `historical_roas` (and `strategic_importance` unless `--strategy performance`) | splits the budget by weighted score within each campaign's `min_budget`/`max_budget`; flags loss-making spend (ROAS < 1 on revenue/pipeline/leads), >50% concentration, unspendable budget |
+| `scripts/lead_scoring_simulator.py` | list of leads with signal fields and optional `converted: true/false`; optional `--model` JSON | segments each lead, checks that hot+sql leads convert more than mql+nurture, flags misspelled signal fields and negative-signal leads routed to sales |
+
+Missing optional fields are reported under "Not provided" and never scored as zero. Point values, weights and thresholds are internal heuristics (the output says so); pass `--model` to use your own lead-scoring model.
+
+### Real run
+
+```
+$ python3 scripts/martech_stack_auditor.py assets/flawed_stack.json
+Read 4 tools in 3 categories; annual cost known for 4 (total $19,788).
+Not provided (not scored as zero): owner on 1
+Annual cost of tools below the utilization floor: $2,400
+
+[CRITICAL] coverage-gap: crm
+  input: no tool with category 'crm' in 4 tools read
+  fix:   Add a tool for (customer relationship management) or label an existing one as category 'crm'. ...
+[HIGH] low-utilization: SEMrush
+...
+FIX 9 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | no findings |
+| 1 | findings the user must act on (see the fix under each) |
+| 2 | unusable input: missing file, invalid JSON, wrong shape, bad enum or number, no scorable fields. One `BLOCKED:` line on stderr, never a traceback |
+
+Samples for every script are in `assets/` (`sample_*` exits 0, `flawed_*` exits 1, `malformed_*` exits 2); `assets/contract.json` lists the runs.

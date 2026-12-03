@@ -1,0 +1,8 @@
+id,requirement,category,priority,coverage,notes
+R1,SSO via SAML 2.0,Security,must,gap,
+R2,Audit log export to SIEM,Security,must,roadmap,
+R3,REST API with webhooks,Integration,should,partial,Read-only today
+R4,Data residency in EU,Compliance,must,not available,
+R5,Bare-metal deployment,Technical,nice,gap,
+R6,Salesforce sync,Integration,should,maybe,
+R7,On-site training,Support,,full,

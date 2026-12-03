@@ -9,7 +9,11 @@ and effective.
 Usage:
     python claudemd_optimizer.py path/to/CLAUDE.md
     python claudemd_optimizer.py CLAUDE.md --token-limit 4000
-    python claudemd_optimizer.py CLAUDE.md --json
+    python claudemd_optimizer.py CLAUDE.md --format json
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input (missing,
+empty, not UTF-8 text). Token counts are a heuristic (3.5 characters per token),
+not a tokenizer measurement.
 """
 
 import argparse
@@ -64,66 +68,59 @@ RECOMMENDED_SECTIONS = {
     },
 }
 
-# Patterns that indicate redundant or generic content
+# Internal heuristics (not external benchmarks). Each entry: pattern, why, concrete fix.
 GENERIC_PATTERNS = [
-    (r"write clean[,\s]+readable code", "Generic advice - Claude already writes clean code"),
-    (r"follow best practices", "Too vague - specify which practices"),
-    (r"use meaningful variable names", "Generic advice - already default behavior"),
-    (r"add comments where necessary", "Generic advice - specify commenting standards if non-obvious"),
-    (r"handle errors? (properly|gracefully|appropriately)", "Too vague - specify error handling patterns"),
-    (r"write unit tests", "Too vague without specifying framework, coverage target, or patterns"),
-    (r"keep (it|things|code) (simple|dry|clean)", "Generic advice - specify concrete constraints"),
-    (r"follow the (existing|current) (patterns?|conventions?|style)", "Good intent but vague - specify which patterns"),
-    (r"make sure to (test|validate|verify)", "Generic - specify what and how"),
-    (r"ensure (code )?quality", "Too vague - specify quality metrics or checks"),
+    (r"write clean[,\s]+readable code", "generic: the model already does this",
+     "delete the line, or state the concrete rule, e.g. 'functions stay under 40 lines'"),
+    (r"follow best practices", "too vague to act on",
+     "name the practice and its check, e.g. 'run `make lint` before every commit'"),
+    (r"use meaningful variable names", "generic: default behaviour",
+     "delete it, or state the naming rule the code does not show, e.g. 'DB columns are snake_case'"),
+    (r"add comments where necessary", "generic",
+     "state when a comment is required, e.g. 'comment every regex and every retry constant'"),
+    (r"handle errors? (properly|gracefully|appropriately)", "too vague",
+     "state the pattern, e.g. 'return Result[T, AppError]; never raise across module boundaries'"),
+    (r"write unit tests", "no framework, location or target named",
+     "e.g. 'tests live in tests/, run with `pytest -q`, new code needs a test'"),
+    (r"keep (it|things|code) (simple|dry|clean)", "generic",
+     "replace with a measurable constraint, e.g. 'no new dependency without approval'"),
+    (r"follow the (existing|current) (patterns?|conventions?|style)", "names no pattern",
+     "point at one file, e.g. 'new endpoints mirror src/api/users.py'"),
+    (r"make sure to (test|validate|verify)", "says neither what nor how",
+     "give the command, e.g. 'verify with `npm test -- --run`'"),
+    (r"ensure (code )?quality", "too vague",
+     "name the check, e.g. 'CI must pass `ruff check` and `mypy`'"),
 ]
 
-# Patterns that suggest content could be more concise
+# pattern, why, replacement used to rewrite the line
 VERBOSITY_PATTERNS = [
-    (r"it is important to note that", "Remove filler phrase"),
-    (r"please (make sure|ensure|remember) (to|that)", "Remove politeness filler"),
-    (r"you should (always|never)", "Simplify to direct instruction"),
-    (r"in order to", "Replace with 'to'"),
-    (r"at this point in time", "Replace with 'now' or remove"),
-    (r"due to the fact that", "Replace with 'because'"),
-    (r"it goes without saying", "If obvious, remove entirely"),
-    (r"as a matter of fact", "Remove filler"),
+    (r"it is important to note that\s*", "filler phrase", ""),
+    (r"please (make sure|ensure|remember) (to|that)\s*", "politeness filler", ""),
+    (r"you should (always|never)", "indirect", r"\1"),
+    (r"in order to", "wordy", "to"),
+    (r"at this point in time", "wordy", "now"),
+    (r"due to the fact that", "wordy", "because"),
+    (r"it goes without saying( that)?\s*", "filler phrase", ""),
+    (r"as a matter of fact,?\s*", "filler phrase", ""),
 ]
+
+SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
 def estimate_tokens(text: str) -> int:
-    """Estimate token count from text length."""
+    """Estimate token count from text length (heuristic: 3.5 chars per token)."""
     return int(len(text) / CHARS_PER_TOKEN)
 
 
 def extract_sections(text: str) -> List[Dict]:
-    """Extract markdown sections with their content."""
+    """Extract markdown sections with their content (headings inside code fences ignored)."""
     sections = []
-    lines = text.split("\n")
     current_section = None
-    current_content = []
+    current_content: List[str] = []
     current_level = 0
+    in_fence = False
 
-    for line in lines:
-        heading_match = re.match(r"^(#{1,6})\s+(.+)$", line)
-        if heading_match:
-            if current_section is not None:
-                content_text = "\n".join(current_content).strip()
-                sections.append({
-                    "title": current_section,
-                    "level": current_level,
-                    "content": content_text,
-                    "line_count": len([l for l in current_content if l.strip()]),
-                    "token_estimate": estimate_tokens(content_text),
-                })
-            current_level = len(heading_match.group(1))
-            current_section = heading_match.group(2).strip()
-            current_content = []
-        else:
-            current_content.append(line)
-
-    # Don't forget the last section
-    if current_section is not None:
+    def flush():
         content_text = "\n".join(current_content).strip()
         sections.append({
             "title": current_section,
@@ -133,416 +130,278 @@ def extract_sections(text: str) -> List[Dict]:
             "token_estimate": estimate_tokens(content_text),
         })
 
+    for line in text.split("\n"):
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+        m = None if in_fence else re.match(r"^(#{1,6})\s+(.+)$", line)
+        if m:
+            if current_section is not None:
+                flush()
+            current_level = len(m.group(1))
+            current_section = m.group(2).strip()
+            current_content = []
+        else:
+            current_content.append(line)
+    if current_section is not None:
+        flush()
     return sections
 
 
 def check_section_completeness(sections: List[Dict]) -> List[Dict]:
-    """Check which recommended sections are present and which are missing."""
+    """Which recommended sections are present (whole-word alias match in a heading)."""
     results = []
-    section_titles_lower = [s["title"].lower() for s in sections]
-
-    for section_name, info in RECOMMENDED_SECTIONS.items():
-        found = False
-        matched_title = None
+    titles = [s["title"].lower() for s in sections]
+    for name, info in RECOMMENDED_SECTIONS.items():
+        matched = None
         for alias in info["aliases"]:
-            for title in section_titles_lower:
-                if alias in title or title in alias:
-                    found = True
-                    matched_title = title
+            pat = r"(?<![a-z])" + re.escape(alias) + r"(?![a-z])"
+            for t in titles:
+                if re.search(pat, t):
+                    matched = t
                     break
-            if found:
+            if matched:
                 break
-
         results.append({
-            "section": section_name,
+            "section": name,
             "importance": info["importance"],
-            "found": found,
-            "matched_as": matched_title,
+            "found": matched is not None,
+            "matched_as": matched,
             "description": info["description"],
         })
-
     return results
 
 
-def detect_redundancy(text: str) -> List[Dict]:
-    """Detect redundant phrases and repeated instructions."""
-    issues = []
-
-    # Check for generic/redundant patterns
-    for pattern, message in GENERIC_PATTERNS:
-        matches = re.findall(pattern, text, re.IGNORECASE)
-        if matches:
-            issues.append({
-                "type": "generic_content",
-                "pattern": pattern,
-                "message": message,
-                "occurrences": len(matches),
-            })
-
-    # Check for verbosity patterns
-    for pattern, message in VERBOSITY_PATTERNS:
-        matches = re.findall(pattern, text, re.IGNORECASE)
-        if matches:
-            issues.append({
-                "type": "verbose_phrasing",
-                "pattern": pattern,
-                "message": message,
-                "occurrences": len(matches),
-            })
-
-    # Check for repeated sentences (exact duplicates)
-    sentences = re.split(r"[.!?]\s+", text)
-    sentences_clean = [s.strip().lower() for s in sentences if len(s.strip()) > 20]
-    sentence_counts = Counter(sentences_clean)
-    for sentence, count in sentence_counts.items():
-        if count > 1:
-            issues.append({
-                "type": "duplicate_sentence",
-                "message": f"Sentence appears {count} times: \"{sentence[:80]}...\"",
-                "occurrences": count,
-            })
-
-    # Check for repeated phrases (3+ word sequences appearing 3+ times)
-    words = text.lower().split()
-    trigrams = [" ".join(words[i : i + 3]) for i in range(len(words) - 2)]
-    trigram_counts = Counter(trigrams)
-    for trigram, count in trigram_counts.items():
-        if count >= 4 and len(trigram) > 10:
-            # Skip very common phrases
-            common_skip = {"in the the", "of the the", "and the the"}
-            if trigram not in common_skip:
-                issues.append({
-                    "type": "repeated_phrase",
-                    "message": f"Phrase \"{trigram}\" appears {count} times",
-                    "occurrences": count,
-                })
-
-    return issues
+def _line_in_code(lines: List[str]) -> List[bool]:
+    flags, inside = [], False
+    for l in lines:
+        if l.strip().startswith("```"):
+            flags.append(True)
+            inside = not inside
+        else:
+            flags.append(inside)
+    return flags
 
 
-def suggest_hierarchical_loading(text: str, sections: List[Dict], token_limit: int) -> List[str]:
-    """Suggest sections that could be moved to child CLAUDE.md files."""
-    suggestions = []
-    total_tokens = estimate_tokens(text)
+def _finding(rule, severity, line, quote, fix, why=""):
+    return {"rule": rule, "severity": severity, "line": line,
+            "quote": quote, "why": why, "fix": fix}
 
-    if total_tokens <= token_limit:
-        return suggestions
 
+def detect_line_findings(text: str) -> List[Dict]:
+    """Generic phrasing, verbose phrasing and duplicate sentences, quoted with line numbers."""
+    findings = []
+    lines = text.split("\n")
+    in_code = _line_in_code(lines)
+
+    for i, line in enumerate(lines, 1):
+        if in_code[i - 1] or not line.strip():
+            continue
+        for pattern, why, fix in GENERIC_PATTERNS:
+            if re.search(pattern, line, re.IGNORECASE):
+                findings.append(_finding("generic-instruction", "medium", i,
+                                         line.strip()[:140], fix, why))
+        rewritten, whys = line.strip(), []
+        for pattern, why, repl in VERBOSITY_PATTERNS:
+            if re.search(pattern, rewritten, re.IGNORECASE):
+                rewritten = re.sub(pattern, repl, rewritten, flags=re.IGNORECASE)
+                whys.append(why)
+        if whys:
+            rewritten = re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), rewritten)
+            findings.append(_finding("verbose-phrasing", "low", i, line.strip()[:140],
+                                     f"rewrite as: {rewritten[:140]}", ", ".join(whys)))
+
+    seen: Dict[str, int] = {}
+    for i, line in enumerate(lines, 1):
+        if in_code[i - 1]:
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", line):
+            s = sentence.strip().lstrip("-*0123456789. ").strip()
+            if len(s) <= 20:
+                continue
+            key = s.lower()
+            if key in seen and seen[key] != i:
+                findings.append(_finding("duplicate-sentence", "medium", i, s[:140],
+                                         f"delete this copy; the same sentence is on line {seen[key]}"))
+            else:
+                seen.setdefault(key, i)
+    return findings
+
+
+def suggest_moves(sections: List[Dict], total_tokens: int, token_limit: int) -> str:
     overage = total_tokens - token_limit
-    suggestions.append(
-        f"File is ~{total_tokens} tokens, {overage} tokens over the {token_limit} token target."
-    )
-
-    # Find the largest sections that could be moved
-    movable_sections = sorted(
-        [s for s in sections if s["level"] == 2 and s["token_estimate"] > 200],
-        key=lambda s: s["token_estimate"],
-        reverse=True,
-    )
-
-    tokens_to_move = 0
-    for section in movable_sections:
-        if tokens_to_move >= overage:
+    movable = sorted([s for s in sections if s["level"] == 2 and s["token_estimate"] > 200],
+                     key=lambda s: s["token_estimate"], reverse=True)
+    picks, moved = [], 0
+    for s in movable:
+        if moved >= overage:
             break
-        suggestions.append(
-            f"Move \"{section['title']}\" (~{section['token_estimate']} tokens) "
-            f"to a child CLAUDE.md or reference file"
-        )
-        tokens_to_move += section["token_estimate"]
-
-    return suggestions
-
-
-def generate_recommendations(
-    text: str,
-    sections: List[Dict],
-    completeness: List[Dict],
-    redundancies: List[Dict],
-    hierarchical: List[str],
-    token_limit: int,
-) -> List[Dict]:
-    """Generate prioritized optimization recommendations."""
-    recommendations = []
-    total_tokens = estimate_tokens(text)
-    line_count = len(text.split("\n"))
-
-    # Check for missing critical sections
-    for check in completeness:
-        if not check["found"] and check["importance"] == "critical":
-            recommendations.append({
-                "priority": "high",
-                "category": "completeness",
-                "message": f"Add missing critical section: {check['section']} -- {check['description']}",
-            })
-
-    # Check for missing high-importance sections
-    for check in completeness:
-        if not check["found"] and check["importance"] == "high":
-            recommendations.append({
-                "priority": "medium",
-                "category": "completeness",
-                "message": f"Consider adding section: {check['section']} -- {check['description']}",
-            })
-
-    # Token budget recommendations
-    if total_tokens > token_limit:
-        recommendations.append({
-            "priority": "high",
-            "category": "token_budget",
-            "message": f"File exceeds target of {token_limit} tokens ({total_tokens} current). "
-                       f"Use hierarchical loading to reduce.",
-        })
-
-    if total_tokens > token_limit * 2:
-        recommendations.append({
-            "priority": "high",
-            "category": "token_budget",
-            "message": "File is more than double the target size. Major restructuring recommended.",
-        })
-
-    # Redundancy recommendations
-    generic_count = sum(1 for r in redundancies if r["type"] == "generic_content")
-    if generic_count > 0:
-        recommendations.append({
-            "priority": "medium",
-            "category": "redundancy",
-            "message": f"Found {generic_count} generic/vague instructions. "
-                       f"Replace with specific, actionable guidance or remove.",
-        })
-
-    verbose_count = sum(1 for r in redundancies if r["type"] == "verbose_phrasing")
-    if verbose_count > 0:
-        recommendations.append({
-            "priority": "low",
-            "category": "redundancy",
-            "message": f"Found {verbose_count} verbose phrases that can be simplified.",
-        })
-
-    duplicate_count = sum(1 for r in redundancies if r["type"] == "duplicate_sentence")
-    if duplicate_count > 0:
-        recommendations.append({
-            "priority": "medium",
-            "category": "redundancy",
-            "message": f"Found {duplicate_count} duplicate sentences. Remove repetition.",
-        })
-
-    # Structure recommendations
-    if line_count > 300:
-        recommendations.append({
-            "priority": "medium",
-            "category": "structure",
-            "message": f"File is {line_count} lines. Consider splitting into hierarchical CLAUDE.md files.",
-        })
-
-    h2_sections = [s for s in sections if s["level"] == 2]
-    if len(h2_sections) > 10:
-        recommendations.append({
-            "priority": "low",
-            "category": "structure",
-            "message": f"File has {len(h2_sections)} top-level sections. Consider consolidating.",
-        })
-
-    # Check for YAML frontmatter (not required for CLAUDE.md but good to flag)
-    if text.strip().startswith("---"):
-        # Check if frontmatter is well-formed
-        parts = text.split("---", 2)
-        if len(parts) >= 3:
-            frontmatter = parts[1].strip()
-            if not frontmatter:
-                recommendations.append({
-                    "priority": "low",
-                    "category": "structure",
-                    "message": "YAML frontmatter is empty. Either add content or remove the delimiters.",
-                })
-
-    # Format recommendations
-    bullet_lines = sum(1 for line in text.split("\n") if line.strip().startswith(("- ", "* ", "1.")))
-    paragraph_lines = sum(
-        1
-        for line in text.split("\n")
-        if len(line.strip()) > 80 and not line.strip().startswith(("#", "-", "*", "|", "`", ">"))
-    )
-    if paragraph_lines > bullet_lines and paragraph_lines > 10:
-        recommendations.append({
-            "priority": "medium",
-            "category": "format",
-            "message": "Heavy use of paragraphs. Bullet points are ~30% more token-efficient "
-                       "and easier for Claude to parse.",
-        })
-
-    # Add hierarchical loading suggestions
-    for suggestion in hierarchical:
-        recommendations.append({
-            "priority": "medium",
-            "category": "hierarchical_loading",
-            "message": suggestion,
-        })
-
-    return recommendations
+        picks.append(f"\"{s['title']}\" (~{s['token_estimate']} tokens)")
+        moved += s["token_estimate"]
+    if picks:
+        return "move to a child CLAUDE.md or a linked doc: " + "; ".join(picks)
+    return "no single H2 section over 200 tokens to move; cut lines the code already shows"
 
 
 def analyze_claudemd(file_path: str, token_limit: int = 6000) -> Dict:
-    """Perform full analysis of a CLAUDE.md file."""
+    """Analyze a CLAUDE.md file. Returns success False with an error for unusable input."""
     path = Path(file_path)
-
     if not path.exists():
         return {"success": False, "error": f"File not found: {file_path}"}
-
     if not path.is_file():
         return {"success": False, "error": f"Not a file: {file_path}"}
+    if token_limit <= 0:
+        return {"success": False, "error": "--token-limit must be a positive number"}
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError) as exc:
+        return {"success": False, "error": f"Cannot read {file_path} as UTF-8 text: {type(exc).__name__}"}
+    if not text.strip():
+        return {"success": False, "error": f"File is empty: {file_path}"}
+    if "\x00" in text:
+        return {"success": False, "error": f"Not a text file (NUL bytes): {file_path}"}
 
-    text = path.read_text(encoding="utf-8")
-
-    line_count = len(text.split("\n"))
-    non_empty_lines = len([l for l in text.split("\n") if l.strip()])
-    char_count = len(text)
-    token_estimate = estimate_tokens(text)
-    word_count = len(text.split())
-
+    lines = text.split("\n")
+    total_tokens = estimate_tokens(text)
     sections = extract_sections(text)
     completeness = check_section_completeness(sections)
-    redundancies = detect_redundancy(text)
-    hierarchical = suggest_hierarchical_loading(text, sections, token_limit)
-    recommendations = generate_recommendations(
-        text, sections, completeness, redundancies, hierarchical, token_limit
-    )
+    findings: List[Dict] = []
 
-    # Compute a simple score
-    score = 100
-    for rec in recommendations:
-        if rec["priority"] == "high":
-            score -= 15
-        elif rec["priority"] == "medium":
-            score -= 8
-        elif rec["priority"] == "low":
-            score -= 3
-    score = max(0, min(100, score))
+    for c in completeness:
+        if not c["found"] and c["importance"] in ("critical", "high"):
+            title = c["section"].title()
+            findings.append(_finding(
+                "missing-section", "high" if c["importance"] == "critical" else "medium", None,
+                f"no heading matching: {', '.join(RECOMMENDED_SECTIONS[c['section']]['aliases'][:3])}",
+                f"add a '## {title}' section: {c['description']}",
+                "internal heuristic: recommended CLAUDE.md section"))
+
+    if total_tokens > token_limit:
+        findings.append(_finding(
+            "token-budget", "high", None,
+            f"~{total_tokens} tokens against a limit of {token_limit} (heuristic 3.5 chars/token)",
+            suggest_moves(sections, total_tokens, token_limit)))
+
+    findings.extend(detect_line_findings(text))
+
+    if len(lines) > 300:
+        findings.append(_finding("long-file", "medium", None, f"{len(lines)} lines",
+                                 "split by directory into child CLAUDE.md files (internal heuristic: 300 lines)"))
+    h2 = [s for s in sections if s["level"] == 2]
+    if len(h2) > 10:
+        findings.append(_finding("many-sections", "low", None, f"{len(h2)} top-level sections",
+                                 "merge related sections down to 10 or fewer (internal heuristic)"))
+    if text.lstrip().startswith("---"):
+        parts = text.split("---", 2)
+        if len(parts) >= 3 and not parts[1].strip():
+            findings.append(_finding("empty-frontmatter", "low", 1, "---",
+                                     "delete the empty frontmatter delimiters"))
+
+    in_code = _line_in_code(lines)
+    bullets = sum(1 for l, c in zip(lines, in_code) if not c and l.strip().startswith(("- ", "* ", "1.")))
+    para = [(i, l) for i, (l, c) in enumerate(zip(lines, in_code), 1)
+            if not c and len(l.strip()) > 80 and not l.strip().startswith(("#", "-", "*", "|", "`", ">"))]
+    if len(para) > bullets and len(para) > 10:
+        i, l = para[0]
+        findings.append(_finding("paragraph-heavy", "low", i, l.strip()[:140],
+                                 f"{len(para)} long prose lines vs {bullets} bullets; split into one-rule bullets (internal heuristic)"))
+
+    findings.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["line"] or 0))
+    next_actions = []
+    for f in findings:
+        action = f["fix"] if f["line"] is None else f"line {f['line']}: {f['fix']}"
+        if action not in next_actions:
+            next_actions.append(action)
+        if len(next_actions) == 3:
+            break
 
     return {
         "success": True,
         "file": str(path.resolve()),
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
         "metrics": {
-            "line_count": line_count,
-            "non_empty_lines": non_empty_lines,
-            "character_count": char_count,
-            "word_count": word_count,
-            "token_estimate": token_estimate,
+            "line_count": len(lines),
+            "non_empty_lines": len([l for l in lines if l.strip()]),
+            "character_count": len(text),
+            "word_count": len(text.split()),
+            "token_estimate": total_tokens,
+            "token_estimate_basis": "heuristic, 3.5 characters per token",
             "token_limit": token_limit,
-            "within_budget": token_estimate <= token_limit,
+            "within_budget": total_tokens <= token_limit,
             "section_count": len(sections),
         },
-        "sections": [
-            {"title": s["title"], "level": s["level"], "tokens": s["token_estimate"], "lines": s["line_count"]}
-            for s in sections
-        ],
+        "sections": [{"title": s["title"], "level": s["level"], "tokens": s["token_estimate"],
+                      "lines": s["line_count"]} for s in sections],
         "completeness": completeness,
-        "redundancies": redundancies,
-        "recommendations": recommendations,
-        "score": score,
+        "findings": findings,
+        "next_actions": next_actions,
     }
 
 
 def print_human_readable(result: Dict) -> None:
-    """Print analysis results in a human-readable format."""
-    if not result["success"]:
-        print(f"ERROR: {result['error']}", file=sys.stderr)
-        sys.exit(2)
-
     m = result["metrics"]
-    print("=" * 64)
-    print("  CLAUDE.md Analysis Report")
-    print("=" * 64)
-    print(f"  File:            {result['file']}")
-    print(f"  Score:           {result['score']}/100")
-    print(f"  Lines:           {m['line_count']} ({m['non_empty_lines']} non-empty)")
-    print(f"  Words:           {m['word_count']}")
-    print(f"  Characters:      {m['character_count']}")
-    print(f"  Token estimate:  ~{m['token_estimate']} tokens")
-    budget_status = "WITHIN BUDGET" if m["within_budget"] else "OVER BUDGET"
-    print(f"  Token budget:    {m['token_limit']} tokens ({budget_status})")
-    print(f"  Sections:        {m['section_count']}")
+    print(f"CLAUDE.md report: {result['file']}")
+    print(f"Read: {m['line_count']} lines ({m['non_empty_lines']} non-empty), {m['word_count']} words, "
+          f"{m['section_count']} headings")
+    status = "within" if m["within_budget"] else "OVER"
+    print(f"Tokens: ~{m['token_estimate']} ({m['token_estimate_basis']}), {status} the {m['token_limit']} limit")
     print()
-
-    # Section breakdown
-    print("--- Section Breakdown ---")
+    print("Sections:")
     for s in result["sections"]:
-        indent = "  " * (s["level"] - 1)
-        print(f"  {indent}{'#' * s['level']} {s['title']}  (~{s['tokens']} tokens, {s['lines']} lines)")
+        print(f"  {'  ' * (s['level'] - 1)}{'#' * s['level']} {s['title']} (~{s['tokens']} tokens)")
     print()
-
-    # Completeness check
-    print("--- Section Completeness ---")
-    for check in result["completeness"]:
-        icon = "[FOUND]  " if check["found"] else "[MISSING]"
-        imp = check["importance"].upper()
-        print(f"  {icon} {check['section']} ({imp})")
-        if not check["found"]:
-            print(f"           -> {check['description']}")
+    missing = [c["section"] for c in result["completeness"] if not c["found"]]
+    print("Recommended sections missing: " + (", ".join(missing) if missing else "none"))
     print()
-
-    # Redundancies
-    if result["redundancies"]:
-        print("--- Redundancy Issues ---")
-        for r in result["redundancies"]:
-            print(f"  [{r['type']}] {r['message']}")
+    if result["findings"]:
+        print("Findings:")
+        for f in result["findings"]:
+            where = f"line {f['line']}" if f["line"] else "file"
+            print(f"  [{f['severity'].upper()}] {f['rule']} ({where}): {f['quote']}")
+            if f["why"]:
+                print(f"      why: {f['why']}")
+            print(f"      fix: {f['fix']}")
         print()
-
-    # Recommendations
-    if result["recommendations"]:
-        print("--- Recommendations ---")
-        priority_order = {"high": 0, "medium": 1, "low": 2}
-        sorted_recs = sorted(result["recommendations"], key=lambda r: priority_order.get(r["priority"], 3))
-        for rec in sorted_recs:
-            tag = rec["priority"].upper()
-            print(f"  [{tag}] ({rec['category']}) {rec['message']}")
+        print("Next actions:")
+        for n, a in enumerate(result["next_actions"], 1):
+            print(f"  {n}. {a}")
         print()
-
-    if result["score"] >= 80:
-        print("Overall: Good shape. Minor optimizations available.")
-    elif result["score"] >= 50:
-        print("Overall: Several improvements recommended. Focus on HIGH priority items.")
-    else:
-        print("Overall: Significant restructuring recommended.")
+    print(result["verdict"])
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Analyze a CLAUDE.md file and suggest optimizations",
+        description="Analyze a CLAUDE.md file: token cost, missing sections, generic or duplicated lines",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=textwrap.dedent("""\
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
+
 Examples:
     python claudemd_optimizer.py CLAUDE.md
     python claudemd_optimizer.py path/to/CLAUDE.md --token-limit 4000
-    python claudemd_optimizer.py CLAUDE.md --json
+    python claudemd_optimizer.py CLAUDE.md --format json
         """),
     )
-    parser.add_argument(
-        "file_path",
-        help="Path to the CLAUDE.md file to analyze",
-    )
-    parser.add_argument(
-        "--token-limit",
-        type=int,
-        default=6000,
-        help="Maximum recommended token count (default: 6000)",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output results in JSON format",
-    )
-
+    parser.add_argument("file_path", help="Path to the CLAUDE.md file to analyze")
+    parser.add_argument("--token-limit", type=int, default=6000,
+                        help="Token ceiling for the file (default: 6000, an internal heuristic)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
 
     result = analyze_claudemd(args.file_path, args.token_limit)
+    if not result["success"]:
+        if as_json:
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"ERROR: {result['error']}", file=sys.stderr)
+        sys.exit(2)
 
-    if args.json:
+    if as_json:
         print(json.dumps(result, indent=2))
     else:
         print_human_readable(result)
-
-    if not result["success"]:
-        sys.exit(2)
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

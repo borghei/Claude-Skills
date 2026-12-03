@@ -1,0 +1,1 @@
+{"task_type":"multi-step-reasoning","error_cost":"critical","steps":6,"ambiguity":"high","latency_budget":"batch","verifiable":false}

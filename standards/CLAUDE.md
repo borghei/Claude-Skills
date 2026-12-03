@@ -68,7 +68,7 @@ This guide explains how to use the standards library for consistent quality acro
 
 **Examples:**
 ```bash
-feat(agents): implement cs-content-creator agent
+feat(agents): implement cs-content-strategist agent
 fix(seo-optimizer): correct keyword density calculation
 docs(README): add agent catalog section
 ```

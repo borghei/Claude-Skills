@@ -1,9 +1,10 @@
 ---
 name: devops-workflow-engineer
 description: >
-  Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning
-  multi-environment deployments, optimizing pipeline cost and runtime, or implementing
-  blue-green, canary, or rolling deployment strategies.
+  Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or
+  rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for
+  missing timeouts, caching, permissions or hard-coded secrets, or produce a multi-environment
+  deployment plan with health checks and rollback steps.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -59,19 +60,47 @@ Ask about the two or three inputs that matter most for this request, not the who
 python3 scripts/workflow_generator.py --type ci --language python --test-framework pytest
 python3 scripts/workflow_generator.py --type ci --language node --no-tests --branches main
 python3 scripts/pipeline_analyzer.py assets/sample_flawed_workflow.yml       # hard-coded key, v2 actions, no timeouts (exit 1)
-python3 scripts/pipeline_analyzer.py assets/ci-template.yml                  # info only (exit 0)
+python3 scripts/pipeline_analyzer.py assets/sample_generated_ci.yml          # info only (exit 0)
 python3 scripts/deployment_planner.py --type webapp --environments dev,staging,prod --strategy canary
 ```
 
+Real output of the flawed-workflow command (excerpt):
+
+```
+  [CRITICAL] Possible hardcoded secret
+    Category: security
+    Found (line 9): api_key: "fake****"
+    Recommendation: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+  ...
+  Next actions (highest impact first):
+    1. Possible hardcoded secret: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+    2. No concurrency group: Add: concurrency: group: ${{ github.workflow }}-${{ github.ref }} ...
+    3. No timeout on job 'build': Add 'timeout-minutes: 15' (or appropriate limit) to the 'build' job.
+
+  FIX 8 issues (1 critical, 7 warning)
+```
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `pipeline_analyzer.py` | no critical or warning finding (info only) | at least one critical or warning finding | path missing, not .yml/.yaml, unreadable, or not a workflow (no top-level `on:` and `jobs:`) |
+| `deployment_planner.py` | plan written | not used | invalid or duplicate environment name, strategy that does not fit the project type |
+| `workflow_generator.py` | workflow written | not used | unsupported language, test framework or deploy target, invalid `--branches` |
+
+Every error is one line on stderr, never a traceback. Samples with their expected exit codes are declared in `assets/contract.json` (`python3 scripts/skill_contract_check.py --skill engineering/devops-workflow-engineer` from the repo root).
+
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `workflow_generator.py` | GitHub Actions YAML for ci, cd, release, security-scan, docs-check in python, node, go or rust; CD targets kubernetes, docker compose, ECS, static | `--type`, `--language`, `--test-framework`, `--deploy-target`, `--branches`, `--no-tests`, `--format yaml|json` | 0, 2 bad input |
-| `pipeline_analyzer.py` | Missing caching/timeouts/permissions, serial chains, outdated actions, possible hard-coded secrets, oversized runners, cost estimate | `<file-or-dir>`, `--format json|text` | 0 no critical finding, 1 critical finding, 2 bad path |
-| `deployment_planner.py` | Strategy, stages, health checks and rollback per environment | `--type`, `--environments`, `--strategy`, `--format` | 0, 2 bad input |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `workflow_generator.py` | GitHub Actions YAML for ci, cd, release, security-scan, docs-check in python, node, go or rust; CD targets kubernetes, docker-compose, aws-ecs, static | `--type`, `--language`, `--test-framework`, `--deploy-target`, `--branches`, `--no-tests`, `--format yaml\|json`, `--output` |
+| `pipeline_analyzer.py` | Quotes the offending line for each finding: missing caching/timeouts/permissions, serial chains, outdated actions, possible hard-coded secrets (value masked), plus a heuristic cost estimate | `<file-or-dir>`, `--format text\|json` (`--json` alias), `--output` |
+| `deployment_planner.py` | Strategy phases, environment matrix, health checks and rollback steps. Replicas, retention, endpoints and rollback thresholds are template defaults (heuristics); custom environments show `not set` instead of invented values | `--type`, `--environments`, `--strategy`, `--format text\|json`, `--output` |
 
-Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22, 24 and 26 LTS (default 24), Go `oldstable`/`stable` aliases, Rust `stable`/`beta`; GitHub actions `checkout@v7`, `setup-python@v7`, `setup-node@v7`, `setup-go@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`. Check them against current support schedules and releases before relying on them.
+The analyzer's savings percentages and cost figures are internal heuristics (step count x 1.5 min, or 50% of `timeout-minutes`; per-minute list prices from GitHub's published 2023 table). They rank work; they are not measurements.
+
+Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22, 24 and 26 LTS (default 24), Go `oldstable`/`stable` aliases, Rust `stable`/`beta`; GitHub actions `checkout@v7`, `setup-python@v7`, `setup-node@v7`, `setup-go@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`. Action versions were checked against each repository's latest GitHub release on 2026-12-03 (`gh api repos/actions/<name>/releases/latest`); runtime versions come from the vendors' support schedules. Re-check both before relying on them.
 
 ## Anti-Patterns
 
@@ -90,7 +119,7 @@ Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22
 ## Files
 
 - `scripts/workflow_generator.py`, `scripts/pipeline_analyzer.py`, `scripts/deployment_planner.py` — the tools above.
-- `assets/ci-template.yml`, `assets/cd-template.yml` — reference workflows; `assets/sample_flawed_workflow.yml` — analyzer demo with a fake placeholder key.
+- `assets/ci-template.yml`, `assets/cd-template.yml` — reference workflows; `assets/sample_generated_ci.yml` (sound, exit 0), `assets/sample_flawed_workflow.yml` (flawed, exit 1, fake placeholder key), `assets/malformed_workflow.yml` (exit 2); `assets/contract.json` — declared runs.
 
 ## Reference Documentation
 
@@ -119,7 +148,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 **Important Caveats:**
 - Generated workflows are templates. Secrets, environment names, deploy commands and action versions need review before the workflow runs.
 - The analyzer parses YAML with a minimal built-in parser and pattern checks. Complex anchors, expressions and reusable-workflow calls can be misread, and it does not run the workflow.
-- Runner cost estimates use a fixed per-minute table for GitHub-hosted runners. GitHub pricing and runner images change, so treat the numbers as rough.
+- Runner cost estimates are heuristics using a fixed per-minute table for GitHub-hosted runners (2023 list prices). Pricing changes, so treat the numbers as rough.
 - Action versions and deprecations go stale quickly. Check pinned actions against their current releases.
 
 ## Integration Points

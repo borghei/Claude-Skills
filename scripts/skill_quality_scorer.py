@@ -27,19 +27,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-DOMAINS = [
-    "business-growth",
-    "c-level-advisor",
-    "data-analytics",
-    "engineering",
-    "finance",
-    "hr-operations",
-    "marketing",
-    "product-team",
-    "project-management",
-    "ra-qm-team",
-    "sales-success",
-]
+# One skill discovery for the whole repo: the same walk build_manifest.py uses for the
+# manifests (all 21 domains, one nested level for container folders such as PM's discovery/).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_manifest import DOMAINS, discover_skill_dirs  # noqa: E402
 
 GRADE_THRESHOLDS = [(90, "A"), (80, "B"), (70, "C"), (60, "D"), (0, "F")]
 
@@ -89,14 +80,9 @@ def grade_color(grade: str, text: str) -> str:
 
 
 def find_skill_dirs(path: Path) -> list[Path]:
-    """Return skill directories that contain a SKILL.md."""
-    results = []
-    if not path.is_dir():
-        return results
-    for child in sorted(path.iterdir()):
-        if child.is_dir() and (child / "SKILL.md").exists():
-            results.append(child)
-    return results
+    """Skill directories under a domain folder, nested container folders included."""
+    path = path.resolve()
+    return [d for _, d, _ in discover_skill_dirs() if path in d.resolve().parents]
 
 
 def resolve_skill_path(spec: str) -> Path | None:
@@ -104,21 +90,17 @@ def resolve_skill_path(spec: str) -> Path | None:
     candidate = REPO_ROOT / spec
     if candidate.is_dir() and (candidate / "SKILL.md").exists():
         return candidate
-    # Try adding domain prefix search
-    for domain in DOMAINS:
-        candidate = REPO_ROOT / domain / spec
-        if candidate.is_dir() and (candidate / "SKILL.md").exists():
-            return candidate
+    # A bare or partial name: match the end of any discovered skill path
+    for _, d, rel in discover_skill_dirs():
+        if rel == spec or rel.endswith("/" + spec):
+            return d
     return None
 
 
 def collect_skills(args) -> list[Path]:
     """Collect skill directories based on CLI arguments."""
     if args.all:
-        skills = []
-        for domain in DOMAINS:
-            skills.extend(find_skill_dirs(REPO_ROOT / domain))
-        return skills
+        return [d for _, d, _ in discover_skill_dirs()]
     if args.domain:
         domain_path = REPO_ROOT / args.domain
         if not domain_path.is_dir():

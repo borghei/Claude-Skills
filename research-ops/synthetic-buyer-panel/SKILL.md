@@ -84,6 +84,34 @@ python3 research-ops/synthetic-buyer-panel/scripts/panel_tally.py \
   --answers research-ops/synthetic-buyer-panel/assets/sample_panel_answers.json
 ```
 
+Real output of step 3 (excerpt):
+
+```text
+Panel tally: 11 buy / 29 pass of 40 valid (panel 40, 0 invalid, 0 missing)
+Buy rate: 28% (ceiling, not forecast)   first-month units per buyer: 1.64
+
+By segment:
+  Student or early career    n=14  buy   43%  (+15 pts)
+  Young family               n=16  buy   25%  (-2 pts)
+  Established household      n=10  buy   10%  (-18 pts)
+...
+PASS: panel is readable
+```
+
+Every finding prints a `fix:` line. A profile that fails prints `BLOCKED: nothing
+dealt, N failing checks` and a tally that fails prints `FIX N issues`.
+
+## Exit codes
+
+| Code | `panel_deal.py` | `panel_tally.py` |
+|------|-----------------|------------------|
+| 0 | cards dealt (warnings allowed) | panel readable (warnings allowed) |
+| 1 | profile fails a check, nothing dealt | fewer than 20 valid answers, or over 10% of buyers without a valid answer |
+| 2 | profile missing, not JSON, wrong shape, or `--n` below 1 | cards or answers missing, not JSON, empty, or cards lacking segment/behaviour |
+
+The 20-answer and 10% limits, and the 60% agreeable-buy-rate and 30% repeated-reason
+warnings, are internal heuristics, not published benchmarks.
+
 ## Tools Overview
 
 | Tool | Input | Output | Exit codes |
@@ -225,6 +253,9 @@ which the duplicate-reason check will usually catch.
 | `assets/sample_panel_cards.json` | Cards dealt from the sound profile, n=40, seed 7 |
 | `assets/sample_panel_answers.json` | 40 sample answers (tally exit 0) |
 | `assets/sample_panel_answers_flawed.json` | Thin, agreeable, partly invalid answers (tally exit 1) |
+| `assets/malformed_customer_profile.json` | Not JSON (deal exit 2) |
+| `assets/malformed_panel_answers.json` | Wrong shape (tally exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/panel-readout-template.md` | The readout a panel result ships in |
 
 ## Scope & Limitations

@@ -2,8 +2,10 @@
 name: linkedin-employee-advocacy
 description: >
   Designs and runs an employee advocacy programme: who posts what and how
-  often, review rules, and what is never scripted. Use when getting a team
-  posting, writing an advocacy policy, or fixing a programme that has stalled.
+  often, review rules, and what is never scripted. Checks a roster file for
+  consent and governance gaps and sizes each person's cadence to their hours.
+  Use when getting a team posting, writing an advocacy policy, gating a launch
+  on governance blockers, or fixing a programme that has stalled.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -86,7 +88,21 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
-  --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json
+  --input tools/linkedin/linkedin-employee-advocacy/assets/flawed_roster.json
+```
+
+Real output (excerpt):
+
+```
+Advocacy plan: Fieldwork Co - team voices   goal: pipeline   week 6
+Planned members: 4   weekly: 6.0 posts, 34 comments, 4 reshares, 6.8 h
+...
+Findings
+[BLOCKER] GV-01  programme: Participation is not stated as voluntary
+          evidence: voluntary is false
+          fix: Write it into the charter: joining, pausing and leaving are the employee's choice.
+...
+FIX 6 issues (5 blocker, 1 warning)
 ```
 
 ### Workflow 2 — Write the charter and clear the gate
@@ -104,7 +120,7 @@ python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
 ```bash
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
   --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json \
-  --fail-on blocker
+  --fail-on blocker   # exit 1 only on blockers; sound_roster.json exits 0
 
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_rules.py --list-rules
 ```
@@ -126,6 +142,18 @@ python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
   --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json \
   --week 8 --minutes-per-post 55 --format json
 ```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Plan produced and no finding at or above `--fail-on` (`advocacy_rules.py`: tables printed) |
+| 1 | At least one finding. Default gate is any finding; `--fail-on blocker` gates on blockers only, `--fail-on never` always exits 0 |
+| 2 | Unusable input: missing or invalid JSON, no `members`, bad role/seniority/experience/hours, bad `--week` |
+
+Both scripts accept `--format text|json`; the planner also accepts `--json`.
+Samples: `assets/sound_roster.json` (exit 0), `assets/flawed_roster.json` (exit 1),
+`assets/malformed_roster.json` (exit 2).
 
 ## Decision frameworks
 
@@ -214,6 +242,7 @@ Tools overview and reference documentation for this skill:
 | `references/programme-design.md` | Design principles, who to invite, how cadence is sized, stages, topic allocation, the weekly note, launch sequence, calibration |
 | `references/governance-and-consent.md` | Consent, account ownership, the never-scripted list, disclosure, review by trigger, escalation, restricted roles, incident pause, leavers, audit |
 | `references/measuring-the-programme.md` | Three measurement levels, what not to measure, building a baseline from your own history, honest attribution, health indicators, review rhythm |
+| `assets/sound_roster.json`, `assets/flawed_roster.json`, `assets/malformed_roster.json` | Contract samples (exit 0, 1, 2) |
 | `assets/sample_roster.json` | Invented nine-person roster with deliberate governance and roster gaps |
 | `assets/roster_template.json` | Blank roster with every governance key and member field |
 | `assets/advocacy_charter_template.md` | Fill-in charter covering consent, never-scripted list, disclosure, triggers, pause, leavers and agreed plans |

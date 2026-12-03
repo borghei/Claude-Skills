@@ -10,9 +10,9 @@ Scan the `flow_metrics.py` output before sharing in retro or exec review. Each r
 
 ## Red Flag 1: Optimizing for the wrong percentile
 
-**Symptom.** Team reports "average cycle time: 4 days, looking great". Variance is huge — 20% of items take 14+ days.
+**Symptom.** Team reports "average cycle time: 4 days, looking great". Variance is huge — a fifth of items take 14+ days (illustrative numbers).
 
-**Why it's bad.** Vacanti's central argument: report cycle time as a distribution (50th, 85th, 95th percentile), never as an average. The mean hides the long tail; commitments based on the mean miss 30-40% of the time. The team commits to "4 days" and ships 30% of items in 14 days, then is surprised when stakeholders complain.
+**Why it's bad.** Vacanti's central argument: report cycle time as a distribution (50th, 85th, 95th percentile), never as an average. The mean hides the long tail; a commitment set at the mean is missed by a large share of items, because the mean sits well inside the tail. The team commits to "4 days" and ships a third of items in 14 days (illustrative), then is surprised when stakeholders complain.
 
 **Bad example:**
 > "Sprint metrics summary: 'Average cycle time 4.1 days. Throughput 6/week. Stable and healthy.'"
@@ -82,7 +82,7 @@ Scan the `flow_metrics.py` output before sharing in retro or exec review. Each r
 > "Team standardizes on WIP limit = 5 per engineer because 'that feels manageable'."
 
 **Good example:**
-> "WIP histogram analysis: team currently averages 3.2 in-flight items per engineer, with 85th percentile at 5. New WIP limit set at 3 per engineer (just below current 50th percentile). Goal: force finishing before starting. Re-measure cycle time after 4 weeks; expect 15-25% reduction if Little's Law holds."
+> "WIP histogram analysis: team currently averages 3.2 in-flight items per engineer, with 85th percentile at 5. New WIP limit set at 3 per engineer (just below current 50th percentile). Goal: force finishing before starting. Re-measure cycle time after 4 weeks; expect cycle time to fall if Little's Law holds (average cycle time = average WIP / throughput; at constant throughput, lower WIP lowers it proportionally)."
 
 **How to catch it.** Ask: "how was this WIP limit set?" If the answer doesn't reference the team's actual WIP distribution, it's a guess.
 
@@ -98,7 +98,7 @@ Scan the `flow_metrics.py` output before sharing in retro or exec review. Each r
 > "Q3 review: '30 SP velocity, up from 22 in Q2. Team is shipping more.' Engineering complains: 'we feel slower than ever.'"
 
 **Good example:**
-> "Q3 review: 'Throughput 6.2 items/week (Q2: 6.8). SP velocity increased because estimates inflated. Real picture: throughput flat, with longer-tail outliers in Q3. Investigate the 2 stories that took > p85 cycle time; they consumed 30% of capacity.'"
+> "Q3 review: 'Throughput 6.2 items/week (Q2: 6.8). SP velocity increased because estimates inflated. Real picture: throughput flat, with longer-tail outliers in Q3. Investigate the 2 stories that took > p85 cycle time; they consumed a large share of capacity (illustrative).'"
 
 **How to catch it.** Compare throughput trend (items/week) to SP trend. Divergence means SP estimates are drifting.
 
@@ -188,7 +188,7 @@ Scan the `flow_metrics.py` output before sharing in retro or exec review. Each r
 
 **Symptom.** Backlog has 80 items. Nobody knows that 18 of them have been in "Backlog" for over 12 months. Lead time on those is meaningless but they pollute the data.
 
-**Why it's bad.** Stale backlog items inflate lead time without representing real work. They also distort prioritization — the team thinks they "have a lot of work" when 25% of the queue is dead. Vacanti's discipline: prune the backlog regularly; report lead time only for items committed within the last quarter.
+**Why it's bad.** Stale backlog items inflate lead time without representing real work. They also distort prioritization — the team thinks they "have a lot of work" when a quarter of the queue is dead (illustrative). Vacanti's discipline: prune the backlog regularly; report lead time only for items committed within the last quarter.
 
 **Bad example:**
 > "Lead time p85: 142 days. 'We are slow.' (Reality: 18 items have been in backlog for 400+ days and skew the distribution.)"
@@ -196,7 +196,7 @@ Scan the `flow_metrics.py` output before sharing in retro or exec review. Each r
 **Good example:**
 > "Quarterly backlog hygiene: items in 'Backlog' state > 90 days reviewed; 18 closed as stale ('no longer aligned with strategy'), 4 split into smaller stories. Lead time p85 recomputed on committed-in-last-quarter cohort: 38 days."
 
-**How to catch it.** Filter backlog items by age. If > 20% of the backlog is older than 6 months, lead time is being polluted.
+**How to catch it.** Filter backlog items by age. If more than about a fifth of the backlog is older than 6 months (a rule of thumb, not a measured threshold), lead time is being polluted.
 
 ---
 

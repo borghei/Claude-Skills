@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Human Step Wizard - Claude Skills</title>
-  <meta name="description" content="Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual tra">
+  <meta name="description" content="Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change appro">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/human-step-wizard.html">
   <meta property="og:title" content="Human Step Wizard - Claude Skills">
-  <meta property="og:description" content="Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual tra">
+  <meta property="og:description" content="Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change appro">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/human-step-wizard.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Human Step Wizard", "description": "Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/human-step-wizard.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Human Step Wizard", "description": "Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover, or when a wizard spec must be checked before hand-off.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/human-step-wizard.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Human Step Wizard</h1>
-    <p class="page-subtitle">Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover.</p>
+    <p class="page-subtitle">Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover, or when a wizard spec must be checked before hand-off.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">wizard</span><span class="tag">bash</span><span class="tag">human-in-the-loop</span><span class="tag">credentials</span><span class="tag">cutover</span><span class="tag">runbook-automation</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Human Step Wizard (Engineering domain).
 
-Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover.
+Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover, or when a wizard spec must be checked before hand-off.
 
 Some steps in an otherwise automated task need a person: creating a token in a dashboard, approving a DNS change, rotating a key the agent must never see, cutting traffic over at a moment someone chose. The usual hand-off is a
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Human Step Wizard (Engineering domain).
 
-Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover.
+Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover, or when a wizard spec must be checked before hand-off.
 
 Some steps in an otherwise automated task need a person: creating a token in a dashboard, approving a DNS change, rotating a key the agent must never see, cutting traffic over at a moment someone chose. The usual hand-off is a
 
@@ -527,15 +529,37 @@ python3 engineering/human-step-wizard/scripts/wizard_generate.py \
 ./scripts/cutover-wizard.sh          # --list, --from STEP, --reset, --help
 ```
 
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Spec valid / script written and `bash -n` clean |
+| `1` | Findings: spec errors (or warnings with `--strict`), or generated script failed `bash -n` |
+| `2` | Unusable input: spec missing, not JSON, not an object, or an object with none of `title`, `slug`, `steps`; output file exists without `--force` |
+
+Text output ends with `PASS` or `FIX &lt;n&gt; issues`; every finding quotes the offending value and ends with `Fix: ...`.
+
+## Real output
+
+```
+$ python3 engineering/human-step-wizard/scripts/wizard_spec_validate.py --spec engineering/human-step-wizard/assets/sample_wizard_spec_flawed.json
+Read: Rotate the payments webhook secret: 3 steps, 1 checks, 2 inputs
+  ERROR  slug &#x27;Rotate Webhook&#x27; must be lowercase letters, digits and dashes. Fix: rename the slug to lowercase letters, digits and dashes, e.g. &quot;rotate-webhook&quot;
+  ERROR  step 1 (new-secret): input name &#x27;webhook_secret&#x27; must be UPPER_SNAKE_CASE (2-64 chars). Fix: rename the input to UPPER_SNAKE_CASE, e.g. WEBHOOK_SECRET
+  ...
+8 errors, 5 warnings
+FIX 8 issues
+```
+
 ## Tools Overview
 
 | Tool | Purpose | Exit codes |
 |------|---------|------------|
-| `scripts/wizard_spec_validate.py` | Check ids, names, reserved variables, POSIX-ERE patterns, use-before-capture in checks, unquoted expansions, `eval`/`source`, irreversible steps without rollback or checks, unused secrets | `0` valid, `1` errors (or warnings with `--strict`), `2` unreadable or invalid JSON |
-| `scripts/wizard_generate.py` | Validate, then emit one self-contained bash script: header, runtime, one function per step. Every spec string is single-quoted; output is `bash -n` checked | `0` written and syntax-checked, `1` spec errors or failed `bash -n`, `2` usage or I/O error |
+| `scripts/wizard_spec_validate.py` | Check ids, names, reserved variables, POSIX-ERE patterns, use-before-capture in checks, unquoted expansions, `eval`/`source`, irreversible steps without rollback or checks, unused secrets | `0` valid, `1` errors (or warnings with `--strict`), `2` unusable input: unreadable, not JSON, not an object, or none of `title`/`slug`/`steps` |
+| `scripts/wizard_generate.py` | Validate, then emit one self-contained bash script: header, runtime, one function per step. Every spec string is single-quoted; output is `bash -n` checked | `0` written and syntax-checked, `1` spec errors or failed `bash -n`, `2` unusable input or I/O error |
 | `assets/wizard_runtime.sh` | The runtime embedded in every wizard: prompts, hidden input, ERE validation, env-file upsert, checks with retry, irreversible confirmation, resume state, audit log | n/a (embedded) |
 
-Both tools take `--format text|json`. The generator also takes `--stdout` to
+Both tools take `--format text|json` (`--json` is an alias). The generator also takes `--stdout` to
 print the script and `--force` to overwrite an existing file.
 
 ### Generated wizard behaviour
@@ -568,8 +592,8 @@ print the script and `--force` to overwrite an existing file.
 python3 engineering/human-step-wizard/scripts/wizard_spec_validate.py \
   --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --strict --format json
 python3 engineering/human-step-wizard/scripts/wizard_generate.py \
-  --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --stdout &gt; /tmp/wizard.sh
-bash -n /tmp/wizard.sh &amp;&amp; echo syntax-ok
+  --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --stdout &gt; &quot;${TMPDIR:-.}/wizard.sh&quot;
+bash -n &quot;${TMPDIR:-.}/wizard.sh&quot; &amp;&amp; echo syntax-ok
 ```
 
 ### Workflow 2: Verify a wizard before hand-off
@@ -691,6 +715,8 @@ naming errors first, because later rules depend on names resolving.
 | `assets/wizard_runtime.sh` | Runtime library embedded in every generated wizard |
 | `assets/sample_wizard_spec.json` | Six-step DNS cutover: scoped token, TTL, capture, smoke test, irreversible cutover, close-out |
 | `assets/sample_wizard_spec_flawed.json` | Deliberately failing spec (exit 1, eight errors) |
+| `assets/malformed_wizard_spec.json`, `.txt` | Not a wizard spec / not JSON (exit 2) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -737,7 +763,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Human Step Wizard&quot;**
-   - Description: &quot;Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover.&quot;
+   - Description: &quot;Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover, or when a wizard spec must be checked before hand-off.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -826,15 +852,37 @@ python3 engineering/human-step-wizard/scripts/wizard_generate.py \
 ./scripts/cutover-wizard.sh          # --list, --from STEP, --reset, --help
 ```
 
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Spec valid / script written and `bash -n` clean |
+| `1` | Findings: spec errors (or warnings with `--strict`), or generated script failed `bash -n` |
+| `2` | Unusable input: spec missing, not JSON, not an object, or an object with none of `title`, `slug`, `steps`; output file exists without `--force` |
+
+Text output ends with `PASS` or `FIX &lt;n&gt; issues`; every finding quotes the offending value and ends with `Fix: ...`.
+
+## Real output
+
+```
+$ python3 engineering/human-step-wizard/scripts/wizard_spec_validate.py --spec engineering/human-step-wizard/assets/sample_wizard_spec_flawed.json
+Read: Rotate the payments webhook secret: 3 steps, 1 checks, 2 inputs
+  ERROR  slug &#x27;Rotate Webhook&#x27; must be lowercase letters, digits and dashes. Fix: rename the slug to lowercase letters, digits and dashes, e.g. &quot;rotate-webhook&quot;
+  ERROR  step 1 (new-secret): input name &#x27;webhook_secret&#x27; must be UPPER_SNAKE_CASE (2-64 chars). Fix: rename the input to UPPER_SNAKE_CASE, e.g. WEBHOOK_SECRET
+  ...
+8 errors, 5 warnings
+FIX 8 issues
+```
+
 ## Tools Overview
 
 | Tool | Purpose | Exit codes |
 |------|---------|------------|
-| `scripts/wizard_spec_validate.py` | Check ids, names, reserved variables, POSIX-ERE patterns, use-before-capture in checks, unquoted expansions, `eval`/`source`, irreversible steps without rollback or checks, unused secrets | `0` valid, `1` errors (or warnings with `--strict`), `2` unreadable or invalid JSON |
-| `scripts/wizard_generate.py` | Validate, then emit one self-contained bash script: header, runtime, one function per step. Every spec string is single-quoted; output is `bash -n` checked | `0` written and syntax-checked, `1` spec errors or failed `bash -n`, `2` usage or I/O error |
+| `scripts/wizard_spec_validate.py` | Check ids, names, reserved variables, POSIX-ERE patterns, use-before-capture in checks, unquoted expansions, `eval`/`source`, irreversible steps without rollback or checks, unused secrets | `0` valid, `1` errors (or warnings with `--strict`), `2` unusable input: unreadable, not JSON, not an object, or none of `title`/`slug`/`steps` |
+| `scripts/wizard_generate.py` | Validate, then emit one self-contained bash script: header, runtime, one function per step. Every spec string is single-quoted; output is `bash -n` checked | `0` written and syntax-checked, `1` spec errors or failed `bash -n`, `2` unusable input or I/O error |
 | `assets/wizard_runtime.sh` | The runtime embedded in every wizard: prompts, hidden input, ERE validation, env-file upsert, checks with retry, irreversible confirmation, resume state, audit log | n/a (embedded) |
 
-Both tools take `--format text|json`. The generator also takes `--stdout` to
+Both tools take `--format text|json` (`--json` is an alias). The generator also takes `--stdout` to
 print the script and `--force` to overwrite an existing file.
 
 ### Generated wizard behaviour
@@ -867,8 +915,8 @@ print the script and `--force` to overwrite an existing file.
 python3 engineering/human-step-wizard/scripts/wizard_spec_validate.py \
   --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --strict --format json
 python3 engineering/human-step-wizard/scripts/wizard_generate.py \
-  --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --stdout &gt; /tmp/wizard.sh
-bash -n /tmp/wizard.sh &amp;&amp; echo syntax-ok
+  --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --stdout &gt; &quot;${TMPDIR:-.}/wizard.sh&quot;
+bash -n &quot;${TMPDIR:-.}/wizard.sh&quot; &amp;&amp; echo syntax-ok
 ```
 
 ### Workflow 2: Verify a wizard before hand-off
@@ -990,6 +1038,8 @@ naming errors first, because later rules depend on names resolving.
 | `assets/wizard_runtime.sh` | Runtime library embedded in every generated wizard |
 | `assets/sample_wizard_spec.json` | Six-step DNS cutover: scoped token, TTL, capture, smoke test, irreversible cutover, close-out |
 | `assets/sample_wizard_spec_flawed.json` | Deliberately failing spec (exit 1, eight errors) |
+| `assets/malformed_wizard_spec.json`, `.txt` | Not a wizard spec / not JSON (exit 2) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -1036,7 +1086,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Human Step Wizard&quot;**
-   - Description: &quot;Generate an interactive, resumable bash wizard that walks a person through steps only a human can do. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover.&quot;
+   - Description: &quot;Generate an interactive, resumable bash wizard that walks a person through steps only a human can do, and validate the JSON spec first. Use when a task needs dashboard credentials, DNS or change approval, key rotation, or a manual traffic cutover, or when a wizard spec must be checked before hand-off.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1107,7 +1157,7 @@ python3 engineering/human-step-wizard/scripts/wizard_generate.py \
 # 3. Hand it to the human
 ./scripts/cutover-wizard.sh          # --list, --from STEP, --reset, --help
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/human-step-wizard/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Market Research - Claude Skills</title>
-  <meta name="description" content="Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing me">
+  <meta name="description" content="Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TA">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/research-ops/market-research.html">
   <meta property="og:title" content="Market Research - Claude Skills">
-  <meta property="og:description" content="Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing me">
+  <meta property="og:description" content="Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TA">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/research-ops/market-research.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Market Research", "description": "Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing memo, or fielding a survey.", "applicationCategory": "Research Ops", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/research-ops/market-research.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Market Research", "description": "Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TAM, checking demand evidence, or auditing a survey before it is fielded.", "applicationCategory": "Research Ops", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/research-ops/market-research.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Market Research</h1>
-    <p class="page-subtitle">Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing memo, or fielding a survey.</p>
+    <p class="page-subtitle">Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TAM, checking demand evidence, or auditing a survey before it is fielded.</p>
     <div class="badge-bar"><span class="badge badge-domain">Research Ops</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">tam</span><span class="tag">sam</span><span class="tag">som</span><span class="tag">market-sizing</span><span class="tag">segmentation</span><span class="tag">survey-design</span><span class="tag">demand</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Market Research (Research Ops domain).
 
-Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing memo, or fielding a survey.
+Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TAM, checking demand evidence, or auditing a survey before it is fielded.
 
 Applied market research for people who have to defend a number in a room. This skill is about the operational craft: constructing a market size two independent ways, reconciling the gap, cutting the market into segments that behave
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Market Research (Research Ops domain).
 
-Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing memo, or fielding a survey.
+Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TAM, checking demand evidence, or auditing a survey before it is fielded.
 
 Applied market research for people who have to defend a number in a room. This skill is about the operational craft: constructing a market size two independent ways, reconciling the gap, cutting the market into segments that behave
 
@@ -521,12 +523,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Run the builder. It computes both chains, reconciles them layer by layer, and
    flags implausible ratios and divergence.
 5. Resolve every `fail` before the number leaves your machine. A `warn` needs a
-   sentence in the memo, not a fix.
+   sentence in the memo; the tool still exits 1 while any warn remains, so treat
+   an accepted warn as a documented exception, not a clean run.
 
 ```bash
 python3 research-ops/market-research/scripts/tam_sam_som_builder.py \
-  --input research-ops/market-research/assets/sample_market_model.json \
-  --format text
+  research-ops/market-research/assets/sample_market_model.json
 ```
 
 ### Workflow 2 — Triangulate demand signals
@@ -542,8 +544,7 @@ python3 research-ops/market-research/scripts/tam_sam_som_builder.py \
 
 ```bash
 python3 research-ops/market-research/scripts/demand_signal_triangulator.py \
-  --input research-ops/market-research/assets/sample_demand_signals.json \
-  --format text
+  research-ops/market-research/assets/sample_demand_signals.json
 ```
 
 ### Workflow 3 — Audit a survey instrument before fielding
@@ -558,9 +559,33 @@ python3 research-ops/market-research/scripts/demand_signal_triangulator.py \
 
 ```bash
 python3 research-ops/market-research/scripts/survey_instrument_auditor.py \
-  --input research-ops/market-research/assets/sample_survey.json \
-  --format text
+  research-ops/market-research/assets/sample_survey.json
 ```
+
+## Exit codes and a real run
+
+All three tools: `0` clean (output ends `PASS`), `1` findings to act on (ends
+`FIX n issues`; every finding quotes the input and gives a fix), `2` unusable
+input (missing, empty, invalid JSON, wrong shape, or a required field missing;
+one-line error, no traceback). Input is positional or `--input`;
+`--format text|json` (`--json` is an alias); `--output FILE` writes to a file.
+Nothing is defaulted: ratios, margins, source classes and strengths must be in
+the input.
+
+```bash
+python3 research-ops/market-research/scripts/survey_instrument_auditor.py \
+  research-ops/market-research/assets/flawed_survey.json
+```
+
+```text
+Findings: 2 fail, 4 warn
+  [FAIL] Q3: leading wording &#x27;how valuable&#x27; in &quot;How valuable would an automated scheduling and billing feature be to your clinic?&quot; — presupposes value; ask about current behaviour and its cost instead
+         fix: replace the value question with a cost question, e.g. &#x27;In the last full month, how many hours did your team spend on this task?&#x27;
+  [FAIL] design: planned sample 300 is below the 381 required for +/-5% — actual precision would be about +/-5.6%
+         fix: raise planned_sample to 381, or relax target_margin_of_error to 0.06
+```
+
+Samples in `assets/`: `sample_*` (exit 0), `flawed_*` (exit 1), `malformed_*` (exit 2).
 
 ## Decision frameworks
 
@@ -660,9 +685,8 @@ is only useful if the segments have measurably different win rates or values.
 | `references/market-sizing-methods.md` | Method selection, filter design, growth bridges, worked reconciliation examples |
 | `references/survey-design-methodology.md` | Question construction, scale design, sampling frames, mode effects, field QA |
 | `assets/market-sizing-memo-template.md` | The memo structure a sizing number ships in |
-| `assets/sample_market_model.json` | Runnable input for the TAM/SAM/SOM builder |
-| `assets/sample_survey.json` | Runnable input for the survey auditor |
-| `assets/sample_demand_signals.json` | Runnable input for the demand triangulator |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs for each tool |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` verifies |
 
 ## Scope &amp; Limitations
 
@@ -710,7 +734,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Market Research&quot;**
-   - Description: &quot;Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing memo, or fielding a survey.&quot;
+   - Description: &quot;Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TAM, checking demand evidence, or auditing a survey before it is fielded.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -787,12 +811,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Run the builder. It computes both chains, reconciles them layer by layer, and
    flags implausible ratios and divergence.
 5. Resolve every `fail` before the number leaves your machine. A `warn` needs a
-   sentence in the memo, not a fix.
+   sentence in the memo; the tool still exits 1 while any warn remains, so treat
+   an accepted warn as a documented exception, not a clean run.
 
 ```bash
 python3 research-ops/market-research/scripts/tam_sam_som_builder.py \
-  --input research-ops/market-research/assets/sample_market_model.json \
-  --format text
+  research-ops/market-research/assets/sample_market_model.json
 ```
 
 ### Workflow 2 — Triangulate demand signals
@@ -808,8 +832,7 @@ python3 research-ops/market-research/scripts/tam_sam_som_builder.py \
 
 ```bash
 python3 research-ops/market-research/scripts/demand_signal_triangulator.py \
-  --input research-ops/market-research/assets/sample_demand_signals.json \
-  --format text
+  research-ops/market-research/assets/sample_demand_signals.json
 ```
 
 ### Workflow 3 — Audit a survey instrument before fielding
@@ -824,9 +847,33 @@ python3 research-ops/market-research/scripts/demand_signal_triangulator.py \
 
 ```bash
 python3 research-ops/market-research/scripts/survey_instrument_auditor.py \
-  --input research-ops/market-research/assets/sample_survey.json \
-  --format text
+  research-ops/market-research/assets/sample_survey.json
 ```
+
+## Exit codes and a real run
+
+All three tools: `0` clean (output ends `PASS`), `1` findings to act on (ends
+`FIX n issues`; every finding quotes the input and gives a fix), `2` unusable
+input (missing, empty, invalid JSON, wrong shape, or a required field missing;
+one-line error, no traceback). Input is positional or `--input`;
+`--format text|json` (`--json` is an alias); `--output FILE` writes to a file.
+Nothing is defaulted: ratios, margins, source classes and strengths must be in
+the input.
+
+```bash
+python3 research-ops/market-research/scripts/survey_instrument_auditor.py \
+  research-ops/market-research/assets/flawed_survey.json
+```
+
+```text
+Findings: 2 fail, 4 warn
+  [FAIL] Q3: leading wording &#x27;how valuable&#x27; in &quot;How valuable would an automated scheduling and billing feature be to your clinic?&quot; — presupposes value; ask about current behaviour and its cost instead
+         fix: replace the value question with a cost question, e.g. &#x27;In the last full month, how many hours did your team spend on this task?&#x27;
+  [FAIL] design: planned sample 300 is below the 381 required for +/-5% — actual precision would be about +/-5.6%
+         fix: raise planned_sample to 381, or relax target_margin_of_error to 0.06
+```
+
+Samples in `assets/`: `sample_*` (exit 0), `flawed_*` (exit 1), `malformed_*` (exit 2).
 
 ## Decision frameworks
 
@@ -926,9 +973,8 @@ is only useful if the segments have measurably different win rates or values.
 | `references/market-sizing-methods.md` | Method selection, filter design, growth bridges, worked reconciliation examples |
 | `references/survey-design-methodology.md` | Question construction, scale design, sampling frames, mode effects, field QA |
 | `assets/market-sizing-memo-template.md` | The memo structure a sizing number ships in |
-| `assets/sample_market_model.json` | Runnable input for the TAM/SAM/SOM builder |
-| `assets/sample_survey.json` | Runnable input for the survey auditor |
-| `assets/sample_demand_signals.json` | Runnable input for the demand triangulator |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs for each tool |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` verifies |
 
 ## Scope &amp; Limitations
 
@@ -976,7 +1022,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Market Research&quot;**
-   - Description: &quot;Market sizing and market structure work — TAM/SAM/SOM built top-down and bottom-up then reconciled, segmentation, demand triangulation, and survey design. Use when sizing a market, writing a sizing memo, or fielding a survey.&quot;
+   - Description: &quot;Market sizing and market structure work: TAM/SAM/SOM built top-down and bottom-up then reconciled, demand-signal triangulation, and survey audits. Use when sizing a market, reconciling an inherited TAM, checking demand evidence, or auditing a survey before it is fielded.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1037,7 +1083,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python research-ops/market-research/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Research Ops</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/clinical-research.html" class="skill-card" style="text-decoration:none"><h3>Clinical Research</h3><p>Clinical study operations — protocol structure, endpoint selection, eligibility design,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/product-research.html" class="skill-card" style="text-decoration:none"><h3>Product Research</h3><p>Continuous product discovery research operations — picking the method that fits the question,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/research-finance.html" class="skill-card" style="text-decoration:none"><h3>Research Finance</h3><p>Research budgeting and funding operations — study budget construction, cost per participant and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/synthetic-buyer-panel.html" class="skill-card" style="text-decoration:none"><h3>Synthetic Buyer Panel</h3><p>Simulated buyer panel: deal reproducible persona cards, run one agent per buyer, tally buy...</p></a></div>
+  <h2>Related Skills in Research Ops</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/clinical-research.html" class="skill-card" style="text-decoration:none"><h3>Clinical Research</h3><p>Clinical study operations: computes sample size and power for simple parallel designs, audits a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/product-research.html" class="skill-card" style="text-decoration:none"><h3>Product Research</h3><p>Continuous product discovery research operations: picks the method that fits the question,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/research-finance.html" class="skill-card" style="text-decoration:none"><h3>Research Finance</h3><p>Research budgeting and funding operations: study budget construction, cost per participant and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research-ops/synthetic-buyer-panel.html" class="skill-card" style="text-decoration:none"><h3>Synthetic Buyer Panel</h3><p>Simulated buyer panel: deal reproducible persona cards, run one agent per buyer, tally buy...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/research-ops/market-research/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

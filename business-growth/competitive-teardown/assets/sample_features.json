@@ -1,0 +1,59 @@
+{
+  "products": [
+    {
+      "name": "Acme",
+      "features": {
+        "Core": {
+          "SSO": "full",
+          "API": "full",
+          "Audit log": "partial"
+        },
+        "Platform": {
+          "iOS app": "full",
+          "Webhooks": "basic"
+        }
+      }
+    },
+    {
+      "name": "Rivalo",
+      "features": {
+        "Core": {
+          "SSO": "full",
+          "API": "partial",
+          "Audit log": "missing"
+        },
+        "Platform": {
+          "iOS app": "missing",
+          "Webhooks": "full"
+        }
+      }
+    }
+  ],
+  "categories": [
+    {
+      "name": "Core",
+      "features": [
+        {
+          "name": "SSO"
+        },
+        {
+          "name": "API"
+        },
+        {
+          "name": "Audit log"
+        }
+      ]
+    },
+    {
+      "name": "Platform",
+      "features": [
+        {
+          "name": "iOS app"
+        },
+        {
+          "name": "Webhooks"
+        }
+      ]
+    }
+  ]
+}

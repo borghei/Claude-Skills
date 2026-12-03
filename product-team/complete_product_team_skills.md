@@ -117,21 +117,21 @@ Development Team
 ### Step 2: Test Each Skill
 ```bash
 # Head of Product
-python okr_cascade_generator.py growth
+python3 okr_cascade_generator.py growth
 
 # Product Manager
-python rice_prioritizer.py
-python customer_interview_analyzer.py sample.txt
+python3 rice_prioritizer.py
+python3 customer_interview_analyzer.py sample.txt
 
 # Product Owner
-python user_story_generator.py
-python user_story_generator.py sprint 30
+python3 user_story_generator.py
+python3 user_story_generator.py sprint 30
 
 # UX Designer
-python persona_generator.py
+python3 persona_generator.py
 
 # UI Designer
-python design_token_generator.py #0066CC modern json
+python3 design_token_generator.py #0066CC modern json
 ```
 
 ### Step 3: Integrate with Workflow

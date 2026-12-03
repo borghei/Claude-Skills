@@ -1,0 +1,32 @@
+{
+  "study_name": "Onboarding interviews Q2",
+  "research_question": "Why are trial users not activating?",
+  "headline_answer": "Users hate onboarding.",
+  "methodology": {
+    "dates": "May 2026"
+  },
+  "insights": [
+    {
+      "id": "INS-001",
+      "statement": "Users abandon onboarding when import is hidden.",
+      "evidence": "2 of 8 users",
+      "confidence": "high"
+    },
+    {
+      "id": "INS-002",
+      "statement": "Everyone wants dark mode.",
+      "confidence": "high"
+    }
+  ],
+  "recommendations": [
+    {
+      "action": "Redesign onboarding"
+    }
+  ],
+  "quote_bank": [
+    {
+      "quote": "It is confusing.",
+      "theme": "onboarding"
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 ---
 name: meeting-insights
 description: >
-  Analyze meeting transcripts to extract decisions, action items, owners, due
-  dates, open questions, and risks. Use after recorded meetings, sales calls,
-  customer interviews, or planning sessions, or to build a decision log.
+  Extracts decisions, action items, owners, due dates, open questions, risks
+  and pains from a "Speaker: text" meeting transcript and flags action items
+  that lack an owner or date. Use when you have a transcript from a meeting,
+  sales call, customer interview or planning session and need a recap or
+  decision log.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -65,7 +67,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. Save your transcript text as `transcript.txt` (one speaker turn per line, format `Speaker: text`)
 2. Run:
    ```bash
-   python scripts/transcript_analyzer.py transcript.txt
+   python3 scripts/transcript_analyzer.py transcript.txt
    ```
 3. Review the structured output: decisions, action items, owners, due dates, open questions
 4. Drop into `assets/recap_template.md` to send a follow-up
@@ -80,7 +82,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **Steps:**
 1. Export the transcript (Otter, Fireflies, Zoom, Google Meet, etc.)
-2. Run: `python scripts/transcript_analyzer.py transcript.txt`
+2. Run: `python3 scripts/transcript_analyzer.py transcript.txt`
 3. Verify owners and due dates — the analyzer is heuristic; humans correct
 4. Paste structured output into `assets/recap_template.md`
 5. Send within 24 hours of the meeting
@@ -94,7 +96,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Goal:** Pull the signals out of a discovery call without losing the customer's actual words.
 
 **Steps:**
-1. Run analyzer in JSON mode: `python scripts/transcript_analyzer.py transcript.txt --json`
+1. Run analyzer in JSON mode: `python3 scripts/transcript_analyzer.py transcript.txt --format json`
 2. Filter for `pains` and `quotes` — these are the discovery signals
 3. Use `references/insight_extraction_patterns.md` to triangulate across multiple interviews
 4. Tag findings by ICP segment for product / marketing handoff
@@ -127,17 +129,38 @@ Reads a transcript text file and extracts:
 
 - **Decisions** — sentences with decision markers ("we decided", "agreed", "going with")
 - **Action items** — sentences with action markers ("will", "going to", "by next week"), with heuristic owner + due date
-- **Open questions** — sentences ending in "?" or marked with "open question"
+- **Open questions** — sentences ending in "?"
 - **Risks** — sentences with risk markers ("risk", "concern", "blocker", "if X then Y")
 - **Quotes** — distinctive verbatim sentences > 12 words (for customer interview workflows)
 
 ```bash
-# Human-readable
-python scripts/transcript_analyzer.py transcript.txt
-
-# JSON for programmatic use
-python scripts/transcript_analyzer.py transcript.txt --json
+python3 scripts/transcript_analyzer.py assets/flawed_transcript.txt
+python3 scripts/transcript_analyzer.py assets/flawed_transcript.txt --format json
 ```
+
+Real output (excerpt):
+
+```
+Read: 5 lines, 5 speaker turns, 3 speakers (Alice, Bob, Carol), 56 words.
+Findings
+  - "We will follow up with legal."
+      rule: action item needs owner and due date (internal rule: owner + date or it does not exist)
+      fix: Rewrite as: "team: We will follow up with legal by <DATE>."
+...
+FIX 2 issue(s)
+```
+
+The output also contains a paste-ready recap (markdown; `recap_markdown` under `--format json`) and at most three next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every extracted action item has a named owner and a due date (`PASS`), or no action items were found at all (`NO_ACTIONS`, prints a NOTE: nothing was checked) |
+| 1 | One or more action items lack an owner and/or date (listed with a fix) |
+| 2 | Unusable input: missing file, not UTF-8, empty, or no `Speaker: text` lines |
+
+Samples: `assets/sample_transcript.txt` (exit 0), `assets/flawed_transcript.txt` (exit 1), `assets/malformed_transcript.txt` (exit 2). Pass `-` to read stdin.
 
 **Transcript format expected:**
 

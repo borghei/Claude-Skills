@@ -14,7 +14,8 @@ Usage:
 Exit codes:
   0  valid (no errors; no warnings under --strict)
   1  errors found (or warnings under --strict)
-  2  usage error (file missing or not JSON)
+  2  unusable input (file missing, not JSON, not an object, or an object with none of the
+     spec keys: title, slug, steps)
 """
 
 from __future__ import annotations
@@ -68,6 +69,56 @@ def referenced_vars(command: str) -> Set[str]:
     return set(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", stripped))
 
 
+FIXES = [
+    ("must be a JSON object", "wrap the spec in {...} with title, slug and steps (see assets/sample_wizard_spec.json)"),
+    ("missing top-level 'title'", 'add "title": "<what this wizard does>"'),
+    ("missing top-level 'slug'", 'add "slug": "<lowercase-with-dashes>"'),
+    ("slug", 'rename the slug to lowercase letters, digits and dashes, e.g. "rotate-webhook"'),
+    ("env_file", 'set "env_file" to a relative path such as ".env.wizard"'),
+    ("'steps' must", 'add "steps": [{"id": "first-step", "title": "...", "instructions": ["..."]}]'),
+    ("duplicate step id", "give each step a unique id (the resume key), e.g. append -2"),
+    ("id must be", 'use an id like "create-token" (lowercase, digits, dashes)'),
+    ("missing title", 'add "title" to the step'),
+    ("instructions must", 'add "instructions": ["one action per line"]'),
+    ("url must", 'use a full https:// URL with no spaces'),
+    ("plain http", "change http:// to https://"),
+    ("irreversible step needs", 'add "rollback": "how to undo it, naming the saved old value"'),
+    ("irreversible step without a check", 'add a check that observes the result, e.g. {"description": "...", "command": "dig +short host | grep -qxF \"$VAR\""}'),
+    ("must be UPPER_SNAKE_CASE", "rename the input to UPPER_SNAKE_CASE, e.g. WEBHOOK_SECRET"),
+    ("collides with a shell", "rename the input with an app prefix, e.g. APP_PATH"),
+    ("already captured", "rename one of the two inputs or drop the duplicate"),
+    ("needs a prompt", 'add "prompt": "Paste the value"'),
+    ("store must be", 'set "store" to "env" or "none"'),
+    ("does not compile", "fix the regular expression syntax"),
+    ("POSIX ERE", "replace \\d with [0-9], \\w with [A-Za-z0-9_], \\s with [[:space:]], drop (?: )"),
+    ("unanchored", "wrap the pattern as ^...$"),
+    ("has no pattern", 'add an anchored "pattern" such as "^[A-Za-z0-9_-]{32,64}$"'),
+    ("neither stored nor used", 'set "store": "env" or reference the value in a check'),
+    ("eval/source", "replace it with a direct command that uses the quoted variable"),
+    ("before step", "move the capturing input to an earlier step, or move the check to a later step"),
+    ("no step captures", "add an input with that name in an earlier step, or remove the reference"),
+    ("is unquoted", "wrap the variable in double quotes"),
+    ("each check needs", 'give every check a "command"'),
+    ("check without a description", 'add "description" to the check'),
+    ("over 300 characters", "split into several shorter instruction lines"),
+    ("steps; past", "split into two wizards"),
+    ("unknown key", "remove the key or use a supported one"),
+    ("no url, input", 'set "pause": true or add a url, input or check'),
+    ("NUL", "remove the NUL character"),
+    ("must be a list", "use a JSON list [...]"),
+    ("must be an object", "use a JSON object {...}"),
+    ("each input", "use a JSON object {...} per input"),
+]
+
+
+def with_fix(msg: str) -> str:
+    """Append a concrete fix to a finding."""
+    for key, fix in FIXES:
+        if key in msg:
+            return f"{msg}. Fix: {fix}"
+    return msg
+
+
 def validate(spec: Any) -> Dict[str, Any]:
     """Run every rule; return a report with errors and warnings."""
     errors: List[str] = []
@@ -95,7 +146,7 @@ def validate(spec: Any) -> Dict[str, Any]:
     captured: Dict[str, int] = {}
     secrets_unused: Dict[str, str] = {}
     all_inputs = {inp.get("name"): n for n, st in enumerate(steps, 1) if isinstance(st, dict)
-                  for inp in st.get("inputs") or [] if isinstance(inp, dict)}
+                  for inp in (st.get("inputs") if isinstance(st.get("inputs"), list) else []) if isinstance(inp, dict)}
     for n, step in enumerate(steps, 1):
         where = f"step {n}"
         if not isinstance(step, dict):
@@ -176,17 +227,17 @@ def validate(spec: Any) -> Dict[str, Any]:
             if not str(chk.get("description") or "").strip():
                 warns.append(f"{where}: check without a description; the human sees the failure, not the intent")
             if re.search(r"(^|[\s;&|(])(eval|source)\s", cmd) or re.search(r"(^|[;&|(]\s*)\.\s", cmd):
-                errors.append(f"{where}: check uses eval/source; captured values must never be executed")
+                errors.append(f"{where}: check uses eval/source in {cmd[:80]!r}; captured values must never be executed")
             for var in referenced_vars(cmd):
                 secrets_unused.pop(var, None)
                 if var in captured or var in AMBIENT:
                     continue
                 if var in all_inputs:
-                    errors.append(f"{where}: check uses ${var} before step {all_inputs[var]} captures it")
+                    errors.append(f"{where}: check {cmd[:80]!r} uses ${var} before step {all_inputs[var]} captures it")
                 else:
-                    warns.append(f"{where}: check uses ${var}, which no step captures; it must already be exported")
+                    warns.append(f"{where}: check {cmd[:80]!r} uses ${var}, which no step captures; it must already be exported")
             for var in sorted(unquoted_vars(cmd) & set(all_inputs)):
-                warns.append(f'{where}: ${var} is unquoted in a check; write "${var}" so spaces or globs stay data')
+                warns.append(f'{where}: ${var} is unquoted in check {cmd[:80]!r}; write "${var}" so spaces or globs stay data')
         if step.get("irreversible") and not checks:
             warns.append(f"{where}: irreversible step without a check; verify the result before moving on")
         if not inputs and not checks and not url and not step.get("pause", True):
@@ -194,8 +245,20 @@ def validate(spec: Any) -> Dict[str, Any]:
 
     for name, where in secrets_unused.items():
         warns.append(f"{where}: secret {name} is neither stored nor used by any check")
-    return {"valid": not errors, "errors": errors, "warnings": warns, "steps": len(steps),
-            "inputs": sorted(captured), "title": spec.get("title"), "slug": spec.get("slug")}
+    n_checks = sum(len(st.get("checks") or []) for st in steps if isinstance(st, dict)
+                   and isinstance(st.get("checks") or [], list))
+    return {"valid": not errors, "errors": [with_fix(e) for e in errors], "warnings": [with_fix(w) for w in warns],
+            "steps": len(steps), "checks": n_checks, "inputs": sorted(captured),
+            "title": spec.get("title"), "slug": spec.get("slug")}
+
+
+def is_unusable(spec: Any) -> str:
+    """Return a reason when the input is not a wizard spec at all, else an empty string."""
+    if not isinstance(spec, dict):
+        return "spec must be a JSON object, got " + type(spec).__name__
+    if not any(k in spec for k in ("title", "slug", "steps")):
+        return "spec has none of the keys title, slug, steps (empty or wrong document)"
+    return ""
 
 
 def load_spec(path: str) -> Any:
@@ -216,19 +279,29 @@ def main() -> None:
     p.add_argument("--spec", required=True, help="path to the wizard spec JSON")
     p.add_argument("--strict", action="store_true", help="treat warnings as failures")
     p.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     args = p.parse_args()
-    report = validate(load_spec(args.spec))
+    if args.json:
+        args.format = "json"
+    spec = load_spec(args.spec)
+    reason = is_unusable(spec)
+    if reason:
+        print(f"error: unusable input: {reason}", file=sys.stderr)
+        sys.exit(2)
+    report = validate(spec)
     failed = bool(report["errors"]) or (args.strict and bool(report["warnings"]))
     if args.format == "json":
         print(json.dumps(report, indent=2))
     else:
-        print(f"Wizard spec: {report.get('title') or '?'} ({report['steps']} steps)")
+        print(f"Read: {report.get('title') or '(no title)'}: {report['steps']} steps, {report['checks']} checks, "
+              f"{len(report['inputs'])} inputs")
         for e in report["errors"]:
             print(f"  ERROR  {e}")
         for w in report["warnings"]:
             print(f"  WARN   {w}")
         print(f"\n{len(report['errors'])} errors, {len(report['warnings'])} warnings")
-        print("RESULT: FAIL" if failed else "RESULT: PASS")
+        n = len(report["errors"]) + (len(report["warnings"]) if args.strict else 0)
+        print(f"FIX {n} issues" if failed else "PASS")
     sys.exit(1 if failed else 0)
 
 

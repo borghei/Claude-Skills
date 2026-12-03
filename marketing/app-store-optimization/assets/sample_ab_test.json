@@ -1,0 +1,25 @@
+{
+  "test_type": "screenshot",
+  "hypothesis": "Leading with the shared-list screenshot instead of the settings screen raises install conversion because it shows the core use in the first frame.",
+  "variant_a": {
+    "first_screenshot": "Settings overview"
+  },
+  "variant_b": {
+    "first_screenshot": "Shared team list with live edits"
+  },
+  "baseline_conversion": 0.3,
+  "minimum_detectable_effect": 0.1,
+  "confidence_level": "high",
+  "power": 0.8,
+  "daily_visitors": 2000,
+  "results": {
+    "variant_a": {
+      "conversions": 1134,
+      "visitors": 3800
+    },
+    "variant_b": {
+      "conversions": 1259,
+      "visitors": 3790
+    }
+  }
+}

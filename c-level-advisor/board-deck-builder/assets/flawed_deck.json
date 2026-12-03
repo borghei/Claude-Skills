@@ -1,0 +1,32 @@
+{
+  "type": "quarterly",
+  "slide_count": 38,
+  "sections": {
+    "executive_summary": {
+      "three_sentence_rule": true,
+      "forward_looking": true,
+      "no_vague_language": false
+    },
+    "metrics_dashboard": {
+      "has_targets": true,
+      "has_status_indicators": true,
+      "max_8_metrics": false
+    },
+    "financial_update": {
+      "pnl_summary": true,
+      "cash_position": true,
+      "variance_explanations": false,
+      "forecast": true
+    },
+    "strategic_outlook": {
+      "next_quarter_priorities": true,
+      "board_decisions_needed": true,
+      "specific_asks": false
+    }
+  },
+  "quality_flags": {
+    "narrative_throughline": true,
+    "opening_by_slide_3": true,
+    "numbers_consistent": false
+  }
+}

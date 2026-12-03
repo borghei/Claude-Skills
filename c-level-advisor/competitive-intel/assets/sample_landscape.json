@@ -1,0 +1,6 @@
+{"company_name": "Acme Analytics",
+ "dimensions": ["product", "pricing", "integrations"],
+ "company_scores": {"product": 8, "pricing": 7, "integrations": 8},
+ "competitors": [
+  {"name": "Rival One", "icp_overlap": "medium", "same_problem": true, "funding_millions": 20, "growth_rate_pct": 10, "market_share_pct": 5, "scores": {"product": 7, "pricing": 7, "integrations": 6}},
+  {"name": "Adjacent Co", "icp_overlap": "low", "same_problem": false, "scores": {"product": 5, "pricing": 6, "integrations": 7}}]}

@@ -1,0 +1,50 @@
+{
+  "company": "Flawed Co",
+  "controls": {
+    "GV-1": 3,
+    "GV-2": 3,
+    "GV-3": 3,
+    "GV-4": 1,
+    "GV-5": 3,
+    "ID-1": 3,
+    "ID-2": 3,
+    "ID-3": 3,
+    "ID-4": 3,
+    "PR-1": 0,
+    "PR-2": 1,
+    "PR-3": 3,
+    "PR-4": 3,
+    "PR-5": 3,
+    "PR-6": 3,
+    "PR-7": 3,
+    "PR-8": 3,
+    "DE-1": 0,
+    "DE-2": 3,
+    "DE-3": 3,
+    "DE-4": 3,
+    "DE-5": 1,
+    "RS-1": 0,
+    "RS-2": 3,
+    "RS-3": 3,
+    "RS-4": 3,
+    "RS-5": 3,
+    "RC-1": 3,
+    "RC-2": 3,
+    "RC-3": 1,
+    "RC-4": 3
+  },
+  "zero_trust": {
+    "identity": {
+      "MFA enforcement": true,
+      "SSO": true,
+      "Privileged access management": false,
+      "Identity governance": false
+    },
+    "devices": {
+      "EDR": true,
+      "Device compliance": true,
+      "Patch management": true,
+      "Mobile device management": false
+    }
+  }
+}

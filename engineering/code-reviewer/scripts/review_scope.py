@@ -8,10 +8,11 @@ candidate spec files and the repo's documented standards, and prints the two bri
 
 Usage:
   python3 review_scope.py --repo . --base main
+  python3 review_scope.py --diff change.diff --spec docs/specs/export.md   # no git needed
   python3 review_scope.py --repo . --base v2.3.0 --spec docs/specs/export.md --format json
 
-Exit codes: 0 = scope pinned, 1 = diff is empty (nothing to review), 2 = not a git
-repository or the base ref does not resolve. Standard library only; read-only git calls.
+Exit codes: 0 = scope pinned, 2 = unusable input (not a git repository, base ref does not
+resolve, diff empty or unreadable, input is not a unified diff). Standard library only; read-only git calls.
 """
 from __future__ import annotations
 
@@ -94,6 +95,38 @@ def collect(repo: str, base: str, head: str, spec: Optional[str]) -> Dict[str, A
     }
 
 
+def collect_from_diff(path: str, spec: Optional[str]) -> Dict[str, Any]:
+    """Scope from a unified diff file instead of git. Commits and base SHA are unknown and said so."""
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        print(f"error: cannot read diff {path}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    files: List[Dict[str, Any]] = []
+    cur: Optional[Dict[str, Any]] = None
+    in_hunk = False
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = re.match(r"diff --git a/(.*?) b/(.*)$", line)
+            cur = {"path": m.group(2) if m else line[11:], "added": 0, "removed": 0}
+            files.append(cur)
+            in_hunk = False
+        elif line.startswith("@@") and cur is not None:
+            in_hunk = True
+        elif in_hunk and cur is not None:
+            if line.startswith("+"):
+                cur["added"] += 1
+            elif line.startswith("-"):
+                cur["removed"] += 1
+    if not files:
+        print(f"error: {path} contains no 'diff --git' file sections; not a unified git diff or empty", file=sys.stderr)
+        sys.exit(2)
+    return {"base": "(from diff file)", "base_sha": "unknown", "head": path, "head_sha": "unknown", "merge_base": "unknown",
+            "diff_command": f"the diff in {path}", "commits": [], "files": files,
+            "lines_changed": sum(f["added"] + f["removed"] for f in files), "issue_refs": [],
+            "spec_candidates": [spec] if spec else [], "standards_sources": []}
+
+
 def briefs(scope: Dict[str, Any]) -> Dict[str, str]:
     """Write the two reviewer briefs. Each is meant for a reviewer with no other context."""
     common = (f"Review the diff `{scope['diff_command']}` ({len(scope['commits'])} commits, "
@@ -130,15 +163,22 @@ def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="Pin the base, diff and sources for a two-axis code review.")
     parser.add_argument("--repo", default=".", help="path to the git repository")
-    parser.add_argument("--base", required=True, help="fixed base: branch, tag, SHA or HEAD~N")
+    parser.add_argument("--base", help="fixed base: branch, tag, SHA or HEAD~N (required unless --diff)")
+    parser.add_argument("--diff", help="unified diff file to scope instead of reading git")
     parser.add_argument("--head", default="HEAD", help="head ref (default HEAD)")
     parser.add_argument("--spec", help="path or URL of the spec/issue, if known")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
     args = parser.parse_args()
-    scope = collect(args.repo, args.base, args.head, args.spec)
+    if args.diff:
+        scope = collect_from_diff(args.diff, args.spec)
+    elif args.base:
+        scope = collect(args.repo, args.base, args.head, args.spec)
+    else:
+        print("error: give --base <ref> (git) or --diff <file>", file=sys.stderr)
+        sys.exit(2)
     if not scope["files"]:
         print(f"error: no changes between {args.base} and {args.head}; nothing to review", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     b = briefs(scope)
     if args.format == "json":
         print(json.dumps({**scope, "briefs": b}, indent=2))

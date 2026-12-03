@@ -2,8 +2,9 @@
 name: fda-qsr-audit-prep
 description: >
   FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical
-  devices. Use when an FDA inspection is announced, when preparing for the new QMSR
-  (2026), or when a 483 / Warning Letter response is needed.
+  devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when
+  an FDA inspection is announced, when preparing for the new QMSR (2026), when a 483 /
+  Warning Letter response is needed, or to check a Design History File for gaps.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -29,7 +30,7 @@ When to use this skill vs. fda-consultant-specialist:
 | Situation | Skill applies |
 |-----------|---------------|
 | FDA inspection announced (or unannounced visit imminent) | Yes — start immediately |
-| Form 483 observation received | Yes — `scripts/qsr_readiness_score.py` to assess + plan response |
+| Form 483 observation received | Yes — `python3 scripts/qsr_readiness_score.py <controls.yaml>` to assess + plan response |
 | Warning Letter received | Yes — plus engage outside FDA counsel |
 | Annual readiness assessment | Yes — periodic sprint |
 | Building QMS from scratch | Use `ra-qm-team/fda-consultant-specialist` |
@@ -99,10 +100,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py --config qsr-controls.yaml`
-2. **Check DHF completeness for in-scope devices**: `python3 scripts/dhf_completeness_checker.py --dhf device-dhf.yaml`
-3. **Pick sprint length** based on score + known issues
+1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml` (use your own `qsr-controls.yaml`; copy the shape from `assets/sample_controls.yaml`)
+2. **Check DHF completeness per in-scope device**: `python3 scripts/dhf_completeness_checker.py assets/flawed_dhf.yaml`
+3. **Pick sprint length** from the score and known issues (the tool's sprint length is an internal heuristic, not FDA guidance)
 4. **Execute sprint** per [references/fda-qsr-pre-inspection-checklist.md](references/fda-qsr-pre-inspection-checklist.md)
+
+Real output (excerpt) of `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml`:
+
+```
+FIX 25 gaps (overall 50/100 over 10 reported subparts)
+High-risk (critical subpart below 60): Subpart_C_Design_Controls, Subpart_J_CAPA, Complaint_Handling
+| Subpart_J_CAPA | 0/100 | 5 |
+## Next actions
+1. MDR_Compliance: mdr_procedure_documented - Collect the evidence for 'mdr_procedure_documented' (21 CFR Part 803) ...
+```
+
+Input rules: every item is `true` or `false`. A subpart or section you leave out is reported as
+"not reported" and is not scored as zero; an item with any other value is listed as not scored.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every reported item is in place |
+| 1 | Gaps found (each quotes the input line and gives a fix) |
+| 2 | Unusable input: missing or unreadable file, empty file, no recognised subparts/sections |
+
+Both tools accept `--format text|json` (`--json` is an alias), a positional file or `--config` / `--dhf`, and `--output FILE`.
 
 ---
 

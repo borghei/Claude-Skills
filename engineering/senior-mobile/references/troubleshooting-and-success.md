@@ -20,6 +20,6 @@ Read this when debugging build, rendering, or store-submission problems, or vali
 - **Crash-free rate above 99.5%** across all supported OS versions, tracked via Crashlytics or Sentry.
 - **Frame rendering at 60 fps** (16ms per frame) for scrolling lists and animations, with zero jank frames during typical user flows.
 - **Bundle size under 50 MB** for the initial download (excluding on-demand resources), verified before each release.
-- **Performance analyzer score of 75+** (Grade B or above) when running `app_performance_analyzer.py` against the project.
+- **`app_performance_analyzer.py` exits 0** (no findings), or every remaining finding is reviewed and intentionally kept.
 - **Zero critical issues** and fewer than 5 warnings reported by the performance analyzer before submitting to app stores.
 - **App Store / Play Store approval on first submission** with complete metadata, correct privacy labels, and proper age rating, validated using `store_metadata_generator.py`.

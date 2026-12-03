@@ -1,0 +1,8 @@
+{"research_question": "Does time-restricted eating lower HbA1c in adults with type 2 diabetes?",
+ "frame": "pico",
+ "terms": {"population": ["adults with type 2 diabetes", "T2DM", "type 2 diabetes mellitus"],
+           "intervention": ["time-restricted eating", "intermittent fasting"],
+           "comparator": ["standard diet", "caloric restriction"],
+           "outcome": ["HbA1c", "glycemic control", "glycated hemoglobin"]},
+ "filters": {"year_min": 2018, "year_max": 2026, "languages": ["English"], "study_types": ["RCT", "systematic review"]},
+ "databases": ["PubMed", "Scopus", "Web of Science"]}

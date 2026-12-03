@@ -49,6 +49,7 @@ class Finding:
     severity: str
     message: str
     excerpt: str
+    fix: str = ""
 
 
 def lint_line(number: int, text: str, has_criteria: bool) -> List[Finding]:
@@ -61,34 +62,45 @@ def lint_line(number: int, text: str, has_criteria: bool) -> List[Finding]:
     if hits:
         out.append(Finding(number, "unquantified-adjective", "error",
                            f"unmeasurable term(s): {', '.join(hits)} — replace with a number and unit",
-                           excerpt))
+                           excerpt,
+                           f"Replace \"{hits[0]}\" with a measurable target, e.g. \"within 200 ms at p95\" "
+                           f"(pick the real number for your system) and add an acceptance criterion that checks it."))
     vague = [word for word in VAGUE_QUANTIFIERS
              if re.search(rf"(?<!at )(?<!no )\b{re.escape(word)}\b", lowered)]
     if vague:
         out.append(Finding(number, "vague-quantifier", "warn",
-                           f"vague quantifier(s): {', '.join(vague)} — state an exact count or range", excerpt))
-    marks = [word for word in PLACEHOLDERS if word in lowered]
+                           f"vague quantifier(s): {', '.join(vague)} — state an exact count or range", excerpt,
+                           f"Replace \"{vague[0]}\" with an exact count or range (e.g. \"at least 3\") or list the cases."))
+    marks = [word for word in PLACEHOLDERS
+             if re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", lowered)]
     if marks:
         out.append(Finding(number, "placeholder", "error",
                            f"unresolved placeholder: {', '.join(marks)} — a spec with TBDs cannot gate a merge",
-                           excerpt))
+                           excerpt,
+                           f"Resolve \"{marks[0]}\" now: decide the behaviour, or move it to an Open questions list "
+                           f"outside the normative text."))
     if not MODALITY_RE.search(text):
         out.append(Finding(number, "no-modality", "warn",
-                           "no must/shall/should/may — statement is descriptive, not normative", excerpt))
+                           "no must/shall/should/may — statement is descriptive, not normative", excerpt,
+                           "Add the obligation level: \"must\" (mandatory), \"should\" (recommended) or \"may\" (optional)."))
     if PASSIVE_RE.search(text) and not ACTOR_RE.search(text):
         out.append(Finding(number, "passive-no-actor", "error",
                            "passive voice with no named actor — say which component performs the action",
-                           excerpt))
+                           excerpt,
+                           "Rewrite active: \"The <component> must <verb> <object>\", naming the component that acts."))
     if PRONOUN_RE.match(text.strip()):
         out.append(Finding(number, "undefined-antecedent", "warn",
-                           "opens with a pronoun — name the subject so the requirement stands alone", excerpt))
+                           "opens with a pronoun — name the subject so the requirement stands alone", excerpt,
+                           "Replace the opening pronoun with the noun it refers to (e.g. \"The rotation job must ...\")."))
     if COMPOUND_RE.search(text):
         out.append(Finding(number, "compound-requirement", "warn",
                            "multiple obligations in one statement — split so each can be verified alone",
-                           excerpt))
+                           excerpt,
+                           "Split into one requirement per obligation; replace \"and/or\" with the exact intended case."))
     if MODALITY_RE.search(text) and not has_criteria:
         out.append(Finding(number, "no-acceptance-criteria", "error",
-                           "normative statement with no acceptance criteria — not verifiable", excerpt))
+                           "normative statement with no acceptance criteria — not verifiable", excerpt,
+                           "Add an indented line below it: \"- AC: Given <state>, when <action>, then <observable result>\"."))
     return out
 
 
@@ -101,6 +113,8 @@ def lint_spec(path: str) -> Dict[str, Any]:
     except UnicodeDecodeError:
         raise SystemExit(f"error: spec file is not valid UTF-8 text: {path}")
 
+    if not any(l.strip() for l in lines):
+        raise SystemExit(f"error: spec file is empty: {path}")
     findings: List[Finding] = []
     in_code = False
     normative: List[int] = []
@@ -118,13 +132,16 @@ def lint_spec(path: str) -> Dict[str, Any]:
         has_criteria = any(ACCEPTANCE_RE.match(lines[j]) for j in range(index + 1, min(index + 6, len(lines))))
         findings.extend(lint_line(index + 1, stripped.lstrip("-*0123456789. ").strip(), has_criteria))
 
+    if not normative:
+        raise SystemExit(f"error: no normative statements (must/shall/should/may) found in {path}; "
+                         "nothing to lint")
     findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.line))
     by_rule: Dict[str, int] = {}
     for finding in findings:
         by_rule[finding.rule] = by_rule.get(finding.rule, 0) + 1
     errors = sum(1 for f in findings if f.severity == "error")
     clean = max(0, len(normative) - len({f.line for f in findings}))
-    ratio = round(clean / len(normative), 2) if normative else 0.0
+    ratio = round(clean / len(normative), 2)
     return {
         "spec": path,
         "normative_statements": len(normative),
@@ -135,6 +152,15 @@ def lint_spec(path: str) -> Dict[str, Any]:
         "by_rule": dict(sorted(by_rule.items(), key=lambda kv: -kv[1])),
         "findings": [asdict(f) for f in findings],
     }
+
+
+def verdict(report: Dict[str, Any]) -> str:
+    """One-line verdict for the text output."""
+    total = report["errors"] + report["warnings"]
+    if total == 0:
+        return f"PASS: {report['normative_statements']} normative statements, no ambiguity findings"
+    return (f"FIX {total} issues ({report['errors']} errors, {report['warnings']} warnings) "
+            f"across {report['normative_statements']} normative statements")
 
 
 def output(report: Dict[str, Any], fmt: str) -> None:
@@ -149,10 +175,12 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(f"L{item['line']:<5} [{item['severity']:5}] {item['rule']}")
         print(f"        {item['message']}")
         print(f"        > {item['excerpt']}")
+        print(f"        fix: {item['fix']}")
     if report["by_rule"]:
         print("\nMost frequent rules:")
         for rule, count in list(report["by_rule"].items())[:5]:
             print(f"  {count:3}  {rule}")
+    print(verdict(report))
 
 
 def main() -> None:
@@ -174,6 +202,9 @@ def main() -> None:
         print(f"error: could not read spec: {exc}", file=sys.stderr)
         sys.exit(2)
     failed = report["errors"] > args.max_findings or report["precision_ratio"] < args.min_precision
+    if failed and args.format == "text":
+        print(f"GATE FAILED: {report['errors']} errors (allowed {args.max_findings}), "
+              f"precision {report['precision_ratio']:.2f} (minimum {args.min_precision:.2f})")
     sys.exit(1 if failed else 0)
 
 

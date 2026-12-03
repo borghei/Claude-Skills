@@ -1,259 +1,171 @@
 #!/usr/bin/env python3
 """
-Process Efficiency Scorer - Score process efficiency and identify bottlenecks.
+Process Efficiency Scorer - find where a process misses its targets and where it stalls.
 
-Evaluates processes across cycle time, first-time completion, cost per transaction,
-automation rate, error rate, and rework. Identifies bottlenecks and prioritizes
-improvement opportunities using the Automation Priority Matrix.
+Reads processes with metrics, your own targets, and optional step-level timing.
+Reports target misses, bottleneck steps and automation candidates (Automation
+Priority Matrix). There are no built-in targets: a missing target is reported
+as missing.
 
 Usage:
-    python process_efficiency_scorer.py --input processes.json
-    python process_efficiency_scorer.py --input processes.json --json
+    python3 process_efficiency_scorer.py assets/sample_processes.json
+    python3 process_efficiency_scorer.py --input processes.json --format json
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
-import json
 import sys
-from datetime import datetime
+
+from ops_common import BadInput, build_parser, is_num, run
+
+# (metric key, label, lower_is_better)
+DIMENSIONS = [
+    ("cycle_time_hours", "cycle time (h)", True),
+    ("first_time_completion_pct", "first-time completion (%)", False),
+    ("cost_per_transaction", "cost per transaction", True),
+    ("automation_rate_pct", "automation rate (%)", False),
+    ("error_rate_pct", "error rate (%)", True),
+    ("rework_pct", "rework (%)", True),
+]
+# Internal heuristics (not external benchmarks).
+MISS_TOLERANCE = 0.10
+SLOW_STEP_FACTOR = 1.5
+WAIT_SHARE = 0.5
+STEP_ERROR_PCT = 5
+MANUAL_HOURS = 2
+HIGH_VALUE_HOURS_PER_MONTH = 40   # manual hours/month at or above = high value
+LOW_EFFORT = 40                   # automation_effort 0-100, user supplied
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+def fmt(v):
+    return f"{v:g}"
 
 
-def score_dimension(actual, target, lower_is_better=True):
-    """Score a dimension 0-100."""
-    if target == 0:
-        return 50
-    if lower_is_better:
-        ratio = target / max(actual, 0.001)
-    else:
-        ratio = actual / max(target, 0.001)
-    return max(0, min(100, round(ratio * 100, 1)))
-
-
-def identify_bottlenecks(steps):
-    """Identify bottleneck steps in a process."""
-    if not steps:
+def step_issues(step, avg):
+    d = step.get("duration_hours")
+    if not is_num(d):
         return []
-    bottlenecks = []
-    avg_time = sum(s.get("duration_hours", 0) for s in steps) / max(len(steps), 1)
-
-    for step in steps:
-        duration = step.get("duration_hours", 0)
-        wait_time = step.get("wait_time_hours", 0)
-        error_rate = step.get("error_rate_pct", 0)
-        is_manual = step.get("is_manual", True)
-
-        issues = []
-        if duration > avg_time * 1.5:
-            issues.append(f"Duration {duration}h exceeds avg {avg_time:.1f}h by {((duration/avg_time)-1)*100:.0f}%")
-        if wait_time > duration * 0.5:
-            issues.append(f"Wait time {wait_time}h is {(wait_time/max(duration,0.1))*100:.0f}% of step duration")
-        if error_rate > 5:
-            issues.append(f"Error rate {error_rate}% exceeds 5% threshold")
-        if is_manual and duration > 2:
-            issues.append("Manual step taking >2 hours -- automation candidate")
-
-        if issues:
-            bottlenecks.append({
-                "step": step.get("name", "Unknown"),
-                "severity": "high" if len(issues) >= 2 else "medium",
-                "issues": issues,
-                "duration_hours": duration,
-                "wait_time_hours": wait_time,
-                "is_manual": is_manual,
-            })
-
-    bottlenecks.sort(key=lambda x: 0 if x["severity"] == "high" else 1)
-    return bottlenecks
+    out = []
+    w = step.get("wait_time_hours")
+    e = step.get("error_rate_pct")
+    if avg > 0 and d > avg * SLOW_STEP_FACTOR:
+        out.append((f"duration {fmt(d)}h vs process average {avg:.1f}h (limit {SLOW_STEP_FACTOR}x)",
+                    f"split or parallelise '{step.get('name')}', target <= {avg * SLOW_STEP_FACTOR:.1f}h"))
+    if is_num(w) and d > 0 and w > d * WAIT_SHARE:
+        out.append((f"wait {fmt(w)}h is {w / d * 100:.0f}% of the {fmt(d)}h step (limit {WAIT_SHARE:.0%})",
+                    f"remove the hand-off queue before '{step.get('name')}'; aim for wait <= {d * WAIT_SHARE:.1f}h"))
+    if is_num(e) and e > STEP_ERROR_PCT:
+        out.append((f"error rate {fmt(e)}% (limit {STEP_ERROR_PCT}%)",
+                    f"add a check at '{step.get('name')}' to bring errors to <= {STEP_ERROR_PCT}%"))
+    if step.get("is_manual") is True and d > MANUAL_HOURS:
+        out.append((f"manual step of {fmt(d)}h (limit {MANUAL_HOURS}h)",
+                    f"automate or template '{step.get('name')}'"))
+    return out
 
 
-def classify_automation_priority(value_score, effort_score):
-    """Classify using the Automation Priority Matrix."""
-    if value_score >= 60 and effort_score <= 40:
+def classify(value_hours, effort):
+    high = value_hours >= HIGH_VALUE_HOURS_PER_MONTH
+    low = effort <= LOW_EFFORT
+    if high and low:
         return "Quick Win (Do First)"
-    elif value_score >= 60 and effort_score > 40:
+    if high:
         return "Strategic Project (Plan Carefully)"
-    elif value_score < 60 and effort_score <= 40:
+    if low:
         return "Fill-in (Do When Available)"
-    else:
-        return "Reconsider (May Not Be Worth It)"
+    return "Reconsider (May Not Be Worth It)"
 
 
-def analyze_processes(data):
-    """Analyze all processes."""
-    processes = data.get("processes", [])
-    org_name = data.get("organization", "Organization")
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "organization": org_name,
-        "process_count": len(processes),
-        "processes": [],
-        "overall_efficiency_score": 0,
-        "top_bottlenecks": [],
-        "automation_opportunities": [],
-        "recommendations": [],
-    }
-
-    total_scores = []
-
-    for proc in processes:
-        name = proc.get("name", "Unknown Process")
-        metrics = proc.get("metrics", {})
-        steps = proc.get("steps", [])
-        benchmarks = proc.get("benchmarks", {})
-
-        # Score each dimension
-        dimensions = {}
-        dimension_list = [
-            ("cycle_time", metrics.get("cycle_time_hours", 0), benchmarks.get("cycle_time_hours", 24), True),
-            ("first_time_completion", metrics.get("first_time_completion_pct", 0), benchmarks.get("first_time_completion_pct", 90), False),
-            ("cost_per_transaction", metrics.get("cost_per_transaction", 0), benchmarks.get("cost_per_transaction", 50), True),
-            ("automation_rate", metrics.get("automation_rate_pct", 0), benchmarks.get("automation_rate_pct", 60), False),
-            ("error_rate", metrics.get("error_rate_pct", 0), benchmarks.get("error_rate_pct", 2), True),
-            ("rework_pct", metrics.get("rework_pct", 0), benchmarks.get("rework_pct", 5), True),
-        ]
-
-        for dim_name, actual, target, lower_better in dimension_list:
-            score = score_dimension(actual, target, lower_better)
-            dimensions[dim_name] = {
-                "actual": actual,
-                "target": target,
-                "score": score,
-            }
-
-        avg_score = round(sum(d["score"] for d in dimensions.values()) / max(len(dimensions), 1), 1)
-        total_scores.append(avg_score)
-
-        # Identify bottlenecks
-        bottlenecks = identify_bottlenecks(steps)
-
-        # Automation opportunities from steps
-        auto_opps = []
-        for step in steps:
-            if step.get("is_manual", True):
-                volume = step.get("volume_per_month", 1)
-                duration = step.get("duration_hours", 1)
-                value_score = min(100, volume * duration / 10)
-                effort_score = step.get("automation_effort", 50)
-                priority = classify_automation_priority(value_score, effort_score)
-
-                auto_opps.append({
-                    "step": step.get("name", "Unknown"),
-                    "process": name,
-                    "value_score": round(value_score, 1),
-                    "effort_score": effort_score,
-                    "priority_class": priority,
-                    "time_saved_hours": round(duration * 0.7, 1),
+def analyze(data):
+    procs = data.get("processes")
+    if not isinstance(procs, list) or not procs:
+        raise BadInput('no "processes" list found; expected {"processes": [{"name": .., "metrics": {..}, "targets": {..}, "steps": [..]}]}')
+    findings, missing, procs_out, opps = [], [], [], []
+    scored = 0
+    for i, proc in enumerate(procs):
+        if not isinstance(proc, dict):
+            missing.append(f"processes[{i}]: not an object")
+            continue
+        name = proc.get("name") or f"processes[{i}]"
+        metrics = proc.get("metrics") if isinstance(proc.get("metrics"), dict) else {}
+        targets = proc.get("targets") if isinstance(proc.get("targets"), dict) else (
+            proc.get("benchmarks") if isinstance(proc.get("benchmarks"), dict) else {})
+        dims = []
+        for key, label, lower in DIMENSIONS:
+            a, t = metrics.get(key), targets.get(key)
+            if not is_num(a) or not is_num(t):
+                missing.append(f"{name}.{key}: needs numeric metric and target (got {a!r} / {t!r})")
+                continue
+            scored += 1
+            off = (a > t * (1 + MISS_TOLERANCE)) if lower and t > 0 else (a > 0 if lower else a < t * (1 - MISS_TOLERANCE))
+            dims.append({"metric": key, "actual": a, "target": t, "on_target": not off})
+            if off:
+                findings.append({
+                    "process": name, "where": key,
+                    "rule": f"more than {MISS_TOLERANCE:.0%} on the wrong side of your target (internal heuristic)",
+                    "quote": f"{key}: actual {fmt(a)}, target {fmt(t)}",
+                    "fix": f"{'reduce' if lower else 'raise'} {label} from {fmt(a)} to {'<=' if lower else '>='} {fmt(t)}",
+                    "impact": abs(a - t) / abs(t) if t else 1.0,
                 })
+        steps = [s for s in proc.get("steps", []) if isinstance(s, dict)] if isinstance(proc.get("steps"), list) else []
+        durs = [s["duration_hours"] for s in steps if is_num(s.get("duration_hours"))]
+        avg = sum(durs) / len(durs) if durs else 0
+        for s in steps:
+            for quote, fix in step_issues(s, avg):
+                findings.append({"process": name, "where": f"step '{s.get('name')}'", "rule": "bottleneck threshold (internal heuristic)",
+                                 "quote": quote, "fix": fix, "impact": 0.5})
+            if s.get("is_manual") is True and is_num(s.get("duration_hours")):
+                vol, eff = s.get("volume_per_month"), s.get("automation_effort")
+                if not is_num(vol) or not is_num(eff):
+                    missing.append(f"{name}/{s.get('name')}: needs volume_per_month and automation_effort (0-100) to place on the matrix")
+                    continue
+                hours = vol * s["duration_hours"]
+                opps.append({"process": name, "step": s.get("name"), "manual_hours_per_month": round(hours, 1),
+                             "effort": eff, "class": classify(hours, eff)})
+        procs_out.append({"name": name, "dimensions": dims, "steps": len(steps), "owner": proc.get("owner")})
+    if scored == 0 and not any(f["where"].startswith("step") for f in findings) and not opps:
+        raise BadInput("nothing to evaluate: no process had a numeric metric with a target, or timed steps")
 
-        process_result = {
-            "name": name,
-            "overall_score": avg_score,
-            "health": "Healthy" if avg_score >= 70 else ("At Risk" if avg_score >= 50 else "Critical"),
-            "dimensions": dimensions,
-            "bottleneck_count": len(bottlenecks),
-            "bottlenecks": bottlenecks,
-            "volume_per_month": proc.get("volume_per_month", 0),
-            "owner": proc.get("owner", "Unassigned"),
-        }
-        results["processes"].append(process_result)
-        results["top_bottlenecks"].extend(bottlenecks)
-        results["automation_opportunities"].extend(auto_opps)
-
-    # Overall score
-    results["overall_efficiency_score"] = round(
-        sum(total_scores) / max(len(total_scores), 1), 1
-    )
-
-    # Sort processes by score (worst first for prioritization)
-    results["processes"].sort(key=lambda x: x["overall_score"])
-
-    # Sort automation opportunities by value
-    results["automation_opportunities"].sort(key=lambda x: x["value_score"], reverse=True)
-    results["automation_opportunities"] = results["automation_opportunities"][:10]
-
-    # Top bottlenecks
-    results["top_bottlenecks"] = [b for b in results["top_bottlenecks"] if b["severity"] == "high"][:10]
-
-    # Recommendations
-    recs = results["recommendations"]
-    critical = [p for p in results["processes"] if p["health"] == "Critical"]
-    if critical:
-        recs.append(f"PRIORITY: {len(critical)} process(es) in critical state -- immediate intervention needed")
-    quick_wins = [a for a in results["automation_opportunities"] if "Quick Win" in a["priority_class"]]
-    if quick_wins:
-        recs.append(f"Automation: {len(quick_wins)} quick-win automation opportunities identified")
-    if results["overall_efficiency_score"] < 50:
-        recs.append("Overall efficiency below 50% -- consider dedicated process improvement initiative")
-
-    return results
+    findings.sort(key=lambda f: -f["impact"])
+    for f in findings:
+        f.pop("impact")
+    opps.sort(key=lambda o: -o["manual_hours_per_month"])
+    actions = [f"{f['process']}: {f['fix']}" for f in findings[:3]]
+    verdict = "PASS: no target misses or bottlenecks" if not findings else f"FIX {len(findings)} issues"
+    return {"verdict": verdict, "organization": data.get("organization"),
+            "read": {"processes": len(procs_out), "dimensions_scored": scored, "not_scored": len(missing)},
+            "not_scored": missing, "processes": procs_out, "findings": findings,
+            "automation_candidates": opps[:10],
+            "automation_note": f"high value = at least {HIGH_VALUE_HOURS_PER_MONTH} manual hours/month, low effort = automation_effort <= {LOW_EFFORT} (internal heuristics)",
+            "next_actions": actions}
 
 
-def format_text(results):
-    lines = [
-        "=" * 60,
-        "PROCESS EFFICIENCY REPORT",
-        "=" * 60,
-        f"Organization: {results['organization']}",
-        f"Processes Analyzed: {results['process_count']}",
-        f"Analysis Date: {results['timestamp'][:10]}",
-        "",
-        f"OVERALL EFFICIENCY: {results['overall_efficiency_score']}/100",
-        "",
-        "PROCESS SCORES (worst first)",
-    ]
-
-    for proc in results["processes"]:
-        lines.append(f"\n  {proc['name']} -- {proc['overall_score']}/100 ({proc['health']})")
-        lines.append(f"    Owner: {proc['owner']} | Volume: {proc['volume_per_month']}/mo | Bottlenecks: {proc['bottleneck_count']}")
-        for dim_name, dim_data in proc["dimensions"].items():
-            lines.append(f"      {dim_name}: {dim_data['actual']} (target: {dim_data['target']}, score: {dim_data['score']})")
-
-    if results["top_bottlenecks"]:
-        lines.append("")
-        lines.append("TOP BOTTLENECKS (high severity)")
-        for b in results["top_bottlenecks"][:5]:
-            lines.append(f"  {b['step']} ({b['duration_hours']}h, wait: {b['wait_time_hours']}h)")
-            for issue in b["issues"]:
-                lines.append(f"    - {issue}")
-
-    if results["automation_opportunities"]:
-        lines.append("")
-        lines.append("AUTOMATION OPPORTUNITIES")
-        for a in results["automation_opportunities"][:5]:
-            lines.append(f"  {a['step']} ({a['process']}): {a['priority_class']} -- saves ~{a['time_saved_hours']}h/occurrence")
-
-    if results["recommendations"]:
-        lines.append("")
-        lines.append("RECOMMENDATIONS")
-        for rec in results["recommendations"]:
-            lines.append(f"  * {rec}")
-
+def render(r):
+    lines = [f"PROCESS EFFICIENCY CHECK  {r['organization'] or ''}".rstrip(),
+             f"Read: {r['read']['processes']} processes, {r['read']['dimensions_scored']} metrics scored, {r['read']['not_scored']} not scored", ""]
+    for p in r["processes"]:
+        lines.append(f"  {p['name']} (owner: {p['owner'] or 'unassigned'})")
+        for d in p["dimensions"]:
+            lines.append(f"    [{'ok  ' if d['on_target'] else 'MISS'}] {d['metric']}: {fmt(d['actual'])} vs target {fmt(d['target'])}")
+    if r["not_scored"]:
+        lines += ["", "NOT SCORED (missing data, not counted as zero)"] + [f"  - {x}" for x in r["not_scored"]]
+    if r["findings"]:
+        lines += ["", "FINDINGS"]
+        for i, f in enumerate(r["findings"], 1):
+            lines += [f"  {i}. {f['process']} / {f['where']}: {f['quote']}", f"     rule: {f['rule']}", f"     fix: {f['fix']}"]
+    if r["automation_candidates"]:
+        lines += ["", "AUTOMATION CANDIDATES (" + r["automation_note"] + ")"]
+        for o in r["automation_candidates"]:
+            lines.append(f"  {o['step']} ({o['process']}): {o['manual_hours_per_month']}h/month manual, effort {fmt(o['effort'])} -> {o['class']}")
+    if r["next_actions"]:
+        lines += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    lines += ["", r["verdict"]]
     return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score process efficiency and identify bottlenecks")
-    parser.add_argument("--input", required=True, help="Path to JSON process data file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
-    try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_processes(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    p: argparse.ArgumentParser = build_parser("Find target misses and bottlenecks in processes", "JSON file with processes, targets and steps")
+    sys.exit(run(p.parse_args(), analyze, render))
 
 
 if __name__ == "__main__":

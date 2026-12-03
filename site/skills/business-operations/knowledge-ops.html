@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -475,8 +477,8 @@ in chat, and every subsequent doc you write is written into a void. This skill t
 as an operational system with owners, freshness SLAs, and a measurable health score — not as
 a writing backlog.
 
-The core insight is that **deletion is the highest-value action available**. Most struggling
-knowledge bases need 30% fewer pages, not more pages.
+The core insight is that **deletion is the highest-value action available**. Struggling
+knowledge bases usually need fewer pages, not more (heuristic, not a measured figure).
 
 ## When to use this skill
 
@@ -576,8 +578,8 @@ nothing gets reviewed. Tier the SLA instead.
 | **Reference** | How-tos, tool guides, FAQs | 365 days | 540 days | Batch review annually |
 | **Archive** | Retros, past project docs, historical decisions | Never | Never | Mark archived; exclude from search and from the score |
 
-The single most valuable configuration change in most knowledge bases is moving 40% of pages
-into Archive and excluding them from search. Search quality is a ratio, and the denominator is
+A high-value configuration change is moving pages nobody maintains into Archive and excluding
+them from search; measure your own share with the auditor rather than assuming a number. Search quality is a ratio, and the denominator is
 usually the problem.
 
 ### Orphan triage [PROVEN]
@@ -739,8 +741,8 @@ in chat, and every subsequent doc you write is written into a void. This skill t
 as an operational system with owners, freshness SLAs, and a measurable health score — not as
 a writing backlog.
 
-The core insight is that **deletion is the highest-value action available**. Most struggling
-knowledge bases need 30% fewer pages, not more pages.
+The core insight is that **deletion is the highest-value action available**. Struggling
+knowledge bases usually need fewer pages, not more (heuristic, not a measured figure).
 
 ## When to use this skill
 
@@ -840,8 +842,8 @@ nothing gets reviewed. Tier the SLA instead.
 | **Reference** | How-tos, tool guides, FAQs | 365 days | 540 days | Batch review annually |
 | **Archive** | Retros, past project docs, historical decisions | Never | Never | Mark archived; exclude from search and from the score |
 
-The single most valuable configuration change in most knowledge bases is moving 40% of pages
-into Archive and excluding them from search. Search quality is a ratio, and the denominator is
+A high-value configuration change is moving pages nobody maintains into Archive and excluding
+them from search; measure your own share with the auditor rather than assuming a number. Search quality is a ratio, and the denominator is
 usually the problem.
 
 ### Orphan triage [PROVEN]
@@ -1033,7 +1035,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-operations/knowledge-ops/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/capacity-planner.html" class="skill-card" style="text-decoration:none"><h3>Capacity Planner</h3><p>Headcount and delivery-capacity planning — effective capacity from raw headcount,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/internal-comms.html" class="skill-card" style="text-decoration:none"><h3>Internal Comms</h3><p>Plan, sequence, and pressure-test internal announcements before they send. Use when announcing a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/process-mapper.html" class="skill-card" style="text-decoration:none"><h3>Process Mapper</h3><p>Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/procurement-optimizer.html" class="skill-card" style="text-decoration:none"><h3>Procurement Optimizer</h3><p>Cut software and services spend through seat-utilisation analysis, redundant-tool detection, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html" class="skill-card" style="text-decoration:none"><h3>Vendor Management</h3><p>Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline...</p></a></div>
+  <h2>Related Skills in Business Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/capacity-planner.html" class="skill-card" style="text-decoration:none"><h3>Capacity Planner</h3><p>Turns a team roster JSON into effective delivery hours, finds the cut line where a prioritised...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/internal-comms.html" class="skill-card" style="text-decoration:none"><h3>Internal Comms</h3><p>Audits an internal announcement draft for the five required elements, jargon and reading level;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/process-mapper.html" class="skill-card" style="text-decoration:none"><h3>Process Mapper</h3><p>Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/procurement-optimizer.html" class="skill-card" style="text-decoration:none"><h3>Procurement Optimizer</h3><p>Cut software spend through seat-utilisation analysis, redundant-tool detection and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html" class="skill-card" style="text-decoration:none"><h3>Vendor Management</h3><p>Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-operations/knowledge-ops/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

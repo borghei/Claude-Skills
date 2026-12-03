@@ -10,8 +10,9 @@ Usage:
     python webhook_validator.py /path/to/project --json
     python webhook_validator.py /path/to/project --strict
 
-Exit codes: 0 PASS, 1 FAIL (critical findings, or warnings with --strict; also when no
-webhook handler is found), 2 bad input (not a directory).
+Exit codes: 0 PASS, 1 FAIL (critical findings, or warnings with --strict; also when source
+exists but no webhook handler is found), 2 bad input (not a directory, no source files, or no
+Stripe code at all).
 """
 
 import argparse
@@ -53,6 +54,29 @@ WEBHOOK_FILE_PATTERNS = [
 ]
 
 
+# A file that verifies Stripe signatures or reads the signature header is a handler whatever its name.
+CONTENT_HINT = re.compile(r"constructEvent|construct_event|ConstructEvent|stripe-signature|HTTP_STRIPE_SIGNATURE", re.IGNORECASE)
+
+
+def strip_comments(text):
+    """Drop whole-line comments so a comment cannot satisfy a check."""
+    return "\n".join(l for l in text.splitlines() if not l.strip().startswith(("//", "#", "*", "/*")))
+
+
+def quote_line(line, limit=100):
+    text = re.sub(r"(whsec_)[A-Za-z0-9]+", r"\1****", line.strip())
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def line_of(content, pattern):
+    for n, line in enumerate(content.splitlines(), 1):
+        if line.strip().startswith(("//", "#", "*", "/*")):
+            continue
+        if re.search(pattern, line):
+            return n, quote_line(line)
+    return None, None
+
+
 def find_webhook_files(project_dir):
     """Locate files likely containing webhook handler code."""
     matches = []
@@ -66,8 +90,10 @@ def find_webhook_files(project_dir):
             if ext not in CODE_EXTENSIONS:
                 continue
             fpath = os.path.join(root, fname)
-            name_lower = fname.lower()
-            if any(re.search(p, name_lower) for p in WEBHOOK_FILE_PATTERNS):
+            rel_lower = os.path.relpath(fpath, project_dir).lower()
+            if any(re.search(p, rel_lower) for p in WEBHOOK_FILE_PATTERNS):
+                matches.append(fpath)
+            elif CONTENT_HINT.search(read_file_safe(fpath)):
                 matches.append(fpath)
     return matches
 
@@ -228,7 +254,7 @@ def check_idempotency(webhook_files, all_contents):
 
     has_idempotency = False
     for fpath in webhook_files:
-        content = all_contents.get(fpath, "")
+        content = strip_comments(all_contents.get(fpath, ""))
         for pattern in idempotency_patterns:
             if re.search(pattern, content, re.IGNORECASE):
                 has_idempotency = True
@@ -264,8 +290,10 @@ def check_error_handling(webhook_files, all_contents):
                 "severity": "warning",
                 "rule": "ERR-001",
                 "message": f"Webhook handler may return 200 on errors, preventing Stripe retries: {os.path.basename(fpath)}",
-                "fix": "Return 500 on processing errors so Stripe retries the webhook delivery.",
-                "file": fpath,
+                "fix": "In the catch/except block return a 500 (new Response(\"retry\", { status: 500 }); Python: return HttpResponse(status=500)) so Stripe retries; keep 200 only for already-processed events.",
+                "file": os.path.basename(fpath),
+                "line": line_of(content, r"\b200\b")[0],
+                "evidence": line_of(content, r"\b200\b")[1],
             })
 
     # Check for try/catch around event processing
@@ -298,8 +326,10 @@ def check_webhook_secret_config(all_contents):
                 "severity": "critical",
                 "rule": "SEC-001",
                 "message": f"Hardcoded webhook signing secret found in {os.path.basename(fpath)}",
-                "fix": "Move webhook secrets to environment variables (STRIPE_WEBHOOK_SECRET).",
-                "file": fpath,
+                "fix": "Replace the literal with process.env.STRIPE_WEBHOOK_SECRET (or os.environ) and rotate the exposed secret in the Stripe dashboard.",
+                "file": os.path.basename(fpath),
+                "line": line_of(content, r"whsec_[a-zA-Z0-9]{20,}")[0],
+                "evidence": line_of(content, r"whsec_[a-zA-Z0-9]{20,}")[1],
             })
 
     # Check for env var usage
@@ -329,9 +359,22 @@ def run_validation(project_dir, strict=False):
         "summary": {"critical": 0, "warning": 0, "info": 0, "pass": 0},
     }
 
+    all_contents = scan_all_source_files(project_dir)
+    if not all_contents:
+        results["findings"].append({"severity": "critical", "rule": "INPUT-001",
+            "message": "No source files found (looked for " + ", ".join(sorted(CODE_EXTENSIONS)) + ")."})
+        results["status"] = "UNUSABLE"
+        return results
+    if not any(re.search(r"stripe", c, re.IGNORECASE) for c in all_contents.values()):
+        results["findings"].append({"severity": "critical", "rule": "INPUT-002",
+            "message": "No Stripe usage found in any source file; nothing to validate."})
+        results["status"] = "UNUSABLE"
+        return results
+    results["files_scanned"] = len(all_contents)
+
     # Find webhook files
     webhook_files = find_webhook_files(project_dir)
-    results["webhook_files"] = [str(f) for f in webhook_files]
+    results["webhook_files"] = [os.path.relpath(f, project_dir) for f in webhook_files]
 
     if not webhook_files:
         results["findings"].append({
@@ -343,9 +386,6 @@ def run_validation(project_dir, strict=False):
         results["summary"]["critical"] = 1
         results["status"] = "FAIL"
         return results
-
-    # Scan all source files
-    all_contents = scan_all_source_files(project_dir)
 
     # Run all checks
     checks = [
@@ -380,6 +420,23 @@ def run_validation(project_dir, strict=False):
     return results
 
 
+def verdict_line(results):
+    s = results["summary"]
+    if results["status"] == "UNUSABLE":
+        return "BLOCKED: " + results["findings"][0]["message"]
+    n = s["critical"] + s["warning"]
+    if results["status"] == "FAIL":
+        return f"FIX {n} issues ({s['critical']} critical)"
+    return "PASS" if n == 0 else f"PASS with {n} warnings"
+
+
+def next_actions(results, limit=3):
+    order = {"critical": 0, "warning": 1}
+    acts = [f for f in results["findings"] if f.get("severity") in order]
+    acts.sort(key=lambda f: order[f["severity"]])
+    return [f"{f['rule']}: {f['fix']}" for f in acts[:limit] if f.get("fix")]
+
+
 def format_human(results):
     """Format results for human-readable terminal output."""
     lines = []
@@ -406,6 +463,8 @@ def format_human(results):
         sev = finding.get("severity", "info")
         icon = severity_icons.get(sev, "[?]")
         lines.append(f"\n  {icon} {finding['rule']}: {finding['message']}")
+        if finding.get("evidence"):
+            lines.append(f"    Input: {finding['file']}:{finding.get('line')}: {finding['evidence']}")
         if "fix" in finding:
             lines.append(f"    Fix: {finding['fix']}")
 
@@ -414,6 +473,11 @@ def format_human(results):
     lines.append(f"Summary: {s['critical']} critical, {s['warning']} warnings, {s['info']} info, {s['pass']} passed")
     lines.append(f"Status: {results['status']}")
     lines.append("=" * 60)
+    acts = next_actions(results)
+    if acts:
+        lines.append("Next actions (ranked):")
+        lines.extend(f"  {i}. {a}" for i, a in enumerate(acts, 1))
+    lines.append(verdict_line(results))
 
     return "\n".join(lines)
 
@@ -424,23 +488,28 @@ def main():
         epilog="Example: %(prog)s /path/to/project --strict --json",
     )
     parser.add_argument("project_dir", help="Path to the project directory to scan")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format", help="Alias for --format json")
     parser.add_argument("--strict", action="store_true", help="Treat warnings as failures (non-zero exit code)")
 
     args = parser.parse_args()
 
     project_dir = Path(args.project_dir).resolve()
     if not project_dir.is_dir():
-        print(f"Error: '{project_dir}' is not a valid directory.", file=sys.stderr)
+        print(f"BLOCKED: '{project_dir}' is not a directory.", file=sys.stderr)
         sys.exit(2)
 
     results = run_validation(project_dir, strict=args.strict)
 
-    if args.json_output:
+    results["verdict"] = verdict_line(results)
+    results["next_actions"] = next_actions(results)
+    if args.format == "json":
         print(json.dumps(results, indent=2))
     else:
         print(format_human(results))
 
+    if results["status"] == "UNUSABLE":
+        sys.exit(2)
     sys.exit(0 if results["status"] == "PASS" else 1)
 
 

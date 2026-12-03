@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/dashboard_designer.py", "args": ["assets/sample_dashboard_spec.json"], "exit": 0},
+    {"tool": "scripts/dashboard_designer.py", "args": ["assets/sample_dashboard_spec_flawed.json"], "exit": 1},
+    {"tool": "scripts/dashboard_designer.py", "args": ["assets/malformed_dashboard_spec.json"], "exit": 2},
+    {"tool": "scripts/dashboard_designer.py", "args": ["--input", "assets/sample_dashboard_spec_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

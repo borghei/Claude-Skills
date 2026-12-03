@@ -23,9 +23,12 @@ DEFAULT_STORE = "feature_flags.json"
 # Flag store operations
 # ---------------------------------------------------------------------------
 
-def load_store(path):
+def load_store(path, must_exist=False):
     """Load the flag store from a JSON file. Returns dict."""
     if not os.path.exists(path):
+        if must_exist:
+            print(f"error: flag store {path} not found (create a flag first, or check --store)", file=sys.stderr)
+            sys.exit(2)
         return {"flags": {}, "metadata": {"created_at": now_iso(), "updated_at": now_iso()}}
     try:
         with open(path, "r") as f:
@@ -36,6 +39,26 @@ def load_store(path):
     if not isinstance(store, dict) or not isinstance(store.get("flags"), dict):
         print(f"error: {path} is not a flag store (expected an object with a 'flags' object)", file=sys.stderr)
         sys.exit(2)
+    for k, flag in store["flags"].items():
+        if not isinstance(flag, dict):
+            print(f"error: {path}: flag '{k}' is not an object", file=sys.stderr)
+            sys.exit(2)
+        if not isinstance(flag.get("key"), str) or not flag["key"]:
+            print(f"error: {path}: flag '{k}' is missing a string 'key'", file=sys.stderr)
+            sys.exit(2)
+        if not isinstance(flag.get("enabled"), bool):
+            print(f"error: {path}: flag '{k}' needs a boolean 'enabled'", file=sys.stderr)
+            sys.exit(2)
+        for lf in ("environments", "allowed_plans", "tags"):
+            if lf in flag and not isinstance(flag[lf], list):
+                print(f"error: {path}: flag '{k}' field '{lf}' must be a list", file=sys.stderr)
+                sys.exit(2)
+        rp = flag.get("rollout_percentage", 100)
+        if isinstance(rp, bool) or not isinstance(rp, (int, float)):
+            print(f"error: {path}: flag '{k}' field 'rollout_percentage' must be a number", file=sys.stderr)
+            sys.exit(2)
+    if not isinstance(store.get("metadata"), dict):
+        store["metadata"] = {"created_at": now_iso(), "updated_at": now_iso()}
     return store
 
 
@@ -177,7 +200,8 @@ def main():
     )
 
     parser.add_argument("--store", default=DEFAULT_STORE, help=f"Path to flag store JSON (default: {DEFAULT_STORE})")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format", help="Alias for --format json")
 
     sub = parser.add_subparsers(dest="command", help="Operation to perform")
 
@@ -231,7 +255,7 @@ def main():
         parser.print_help()
         sys.exit(1)
 
-    store = load_store(args.store)
+    store = load_store(args.store, must_exist=args.command != "create")
     output = {}
 
     if args.command == "create":
@@ -272,7 +296,11 @@ def main():
         output = {"success": True, "key": args.key, "evaluation": result}
 
     # --- Output ---
-    if args.json_output:
+    if args.command in ("get", "evaluate") and (
+            output.get("error") or output.get("evaluation", {}).get("reason") == "flag_not_found"):
+        print(f"error: flag '{args.key}' not found in {args.store}", file=sys.stderr)
+        sys.exit(2)
+    if args.format == "json":
         print(json.dumps(output, indent=2))
     else:
         _print_human(args.command, output)

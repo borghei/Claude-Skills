@@ -1,9 +1,10 @@
 ---
 name: azure-cloud-architect
 description: >
-  Design, review, and validate Azure cloud architectures. Use when choosing Azure
-  compute, storage, networking, or identity services, or applying the Azure
-  Well-Architected Framework to a workload.
+  Design, review, and validate Azure cloud architectures: Well-Architected scoring of a YAML
+  workload spec, anti-pattern checks on the spec and Bicep, and a list-price monthly estimate.
+  Use when choosing Azure compute, data, networking or identity services, reviewing an Azure
+  workload before production, validating a Bicep file, or estimating Azure cost.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -54,26 +55,42 @@ All three scripts read one YAML workload spec. Its fields are listed in
 [references/workload-spec.md](references/workload-spec.md); start from `assets/sample_workload.yaml`.
 
 ```bash
-# 1. Score the five Well-Architected pillars (10 checks each) and list failed checks by severity
-python scripts/azure_waf_scorer.py --workload-config assets/sample_workload.yaml            # 89/100
-python scripts/azure_waf_scorer.py --workload-config assets/sample_workload_flawed.yaml     # 6/100
+# 1. Well-Architected check (50 checks; undeclared fields are listed, not scored)
+python3 scripts/azure_waf_scorer.py assets/sample_workload.yaml          # exit 0
+python3 scripts/azure_waf_scorer.py assets/sample_workload_flawed.yaml   # exit 1
 
-# 2. Look for anti-patterns in the spec and in Bicep (ARM JSON and Terraform are not read)
-python scripts/azure_architecture_validator.py --workload-config assets/sample_workload.yaml  # exit 0
-python scripts/azure_architecture_validator.py --bicep assets/sample_flawed.bicep             # exit 1, 4 critical
+# 2. Anti-patterns in the spec and in Bicep (ARM JSON and Terraform are not read)
+python3 scripts/azure_architecture_validator.py assets/sample_workload.yaml        # exit 0
+python3 scripts/azure_architecture_validator.py --bicep assets/sample_flawed.bicep # exit 1
 
 # 3. Rough monthly cost with optimisation hints
-python scripts/azure_cost_estimator.py --workload-config assets/sample_workload.yaml        # about $1,755/mo
+python3 scripts/azure_cost_estimator.py assets/sample_workload.yaml      # about $1,755/mo
 ```
 
-**Tools overview.** Output flags differ by tool: the scorer and validator take `--format markdown|json`,
-the estimator `--format human|json`; all take `--output FILE`. The validator's `--severity` hides
-findings below a level.
+Real output of `python3 scripts/azure_waf_scorer.py assets/sample_workload_flawed.yaml` (excerpt):
 
-**Exit codes.** Validator: `0` no critical finding, `1` at least one critical finding, `2` unreadable
-spec, a spec that is not a YAML mapping, or a Bicep path that matches nothing. Scorer and estimator:
-`0` report written, `2` the same input errors (the estimator also when nothing in the spec can be
-priced). The WAF score itself does not set the exit code; read it.
+```
+**Verdict:** FIX 5 critical check(s) failed (7 failed in total)
+**Read:** 8 of 50 checks declared in the spec; 42 undeclared and left out of the scores
+## Overall Score: n/a (fewer than half the checks declared)
+| R1 Deployed across at least 2 AZs? | critical | `compute.zone_redundant=False` | Enable zone-redundant tier on PaaS or deploy VMSS across zones. |
+| S4 MFA enforced for admin access? | critical | `security.mfa_enforced=False` | Conditional Access policy: enforce MFA for all admin roles. |
+```
+
+**Options.** Each tool takes the spec as a positional path or `--workload-config`, `--format text|json`
+(`--json` is an alias; the old `markdown`/`human` values still work) and `--output FILE`. The validator's
+`--severity` hides findings below a level and `--bicep` takes files or globs.
+
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `azure_waf_scorer.py` | no failed critical check, at least half of the 50 checks declared | a failed critical check, or fewer than half declared | missing/unreadable file, not a YAML mapping, no known spec section, or none of the checked fields declared |
+| `azure_architecture_validator.py` | no critical finding | at least one critical finding | unreadable spec, no known spec section, Bicep path matches nothing or is not Bicep |
+| `azure_cost_estimator.py` | fully priced, nothing to optimise | optimisation found, or a service could not be priced (listed under NOT PRICED) | unreadable spec, or nothing in it can be priced |
+
+A field the spec leaves out is reported as undeclared or missing. It is never filled with a default
+and never counted as a pass.
 
 **Done when:**
 1. Every critical WAF check passes or has a written exception with an owner.
@@ -101,7 +118,7 @@ priced). The WAF score itself does not set the exit code; read it.
 ## Files
 
 - `scripts/azure_waf_scorer.py`, `scripts/azure_architecture_validator.py`, `scripts/azure_cost_estimator.py` — the three CLIs above.
-- `assets/sample_workload.yaml` (sound tier-1), `assets/sample_workload_flawed.yaml` (gaps everywhere), `assets/sample_flawed.bicep` (five Bicep findings).
+- `assets/sample_workload.yaml` (sound tier-1), `assets/sample_workload_flawed.yaml` (gaps everywhere), `assets/sample_sound.bicep` (clean), `assets/sample_flawed.bicep` (five Bicep findings), `assets/malformed_workload.yaml` and `assets/malformed.bicep` (exit 2), `assets/contract.json` (the runs the checker replays).
 - `references/workload-spec.md` — every spec field and which tool reads it; other references listed below.
 
 ## Scope & Limitations
@@ -122,7 +139,7 @@ priced). The WAF score itself does not set the exit code; read it.
 **Important Caveats:**
 - The scripts never call Azure. They read files the user provides, and the WAF score reflects what the YAML spec declares, not what is deployed.
 - The validator scans Bicep text with six pattern rules (public network access, anonymous blob access, shared keys, TLS below 1.2, HTTP allowed, short inline passwords); its rules do not match ARM JSON syntax, so ARM templates pass without findings. It does not compile templates or resolve modules and parameters, and it does not read Terraform.
-- Cost figures come from a built-in table of approximate list prices from early 2026, with no reservation or savings-plan discounts. They are for relative comparison, not a quote; check the Azure Pricing Calculator before budgeting.
+- Cost figures come from a built-in table of approximate list prices from early 2026 (a heuristic table, not read from Microsoft's live price list), with no reservation or savings-plan discounts. They are for relative comparison, not a quote; check the Azure Pricing Calculator before budgeting.
 - Service tiers, SLAs, limits and prices in the references change often and should be confirmed against current Azure documentation.
 
 ## Reference Documentation

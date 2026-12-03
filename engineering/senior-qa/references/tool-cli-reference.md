@@ -8,7 +8,7 @@ Read this when running `test_suite_generator.py`, `coverage_analyzer.py`, or `e2
 
 **Usage:**
 ```bash
-python scripts/test_suite_generator.py <source> [options]
+python3 scripts/test_suite_generator.py <source> [options]
 ```
 
 **Flags:**
@@ -25,7 +25,7 @@ python scripts/test_suite_generator.py <source> [options]
 
 **Example:**
 ```bash
-python scripts/test_suite_generator.py src/components/ \
+python3 scripts/test_suite_generator.py src/components/ \
   --output __tests__/ \
   --include-a11y \
   --verbose
@@ -50,7 +50,7 @@ python scripts/test_suite_generator.py src/components/ \
 
 **Usage:**
 ```bash
-python scripts/coverage_analyzer.py <coverage> [options]
+python3 scripts/coverage_analyzer.py <coverage> [options]
 ```
 
 **Flags:**
@@ -59,7 +59,7 @@ python scripts/coverage_analyzer.py <coverage> [options]
 |------|-------|------|---------|-------------|
 | `coverage` | -- | positional | *(required)* | Path to coverage file (`.json`, `.info`) or directory containing coverage data |
 | `--threshold` | `-t` | int | `80` | Coverage threshold percentage for pass/fail determination |
-| `--strict` | -- | flag | `false` | Exit with code 1 if overall coverage is below threshold |
+| `--strict` | -- | flag | `false` | Accepted for compatibility; exit 1 below threshold happens regardless |
 | `--critical-paths` | -- | flag | `false` | Focus analysis on critical business paths (auth, payment, security) |
 | `--format` | `-f` | choice | `text` | Output format: `text`, `html`, or `json` |
 | `--output` | `-o` | string | `None` | Write report to file instead of stdout |
@@ -68,7 +68,7 @@ python scripts/coverage_analyzer.py <coverage> [options]
 
 **Example:**
 ```bash
-python scripts/coverage_analyzer.py coverage/coverage-final.json \
+python3 scripts/coverage_analyzer.py coverage/coverage-final.json \
   --threshold 80 \
   --strict \
   --format html \
@@ -92,7 +92,7 @@ python scripts/coverage_analyzer.py coverage/coverage-final.json \
 
 **Usage:**
 ```bash
-python scripts/e2e_test_scaffolder.py <source> [options]
+python3 scripts/e2e_test_scaffolder.py <source> [options]
 ```
 
 **Flags:**
@@ -108,7 +108,7 @@ python scripts/e2e_test_scaffolder.py <source> [options]
 
 **Example:**
 ```bash
-python scripts/e2e_test_scaffolder.py src/app/ \
+python3 scripts/e2e_test_scaffolder.py src/app/ \
   --output e2e/ \
   --include-pom \
   --routes "/login,/dashboard,/checkout"

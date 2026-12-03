@@ -28,16 +28,19 @@ def load_report(path: Path) -> Dict[str, Any]:
         with path.open(encoding="utf-8") as handle:
             data = json.load(handle)
     except FileNotFoundError:
-        print(f"ERROR: file not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"ERROR: {path} is not valid JSON (line {exc.lineno}): {exc.msg}",
+        print(f"BLOCKED: file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+        print(f"BLOCKED: {path} is not readable JSON: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list) \
+            or not data["results"] \
+            or any(not isinstance(r, dict) or "scenario_id" not in r or "status" not in r
+                   for r in data["results"]):
+        print(f"BLOCKED: {path} needs a non-empty 'results' list of scenario_runner "
+              "entries (scenario_id, status); use scenario_runner.py --format json.",
               file=sys.stderr)
-        sys.exit(1)
-    if "results" not in data:
-        print(f"ERROR: {path} has no 'results' key — expected the JSON output of "
-              "scenario_runner.py --format json.", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     return data
 
 
@@ -108,8 +111,9 @@ def classify(baseline: Dict[str, Any], candidate: Dict[str, Any],
 
         failing_now = []
         if now:
-            failing_now = [a["type"] for a in now.get("assertions", [])
+            failing_now = [a.get("type") for a in now.get("assertions", [])
                            if not a.get("passed")]
+            failing_now = [str(t) for t in failing_now]
 
         transitions.append({
             "scenario_id": scenario_id,
@@ -133,10 +137,10 @@ def summarize(baseline: Dict[str, Any], candidate: Dict[str, Any],
     regressed = [t for t in transitions if t["transition"] == "regressed"]
     fixed = [t for t in transitions if t["transition"] == "fixed"]
 
-    b_pass = baseline.get("scenarios_passed", 0)
-    b_total = baseline.get("scenarios_total", 0)
-    c_pass = candidate.get("scenarios_passed", 0)
-    c_total = candidate.get("scenarios_total", 0)
+    b_pass = sum(1 for r in baseline["results"] if r["status"] == "pass")
+    b_total = len(baseline["results"])
+    c_pass = sum(1 for r in candidate["results"] if r["status"] == "pass")
+    c_total = len(candidate["results"])
 
     p_value = mcnemar_exact(len(regressed), len(fixed))
     discordant = len(regressed) + len(fixed)
@@ -172,6 +176,8 @@ def summarize(baseline: Dict[str, Any], candidate: Dict[str, Any],
                                 - baseline.get("total_cost_usd", 0.0), 5),
         "latency_delta_ms": round(candidate.get("mean_latency_ms", 0.0)
                                   - baseline.get("mean_latency_ms", 0.0), 1),
+        "baseline_total": b_total,
+        "candidate_total": c_total,
         "verdict": verdict,
         "transitions": transitions,
     }
@@ -179,6 +185,10 @@ def summarize(baseline: Dict[str, Any], candidate: Dict[str, Any],
 
 def output(report: Dict[str, Any], fmt: str) -> None:
     """Print the diff as JSON or human-readable text."""
+    n_reg = report["regressed"]
+    report["verdict_line"] = (
+        f"FIX {n_reg} regression(s): triage each, fix the agent or accept the trade explicitly"
+        if n_reg else "PASS no regressions")
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
@@ -210,6 +220,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     print(f"Cost delta: ${report['cost_delta_usd']:+.4f}   "
           f"Mean latency delta: {report['latency_delta_ms']:+.0f}ms")
     print(f"Significance: {report['significance_guidance']}")
+    print(f"Read: {report['baseline_total']} baseline and {report['candidate_total']} candidate scenarios")
+    print(report["verdict_line"])
 
 
 def main() -> None:
@@ -220,23 +232,25 @@ def main() -> None:
                         help="Path to the baseline scenario_runner JSON report.")
     parser.add_argument("--candidate", required=True,
                         help="Path to the candidate scenario_runner JSON report.")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
     parser.add_argument("--drift-threshold", type=float, default=0.20,
                         help="Relative cost/latency change that counts as drift "
                              "(default: 0.20 = 20%%).")
     parser.add_argument("--fail-on-regression", action="store_true",
-                        help="Exit 2 if any scenario regressed.")
+                        help="Kept for compatibility: any regression exits 1 either way.")
     args = parser.parse_args()
 
     baseline = load_report(Path(args.baseline))
     candidate = load_report(Path(args.candidate))
     diff = classify(baseline, candidate, args.drift_threshold)
     report = summarize(baseline, candidate, diff)
+    report["gate"] = "fail-on-regression" if args.fail_on_regression else "default"
     output(report, args.format)
 
-    if args.fail_on_regression and report["regressed"]:
-        sys.exit(2)
+    sys.exit(1 if report["regressed"] else 0)
 
 
 if __name__ == "__main__":

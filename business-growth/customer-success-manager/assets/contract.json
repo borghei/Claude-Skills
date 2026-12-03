@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/cs_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/health_score_calculator.py",
+      "args": [
+        "assets/sound_customer_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/health_score_calculator.py",
+      "args": [
+        "assets/sample_customer_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/health_score_calculator.py",
+      "args": [
+        "assets/malformed_customer_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/health_score_calculator.py",
+      "args": [
+        "assets/malformed_empty_records.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/health_score_calculator.py",
+      "args": [
+        "assets/sample_customer_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/churn_risk_analyzer.py",
+      "args": [
+        "assets/sound_customer_data.json",
+        "--as-of",
+        "2026-01-15"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/churn_risk_analyzer.py",
+      "args": [
+        "assets/sample_customer_data.json",
+        "--as-of",
+        "2026-01-15"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/churn_risk_analyzer.py",
+      "args": [
+        "assets/malformed_customer_data.json",
+        "--as-of",
+        "2026-01-15"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/churn_risk_analyzer.py",
+      "args": [
+        "assets/malformed_empty_records.json",
+        "--as-of",
+        "2026-01-15"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/churn_risk_analyzer.py",
+      "args": [
+        "assets/sample_customer_data.json",
+        "--format",
+        "json",
+        "--as-of",
+        "2026-01-15"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/expansion_opportunity_scorer.py",
+      "args": [
+        "assets/sound_customer_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/expansion_opportunity_scorer.py",
+      "args": [
+        "assets/sample_customer_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/expansion_opportunity_scorer.py",
+      "args": [
+        "assets/malformed_customer_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/expansion_opportunity_scorer.py",
+      "args": [
+        "assets/malformed_empty_records.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/expansion_opportunity_scorer.py",
+      "args": [
+        "assets/sample_customer_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/expansion_opportunity_scorer.py",
+      "args": [
+        "assets/flawed_expansion_data.json"
+      ],
+      "exit": 1
+    }
+  ]
+}

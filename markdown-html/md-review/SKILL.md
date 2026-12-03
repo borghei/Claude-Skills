@@ -1,8 +1,9 @@
 ---
 name: md-review
 description: >
-  Pre-publication quality gate for authored Markdown — heading structure, on-disk link
-  resolution, readability, accessibility, terminology. Use when reviewing docs before
+  Pre-publication quality gate for authored Markdown: heading structure, frontmatter, on-disk
+  link resolution, readability, accessibility, terminology. Reads a Markdown file and reports
+  findings with a fix each; exits 1 on blocking findings. Use when reviewing docs before
   publishing, wiring a docs CI gate, or auditing a Markdown corpus.
 license: MIT + Commons Clause
 metadata:
@@ -57,7 +58,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow 1 — Gate a document before publication
 
-The default path. Run all three tools; any non-zero exit blocks.
+The default path. Run all three tools; exit 1 means findings to fix, exit 2 means the input could not be read.
 
 1. Pick or write a config profile (start from `assets/sample_review_config.json`).
 2. Run the structure/frontmatter/accessibility gate.
@@ -75,8 +76,22 @@ python3 markdown-html/md-review/scripts/link_checker.py --input "$DOC" --root "$
 python3 markdown-html/md-review/scripts/readability_scorer.py --input "$DOC" --config "$CFG" --format text
 ```
 
-The shipped `sample_article.md` deliberately contains real defects, so this run exits non-zero.
-Swap in `sample_article_clean.md` to see all three pass.
+The shipped `sample_article.md` deliberately contains real defects, so this run exits 1.
+Swap in `sample_article_clean.md` to see all three pass. Input can be positional or `--input`.
+
+Real output of the first command (excerpt):
+
+```text
+Markdown review gate — markdown-html/md-review/assets/sample_article.md
+  headings: 6   errors: 6  warnings: 3  info: 0
+  [ERROR  ] line   14  structure.skipped-level
+            Heading jumps H1 -> H3 at 'Prerequisites'; change '### Prerequisites' to '## Prerequisites'.
+  [ERROR  ] line   68  structure.multiple-h1
+            Second H1 'Appendix'; change '# Appendix' to '## Appendix' (a page gets exactly one H1).
+  Next actions (highest severity first):
+    1. frontmatter.missing: Required field 'tags' is absent; set it to a real value.
+  FIX 9 issues — 6 finding(s) at or above 'error'
+```
 
 ### Workflow 2 — Audit a corpus without blocking anything
 
@@ -96,7 +111,9 @@ mkdir -p "$OUT"
 find markdown-html/md-review/assets -name '*.md' -print0 |
   while IFS= read -r -d '' f; do
     python3 markdown-html/md-review/scripts/md_review_gate.py \
-      --input "$f" --config "$CFG" --format json --fail-on never > "$OUT/$(basename "$f" .md).json"
+      --input "$f" --config "$CFG" --format json --fail-on never > "$OUT/report.tmp" &&
+      mv "$OUT/report.tmp" "$OUT/$(basename "$f" .md).json" ||
+      echo "skipped (unusable input): $f" >&2
   done
 
 python3 - "$OUT" <<'PY'
@@ -108,7 +125,7 @@ for rule, n in counts.most_common():
 PY
 ```
 
-Report files are named after the source file, so give each corpus run its own `OUT` if two sources share a name.
+Files the gate cannot read (exit 2, such as the `malformed_*` samples) are skipped with a one-line note and leave no report. Report files are named after the source file, so give each corpus run its own `OUT` if two sources share a name.
 
 ### Workflow 3 — Calibrate prose to an audience
 
@@ -133,6 +150,8 @@ python3 markdown-html/md-review/scripts/readability_scorer.py \
 ```
 
 ## Decision frameworks
+
+The band, threshold and rollout tables below are house heuristics, not published standards (the WCAG criteria and the Flesch formula are the external parts).
 
 ### Severity assignment — what earns an error [PROVEN]
 
@@ -185,7 +204,7 @@ mean** — an 18-word average with 20% monsters reads worse than a 22-word avera
 
 | Success criterion | Level | Checked here | Mechanism |
 | --- | --- | --- | --- |
-| 1.1.1 Non-text Content | A | Yes | Alt text present, non-placeholder, 10-150 chars |
+| 1.1.1 Non-text Content | A | Yes | Alt text present, non-placeholder, within the configured length limits |
 | 1.3.1 Info and Relationships | A | Yes | Heading hierarchy + table header rows |
 | 2.4.4 Link Purpose (In Context) | A | Yes | Link text not in the non-descriptive list |
 | 2.4.9 Link Purpose (Link Only) | AAA | Yes | Same check, stricter target — aim here |
@@ -214,13 +233,16 @@ useful and never blocking on unrelated debt.
 
 ### Exit code contract [PROVEN]
 
+Same for all three scripts.
+
 | Code | Meaning | Who fixes it |
 | --- | --- | --- |
-| 0 | Passed | Nobody |
-| 1 | Tool error — bad path, malformed config | Repository maintainer |
-| 2 | Gate failed — blocking findings | Document author |
+| 0 | Passed (`PASS` verdict line) | Nobody |
+| 1 | Blocking findings (`FIX n issues` verdict line) | Document author |
+| 2 | Unusable input: missing, empty or non-UTF-8 file, unclosed frontmatter, no prose sentences to score (readability), malformed config | Repository maintainer |
 
-Keep 1 and 2 distinct. Collapsing them sends every failure to the wrong person first.
+Keep 1 and 2 distinct. Collapsing them sends every failure to the wrong person first. Each
+finding quotes the offending text and carries its fix on the same line.
 
 ## Anti-Patterns
 
@@ -253,7 +275,7 @@ Keep 1 and 2 distinct. Collapsing them sends every failure to the wrong person f
 
 | File | Purpose |
 | --- | --- |
-| `scripts/md_review_gate.py` | Heading structure, frontmatter schema, and accessibility checks with a configurable severity gate; exits 2 on blocking findings |
+| `scripts/md_review_gate.py` | Heading structure, frontmatter schema, and accessibility checks with a configurable severity gate; exits 1 on blocking findings, 2 on unusable input |
 | `scripts/link_checker.py` | Resolves relative file targets and anchor fragments on disk, reports duplicate heading anchors, inventories external URLs without fetching them; base64 PNG, JPEG, GIF, WebP and AVIF image data URIs count as embedded and pass |
 | `scripts/readability_scorer.py` | Flesch Reading Ease, Flesch-Kincaid grade, syllable counting, long-sentence and passive-voice heuristics, and term-map consistency |
 | `references/review-rulebook-and-severity-model.md` | Full rule catalog with default severities, config schema, slug algorithm, gate design, and CI integration patterns |
@@ -261,6 +283,9 @@ Keep 1 and 2 distinct. Collapsing them sends every failure to the wrong person f
 | `assets/sample_review_config.json` | Working config profile: required frontmatter fields, thresholds, term map, severity overrides, gate settings |
 | `assets/sample_article.md` | Sample input containing deliberate defects; drives the non-zero-exit demonstration for all three scripts |
 | `assets/sample_article_clean.md` | Clean sample input that passes all three scripts with exit code 0 |
+| `assets/malformed_article.md` | Unclosed frontmatter; the gate and scorer exit 2 |
+| `assets/malformed_binary.md` | Non-UTF-8 bytes; the link checker exits 2 |
+| `assets/contract.json` | The 12 runs `scripts/skill_contract_check.py` verifies |
 | `assets/review_report_template.md` | Reviewer-facing report template with verdict, findings, link, readability, accessibility, and sign-off sections |
 
 ## Scope & Limitations

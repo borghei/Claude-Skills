@@ -166,37 +166,92 @@ DIMENSION_WEIGHTS = {
 }
 
 
-def score_dimension(data: Dict, dimension: str, checks: List[Tuple[str, str, float]]) -> Tuple[float, str, List[Dict]]:
-    """Score a dimension and return score, risk level, and findings."""
-    section = data.get(dimension, {})
+class InputError(Exception):
+    pass
+
+
+DIM_NAMES = ["fairness", "transparency", "safety", "privacy", "security", "accountability"]
+
+
+def load_system(path: str) -> Dict:
+    """Read the AI system description. Raises InputError (exit 2) if unusable."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not raw.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise InputError(f"invalid JSON in {path}: {e}")
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object (see --template)")
+    if not any(isinstance(data.get(d), dict) and data.get(d) for d in DIM_NAMES):
+        raise InputError("no assessable dimension found; expected at least one of: "
+                         + ", ".join(DIM_NAMES) + " (see --template)")
+    for d in DIM_NAMES:
+        sec = data.get(d)
+        if sec is None:
+            continue
+        if not isinstance(sec, dict):
+            raise InputError(f"{d} must be an object of true/false answers")
+        for k, v in sec.items():
+            if isinstance(v, bool) or k.endswith(("_list", "_count")) or k in (
+                    "explainability_method_used",):
+                continue
+            raise InputError(f"{d}.{k} must be true or false, got {json.dumps(v)}")
+    for sec_name in ("eu_ai_act_context", "model_details", "system_info"):
+        if sec_name in data and not isinstance(data[sec_name], dict):
+            raise InputError(f"{sec_name} must be an object")
+    if "interested_parties" in data and not isinstance(data["interested_parties"], list):
+        raise InputError("interested_parties must be a list")
+    return data
+
+
+def score_dimension(data: Dict, dimension: str, checks: List[Tuple[str, str, float]]) -> Tuple[Any, Any, List[Dict]]:
+    """Score a dimension over the checks the user answered.
+
+    Returns (coverage score or None, level or None, findings). Unanswered checks are
+    reported as not_answered and left out of the score."""
+    section = data.get(dimension) or {}
     findings = []
-    weighted_total = 0
-    max_weight = 0
+    weighted_total = 0.0
+    max_weight = 0.0
 
     for key, description, weight in checks:
-        value = section.get(key, False)
-        max_weight += weight
-        if value:
-            weighted_total += weight
+        if key not in section:
+            status, value = "not_answered", None
+        else:
+            value = bool(section[key])
+            max_weight += weight
+            weighted_total += weight if value else 0
+            status = "pass" if value else "fail"
         findings.append({
+            "key": key,
             "check": description,
-            "status": "pass" if value else "fail",
+            "status": status,
+            "input_value": value,
             "weight": weight,
             "dimension": dimension
         })
 
-    score = (weighted_total / max_weight * 100) if max_weight > 0 else 0
+    if max_weight == 0:
+        return None, None, findings
+    score = weighted_total / max_weight * 100
+    return score, level_for(score), findings
 
+
+def level_for(score: float) -> str:
+    """Gap level from weighted control coverage (internal heuristic thresholds)."""
     if score >= 80:
-        risk_level = "Low"
+        return "Low"
     elif score >= 60:
-        risk_level = "Medium"
+        return "Medium"
     elif score >= 40:
-        risk_level = "High"
-    else:
-        risk_level = "Critical"
-
-    return score, risk_level, findings
+        return "High"
+    return "Critical"
 
 
 FAIRNESS_CHECKS = [
@@ -417,21 +472,20 @@ def generate_risk_treatments(dimension: str, risk_level: str, findings: List[Dic
 
     dim_treatments = treatment_map.get(dimension, {})
     for finding in failed:
-        check_key = None
-        for key, desc, _ in (FAIRNESS_CHECKS + TRANSPARENCY_CHECKS + SAFETY_CHECKS +
-                              PRIVACY_CHECKS + SECURITY_CHECKS + ACCOUNTABILITY_CHECKS):
-            if desc == finding["check"]:
-                check_key = key
-                break
+        check_key = finding.get("key")
 
         if check_key and check_key in dim_treatments:
-            treatments.append(dim_treatments[check_key])
+            treatments.append(dict(dim_treatments[check_key], key=f"{dimension}.{check_key}",
+                                   check=finding["check"]))
         elif check_key:
             treatments.append({
-                "action": f"Address: {finding['check']}",
+                "action": (f"Implement '{finding['check']}', record the evidence in the "
+                           f"assessment file, then set {dimension}.{check_key} to true"),
                 "type": "Mitigate",
-                "priority": "Medium",
-                "effort": "Medium"
+                "priority": "High" if finding["weight"] >= 2.0 else "Medium",
+                "effort": "Medium",
+                "key": f"{dimension}.{check_key}",
+                "check": finding["check"]
             })
 
     return treatments
@@ -549,196 +603,177 @@ def map_iso42001_controls(dimension_scores: Dict) -> List[Dict]:
 
 
 def run_assessment(data: Dict) -> Dict:
-    """Run full AI impact assessment."""
+    """Run the AI impact assessment over what the user supplied."""
+    sysinfo = data.get("system_info") if isinstance(data.get("system_info"), dict) else {}
     results = {
-        "assessment_date": datetime.now().isoformat(),
+        "assessment_date": datetime.now().isoformat(timespec="seconds"),
         "framework": "ISO 42001:2023 AI Impact Assessment",
-        "system": data.get("system_info", {}),
+        "system": sysinfo,
         "model": data.get("model_details", {}),
         "dimensions": {},
-        "overall_risk_score": 0.0,
-        "overall_risk_level": "",
+        "overall_control_coverage": None,
+        "overall_gap_level": None,
+        "not_assessed": [],
+        "read": {},
         "interested_parties_impact": [],
         "risk_treatments": {},
         "eu_ai_act_mapping": {},
         "iso42001_control_mapping": [],
-        "summary": {
-            "high_risk_dimensions": [],
-            "critical_findings_count": 0,
-            "recommendations": []
-        }
+        "summary": {"high_risk_dimensions": [], "critical_findings_count": 0,
+                    "recommendations": [], "next_actions": [], "gap_count": 0}
     }
 
     dimension_configs = [
-        ("fairness", FAIRNESS_CHECKS),
-        ("transparency", TRANSPARENCY_CHECKS),
-        ("safety", SAFETY_CHECKS),
-        ("privacy", PRIVACY_CHECKS),
-        ("security", SECURITY_CHECKS),
-        ("accountability", ACCOUNTABILITY_CHECKS)
+        ("fairness", FAIRNESS_CHECKS), ("transparency", TRANSPARENCY_CHECKS),
+        ("safety", SAFETY_CHECKS), ("privacy", PRIVACY_CHECKS),
+        ("security", SECURITY_CHECKS), ("accountability", ACCOUNTABILITY_CHECKS)
     ]
 
     dimension_scores = {}
-    weighted_sum = 0
+    weighted_sum = 0.0
+    weight_used = 0.0
+    answered = total = 0
 
     for dim_name, checks in dimension_configs:
         score, risk_level, findings = score_dimension(data, dim_name, checks)
-        treatments = generate_risk_treatments(dim_name, risk_level, findings)
-
-        dimension_scores[dim_name] = {
-            "score": round(score, 1),
-            "risk_level": risk_level
-        }
-
+        n_ans = sum(1 for f in findings if f["status"] != "not_answered")
+        answered += n_ans
+        total += len(findings)
         results["dimensions"][dim_name] = {
-            "score": round(score, 1),
+            "score": None if score is None else round(score, 1),
             "risk_level": risk_level,
-            "findings": findings
-        }
+            "answered": n_ans, "of": len(findings),
+            "findings": findings}
+        if score is None:
+            results["not_assessed"].append(f"{dim_name}: no answers supplied")
+            results["risk_treatments"][dim_name] = []
+            continue
+        treatments = generate_risk_treatments(dim_name, risk_level, findings)
+        dimension_scores[dim_name] = {"score": round(score, 1), "risk_level": risk_level}
         results["risk_treatments"][dim_name] = treatments
         weighted_sum += score * DIMENSION_WEIGHTS.get(dim_name, 0)
-
+        weight_used += DIMENSION_WEIGHTS.get(dim_name, 0)
         if risk_level in ("High", "Critical"):
-            results["summary"]["high_risk_dimensions"].append({
-                "dimension": dim_name,
-                "score": round(score, 1),
-                "risk_level": risk_level
-            })
+            results["summary"]["high_risk_dimensions"].append(
+                {"dimension": dim_name, "score": round(score, 1), "risk_level": risk_level})
 
-    results["overall_risk_score"] = round(weighted_sum, 1)
-    if weighted_sum >= 80:
-        results["overall_risk_level"] = "Low"
-    elif weighted_sum >= 60:
-        results["overall_risk_level"] = "Medium"
-    elif weighted_sum >= 40:
-        results["overall_risk_level"] = "High"
-    else:
-        results["overall_risk_level"] = "Critical"
+    results["read"] = {"checks_answered": answered, "checks_total": total}
+    if weight_used:
+        cov = weighted_sum / weight_used
+        results["overall_control_coverage"] = round(cov, 1)
+        results["overall_gap_level"] = level_for(cov)
 
-    # Interested parties impact
     for party in data.get("interested_parties", []):
-        if party.get("party"):
+        if isinstance(party, dict) and party.get("party"):
             results["interested_parties_impact"].append(party)
 
-    # EU AI Act mapping
     results["eu_ai_act_mapping"] = map_eu_ai_act(data)
-
-    # ISO 42001 control mapping
     results["iso42001_control_mapping"] = map_iso42001_controls(dimension_scores)
 
-    # Count critical findings
+    gap_count = 0
     for dim_data in results["dimensions"].values():
-        for finding in dim_data.get("findings", []):
-            if finding["status"] == "fail" and finding["weight"] >= 2.0:
-                results["summary"]["critical_findings_count"] += 1
+        for finding in dim_data["findings"]:
+            if finding["status"] == "fail":
+                gap_count += 1
+                if finding["weight"] >= 2.0:
+                    results["summary"]["critical_findings_count"] += 1
 
-    # Recommendations
+    recs = results["summary"]["recommendations"]
+    safety = data.get("safety") or {}
+    model = data.get("model_details") or {}
+    eu = data.get("eu_ai_act_context") or {}
+    if eu.get("is_prohibited"):
+        recs.append("BLOCKED: eu_ai_act_context.is_prohibited is true (Article 5). Do not deploy; "
+                    "re-scope the system or stop the project.")
+        gap_count += 1
+    if safety.get("safety_critical_application") and safety.get("human_override_available") is not True:
+        recs.append("URGENT: safety.safety_critical_application is true and "
+                    "safety.human_override_available is not true. Add an operator override and set it to true.")
+        gap_count += 1
+    if model.get("makes_autonomous_decisions") and not model.get("human_in_the_loop"):
+        recs.append("model_details.makes_autonomous_decisions is true with human_in_the_loop false. "
+                    "Add a human review step, or record why none is needed.")
+        gap_count += 1
+    if eu.get("is_high_risk"):
+        recs.append("eu_ai_act_context.is_high_risk is true. Map the failed checks to Articles 9-15 and 17 "
+                    "(listed under EU AI Act mapping) and close those first.")
     if results["summary"]["high_risk_dimensions"]:
         dims = ", ".join(d["dimension"] for d in results["summary"]["high_risk_dimensions"])
-        results["summary"]["recommendations"].append(
-            f"Prioritize risk treatment for high/critical risk dimensions: {dims}"
-        )
+        recs.append(f"Weak control coverage in: {dims}. Work through their treatments first.")
 
-    safety = data.get("safety", {})
-    if safety.get("safety_critical_application") and not safety.get("human_override_available"):
-        results["summary"]["recommendations"].append(
-            "URGENT: Safety-critical application without human override — implement immediately"
-        )
-
-    model = data.get("model_details", {})
-    if model.get("makes_autonomous_decisions") and not model.get("human_in_the_loop"):
-        results["summary"]["recommendations"].append(
-            "Autonomous decision-making without human-in-the-loop — assess if human oversight is required"
-        )
-
-    if data.get("eu_ai_act_context", {}).get("is_high_risk"):
-        results["summary"]["recommendations"].append(
-            "EU AI Act high-risk classification — ensure compliance with Articles 9-15, 17"
-        )
-
+    # Next actions: at most three. Hard stops first, then highest-weight failed checks.
+    na = results["summary"]["next_actions"]
+    na.extend(r for r in recs if r.startswith(("BLOCKED", "URGENT")))
+    failed = [(f["weight"], d, f) for d, dd in results["dimensions"].items()
+              for f in dd["findings"] if f["status"] == "fail"]
+    failed.sort(key=lambda x: -x[0])
+    treat = {t["key"]: t for ts in results["risk_treatments"].values() for t in ts if "key" in t}
+    for _, d, f in failed:
+        if len(na) >= 3:
+            break
+        t = treat.get(f"{d}.{f['key']}")
+        na.append(f"[{d}] {f['check']}: {t['action'] if t else 'implement and document'}")
+    del na[3:]
+    results["summary"]["gap_count"] = gap_count
     return results
 
 
+def _cov(v):
+    return "n/a" if v is None else f"{v}/100"
+
+
 def format_text_report(results: Dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
+    """Format results as text ending in one verdict line."""
+    L = []
     system = results.get("system", {})
-
-    lines.append("=" * 70)
-    lines.append("AI IMPACT ASSESSMENT REPORT")
-    lines.append("=" * 70)
-    lines.append(f"System: {system.get('name', 'Unknown')}")
-    lines.append(f"Version: {system.get('version', 'N/A')}")
-    lines.append(f"Purpose: {system.get('purpose', 'N/A')}")
-    lines.append(f"Domain: {system.get('domain', 'N/A')}")
-    lines.append(f"Assessment Date: {results['assessment_date']}")
-    lines.append(f"Overall Risk Score: {results['overall_risk_score']}/100")
-    lines.append(f"Overall Risk Level: {results['overall_risk_level']}")
-    lines.append("")
-
-    # Dimension scores
-    lines.append("-" * 70)
-    lines.append("DIMENSION SCORES")
-    lines.append("-" * 70)
-    for dim_name, dim_data in results["dimensions"].items():
-        score = dim_data["score"]
-        risk = dim_data["risk_level"]
-        bar_len = int(score / 5)
-        bar = "#" * bar_len + "." * (20 - bar_len)
-        risk_marker = {"Low": "  ", "Medium": "! ", "High": "!!", "Critical": "XX"}.get(risk, "??")
-        lines.append(f"  [{risk_marker}] {dim_name.title():<20} [{bar}] {score:>5.1f}  ({risk})")
-    lines.append("")
-
-    # High risk dimensions
-    high_risk = results["summary"]["high_risk_dimensions"]
-    if high_risk:
-        lines.append("-" * 70)
-        lines.append("HIGH/CRITICAL RISK DIMENSIONS")
-        lines.append("-" * 70)
-        for dim in high_risk:
-            lines.append(f"  [{dim['risk_level'].upper()}] {dim['dimension'].title()} — Score: {dim['score']}")
-        lines.append("")
-
-    # Risk treatments
-    lines.append("-" * 70)
-    lines.append("RISK TREATMENT RECOMMENDATIONS")
-    lines.append("-" * 70)
-    for dim_name, treatments in results["risk_treatments"].items():
-        if treatments:
-            lines.append(f"  {dim_name.title()}:")
-            for t in treatments:
-                lines.append(f"    [{t['priority']}] {t['action']}")
-                lines.append(f"      Type: {t['type']} | Effort: {t['effort']}")
-            lines.append("")
-
-    # EU AI Act
-    eu_mapping = results.get("eu_ai_act_mapping", {})
-    if eu_mapping.get("relevant_articles"):
-        lines.append("-" * 70)
-        lines.append("EU AI ACT MAPPING")
-        lines.append("-" * 70)
-        lines.append(f"  Risk Category: {eu_mapping.get('declared_risk_category', 'N/A')}")
-        lines.append(f"  High-Risk: {'Yes' if eu_mapping.get('is_high_risk') else 'No'}")
-        lines.append(f"  GPAI: {'Yes' if eu_mapping.get('is_gpai') else 'No'}")
-        for art in eu_mapping.get("relevant_articles", []):
-            lines.append(f"  - {art}")
-        lines.append("")
-
-    # Recommendations
-    recs = results["summary"]["recommendations"]
-    if recs:
-        lines.append("-" * 70)
-        lines.append("RECOMMENDATIONS")
-        lines.append("-" * 70)
-        for i, rec in enumerate(recs, 1):
-            lines.append(f"  {i}. {rec}")
-        lines.append("")
-
-    lines.append("=" * 70)
-    lines.append("End of Report")
-    lines.append("=" * 70)
-
-    return "\n".join(lines)
+    L.append("AI IMPACT ASSESSMENT (self-attested control coverage)")
+    L.append(f"System: {system.get('name') or '(not provided)'}  |  Version: {system.get('version') or '(not provided)'}")
+    L.append(f"Purpose: {system.get('purpose') or '(not provided)'}  |  Domain: {system.get('domain') or '(not provided)'}")
+    L.append(f"Read: {results['read']['checks_answered']}/{results['read']['checks_total']} checks answered")
+    L.append(f"Overall control coverage: {_cov(results['overall_control_coverage'])}  "
+             f"gap level: {results['overall_gap_level'] or 'n/a'}  (higher coverage = fewer gaps; thresholds are an internal heuristic)")
+    L.append("")
+    L.append("DIMENSIONS")
+    for dim_name, dd in results["dimensions"].items():
+        if dd["score"] is None:
+            L.append(f"  {dim_name.title():<15} not assessed (0/{dd['of']} answered)")
+        else:
+            L.append(f"  {dim_name.title():<15} {dd['score']:>5.1f}  gap level {dd['risk_level']:<8} {dd['answered']}/{dd['of']} answered")
+    L.append("")
+    L.append("TREATMENTS (failed checks)")
+    any_t = False
+    for dim_name, ts in results["risk_treatments"].items():
+        for t in ts:
+            any_t = True
+            L.append(f"  [{t['priority']}] {t.get('key', dim_name)} = false  ({t.get('check', '')})")
+            L.append(f"    Fix: {t['action']}  (type {t['type']}, effort {t['effort']})")
+    if not any_t:
+        L.append("  none")
+    eu = results.get("eu_ai_act_mapping", {})
+    if eu.get("relevant_articles"):
+        L.append("")
+        L.append("EU AI ACT (from your eu_ai_act_context flags)")
+        for art in eu["relevant_articles"]:
+            L.append(f"  - {art}")
+    if results["not_assessed"]:
+        L.append("")
+        L.append("NOT ASSESSED (missing from input, not scored as failures)")
+        for n in results["not_assessed"]:
+            L.append(f"  - {n}")
+    if results["summary"]["recommendations"]:
+        L.append("")
+        L.append("FLAGS")
+        for r in results["summary"]["recommendations"]:
+            L.append(f"  - {r}")
+    if results["summary"]["next_actions"]:
+        L.append("")
+        L.append("NEXT ACTIONS (max 3)")
+        for i, a in enumerate(results["summary"]["next_actions"], 1):
+            L.append(f"  {i}. {a}")
+    L.append("")
+    n = results["summary"]["gap_count"]
+    L.append(f"FIX {n} issue{'s' if n != 1 else ''}" if n else "PASS: no failed checks in the supplied answers")
+    return "\n".join(L)
 
 
 def format_markdown_report(results: Dict) -> str:
@@ -752,24 +787,24 @@ def format_markdown_report(results: Dict) -> str:
     lines.append(f"**Purpose:** {system.get('purpose', 'N/A')}")
     lines.append(f"**Domain:** {system.get('domain', 'N/A')}")
     lines.append(f"**Assessment Date:** {results['assessment_date']}")
-    lines.append(f"**Overall Risk Score:** {results['overall_risk_score']}/100")
-    lines.append(f"**Overall Risk Level:** {results['overall_risk_level']}")
+    lines.append(f"**Overall control coverage:** {_cov(results['overall_control_coverage'])}")
+    lines.append(f"**Gap level:** {results['overall_gap_level'] or 'n/a'}")
     lines.append("")
 
     # Dimension summary table
     lines.append("## Dimension Scores")
     lines.append("")
-    lines.append("| Dimension | Score | Risk Level |")
+    lines.append("| Dimension | Coverage | Gap level |")
     lines.append("|-----------|-------|------------|")
     for dim_name, dim_data in results["dimensions"].items():
-        lines.append(f"| {dim_name.title()} | {dim_data['score']}/100 | {dim_data['risk_level']} |")
+        lines.append(f"| {dim_name.title()} | {_cov(dim_data['score'])} | {dim_data['risk_level'] or 'not assessed'} |")
     lines.append("")
 
     # Per-dimension details
     for dim_name, dim_data in results["dimensions"].items():
         lines.append(f"## {dim_name.title()}")
         lines.append("")
-        lines.append(f"**Score:** {dim_data['score']}/100 | **Risk Level:** {dim_data['risk_level']}")
+        lines.append(f"**Coverage:** {_cov(dim_data['score'])} | **Gap level:** {dim_data['risk_level'] or 'not assessed'}")
         lines.append("")
 
         passed = [f for f in dim_data["findings"] if f["status"] == "pass"]
@@ -834,76 +869,64 @@ def format_markdown_report(results: Dict) -> str:
             lines.append(f"{i}. {rec}")
         lines.append("")
 
+    n = results["summary"]["gap_count"]
     lines.append("---")
-    lines.append(f"*Generated by AI Impact Assessor (ISO 42001:2023)*")
+    lines.append(f"**Verdict:** FIX {n} issue{'s' if n != 1 else ''}" if n else "**Verdict:** PASS")
 
     return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="AI Impact Assessor — generates comprehensive AI system impact "
-                    "assessments per ISO 42001:2023 requirements."
+        description="AI Impact Assessor: checks a self-attested AI system description "
+                    "(true/false per control) against six impact dimensions and lists "
+                    "failed checks with fixes. Exit 0 no failed checks, 1 findings, 2 unusable input."
     )
-    parser.add_argument(
-        "--input", "-i",
-        help="Path to JSON file describing the AI system"
-    )
-    parser.add_argument(
-        "--template", "-t",
-        action="store_true",
-        help="Output a blank AI system template (JSON)"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Path to write the assessment report"
-    )
-    parser.add_argument(
-        "--json", "-j",
-        action="store_true",
-        help="Output results as JSON"
-    )
-    parser.add_argument(
-        "--format", "-f",
-        choices=["text", "markdown"],
-        default="text",
-        help="Output format (default: text)"
-    )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to the JSON system description")
+    parser.add_argument("--input", "-i", help="Path to JSON file describing the AI system")
+    parser.add_argument("--template", "-t", action="store_true",
+                        help="Output a blank AI system template (JSON) and exit 0")
+    parser.add_argument("--output", "-o", help="Path to write the assessment report")
+    parser.add_argument("--json", "-j", action="store_true", help="Alias for --format json")
+    parser.add_argument("--format", "-f", choices=["text", "markdown", "json"], default="text",
+                        help="Output format (default: text)")
     args = parser.parse_args()
 
     if args.template:
         print(json.dumps(TEMPLATE, indent=2))
-        return
+        return 0
 
-    if not args.input:
-        parser.error("--input is required (or use --template to generate a blank profile)")
-
+    path = args.input or args.input_pos
+    if not path:
+        print("Error: give a system description path (INPUT or --input), or use --template", file=sys.stderr)
+        return 2
     try:
-        with open(args.input, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input}: {e}", file=sys.stderr)
-        sys.exit(1)
+        data = load_system(path)
+    except InputError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
 
     results = run_assessment(data)
-
-    if args.json:
+    fmt = "json" if args.json else args.format
+    if fmt == "json":
         output = json.dumps(results, indent=2)
-    elif args.format == "markdown":
+    elif fmt == "markdown":
         output = format_markdown_report(results)
     else:
         output = format_text_report(results)
 
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(output + "\n")
+        except OSError as e:
+            print(f"Error: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
         print(f"Report written to {args.output}")
     else:
         print(output)
+    return 1 if results["summary"]["gap_count"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

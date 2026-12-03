@@ -55,7 +55,7 @@ The quality gate that runs *before* markdown becomes HTML. A converter will happ
 - Calibrate prose to an audience → `readability_scorer.py` with sentence-level findings; rewrite the very-long sentences first, then confirm the long-sentence share is under 10%
 
 !!! warning "Exit-code contract"
-    `md-review` exits **2** on blocking findings, **1** on tool error, and **0** on a clean pass. The shipped `sample_article.md` contains deliberate defects so the failure path is demonstrable — a non-zero exit on it is correct behaviour, not a broken example. `sample_article_clean.md` exercises the pass path.
+    `md-review` exits **1** on blocking findings, **2** on bad input, and **0** on a clean pass. The shipped `sample_article.md` contains deliberate defects so the failure path is demonstrable — a non-zero exit on it is correct behaviour, not a broken example. `sample_article_clean.md` exercises the pass path.
 
 **Use when:** publishing a doc or article that will become HTML, wiring a docs CI gate that blocks on real defects without blocking on style, auditing an inherited corpus to size the link-rot and accessibility backlog, enforcing house terminology, or calibrating prose to its audience.
 

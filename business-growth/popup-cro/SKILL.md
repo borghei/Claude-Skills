@@ -1,10 +1,11 @@
 ---
 name: popup-cro
 description: >
-  Popup and modal optimization for conversion. Covers exit-intent, slide-ins,
-  banners, timing optimization, frequency capping, audience targeting,
-  compliance, and A/B testing frameworks for lead capture, promotions, and
-  announcements.
+  Popup and modal optimization for conversion: format, trigger, frequency,
+  targeting, consent compliance, A/B significance and ROI. Use when auditing
+  an existing popup inventory (JSON), deciding whether a popup A/B test is
+  ready to ship, estimating popup program ROI, or designing a new popup for
+  lead capture, promotions or announcements.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -68,15 +69,17 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Format Selection Matrix
 
-| Format | Best For | Intrusiveness | Mobile Friendly | Conversion Rate |
-|--------|----------|--------------|-----------------|-----------------|
-| Center modal | High-value offers, exit intent | High | With adaptation | 3-10% |
-| Slide-in (corner) | Newsletter, content offers | Low | Yes | 1-5% |
-| Top bar | Announcements, promotions | Very low | Yes | 0.5-2% |
-| Bottom bar | Cookie consent, CTAs | Very low | Yes | 0.5-2% |
-| Full-screen overlay | Major promotions, welcome mats | Very high | No (Google penalizes) |2-8% |
-| Inline expansion | Content upgrades within articles | Very low | Yes | 2-7% |
-| Exit-intent modal | Final capture attempt | Medium | Desktop only | 2-5% |
+| Format | Best For | Intrusiveness | Mobile Friendly |
+|--------|----------|--------------|-----------------|
+| Center modal | High-value offers, exit intent | High | With adaptation |
+| Slide-in (corner) | Newsletter, content offers | Low | Yes |
+| Top bar | Announcements, promotions | Very low | Yes |
+| Bottom bar | Cookie consent, CTAs | Very low | Yes |
+| Full-screen overlay | Major promotions, welcome mats | Very high | No (Google penalizes) |
+| Inline expansion | Content upgrades within articles | Very low | Yes |
+| Exit-intent modal | Final capture attempt | Medium | Desktop only |
+
+Conversion rates vary too much by offer, traffic and industry to quote a range here; measure your own baseline with `popup_ab_test_calculator.py`.
 
 ### Format Decision Tree
 
@@ -235,7 +238,7 @@ SUBHEADLINE: Why they should care (supporting detail, 1 sentence)
 
 | Popup | Trigger | Offer |
 |-------|---------|-------|
-| Welcome discount | Entry (new visitors, 5-second delay) | 10-15% off first order |
+| Welcome discount | Entry (new visitors, 15-second delay or first scroll) | Small first-order incentive; size is a test variable, e.g. start near 10% (heuristic, not a benchmark) |
 | Exit intent | Mouse exit on product/cart page | Higher discount or free shipping |
 | Cart abandonment | Return visit after cart abandonment | Reminder + incentive |
 | Post-purchase | Thank you page | Referral offer or cross-sell |
@@ -366,10 +369,10 @@ If your site runs multiple popups, implement these rules:
 
 | Metric | Formula | Benchmark |
 |--------|---------|-----------|
-| Popup conversion rate | Conversions / Impressions | 2-5% (good), 5-10% (excellent) |
+| Popup conversion rate | Conversions / Impressions | Your own baseline; compare variants, not industry averages |
 | Popup view rate | Impressions / Eligible page views | Depends on trigger settings |
-| Bounce rate impact | Bounce rate with popup - without | Should be < 5% increase |
-| Email quality score | Popup leads who engage / Total popup leads | > 30% open subsequent emails |
+| Bounce rate impact | Bounce rate with popup - without | < 5pp increase (heuristic used by the tools) |
+| Email quality score | Popup leads who engage / Total popup leads | Compare against your other lead sources |
 | Revenue per popup lead | Revenue from popup leads / Total popup leads | Compare to other lead sources |
 
 ---
@@ -389,47 +392,58 @@ If your site runs multiple popups, implement these rules:
 
 ## Tool Reference
 
+All three tools read a JSON file, print a verdict line last, support `--format text|json` (`--json` is an alias) and `--input PATH` as an alternative to the positional path. Sample inputs are in `assets/`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings (auditor, ROI) or conclusive result (A/B: Ship Variant or Keep Control) |
+| 1 | Findings to act on, or A/B test inconclusive / needs investigation |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, missing required number. One `BLOCKED:` line on stderr, no traceback |
+
 ### 1. popup_strategy_auditor.py
 
-Audits existing popup configurations for compliance, frequency conflicts, targeting gaps, and mobile safety. Reads a JSON inventory of popups and flags issues against best practices.
+Audits a popup inventory `{"popups": [...]}` for format/trigger validity, mobile safety, frequency caps, converted-user and checkout exclusions, shame-language decline text, hidden close buttons, GDPR/CCPA/CAN-SPAM fields when `captures_email` is true, and page-level conflicts. Absent fields are reported as "not set", never defaulted. Each finding quotes the value, states the rule and basis, and gives the exact setting to change.
 
 ```bash
-python scripts/popup_strategy_auditor.py popups.json --format text
-python scripts/popup_strategy_auditor.py popups.json --format json
+python3 scripts/popup_strategy_auditor.py assets/flawed_popups.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `popups.json` | positional | Path to JSON file with popup inventory and rules |
-| `--format` | optional | Output format: `text` (default) or `json` |
+Real output (excerpt):
+
+```
+Popup audit: read 3 popup(s)
+
+[ERROR] welcome-takeover / mobile: no full-screen interstitials on mobile
+    found: format = 'full_screen_overlay', show_on_mobile = True
+    fix:   Set "show_on_mobile": false, or switch format to slide_in or bottom_bar
+    basis: Google Search intrusive-interstitial guidance, 2017
+...
+FIX 13 issues (7 errors, 6 warnings)
+```
+
+Popup fields: `id, type, format, trigger, delay_seconds, show_on_mobile, max_per_session, cooldown_days, exclude_converted_users, exclude_checkout_flow, decline_text, close_button_visible, captures_email, target_regions, compliance{}, target_pages`.
 
 ### 2. popup_ab_test_calculator.py
 
-Calculates statistical significance for popup A/B tests. Takes impressions and conversions for control and variant, computes conversion rates, relative lift, confidence level, and recommends whether to ship, continue testing, or abandon.
+Two-proportion z-test on `{"control": {"impressions", "conversions"}, "variant": {...}}` or `{"tests": [...]}`; optional `bounce_rate_pct` per arm. Reports rates, lift, z, p, and the per-arm sample needed to confirm the observed effect (95% confidence, 80% power). Rejects conversions > impressions.
 
 ```bash
-python scripts/popup_ab_test_calculator.py test.json --format text
-python scripts/popup_ab_test_calculator.py test.json --format json
+python3 scripts/popup_ab_test_calculator.py assets/flawed_ab_test.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `test.json` | positional | Path to JSON file with A/B test data |
-| `--format` | optional | Output format: `text` (default) or `json` |
+Excerpt: `decision: Continue Testing - control has 420 and variant 410 impressions; floor is 1,000 per arm (heuristic)` then `fix: Keep running until both arms reach 3,191 impressions.`
 
 ### 3. popup_roi_estimator.py
 
-Estimates revenue impact of popup lead capture by modeling lead volume, conversion rates, and customer lifetime value. Compares popup-sourced leads against other channels.
+Models visitors -> impressions -> leads -> customers -> revenue from `popup_performance` and `business_metrics` (`avg_customer_ltv` or `avg_order_value`, `monthly_popup_tool_cost`), with optional `other_channels`. All rates are required (no defaults). Reports break-even conversion rate, CAC, value:CAC, and labelled what-if uplifts (+10/25/50%, hypothetical, not benchmarks).
 
 ```bash
-python scripts/popup_roi_estimator.py roi_data.json --format text
-python scripts/popup_roi_estimator.py roi_data.json --format json
+python3 scripts/popup_roi_estimator.py assets/flawed_roi.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `roi_data.json` | positional | Path to JSON file with popup performance and revenue data |
-| `--format` | optional | Output format: `text` (default) or `json` |
+Excerpt: `fix: Raise popup_conversion_rate_pct from 1.20% to at least 23.75% to break even, or move to a plan costing under 20.16/month`, ending `FIX 4 issue(s)`.
 
 ---
 
@@ -437,11 +451,11 @@ python scripts/popup_roi_estimator.py roi_data.json --format json
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Popup conversion rate below 2% | Wrong trigger timing, weak offer, or poor copy | Test scroll-triggered (50-70%) vs time-delayed; use benefit-focused headline; add countdown timer (lifts to 14.4% avg per 2026 benchmarks) |
+| Popup conversion rate below your own baseline (a 2% floor is a heuristic, not a benchmark) | Wrong trigger timing, weak offer, or poor copy | Test scroll-triggered (50-70%) vs time-delayed; use benefit-focused headline; test a countdown timer as a variant |
 | Bounce rate increases >5% after adding popup | Popup fires too early or covers too much screen on mobile | Increase time delay to 15-30s or switch to scroll trigger; use slide-in format instead of center modal |
 | Email list quality drops (low open rates from popup leads) | Generic offer attracts low-intent subscribers | Switch to content upgrade offers specific to the page; add qualification question |
 | Multiple popups fire in same session | No global popup state manager or priority system implemented | Implement session-level state tracking via localStorage; enforce one-popup-per-session rule with priority ranking |
-| Mobile popup triggers Google penalty | Full-screen overlay or popup covers content before engagement | Switch to bottom bar, slide-in (<30% screen), or inline expansion format; test with Google Mobile-Friendly Tool |
+| Mobile popup triggers Google penalty | Full-screen overlay or popup covers content before engagement | Switch to bottom bar, slide-in (<30% screen), or inline expansion format; check the page in Search Console and test on real devices (Google retired its standalone Mobile-Friendly Test in 2023) |
 | Exit-intent not working on mobile | Exit-intent relies on mouse movement which does not exist on mobile | Use scroll-up or inactivity trigger as mobile alternative; segment trigger rules by device type |
 | Cookie consent popup conflicts with marketing popup | No priority system; both fire simultaneously | Legal popups always take priority; queue marketing popup to fire only after consent is given |
 
@@ -449,13 +463,12 @@ python scripts/popup_roi_estimator.py roi_data.json --format json
 
 ## Success Criteria
 
-- Popup conversion rate reaches 3-5% (good) or 5-10% (excellent) within 30 days of optimization
+- Popup conversion rate beats your own pre-optimization baseline with significance (`popup_ab_test_calculator.py` exits 0)
 - Bounce rate impact stays below 5% increase compared to no-popup baseline
-- Email lead quality maintains >30% open rate on subsequent emails from popup-sourced leads
-- Mobile popup compliance passes Google Mobile-Friendly Test with zero warnings
-- Frequency capping limits impressions to max 1 per session and 3-4 per month per user
+- Popup-sourced leads engage with follow-up email at least as well as your other lead sources
+- Mobile popups use a non-intrusive format (bottom bar, small slide-in or inline) and show no full-screen overlay before engagement; verified on real devices and in Search Console page experience reports
+- Frequency capping limits impressions to max 1 per session and a cooldown of at least 7 days between impressions per user (heuristic, tune from your own data)
 - Zero GDPR/CCPA compliance violations in popup consent flows
-- Gamified or countdown-enhanced popups reach 13%+ average conversion rate (2026 benchmark)
 
 ---
 
@@ -465,7 +478,7 @@ python scripts/popup_roi_estimator.py roi_data.json --format json
 
 **Out of scope:** Form field-level optimization within popups (use form-cro), page-level conversion optimization around the popup (use page-cro), in-app onboarding modals and tooltips (use onboarding-cro), registration flows triggered by popups (use signup-flow-cro). Scripts operate on local data only -- no integrations with popup platforms (OptinMonster, Wisepops, etc.) or analytics tools.
 
-**Limitations:** Conversion benchmarks are aggregate industry averages from 2025-2026 studies (Popupsmart 10K+ campaigns, Wisepops 1B+ displays) and vary significantly by industry, traffic source, and offer type. Exit-intent detection is desktop-only; mobile alternatives (scroll-up, inactivity) have different performance characteristics. Google intrusive interstitial penalties apply to mobile search traffic specifically -- direct/paid traffic is less affected.
+**Limitations:** The tools quote no industry conversion benchmarks; thresholds marked heuristic (10s delay, 7-day cooldown, 5pp bounce, 1,000-impression floor, 3:1 LTV:CAC) are rules of thumb, not statistics. Exit-intent detection is desktop-only; mobile alternatives (scroll-up, inactivity) have different performance characteristics. Google intrusive interstitial penalties apply to mobile search traffic specifically -- direct/paid traffic is less affected.
 
 ---
 

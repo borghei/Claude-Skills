@@ -1,274 +1,134 @@
 #!/usr/bin/env python3
-"""
-Values Alignment Scorer - Score alignment between stated values and observed behaviors.
+"""Values Alignment Scorer - compare stated values with observed behaviour.
 
-Uses Competing Values Framework (CVF) quadrants (Clan, Adhocracy, Market, Hierarchy).
-Detects gaps between current and desired culture, identifies value-washing risks,
-and recommends alignment actions.
+Per value: stated importance (1-10) vs behavioural evidence (1-10), a defined trade-off, and observed
+violations. Optional Competing Values Framework (CVF) current/desired percentages. Thresholds are
+internal heuristics (see SKILL.md).
 
 Usage:
-    python values_alignment_scorer.py --input values_data.json
-    python values_alignment_scorer.py --input values_data.json --json
+    python3 values_alignment_scorer.py values.json [--format text|json]
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
-
 import argparse
-import json
 import sys
-from datetime import datetime
+
+from culture_common import Unusable, add_format_args, is_num, resolve_input, run
+
+QUADRANTS = {"clan": "Clan (Collaborate)", "adhocracy": "Adhocracy (Create)",
+             "market": "Market (Compete)", "hierarchy": "Hierarchy (Control)"}
+MAX_VALUES = 5  # heuristic from SKILL.md: more than 5 values is not memorable
 
 
-CVF_QUADRANTS = {
-    "clan": {
-        "label": "Clan (Collaborate)",
-        "focus": "Internal focus + Flexibility",
-        "traits": ["teamwork", "mentoring", "participation", "loyalty", "morale"],
-    },
-    "adhocracy": {
-        "label": "Adhocracy (Create)",
-        "focus": "External focus + Flexibility",
-        "traits": ["innovation", "risk-taking", "agility", "experimentation", "entrepreneurship"],
-    },
-    "market": {
-        "label": "Market (Compete)",
-        "focus": "External focus + Stability",
-        "traits": ["competition", "results", "achievement", "market_share", "goal_setting"],
-    },
-    "hierarchy": {
-        "label": "Hierarchy (Control)",
-        "focus": "Internal focus + Stability",
-        "traits": ["efficiency", "consistency", "process", "compliance", "predictability"],
-    },
-}
+def status(stated, observed):
+    ratio = observed / stated
+    if ratio >= 0.9:
+        return "Aligned", round(min(ratio, 1) * 100, 1)
+    if ratio >= 0.6:
+        return "Gap", round(ratio * 100, 1)
+    return "Value-washing risk", round(ratio * 100, 1)
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+def cvf(block, skipped):
+    out = {}
+    for which in ("current", "desired"):
+        d = block.get(which)
+        if not isinstance(d, dict) or not d:
+            raise Unusable(f"cvf_assessment.{which} must be an object of quadrant percentages")
+        for k, v in d.items():
+            if k not in QUADRANTS or not is_num(v) or v < 0:
+                raise Unusable(f"cvf_assessment.{which}.{k}={v!r}: quadrant must be one of {', '.join(QUADRANTS)} with a non-negative number")
+        out[which] = d
+    return out
 
 
-def score_value_alignment(stated, observed):
-    """Score alignment between stated and observed behavioral evidence."""
-    if observed >= stated * 0.9:
-        return {"score": round((observed / max(stated, 1)) * 100, 1), "status": "Aligned"}
-    elif observed >= stated * 0.6:
-        gap = round(stated - observed, 1)
-        return {"score": round((observed / max(stated, 1)) * 100, 1), "status": "Gap", "gap": gap}
-    else:
-        gap = round(stated - observed, 1)
-        return {"score": round((observed / max(stated, 1)) * 100, 1), "status": "Value-washing risk", "gap": gap}
+def analyze(data):
+    values = data.get("values")
+    if not isinstance(values, list) or not values:
+        raise Unusable("'values' must be a non-empty list of objects")
+    assessed, findings = [], []
+    for i, v in enumerate(values):
+        if not isinstance(v, dict) or not v.get("name"):
+            raise Unusable(f"values[{i}] needs a 'name'")
+        name = str(v["name"])
+        s, o = v.get("stated_importance"), v.get("behavioral_evidence_score")
+        for fld, x in (("stated_importance", s), ("behavioral_evidence_score", o)):
+            if not is_num(x) or not 1 <= x <= 10:
+                raise Unusable(f"values[{i}] '{name}': {fld}={x!r} must be a number from 1 to 10 (missing data is not scored as zero)")
+        st, score = status(s, o)
+        trade = (v.get("trade_off") or "").strip()
+        behaviors = v.get("observable_behaviors") or []
+        viol = v.get("observed_violations") or []
+        assessed.append({"name": name, "stated_importance": s, "behavioral_evidence": o, "alignment_pct": score,
+                         "status": st, "trade_off": trade or None, "observable_behaviors": behaviors, "violations": viol})
+        q = f"'{name}': stated {s}/10, evidence {o}/10"
+        if st == "Value-washing risk":
+            findings.append({"rule": "evidence below 60% of stated importance (internal heuristic)", "quote": q,
+                             "fix": f"Either name two behaviours that prove '{name}' and a date to show them, or rewrite/drop the value to match reality."})
+        elif st == "Gap":
+            findings.append({"rule": "evidence between 60% and 90% of stated importance (internal heuristic)", "quote": q,
+                             "fix": f"Pick the one recent decision where '{name}' lost and review it with the team; agree what would have counted as living it."})
+        if not trade:
+            findings.append({"rule": "no trade-off defined: a value that costs nothing is a platitude", "quote": f"'{name}': trade_off missing",
+                             "fix": f"Write '{name} over <what you give up>, for example when <situation>' and test it against the last hard decision."})
+        if viol and not behaviors:
+            findings.append({"rule": "violations observed but no behaviour defined", "quote": f"'{name}': violations {viol}",
+                             "fix": f"Define the observable behaviour for '{name}' so the violations above can be called out by name."})
+    if len(values) > MAX_VALUES:
+        findings.append({"rule": f"more than {MAX_VALUES} values (heuristic)", "quote": f"{len(values)} values: " + ", ".join(a['name'] for a in assessed),
+                         "fix": f"Cut to {MAX_VALUES} or fewer; drop the ones with the lowest evidence score first."})
+    cv = None
+    notes = []
+    if data.get("cvf_assessment"):
+        c = cvf(data["cvf_assessment"], [])
+        for which in ("current", "desired"):
+            tot = sum(c[which].values())
+            if abs(tot - 100) > 5:
+                findings.append({"rule": "CVF percentages must total 100 (+/-5)", "quote": f"cvf_assessment.{which} sums to {tot}",
+                                 "fix": f"Re-allocate the 100 points across the four quadrants for '{which}'."})
+        quads = {}
+        for k, lab in QUADRANTS.items():
+            cur, des = c["current"].get(k), c["desired"].get(k)
+            quads[k] = {"label": lab, "current_pct": cur, "desired_pct": des,
+                        "shift": None if cur is None or des is None else round(des - cur, 1)}
+        dc, dd = max(c["current"], key=c["current"].get), max(c["desired"], key=c["desired"].get)
+        cv = {"quadrants": quads, "dominant_current": QUADRANTS[dc], "dominant_desired": QUADRANTS[dd], "shift_needed": dc != dd}
+        if dc != dd:
+            notes.append(f"Dominant culture differs: {QUADRANTS[dc]} -> {QUADRANTS[dd]}. Culture shifts are multi-year; plan milestones per quarter.")
+    return {"organization": data.get("organization"),
+            "read": {"values": len(values), "cvf": cv is not None},
+            "values": assessed, "cvf": cv, "notes": notes, "findings": findings,
+            "next_actions": [f["fix"] for f in findings[:3]],
+            "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"}
 
 
-def analyze_cvf(cvf_data):
-    """Analyze Competing Values Framework quadrant distribution."""
-    if not cvf_data:
-        return None
-
-    current = cvf_data.get("current", {})
-    desired = cvf_data.get("desired", {})
-
-    # Validate totals should be ~100
-    current_total = sum(current.values())
-    desired_total = sum(desired.values())
-
-    quadrant_analysis = {}
-    for q_key, q_info in CVF_QUADRANTS.items():
-        curr = current.get(q_key, 0)
-        des = desired.get(q_key, 0)
-        shift = round(des - curr, 1)
-
-        quadrant_analysis[q_key] = {
-            "label": q_info["label"],
-            "current_pct": curr,
-            "desired_pct": des,
-            "shift_needed": shift,
-            "direction": "increase" if shift > 0 else ("decrease" if shift < 0 else "maintain"),
-        }
-
-    # Dominant culture
-    dominant_current = max(current, key=current.get) if current else None
-    dominant_desired = max(desired, key=desired.get) if desired else None
-
-    return {
-        "quadrants": quadrant_analysis,
-        "dominant_current": CVF_QUADRANTS.get(dominant_current, {}).get("label", "Unknown"),
-        "dominant_desired": CVF_QUADRANTS.get(dominant_desired, {}).get("label", "Unknown"),
-        "culture_shift_needed": dominant_current != dominant_desired,
-    }
-
-
-def analyze_values(data):
-    """Run full values alignment analysis."""
-    org_name = data.get("organization", "Organization")
-    values = data.get("values", [])
-    cvf_data = data.get("cvf_assessment", {})
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "organization": org_name,
-        "values_count": len(values),
-        "overall_alignment_score": 0,
-        "overall_alignment_label": "",
-        "value_assessments": [],
-        "aligned_values": [],
-        "gap_values": [],
-        "washing_risks": [],
-        "cvf_analysis": None,
-        "recommendations": [],
-    }
-
-    alignment_scores = []
-
-    for val in values:
-        name = val.get("name", "Unnamed")
-        stated_importance = val.get("stated_importance", 10)  # 1-10
-        behavioral_evidence = val.get("behavioral_evidence_score", 0)  # 1-10
-        behaviors = val.get("observable_behaviors", [])
-        violations = val.get("observed_violations", [])
-        trade_off = val.get("trade_off", "Not defined")
-
-        alignment = score_value_alignment(stated_importance, behavioral_evidence)
-        has_trade_off = trade_off != "Not defined" and trade_off != ""
-
-        assessment = {
-            "name": name,
-            "stated_importance": stated_importance,
-            "behavioral_evidence": behavioral_evidence,
-            "alignment_score": alignment["score"],
-            "alignment_status": alignment["status"],
-            "gap": alignment.get("gap", 0),
-            "observable_behaviors": behaviors,
-            "violations_observed": violations,
-            "trade_off_defined": has_trade_off,
-            "trade_off": trade_off,
-        }
-
-        # Flag platitudes (no trade-off defined)
-        if not has_trade_off:
-            assessment["warning"] = "No trade-off defined -- may be a platitude, not a real value"
-
-        results["value_assessments"].append(assessment)
-        alignment_scores.append(alignment["score"])
-
-        if alignment["status"] == "Aligned":
-            results["aligned_values"].append(name)
-        elif alignment["status"] == "Gap":
-            results["gap_values"].append({"name": name, "gap": alignment.get("gap", 0)})
-        elif alignment["status"] == "Value-washing risk":
-            results["washing_risks"].append({"name": name, "gap": alignment.get("gap", 0)})
-
-    # Overall alignment
-    if alignment_scores:
-        results["overall_alignment_score"] = round(sum(alignment_scores) / len(alignment_scores), 1)
-        score = results["overall_alignment_score"]
-        if score >= 80:
-            results["overall_alignment_label"] = "Strong alignment"
-        elif score >= 60:
-            results["overall_alignment_label"] = "Moderate alignment -- gaps to address"
-        elif score >= 40:
-            results["overall_alignment_label"] = "Weak alignment -- significant gaps"
-        else:
-            results["overall_alignment_label"] = "Values are performative -- rebuild from reality"
-
-    # CVF analysis
-    if cvf_data:
-        results["cvf_analysis"] = analyze_cvf(cvf_data)
-
-    # Recommendations
-    recs = results["recommendations"]
-    if results["washing_risks"]:
-        names = ", ".join(w["name"] for w in results["washing_risks"])
-        recs.append(f"VALUE-WASHING RISK: {names} -- stated importance far exceeds behavioral evidence")
-        recs.append("Either invest in making these values real or rewrite values to match actual culture")
-
-    platitudes = [a for a in results["value_assessments"] if not a["trade_off_defined"]]
-    if platitudes:
-        recs.append(f"{len(platitudes)} values have no defined trade-off -- run values-to-behaviors workshop")
-
-    if len(values) > 5:
-        recs.append(f"{len(values)} values defined -- reduce to 3-5 maximum for memorability")
-
-    if results["cvf_analysis"] and results["cvf_analysis"]["culture_shift_needed"]:
-        recs.append(
-            f"Culture shift needed: {results['cvf_analysis']['dominant_current']} -> "
-            f"{results['cvf_analysis']['dominant_desired']} -- plan for 12-24 month transition"
-        )
-
-    return results
-
-
-def format_text(results):
-    lines = [
-        "=" * 60,
-        "VALUES ALIGNMENT SCORECARD",
-        "=" * 60,
-        f"Organization: {results['organization']}",
-        f"Values Assessed: {results['values_count']}",
-        f"Analysis Date: {results['timestamp'][:10]}",
-        "",
-        f"OVERALL ALIGNMENT: {results['overall_alignment_score']}% ({results['overall_alignment_label']})",
-        "",
-        "VALUE ASSESSMENTS",
-    ]
-
-    for v in results["value_assessments"]:
-        status_icon = {"Aligned": "+", "Gap": "~", "Value-washing risk": "!!"}.get(v["alignment_status"], "?")
-        lines.append(f"\n  [{status_icon}] {v['name']}")
-        lines.append(f"      Stated: {v['stated_importance']}/10 | Evidence: {v['behavioral_evidence']}/10 | Alignment: {v['alignment_score']}%")
-        lines.append(f"      Status: {v['alignment_status']}")
-        if v.get("trade_off_defined"):
-            lines.append(f"      Trade-off: {v['trade_off']}")
-        else:
-            lines.append(f"      Trade-off: NOT DEFINED (may be a platitude)")
-        if v.get("warning"):
-            lines.append(f"      WARNING: {v['warning']}")
-
-    if results["aligned_values"]:
-        lines.append("")
-        lines.append(f"ALIGNED VALUES: {', '.join(results['aligned_values'])}")
-
-    if results["washing_risks"]:
-        lines.append("")
-        lines.append("VALUE-WASHING RISKS")
-        for w in results["washing_risks"]:
-            lines.append(f"  !! {w['name']} (gap: {w['gap']})")
-
-    if results["cvf_analysis"]:
-        cvf = results["cvf_analysis"]
-        lines.append("")
-        lines.append("COMPETING VALUES FRAMEWORK")
-        lines.append(f"  Dominant Culture: {cvf['dominant_current']}")
-        lines.append(f"  Desired Culture: {cvf['dominant_desired']}")
-        lines.append(f"  Shift Needed: {'Yes' if cvf['culture_shift_needed'] else 'No'}")
-        for q, info in cvf["quadrants"].items():
-            lines.append(f"    {info['label']}: {info['current_pct']}% -> {info['desired_pct']}% ({info['direction']})")
-
-    if results["recommendations"]:
-        lines.append("")
-        lines.append("RECOMMENDATIONS")
-        for rec in results["recommendations"]:
-            lines.append(f"  * {rec}")
-
-    return "\n".join(lines)
+def render(r):
+    L = [f"VALUES ALIGNMENT: {r['organization'] or 'organization not named'}",
+         f"Read: {r['read']['values']} values, CVF {'present' if r['read']['cvf'] else 'not given'}",
+         "(No overall score: an average would hide a single washed value.)", ""]
+    for v in r["values"]:
+        L.append(f"  {v['name']}: stated {v['stated_importance']}/10, evidence {v['behavioral_evidence']}/10 -> {v['alignment_pct']}% {v['status']}"
+                 f"; trade-off: {v['trade_off'] or 'NONE'}")
+    if r["cvf"]:
+        L.append("\nCVF:")
+        for q in r["cvf"]["quadrants"].values():
+            L.append(f"  {q['label']}: {q['current_pct']}% -> {q['desired_pct']}%")
+    L += [f"\nNote: {n}" for n in r["notes"]]
+    if r["findings"]:
+        L.append("\nFindings:")
+        for f in r["findings"]:
+            L.append(f"  {f['quote']}  -- rule: {f['rule']}\n      Fix: {f['fix']}")
+        L.append("\nNext actions:")
+        L += [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L.append(f"\n{r['verdict']}")
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score values alignment using CVF and behavioral evidence")
-    parser.add_argument("--input", required=True, help="Path to JSON values data file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
-    try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_values(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    p = argparse.ArgumentParser(description="Score stated values against observed behaviour. Reads a JSON file path; stdin (-) is not supported. Exit 0 clean, 1 findings, 2 unusable input.")
+    add_format_args(p, "JSON file: {\"values\":[{\"name\":..,\"stated_importance\":1-10,\"behavioral_evidence_score\":1-10,\"trade_off\":..}],\"cvf_assessment\":{\"current\":{..},\"desired\":{..}}}")
+    a = p.parse_args()
+    sys.exit(run(a, resolve_input(p, a), analyze, render))
 
 
 if __name__ == "__main__":

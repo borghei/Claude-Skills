@@ -1,9 +1,10 @@
 ---
 name: research-finance
 description: >
-  Research budgeting and funding operations — study budget construction, cost
+  Research budgeting and funding operations: study budget construction, cost
   per participant and per insight, burn against milestones, and portfolio
-  prioritisation by decision value. Use when costing, tracking, or ranking research.
+  prioritisation by decision value. Use when costing a study from unit costs,
+  checking whether spend is buying delivery, or ranking studies against a budget.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -67,8 +68,8 @@ Ask about the two or three inputs that matter most for this request, not the who
    site coordination billed as fixed rather than per site-month is the classic.
 2. Mark which per-participant costs are incurred on **screened** rather than
    enrolled participants. Screening is charged on everyone screened.
-3. Set contingency and overhead. **[RECOMMENDED]** 10% contingency minimum;
-   8% is the floor below which every protocol amendment becomes a change request.
+3. Set contingency and overhead. **[RECOMMENDED]** 10% contingency minimum (heuristic);
+   8% is the floor (heuristic) below which every protocol amendment becomes a change request.
 4. Run the builder. Read the cost per enrolled participant and the cost per
    insight — those are the two numbers the funding conversation turns on.
 5. Clear every `fail`. They are all cases of work the study will do and the
@@ -76,8 +77,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 research-ops/research-finance/scripts/study_budget_builder.py \
-  --input research-ops/research-finance/assets/sample_budget.json \
-  --format text
+  research-ops/research-finance/assets/flawed_budget.json
 ```
 
 ### Workflow 2 — Track burn against milestone delivery
@@ -94,8 +94,7 @@ python3 research-ops/research-finance/scripts/study_budget_builder.py \
 
 ```bash
 python3 research-ops/research-finance/scripts/burn_vs_milestone_tracker.py \
-  --input research-ops/research-finance/assets/sample_burn.json \
-  --format text
+  research-ops/research-finance/assets/flawed_burn.json
 ```
 
 ### Workflow 3 — Prioritise the portfolio by decision value
@@ -112,8 +111,8 @@ python3 research-ops/research-finance/scripts/burn_vs_milestone_tracker.py \
 
 ```bash
 python3 research-ops/research-finance/scripts/portfolio_prioritizer.py \
-  --input research-ops/research-finance/assets/sample_portfolio.json \
-  --budget 400000 --format text
+  research-ops/research-finance/assets/flawed_portfolio.json \
+  --budget 400000
 ```
 
 ## Decision frameworks
@@ -240,6 +239,43 @@ decision is still open and what result would change it. If nothing would, cut th
 study and redirect the money. This is documentation, and it should be funded as
 documentation if it is funded at all.
 
+## Exit codes and output
+
+All three tools read one JSON file (positional or `--input`), print text by
+default (`--format json` or the legacy `--json` for JSON), and end with a verdict
+line (`PASS` or `FIX n issues`).
+
+| Exit | Meaning |
+|------|---------|
+| 0 | No findings (PASS) |
+| 1 | Findings the user must act on (any `fail` or `warn`); each finding quotes the input value, names the threshold and gives a fix |
+| 2 | Unusable input: unreadable file, invalid JSON, not an object, missing or non-numeric required field. One-line message, no traceback |
+
+Findings always exit 1 (there is no `--strict` flag). Thresholds
+(8% contingency floor, 0.8/0.9 performance indices, 40% concentration, the
+reversibility multipliers) are internal heuristics, not published benchmarks;
+the findings say so.
+
+Real run against the flawed sample (excerpt):
+
+```bash
+python3 research-ops/research-finance/scripts/study_budget_builder.py \
+  research-ops/research-finance/assets/flawed_budget.json
+```
+
+```
+Findings: 2 fail, 3 warn
+  [FAIL] screen_failure_rate is 0: every screened participant is assumed to enrol, so screening costs are unfunded
+         fix: set screen_failure_rate above 0 using a comparable study's observed rate
+  [FAIL] contingency_rate 2% is below the 8% floor (internal heuristic); every protocol amendment becomes a change request
+         fix: set contingency_rate to at least 0.10 (adds about 92,064 EUR)
+
+FIX 5 issues
+```
+
+Samples: `assets/sample_*.json` (exit 0), `assets/flawed_*.json` (exit 1) and
+`assets/malformed_*.json` (exit 2) for each tool; `assets/contract.json` lists the runs.
+
 ## Files
 
 | File | Purpose |
@@ -250,9 +286,8 @@ documentation if it is funded at all.
 | `references/research-cost-models.md` | Cost structures by method, unit-cost drivers, cost-per-insight modelling, common omissions |
 | `references/funding-and-portfolio-allocation.md` | Funding sources, grant budget conventions, value-of-information method, portfolio governance |
 | `assets/study-budget-template.md` | The budget document a funding request ships in |
-| `assets/sample_budget.json` | Runnable input for the budget builder |
-| `assets/sample_burn.json` | Runnable input for the burn tracker |
-| `assets/sample_portfolio.json` | Runnable input for the portfolio prioritiser |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs for budget, burn and portfolio |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` verifies |
 
 ## Scope & Limitations
 
@@ -270,5 +305,5 @@ documentation if it is funded at all.
 
 **Important Caveats:**
 - Unit costs, rates, milestone weights and completion figures are entered by the user. The tools do not connect to finance, ERP or grant management systems.
-- Decision value and the probability that a study changes a decision are estimates. The reversibility multipliers are fixed values set in the skill.
+- Decision value and the probability that a study changes a decision are estimates. The reversibility multipliers (0.15, 0.45, 0.85, 1.0) are fixed heuristics set in the skill, not published figures.
 - The portfolio allocation is greedy by value per unit cost, so it may not find the best possible combination under the budget. The output supports a budget decision and is not accounting or audit advice.

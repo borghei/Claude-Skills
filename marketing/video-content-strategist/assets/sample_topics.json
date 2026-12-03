@@ -1,0 +1,13 @@
+{
+  "channel": "TechStartupTV",
+  "content_pillars": [
+    {"name": "Founder Stories", "ratio": 0.5, "format": "interview", "avg_length_min": 20},
+    {"name": "Tactical Guides", "ratio": 0.5, "format": "tutorial", "avg_length_min": 12}
+  ],
+  "topics": [
+    {"title": "How We Hit $1M ARR", "pillar": "Founder Stories", "priority": "high"},
+    {"title": "5 Pricing Strategies That Work", "pillar": "Tactical Guides", "priority": "high"},
+    {"title": "Why I Fired My Best Client", "pillar": "Founder Stories", "priority": "medium"},
+    {"title": "Cold Email Template Teardown", "pillar": "Tactical Guides", "priority": "medium"}
+  ]
+}

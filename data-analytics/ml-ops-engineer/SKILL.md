@@ -1,10 +1,13 @@
 ---
 name: ml-ops-engineer
 description: >
-  MLOps across model deployment, ML pipelines, monitoring, and feature stores.
-  Use when deploying models to production, building training pipelines, setting
-  up drift detection, configuring feature stores, or automating ML CI/CD
-  workflows.
+  MLOps across model deployment, ML pipelines, monitoring, and feature stores,
+  with three offline tools: a PSI/KS drift check on two CSV files, a pipeline
+  definition validator, and a local model registry with regression-aware version
+  comparison. Use when deploying models to production, validating a training
+  pipeline definition, checking a production dataset for drift against training
+  data, promoting or comparing model versions, setting up a feature store, or
+  automating ML CI/CD workflows.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -169,8 +172,9 @@ ALERT_RULES = {
     "latency_p99":    {"threshold": 200,  "severity": "warning",  "msg": "P99 latency exceeded 200 ms"},
     "error_rate":     {"threshold": 0.01, "severity": "critical", "msg": "Error rate exceeded 1%"},
     "accuracy_drop":  {"threshold": 0.05, "severity": "critical", "msg": "Accuracy dropped > 5%"},
-    "drift_score":    {"threshold": 0.15, "severity": "warning",  "msg": "Feature drift detected"},
+    "drift_score":    {"threshold": 0.2,  "severity": "warning",  "msg": "Feature drift detected (PSI)"},
 }
+# Starting points (heuristics, not benchmarks): tune each against your own SLA and baseline.
 ```
 
 ## Feature Store (Feast)
@@ -236,31 +240,55 @@ For extended pipeline examples (Kubeflow, Airflow DAGs, full CI/CD workflows), s
 
 ## Scripts
 
+Python standard library only, no network. Run from the skill folder; `--format text|json` on every tool (`--json` is an alias).
+
 ```bash
-python scripts/model_registry.py register --name fraud_detector --version v2.3 --metrics '{"f1":0.91,"auc":0.95}' --params '{"n_estimators":200}'
-python scripts/model_registry.py promote --name fraud_detector --version v2.3 --stage production
-python scripts/model_registry.py list --stage production --json
-python scripts/model_registry.py compare --name fraud_detector --versions v2.2 v2.3
-python scripts/drift_detector.py --reference train_data.csv --current prod_data.csv
-python scripts/drift_detector.py --reference baseline.csv --current latest.csv --threshold 0.1 --json
-python scripts/pipeline_validator.py --pipeline pipeline.json --strict
-python scripts/pipeline_validator.py --pipeline pipeline.json --json
+python3 scripts/drift_detector.py --reference assets/reference.csv --current assets/current_drifted.csv
+python3 scripts/pipeline_validator.py assets/flawed_pipeline.json --strict
+python3 scripts/model_registry.py --registry assets/sample_registry.json compare --name fraud_detector --versions v1 v2 v3
+python3 scripts/model_registry.py --registry my_registry.json register --name fraud_detector --version v4 --metrics '{"f1":0.92}'
+python3 scripts/model_registry.py --registry my_registry.json promote --name fraud_detector --version v4 --stage production
+python3 scripts/model_registry.py --registry my_registry.json list --stage production --format json
 ```
 
-## Tool Reference
+Real output of the first command (excerpt):
+
+```
+Read 200 reference rows and 200 current rows; checked 3 feature(s), PSI threshold 0.2
+Feature                 Type               PSI       KS  Drifted
+plan                    categorical     4.2205        -  YES
+age                     numeric         2.4647   0.5550  YES
+income                  numeric         0.0379   0.0550  no
+  ! 'age' PSI 2.4647 >= 0.2; mean 40.5005 -> 52.013, KS 0.555 (5% critical 0.1358)
+    fix: Check the upstream source for a unit/scale or filter change; ...
+
+FIX 2 of 3 feature(s) drifted (66.7%)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no feature drifted / no pipeline errors or warnings / registry action done or no regression |
+| 1 | Findings: a drifted or missing feature; a pipeline error or warning; `compare` found the newest version worse than an earlier one |
+| 2 | Unusable input: missing, unreadable, empty or malformed file; invalid JSON; unknown column, model or version; duplicate version; bad stage. One `BLOCKED: ...` line on stderr, never a traceback |
+
+### Tool Reference
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `model_registry.py` | Register, promote, list, and compare model versions with metrics, parameters, and lifecycle stages | `register --name --version --metrics --params`, `promote --stage`, `list`, `compare --versions`, `--json` |
-| `drift_detector.py` | Detect data/model drift between reference and current datasets using KS statistic, PSI, and chi-square | `--reference <csv>`, `--current <csv>`, `--columns`, `--threshold`, `--json` |
-| `pipeline_validator.py` | Validate ML pipeline definitions for completeness, stage ordering, evaluation gates, and rollback config | `--pipeline <json>`, `--strict`, `--json` |
+| `model_registry.py` | Register, promote, list and compare model versions in a local JSON file; promotion to production archives the previous production version | `--registry <file>`, `register --name --version --metrics --params`, `promote --stage`, `list`, `compare --versions <oldest..newest> [--lower-better m]` |
+| `drift_detector.py` | PSI per feature (numeric: 10 equal-width bins; categorical: category shares) plus the KS statistic with its 5% critical value; flags missing columns and new categories | `--reference <csv>`, `--current <csv>`, `--columns`, `--threshold` (PSI, default 0.2) |
+| `pipeline_validator.py` | Checks stage types and order, unresolved inputs, evaluation gate, rollback, cron schedule, notifications; every finding carries a fix | `<pipeline.json>`, `--strict`, top-level `"external_inputs"` for data from outside the pipeline |
+
+Heuristics, not tests: the PSI bands (below 0.1 stable, 0.1-0.2 moderate, 0.2 and above significant) are a long-standing credit-risk rule of thumb; PSI is unreliable below about 30 rows a side (the tool warns). `compare` treats metrics containing loss, error, rmse, mae, mse, latency, drift or fpr as lower-is-better; override with `--lower-better`.
 
 ## Troubleshooting
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
 | Model latency exceeds P99 SLA (> 200 ms) | Model is too large, input preprocessing is slow, or pod resources are undersized | Profile the serving endpoint; consider model distillation, input caching, or increasing CPU/memory limits |
-| `drift_detector.py` flags all features as drifted | Threshold is too low or the reference data is from a different time period than expected | Increase the threshold (try 0.15-0.2) or regenerate the reference dataset from a more representative window |
+| `drift_detector.py` flags all features as drifted | Threshold is too low or the reference data is from a different time period than expected | Raise `--threshold` above the 0.2 default only with a stated reason or regenerate the reference dataset from a more representative window |
 | Pipeline fails at the evaluation gate | Model accuracy dropped below the configured threshold | Check for data quality issues upstream; compare feature distributions with `drift_detector.py`; retrain with fresh data |
 | Model registry shows "already registered" error | The exact name + version combination was previously registered | Use a new version string (e.g., v2.3.1) or remove the old entry if it was a test |
 | Kubernetes pods crash-loop on model server | OOM kill due to model size exceeding memory limits, or health check timeout too short | Increase `resources.limits.memory`; extend `initialDelaySeconds` on readiness probe for large models |
@@ -270,7 +298,7 @@ python scripts/pipeline_validator.py --pipeline pipeline.json --json
 ## Success Criteria
 
 - All production models are registered in the model registry with version, metrics, and parameters before serving traffic.
-- Drift detection runs on a scheduled cadence (at least weekly) with alerts when PSI > 0.2 or KS > 0.15.
+- Drift detection runs on a scheduled cadence (at least weekly) with alerts when PSI >= 0.2 (heuristic; tune per feature).
 - ML pipelines pass `pipeline_validator.py --strict` with zero errors before deployment.
 - Model serving latency stays within SLA: P50 < 50 ms, P95 < 100 ms, P99 < 200 ms.
 - Every model promotion to production automatically archives the previous production version.
@@ -283,7 +311,7 @@ python scripts/pipeline_validator.py --pipeline pipeline.json --json
 
 **Out of scope:** Model architecture design and algorithm selection (see data-scientist), raw data ingestion pipelines, BI dashboard development, and business strategy.
 
-**Limitations:** The Python tools use only the Python standard library. `drift_detector.py` computes KS statistic and PSI using approximations suitable for most distributions but does not support multivariate drift detection or Evidently/Alibi Detect integration. `model_registry.py` stores state in a local JSON file -- for production use, integrate with MLflow Model Registry or a similar platform. `pipeline_validator.py` validates structure and conventions but does not execute pipeline stages.
+**Limitations:** The Python tools use only the Python standard library. `drift_detector.py` computes PSI and the KS statistic per feature but does not support multivariate drift detection or Evidently/Alibi Detect integration. `model_registry.py` stores state in a local JSON file -- for production use, integrate with MLflow Model Registry or a similar platform. `pipeline_validator.py` validates structure and conventions but does not execute pipeline stages.
 
 ## Integration Points
 

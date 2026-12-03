@@ -1,0 +1,11 @@
+{
+  "invention_title": "Automated loan ranking",
+  "novel_elements": ["rank applicants by score", "display ranked list"],
+  "closest_prior_art": [
+    {"reference": "Park 2015", "discloses_elements": ["Rank applicants by score", "display ranked list"], "publication_date": "2015-01-09"}
+  ],
+  "filing_jurisdiction": "US",
+  "subject_matter_category": "business",
+  "would_be_obvious_to_skilled_artisan": true,
+  "useful_for_stated_purpose": true
+}

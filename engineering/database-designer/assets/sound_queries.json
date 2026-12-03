@@ -1,0 +1,26 @@
+{
+  "queries": [
+    {
+      "id": "orders_for_customer",
+      "type": "SELECT",
+      "table": "orders",
+      "description": "Open orders of one customer",
+      "where_conditions": [
+        {
+          "column": "customer_id",
+          "operator": "=",
+          "selectivity": 1e-05
+        },
+        {
+          "column": "status",
+          "operator": "="
+        }
+      ],
+      "join_conditions": [],
+      "order_by": [],
+      "group_by": [],
+      "frequency": 900,
+      "avg_execution_time_ms": 1.2
+    }
+  ]
+}

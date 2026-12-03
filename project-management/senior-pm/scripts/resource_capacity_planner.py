@@ -237,6 +237,9 @@ class CapacityAnalysisResult:
         self.allocation_optimization: Dict[str, Any] = {}
         self.scenario_analysis: Dict[str, Any] = {}
         self.recommendations: List[str] = []
+        self.findings: List[Dict[str, str]] = []
+        self.unscored: List[Dict[str, Any]] = []
+        self.read: Dict[str, int] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -577,8 +580,8 @@ def generate_capacity_recommendations(analysis_results: Dict[str, Any]) -> List[
     optimization = analysis_results.get("allocation_optimization", {})
     efficiency = optimization.get("current_allocation_efficiency", 0)
     
-    if efficiency < 0.7:
-        recommendations.append("Low allocation efficiency detected. Review skill-to-project matching and consider reallocation.")
+    # allocation efficiency is not reported as a recommendation: the value depends on
+    # skill-effectiveness defaults rather than user data (see optimization_opportunities).
     
     return recommendations
 
@@ -629,6 +632,79 @@ def normalize_project(rec: Dict[str, Any], resources: List[Dict[str, Any]], as_o
             "current_allocation": allocation, "status": "completed" if status in ("completed", "closed") else status}
 
 
+
+def _num(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def resource_gaps(rec: Any) -> List[str]:
+    """What a resource record lacks. Utilisation is never defaulted to 0."""
+    if not isinstance(rec, dict):
+        return ["a resource object"]
+    gaps = []
+    if not (rec.get("id") or rec.get("name")):
+        gaps.append("id or name")
+    u = rec.get("current_utilization")
+    if not _num(u) or not 0 <= u <= 1.5:
+        gaps.append("current_utilization (number 0-1.5, 1.0 = 100%)")
+    if not (_num(rec.get("available_hours")) or _num(rec.get("max_hours_per_week"))):
+        gaps.append("available_hours or max_hours_per_week")
+    return gaps
+
+
+def project_gaps(rec: Any) -> List[str]:
+    if not isinstance(rec, dict):
+        return ["a project object"]
+    gaps = []
+    if not (rec.get("id") or rec.get("name")):
+        gaps.append("id or name")
+    if "estimated_hours" in rec or "budget" not in rec:  # flat schema
+        if not _num(rec.get("estimated_hours")):
+            gaps.append("estimated_hours")
+        if not rec.get("target_end_date"):
+            gaps.append("target_end_date")
+    else:
+        b = rec.get("budget")
+        if not isinstance(b, dict) or not _num(b.get("remaining")):
+            gaps.append("budget.remaining")
+        if not rec.get("planned_end_date"):
+            gaps.append("planned_end_date")
+    return gaps
+
+
+def build_findings(resources: List[Resource], projects: List[Project], as_of: datetime) -> List[Dict[str, str]]:
+    out = []
+    for r in sorted(resources, key=lambda x: -x.current_utilization):
+        if r.current_utilization > UTILIZATION_THRESHOLDS["over_utilized"]:
+            move = (r.current_utilization - UTILIZATION_THRESHOLDS["optimal"]) * r.max_hours_per_week
+            out.append({"subject": r.name or r.id, "kind": "over-allocated",
+                        "evidence": f"{r.name or r.id}: current_utilization {r.current_utilization:.0%}",
+                        "rule": "above 95% is critical (internal heuristic)",
+                        "fix": f"Move about {move:.0f} h/week of {r.name or r.id}'s work to someone under 85% "
+                               f"to bring them to 85%."})
+    for p in projects:
+        if p.status == "completed":
+            continue
+        if p.estimated_hours > 0 and p.duration_weeks <= 0:
+            out.append({"subject": p.name or p.id, "kind": "end date passed",
+                        "evidence": f"{p.name or p.id}: target end {p.target_end_date or '?'} is on or before "
+                                    f"{as_of:%Y-%m-%d} with {p.estimated_hours} h still to do",
+                        "rule": "remaining work needs a future end date",
+                        "fix": "Set a new target end date, or close the project."})
+        elif p.required_hours_per_week > 0 and p.capacity_gap > 0.1 * p.required_hours_per_week:
+            alloc = p.currently_allocated_hours
+            slip = ""
+            if alloc > 0 and p.duration_weeks > 0:
+                end = datetime.strptime(p.start_date, "%Y-%m-%d") + timedelta(weeks=p.adjusted_hours / alloc)
+                slip = f" or move the end date from {p.target_end_date} to about {end:%Y-%m-%d}"
+            out.append({"subject": p.name or p.id, "kind": "capacity gap",
+                        "evidence": f"{p.name or p.id}: needs {p.required_hours_per_week:.0f} h/week "
+                                    f"(estimate), {alloc:.0f} h/week allocated, gap {p.capacity_gap:.0f} h/week",
+                        "rule": "gap above 10% of required hours (internal heuristic)",
+                        "fix": f"Add {p.capacity_gap:.0f} h/week of named people{slip}."})
+    return out
+
+
 def analyze_capacity(data: Dict[str, Any], as_of: Optional[datetime] = None) -> CapacityAnalysisResult:
     """Perform comprehensive capacity analysis."""
     result = CapacityAnalysisResult()
@@ -641,11 +717,35 @@ def analyze_capacity(data: Dict[str, Any], as_of: Optional[datetime] = None) -> 
         
         if not isinstance(resource_records, list) or not isinstance(project_records, list):
             raise ValueError("'resources' and 'projects' must be lists")
-        resources = [Resource(record) for record in resource_records]
-        projects = [Project(normalize_project(r, resource_records, as_of)) for r in project_records]
-        
-        if not resources:
+        if not resource_records:
             raise ValueError("No resource data found")
+        resources, projects, unscored = [], [], []
+        for rec in resource_records:
+            gaps = resource_gaps(rec)
+            if gaps:
+                unscored.append({"item": (rec.get("name") or rec.get("id")) if isinstance(rec, dict) else "?",
+                                 "kind": "resource", "missing": gaps})
+            else:
+                resources.append(Resource(rec))
+        for rec in project_records:
+            gaps = project_gaps(rec)
+            if gaps:
+                unscored.append({"item": (rec.get("name") or rec.get("id")) if isinstance(rec, dict) else "?",
+                                 "kind": "project", "missing": gaps})
+            else:
+                projects.append(Project(normalize_project(rec, resource_records, as_of)))
+        result.unscored = unscored
+        result.read = {"resources_read": len(resource_records), "resources_scored": len(resources),
+                       "projects_read": len(project_records), "projects_scored": len(projects)}
+        if not resources:
+            raise ValueError("no resource has current_utilization and available hours; missing: " +
+                             "; ".join(f"{u['item']}: {', '.join(u['missing'])}" for u in unscored))
+        # A project whose end date has passed has no weekly demand to spread; it becomes a finding instead.
+        for p in projects:
+            if p.status != "completed" and p.estimated_hours > 0 and p.duration_weeks <= 0:
+                p.required_hours_per_week = 0
+                p.capacity_gap = 0
+        result.findings = build_findings(resources, projects, as_of)
         
         # Basic summary
         result.summary = {
@@ -701,6 +801,14 @@ def format_text_output(result: CapacityAnalysisResult) -> str:
         lines.append(f"ERROR: {result.summary['error']}")
         return "\n".join(lines)
     
+    lines.append(f"Read: {result.read.get('resources_read', 0)} resources ({result.read.get('resources_scored', 0)} scored), "
+                 f"{result.read.get('projects_read', 0)} projects ({result.read.get('projects_scored', 0)} scored). "
+                 f"As of {result.summary.get('as_of', '?')}.")
+    lines.append("Demand is an estimate (remaining budget / blended rate over weeks left); capacity assumes "
+                 f"{sum(CAPACITY_FACTORS.values()):.0%} overhead (internal heuristic).")
+    for u in result.unscored:
+        lines.append(f"NOT SCORED: {u['kind']} {u['item']} is missing {', '.join(u['missing'])}")
+    lines.append("")
     # Executive Summary
     summary = result.summary
     lines.append("CAPACITY OVERVIEW")
@@ -798,6 +906,17 @@ def format_text_output(result: CapacityAnalysisResult) -> str:
         for i, rec in enumerate(result.recommendations, 1):
             lines.append(f"{i}. {rec}")
     
+    lines.append("")
+    if result.findings:
+        lines.append("FINDINGS (value, rule, fix)")
+        lines.append("-"*30)
+        for f in result.findings:
+            lines.append(f"- {f['evidence']}")
+            lines.append(f"    rule: {f['rule']}")
+            lines.append(f"    fix: {f['fix']}")
+        lines.append("")
+    n = len(result.findings) + len(result.unscored)
+    lines.append("PASS: capacity covers demand" if not n else f"FIX {n} issue{'s' if n != 1 else ''}")
     return "\n".join(lines)
 
 
@@ -823,7 +942,11 @@ def format_json_output(result: CapacityAnalysisResult) -> Dict[str, Any]:
         "project_analysis": result.project_analysis,
         "allocation_optimization": result.allocation_optimization,
         "scenario_analysis": result.scenario_analysis,
-        "recommendations": result.recommendations
+        "recommendations": result.recommendations,
+        "read": result.read,
+        "unscored": result.unscored,
+        "findings": result.findings,
+        "verdict": "PASS" if not (result.findings or result.unscored) else "FIX",
     }
     
     # Handle Resource objects in optimization suggestions
@@ -857,8 +980,11 @@ def main() -> int:
         help="Output format (default: text)"
     )
     
+    parser.add_argument("--json", dest="as_json", action="store_true", help="alias for --format json")
     parser.add_argument("--as-of", help="Evaluation date YYYY-MM-DD (default: portfolio_metadata.generated_on, else latest date in the data)")
     args = parser.parse_args()
+    if args.as_json:
+        args.format = "json"
 
     try:
         with open(args.data_file, 'r') as f:
@@ -868,6 +994,7 @@ def main() -> int:
         result = analyze_capacity(data, resolve_as_of(data, args.as_of))
         if "error" in result.summary:
             raise ValueError(result.summary["error"])
+        result.summary["as_of"] = resolve_as_of(data, args.as_of).strftime("%Y-%m-%d")
         
         # Output results
         if args.format == "json":
@@ -877,7 +1004,7 @@ def main() -> int:
             output = format_text_output(result)
             print(output)
         
-        return 0
+        return 1 if (result.findings or result.unscored) else 0
         
     except (OSError, json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError) as e:
         print(f"Error: cannot analyze '{args.data_file}': {e}", file=sys.stderr)

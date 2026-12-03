@@ -1,0 +1,4 @@
+{"owner": "Test", "threads": [
+  {"id": "T-001", "post_author": "A B", "commented_at": "yesterday", "comment": "text"},
+  {"id": "T-001", "post_author": "", "commented_at": "2026-10-06T08:00:00+00:00", "comment": "text", "tier": "vip"}
+]}

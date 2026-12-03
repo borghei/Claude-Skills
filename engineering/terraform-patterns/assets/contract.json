@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "library": ["scripts/hcl_lite.py"],
+  "runs": [
+    {"tool": "scripts/tf_security_scanner.py", "args": ["assets/sound"], "exit": 0},
+    {"tool": "scripts/tf_security_scanner.py", "args": ["assets/flawed"], "exit": 1},
+    {"tool": "scripts/tf_security_scanner.py", "args": ["assets/malformed"], "exit": 2},
+    {"tool": "scripts/tf_security_scanner.py", "args": ["assets/flawed", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/tf_security_scanner.py", "args": ["assets/flawed", "--min-severity", "critical"], "exit": 1},
+    {"tool": "scripts/tf_module_analyzer.py", "args": ["assets/sound"], "exit": 0},
+    {"tool": "scripts/tf_module_analyzer.py", "args": ["assets/flawed"], "exit": 1},
+    {"tool": "scripts/tf_module_analyzer.py", "args": ["assets/malformed"], "exit": 2},
+    {"tool": "scripts/tf_module_analyzer.py", "args": ["assets/flawed", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

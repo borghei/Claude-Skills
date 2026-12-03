@@ -45,6 +45,7 @@ class CheckResult:
     signatures: List[DetectionSignature] = field(default_factory=list)
     recommendations: List[str] = field(default_factory=list)
     missing_protections: List[str] = field(default_factory=list)
+    lines_read: int = 0
 
 
 SEVERITY_WEIGHTS = {"critical": 25, "high": 15, "medium": 8, "low": 3}
@@ -123,6 +124,22 @@ EXPECTED_PROTECTIONS = [
 ]
 
 
+# A file is only auditable when it makes requests or drives a browser.
+ACTIVITY_RE = re.compile(
+    r'(?:\brequests\b|\burllib\b|\bhttpx\b|\baiohttp\b|\bselenium\b|\bplaywright\b|\bpuppeteer\b|'
+    r'\bscrapy\b|\bwebdriver\b|\bfetch\s*\(|\baxios\b|\bcurl\b|\bwget\b|https?://)', re.IGNORECASE)
+
+# Concrete fix per missing protection (paste-ready)
+PROTECTION_FIXES = {
+    "Randomized timing/delays": "time.sleep(random.uniform(3.0, 7.0)) between requests (import random, time)",
+    "Identifying User-Agent (bot name + contact)": 'session.headers["User-Agent"] = "MyCrawler/1.0 (+https://example.com/bot; ops@example.com)"',
+    "Reused HTTP session": "session = requests.Session(); call session.get(...) instead of requests.get(...)",
+    "Retry/backoff logic": "on 429/503 wait min(2 ** attempt, 60) seconds (honour Retry-After) and stop after 5 attempts",
+    "robots.txt compliance": "from urllib.robotparser import RobotFileParser; rp.set_url(base + '/robots.txt'); rp.read(); skip URLs where not rp.can_fetch(UA, url)",
+    "Rate limiting": "enforce a minimum gap between requests (for example 3 s) and cap total pages (MAX_PAGES = 100)",
+}
+
+
 def check_file(file_path: Path) -> CheckResult:
     """Analyze a file for detection signatures."""
     result = CheckResult(file_path=str(file_path))
@@ -132,6 +149,15 @@ def check_file(file_path: Path) -> CheckResult:
     except OSError as e:
         print(f"Error: cannot read {file_path}: {e}", file=sys.stderr)
         sys.exit(2)
+
+    if not content.strip():
+        print(f"Error: {file_path} is empty", file=sys.stderr)
+        sys.exit(2)
+    if not ACTIVITY_RE.search(content):
+        print(f"Error: {file_path} does not look like automation code (no HTTP request, "
+              "crawler or browser-driver calls found); nothing to audit", file=sys.stderr)
+        sys.exit(2)
+    result.lines_read = content.count("\n") + 1
 
     lines = content.split("\n")
 
@@ -187,6 +213,7 @@ def format_human(result: CheckResult) -> str:
     lines.append("AUTOMATION RISK REPORT")
     lines.append("=" * 65)
     lines.append(f"File: {result.file_path}")
+    lines.append(f"Read: {result.lines_read} lines")
     lines.append(f"Risky patterns found: {result.total_signatures}")
     lines.append(f"Risk Score: {result.risk_score}/100")
     lines.append("")
@@ -200,7 +227,7 @@ def format_human(result: CheckResult) -> str:
     if result.missing_protections:
         lines.append("Missing Protections:")
         for mp in result.missing_protections:
-            lines.append(f"  [ ] {mp}")
+            lines.append(f"  [ ] {mp} -> {PROTECTION_FIXES[mp]}")
         lines.append("")
 
     for i, sig in enumerate(result.signatures, 1):
@@ -213,8 +240,28 @@ def format_human(result: CheckResult) -> str:
         lines.append(f"    Fix: {sig.fix_suggestion}")
         lines.append("")
 
-    lines.append("=" * 65)
+    lines.append("Next actions (ranked):")
+    for n, act in enumerate(next_actions(result), 1):
+        lines.append(f"  {n}. {act}")
+    lines.append("")
+    lines.append(verdict(result))
     return "\n".join(lines)
+
+
+def verdict(result: CheckResult) -> str:
+    n = result.total_signatures + len(result.missing_protections)
+    if result.risk_score >= 50:
+        return f"FIX {n} issues (risk {result.risk_score}/100, threshold 50)"
+    return f"PASS (risk {result.risk_score}/100, {n} minor issues)" if n else f"PASS (risk {result.risk_score}/100)"
+
+
+def next_actions(result: CheckResult) -> List[str]:
+    """Top three fixes by risk weight."""
+    items = [(SEVERITY_WEIGHTS[s.severity], f"line {s.line_number}: {s.fix_suggestion}") for s in result.signatures]
+    weights = {name: w for _, name, w in EXPECTED_PROTECTIONS}
+    items += [(weights[m], f"add {m}: {PROTECTION_FIXES[m]}") for m in result.missing_protections]
+    items.sort(key=lambda t: -t[0])
+    return [t[1] for t in items[:3]]
 
 
 def format_json(result: CheckResult) -> str:
@@ -223,6 +270,10 @@ def format_json(result: CheckResult) -> str:
         "file_path": result.file_path,
         "total_signatures": result.total_signatures,
         "risk_score": result.risk_score,
+        "lines_read": result.lines_read,
+        "verdict": verdict(result),
+        "next_actions": next_actions(result),
+        "missing_protection_fixes": {m: PROTECTION_FIXES[m] for m in result.missing_protections},
         "signatures": [asdict(s) for s in result.signatures],
         "missing_protections": result.missing_protections,
         "recommendations": result.recommendations,
@@ -234,14 +285,22 @@ def main():
     parser = argparse.ArgumentParser(
         description="Automation Risk Checker - audit an automation script for overload, concealment and missing protections"
     )
-    parser.add_argument("--file", required=True, help="Path to automation script to check")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
-                        help="Output format (default: human)")
+    parser.add_argument("file_pos", nargs="?", metavar="FILE", help="Path to automation script to check")
+    parser.add_argument("--file", "--input", dest="file", help="Path to automation script to check")
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    args.file = args.file or args.file_pos
+    if not args.file:
+        print("Error: give a script path (FILE or --file)", file=sys.stderr)
+        sys.exit(2)
     path = Path(args.file)
 
-    if not path.exists():
+    if not path.is_file():
         print(f"Error: File not found: {args.file}", file=sys.stderr)
         sys.exit(2)
 

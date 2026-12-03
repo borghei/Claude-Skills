@@ -61,9 +61,17 @@ def load_input(path: Path) -> Dict[str, Any]:
     drafts = data.get("drafts")
     if not isinstance(drafts, list) or not drafts:
         fail("input needs a non-empty 'drafts' array of {\"id\", \"text\"} objects.")
+    if not isinstance(post.get("text"), str):
+        fail("'post.text' must be a string.")
+    for key in ("existing_comments",):
+        if data.get(key) not in (None, []) and not isinstance(data.get(key), list):
+            fail(f"'{key}' must be an array of {{\"author\", \"text\"}} objects.")
+    if data.get("commenter") is not None and not isinstance(data.get("commenter"), dict):
+        fail("'commenter' must be an object, e.g. {\"own_brands\": [\"Acme\"]}.")
     for index, draft in enumerate(drafts):
-        if not isinstance(draft, dict) or not str(draft.get("text", "")).strip():
-            fail(f"drafts[{index}] must be an object with non-empty 'text'.")
+        if not isinstance(draft, dict) or not isinstance(draft.get("text"), str) \
+                or not draft["text"].strip():
+            fail(f"drafts[{index}] must be an object with a non-empty string 'text'.")
     return data
 
 
@@ -113,9 +121,10 @@ def lint_draft(draft: Dict[str, Any], post_text: str, existing: List[Dict[str, A
     lowered = text.lower()
     count = len(words(text))
     out: List[Dict[str, str]] = []
+    quote = '"' + (text if len(text) <= 60 else text[:57].rstrip() + "...") + '"'
 
     if count < limits["min_words"]:
-        out.append(finding("CW-01", f"{count} words, minimum {limits['min_words']:g}"))
+        out.append(finding("CW-01", f"{count} words, minimum {limits['min_words']:g}: {quote}"))
     if len(text) > limits["max_chars"]:
         out.append(finding("CW-02", f"{len(text)} characters, ceiling "
                                     f"{limits['max_chars']:g}", "block"))
@@ -135,13 +144,15 @@ def lint_draft(draft: Dict[str, Any], post_text: str, existing: List[Dict[str, A
     shared = content_words(text) & content_words(post_text)
     if echo >= limits["echo_ratio"]:
         out.append(finding("CW-04", f"{echo:.0%} of the draft's vocabulary comes "
-                                    f"from the post"))
+                                    f"from the post: {quote}"))
     elif len(shared) < limits["anchor_min_shared"]:
-        out.append(finding("CW-05", f"{len(shared)} content words shared with the post"))
+        # Nothing in common with the post means the draft would fit any post.
+        out.append(finding("CW-05", f"{len(shared)} content words shared with the post: "
+                                    f"{quote}", "block" if not shared else None))
 
     signals = specificity_signals(text, limits)
     if not signals:
-        out.append(finding("CW-06", "no number, first-hand detail or real question"))
+        out.append(finding("CW-06", f"no number, first-hand detail or real question: {quote}"))
 
     pitches = [name for name, pattern in PITCH_PATTERNS.items()
                if re.search(pattern, lowered)]
@@ -252,9 +263,17 @@ def output(report: Dict[str, Any], fmt: str) -> None:
             print("   clean — read it aloud once, then paste it yourself.")
 
 
+class _OneLineParser(argparse.ArgumentParser):
+    """Argparse that reports bad arguments in one line and exits 2."""
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        print("ERROR: " + message.splitlines()[0], file=sys.stderr)
+        sys.exit(2)
+
+
 def main() -> None:
     """Parse arguments, lint the drafts, print the report and set the exit code."""
-    parser = argparse.ArgumentParser(
+    parser = _OneLineParser(
         description="Gate draft LinkedIn comments against empty praise, echoing, "
                     "missing specifics, pitching and duplication. Offline: reads a "
                     "local JSON file, never posts or fetches.",

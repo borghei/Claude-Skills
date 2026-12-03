@@ -1,0 +1,104 @@
+{
+  "device": "Acme Infusion Pump",
+  "class": "IIa",
+  "requirements": {
+    "tech-device-description": {
+      "status": "complete",
+      "evidence": [
+        "Device specification",
+        "Intended purpose statement",
+        "Variant listing"
+      ]
+    },
+    "tech-information-supplied": {
+      "status": "complete",
+      "evidence": [
+        "Label artwork",
+        "Instructions for use",
+        "Symbol glossary"
+      ]
+    },
+    "tech-design-manufacturing": {
+      "status": "complete",
+      "evidence": [
+        "Design history file",
+        "Process flow diagram",
+        "Validation reports"
+      ]
+    },
+    "tech-gspr": {
+      "status": "in progress",
+      "evidence": [
+        "GSPR matrix"
+      ]
+    },
+    "clin-cer": {
+      "status": "complete",
+      "evidence": [
+        "Clinical evaluation report"
+      ]
+    },
+    "clin-pmcf": {
+      "status": "complete",
+      "evidence": [
+        "PMCF plan",
+        "PMCF evaluation report",
+        "Residual risk assessment"
+      ]
+    },
+    "clin-evaluator": {
+      "status": "complete",
+      "evidence": [
+        "Evaluator CV",
+        "Qualification evidence",
+        "Signed CER"
+      ]
+    },
+    "risk-iso14971": {
+      "status": "not started",
+      "evidence": []
+    },
+    "risk-benefit-risk": {
+      "status": "complete",
+      "evidence": [
+        "Benefit-risk analysis document",
+        "Residual risk acceptability"
+      ]
+    },
+    "qms-iso13485": {
+      "status": "complete",
+      "evidence": [
+        "QMS manual",
+        "Process documentation",
+        "Internal audit records"
+      ]
+    },
+    "qms-pms": {
+      "status": "complete",
+      "evidence": [
+        "PMS plan",
+        "PSUR (if required)",
+        "Vigilance procedures"
+      ]
+    },
+    "udi-system": {
+      "status": "complete",
+      "evidence": [
+        "UDI-DI assignment",
+        "Label with UDI carrier",
+        "EUDAMED UDI/device registration"
+      ]
+    },
+    "udi-eudamed": {
+      "status": "n/a"
+    },
+    "nb-selection": {
+      "status": "complete",
+      "evidence": [
+        "NB selection criteria",
+        "NB engagement letter",
+        "Audit schedule"
+      ]
+    }
+  }
+}

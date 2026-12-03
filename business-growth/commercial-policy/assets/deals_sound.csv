@@ -1,0 +1,13 @@
+deal_id,segment,acv,discount_pct,payment_terms_days,contract_length_months,liability_cap_multiplier,mfn_requested,custom_legal_terms,custom_sla,approval_recorded,approver
+S-101,smb,18000,5,30,12,1,no,no,no,no,
+S-102,smb,22000,8,30,12,1,no,no,no,no,
+S-103,mid-market,60000,12,30,12,1,no,no,no,no,
+S-104,mid-market,85000,0,30,12,1,no,no,no,no,
+S-105,mid-market,240000,15,30,12,1,no,no,no,no,
+S-106,enterprise,320000,20,30,12,1,no,no,no,no,
+S-107,enterprise,900000,22,60,24,2,no,yes,no,yes,VP Sales
+S-108,smb,12000,0,30,12,1,no,no,no,no,
+S-109,mid-market,45000,10,30,12,1,no,no,no,no,
+S-110,enterprise,150000,0,30,12,1,no,no,no,no,
+S-111,smb,9000,0,30,12,1,no,no,no,no,
+S-112,mid-market,70000,5,30,12,1,no,no,no,no,

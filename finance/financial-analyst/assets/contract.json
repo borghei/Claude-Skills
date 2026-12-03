@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/fin_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/ratio_calculator.py",
+      "args": [
+        "assets/sample_ratios.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ratio_calculator.py",
+      "args": [
+        "assets/flawed_ratios.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ratio_calculator.py",
+      "args": [
+        "assets/malformed_ratios.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ratio_calculator.py",
+      "args": [
+        "assets/flawed_ratios.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dcf_valuation.py",
+      "args": [
+        "assets/sample_dcf.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dcf_valuation.py",
+      "args": [
+        "assets/flawed_dcf.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dcf_valuation.py",
+      "args": [
+        "assets/malformed_dcf.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dcf_valuation.py",
+      "args": [
+        "assets/flawed_dcf.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/budget_variance_analyzer.py",
+      "args": [
+        "assets/sample_budget.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/budget_variance_analyzer.py",
+      "args": [
+        "assets/flawed_budget.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/budget_variance_analyzer.py",
+      "args": [
+        "assets/malformed_budget.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/budget_variance_analyzer.py",
+      "args": [
+        "assets/flawed_budget.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/forecast_builder.py",
+      "args": [
+        "assets/sample_forecast.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/forecast_builder.py",
+      "args": [
+        "assets/flawed_forecast.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/forecast_builder.py",
+      "args": [
+        "assets/malformed_forecast.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/forecast_builder.py",
+      "args": [
+        "assets/flawed_forecast.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ratio_calculator.py",
+      "args": [
+        "assets/sample_financial_data.json",
+        "--category",
+        "liquidity"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/forecast_builder.py",
+      "args": [
+        "assets/sample_forecast.json",
+        "--scenarios",
+        "nope"
+      ],
+      "exit": 2
+    }
+  ]
+}

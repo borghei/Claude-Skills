@@ -1,0 +1,103 @@
+{
+  "as_of": "2026-12-03",
+  "contracts": [
+    {
+      "id": "CON-001",
+      "counterparty": "Acme Corp",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 600000,
+      "acv_usd": 200000,
+      "expiration_date": "2028-03-31",
+      "auto_renew": false,
+      "liability_cap_label": "12mo_fees",
+      "liability_cap_usd": 200000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-002",
+      "counterparty": "Birch Labs",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 540000,
+      "acv_usd": 180000,
+      "expiration_date": "2027-11-30",
+      "auto_renew": false,
+      "liability_cap_label": "12mo_fees",
+      "liability_cap_usd": 180000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [
+        "extended audit rights"
+      ],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-003",
+      "counterparty": "Cobalt Retail",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 450000,
+      "acv_usd": 150000,
+      "expiration_date": "2028-06-30",
+      "auto_renew": false,
+      "liability_cap_label": "12mo_fees",
+      "liability_cap_usd": 150000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-004",
+      "counterparty": "Delta Freight",
+      "counterparty_type": "vendor",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 480000,
+      "acv_usd": 160000,
+      "expiration_date": "2027-09-15",
+      "auto_renew": false,
+      "liability_cap_label": "12mo_fees",
+      "liability_cap_usd": 160000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-005",
+      "counterparty": "Ember Foods",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 420000,
+      "acv_usd": 140000,
+      "expiration_date": "2028-01-31",
+      "auto_renew": false,
+      "liability_cap_label": "12mo_fees",
+      "liability_cap_usd": 140000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    },
+    {
+      "id": "CON-006",
+      "counterparty": "Fjord Energy",
+      "counterparty_type": "customer",
+      "type": "MSA",
+      "tier": 3,
+      "tcv_usd": 510000,
+      "acv_usd": 170000,
+      "expiration_date": "2027-12-31",
+      "auto_renew": false,
+      "liability_cap_label": "24mo_fees",
+      "liability_cap_usd": 340000,
+      "uncapped_exclusions": [],
+      "deviations_from_standard": [],
+      "renewal_status": "active"
+    }
+  ]
+}

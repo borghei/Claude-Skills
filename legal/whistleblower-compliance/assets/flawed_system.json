@@ -1,0 +1,9 @@
+{
+  "jurisdiction": "EU",
+  "headcount": 300,
+  "sector": "financial",
+  "channels": ["internal"],
+  "designated_person": false,
+  "confidentiality": true,
+  "dissemination": false
+}

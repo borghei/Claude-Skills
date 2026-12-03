@@ -2,8 +2,9 @@
 name: interface-refinement
 description: >
   Refine an existing interface with named commands (critique, polish, distill, typeset, colorize ...),
-  a product and design context file, and a static detector of generic UI patterns. Use when UI looks
-  generic, cluttered or unfinished.
+  a product and design context file, and a static detector of 54 generic-UI and quality rules that
+  quotes each hit with file:line and a fix. Use when a page or app looks generic, AI-made, cluttered
+  or unfinished, before a UI pull request merges, or when you need a contrast ratio or a plan check.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -98,6 +99,37 @@ python3 engineering/interface-refinement/scripts/context_linter.py \
   --input engineering/interface-refinement/assets/sample_context.md
 ```
 
+### Real output
+
+```bash
+python3 engineering/interface-refinement/scripts/ui_slop_detector.py engineering/interface-refinement/assets/sample_ui_flawed.html
+```
+
+```text
+engineering/interface-refinement/assets/sample_ui_flawed.html
+      6  medium   overused-face            font link loads Inter
+         fix: Choose a face for a reason the product can state ... [run: typeset]
+     12  high     kicker-above-heading     "New for 2026" above <h1>
+         fix: Delete the label, or fold its information into the heading or the sentence below it.  [run: typeset]
+...
+FAIL  37 finding(s) in 1 file(s), 85 line(s): 11 high, 24 medium, 2 advisory; 35 at or above 'medium'; 0 waived
+Commands by finding count: typeset 7, colorize 6, layout 5, distill 4, polish 4, clarify 3, animate 3, harden 2, quieter 2, optimize 1
+```
+
+The same run on `assets/sample_ui_sound.html` prints `PASS  0 finding(s) ...` and exits 0.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean at the chosen gate (`--fail-on`, `--strict`), or a contrast pair that passes AA body |
+| 1 | Findings the user must act on (rule hits, plan or context errors, access-blocking work, failing contrast) |
+| 2 | Unusable input: missing path, non-UTF-8 file, empty file, a stylesheet with no `property: value` rules, markup with no tags, wrong JSON shape, unparseable colour. One `error:` line, no traceback |
+
+An empty or nonsense file is never a PASS. The detector reports files and lines read, lists any
+file it skipped because there was nothing to judge (`skipped_empty` in JSON), and exits 2 when no
+file in the scan could be judged.
+
 ## Tools Overview
 
 | Tool | Input | Output | Exit codes |
@@ -106,10 +138,14 @@ python3 engineering/interface-refinement/scripts/context_linter.py \
 | `command_router.py --report` | detector JSON + mode + platform | 2-3 next commands in triage order, then polish; a plan skeleton | 0 routed, 1 access-blocking work found, 2 bad input |
 | `command_router.py --plan` | refinement plan JSON | errors and warnings per step | 0 valid, 1 errors (warnings with `--strict`), 2 malformed |
 | `context_linter.py` | `interface-context.md` | errors and warnings by section | 0 pass, 1 errors (warnings with `--strict`), 2 not a context file |
-| `ui_rules.py` | `--list [--scope S]` or `--contrast FG BG` | rule catalog, or a WCAG ratio (translucent colours composited over white; pass the opaque ground for dark UIs) | 0 ok / ratio passes, 1 ratio fails, 2 bad colour, scope or catalog |
+| `ui_rules.py` | `--list [--scope S]` or `--contrast FG BG` | rule catalog, or a WCAG ratio (translucent colours composited over white; pass the opaque ground for dark UIs) | 0 ok / ratio passes, 1 ratio fails, 2 bad colour, scope or catalog, or `--contrast` combined with `--list`/`--scope` |
 | `system_checks.py` | `--context` file + files | off-system values only (drift report for `document` and `extract`) | 0 / 1 / 2 |
 | `css_checks.py`, `markup_checks.py`, `class_checks.py`, `extra_checks.py` | stylesheets, markup, or one class list | the detector's layers run alone, for debugging a rule | 0 / 1 / 2 |
 | `css_parse.py` | one file | the CSS blocks and declarations the detector reads, for debugging a parse | 0 parsed, 2 bad input |
+
+The debug tools (`css_checks.py`, `markup_checks.py`, `extra_checks.py`, `system_checks.py`,
+`css_parse.py`) take files positionally or with `--input`; `class_checks.py` takes the class list
+positionally or with `--classes`.
 
 All tools are stdlib-only, offline, deterministic, and support `--format text|json`. Waive a
 finding inline with `ui-refine-ignore <rule> -- <reason>`; waivers without a reason are rejected.
@@ -288,6 +324,8 @@ named rules.
 | `scripts/ui_rules.py` | Rule catalog loader, colour parsing (hex/rgb/hsl/oklch), WCAG contrast |
 | `scripts/command_router.py` | Route findings to commands; validate refinement plans |
 | `scripts/context_linter.py` | Lint `interface-context.md` |
+| `assets/malformed_*.{html,css,md,json}` | Not a page, stylesheet, context file, report or plan: the tools exit 2 on them |
+| `assets/contract.json` | The 49 runs `scripts/skill_contract_check.py` executes (sound 0, flawed 1, malformed 2, JSON) |
 | `assets/sample_ui_sound.{html,css,tsx}` | Sound invoice screen: detector exits 0 at `--fail-on advisory`, with or without `--context` |
 | `assets/sample_ui_flawed.{html,css,tsx}` | Deliberately generic landing page: all 54 rules fire with `--context assets/sample_context.md` (50 without), exit 1 |
 | `assets/sample_detector_report.json` / `_flawed.json` | Detector JSON for the two samples, router input |

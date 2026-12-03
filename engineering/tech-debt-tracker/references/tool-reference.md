@@ -8,7 +8,7 @@ Read this when running the scanner, prioritizer, or dashboard scripts, configuri
 
 **Usage:**
 ```bash
-python scripts/debt_scanner.py <directory> [options]
+python3 scripts/debt_scanner.py <directory> [options]
 ```
 
 **Parameters:**
@@ -18,11 +18,11 @@ python scripts/debt_scanner.py <directory> [options]
 | `directory` | positional, required | -- | Path to the directory to scan. |
 | `--config` | string | None | Path to a JSON configuration file that overrides default thresholds (e.g., `max_function_length`, `max_complexity`, `ignore_patterns`). |
 | `--output` | string | None | Output file path. When set, writes report to file instead of stdout. JSON output appends `.json`, text output appends `.txt`. |
-| `--format` | choice | `both` | Output format: `json`, `text`, or `both`. |
+| `--format` | choice | `text` | Output format: `json`, `text`, or `both`. |
 
 **Example:**
 ```bash
-python scripts/debt_scanner.py ./src --config custom_thresholds.json --output scan_results --format both
+python3 scripts/debt_scanner.py ./src --config custom_thresholds.json --output scan_results --format both
 ```
 
 **Output Formats:**
@@ -37,7 +37,7 @@ python scripts/debt_scanner.py ./src --config custom_thresholds.json --output sc
 
 **Usage:**
 ```bash
-python scripts/debt_prioritizer.py <inventory_file> [options]
+python3 scripts/debt_prioritizer.py <inventory_file> [options]
 ```
 
 **Parameters:**
@@ -46,14 +46,14 @@ python scripts/debt_prioritizer.py <inventory_file> [options]
 |------|------|---------|-------------|
 | `inventory_file` | positional, required | -- | Path to debt inventory JSON file (scanner output, prioritizer output, or raw array of debt items). |
 | `--output` | string | None | Output file path. JSON output appends `.json`, text output appends `.txt`. |
-| `--format` | choice | `both` | Output format: `json`, `text`, or `both`. |
+| `--format` | choice | `text` | Output format: `json`, `text`, or `both`. |
 | `--framework` | choice | `cost_of_delay` | Prioritization framework: `cost_of_delay`, `wsjf`, or `rice`. |
 | `--team-size` | integer | `5` | Number of developers on the team. Affects interest rate team impact multiplier and RICE reach calculation. |
 | `--sprint-capacity` | integer | `80` | Total sprint capacity in hours. 20% is allocated to debt work by default. Used for sprint allocation planning. |
 
 **Example:**
 ```bash
-python scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8 --sprint-capacity 120 --output prioritized --format json
+python3 scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8 --sprint-capacity 120 --output prioritized --format json
 ```
 
 **Output Formats:**
@@ -68,7 +68,7 @@ python scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-siz
 
 **Usage:**
 ```bash
-python scripts/debt_dashboard.py [files...] [options]
+python3 scripts/debt_dashboard.py [files...] [options]
 ```
 
 **Parameters:**
@@ -78,13 +78,13 @@ python scripts/debt_dashboard.py [files...] [options]
 | `files` | positional, optional | -- | One or more debt inventory JSON file paths. Accepts scanner output, prioritizer output, or raw arrays. |
 | `--input-dir` | string | None | Directory containing debt inventory JSON files. All `*.json` files in the directory are loaded. Mutually exclusive usage with positional `files`. |
 | `--output` | string | None | Output file path. JSON output appends `.json`, text output appends `.txt`. |
-| `--format` | choice | `both` | Output format: `json`, `text`, or `both`. |
+| `--format` | choice | `text` | Output format: `json`, `text`, or `both`. |
 | `--period` | choice | `monthly` | Analysis period for trend grouping: `weekly`, `monthly`, or `quarterly`. |
 | `--team-size` | integer | `5` | Number of developers on the team. Used for velocity impact estimation. |
 
 **Example:**
 ```bash
-python scripts/debt_dashboard.py --input-dir ./debt_scans/ --period quarterly --team-size 10 --output dashboard --format both
+python3 scripts/debt_dashboard.py --input-dir ./debt_scans/ --period quarterly --team-size 10 --output dashboard --format both
 ```
 
 **Output Formats:**
@@ -99,6 +99,16 @@ python scripts/debt_dashboard.py --input-dir ./debt_scans/ --period quarterly --
 | AST parsing errors on valid Python files | Files use syntax from a newer Python version than the runtime executing the scanner | Run the scanner with the same Python version the target codebase requires (e.g., `python3.12 scripts/debt_scanner.py`). |
 | Duplicate code detection is slow on large repos | The scanner hashes every N-line sliding window across all files, which scales quadratically with file count | Reduce scope by scanning one service directory at a time, or increase `min_duplicate_lines` in the config to reduce candidate blocks. |
 | Prioritizer produces all-zero cost-of-delay scores | Input inventory lacks `severity` or `type` fields that the enrichment step depends on | Ensure the inventory JSON was produced by `debt_scanner.py` or follows the Debt Item Data Structure documented in methodology.md. Manual inventories must include `type` and `severity` per item. |
-| Dashboard shows "No valid data files loaded" | Files passed as arguments are not valid JSON, or the JSON structure is unrecognized | The dashboard accepts scanner output (`debt_items` key), prioritizer output (`prioritized_backlog` key), or a raw JSON array of debt items. Validate file contents with `python -m json.tool <file>`. |
-| Health score is unexpectedly low despite few critical items | High debt density (items per file) dominates the health formula even when individual severities are low | Review the density contribution: health penalizes 10 points per item-per-file. Break large files into smaller modules or resolve low-severity bulk items like `todo_comment` and `missing_docstring`. |
+| Dashboard shows "error: no usable inventory files" (exit 2) | Files passed as arguments are not valid JSON, or the JSON structure is unrecognized | The dashboard accepts scanner output (`debt_items` key), prioritizer output (`prioritized_backlog` key), or a raw JSON array of debt items. Validate file contents with `python -m json.tool <file>`. |
+| Health score is unexpectedly low despite few critical items | High debt density (items per file) dominates the health formula even when individual severities are low | Review the density contribution: health is severity-weighted items per 1,000 lines (critical 5, high 3, medium 1, low 0.5), a heuristic. Break large files into smaller modules or resolve low-severity bulk items like `todo_comment` and `missing_docstring`. |
 | Sprint allocation plan shows hundreds of sprints | Default debt capacity is 20% of `--sprint-capacity`, which may be too low for a large backlog | Increase `--sprint-capacity` to reflect actual team hours, or filter the inventory to high-priority items before running the prioritizer. |
+
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `debt_scanner.py` | no debt signals | at least one debt item | directory missing or not a directory, no supported source files, unreadable config |
+| `debt_prioritizer.py` | no critical or high items | at least one critical or high item | unreadable inventory, no items with a `type`, invalid `--team-size`, `--sprint-capacity` or `--debt-share` |
+| `debt_dashboard.py` | status excellent or good | status fair or poor (an open critical item forces fair) | no usable snapshot, bad `--team-size` |
+
+`--format` defaults to `text` for all three; `--json` is an alias for `--format json`. Progress messages go to stderr, so stdout is clean JSON under `--format json`. Debt cost-of-delay is in developer-hours from fixed per-type tables (heuristic, not currency).

@@ -472,7 +472,7 @@ Examples:
     parser.add_argument("--output", "-o", help="Write changelog to file")
     parser.add_argument("--version", help="Override version label for this release")
     parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
-    parser.add_argument("--format", choices=["markdown", "text"], default="markdown", dest="fmt", help="Output format")
+    parser.add_argument("--format", choices=["markdown", "text", "json"], default="markdown", dest="fmt", help="Output format")
     parser.add_argument("--full", action="store_true", help="Generate full changelog document with header")
 
     args = parser.parse_args()
@@ -481,6 +481,14 @@ Examples:
     if not os.path.isdir(repo):
         print(f"Error: {repo} is not a directory", file=sys.stderr)
         sys.exit(2)
+
+    if run_git(["rev-parse", "--is-inside-work-tree"], cwd=repo).returncode != 0:
+        print(f"Error: {repo} is not a git repository", file=sys.stderr)
+        sys.exit(2)
+    for label, ref in (("--from", args.from_ref), ("--to", args.to_ref)):
+        if ref and ref != "latest" and resolve_ref(repo, ref) is None:
+            print(f"Error: {label} {ref!r} is not a known ref in {repo}", file=sys.stderr)
+            sys.exit(2)
 
     # Get commits
     entries = get_commits_between(
@@ -492,7 +500,8 @@ Examples:
     )
 
     if not entries:
-        print("No commits found in the specified range.", file=sys.stderr)
+        print(f"NO CHANGES: no commits in the requested range (from={args.from_ref or 'start'}, to={args.to_ref}).")
+        print("Fix: widen the range (e.g. --from latest after new commits land) or drop --since/--until.")
         sys.exit(1)
 
     # Determine version
@@ -514,7 +523,7 @@ Examples:
         release.add_entry(entry)
 
     # Output
-    if args.json_output:
+    if args.json_output or args.fmt == "json":
         output = json.dumps(release.to_dict(), indent=2)
     elif args.fmt == "text":
         output = render_text_summary(release)
@@ -523,6 +532,12 @@ Examples:
             output = render_full_changelog([release])
         else:
             output = render_markdown(release)
+
+    other = [e for e in entries if e.type == "other"]
+    if other:
+        print(f"note: {len(other)} commit(s) are not conventional and appear under 'Other': "
+              + "; ".join(f"{e.short_hash} {e.raw_subject!r}" for e in other[:5])
+              + ". Fix: reword as `type(scope): summary`.", file=sys.stderr)
 
     if args.output:
         output_path = args.output

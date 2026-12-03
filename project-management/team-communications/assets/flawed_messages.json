@@ -1,0 +1,54 @@
+{
+  "team": "Flawed",
+  "core_overlap_hours": 1,
+  "messages": [
+    {
+      "id": "f1",
+      "summary": "Split ownership of the billing service between two teams",
+      "reversibility": "one_way",
+      "stakeholders": 6,
+      "needs_decision": true,
+      "urgency_hours": 48,
+      "context_shared": "low",
+      "emotional_load": "low",
+      "timezones_spanned": 3
+    },
+    {
+      "id": "f2",
+      "summary": "Pick the cache TTL",
+      "reversibility": "two_way",
+      "stakeholders": 3,
+      "needs_decision": true,
+      "urgency_hours": 24,
+      "context_shared": "low",
+      "emotional_load": "low",
+      "timezones_spanned": 2
+    },
+    {
+      "id": "f3",
+      "summary": "Choose the queue vendor for the new pipeline",
+      "reversibility": "two_way",
+      "stakeholders": 5,
+      "needs_decision": true,
+      "urgency_hours": 36,
+      "context_shared": "low",
+      "emotional_load": "low",
+      "timezones_spanned": 3
+    },
+    {
+      "id": "f4",
+      "summary": "Share the quarterly latency chart",
+      "reversibility": "two_way",
+      "stakeholders": 4,
+      "needs_decision": false,
+      "urgency_hours": 96,
+      "context_shared": "high",
+      "emotional_load": "low",
+      "timezones_spanned": 2
+    },
+    {
+      "id": "f5",
+      "summary": "Decide whether to adopt the new linter"
+    }
+  ]
+}

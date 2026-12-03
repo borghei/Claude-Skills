@@ -1,0 +1,648 @@
+{
+ "failed_payments": [
+  {
+   "payment_id": "PAY-001",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-002",
+   "amount": 199,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-003",
+   "amount": 29,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-004",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-005",
+   "amount": 199,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-006",
+   "amount": 29,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-007",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-008",
+   "amount": 199,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-009",
+   "amount": 29,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-010",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-011",
+   "amount": 199,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-012",
+   "amount": 29,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-013",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-014",
+   "amount": 199,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-015",
+   "amount": 29,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-016",
+   "amount": 99,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-017",
+   "amount": 199,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-018",
+   "amount": 29,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-019",
+   "amount": 99,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-020",
+   "amount": 199,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-021",
+   "amount": 29,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-022",
+   "amount": 99,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-023",
+   "amount": 199,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-024",
+   "amount": 29,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-025",
+   "amount": 99,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-026",
+   "amount": 199,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-027",
+   "amount": 29,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-028",
+   "amount": 99,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-029",
+   "amount": 199,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-030",
+   "amount": 29,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-031",
+   "amount": 99,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-032",
+   "amount": 199,
+   "failure_reason": "bank_decline",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    },
+    {
+     "day": 7,
+     "recovered": false
+    },
+    {
+     "day": 12,
+     "recovered": false
+    },
+    {
+     "day": 18,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-033",
+   "amount": 29,
+   "failure_reason": "network_error",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-034",
+   "amount": 99,
+   "failure_reason": "network_error",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-035",
+   "amount": 199,
+   "failure_reason": "network_error",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-036",
+   "amount": 29,
+   "failure_reason": "network_error",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-037",
+   "amount": 99,
+   "failure_reason": "account_closed",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-038",
+   "amount": 199,
+   "failure_reason": "account_closed",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-039",
+   "amount": 29,
+   "failure_reason": "account_closed",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "PAY-040",
+   "amount": 99,
+   "failure_reason": "account_closed",
+   "retry_attempts": [
+    {
+     "day": 3,
+     "recovered": false
+    }
+   ]
+  }
+ ]
+}

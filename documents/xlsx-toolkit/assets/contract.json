@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/xlsx_auditor.py", "args": ["assets/sample_clean.xlsx"], "exit": 0},
+    {"tool": "scripts/xlsx_auditor.py", "args": ["assets/flawed_leaky.xlsx"], "exit": 1},
+    {"tool": "scripts/xlsx_auditor.py", "args": ["assets/malformed_not_a_workbook.xlsx"], "exit": 2},
+    {"tool": "scripts/xlsx_auditor.py", "args": ["assets/flawed_leaky.xlsx", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

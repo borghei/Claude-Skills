@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "id": "FB-2026-0001",
+      "channel": "support",
+      "customer_id": "cust-1",
+      "segment": "enterprise",
+      "received_at": "2026-05-10T09:00:00Z",
+      "raw_text": "We really need a way to export results to PDF for our weekly board pack."
+    },
+    {
+      "id": "FB-2026-0002",
+      "channel": "support",
+      "customer_id": "cust-1",
+      "segment": "enterprise",
+      "received_at": "2026-05-10T09:00:00Z",
+      "raw_text": "Following up: PDF export for the board pack is still missing."
+    },
+    {
+      "id": "FB-2026-0003",
+      "channel": "support",
+      "customer_id": "cust-1",
+      "segment": "enterprise",
+      "received_at": "2026-05-10T09:00:00Z",
+      "raw_text": "Third ask: PDF export for the board pack, please."
+    },
+    {
+      "id": "FB-2026-0004",
+      "channel": "support",
+      "customer_id": "cust-1",
+      "segment": "enterprise",
+      "received_at": "2026-05-10T09:00:00Z",
+      "raw_text": "PDF export for the board pack, any news?"
+    },
+    {
+      "id": "FB-2026-0005",
+      "channel": "support",
+      "customer_id": "cust-2",
+      "segment": "smb",
+      "received_at": "2026-05-10T09:00:00Z",
+      "raw_text": "Please could the sidebar be reorganised somehow, thanks."
+    },
+    {
+      "id": "FB-2026-0006",
+      "channel": "support",
+      "customer_id": "cust-3",
+      "segment": "mid_market",
+      "received_at": "2026-05-10T09:00:00Z",
+      "raw_text": "Reports are slow to load, sometimes 30 seconds."
+    }
+  ]
+}

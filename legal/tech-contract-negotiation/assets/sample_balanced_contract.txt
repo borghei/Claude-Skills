@@ -1,0 +1,11 @@
+MASTER SERVICES AGREEMENT (negotiated draft)
+
+1. Liability. Each party's aggregate liability is limited to the fees paid in the 24 months of fees preceding the claim, with a super-cap for data breach and IP infringement. Mutual indemnification applies to third-party claims. These carve-outs apply to gross negligence.
+
+2. Intellectual Property. Background IP remains with its owner. Client shall own all deliverables created for Client, and Provider grants a perpetual license to the Client for any embedded Provider tools.
+
+3. Payment. Invoices are payable net 45 from receipt. Any price increase cap is CPI. Client has a right to withhold amounts disputed in good faith.
+
+4. Service Levels. Provider commits to 99.95% monthly availability. Service credits up to 25% of monthly fees apply, and Client may terminate for repeated SLA failure. Provider delivers a root cause analysis within five days of any outage.
+
+5. Warranties. Provider warrants that the services shall conform to the documentation for a 12 month warranty period, with re-performance at no additional cost.

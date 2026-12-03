@@ -1,0 +1,14 @@
+{
+  "platform": "both",
+  "app": {
+    "name": "TaskFlow",
+    "category": "Productivity",
+    "title": "TaskFlow - The Best Task Manager and Todo App",
+    "keywords": "task,todo",
+    "short_description": "",
+    "app_icon": "icon-1024.png"
+  },
+  "launch_date": "2026-12-20",
+  "as_of": "2026-12-01",
+  "completed": ["Built the app"]
+}

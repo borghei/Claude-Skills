@@ -30,7 +30,7 @@ Extended catalogue. The five most common are summarised in SKILL.md.
 ### Spreading A Small Budget Across Every Assistant
 **Mistake:** $3,000 split across three platforms for a four-week test.
 **Why it happens:** Fear of missing the "next channel".
-**Instead:** Concentrate until each arm can reach ~50 conversions. The planner flags underpowered arms and exits 2.
+**Instead:** Concentrate until each arm can reach ~50 conversions. The planner flags underpowered arms and exits 1.
 
 ### Targeting Sensitive Prompts
 **Mistake:** Writing copy for "symptoms", "debt help" or "lawyer near me" prompts in ChatGPT.

@@ -1,0 +1,49 @@
+{
+ "organization": "Sample Co",
+ "periods": [
+  {
+   "period": "2025-Q4",
+   "enps_score": 28,
+   "overall_engagement_score": 74,
+   "participation_rate_pct": 82,
+   "attrition_rate_pct": 10,
+   "dimension_scores": {
+    "clarity": 72,
+    "growth": 70
+   }
+  },
+  {
+   "period": "2026-Q1",
+   "enps_score": 31,
+   "overall_engagement_score": 75,
+   "participation_rate_pct": 84,
+   "attrition_rate_pct": 9,
+   "dimension_scores": {
+    "clarity": 74,
+    "growth": 71
+   }
+  },
+  {
+   "period": "2026-Q2",
+   "enps_score": 34,
+   "overall_engagement_score": 77,
+   "participation_rate_pct": 85,
+   "attrition_rate_pct": 8,
+   "dimension_scores": {
+    "clarity": 75,
+    "growth": 73
+   }
+  },
+  {
+   "period": "2026-Q3",
+   "enps_score": 38,
+   "overall_engagement_score": 79,
+   "participation_rate_pct": 86,
+   "attrition_rate_pct": 7,
+   "dimension_scores": {
+    "clarity": 78,
+    "growth": 74
+   }
+  }
+ ]
+}

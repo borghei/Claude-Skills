@@ -31,6 +31,7 @@ Requires: Python 3.7+ (standard library only)
 
 import argparse
 import json
+import re
 import sys
 from typing import Any
 
@@ -65,10 +66,18 @@ def validate_risk(risk: dict[str, Any], index: int) -> list[str]:
     """Validate a single risk entry. Returns list of error messages."""
     errors = []
 
+    if not isinstance(risk, dict):
+        return [f"Risk {index}: expected an object, got {type(risk).__name__}"]
+    for key in ("description", "category", "evidence", "urgency", "owner", "decision_date"):
+        if key in risk and risk[key] is not None and not isinstance(risk[key], str):
+            errors.append(f"Risk {index}: '{key}' must be text, got {type(risk[key]).__name__}")
+    if errors:
+        return errors
+
     if not risk.get("description"):
         errors.append(f"Risk {index}: missing 'description'")
 
-    category = risk.get("category", "").lower()
+    category = (risk.get("category") or "").lower()
     if category not in VALID_CATEGORIES:
         errors.append(
             f"Risk {index}: invalid category '{category}'. "
@@ -79,7 +88,7 @@ def validate_risk(risk: dict[str, Any], index: int) -> list[str]:
         errors.append(f"Risk {index}: missing 'evidence'")
 
     if category == "tiger":
-        urgency = risk.get("urgency", "").lower()
+        urgency = (risk.get("urgency") or "").lower()
         if urgency not in VALID_URGENCIES:
             errors.append(
                 f"Risk {index}: tigers require 'urgency'. "
@@ -92,7 +101,7 @@ def validate_risk(risk: dict[str, Any], index: int) -> list[str]:
 def check_elephant_escalation(description: str, evidence: str) -> dict[str, Any]:
     """Check if an elephant might actually be a tiger based on keywords."""
     combined = (description + " " + evidence).lower()
-    matched = [kw for kw in ESCALATION_KEYWORDS if kw in combined]
+    matched = [kw for kw in ESCALATION_KEYWORDS if re.search(r"\b" + re.escape(kw) + r"\b", combined)]
     needs_investigation = len(matched) > 0
     return {
         "needs_investigation": needs_investigation,
@@ -143,13 +152,20 @@ def process_risks(risks: list[dict[str, Any]]) -> dict[str, Any]:
         if risk["category"].lower() != "tiger":
             continue
         name = risk["description"][:60]
-        if risk.get("urgency", "").lower() == "launch_blocking":
+        if (risk.get("urgency") or "").lower() == "launch_blocking":
             missing = [f for f in ("owner", "decision_date") if not risk.get(f)]
             if missing:
-                findings.append(f"launch-blocking tiger '{name}' has no {' or '.join(missing)}")
-        words = set(str(risk.get("evidence", "")).lower().replace(",", " ").split())
-        if words & SPECULATIVE:
-            findings.append(f"tiger '{name}' rests on speculative evidence; cite data or reclassify as paper tiger")
+                findings.append(
+                    f"launch-blocking tiger '{name}' has no {' or '.join(missing)}. "
+                    f"Fix: add {' and '.join(repr(m) for m in missing)} to this risk before the session closes"
+                )
+        hits = sorted(set(re.findall(r"[a-z']+", str(risk.get("evidence", "")).lower())) & SPECULATIVE)
+        if hits:
+            findings.append(
+                f"tiger '{name}' rests on speculative evidence \"{risk.get('evidence')}\" "
+                f"(guess words: {', '.join(hits)}). Fix: cite an incident, metric or test result, "
+                f"or change category to 'paper_tiger'"
+            )
 
     # Sort tigers by urgency
     tigers.sort(key=lambda x: URGENCY_ORDER.get(x.get("urgency", "track"), 99))
@@ -164,9 +180,19 @@ def process_risks(risks: list[dict[str, Any]]) -> dict[str, Any]:
         1 for e in elephants if e["escalation_check"]["needs_investigation"]
     )
 
+    next_actions = []
+    if findings:
+        next_actions.append("Resolve the findings above; re-run until exit 0")
+    if elephants_needing_investigation:
+        next_actions.append("Name a person to raise each flagged elephant and check whether it is a tiger")
+    if tiger_by_urgency["launch_blocking"]:
+        next_actions.append("Confirm each launch-blocking tiger has a mitigation due before the decision date")
+
     return {
+        "verdict": f"FIX {len(findings)} issue(s)" if findings else "PASS",
         "total_risks": len(risks),
         "findings": findings,
+        "next_actions": next_actions[:3],
         "summary": {
             "tigers": len(tigers),
             "tiger_urgency": {
@@ -187,6 +213,9 @@ def process_risks(risks: list[dict[str, Any]]) -> dict[str, Any]:
 def format_text(results: dict[str, Any]) -> str:
     """Format results as human-readable text."""
     lines = []
+    if results.get("demo"):
+        lines.append("DEMO DATA (built-in example, not your risks)")
+    lines.append(results["verdict"])
     lines.append("=" * 70)
     lines.append("PRE-MORTEM RISK ANALYSIS")
     lines.append("=" * 70)
@@ -276,8 +305,14 @@ def format_text(results: dict[str, Any]) -> str:
                 lines.append(f"     Signals:   {keywords}")
                 lines.append(f"     Action:    {e['escalation_check']['recommendation']}")
 
+    if results["next_actions"]:
+        lines.append("")
+        lines.append("NEXT ACTIONS:")
+        lines.extend(f"  {i}. {a}" for i, a in enumerate(results["next_actions"], 1))
+
     lines.append("")
     lines.append("=" * 70)
+    lines.append(results["verdict"])
 
     return "\n".join(lines)
 
@@ -350,6 +385,8 @@ Urgency (tigers only): launch_blocking, fast_follow, track
         nargs="?",
         help="Path to JSON file with risks (omit if using --demo)",
     )
+    parser.add_argument("--input", dest="input_opt", help="Path to JSON file (same as the positional argument)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--demo",
         action="store_true",
@@ -363,24 +400,34 @@ Urgency (tigers only): launch_blocking, fast_follow, track
     )
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    path = args.input_opt or args.input_file
 
     if args.demo:
         data = get_demo_data()
-    elif args.input_file:
+    elif path:
+        args.input_file = path
         try:
-            with open(args.input_file, "r") as f:
+            with open(args.input_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except FileNotFoundError:
             print(f"Error: File not found: {args.input_file}", file=sys.stderr)
+            sys.exit(2)
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"Error: cannot read {args.input_file}: {e}", file=sys.stderr)
             sys.exit(2)
         except json.JSONDecodeError as e:
             print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
             sys.exit(2)
     else:
-        parser.print_help()
+        print("Error: no input. Pass a risks JSON file (or --input FILE), or use --demo.", file=sys.stderr)
         sys.exit(2)
 
-    risks = data.get("risks", [])
+    if not isinstance(data, dict) or not isinstance(data.get("risks"), list):
+        print('Error: expected a JSON object with a "risks" list.', file=sys.stderr)
+        sys.exit(2)
+    risks = data["risks"]
     if not risks:
         print("Error: No risks found in input data.", file=sys.stderr)
         sys.exit(2)
@@ -398,6 +445,12 @@ Urgency (tigers only): launch_blocking, fast_follow, track
         sys.exit(2)
 
     results = process_risks(risks)
+    if args.demo:
+        results = {
+            "demo": True,
+            "label": "DEMO DATA (built-in example, not your risks)",
+            **results,
+        }
 
     if args.format == "json":
         print(json.dumps(results, indent=2))

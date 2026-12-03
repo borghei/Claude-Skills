@@ -1,0 +1,8 @@
+{
+  "org_name": "Contoso Retail",
+  "as_of": "2026-11-30",
+  "strategy": {"written_strategy": false, "themes_count": 9, "kpis_count": 0, "board_review_cadence_months": 0, "ties_to_business_outcomes": "none"},
+  "data": {"lineage_coverage_pct": 10, "dq_program": "none", "consent_management": "none", "data_residency_documented": false, "labeling_capability": "outsourced"},
+  "mlops": {"model_registry": "none", "eval_harness": "adhoc", "ci_for_models": false, "production_monitoring": "none", "drift_detection": false, "rollback_supported": false, "production_systems": 2},
+  "governance": {"ai_policy_published": false, "council_active": false, "model_review_board": false, "risk_register_count": 0, "aiia_template_in_use": false, "incident_response_runbook": false, "vendor_review_process": "none", "frameworks_aligned": []}
+}

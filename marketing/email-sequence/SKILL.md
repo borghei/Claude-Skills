@@ -1,17 +1,20 @@
 ---
 name: email-sequence
 description: >
-  Design and write email automation sequences (welcome/onboarding, nurture,
-  re-engagement, trial expiration, sales) for SaaS and B2B, with subject lines,
-  copy, CTAs, and timing. Use when building drip campaigns or designing lifecycle
-  email.
+  Design, check and diagnose lifecycle email sequences (welcome/onboarding,
+  nurture, re-engagement, trial expiration, post-purchase) for SaaS and B2B:
+  writes the copy and timing, checks a sequence definition before launch
+  (gaps, dangling branches, missing exits, subject lines) and reads per-email
+  metrics to say which email to fix and how. Use when building a drip
+  campaign, reviewing subject lines, or diagnosing a sequence that
+  underperforms.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
   author: borghei
   category: marketing
   domain: email-marketing
-  updated: 2026-09-21
+  updated: 2026-12-03
   frameworks: email-automation, lifecycle-marketing, drip-campaigns
   tags:
     - email-marketing
@@ -205,12 +208,14 @@ After Email 4:
 
 ## Timing & Cadence
 
-### Optimal Send Times (B2B SaaS)
+### Send Times (B2B SaaS, heuristic)
+
+Common practice, not a measured benchmark: test against your own data.
 
 | Day | Time Window | Notes |
 |-----|-------------|-------|
-| Tuesday | 9-11 AM recipient's timezone | Highest open rates |
-| Wednesday | 9-11 AM | Second best |
+| Tuesday | 9-11 AM recipient's timezone | Common default |
+| Wednesday | 9-11 AM | Common default |
 | Thursday | 9-11 AM | Good for follow-ups |
 | Monday | 10 AM-12 PM | After inbox clearing |
 | Friday | Avoid for important emails | Low engagement |
@@ -228,7 +233,9 @@ After Email 4:
 
 ## Metrics & Benchmarks
 
-### Expected Performance by Sequence Type
+### Starting Targets by Sequence Type (heuristic)
+
+These ranges are commonly quoted practitioner figures with no single published source. `performance_analyzer.py` uses the lower bounds as defaults and labels them `internal heuristic`; put your own numbers in `"targets"` once you have a baseline. The one sourced threshold is spam complaints: Google's bulk-sender guidelines (Feb 2024) ask senders to stay below 0.10% and never reach 0.30%.
 
 | Metric | Welcome | Nurture | Re-engagement | Trial Expiration |
 |--------|---------|---------|---------------|------------------|
@@ -327,6 +334,8 @@ After Email 4:
 
 ## Success Criteria
 
+Targets below are heuristics (see the table above) except the complaint ceiling.
+
 - Welcome sequence click rate above 10% (benchmark: 10-20%); opens tracked directionally only (inflated by Apple Mail Privacy Protection)
 - Inbox placement verified with a seed/placement test before launch and after major volume changes
 - Nurture sequence click-through rate above 3% (benchmark: 3-8%)
@@ -350,26 +359,72 @@ After Email 4:
 
 ## Python Automation Tools
 
-### 1. Subject Line Scorer (`scripts/subject_line_scorer.py`)
-Scores sequence email subject lines for open-rate potential and auto-detects sequence type (welcome, trial, nurture, re-engagement).
+All three tools read your input, print a verdict line first (`PASS`, `FIX N issues`, or `BLOCKED: <reason>`), quote your text or numbers in every finding, and give the fix. None of them prints a score: a score that could not tell a good sequence from a bad one was dropped. Standard library only, no network.
+
+### Exit codes (all tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on |
+| 2 | Unusable input (missing file, invalid JSON, wrong shape, impossible counts); one-line `BLOCKED:` message |
+
+All tools take `--format text|json` (default text); `--json` is an alias for `--format json`.
+
+### 1. Subject line checker (`scripts/subject_line_scorer.py`)
+
+Checks subjects for unrendered merge tags (`{{first_name}}`, `*|FNAME|*`), unfilled template placeholders (`[Product]`), fake `Re:`/`Fwd:`, unreadable text, generic wording, spam phrases, ALL CAPS, repeated punctuation and length, then rewrites each flagged subject from your own words.
 
 ```bash
-python scripts/subject_line_scorer.py "Your trial ends tomorrow"
-python scripts/subject_line_scorer.py --file subjects.txt --json
+python3 scripts/subject_line_scorer.py "Your trial ends tomorrow"
+python3 scripts/subject_line_scorer.py --file assets/flawed_subjects.txt
+python3 scripts/subject_line_scorer.py "Quick question" --about "your March export" --format json
 ```
 
-### 2. Sequence Mapper (`scripts/sequence_mapper.py`)
-Generates a visual sequence map with timing, branching logic, and exit conditions from a sequence definition.
+Real output (excerpt) of `python3 scripts/subject_line_scorer.py --file assets/flawed_subjects.txt`:
+
+```
+FIX 8 issues in 6 of 6 subjects
+Read 6 subject line(s) from assets/flawed_subjects.txt. No score: findings only.
+
+1. "{{first_name}}, your March report is ready" (42 chars, 6 words)
+   [hard] unrendered-merge-tag: "{{first_name}}" (rule: no merge-tag text may reach the inbox; rendering check)
+      Fix: If this is the sent subject, the tag did not render. Give the tag a fallback in your ESP (e.g. {{ first_name | default: 'there' }}) or drop it, as in the suggested subject.
+   Suggested subject: "Your March report is ready"
+
+2. "asdf qwer zxcv" (14 chars, 3 words)
+   [hard] unreadable: "asdf qwer zxcv" (rule: half or more of the words must be readable; internal heuristic)
+...
+4. "URGENT: act now, your trial expires today!!" (43 chars, 7 words)
+   [fix] spam-phrase: "act now, urgent" (rule: none of the listed phrases; internal heuristic)
+   [fix] punctuation: "!!" (rule: no repeated ! ? or ellipsis; at most one !; internal heuristic)
+   Suggested subject: "Your trial expires today"
+```
+
+Input file: one subject per line, `#` lines are comments.
+
+### 2. Sequence mapper (`scripts/sequence_mapper.py`)
+
+Checks a sequence definition before launch: send-day order, same-day sends, gaps longer than the type allows (heuristic), email count for the type, branches that point at emails that do not exist, missing trigger/goal, missing conversion and unsubscribe exits, and every subject (merge tags are allowed here; `[Placeholder]` text is not). Prints the flow map and a paste-ready markdown table.
 
 ```bash
-python scripts/sequence_mapper.py sequence_def.json
-python scripts/sequence_mapper.py --sample --json
+python3 scripts/sequence_mapper.py assets/sample_sequence.json
+python3 scripts/sequence_mapper.py assets/flawed_sequence.json --format json
 ```
 
-### 3. Performance Analyzer (`scripts/performance_analyzer.py`)
-Analyzes email sequence metrics against benchmarks, identifies bottlenecks, and recommends optimizations.
+Input shape: see `assets/sample_sequence.json` (`name`, `type`, `trigger`, `goal`, `emails[{position, day, subject, purpose}]`, `branches[{after_email, condition, action}]`, `exit_conditions[]`).
+
+### 3. Performance analyzer (`scripts/performance_analyzer.py`)
+
+Reads per-email metrics and reports, in order of impact: spam complaints (Google bulk-sender guidelines, 2024), bounces, unsubscribes, clicks, click cliffs between emails, and sequence conversion. Each finding names the email, quotes your counts, states the threshold and its source, and gives the change (a new send day, the number of clicks or complaints that would meet the target, which email's CTA to test where). Opens are shown but never judged (Apple Mail Privacy Protection, 2021). Missing metrics are listed as missing, not scored as zero; emails with under 100 delivered are not judged on rates.
 
 ```bash
-python scripts/performance_analyzer.py metrics.json
-python scripts/performance_analyzer.py --sample --json
+python3 scripts/performance_analyzer.py assets/sample_metrics.json
+python3 scripts/performance_analyzer.py assets/flawed_metrics.json --format json
 ```
+
+Input shape: see `assets/sample_metrics.json` (`sequence_type`, optional `targets` in percent, `emails[{position, subject, day, sent, delivered, opened, clicked, converted, unsubscribed, complaints}]`). Only `sent` or `delivered` is required per email.
+
+### Samples
+
+`assets/` holds a sound (exit 0), flawed (exit 1) and malformed (exit 2) input for each tool; `assets/contract.json` declares the runs checked by `scripts/skill_contract_check.py`.

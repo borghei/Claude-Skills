@@ -1,0 +1,10 @@
+[
+  {
+    "id": "AUTH-001",
+    "name": "User login with email",
+    "priority": "critical",
+    "keywords": ["login", "sign in", "email", "password"],
+    "pages": ["/login", "/dashboard"],
+    "steps": ["Navigate to login", "Enter email", "Enter password", "Click sign in", "See dashboard"]
+  }
+]

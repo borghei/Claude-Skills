@@ -2,8 +2,9 @@
 name: chief-data-officer-advisor
 description: >
   Data leadership advisor on data strategy, governance, quality, and platform
-  decisions. Use when defining a data strategy, scoring data maturity, auditing
-  data governance, evaluating a data platform, or designing the data org.
+  decisions. Use when defining a data strategy, scoring data maturity from a
+  self-reported JSON, auditing a governance program against 29 controls, ranking
+  data platform options on your own 1-5 scores, or designing the data org.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -55,39 +56,63 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 
 ## Workflows
 
-### Workflow 1 — Score data maturity
+All commands run from this skill folder. Each tool takes a JSON file (positional or
+`--input`, `-` for stdin), supports `--format text|json` (`markdown` is an alias of
+text, `--json` an alias of json) and `--output FILE`. Samples live in `assets/`.
 
-1. Pull current state across the 5 dimensions (strategy, governance, quality, platform, people).
-2. Run `data_maturity_assessor.py` against the populated JSON.
-3. Translate prioritized gaps into a quarterly OKR for the data org.
+### Workflow 1 - Score data maturity
 
-```bash
-python3 chief-data-officer-advisor/scripts/data_maturity_assessor.py \
-  --input company_data_state.json --format markdown
-```
-
-### Workflow 2 — Audit the data governance program
-
-1. Inventory domains, policies, controls, owners, evidence.
-2. Run `data_governance_audit.py` to score against a DAMA-DMBOK-aligned control set.
-3. Generate the remediation plan with owners and due dates.
+1. Pull current state across the 5 dimensions (strategy, governance, quality, platform, people). `--list-fields` prints every accepted field.
+2. Run the assessor. Fields you leave out are reported as not provided and excluded, never scored as zero. Under 50% of fields supplied, the overall score is withheld.
+3. Turn the three next actions into the quarter's OKRs for the data org.
 
 ```bash
-python3 chief-data-officer-advisor/scripts/data_governance_audit.py \
-  --input governance_state.json --format markdown
+python3 scripts/data_maturity_assessor.py assets/flawed_data_state.json
 ```
 
-### Workflow 3 — Evaluate platform decisions
+Real output (excerpt):
 
-1. Capture current platform footprint and proposed alternatives.
-2. Run `data_platform_evaluator.py` to compare against weighted criteria
-   (TCO, time-to-value, openness, governance fit, AI readiness).
-3. Use output to build the architecture decision record (ADR) and CFO submission.
+```text
+# Data maturity - Contoso Logistics (as of 2026-11-30)
+Read: 35/35 fields (100%); scored strategy, governance, quality, platform, people.
+
+Overall: 21/100 - Ad hoc  (mean of 5 scored dimension(s), 100% of fields supplied; bands are an internal heuristic)
+
+## Gaps (largest first)
+- [strategy] written_strategy = false: publish a written, signed data strategy and set 'written_strategy': true
+- [quality] critical_datasets_with_sla_pct = 20, target >= 80: publish an SLA (freshness, completeness, owner, on-call) ...
+```
+
+### Workflow 2 - Audit the data governance program
+
+1. Fill `controls` (control id to true/false/"partial"), `evidence` and `owners`. `--list-controls` prints the 29 ids.
+2. Run the audit. Missing controls are "not assessed" (a finding, not a pass or fail); a pass with no evidence string is flagged.
+3. Hand the remediation table (owner, due date from `as_of`, fix) to the control owners.
 
 ```bash
-python3 chief-data-officer-advisor/scripts/data_platform_evaluator.py \
-  --input platform_eval.json --format markdown
+python3 scripts/data_governance_audit.py assets/flawed_governance_state.json
+python3 scripts/data_governance_audit.py --list-controls
 ```
+
+### Workflow 3 - Evaluate platform decisions
+
+1. Capture 2+ options with `annual_tco_usd`, `migration_cost_usd` and all seven 1-5 scores (vendor_risk: higher = more risk). A missing score is an error.
+2. Run the evaluator. It flags a lead under 0.05, a weak criterion on the winner and a 3-year cost premium.
+3. Use the output for the ADR and the CFO submission.
+
+```bash
+python3 scripts/data_platform_evaluator.py assets/sample_platform_eval.json
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No gaps / no findings (`PASS`) |
+| 1 | Gaps or findings to act on (`FIX n ...`) |
+| 2 | Unusable input: unreadable file, invalid JSON, empty object, wrong types, no recognized fields or control ids, fewer than two platform options. One-line message on stderr, never a traceback. |
+
+Thresholds, bands and the 0.05 tie gap are internal heuristics, not external benchmarks.
 
 ## Decision frameworks
 
@@ -168,8 +193,8 @@ Per capability, not company-wide.
 
 **In Scope:**
 - Data strategy, operating-model choice (centralized, federated, data mesh, hub-and-spoke) and per-capability build-vs-buy defaults
-- Data maturity scoring (0-100) across strategy, governance, quality, platform and people with `data_maturity_assessor.py`
-- A governance audit of about 25 DAMA-DMBOK-aligned controls in 6 areas, with a remediation plan, from `data_governance_audit.py`
+- Data maturity scoring (0-100, over supplied fields) across strategy, governance, quality, platform and people with `data_maturity_assessor.py`
+- A governance audit of 29 DAMA-DMBOK-aligned controls in 6 areas, with a remediation plan, from `data_governance_audit.py`
 - Weighted comparison of data platform options (TCO, time-to-value, openness, governance fit, AI readiness, vendor risk, ecosystem) with `data_platform_evaluator.py`
 - Data org design, the CDO role question and the data section of a board deck
 
@@ -180,7 +205,7 @@ Per capability, not company-wide.
 - Security controls for data classification and access (see `c-level-advisor/ciso-advisor/`)
 
 **Important Caveats:**
-- The tools score self-reported JSON. They do not inspect a warehouse, catalog or pipeline, and missing keys score 0 in the maturity assessor.
+- The tools score self-reported JSON. They do not inspect a warehouse, catalog or pipeline. Missing keys are reported as not provided and excluded from scores.
 - Platform scores of 1-5 per criterion are your own judgments. The evaluator weights and ranks them; it does not test vendors or price them.
 - A passing governance audit score is not a regulator's or external auditor's opinion. Vendor names and tooling defaults can go out of date.
 

@@ -707,8 +707,8 @@ class SchemaCompatibilityChecker:
             recommendations.append("Test all migration scripts in staging environment")
             recommendations.append("Implement migration progress monitoring")
         
-        recommendations.append("Create detailed communication plan for stakeholders")
-        recommendations.append("Implement feature flags for gradual rollout")
+        if breaking_count or potentially_breaking_count:
+            recommendations.append("Announce the change to every consumer of the affected fields before cutover")
         
         return CompatibilityReport(
             schema_before=json.dumps(before_schema, indent=2)[:500] + "..." if len(json.dumps(before_schema)) > 500 else json.dumps(before_schema, indent=2),
@@ -812,33 +812,55 @@ class SchemaCompatibilityChecker:
 
 def main():
     """Main function with command line interface"""
-    parser = argparse.ArgumentParser(description="Analyze schema and API compatibility between versions")
+    parser = argparse.ArgumentParser(description="Diff two schema versions and flag breaking changes. Exit 0 none, 1 breaking/potentially breaking changes, 2 unusable input")
     parser.add_argument("--before", required=True, help="Before schema file (JSON)")
     parser.add_argument("--after", required=True, help="After schema file (JSON)")
     parser.add_argument("--type", choices=["database", "api"], default="database", help="Schema type to analyze")
     parser.add_argument("--output", "-o", help="Output file for compatibility report (JSON)")
-    parser.add_argument("--format", "-f", choices=["json", "text", "both"], default="both", help="Output format")
-    
+    parser.add_argument("--format", "-f", choices=["json", "text", "both"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", dest="as_json", action="store_true", help="Alias for --format json")
+
     args = parser.parse_args()
-    
+    if args.as_json:
+        args.format = "json"
+
     try:
-        # Load schemas
-        with open(args.before, 'r') as f:
-            before_schema = json.load(f)
-        
-        with open(args.after, 'r') as f:
-            after_schema = json.load(f)
-        
-        # Analyze compatibility
+        schemas = []
+        for path in (args.before, args.after):
+            with open(path, 'r') as f:
+                schemas.append(json.load(f))
+        before_schema, after_schema = schemas
+        key = "tables" if args.type == "database" else None
+        for name, sch in (("before", before_schema), ("after", after_schema)):
+            if not isinstance(sch, dict):
+                print(f"Error: {name} schema must be a JSON object", file=sys.stderr)
+                return 2
+            if args.type == "database":
+                ok = isinstance(sch.get("tables"), dict) and sch["tables"]
+                need = "a non-empty 'tables' object"
+            else:
+                comps = sch.get("components")
+                ok = (isinstance(sch.get("paths"), dict) and sch["paths"]) or \
+                    (isinstance(comps, dict) and isinstance(comps.get("schemas"), dict) and comps["schemas"])
+                need = "a non-empty 'paths' or 'components.schemas' object"
+            if not ok:
+                print(f"Error: {name} schema has no {need} (read 0 {'tables' if key else 'paths/schemas'}); --type {args.type}", file=sys.stderr)
+                return 2
+
         checker = SchemaCompatibilityChecker()
-        
         if args.type == "database":
             report = checker.analyze_database_schema(before_schema, after_schema)
-        else:  # api
+        else:
             report = checker.analyze_api_schema(before_schema, after_schema)
-        
-        # Output results
-        if args.format in ["json", "both"]:
+
+        n_breaking = report.breaking_changes_count
+        n_pot = report.potentially_breaking_count
+        if n_breaking or n_pot:
+            verdict = f"FIX {n_breaking + n_pot} issues: {n_breaking} breaking, {n_pot} potentially breaking"
+        else:
+            verdict = "PASS: no breaking changes"
+
+        if args.format in ("json", "both"):
             report_dict = asdict(report)
             if args.output:
                 with open(args.output, 'w') as f:
@@ -846,33 +868,23 @@ def main():
                 print(f"Compatibility report saved to {args.output}")
             else:
                 print(json.dumps(report_dict, indent=2))
-        
-        if args.format in ["text", "both"]:
+        if args.format in ("text", "both"):
             human_report = checker.generate_human_readable_report(report)
-            text_output = args.output.replace('.json', '.txt') if args.output else None
-            if text_output:
+            if args.output:
+                text_output = args.output[:-5] + ".txt" if args.output.endswith(".json") else args.output + ".txt"
                 with open(text_output, 'w') as f:
                     f.write(human_report)
                 print(f"Human-readable report saved to {text_output}")
             else:
-                print("\n" + "="*80)
-                print("HUMAN-READABLE COMPATIBILITY REPORT")
-                print("="*80)
                 print(human_report)
-        
-        # Return exit code based on compatibility
-        if report.breaking_changes_count > 0:
-            return 2  # Breaking changes found
-        elif report.potentially_breaking_count > 0:
-            return 1  # Potentially breaking changes found
-        else:
-            return 0  # No compatibility issues
-            
+        print(verdict, file=sys.stderr if args.format == "json" else sys.stdout)
+        return 1 if (n_breaking or n_pot) else 0
+
     except FileNotFoundError as e:
-        print(f"Error: File not found: {e}", file=sys.stderr)
+        print(f"Error: file not found: {e.filename}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
+        print(f"Error: invalid JSON: {e}", file=sys.stderr)
         return 2
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

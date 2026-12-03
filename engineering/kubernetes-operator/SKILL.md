@@ -1,9 +1,10 @@
 ---
 name: kubernetes-operator
 description: >
-  Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom
-  controller, choosing a framework, designing CRDs, implementing reconciliation loops, or
-  auditing an operator for anti-patterns.
+  Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go
+  controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when
+  you have a CRD or controller source to review, are starting a new operator, or are deciding
+  whether an operator is the right tool.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -62,27 +63,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                            # no status subresource, untyped spec (exit 1)
-python3 scripts/reconciliation_audit.py --controller-path assets --crd assets/sample_crd_weak.yaml  # missing finalizer/ownerRef, wildcard RBAC ... (exit 1)
-python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out "$(mktemp -d)/db-operator"
+python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                  # exit 1
+python3 scripts/reconciliation_audit.py --controller-path assets/sample_controller_flawed.go --crd assets/sample_crd_weak.yaml   # exit 1
+python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out "$(mktemp -d)/db-operator"      # exit 0
+```
+
+Real output (`crd_validator.py --severity critical`, tail):
+
+```
+| critical | v1alpha1 | `.spec.versions[v1alpha1].schema.properties.spec` | spec is untyped (preserve-unknown-fields with no properties) | Declare spec properties; the API server cannot validate an untyped spec. |
+| critical | v1alpha1 | `.spec.versions[v1alpha1].subresources.status` | Status subresource not enabled | Add 'subresources: { status: {} }'. Always enable for production CRDs. |
+
+FIX 2 critical issue(s) (4 warning, 2 info) across 1 CRD(s)
 ```
 
 Then, in the scaffolded project:
 
 ```bash
 go mod tidy && make generate manifests build
-python3 <skill>/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # 0 findings (exit 0)
+python3 <skill>/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # exit 0
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `crd_validator.py` | CRD design checks: status subresource, structural schema (root or spec preserve-unknown-fields), descriptions, enums, printer columns, observedGeneration/conditions, storage versions and conversion, cluster scope, categories, shortNames | `--schema <files/globs>`, `--severity`, `--format markdown|json` | 0 no critical, 1 critical finding, 2 unreadable file or no CRD |
-| `operator_scaffold.py` | controller-runtime skeleton: go.mod (versions resolved by `go mod tidy`), Makefile with controller-gen targets, main.go with leader election flag, health and metrics, typed API, reconciler with finalizer and status handling, Dockerfile, Deployment, README | `--name`, `--group`, `--kind`, `--scope`, `--out`, `--go-module`, `--namespace`, `--categories` | 0, 2 output directory not empty |
-| `reconciliation_audit.py` | Static checks on Go controllers and CRDs: creates without finalizer, no owner reference, tight error requeue, status/spec mixing, hard-coded namespace, wildcard RBAC, no observedGeneration, manager without leader election | `--controller-path`, `--crd`, `--severity`, `--format` | 0 no critical, 1 critical finding, 2 bad path |
+All tools take `--format text|json` (text is the default; `markdown`/`human` and `--json` are aliases) and end text output with a verdict line (`PASS: ...` or `FIX n ...`).
 
-The scaffold targets Go 1.27 (go.mod and the Dockerfile's `GO_VERSION` agree; keep them in step). To confirm it builds in your environment, run `go mod tidy && make generate manifests build` in the generated project: it must finish without errors and write `bin/manager` and `config/crd/bases/*.yaml`. It is a starting skeleton, not a finished operator. The audit is pattern-based: it cannot see dynamic dispatch or code generated elsewhere, so pair it with envtest.
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `crd_validator.py` | CRD design checks: status subresource, structural schema, descriptions, enums, printer columns, observedGeneration/conditions, storage versions and conversion, cluster scope, categories, shortNames | `--schema <files/globs>`, `--severity`, `--format`, `--output` |
+| `operator_scaffold.py` | controller-runtime skeleton: go.mod, Makefile with controller-gen targets, main.go (leader election, health, metrics), typed API, reconciler with finalizer and status handling, Dockerfile, Deployment, README. Validates name (DNS-1123), group (DNS domain) and kind (CamelCase) | `--name`, `--group`, `--kind`, `--out` (required), `--scope`, `--go-module`, `--namespace`, `--categories` |
+| `reconciliation_audit.py` | Static checks on Go controllers (a directory or one `.go` file) and CRDs: creates without finalizer, no owner reference, tight error requeue, status/spec mixing, hard-coded namespace, wildcard RBAC, no observedGeneration, no leader election | `--controller-path`, `--crd`, `--severity`, `--format`, `--output` |
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no critical finding (warnings and info are listed but do not fail), or scaffold written |
+| 1 | At least one critical finding (`crd_validator.py`, `reconciliation_audit.py`) |
+| 2 | Unusable input: missing or unreadable file, no CRD in the files, no `.go` files under the path, invalid name/group/kind, or output directory not empty. One-line message on stderr, no traceback |
+
+The scaffold defaults to `github.com/your-org/<name>` as the Go module: pass `--go-module` with the real path. It targets Go 1.27 (go.mod and the Dockerfile's `GO_VERSION` agree; keep them in step). To confirm it builds in your environment, run `go mod tidy && make generate manifests build` in the generated project. It is a starting skeleton, not a finished operator. The audit is pattern-based: it cannot see dynamic dispatch or code generated elsewhere, so pair it with envtest. Samples live in `assets/` (`sample_crd_sound.yaml`, `sample_crd_weak.yaml`, `sound_controller/`, `sample_controller_flawed.go`, `malformed_*`); `assets/contract.json` declares the runs checked by `scripts/skill_contract_check.py`.
 
 ## Anti-Patterns
 
@@ -101,7 +121,7 @@ The scaffold targets Go 1.27 (go.mod and the Dockerfile's `GO_VERSION` agree; ke
 ## Files
 
 - `scripts/crd_validator.py`, `scripts/operator_scaffold.py`, `scripts/reconciliation_audit.py` — the tools above.
-- `assets/sample_crd_weak.yaml` (flawed CRD), `assets/sample_controller_flawed.go` (flawed reconciler).
+- `assets/` — sound, flawed and malformed samples for each tool, plus `contract.json`.
 
 ## Reference Documentation
 

@@ -1,0 +1,21 @@
+{
+  "team": "Northwind Platform Engineering",
+  "currency": "USD",
+  "current": {
+    "headcount": 20,
+    "roles": {"engineering_manager": 3, "tech_lead": 3, "senior_engineer": 6, "mid_engineer": 6, "junior_engineer": 2},
+    "annual_attrition_pct": 8
+  },
+  "target": {
+    "headcount": 26,
+    "timeline_quarters": 4,
+    "roles": {"engineering_manager": 4, "tech_lead": 4, "senior_engineer": 8, "mid_engineer": 7, "junior_engineer": 3}
+  },
+  "budget": {
+    "salary_bands": {"engineering_manager": 205000, "tech_lead": 185000, "senior_engineer": 165000,
+                     "mid_engineer": 125000, "junior_engineer": 90000},
+    "loaded_cost_multiplier": 1.3,
+    "recruiting_fee_pct": 15,
+    "annual_limit": 1800000
+  }
+}

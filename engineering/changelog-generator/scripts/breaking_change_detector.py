@@ -173,9 +173,8 @@ def analyze_commit(commit, diff_text=None):
     """Run all detection methods on a single commit."""
     indicators = []
     indicators.extend(detect_conventional_breaking(commit))
-    indicators.extend(detect_keyword_breaking(commit))
-    if diff_text:
-        indicators.extend(detect_diff_breaking(diff_text))
+    if not indicators:  # explicit signals already settle it; avoid duplicate heuristic hits
+        indicators.extend(detect_keyword_breaking(commit))
 
     if not indicators:
         return None
@@ -194,6 +193,9 @@ def analyze_commit(commit, diff_text=None):
         "severity": severity_name,
         "indicator_count": len(indicators),
         "indicators": indicators,
+        "fix": ("Add a '!' after the type or a 'BREAKING CHANGE: <migration steps>' footer, then release a major version."
+                if not any(i["source"] in ("conventional_commit_bang", "breaking_change_footer") for i in indicators)
+                else "Write migration steps in the BREAKING CHANGE footer and release a major version."),
         "confirmed": any(
             i["source"] in ("conventional_commit_bang", "breaking_change_footer")
             for i in indicators
@@ -293,6 +295,9 @@ def _read_text(path):
     except OSError as e:
         print(f"Error: cannot read {path}: {e.strerror}", file=sys.stderr)
         sys.exit(2)
+    except UnicodeDecodeError:
+        print(f"Error: {path} is not UTF-8 text.", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
@@ -302,8 +307,9 @@ def main():
                "Detects breaking changes via conventional commit markers, keyword "
                "heuristics, and optional diff analysis.",
     )
+    parser.add_argument("input", nargs="?", help="Input file (same as --file)")
     parser.add_argument(
-        "--file", "-f",
+        "--file", "-f", "--input",
         help="Path to file containing git log output (default: read from stdin)",
     )
     parser.add_argument(
@@ -311,10 +317,16 @@ def main():
         help="Path to file containing diff stat output for additional analysis",
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json", "-j",
         action="store_true",
         dest="json_output",
-        help="Output as JSON instead of human-readable text",
+        help="Alias for --format json",
     )
     parser.add_argument(
         "--severity", "-s",
@@ -335,9 +347,15 @@ def main():
     )
 
     args = parser.parse_args()
+    if args.input and not args.file:
+        args.file = args.input
 
     raw_text = read_input(args)
     commits = parse_raw_log(raw_text)
+    if not commits:
+        print("Error: no commits found. Expected blocks of '<hash>', '<subject>', optional body, "
+              "then a '---COMMIT_END---' line (see --help).", file=sys.stderr)
+        sys.exit(2)
 
     diff_text = None
     if args.diff_file:
@@ -349,6 +367,10 @@ def main():
         result = analyze_commit(commit, diff_text=diff_text)
         if result:
             results.append(result)
+
+    diff_findings = detect_diff_breaking(diff_text) if diff_text else []
+    for d in diff_findings:
+        d["fix"] = "Check whether this file is public API or schema; if so mark the commit that changed it as breaking."
 
     # Apply filters
     results = filter_by_severity(results, args.severity)
@@ -365,17 +387,36 @@ def main():
         "severity_high": sum(1 for r in results if r["severity"] == "high"),
         "severity_medium": sum(1 for r in results if r["severity"] == "medium"),
         "severity_low": sum(1 for r in results if r["severity"] == "low"),
-        "recommended_bump": "major" if results else "see commit types",
+        "diff_findings": len(diff_findings),
+        "recommended_bump": ("major" if confirmed_count
+                             else "review suspected changes before choosing the bump" if results
+                             else "none required by breaking-change signals"),
     }
+    code = 1 if (results or diff_findings) else 0
 
-    if args.json_output:
+    verdict = ("PASS: no breaking-change signals." if code == 0 else
+               f"FIX {len(results) + len(diff_findings)} breaking-change signal(s): "
+               "document each with a BREAKING CHANGE footer.")
+    if args.json_output or args.format == "json":
         output = {
+            "verdict": verdict,
             "stats": stats,
             "results": results,
+            "diff_findings": diff_findings,
         }
         print(json.dumps(output, indent=args.indent, default=str))
     else:
         print(format_human_readable(results, stats))
+        if diff_findings:
+            print("Diff findings (not tied to one commit):")
+            for d in diff_findings:
+                print(f"  [{d['severity']}] {d['evidence']}")
+                print(f"      fix: {d['fix']}")
+            print("")
+        for r in results:
+            print(f"fix {r['short_hash']}: {r['fix']}")
+        print(verdict)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

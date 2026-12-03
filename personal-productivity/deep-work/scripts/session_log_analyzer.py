@@ -6,6 +6,9 @@ distribution, interruption rate, plan-vs-actual drift, single-artefact
 adherence, and whether the practice is improving or decaying. Deterministic: no
 clock reads, no network, no randomness.
 
+Exit codes: 0 no structural findings, 1 at least one finding, 2 unusable input
+(missing file, bad JSON, empty log, bad date or number).
+
 Usage:
     python3 session_log_analyzer.py --input assets/sample_sessions.json
     python3 session_log_analyzer.py --input sessions.json --weekly-target 600 --format json
@@ -19,12 +22,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
+# All thresholds below are internal heuristics, not measurements of the user.
 MIN_VIABLE_BLOCK_MIN = 90
-# Above roughly 4 hours a day, session quality collapses for most people.
+# Heuristic ceiling on average deep-work minutes per active day.
 DAILY_CEILING_MIN = 240
+# Heuristic starting target; set --weekly-target from your own logged history.
 DEFAULT_WEEKLY_TARGET_MIN = 600
-# More than one interruption per hour means the block was never really protected.
+# Heuristic: more than one interruption per hour means the block was not defended.
 INTERRUPTION_RATE_CEILING = 1.0
+# Heuristic: a session that delivers under 80% of its plan counts as short.
+DRIFT_FLOOR = 0.8
 
 
 def load_sessions(path: Path) -> List[Dict[str, Any]]:
@@ -55,27 +62,45 @@ def iso_week(date_str: str) -> str:
     return f"{year}-W{week:02d}"
 
 
-def normalise(session: Dict[str, Any]) -> Dict[str, Any]:
-    """Validate one session record and fill in derived fields."""
-    for field in ("date", "actual_min"):
-        if field not in session:
-            raise KeyError(f"session missing required field {field!r}: {session}")
-    actual = int(session["actual_min"])
-    if actual < 0:
-        raise ValueError(f"actual_min cannot be negative: {session}")
-    planned = int(session.get("planned_min", actual))
-    interruptions = int(session.get("interruptions", 0))
+def to_int(session: Dict[str, Any], field: str, required: bool = False) -> Any:
+    """Read a non-negative integer field; None when absent and optional."""
+    if session.get(field) is None:
+        if required:
+            raise ValueError(f"session missing required field {field!r}: {session}")
+        return None
+    try:
+        value = int(session[field])
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be a whole number, got {session[field]!r}: {session}")
+    if value < 0:
+        raise ValueError(f"{field} cannot be negative: {session}")
+    return value
+
+
+def normalise(session: Any) -> Dict[str, Any]:
+    """Validate one session record; absent optional fields stay None, never defaulted."""
+    if not isinstance(session, dict):
+        raise ValueError(f"session is not an object: {session!r}")
+    if "date" not in session:
+        raise ValueError(f"session missing required field 'date': {session}")
+    actual = to_int(session, "actual_min", required=True)
+    planned = to_int(session, "planned_min")
+    interruptions = to_int(session, "interruptions")
+    artefacts = session.get("artefacts")
+    if artefacts is None:
+        artefacts = [session["artefact"]] if session.get("artefact") else None
     return {
         "date": str(session["date"])[:10],
         "week": iso_week(session["date"]),
         "planned_min": planned,
         "actual_min": actual,
         "interruptions": interruptions,
-        "artefacts": session.get("artefacts", [session["artefact"]] if session.get("artefact") else []),
+        "artefacts": artefacts,
         "focus_rating": session.get("focus_rating"),
         "viable": actual >= MIN_VIABLE_BLOCK_MIN,
-        "completion": round(actual / planned, 2) if planned else 1.0,
-        "interruptions_per_hour": round(interruptions / (actual / 60), 2) if actual >= 15 else None,
+        "completion": round(actual / planned, 2) if planned else None,
+        "interruptions_per_hour": (round(interruptions / (actual / 60), 2)
+                                   if interruptions is not None and actual >= 15 else None),
     }
 
 
@@ -94,7 +119,7 @@ def weekly_rollup(sessions: List[Dict[str, Any]], target: int) -> List[Dict[str,
             "total_min": total,
             "viable_sessions": sum(1 for s in group if s["viable"]),
             "median_session_min": int(statistics.median(s["actual_min"] for s in group)),
-            "interruptions": sum(s["interruptions"] for s in group),
+            "interruptions": sum(s["interruptions"] or 0 for s in group),
             "pct_of_target": round(total / target, 2) if target else 0.0,
             "days_active": len({s["date"] for s in group}),
         })
@@ -120,55 +145,79 @@ def trend(weeks: List[Dict[str, Any]]) -> Dict[str, Any]:
             "early_mean_min": round(early), "late_mean_min": round(late), "note": note}
 
 
-def diagnose(sessions: List[Dict[str, Any]], weeks: List[Dict[str, Any]], target: int) -> List[str]:
-    """Name the specific practice failures visible in the log."""
-    findings: List[str] = []
+def diagnose(sessions: List[Dict[str, Any]], weeks: List[Dict[str, Any]], target: int,
+             tr: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Name the specific practice failures; each carries evidence from the log and a fix."""
+    findings: List[Dict[str, str]] = []
     total = len(sessions)
-    short = sum(1 for s in sessions if not s["viable"])
-    if short / total > 0.4:
-        findings.append(
-            f"{short}/{total} sessions are under {MIN_VIABLE_BLOCK_MIN} min — "
-            "warmup eats most of a short block; consolidate rather than adding sessions.")
+    short = [s for s in sessions if not s["viable"]]
+    if len(short) / total > 0.4:
+        ex = ", ".join(f"{s['date']} ({s['actual_min']} min)" for s in short[:3])
+        findings.append({"rule": "short-sessions",
+            "evidence": f"{len(short)}/{total} sessions under {MIN_VIABLE_BLOCK_MIN} min, e.g. {ex}",
+            "fix": f"Merge the short sessions into one block of at least {MIN_VIABLE_BLOCK_MIN} min per day "
+                   "instead of adding more sessions."})
 
-    rates = [s["interruptions_per_hour"] for s in sessions if s["interruptions_per_hour"] is not None]
+    rated = [s for s in sessions if s["interruptions_per_hour"] is not None]
+    rates = [s["interruptions_per_hour"] for s in rated]
     if rates and statistics.mean(rates) > INTERRUPTION_RATE_CEILING:
-        findings.append(
-            f"Mean {statistics.mean(rates):.1f} interruptions/hour exceeds {INTERRUPTION_RATE_CEILING} — "
-            "the blocks are scheduled but not defended.")
+        worst = max(rated, key=lambda s: s["interruptions_per_hour"])
+        findings.append({"rule": "undefended-blocks",
+            "evidence": f"mean {statistics.mean(rates):.1f} interruptions/hour over {len(rates)} sessions "
+                        f"(ceiling {INTERRUPTION_RATE_CEILING}); worst {worst['date']} at {worst['interruptions_per_hour']}/h",
+            "fix": f"Move the block to the day's first or last slot and set status busy; "
+                   f"reschedule any block that passes {INTERRUPTION_RATE_CEILING}/h."})
 
-    drift = [s["completion"] for s in sessions if s["completion"] < 1.0]
-    if len(drift) / total > 0.5:
-        findings.append(
-            f"{len(drift)}/{total} sessions ran short of plan — either the plan is optimistic "
-            "or blocks are being cut into by adjacent commitments.")
+    planned = [s for s in sessions if s["completion"] is not None]
+    drift = [s for s in planned if s["completion"] < DRIFT_FLOOR]
+    if planned and len(drift) / len(planned) > 0.5:
+        ex = ", ".join(f"{s['date']} {s['actual_min']}/{s['planned_min']} min" for s in drift[:3])
+        findings.append({"rule": "plan-drift",
+            "evidence": f"{len(drift)}/{len(planned)} planned sessions delivered under {DRIFT_FLOOR:.0%} of plan, e.g. {ex}",
+            "fix": "Plan the next block at the median delivered length "
+                   f"({int(statistics.median(s['actual_min'] for s in planned))} min), not the aspiration."})
 
-    multi = sum(1 for s in sessions if len(s["artefacts"]) > 1)
-    if multi / total > 0.3:
-        findings.append(
-            f"{multi}/{total} sessions touched more than one artefact — the single-artefact rule "
-            "is the cheapest quality lever available; each extra artefact re-pays warmup.")
+    known = [s for s in sessions if s["artefacts"] is not None]
+    multi = [s for s in known if len(s["artefacts"]) > 1]
+    if known and len(multi) / len(known) > 0.3:
+        ex = "; ".join(f"{s['date']}: {', '.join(map(str, s['artefacts']))}" for s in multi[:2])
+        findings.append({"rule": "multi-artefact",
+            "evidence": f"{len(multi)}/{len(known)} sessions touched more than one artefact ({ex})",
+            "fix": "Write one artefact and its done-state the night before; park everything else in a list."})
 
     over = [w for w in weeks if w["total_min"] / max(w["days_active"], 1) > DAILY_CEILING_MIN]
     if over:
-        findings.append(
-            f"{len(over)} week(s) averaged over {DAILY_CEILING_MIN} min/day of deep work — "
-            "sustainable for a sprint, not a quarter; expect quality decay.")
+        findings.append({"rule": "over-ceiling",
+            "evidence": f"{', '.join(w['week'] for w in over)} averaged over {DAILY_CEILING_MIN} min per active day",
+            "fix": f"Cap deep work at {DAILY_CEILING_MIN} min/day and add a rest day the week after."})
 
     below = [w for w in weeks if w["pct_of_target"] < 0.7]
     if below:
-        findings.append(
-            f"{len(below)}/{len(weeks)} weeks fell below 70% of the {target}-min target.")
-    if not findings:
-        findings.append("No structural failures detected — volume, block length, and defence all hold.")
+        findings.append({"rule": "below-target",
+            "evidence": f"{', '.join(w['week'] + ' ' + format(w['pct_of_target'], '.0%') for w in below)} "
+                        f"of the {target}-min weekly target (floor 70%)",
+            "fix": f"If the target is aspirational, reset --weekly-target to your median week "
+                   f"({int(statistics.median(w['total_min'] for w in weeks))} min)."})
+    if tr["direction"] == "decaying":
+        findings.append({"rule": "decaying",
+            "evidence": f"weekly volume fell {abs(tr['change_pct']):.0%} (mean {tr['early_mean_min']} -> {tr['late_mean_min']} min)",
+            "fix": "Find what started booking the blocks in the weaker weeks and defend that slot first."})
     return findings
 
 
-def analyse(raw: List[Dict[str, Any]], target: int) -> Dict[str, Any]:
+def analyse(raw: List[Any], target: int) -> Dict[str, Any]:
     """Produce the full session-log report."""
     sessions = [normalise(s) for s in raw]
     weeks = weekly_rollup(sessions, target)
     total = sum(s["actual_min"] for s in sessions)
+    tr = trend(weeks)
+    findings = diagnose(sessions, weeks, target, tr)
     return {
+        "missing_fields": {
+            "planned_min": sum(1 for s in sessions if s["planned_min"] is None),
+            "interruptions": sum(1 for s in sessions if s["interruptions"] is None),
+            "artefact": sum(1 for s in sessions if s["artefacts"] is None),
+        },
         "sessions": len(sessions),
         "weeks": len(weeks),
         "total_min": total,
@@ -177,8 +226,10 @@ def analyse(raw: List[Dict[str, Any]], target: int) -> Dict[str, Any]:
         "viable_share": round(sum(1 for s in sessions if s["viable"]) / len(sessions), 2),
         "weekly_target_min": target,
         "weekly": weeks,
-        "trend": trend(weeks),
-        "findings": diagnose(sessions, weeks, target),
+        "trend": tr,
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
     }
 
 
@@ -187,7 +238,7 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    print(f"Deep-work sessions — {report['sessions']} sessions over {report['weeks']} weeks")
+    print(f"Deep-work sessions - {report['sessions']} sessions over {report['weeks']} weeks")
     print(f"Total {report['total_min']} min ({report['total_min'] / 60:.1f} h) | "
           f"median session {report['median_session_min']} min | "
           f"{report['viable_share']:.0%} at or above {MIN_VIABLE_BLOCK_MIN} min")
@@ -199,9 +250,18 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     tr = report["trend"]
     change = f"{tr['change_pct']:+.0%}" if tr["change_pct"] is not None else "n/a"
     print(f"\nTrend: {tr['direction'].upper()} ({change}) — {tr['note']}")
-    print("\nFindings:")
-    for finding in report["findings"]:
-        print(f"  - {finding}")
+    miss = {k: v for k, v in report["missing_fields"].items() if v}
+    if miss:
+        print("Not logged (excluded from the related checks): "
+              + ", ".join(f"{k} in {v} session(s)" for k, v in miss.items()))
+    print(f"Weekly target {report['weekly_target_min']} min (heuristic default unless --weekly-target is set)")
+    for f in report["findings"]:
+        print(f"\n[{f['rule']}] {f['evidence']}\n    fix: {f['fix']}")
+    if report["next_actions"]:
+        print("\nNext actions:")
+        for n, a in enumerate(report["next_actions"], 1):
+            print(f"  {n}. {a}")
+    print(f"\n{report['verdict']}")
 
 
 def main() -> None:
@@ -212,6 +272,7 @@ def main() -> None:
     parser.add_argument("--input", required=True, help="Path to the JSON session log")
     parser.add_argument("--weekly-target", type=int, default=DEFAULT_WEEKLY_TARGET_MIN, help=f"Weekly deep-work target in minutes (default: {DEFAULT_WEEKLY_TARGET_MIN})")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = parser.parse_args()
 
     try:
@@ -220,10 +281,12 @@ def main() -> None:
             raise FileNotFoundError(f"session log not found: {path}")
         if args.weekly_target <= 0:
             raise ValueError("--weekly-target must be positive")
-        output(analyse(load_sessions(path), args.weekly_target), args.format)
-    except (OSError, ValueError, KeyError, TypeError, statistics.StatisticsError, json.JSONDecodeError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        report = analyse(load_sessions(path), args.weekly_target)
+    except (OSError, ValueError, KeyError, TypeError, UnicodeDecodeError, statistics.StatisticsError, json.JSONDecodeError) as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        sys.exit(2)
+    output(report, args.format)
+    sys.exit(0 if not report["findings"] else 1)
 
 
 if __name__ == "__main__":

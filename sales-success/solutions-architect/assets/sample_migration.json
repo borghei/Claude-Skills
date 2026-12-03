@@ -1,0 +1,3 @@
+[{"name":"Initech web tier","source_platform":"Colo VMs","target_platform":"Managed cloud",
+"application_count":4,"infrastructure_type":"virtual","database_count":2,"architecture_style":"microservices",
+"compliance_requirements":"soc2","downtime_tolerance":"high","data_volume_gb":80}]

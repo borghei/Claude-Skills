@@ -1,0 +1,107 @@
+{
+  "organization": "Sound Corp",
+  "assessment_date": "2026-11-30",
+  "assessor": "Internal security team",
+  "functions": {
+    "GOVERN": {
+      "GV.OC": {
+        "score": 3,
+        "evidence": "GV.OC documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "GV.RM": {
+        "score": 4,
+        "evidence": "GV.RM documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "GV.RR": {
+        "score": 3,
+        "evidence": "GV.RR documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "GV.PO": {
+        "score": 4,
+        "evidence": "GV.PO documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "GV.OV": {
+        "score": 3,
+        "evidence": "GV.OV documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "GV.SC": {
+        "score": 4,
+        "evidence": "GV.SC documented, reviewed quarterly, evidence in GRC tool"
+      }
+    },
+    "IDENTIFY": {
+      "ID.AM": {
+        "score": 3,
+        "evidence": "ID.AM documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "ID.RA": {
+        "score": 4,
+        "evidence": "ID.RA documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "ID.IM": {
+        "score": 3,
+        "evidence": "ID.IM documented, reviewed quarterly, evidence in GRC tool"
+      }
+    },
+    "PROTECT": {
+      "PR.AA": {
+        "score": 3,
+        "evidence": "PR.AA documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "PR.AT": {
+        "score": 4,
+        "evidence": "PR.AT documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "PR.DS": {
+        "score": 3,
+        "evidence": "PR.DS documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "PR.PS": {
+        "score": 4,
+        "evidence": "PR.PS documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "PR.IR": {
+        "score": 3,
+        "evidence": "PR.IR documented, reviewed quarterly, evidence in GRC tool"
+      }
+    },
+    "DETECT": {
+      "DE.CM": {
+        "score": 3,
+        "evidence": "DE.CM documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "DE.AE": {
+        "score": 4,
+        "evidence": "DE.AE documented, reviewed quarterly, evidence in GRC tool"
+      }
+    },
+    "RESPOND": {
+      "RS.MA": {
+        "score": 3,
+        "evidence": "RS.MA documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "RS.AN": {
+        "score": 4,
+        "evidence": "RS.AN documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "RS.CO": {
+        "score": 3,
+        "evidence": "RS.CO documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "RS.MI": {
+        "score": 4,
+        "evidence": "RS.MI documented, reviewed quarterly, evidence in GRC tool"
+      }
+    },
+    "RECOVER": {
+      "RC.RP": {
+        "score": 3,
+        "evidence": "RC.RP documented, reviewed quarterly, evidence in GRC tool"
+      },
+      "RC.CO": {
+        "score": 4,
+        "evidence": "RC.CO documented, reviewed quarterly, evidence in GRC tool"
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "secrets": [
+    {
+      "name": "prod-database-root",
+      "classification": "critical",
+      "secret_type": "database",
+      "owner": "dba-team",
+      "last_rotated": "2026-11-20",
+      "compliance_tags": [
+        "soc2"
+      ]
+    },
+    {
+      "name": "api-gateway-key",
+      "classification": "high",
+      "secret_type": "api-key",
+      "owner": "platform-team",
+      "last_rotated": "2026-11-01",
+      "auto_rotation": true
+    },
+    {
+      "name": "tls-wildcard-cert",
+      "classification": "high",
+      "secret_type": "certificate",
+      "owner": "infra-team",
+      "last_rotated": "2026-09-01"
+    }
+  ]
+}

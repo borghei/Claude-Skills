@@ -1,10 +1,11 @@
 ---
 name: competitor-alternatives
 description: >
-  Create competitor comparison and alternative pages for SEO and sales
-  enablement. Use when building alternative pages, vs pages, or
-  competitor-vs-competitor pages, planning comparison content, or managing
-  competitor data.
+  Plan, write and check competitor comparison and alternative pages for SEO
+  and sales enablement; includes a page planner, a profile freshness tracker
+  and a page checker. Use when building alternative or vs pages, deciding which
+  competitor pages to write first, auditing a draft comparison page, or
+  keeping competitor data current.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -323,7 +324,7 @@ Be explicit about ideal customer for each option:
 - Title tag: "[Your Product] vs [Competitor]: Detailed Comparison [Year]"
 - Meta description: Summarize the key difference and who each is best for
 - H1: Match the primary keyword
-- Schema: Consider FAQPage schema for comparison questions
+- FAQ: add a visible FAQ section (FAQ rich results were retired for most sites, so do not rely on FAQPage schema for a SERP feature)
 
 ### Internal Linking
 
@@ -399,50 +400,60 @@ Be explicit about ideal customer for each option:
 
 ## Tool Reference
 
+Run from the skill folder. All tools: standard library only, no network, `--format text|json` (`--json` is a legacy alias). Samples live in `assets/`; `assets/contract.json` lists the runs the contract checker executes.
+
+### Exit codes (all three tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (checker/tracker) or plan produced (planner) |
+| 1 | Findings you must act on (checker, tracker) |
+| 2 | Unusable input: missing/unreadable file, empty page, bad JSON, no profiles. One-line `BLOCKED: ...` message |
+
 ### 1. comparison_page_planner.py
 
-**Purpose:** Generate a prioritized comparison page plan from competitor data with keyword targets and estimated search volume.
+Plans 3 pages per competitor (singular alternative, plural alternatives, you-vs-competitor) with slugs and keywords, ranked by a heuristic from the fields you supply. Missing fields are reported under "Data gaps", never scored as zero or defaulted.
 
 ```bash
-python scripts/comparison_page_planner.py competitors.json
-python scripts/comparison_page_planner.py competitors.json --json
+python3 scripts/comparison_page_planner.py assets/competitors_sound.json --brand "Acme"
+python3 scripts/comparison_page_planner.py competitors.json --brand "Acme" --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `competitors.json` | Yes | JSON file with competitor names and search volume estimates |
-| `--json` | No | Output results as JSON |
-| `--brand` | No | Your brand name for URL slug generation (default: "your-product") |
+Input: `{"competitors": [{"name": "...", "deal_frequency": 14, "threat_level": "critical|high|medium|low", "estimated_search_volume": {"singular_alternative": 1900, "plural_alternatives": 2400, "vs_page": 700}}]}`. `--brand` is required. Weights (3 x deals, threat points 20/15/8/2, volume/100, three competitors per phase) are an internal heuristic, not a forecast; supply your own search volumes from a keyword tool.
 
 ### 2. competitor_data_tracker.py
 
-**Purpose:** Track and manage centralized competitor data files with staleness detection and update reminders.
+Checks a directory of profile JSON files (required: name, website, positioning, pricing, features, strengths, weaknesses, best_for, not_ideal_for, last_verified) for missing fields, bad or future dates and staleness.
 
 ```bash
-python scripts/competitor_data_tracker.py competitor_profiles/
-python scripts/competitor_data_tracker.py competitor_profiles/ --json
-python scripts/competitor_data_tracker.py competitor_profiles/ --stale-days 60
+python3 scripts/competitor_data_tracker.py assets/profiles_flawed --today 2026-12-03
+python3 scripts/competitor_data_tracker.py competitor_profiles/ --stale-days 30 --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `competitor_profiles/` | Yes | Directory containing competitor profile JSON files |
-| `--json` | No | Output results as JSON |
-| `--stale-days` | No | Number of days before data is considered stale (default: 90) |
+`--stale-days` defaults to 90 (heuristic; verify pricing monthly). `--today YYYY-MM-DD` makes runs reproducible.
 
 ### 3. comparison_content_scorer.py
 
-**Purpose:** Score existing comparison page content against quality and SEO best practices.
+Reads a real page (`.md`, `.html`, `.txt`) and checks about 25 rules: honesty (competitor strengths, own limitations, disparaging words, unsourced superlatives), depth (TL;DR, paragraphs, pricing, migration, scenarios), SEO (keyword in H1/title/meta, FAQ, last-updated), trust (attributed quotes with a number, sources), conversion (CTA near the top, repeated, risk reversal). Each finding quotes what it found and gives a fix. No score or grade: these are internal heuristics.
 
 ```bash
-python scripts/comparison_content_scorer.py page_content.json
-python scripts/comparison_content_scorer.py page_content.json --json
+python3 scripts/comparison_content_scorer.py assets/flawed_page.md --competitor "Northwind CRM"
+python3 scripts/comparison_content_scorer.py page.html --competitor "Acme" --keyword "acme alternative" --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `page_content.json` | Yes | JSON file with comparison page content and metadata |
-| `--json` | No | Output results as JSON |
+Real output (excerpt, `assets/flawed_page.md`):
+
+```
+FIX 18 issues
+
+Read: 190 words, 1 headings, 4 paragraphs, 0 quotes, 0 links (flawed_page.md; competitor: Northwind CRM; keyword: Northwind CRM alternative)
+
+3. [aggressive-language] No disparaging language
+   Found: "...Why Northwind CRM is the worst Northwind CRM is terrible and..."
+   Fix: Replace 'worst' with a verifiable, dated statement, e.g. 'Support replies took 3 days in our March test (source: <link>)'.
+```
+
+`assets/sample_page_sound.md` returns `PASS` (exit 0). A file under 100 words exits 2.
 
 ---
 
@@ -450,8 +461,8 @@ python scripts/comparison_content_scorer.py page_content.json --json
 
 | Problem | Likely Cause | Solution |
 |---------|-------------|----------|
-| Comparison pages not ranking for target keywords | Thin content or poor on-page SEO | Add 1500+ words of paragraph content (not just tables); ensure H1 matches primary keyword; add FAQ with schema markup |
-| Pages rank but do not convert | Missing CTA or weak value proposition | Add CTA after every major section; include migration section and risk reversal (free trial, no CC); use comparison_content_scorer.py to audit |
+| Comparison pages not ranking for target keywords | Thin content or poor on-page SEO | Add paragraph content (the checker flags under 600 words or fewer than four 30+ word paragraphs; an internal heuristic) rather than just tables; ensure H1 matches the primary keyword; add an FAQ section |
+| Pages rank but do not convert | Missing CTA or weak value proposition | Add CTA after every major section; include migration section and risk reversal (free trial, no CC); run comparison_content_scorer.py on the page to audit |
 | Competitor data becomes outdated quickly | No update process in place | Use competitor_data_tracker.py with --stale-days 30 for pricing, 90 for features; assign ownership for monthly checks |
 | Sales team does not use comparison content | Pages are too marketing-focused | Create sales-specific versions with objection handling, landmine questions, and talk tracks; test with 3 reps before publishing |
 | Legal pushback on competitor claims | Unverifiable or aggressive claims | Cite public sources for every claim; use "as of [date]" qualifiers; acknowledge competitor strengths honestly |
@@ -461,8 +472,7 @@ python scripts/comparison_content_scorer.py page_content.json --json
 
 ## Success Criteria
 
-- Comparison pages ranking on page 1 for "[competitor] alternative" within 6 months
-- Each comparison page converts at 3%+ (visitor to CTA click)
+- Targets to set from your own baseline (no industry benchmark is claimed here): page-1 ranking for "[competitor] alternative", and a visitor-to-CTA-click rate you track per page
 - All competitor data verified within the last 90 days (use competitor_data_tracker.py)
 - Pages include honest "Who [Competitor] is best for" section (builds trust, reduces bounce)
 - At least 1 customer testimonial from a switcher per comparison page
@@ -476,7 +486,7 @@ python scripts/comparison_content_scorer.py page_content.json --json
 - **In scope:** Comparison page content strategy, SEO optimization, competitor data management, content quality scoring, page planning and prioritization
 - **Out of scope:** Primary competitive intelligence gathering (use competitive-teardown), paid advertising strategy, design/development of pages
 - **Legal constraint:** All claims must be verifiable from public sources; avoid disparaging competitors; include "as of [date]" for factual claims
-- **SEO timeline:** Comparison pages typically take 3-6 months to rank; plan for long-term investment
+- **SEO timeline:** ranking takes months and is not guaranteed; measure your own pages instead of assuming a timeline
 - **Maintenance cost:** Each competitor page requires ongoing updates; budget for quarterly refreshes
 
 ---

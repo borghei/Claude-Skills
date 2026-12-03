@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """
-stakeholder_analyzer.py — Audit a stakeholder map for completeness,
-blocker plans, HP/LI engagement, and quadrant balance.
+stakeholder_analyzer.py - Audit a stakeholder map for completeness, blocker
+plans, cadence/owner by quadrant, and missing decision-makers.
 
-Stdlib only. JSON or markdown output.
+Stdlib only. Heuristics are internal rules of this skill (power/interest >= 4
+is "high"; cadence thresholds per quadrant), not external benchmarks.
 
 Usage:
-    python3 stakeholder_analyzer.py --input stakeholders.json
-    python3 stakeholder_analyzer.py --input stakeholders.json --format markdown
+    python3 stakeholder_analyzer.py stakeholders.json
+    python3 stakeholder_analyzer.py --input stakeholders.json --format json
+
+Exit codes: 0 no fail/warn findings, 1 findings, 2 unusable input.
 
 Input schema:
 {
@@ -15,13 +18,10 @@ Input schema:
   "as_of": "2026-05-27",
   "stakeholders": [
       {
-          "name": "Mary",
-          "title": "VP IT",
-          "role": "Economic buyer",       # buyer|user|approver|champion|veto|...
-          "power": 5,                      # 1-5
-          "interest": 5,                   # 1-5
-          "support": "champion",           # champion|supporter|neutral|skeptic|blocker
-          "engagement_cadence": "weekly",
+          "name": "Mary", "title": "VP IT",
+          "power": 5, "interest": 5,        # integers 1-5, required
+          "support": "champion",            # champion|supporter|neutral|skeptic|blocker
+          "engagement_cadence": "weekly",   # daily|weekly|bi-weekly|monthly|quarterly
           "engagement_owner": "AE",
           "blocker_conversion_plan_present": true   # for blockers/skeptics
       }
@@ -33,14 +33,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+SUPPORT_VALUES = ["champion", "supporter", "neutral", "skeptic", "blocker"]
+CADENCES = ["daily", "weekly", "bi-weekly", "monthly", "quarterly"]
+TIGHT = {"daily", "weekly", "bi-weekly", "biweekly"}
+MONTHLY_OR_TIGHTER = TIGHT | {"monthly"}
 
-SUPPORT_VALUES = {"champion", "supporter", "neutral", "skeptic", "blocker"}
+
+class InputError(Exception):
+    pass
 
 
 @dataclass
@@ -48,196 +55,201 @@ class Issue:
     severity: str
     stakeholder: str
     message: str
+    fix: str
 
 
 def quadrant_of(power: int, interest: int) -> str:
-    """Return MC (Manage Closely), KS (Keep Satisfied), KI (Keep Informed), M (Monitor)."""
-    p_high = power >= 4
-    i_high = interest >= 4
+    p_high, i_high = power >= 4, interest >= 4
     if p_high and i_high:
         return "manage_closely"
-    if p_high and not i_high:
+    if p_high:
         return "keep_satisfied"
-    if not p_high and i_high:
+    if i_high:
         return "keep_informed"
     return "monitor"
 
 
-def check_stakeholder(s: dict[str, Any]) -> list[Issue]:
-    issues = []
-    name = s.get("name", "(unnamed)")
-    power = int(s.get("power", 0) or 0)
-    interest = int(s.get("interest", 0) or 0)
-    support = (s.get("support") or "").lower()
+def rating(s: dict[str, Any], key: str) -> int | None:
+    v = s.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) \
+            or not math.isfinite(v) or int(v) != v:
+        return None
+    return int(v)
 
-    if not name or name == "(unnamed)":
-        issues.append(Issue("fail", name, "stakeholder has no name"))
-    if power < 1 or power > 5:
-        issues.append(Issue("warn", name, f"power={power} not in 1-5"))
-    if interest < 1 or interest > 5:
-        issues.append(Issue("warn", name, f"interest={interest} not in 1-5"))
+
+def check_stakeholder(s: dict[str, Any]) -> tuple[list[Issue], str | None]:
+    issues: list[Issue] = []
+    name = str(s.get("name") or "").strip()
+    label = name or "(unnamed)"
+    if not name:
+        issues.append(Issue("fail", label, "stakeholder has no name",
+                            "Add a \"name\" (a person or a named role) to this entry."))
+    power, interest = rating(s, "power"), rating(s, "interest")
+    for key, val in (("power", power), ("interest", interest)):
+        if val is None or not 1 <= val <= 5:
+            issues.append(Issue("warn", label,
+                f"{key}={s.get(key)!r} is missing or not an integer 1-5; not placed on the map",
+                f"Set \"{key}\" to a whole number 1-5."))
+    support = str(s.get("support") or "").lower()
     if support not in SUPPORT_VALUES:
-        issues.append(Issue("warn", name, f"support='{support}' invalid"))
+        issues.append(Issue("warn", label,
+            f"support={s.get('support')!r} is not one of {', '.join(SUPPORT_VALUES)}",
+            f"Set \"support\" to one of: {', '.join(SUPPORT_VALUES)}."))
 
-    quad = quadrant_of(power, interest)
-
-    # Engagement check by quadrant
-    cadence = (s.get("engagement_cadence") or "").lower()
-    owner = s.get("engagement_owner", "")
+    placed = power is not None and interest is not None and 1 <= power <= 5 and 1 <= interest <= 5
+    quad = quadrant_of(power, interest) if placed else None
+    cadence = str(s.get("engagement_cadence") or "").lower()
+    owner = str(s.get("engagement_owner") or "").strip()
 
     if quad == "manage_closely":
-        if cadence not in ("daily", "weekly", "bi-weekly", "biweekly"):
-            issues.append(Issue("warn", name,
-                f"Manage-Closely stakeholder needs weekly-or-tighter cadence (current: {cadence or 'none'})"))
+        if cadence not in TIGHT:
+            issues.append(Issue("warn", label,
+                f"Manage-Closely (power {power}, interest {interest}) needs bi-weekly or tighter; cadence is {cadence or 'missing'}",
+                f"Set \"engagement_cadence\": \"weekly\" and book the recurring 1:1 with {label}."))
         if not owner:
-            issues.append(Issue("warn", name,
-                "Manage-Closely stakeholder has no engagement owner"))
+            issues.append(Issue("warn", label, "Manage-Closely stakeholder has no engagement_owner",
+                                f"Name one person who owns the relationship with {label}."))
     elif quad == "keep_satisfied":
-        if cadence not in ("monthly", "bi-weekly", "biweekly", "weekly"):
-            issues.append(Issue("warn", name,
-                f"Keep-Satisfied (HP/LI) needs monthly-or-tighter cadence — risk of sleeping-authority surprise (current: {cadence or 'none'})"))
+        if cadence not in MONTHLY_OR_TIGHTER:
+            issues.append(Issue("warn", label,
+                f"Keep-Satisfied (power {power}, interest {interest}) needs monthly or tighter; cadence is {cadence or 'missing'} (sleeping-authority risk)",
+                f"Set \"engagement_cadence\": \"monthly\" and schedule a five-minute pre-brief with {label}."))
+        if not owner:
+            issues.append(Issue("warn", label, "Keep-Satisfied stakeholder has no engagement_owner (sleeping-authority risk)",
+                                f"Name one person who owns the monthly pre-brief with {label}."))
 
-    # Blocker/skeptic must have conversion plan
-    if support in ("blocker", "skeptic"):
-        if not s.get("blocker_conversion_plan_present"):
-            # A powerful blocker with no plan is the classic way initiatives die late: gate on it.
-            sev = "fail" if support == "blocker" and power >= 4 else "warn"
-            issues.append(Issue(sev, name,
-                f"{support} has no conversion plan — convert, neutralize, or out-vote"))
-
-    return issues
+    if support in ("blocker", "skeptic") and not s.get("blocker_conversion_plan_present"):
+        sev = "fail" if support == "blocker" and power is not None and power >= 4 else "warn"
+        issues.append(Issue(sev, label,
+            f"{support} (power {power}) has no conversion plan",
+            f"Write the plan for {label}: their real objection, the evidence that could move them, who they listen to, "
+            "and convert / neutralise / out-vote; then set \"blocker_conversion_plan_present\": true."))
+    return issues, quad
 
 
 def analyze(state: dict[str, Any]) -> dict[str, Any]:
-    stakeholders = state.get("stakeholders") or []
-    all_issues: list[Issue] = []
-    if not stakeholders:
-        all_issues.append(Issue("fail", "(initiative)", "no stakeholders listed"))
-    for s in stakeholders:
-        all_issues.extend(check_stakeholder(s))
+    raw = state.get("stakeholders")
+    if not isinstance(raw, list) or not raw:
+        raise InputError("\"stakeholders\" must be a non-empty list")
+    if not all(isinstance(s, dict) for s in raw):
+        raise InputError("every entry in \"stakeholders\" must be an object")
 
-    # Quadrant distribution
-    by_quadrant: dict[str, list[dict[str, Any]]] = {
-        "manage_closely": [], "keep_satisfied": [],
-        "keep_informed": [], "monitor": [],
-    }
-    by_support = Counter()
-    for s in stakeholders:
-        q = quadrant_of(int(s.get("power", 0)), int(s.get("interest", 0)))
-        by_quadrant[q].append(s)
-        by_support[(s.get("support") or "").lower()] += 1
+    issues: list[Issue] = []
+    by_quadrant: dict[str, list[str]] = {"manage_closely": [], "keep_satisfied": [], "keep_informed": [], "monitor": []}
+    unplaced: list[str] = []
+    by_support: Counter = Counter()
+    hp_blockers = 0
+    for idx, s in enumerate(raw, 1):
+        found, quad = check_stakeholder(s)
+        issues.extend(found)
+        nm = str(s.get("name") or "").strip() or f"(unnamed #{idx})"
+        if quad:
+            by_quadrant[quad].append(nm)
+        else:
+            unplaced.append(nm)
+        by_support[str(s.get("support") or "missing").lower()] += 1
+        p = rating(s, "power")
+        if str(s.get("support") or "").lower() == "blocker" and p is not None and p >= 4:
+            hp_blockers += 1
 
-    # Initiative-level checks
-    blockers = [s for s in stakeholders if (s.get("support") or "").lower() == "blocker"]
-    skeptics = [s for s in stakeholders if (s.get("support") or "").lower() == "skeptic"]
-    high_power_blockers = [
-        s for s in blockers if int(s.get("power", 0)) >= 4
-    ]
-    if high_power_blockers:
-        all_issues.append(Issue("warn", "(initiative)",
-            f"{len(high_power_blockers)} high-power blocker(s) — explicit conversion required"))
-
-    keep_satisfied = by_quadrant["keep_satisfied"]
-    if keep_satisfied:
-        without_plan = [s for s in keep_satisfied if not s.get("engagement_owner")]
-        if without_plan:
-            all_issues.append(Issue("warn", "(initiative)",
-                f"{len(without_plan)} HP/LI stakeholder(s) without engagement plan — sleeping-authority risk"))
-
+    if hp_blockers:
+        issues.append(Issue("warn", "(initiative)", f"{hp_blockers} high-power blocker(s) on the map",
+            "Convert, neutralise or out-vote each one before the decision date; do not route around legal, security or finance approvers."))
     if not by_quadrant["manage_closely"]:
-        all_issues.append(Issue("warn", "(initiative)",
-            "no Manage-Closely stakeholders identified — verify the initiative has clear decision-makers"))
+        issues.append(Issue("warn", "(initiative)", "no Manage-Closely stakeholder (power >= 4 and interest >= 4)",
+            "Name the decision-maker or sponsor and rate them power 4-5 / interest 4-5, or confirm none exists."))
+    if len(raw) < 5 and "major" in str(state.get("initiative") or "").lower():
+        issues.append(Issue("info", "(initiative)",
+            f"only {len(raw)} stakeholders for an initiative labelled \"major\" (internal heuristic: fewer than 5 is thin)",
+            "Walk the list: sponsor, approvers/veto holders (legal, security, finance), implementers, users, external parties."))
 
-    if len(stakeholders) < 5 and "major" in (state.get("initiative") or "").lower():
-        all_issues.append(Issue("info", "(initiative)",
-            f"only {len(stakeholders)} stakeholders for what looks like a major initiative — likely incomplete"))
-
-    sev = {"fail": 0, "warn": 0, "info": 0}
-    for i in all_issues:
-        sev[i.severity] += 1
-
+    sev = Counter(i.severity for i in issues)
+    counts = {k: sev.get(k, 0) for k in ("fail", "warn", "info")}
+    order = {"fail": 0, "warn": 1, "info": 2}
+    ranked = sorted(issues, key=lambda i: order[i.severity])
+    next_actions = [i.fix for i in ranked if i.severity != "info"][:3]
+    exit_code = 1 if counts["fail"] or counts["warn"] else 0
+    verdict = "PASS" if exit_code == 0 else f"FIX {counts['fail'] + counts['warn']} issues"
     return {
+        "verdict": verdict,
         "initiative": state.get("initiative", ""),
         "as_of": state.get("as_of", ""),
-        "stakeholder_count": len(stakeholders),
-        "by_quadrant": {q: [s.get("name") for s in v] for q, v in by_quadrant.items()},
+        "read": {"stakeholders": len(raw), "placed_on_map": len(raw) - len(unplaced), "unplaced": unplaced},
+        "by_quadrant": by_quadrant,
         "by_support_count": dict(by_support),
-        "high_power_blockers_count": len(high_power_blockers),
-        "severity_counts": sev,
-        "issues": [
-            {"severity": i.severity, "stakeholder": i.stakeholder, "message": i.message}
-            for i in all_issues
-        ],
+        "high_power_blockers_count": hp_blockers,
+        "severity_counts": counts,
+        "issues": [i.__dict__ for i in ranked],
+        "next_actions": next_actions,
+        "exit_code": exit_code,
     }
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Stakeholder Map Audit — {report.get('initiative','')}\n")
-    lines.append(f"_as of {report['as_of']} | {report['stakeholder_count']} stakeholders_\n")
-    lines.append("## By quadrant")
-    for q, names in report["by_quadrant"].items():
-        lines.append(f"- **{q}**: {', '.join(names) if names else '(none)'}")
-    lines.append("")
-    lines.append("## By support")
-    for s, c in report["by_support_count"].items():
-        lines.append(f"- {s}: {c}")
-    lines.append(f"\n**High-power blockers:** {report['high_power_blockers_count']}\n")
-    sc = report["severity_counts"]
-    lines.append(f"**Severity:** fail {sc['fail']} | warn {sc['warn']} | info {sc['info']}\n")
-    sev_order = {"fail": 0, "warn": 1, "info": 2}
-    sorted_issues = sorted(report["issues"], key=lambda i: sev_order.get(i["severity"], 9))
-    lines.append("## Issues")
-    if not sorted_issues:
-        lines.append("_No issues detected._")
+def render_text(r: dict[str, Any]) -> str:
+    L = [f"# Stakeholder Map Audit: {r['initiative'] or '(no initiative named)'}", "",
+         f"Read {r['read']['stakeholders']} stakeholders, {r['read']['placed_on_map']} placed on the map"
+         + (f", unplaced: {', '.join(r['read']['unplaced'])}" if r['read']['unplaced'] else "")
+         + (f" (as of {r['as_of']})" if r['as_of'] else ""), "", "## By quadrant"]
+    for q, names in r["by_quadrant"].items():
+        L.append(f"- **{q}**: {', '.join(names) if names else '(none)'}")
+    L += ["", "## By support"] + [f"- {k}: {v}" for k, v in r["by_support_count"].items()]
+    sc = r["severity_counts"]
+    L += ["", f"Severity: fail {sc['fail']} | warn {sc['warn']} | info {sc['info']}", "", "## Findings"]
+    if not r["issues"]:
+        L.append("_No findings._")
     else:
-        lines.append("| Severity | Stakeholder | Message |")
-        lines.append("|----------|-------------|---------|")
-        for i in sorted_issues:
-            lines.append(f"| {i['severity']} | {i['stakeholder']} | {i['message']} |")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Audit a stakeholder map",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of stakeholders")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+        L += ["| Severity | Stakeholder | Finding | Fix |", "|---|---|---|---|"]
+        for i in r["issues"]:
+            L.append(f"| {i['severity']} | {i['stakeholder']} | {i['message']} | {i['fix']} |")
+    if r["next_actions"]:
+        L += ["", "## Next actions"] + [f"{n}. {a}" for n, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Audit a stakeholder map (JSON). Exit 0 clean, 1 findings, 2 unusable input.",
+                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    p.add_argument("path", nargs="?", help="stakeholder map JSON")
+    p.add_argument("--input", help="stakeholder map JSON (same as positional)")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text",
+                   help="text (markdown) or json; 'markdown' is an alias for text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file")
+    args = p.parse_args()
+
+    src = args.input or args.path
+    if not src:
+        print("error: give a stakeholder JSON file (positional or --input)", file=sys.stderr)
+        return 2
     try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        state = json.loads(Path(src).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"error: cannot read {src}: {e}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
+        print(f"error: {src} is not valid JSON: {e}", file=sys.stderr)
         return 2
-
     if not isinstance(state, dict):
-        print("error: top level must be a JSON object (see the schema in --help)", file=sys.stderr)
+        print("error: top level must be a JSON object with a \"stakeholders\" list (see --help)", file=sys.stderr)
         return 2
     try:
         report = analyze(state)
-    except (AttributeError, TypeError, KeyError, ValueError) as e:
-        print(f"error: unexpected input shape ({type(e).__name__}: {e})", file=sys.stderr)
+    except InputError as e:
+        print(f"error: {e} (see schema in --help)", file=sys.stderr)
         return 2
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
+    as_json = args.json or args.format == "json"
+    out = json.dumps(report, indent=2) if as_json else render_text(report)
     if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
+        try:
+            Path(args.output).write_text(out + "\n", encoding="utf-8")
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    # Gate: 1 when any finding has severity "fail", else 0.
-    return 1 if report.get("severity_counts", {}).get("fail") else 0
+    return report["exit_code"]
 
 
 if __name__ == "__main__":

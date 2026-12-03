@@ -61,6 +61,7 @@ class DockerfileAnalyzer:
 
     SENSITIVE_PATTERNS = [
         (r"(?i)(password|passwd|secret|token|api_key|apikey)\s*=", "Potential secret in ENV or ARG"),
+        (r"://[^/\s:@]+:[^@\s]+@", "Credentials embedded in a URL"),
         (r"COPY.*\.(env|pem|key|crt|p12|pfx)", "Sensitive file copied into image"),
         (r"curl.*\|.*sh", "Piping curl to shell is risky"),
         (r"wget.*\|.*sh", "Piping wget to shell is risky"),
@@ -69,11 +70,42 @@ class DockerfileAnalyzer:
     def __init__(self, content: str, security_only: bool = False, context_dir: Path = Path(".")):
         self.content = content
         self.context_dir = context_dir  # build context: where .dockerignore must live
-        self.lines = content.strip().split("\n")
+        self.lines = self._logical_lines(content)
         self.findings: List[Finding] = []
         self.stages: List[StageInfo] = []
         self.security_only = security_only
         self._parse_stages()
+
+    @staticmethod
+    def _logical_lines(content: str) -> List[str]:
+        """Join backslash continuations; keep one entry per physical line so numbers stay true.
+
+        The joined text sits on the first physical line of the instruction; continuation lines
+        become empty strings (skipped by every check)."""
+        out: List[str] = []
+        buf = ""
+        start = None
+        for raw in content.replace("\r\n", "\n").split("\n"):
+            stripped = raw.strip()
+            if buf == "" and (stripped.startswith("#") or not stripped):
+                out.append(raw)
+                continue
+            if start is None:
+                start = len(out)
+                out.append("")
+            else:
+                out.append("")
+            if stripped.startswith("#"):  # comment inside a continued instruction
+                continue
+            if stripped.endswith("\\"):
+                buf += stripped[:-1].rstrip() + " "
+            else:
+                out[start] = buf + stripped
+                buf = ""
+                start = None
+        if start is not None:
+            out[start] = buf.strip()
+        return out
 
     def _parse_stages(self):
         """Parse multi-stage build information."""
@@ -160,8 +192,11 @@ class DockerfileAnalyzer:
                 continue
             upper = stripped.upper()
 
-            if upper.startswith("USER ") and not upper.startswith("USER ROOT"):
-                has_user = True
+            if upper.startswith("FROM "):
+                has_user = False  # only the last stage ships; USER must be set there
+                has_healthcheck = False
+            if upper.startswith("USER "):
+                has_user = not re.match(r"USER\s+(root|0)(:|\s|$)", stripped, re.I)
 
             if upper.startswith("HEALTHCHECK "):
                 has_healthcheck = True
@@ -175,7 +210,7 @@ class DockerfileAnalyzer:
                         line=i,
                         instruction=stripped[:80],
                         message=msg,
-                        recommendation="Use Docker secrets, build args, or runtime environment variables instead.",
+                        recommendation="Remove the literal: pass it at runtime (docker run -e / env_file / orchestrator secret), or for build time use RUN --mount=type=secret,id=NAME. Build ARG/ENV values stay in image history.",
                     ))
 
             # Check for ADD with URL (prefer COPY or curl)
@@ -207,7 +242,7 @@ class DockerfileAnalyzer:
                 category="security",
                 line=0,
                 instruction="(global)",
-                message="No USER instruction found. Container will run as root.",
+                message="No non-root USER in the final stage. Container will run as root.",
                 recommendation="Add 'RUN addgroup -S app && adduser -S app -G app' and 'USER app' before CMD/ENTRYPOINT.",
             ))
 
@@ -367,32 +402,55 @@ def format_json(findings: List[Finding], stages: List[StageInfo]) -> str:
     }, indent=2)
 
 
+def verdict(findings: List[Finding]) -> str:
+    n = sum(1 for f in findings if f.severity in ("critical", "warning"))
+    if n:
+        return f"FIX {n} issue{'s' if n != 1 else ''} (critical or warning)"
+    return "PASS"
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Analyze Dockerfiles for best practices, security, and optimization."
-    )
-    parser.add_argument("--file", "-f", required=True, help="Path to Dockerfile")
+        description="Analyze Dockerfiles for best practices, security, and optimization. "
+                    "Exit 0 = no critical/warning finding, 1 = findings to fix, 2 = unusable input.")
+    parser.add_argument("dockerfile", nargs="?", help="Path to Dockerfile (or use --file)")
+    parser.add_argument("--file", "-f", dest="file", help="Path to Dockerfile")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--security-only", action="store_true", help="Only report security findings")
     args = parser.parse_args()
 
-    path = Path(args.file)
-    if not path.exists():
-        print(f"Error: File not found: {args.file}", file=sys.stderr)
+    target = args.file or args.dockerfile
+    if not target:
+        print("Error: give a Dockerfile path (positional or --file).", file=sys.stderr)
+        sys.exit(2)
+    path = Path(target)
+    if not path.is_file():
+        print(f"Error: not a readable file: {target}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        content = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"Error: cannot read {target} as UTF-8 text ({exc.__class__.__name__}).", file=sys.stderr)
         sys.exit(2)
 
-    content = path.read_text()
-    analyzer = DockerfileAnalyzer(content, security_only=args.security_only, context_dir=path.parent)
+    analyzer = DockerfileAnalyzer(content, security_only=args.security_only, context_dir=path.resolve().parent)
+    if not analyzer.stages:
+        print(f"Error: {target} has no FROM instruction; it is not a Dockerfile.", file=sys.stderr)
+        sys.exit(2)
     findings = analyzer.analyze()
+    v = verdict(findings)
 
-    if args.format == "json":
-        print(format_json(findings, analyzer.stages))
+    if args.format == "json" or args.json:
+        out = json.loads(format_json(findings, analyzer.stages))
+        out["verdict"] = v
+        out["lines_read"] = len(analyzer.lines)
+        print(json.dumps(out, indent=2))
     else:
         print(format_text(findings, analyzer.stages))
+        print(v)
 
-    # Exit with non-zero if critical findings
-    if any(f.severity == "critical" for f in findings):
-        sys.exit(1)
+    sys.exit(0 if v == "PASS" else 1)
 
 
 if __name__ == "__main__":

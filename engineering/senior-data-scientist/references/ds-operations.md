@@ -34,9 +34,9 @@ All three tools use the Python standard library only, make no network calls, and
 
 **Usage:**
 ```bash
-python scripts/experiment_designer.py --baseline 0.10 --mde 0.02
-python scripts/experiment_designer.py --input assets/experiment_design.json
-python scripts/experiment_designer.py --metric mean --baseline 42 --std-dev 30 --mde 0.05 --mde-type relative --daily-traffic 8000
+python3 scripts/experiment_designer.py --baseline 0.10 --mde 0.02
+python3 scripts/experiment_designer.py --input assets/experiment_design.json
+python3 scripts/experiment_designer.py --metric mean --baseline 42 --std-dev 30 --mde 0.05 --mde-type relative --daily-traffic 8000
 ```
 
 **Flags/Parameters:**
@@ -86,8 +86,8 @@ Experiment design - checkout-button-color
 
 **Usage:**
 ```bash
-python scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv
-python scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned --output features/
+python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv
+python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned --output features/
 ```
 
 **Flags/Parameters:**
@@ -158,9 +158,9 @@ Feature plan:
 
 **Usage:**
 ```bash
-python scripts/model_evaluation_suite.py --input assets/predictions_sample.csv
-python scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --target actual --folds 5 --config assets/eval_thresholds.json
-python scripts/model_evaluation_suite.py --input assets/regression_sample.csv --task regression
+python3 scripts/model_evaluation_suite.py --input assets/predictions_sample.csv
+python3 scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --target actual --folds 5 --config assets/eval_thresholds.json
+python3 scripts/model_evaluation_suite.py --input assets/regression_sample.csv --task regression
 ```
 
 **Flags/Parameters:**

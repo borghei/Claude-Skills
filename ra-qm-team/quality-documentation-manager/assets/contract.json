@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/document_validator.py", "args": ["assets/sound_document.json"], "exit": 0},
+    {"tool": "scripts/document_validator.py", "args": ["assets/flawed_document.json"], "exit": 1},
+    {"tool": "scripts/document_validator.py", "args": ["assets/malformed_document.json"], "exit": 2},
+    {"tool": "scripts/document_validator.py", "args": ["assets/flawed_document.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

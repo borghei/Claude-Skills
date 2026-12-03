@@ -1,0 +1,23 @@
+{
+  "as_of": "2026-07-21",
+  "currency": "USD",
+  "headcount": 200,
+  "tools": [
+    {"name": "Harbor CRM", "category": "crm", "annual_cost": 60000,
+     "seats_purchased": 50, "seats_assigned": 49, "seats_active_30d": 46,
+     "renewal_date": "2027-05-01", "term_months": 12, "auto_renew": true,
+     "notice_period_days": 30, "criticality": "critical", "has_alternative": false},
+    {"name": "Lantern Chat", "category": "chat", "annual_cost": 24000,
+     "seats_purchased": 200, "seats_assigned": 198, "seats_active_30d": 185,
+     "renewal_date": "2027-04-15", "term_months": 12, "auto_renew": true,
+     "notice_period_days": 30, "criticality": "critical", "has_alternative": true},
+    {"name": "Ironclad Vault", "category": "security", "annual_cost": 18000,
+     "seats_purchased": 200, "seats_assigned": 200, "seats_active_30d": 192,
+     "renewal_date": "2027-06-30", "term_months": 12, "auto_renew": false,
+     "notice_period_days": 60, "criticality": "critical", "has_alternative": false},
+    {"name": "Tally Books", "category": "finance", "annual_cost": 12000,
+     "seats_purchased": 10, "seats_assigned": 10, "seats_active_30d": 9,
+     "renewal_date": "2027-03-31", "term_months": 12, "auto_renew": true,
+     "notice_period_days": 30, "criticality": "core", "has_alternative": true}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "campaign": "Spring promo (sound sample)",
+  "assets": [
+    {
+      "id": "hero-video",
+      "title": "Launch video with AI-generated city scene, labelled on screen",
+      "type": "video",
+      "channel": "youtube",
+      "ai_involvement": "generated",
+      "realistic": true,
+      "depicts_real_people": false,
+      "regions": [
+        "EU"
+      ],
+      "is_paid_ad": true,
+      "disclosures_present": [
+        "ai_label",
+        "platform_ai_toggle"
+      ]
+    },
+    {
+      "id": "support-bot",
+      "title": "Website support chatbot with opening notice",
+      "type": "chatbot",
+      "channel": "website",
+      "ai_involvement": "generated",
+      "regions": [
+        "EU"
+      ],
+      "disclosures_present": [
+        "ai_interaction_notice"
+      ]
+    },
+    {
+      "id": "retouch",
+      "title": "Product photo, colour-corrected only",
+      "type": "image",
+      "channel": "website",
+      "ai_involvement": "assistive",
+      "realistic": true,
+      "regions": [
+        "EU",
+        "US"
+      ],
+      "disclosures_present": []
+    }
+  ]
+}

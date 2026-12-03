@@ -6,22 +6,22 @@ Read this when running a drift analysis end-to-end, wiring tools into CI, or loo
 
 ```bash
 # 1. Run full drift analysis on a repository
-python scripts/drift_analyzer.py /path/to/repo
+python3 scripts/drift_analyzer.py /path/to/repo
 
 # 2. Score documentation freshness
-python scripts/doc_staleness_scorer.py /path/to/repo
+python3 scripts/doc_staleness_scorer.py /path/to/repo
 
 # 3. Validate API docs against Python source
-python scripts/api_doc_validator.py /path/to/repo/src /path/to/repo/docs/api.md
+python3 scripts/api_doc_validator.py /path/to/repo/src /path/to/repo/docs/api.md
 
 # 4. Check all markdown links
-python scripts/link_checker.py /path/to/repo
+python3 scripts/link_checker.py /path/to/repo
 
 # JSON output for any tool
-python scripts/drift_analyzer.py /path/to/repo --json
+python3 scripts/drift_analyzer.py /path/to/repo --json
 
 # Set failure threshold for CI
-python scripts/doc_staleness_scorer.py /path/to/repo --threshold 60
+python3 scripts/doc_staleness_scorer.py /path/to/repo --threshold 60
 ```
 
 All tools support `--help` for full usage details.
@@ -34,19 +34,19 @@ Scan all documentation against code changes since each doc was last updated. Thi
 
 ```bash
 # Basic analysis
-python scripts/drift_analyzer.py /path/to/repo
+python3 scripts/drift_analyzer.py /path/to/repo
 
 # Analyze with custom doc patterns
-python scripts/drift_analyzer.py /path/to/repo --doc-patterns "*.md,*.rst,*.txt"
+python3 scripts/drift_analyzer.py /path/to/repo --doc-patterns "*.md,*.rst,*.txt"
 
 # JSON output for tooling
-python scripts/drift_analyzer.py /path/to/repo --json
+python3 scripts/drift_analyzer.py /path/to/repo --json
 
 # Only show high-severity drift
-python scripts/drift_analyzer.py /path/to/repo --min-severity high
+python3 scripts/drift_analyzer.py /path/to/repo --min-severity high
 
 # Analyze specific directory
-python scripts/drift_analyzer.py /path/to/repo --scope src/
+python3 scripts/drift_analyzer.py /path/to/repo --scope src/
 ```
 
 **What it does:**
@@ -90,16 +90,16 @@ Check that API documentation accurately reflects the actual function signatures,
 
 ```bash
 # Validate API docs against source
-python scripts/api_doc_validator.py /path/to/src /path/to/docs/api.md
+python3 scripts/api_doc_validator.py /path/to/src /path/to/docs/api.md
 
 # Scan entire docs directory
-python scripts/api_doc_validator.py /path/to/src /path/to/docs/ --recursive
+python3 scripts/api_doc_validator.py /path/to/src /path/to/docs/ --recursive
 
 # JSON output
-python scripts/api_doc_validator.py /path/to/src /path/to/docs/api.md --json
+python3 scripts/api_doc_validator.py /path/to/src /path/to/docs/api.md --json
 
 # Include private methods in validation
-python scripts/api_doc_validator.py /path/to/src /path/to/docs/ --include-private
+python3 scripts/api_doc_validator.py /path/to/src /path/to/docs/ --include-private
 ```
 
 **What it detects:**
@@ -121,10 +121,10 @@ Validate README sections against the actual project state. This combines drift a
 
 ```bash
 # Check README health
-python scripts/doc_staleness_scorer.py /path/to/repo --readme-focus
+python3 scripts/doc_staleness_scorer.py /path/to/repo --readme-focus
 
 # Check with custom sections
-python scripts/doc_staleness_scorer.py /path/to/repo --required-sections "Installation,Usage,API,Contributing,License"
+python3 scripts/doc_staleness_scorer.py /path/to/repo --required-sections "Installation,Usage,API,Contributing,License"
 ```
 
 **Validates:**
@@ -142,19 +142,19 @@ Check every link in every markdown file -- local file references, anchors, cross
 
 ```bash
 # Check all markdown links
-python scripts/link_checker.py /path/to/repo
+python3 scripts/link_checker.py /path/to/repo
 
 # Include external URL checks (slower, makes HTTP requests)
-python scripts/link_checker.py /path/to/repo --check-external
+python3 scripts/link_checker.py /path/to/repo --check-external
 
 # Check specific file
-python scripts/link_checker.py /path/to/repo/README.md
+python3 scripts/link_checker.py /path/to/repo/README.md
 
 # JSON output
-python scripts/link_checker.py /path/to/repo --json
+python3 scripts/link_checker.py /path/to/repo --json
 
 # Only show broken links
-python scripts/link_checker.py /path/to/repo --broken-only
+python3 scripts/link_checker.py /path/to/repo --broken-only
 ```
 
 **What it checks:**
@@ -219,7 +219,7 @@ jobs:
 #!/bin/bash
 # .git/hooks/pre-commit
 # Fail commit if docs are severely stale
-python engineering/doc-drift-detector/scripts/doc_staleness_scorer.py . --threshold 30 --quiet
+python3 engineering/doc-drift-detector/scripts/doc_staleness_scorer.py . --threshold 30 --quiet
 if [ $? -ne 0 ]; then
     echo "Documentation is critically stale. Update docs before committing."
     exit 1
@@ -251,7 +251,7 @@ All tools:
 **Usage:**
 
 ```bash
-python scripts/drift_analyzer.py <repo_path> [options]
+python3 scripts/drift_analyzer.py <repo_path> [options]
 ```
 
 **Parameters:**
@@ -267,7 +267,7 @@ python scripts/drift_analyzer.py <repo_path> [options]
 **Example:**
 
 ```bash
-python scripts/drift_analyzer.py /path/to/repo --min-severity medium --scope src/ --json
+python3 scripts/drift_analyzer.py /path/to/repo --min-severity medium --scope src/ --json
 ```
 
 **Output Formats:**
@@ -275,7 +275,7 @@ python scripts/drift_analyzer.py /path/to/repo --min-severity medium --scope src
 - **Human-readable** (default): Grouped by severity with `[AUTO]`/`[SEMI]`/`[MANUAL]` fix-type tags, category labels, and a fix-type summary
 - **JSON** (`--json`): Structured object with `repository`, `scan_date`, `summary` (counts by severity, category, fix type), and `issues` array
 
-**Exit Codes:** 0 = no high/critical issues, 1 = high or critical issues found, 2 = tool error (invalid path, not a git repo)
+**Exit Codes:** 0 = no issue at or above `--fail-on` (default high), 1 = at least one, 2 = unusable input (not a git repo/bundle, no docs, no commits). `--as-of YYYY-MM-DD` fixes the reference date; the repo argument may be a `.bundle` file.
 
 ### doc_staleness_scorer.py
 
@@ -284,7 +284,7 @@ python scripts/drift_analyzer.py /path/to/repo --min-severity medium --scope src
 **Usage:**
 
 ```bash
-python scripts/doc_staleness_scorer.py <repo_path> [options]
+python3 scripts/doc_staleness_scorer.py <repo_path> [options]
 ```
 
 **Parameters:**
@@ -293,7 +293,8 @@ python scripts/doc_staleness_scorer.py <repo_path> [options]
 |------|------|---------|-------------|
 | `repo_path` | positional | *(required)* | Path to the git repository to score |
 | `--json` | flag | off | Output the full scoring report as JSON |
-| `--threshold` | float | *(none)* | Fail with exit code 1 if aggregate score falls below this value |
+| `--threshold` | float | 60 (internal heuristic) | Fail with exit code 1 if aggregate score falls below this value |
+| `--as-of` | YYYY-MM-DD | now | Reference date for age checks; makes runs reproducible |
 | `--readme-focus` | flag | off | Only score README files (filenames starting with `readme`) |
 | `--required-sections` | string | `Installation,Usage,API,Contributing,License` | Comma-separated section names for completeness scoring |
 | `--quiet` | flag | off | Only print the aggregate score number (no report) |
@@ -306,7 +307,7 @@ python scripts/doc_staleness_scorer.py <repo_path> [options]
 **Example:**
 
 ```bash
-python scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --readme-focus --quiet
+python3 scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --readme-focus --quiet
 ```
 
 **Output Formats:**
@@ -315,7 +316,7 @@ python scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --readme-foc
 - **JSON** (`--json`): Structured object with `aggregate_score`, `aggregate_label`, `total_documents`, and `documents` array (each with `total_score`, `label`, and per-dimension scores/details)
 - **Quiet** (`--quiet`): Single line with the aggregate score (e.g., `72.3`)
 
-**Exit Codes:** 0 = score above threshold (or no threshold set), 1 = score below threshold, 2 = tool error
+**Exit Codes:** 0 = aggregate at or above the threshold, 1 = below it (or nothing measurable), 2 = unusable input (not a git repo/bundle, no docs, no commits). Dimensions that cannot be measured for a file (no git history, no links, no checkable facts) are excluded and the remaining weights renormalised, never scored with a default.
 
 ### api_doc_validator.py
 
@@ -324,7 +325,7 @@ python scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --readme-foc
 **Usage:**
 
 ```bash
-python scripts/api_doc_validator.py <source_path> <doc_path> [options]
+python3 scripts/api_doc_validator.py <source_path> <doc_path> [options]
 ```
 
 **Parameters:**
@@ -340,7 +341,7 @@ python scripts/api_doc_validator.py <source_path> <doc_path> [options]
 **Example:**
 
 ```bash
-python scripts/api_doc_validator.py /path/to/src /path/to/docs/ --recursive --include-private --json
+python3 scripts/api_doc_validator.py /path/to/src /path/to/docs/ --recursive --include-private --json
 ```
 
 **Output Formats:**
@@ -348,7 +349,7 @@ python scripts/api_doc_validator.py /path/to/src /path/to/docs/ --recursive --in
 - **Human-readable** (default): Summary counts (source signatures, documented items, issues), then issues grouped by severity with type tags, source/doc file locations, and a summary-by-type table
 - **JSON** (`--json`): Structured object with `summary` (counts by type and severity) and `issues` array (each with `type`, `severity`, `name`, file/line references, and `description`)
 
-**Exit Codes:** 0 = no high-severity issues, 1 = high-severity issues found (e.g., documented items missing from source), 2 = tool error
+**Exit Codes:** 0 = no high or medium issues (deprecated-but-documented notes are low and do not fail), 1 = high or medium issues (documented item missing from source, undocumented item, parameter mismatch), 2 = unusable input (path missing, no Python functions/classes, no .md/.rst docs)
 
 ### link_checker.py
 
@@ -357,7 +358,7 @@ python scripts/api_doc_validator.py /path/to/src /path/to/docs/ --recursive --in
 **Usage:**
 
 ```bash
-python scripts/link_checker.py <path> [options]
+python3 scripts/link_checker.py <path> [options]
 ```
 
 **Parameters:**
@@ -372,7 +373,7 @@ python scripts/link_checker.py <path> [options]
 **Example:**
 
 ```bash
-python scripts/link_checker.py /path/to/repo --broken-only --json
+python3 scripts/link_checker.py /path/to/repo --broken-only --json
 ```
 
 **Output Formats:**
@@ -380,4 +381,4 @@ python scripts/link_checker.py /path/to/repo --broken-only --json
 - **Human-readable** (default): Summary counts (total, valid, broken, skipped, duplicate anchors), broken links grouped by source file with line numbers and error messages, duplicate anchor list, and link-type breakdown table
 - **JSON** (`--json`): Structured object with `summary` (counts), `broken_links` array (each with source file, line, text, target, type, error), `duplicate_anchors` map, and optionally `all_links` (when `--broken-only` is not set)
 
-**Exit Codes:** 0 = no broken links and no duplicate anchors, 1 = broken links or duplicate anchors found, 2 = tool error
+**Exit Codes:** 0 = no broken links and no duplicate anchors, 1 = broken links or duplicate anchors found, 2 = unusable input (path missing or no .md files). External URLs are reported as not checked unless `--check-external` is given.

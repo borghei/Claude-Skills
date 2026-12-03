@@ -295,6 +295,38 @@ def generate_report(root):
     }
 
 
+def findings_for(r):
+    """Facts the repo failed to provide, each with a concrete fix."""
+    f = r["run_facts"]
+    out = []
+    if not any("no manifest" not in i["file"] for i in r["tech_stack"]):
+        out.append(("no dependency manifest (package.json, pyproject.toml, go.mod ...)",
+                    "Add the manifest for your language so the stack and install command are declared"))
+    if not r["entry_points"]:
+        out.append(("no standard entry point (main.py, src/index.ts, cmd/main.go ...)",
+                    "Name the start file in the README, or add the conventional one"))
+    if not f["readme_summary"]:
+        out.append(("no README, or a README with no summary line",
+                    "Create README.md whose first paragraph says what the project is and who uses it"))
+    if not f["commands"]:
+        out.append(("no package.json scripts or Makefile targets declare how to run or test",
+                    "Add dev/test scripts to package.json or a Makefile"))
+    if not f["env_keys"]:
+        out.append(("no .env.example / .env.sample listing environment variables",
+                    "Create .env.example with one KEY=placeholder per variable the code reads"))
+    return out
+
+
+def verdict_text(r):
+    f = findings_for(r)
+    if not f:
+        return "PASS facts found for stack, entry points, run commands and env keys"
+    lines = ["Gaps the draft guide will mark as TODO:"]
+    lines += [f"  - {a}\n    fix: {b}" for a, b in f]
+    lines.append("Next actions: " + "; ".join(f"{i}. {b}" for i, (_, b) in enumerate(f[:3], 1)))
+    return "\n".join(lines) + f"\nFIX {len(f)} documentation gaps"
+
+
 def format_human(report):
     """Format report as human-readable text."""
     lines = []
@@ -348,16 +380,17 @@ def format_human(report):
         name = Path(item["path"]).name
         lines.append(f"  {indent}{name}{suffix}")
 
-    lines.append(f"\n{'=' * 60}")
-    lines.append("  Use --format markdown for a draft guide built from these facts.")
-    lines.append(f"{'=' * 60}")
+    lines.append("\nUse --format markdown for a draft guide built from these facts.")
+    lines.append("")
+    lines.append(verdict_text(report))
 
     return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Scan a project directory and generate an onboarding guide.",
+        description="Scan a project directory and generate an onboarding guide. "
+                    "Exit 0 all facts found, 1 documentation gaps, 2 unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
@@ -372,23 +405,25 @@ def main():
         default=".",
         help="Project directory to scan (default: current directory)",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON instead of human-readable format",
-    )
+    parser.add_argument("--json", action="store_true", dest="json_output",
+                        help="Alias for --format json")
     parser.add_argument("--format", choices=["text", "json", "markdown"], default=None,
-                        help="text (fact report), json, or markdown (draft onboarding guide with TODOs)")
+                        help="text (fact report, default), json, or markdown (draft onboarding guide with TODOs)")
     args = parser.parse_args()
     fmt = args.format or ("json" if args.json_output else "text")
 
     target = Path(args.directory).resolve()
     if not target.is_dir():
-        print(f"Error: '{args.directory}' is not a valid directory.", file=sys.stderr)
+        print(f"Error: '{args.directory}' is not a directory.", file=sys.stderr)
         sys.exit(2)
 
     report = generate_report(str(target))
+    if not report["file_type_distribution"] and not report["key_files"] and not report["tech_stack"]:
+        print(f"Error: '{args.directory}' contains no files to scan.", file=sys.stderr)
+        sys.exit(2)
+    gaps = findings_for(report)
+    report["findings"] = [{"finding": a, "fix": b} for a, b in gaps]
+    report["verdict"] = "FIX" if gaps else "PASS"
 
     if fmt == "json":
         print(json.dumps(report, indent=2))
@@ -396,6 +431,8 @@ def main():
         print(render_markdown(report), end="")
     else:
         print(format_human(report))
+    # The markdown draft is a generator: it exits 0 on success and marks gaps as TODO lines.
+    sys.exit(0 if fmt == "markdown" or not gaps else 1)
 
 
 if __name__ == "__main__":

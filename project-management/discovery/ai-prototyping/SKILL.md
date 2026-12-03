@@ -2,9 +2,10 @@
 name: ai-prototyping
 description: >
   Idea to AI-generated prototype to customer validation to engineering
-  handoff. Use when deciding prototype vs spec, choosing fidelity,
-  briefing AI prototyping tools, testing with users, or handing a
-  prototype to engineering.
+  handoff, with a planner that checks each hypothesis is testable and a
+  checker that gates the handoff. Use when deciding prototype vs spec,
+  choosing fidelity, briefing AI prototyping tools, testing with users, or
+  handing a prototype to engineering.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -52,12 +53,14 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root.
+
 ```bash
 # 1. Plan: fidelity, method, sample, success + kill criteria per hypothesis
 python3 project-management/discovery/ai-prototyping/scripts/prototype_plan.py \
   --input project-management/discovery/ai-prototyping/assets/hypotheses_sample.json      # exit 0
 python3 project-management/discovery/ai-prototyping/scripts/prototype_plan.py \
-  --input project-management/discovery/ai-prototyping/assets/hypotheses_untestable.json  # exit 2 = a hypothesis is untestable
+  --input project-management/discovery/ai-prototyping/assets/hypotheses_untestable.json  # exit 1 = a hypothesis is untestable
 
 # 2. Brief the tool with assets/prototype_brief_template.md, test, record findings
 
@@ -65,8 +68,22 @@ python3 project-management/discovery/ai-prototyping/scripts/prototype_plan.py \
 python3 project-management/discovery/ai-prototyping/scripts/prototype_handoff_checker.py \
   --input project-management/discovery/ai-prototyping/assets/handoff_complete.json        # exit 0 (1 warning)
 python3 project-management/discovery/ai-prototyping/scripts/prototype_handoff_checker.py \
-  --input project-management/discovery/ai-prototyping/assets/handoff_incomplete.json      # exit 2 = handoff incomplete
+  --input project-management/discovery/ai-prototyping/assets/handoff_incomplete.json      # exit 1 = handoff incomplete
 # your own handoff: fill assets/handoff_template.md and pass it with --strict
+```
+
+Real output of the second command (excerpt):
+
+```text
+FIX 4 issues: 3 hypotheses read from the input
+...
+## Gate
+
+**FIX 4 issues**
+- H1: success_metric is empty (hypothesis: "Sales reps will love an auto-generated call recap"). Fix: name the observable behaviour you will count, e.g. 'unassisted task success on <task>'
+- H1: threshold is empty (hypothesis: ...). Fix: e.g. 'at least 6 of 10 join the pilot waitlist'
+- H1: target_segment is empty (hypothesis: ...). Fix: name the real user group, not 'users'
+- H2: threshold is empty (hypothesis: ...). Fix: e.g. 'at least 90 percent precision on a 200-item set'
 ```
 
 ## Tools Overview
@@ -74,20 +91,20 @@ python3 project-management/discovery/ai-prototyping/scripts/prototype_handoff_ch
 Tags used below: [PROVEN] has published evidence or repeated practice behind it, [RECOMMENDED] is this skill's default, [EXPERIMENTAL] is new practice to try with care.
 
 
-| Tool | Input | What it does | Gate (exit 2) |
-|------|-------|--------------|---------------|
-| `scripts/prototype_plan.py` | Hypotheses JSON: uncertainty, impact 1-5, evidence, segment, metric, threshold, flags | Priority (`impact x evidence gap`), fidelity rung, method, tool category, participant guideline, success and kill criteria, timebox; prototype-led vs spec-led verdict; downgrades F4 to F3 until real data is approved | Any hypothesis without success metric, threshold or target segment |
+| Tool | Input | What it does | Findings (exit 1) |
+|------|-------|--------------|-------------------|
+| `scripts/prototype_plan.py` | Hypotheses JSON: uncertainty, impact 1-5 and evidence (both required, never defaulted), segment, metric, threshold, flags | Priority (`impact x evidence gap`), fidelity rung, method, tool category, participant guideline, success and kill criteria, timebox; prototype-led vs spec-led verdict; downgrades F4 to F3 until real data is approved | A hypothesis without success metric, target segment, or a threshold that contains a number |
 | `scripts/prototype_handoff_checker.py` | Handoff JSON or markdown built from `assets/handoff_template.md` | Checks problem, metrics (baseline + target), findings (participants + result vs threshold), throwaway list, acceptance criteria, non-goals, data/privacy, security, accessibility; unfilled placeholders count as empty | Any blocker; with `--strict`, any warning |
 
-Both support `--format markdown` (default) or `--format json` (wrapped as `{"schema", "generated_at", "data"}` per `SHARED_OUTPUT_SCHEMA.md`) and `--output <file>`.
+Both support `--format text` (default, `markdown` is an alias) or `--format json` (wrapped as `{"schema", "generated_at", "data"}`), `--json` as a shorthand, and `--output <file>`. Each finding quotes the input value and ends with a `Fix:`. The planner's participant counts and timeboxes are planning heuristics, not statistics.
 
 ### Exit code contract [PROVEN]
 
 | Code | Meaning | Who fixes it |
 |------|---------|--------------|
 | 0 | Pass (warnings allowed unless `--strict`) | Nobody |
-| 1 | Tool error: bad path, invalid JSON, invalid field value | Whoever wrote the input file |
-| 2 | Gate failed: untestable hypothesis or incomplete handoff | The PM who owns it |
+| 1 | Findings: untestable hypothesis, or incomplete handoff | The PM who owns it |
+| 2 | Unusable input: missing file, invalid JSON, empty file, no hypotheses, missing impact/evidence, or a file with none of the handoff sections. One-line message on stderr | Whoever wrote the input file |
 
 ## Workflow
 
@@ -152,10 +169,10 @@ Fill [assets/handoff_template.md](assets/handoff_template.md) and run the checke
 | Command | Exit | Why |
 |---------|------|-----|
 | `prototype_plan.py --input assets/hypotheses_sample.json` | 0 | H3 downgraded F4 to F3 (real data not approved); H4 routed to F0 (viability) |
-| `prototype_plan.py --input assets/hypotheses_untestable.json` | 2 | "Reps will love it" has no metric, threshold or segment |
+| `prototype_plan.py --input assets/hypotheses_untestable.json` | 1 | "Reps will love it" has no metric, threshold or segment |
 | `prototype_handoff_checker.py --input examples/mobile-expense-approvals.md` | 0 | Complete markdown handoff |
 | `prototype_handoff_checker.py --input assets/handoff_complete.json` | 0 | One open finding carried as a risk (warning) |
-| `prototype_handoff_checker.py --input assets/handoff_incomplete.json` | 2 | Real recordings uploaded without approval; no throwaway list; zero-participant "finding" |
+| `prototype_handoff_checker.py --input assets/handoff_incomplete.json` | 1 | Real recordings uploaded without approval; no throwaway list; zero-participant "finding" |
 
 A 0-16 health rubric for a team's prototyping practice is in [references/testing-handoff-governance.md](references/testing-handoff-governance.md#5-health-rubric---is-this-prototype-effort-healthy).
 
@@ -214,8 +231,8 @@ A 0-16 health rubric for a team's prototyping practice is in [references/testing
 - [references/testing-handoff-governance.md](references/testing-handoff-governance.md) - running sessions, demo-ware bias, what must be written down, throwaway checklist, acceptance-criteria extraction, data/security/IP/accessibility governance, health rubric, sources
 - `assets/prototype_brief_template.md` - generation prompt, test script, guardrail checklist
 - `assets/handoff_template.md` - markdown handoff the checker validates
-- `assets/hypotheses_sample.json` / `hypotheses_untestable.json` - planner inputs (pass / gate fail)
-- `assets/handoff_complete.json` / `handoff_incomplete.json` - checker inputs (pass / gate fail)
+- `assets/hypotheses_sample.json` / `hypotheses_untestable.json` / `hypotheses_malformed.json` - planner inputs (exit 0 / 1 / 2)
+- `assets/handoff_complete.json` / `handoff_incomplete.json` / `handoff_malformed.md` - checker inputs (exit 0 / 1 / 2); `assets/contract.json` lists every run
 
 ## Related skills
 

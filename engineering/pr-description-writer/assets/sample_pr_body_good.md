@@ -28,7 +28,7 @@ $ python manage.py migrate --plan
 db/migrations/20261102_split_customer_name  (add 2 nullable columns, backfill 41,203 rows in batches of 5,000)
 ```
 
-Staging run: https://ci.example.com/actions/runs/88123 (migration 38 s, no lock waits over 200 ms).
+(Illustrative sample values, not a real run.) Staging run: https://ci.example.com/actions/runs/88123 (migration 38 s, no lock waits over 200 ms).
 
 ## How to verify
 

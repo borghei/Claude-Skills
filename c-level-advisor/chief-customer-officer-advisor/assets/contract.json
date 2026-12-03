@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/cx_maturity_scorer.py",
+      "args": [
+        "assets/sample_cx_state.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cx_maturity_scorer.py",
+      "args": [
+        "assets/flawed_cx_state.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cx_maturity_scorer.py",
+      "args": [
+        "assets/malformed_cx_state.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cx_maturity_scorer.py",
+      "args": [
+        "assets/insufficient_cx_state.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cx_maturity_scorer.py",
+      "args": [
+        "assets/flawed_cx_state.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/voc_program_designer.py",
+      "args": [
+        "assets/sample_voc_state.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/voc_program_designer.py",
+      "args": [
+        "assets/flawed_voc_state.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/voc_program_designer.py",
+      "args": [
+        "assets/malformed_voc_state.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/voc_program_designer.py",
+      "args": [
+        "assets/flawed_voc_state.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/churn_intervention_planner.py",
+      "args": [
+        "assets/sample_at_risk_accounts.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/churn_intervention_planner.py",
+      "args": [
+        "assets/flawed_at_risk_accounts.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/churn_intervention_planner.py",
+      "args": [
+        "assets/malformed_at_risk_accounts.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/churn_intervention_planner.py",
+      "args": [
+        "assets/flawed_at_risk_accounts.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

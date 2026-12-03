@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/dossier_outline_generator.py", "args": ["--subject-type", "company", "--purpose", "deal-prep", "--format", "markdown"], "exit": 0},
+    {"tool": "scripts/dossier_outline_generator.py", "args": ["--subject-type", "market", "--purpose", "market-entry", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/dossier_outline_generator.py", "args": ["--subject-type", "nonsense", "--purpose", "deal-prep"], "exit": 2},
+    {"tool": "scripts/fact_inference_separator.py", "args": ["assets/sample_statements.json"], "exit": 0},
+    {"tool": "scripts/fact_inference_separator.py", "args": ["assets/flawed_statements.json"], "exit": 1},
+    {"tool": "scripts/fact_inference_separator.py", "args": ["assets/malformed_statements.json"], "exit": 2},
+    {"tool": "scripts/fact_inference_separator.py", "args": ["assets/flawed_statements.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/source_triangulation_validator.py", "args": ["assets/sample_claims.json"], "exit": 0},
+    {"tool": "scripts/source_triangulation_validator.py", "args": ["assets/flawed_claims.json"], "exit": 1},
+    {"tool": "scripts/source_triangulation_validator.py", "args": ["assets/malformed_claims.json"], "exit": 2},
+    {"tool": "scripts/source_triangulation_validator.py", "args": ["assets/flawed_claims.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/research_note_checker.py", "args": ["assets/sample_research_note.md"], "exit": 0},
+    {"tool": "scripts/research_note_checker.py", "args": ["assets/flawed_research_note.md"], "exit": 1},
+    {"tool": "scripts/research_note_checker.py", "args": ["assets/malformed_research_note.md"], "exit": 2},
+    {"tool": "scripts/research_note_checker.py", "args": ["assets/flawed_research_note.md", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

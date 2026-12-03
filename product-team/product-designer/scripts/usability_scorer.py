@@ -94,6 +94,7 @@ def calculate_task_metrics(tasks: List[Dict]) -> Dict:
             "median_time_seconds": median(times) if times else 0,
             "avg_errors": round(sum(errors) / total, 1),
             "usability_severity": severity,
+            "failed_participants": [a["participant"] for a in attempts if not a["completed"]],
         }
     return results
 
@@ -195,7 +196,7 @@ def format_sus_report(participants: List[Dict], aggregate: Dict) -> str:
     lines.append(f"  Grade:           {interp['grade']} ({interp['adjective']})")
     lines.append(f"  Percentile:      {interp['percentile']}")
     lines.append(f"  Acceptable:      {interp['acceptable']}")
-    lines.append(f"  Benchmark:       {interp['benchmark']} (industry average)")
+    lines.append(f"  Benchmark:       {interp['benchmark']} (average across published SUS studies, Sauro 2011; bands simplified)")
     lines.append(f"  Participants:    {aggregate['count']}")
     lines.append(f"  Std Dev (n-1):   {aggregate['std_dev']}")
     lines.append(f"  Range:           {aggregate['min_score']} - {aggregate['max_score']}")
@@ -233,12 +234,70 @@ def format_task_report(task_results: Dict) -> str:
     return "\n".join(lines)
 
 
+def _weak_items(sus_raw: List[Dict]) -> str:
+    """The two SUS items with the lowest contribution (0-4), quoted."""
+    n = len(sus_raw)
+    contrib = []
+    for i in range(10):
+        total = sum((p["responses"][i] - 1) if i % 2 == 0 else (5 - p["responses"][i]) for p in sus_raw)
+        contrib.append((total / n, i))
+    worst = sorted(contrib)[:2]
+    return "; ".join(f"Q{i + 1} '{SUS_QUESTIONS[i][:45]}' scored {v:.1f}/4" for v, i in worst)
+
+
+def build_findings(output: Dict, sus_raw: List[Dict]) -> List[Dict]:
+    """Findings quoting the data, each with a fix. level 'fail' sets exit 1; 'warn' does not."""
+    findings = []
+
+    def add(level, rule, message, fix):
+        findings.append({"level": level, "rule": rule, "message": message, "fix": fix})
+
+    if "sus" in output:
+        agg = output["sus"]["aggregate"]
+        for p in sus_raw:
+            if len(set(p["responses"])) == 1:
+                add("fail", "straight-lined-response",
+                    f"{p['participant']} answered {p['responses'][0]} to all 10 items; SUS alternates positive and negative wording, so this is not a considered answer",
+                    f"drop {p['participant']} from the SUS file or re-collect it, then rescore")
+        ids = [p["participant"] for p in sus_raw]
+        for dup in sorted({i for i in ids if ids.count(i) > 1}):
+            add("fail", "duplicate-participant", f"{dup} appears {ids.count(dup)} times in the SUS file",
+                f"give each participant one row; rename or remove the duplicate {dup}")
+        if agg["mean_score"] < SUS_BENCHMARK:
+            add("fail", "sus-below-line", f"mean SUS {agg['mean_score']} (range {agg['min_score']}-{agg['max_score']}, n={agg['count']}) is under {SUS_BENCHMARK}",
+                f"start with the weakest items ({_weak_items(sus_raw)}): find where in the recordings they come from and log them as failed checkpoints in design_critique.py")
+        if agg["count"] < 5:
+            add("warn", "small-sample", f"only {agg['count']} SUS response(s); the mean is directional, not a benchmark",
+                "run at least 5 participants per user group before quoting the score outside the team")
+    for task, m in output.get("task_performance", {}).items():
+        if m["usability_severity"] in ("Major", "Critical"):
+            who = ", ".join(m["failed_participants"])
+            add("fail", "task-below-line",
+                f"'{task}': {m['completion_rate']}% completed ({m['usability_severity']}); failed: {who}; avg errors {m['avg_errors']}",
+                f"watch {who} on '{task}', name the step where each stopped, and fix that step before retesting with the same task")
+        elif m["participants"] < 5:
+            add("warn", "small-sample", f"'{task}' has {m['participants']} attempt(s); completion rate is directional",
+                f"test '{task}' with at least 5 participants before treating {m['completion_rate']}% as a finding")
+    return findings
+
+
+def format_findings(findings: List[Dict], failed: bool) -> str:
+    """Text block for findings plus the verdict line."""
+    lines = ["\n" + "=" * 60, "FINDINGS", "=" * 60]
+    for f in findings:
+        lines.append(f"  {f['level'].upper():<4} {f['rule']}: {f['message']}")
+        lines.append(f"       fix: {f['fix']}")
+    fails = sum(f["level"] == "fail" for f in findings)
+    lines.append(f"\n  {'FIX ' + str(fails) + ' issues' if failed else 'PASS'}")
+    return "\n".join(lines)
+
+
 def gate_failed(output: Dict) -> bool:
     """True when SUS is under the benchmark or a task is Major/Critical."""
     sus_low = "sus" in output and output["sus"]["aggregate"]["mean_score"] < SUS_BENCHMARK
     tasks_bad = any(m["usability_severity"] in ("Major", "Critical")
                     for m in output.get("task_performance", {}).values())
-    return sus_low or tasks_bad
+    return sus_low or tasks_bad or any(f["level"] == "fail" for f in output.get("findings", []))
 
 
 def main():
@@ -277,15 +336,21 @@ Exit codes: 0 SUS >= 68 and no task under 75% completion, 1 otherwise, 2 bad inp
         return 2
 
     output = {}
+    sus_raw: List[Dict] = []
     try:
         if args.sus_responses:
-            output["sus"] = score_sus(load_sus_csv(args.sus_responses))
+            sus_raw = load_sus_csv(args.sus_responses)
+            output["sus"] = score_sus(sus_raw)
         if args.task_data:
             output["task_performance"] = calculate_task_metrics(load_task_csv(args.task_data))
     except (OSError, UnicodeDecodeError, csv.Error, InputError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
+    findings = build_findings(output, sus_raw)
+    failed = gate_failed({**output, "findings": findings})
+    output["findings"] = findings
+    output["verdict"] = "FIX" if failed else "PASS"
     if as_json:
         if "sus" in output:  # response arrays are left out of JSON for brevity
             for p in output["sus"]["participants"]:
@@ -296,7 +361,8 @@ Exit codes: 0 SUS >= 68 and no task under 75% completion, 1 otherwise, 2 bad inp
             print(format_sus_report(output["sus"]["participants"], output["sus"]["aggregate"]))
         if "task_performance" in output:
             print(format_task_report(output["task_performance"]))
-    return 1 if gate_failed(output) else 0
+        print(format_findings(findings, failed))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

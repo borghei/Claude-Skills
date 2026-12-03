@@ -1,9 +1,10 @@
 ---
 name: nist-csf-specialist
 description: >
-  NIST Cybersecurity Framework 2.0 implementation, assessment, and compliance
-  management. Use for CSF 2.0 gap analysis, cybersecurity risk management, maturity
-  assessment, CSF profiles, and cross-framework compliance mapping.
+  NIST Cybersecurity Framework 2.0 maturity scoring against a target tier, gap
+  analysis, and control mapping between CSF 2.0 and ISO 27001:2022, SOC 2, HIPAA and
+  PCI-DSS v4.0. Use when you have a per-category assessment JSON to score, or a list of
+  ISO/SOC 2/HIPAA/PCI controls to translate into CSF categories (or the reverse).
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -41,18 +42,49 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Assess cybersecurity maturity against a target tier
-python scripts/csf_maturity_assessor.py --input assessment.json --target-tier 3 --output maturity_report.json
+# Score an assessment against tier 3 (Repeatable); text report with a verdict line
+python3 scripts/csf_maturity_assessor.py assets/flawed_assessment.json --target-tier 3
 
-# Map controls across frameworks
-python scripts/csf_control_mapper.py --source-framework nist-csf --target-framework iso27001 --output mapping.json
+# Same, as a markdown report or JSON
+python3 scripts/csf_maturity_assessor.py assets/flawed_assessment.json -t 3 --format markdown --output gap_analysis.md
 
-# Generate a markdown gap analysis
-python scripts/csf_maturity_assessor.py --input assessment.json --target-tier 4 --format markdown --output gap_analysis.md
+# Which CSF categories do these ISO 27001 controls cover, and what are their SOC 2 equivalents?
+python3 scripts/csf_control_mapper.py assets/sample_controls.txt --source-framework iso27001 --target-framework soc2
 
-# Build a multi-framework unified matrix
-python scripts/csf_control_mapper.py --source-framework nist-csf --target-framework all --output unified_matrix.json
+# Full unified matrix (all 22 CSF categories x 4 frameworks)
+python3 scripts/csf_control_mapper.py --target-framework all --format json
 ```
+
+Input: an assessment JSON of integer scores 0-4 per category (see `assets/sample_assessment.json`), or control ids
+(`--controls A.5.1,A.5.3` or a file, one per line). Categories absent from the assessment are reported as
+UNASSESSED and left out of averages; they are never scored as 0.
+
+Real output of the first assessor command above (excerpt):
+
+```
+NIST CSF 2.0 maturity: Flawed Corp (target tier 3 Repeatable)
+Read: 18 scored categories, 4 not in the input (excluded from averages, not scored as 0)
+
+GOVERN: average 1.17 (Partial), 5 below target
+...
+[HIGH] PR.DS Data Security: score 1 < tier 3 (rule: gap >=3 CRITICAL, 2 HIGH, 1 MEDIUM). Evidence: "Ad hoc, no written process"
+    Fix: Encrypt all data at rest (AES-256) and in transit (TLS 1.2+)
+...
+FIX 15 gaps below tier 3, 4 categories unassessed
+```
+
+Gap severity and the 3-phase roadmap timelines are internal heuristics, not NIST requirements. The control tables
+cover the controls listed in this tool only; ids outside them come back as unmatched with a fix.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Assessor: every scored category meets the target and none is unassessed. Mapper: all listed controls matched (or no list given) |
+| 1 | Findings: gaps below target / unassessed categories, or unmatched control ids |
+| 2 | Unusable input: missing file, invalid JSON, no `functions`, score outside 0-4, empty control list, bad flag combination. One-line message on stderr |
+
+`--format text|json|markdown` on both tools (`--json` is an alias for json).
 
 ## References
 

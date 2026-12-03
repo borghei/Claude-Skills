@@ -1,0 +1,12 @@
+{"sessions": [
+ {"date": "2026-06-22", "planned_min": 120, "actual_min": 115, "interruptions": 0, "artefact": "pricing-model.xlsx"},
+ {"date": "2026-06-23", "planned_min": 120, "actual_min": 120, "interruptions": 1, "artefact": "pricing-model.xlsx"},
+ {"date": "2026-06-24", "planned_min": 120, "actual_min": 110, "interruptions": 1, "artefact": "rfc-draft.md"},
+ {"date": "2026-06-25", "planned_min": 120, "actual_min": 120, "interruptions": 0, "artefact": "rfc-draft.md"},
+ {"date": "2026-06-26", "planned_min": 120, "actual_min": 100, "interruptions": 1, "artefact": "rfc-draft.md"},
+ {"date": "2026-06-29", "planned_min": 120, "actual_min": 120, "interruptions": 0, "artefact": "migration-plan.md"},
+ {"date": "2026-06-30", "planned_min": 120, "actual_min": 110, "interruptions": 1, "artefact": "migration-plan.md"},
+ {"date": "2026-07-01", "planned_min": 120, "actual_min": 120, "interruptions": 0, "artefact": "migration-plan.md"},
+ {"date": "2026-07-02", "planned_min": 120, "actual_min": 115, "interruptions": 1, "artefact": "migration-plan.md"},
+ {"date": "2026-07-03", "planned_min": 120, "actual_min": 120, "interruptions": 0, "artefact": "migration-plan.md"}
+]}

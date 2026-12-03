@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""
-Battle Card Generator
+"""Battle Card Generator.
 
-Generate a one-page battle card from competitor profile data for sales
-team use. Includes positioning, strengths/weaknesses, landmine questions,
-objection handling, and pricing comparison.
+Build a one-page sales battle card from a competitor profile. Everything on
+the card comes from the profile; anything the profile leaves out is listed as
+a finding to fill in, never replaced with generic filler.
 
-Usage:
-    python battle_card_generator.py competitor_profile.json
-    python battle_card_generator.py competitor_profile.json --json
-    python battle_card_generator.py competitor_profile.json --format markdown
+Input JSON:
+  {"competitor": {"name", "positioning", "strengths": [], "weaknesses":
+      [{"area", "detail"}], "unique_features": [{"name", "counter"}],
+      "market_share_growing", "recent_funding", "targeting_your_icp",
+      "price_advantage", "feature_parity", "market_leader", "pricing": {}},
+   "your_product": {"name", "positioning_vs", "advantages": [], "differentiators": [],
+      "price_response", "market_response", "switcher_quotes": [], "pricing": {}}}
+
+Threat score weights are an internal heuristic (growing share 2, ICP overlap 2,
+feature parity 2, funding 1, price advantage 1), not a market benchmark.
+
+Exit codes: 0 card complete, 1 card has gaps to fill, 2 unusable input.
 """
 
 import argparse
@@ -17,234 +24,210 @@ import json
 import sys
 from datetime import date
 
+THREAT_FLAGS = [("market_share_growing", 2, "market share is growing"),
+                ("targeting_your_icp", 2, "targets your ICP"),
+                ("feature_parity", 2, "has feature parity"),
+                ("recent_funding", 1, "raised recently"),
+                ("price_advantage", 1, "undercuts on price")]
 
-def generate_battle_card(data: dict, output_format: str = "text") -> dict:
-    """Generate battle card from competitor profile."""
-    competitor = data.get("competitor", {})
-    your_product = data.get("your_product", {})
 
-    comp_name = competitor.get("name", "Competitor")
-    your_name = your_product.get("name", "Your Product")
+class InputError(Exception):
+    pass
 
-    # Threat assessment
-    threat_score = 0
-    if competitor.get("market_share_growing", False):
-        threat_score += 2
-    if competitor.get("recent_funding", False):
-        threat_score += 1
-    if competitor.get("targeting_your_icp", False):
-        threat_score += 2
-    if competitor.get("price_advantage", False):
-        threat_score += 1
-    if competitor.get("feature_parity", False):
-        threat_score += 2
 
-    if threat_score >= 6:
-        threat_level = "CRITICAL"
-    elif threat_score >= 4:
-        threat_level = "HIGH"
-    elif threat_score >= 2:
-        threat_level = "MEDIUM"
-    else:
-        threat_level = "LOW"
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"ERROR: {message}", file=sys.stderr)
+        sys.exit(2)
 
-    # Build battle card
+
+def load_json(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        raise InputError(f"cannot read {path}: {e.strerror or e}")
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not UTF-8 text")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise InputError(f"{path} is not valid JSON ({e})")
+
+
+def _s(v):
+    return str(v).strip() if v is not None else ""
+
+
+def _list(v):
+    return v if isinstance(v, list) else []
+
+
+def _point(x):
+    return _s(x.get("point")) if isinstance(x, dict) else _s(x)
+
+
+def build(data):
+    if not isinstance(data, dict) or not isinstance(data.get("competitor"), dict):
+        raise InputError('expected {"competitor": {...}, "your_product": {...}}')
+    comp = data["competitor"]
+    mine = data.get("your_product") if isinstance(data.get("your_product"), dict) else {}
+    cname = _s(comp.get("name"))
+    if not cname:
+        raise InputError("competitor.name is required")
+    yname = _s(mine.get("name"))
+    findings = []
+
+    def gap(rule, where, fix):
+        findings.append({"rule": rule, "where": where, "fix": fix})
+
+    if not yname:
+        gap("missing-field", "your_product.name", "Add your product's name.")
+    their_pos = _s(comp.get("positioning"))
+    our_pos = _s(mine.get("positioning_vs"))
+    if not their_pos:
+        gap("missing-field", "competitor.positioning", f"Quote {cname}'s own homepage headline or tagline.")
+    if not our_pos:
+        gap("missing-field", "your_product.positioning_vs",
+            f"Write one sentence: for buyers comparing us with {cname}, we are better because ...")
+
+    wins_them = [p for p in map(_point, _list(comp.get("strengths"))) if p][:5]
+    wins_us = [p for p in map(_point, _list(mine.get("advantages"))) if p][:5]
+    if not wins_them:
+        gap("missing-field", "competitor.strengths", f"List where {cname} genuinely wins; reps lose credibility if the card hides it.")
+    if not wins_us:
+        gap("missing-field", "your_product.advantages", "List 2-5 advantages a buyer can verify.")
+
+    landmines = []
+    for i, w in enumerate(_list(comp.get("weaknesses"))[:5]):
+        if not isinstance(w, dict) or not _s(w.get("area")):
+            gap("malformed-entry", f"competitor.weaknesses[{i}]", "Use {\"area\": \"...\", \"detail\": \"...\"}.")
+            continue
+        area, detail = _s(w["area"]), _s(w.get("detail"))
+        if not detail:
+            gap("missing-field", f"competitor.weaknesses[{i}].detail",
+                f"Say why {area} is a weak spot for {cname} (evidence: review, doc, incident).")
+        landmines.append({"question": f"How does {cname} handle {area}?",
+                          "why_it_works": detail or "(evidence needed)"})
+    if not landmines:
+        gap("missing-field", "competitor.weaknesses", f"Add at least one {{\"area\", \"detail\"}} weakness for {cname}; no landmine questions can be built without it.")
+
+    objections = []
+    if comp.get("price_advantage") is True:
+        resp = _s(mine.get("price_response"))
+        if not resp:
+            gap("unanswered-objection", "your_product.price_response",
+                f"Write the reply to \"{cname} is cheaper\" using your real total-cost figures.")
+        objections.append({"objection": f"{cname} is cheaper", "response": resp or "(response needed)"})
+    for i, feat in enumerate(_list(comp.get("unique_features"))[:3]):
+        if not isinstance(feat, dict) or not _s(feat.get("name")):
+            gap("malformed-entry", f"competitor.unique_features[{i}]", "Use {\"name\": \"...\", \"counter\": \"...\"}.")
+            continue
+        counter = _s(feat.get("counter"))
+        if not counter:
+            gap("unanswered-objection", f"competitor.unique_features[{i}].counter",
+                f"Write the reply to \"{cname} has {_s(feat['name'])}\".")
+        objections.append({"objection": f"{cname} has {_s(feat['name'])}", "response": counter or "(response needed)"})
+    if comp.get("market_leader") is True:
+        resp = _s(mine.get("market_response"))
+        if not resp:
+            gap("unanswered-objection", "your_product.market_response", f"Write the reply to \"Everyone uses {cname}\".")
+        objections.append({"objection": f"Everyone uses {cname}", "response": resp or "(response needed)"})
+
+    score, unanswered, reasons = 0, [], []
+    for key, pts, label in THREAT_FLAGS:
+        v = comp.get(key)
+        if isinstance(v, bool):
+            if v:
+                score += pts
+                reasons.append(f"{label} (+{pts})")
+        else:
+            unanswered.append(key)
+    if unanswered:
+        gap("unanswered-threat-flag", "competitor." + ", ".join(unanswered),
+            "Set each to true or false so the threat level is based on answers, not guesses.")
+    level = "CRITICAL" if score >= 6 else "HIGH" if score >= 4 else "MEDIUM" if score >= 2 else "LOW"
+    if unanswered:
+        level += " (provisional)"
+
     card = {
-        "competitor_name": comp_name,
-        "your_product_name": your_name,
+        "competitor_name": cname, "your_product_name": yname or None,
         "last_updated": date.today().isoformat(),
-        "threat_level": threat_level,
-        "threat_score": threat_score,
-        "positioning": {
-            "their_positioning": competitor.get("positioning", "Not specified"),
-            "your_positioning_against_them": your_product.get("positioning_vs", "Not specified"),
-        },
-        "where_they_win": competitor.get("strengths", [])[:5],
-        "where_we_win": your_product.get("advantages", [])[:5],
-        "landmine_questions": _generate_landmines(competitor),
-        "objection_handling": _build_objection_handling(competitor, your_product),
-        "pricing_comparison": {
-            "their_pricing": competitor.get("pricing", {}),
-            "your_pricing": your_product.get("pricing", {}),
-        },
-        "customer_quotes": your_product.get("switcher_quotes", [])[:2],
-        "key_differentiators": your_product.get("differentiators", [])[:3],
+        "threat": {"level": level, "score": score, "max": 8, "reasons": reasons, "unanswered": unanswered},
+        "positioning": {"theirs": their_pos or None, "ours": our_pos or None},
+        "where_they_win": wins_them, "where_we_win": wins_us,
+        "landmine_questions": landmines, "objection_handling": objections,
+        "pricing": {"theirs": comp.get("pricing") or None, "ours": mine.get("pricing") or None},
+        "customer_quotes": [q for q in _list(mine.get("switcher_quotes"))[:2]],
+        "key_differentiators": [p for p in map(_point, _list(mine.get("differentiators"))) if p][:3],
+        "findings": findings,
+        "sample": data.get("sample") is True,
     }
-
     return card
 
 
-def _generate_landmines(competitor: dict) -> list:
-    """Generate landmine questions that expose competitor weaknesses."""
-    landmines = []
-    weaknesses = competitor.get("weaknesses", [])
-
-    for w in weaknesses[:5]:
-        area = w.get("area", "this area")
-        detail = w.get("detail", "")
-        landmines.append({
-            "question": f"How does {competitor.get('name', 'the competitor')} handle {area}?",
-            "why_it_works": detail or f"They are weak in {area}.",
-        })
-
-    if not landmines:
-        landmines.append({
-            "question": "Can you show me customer case studies in my industry?",
-            "why_it_works": "Tests whether they have relevant customer proof.",
-        })
-
-    return landmines
+def _quote(q):
+    if isinstance(q, dict):
+        return f"\"{_s(q.get('quote'))}\" -- {_s(q.get('attribution'))}"
+    return f"\"{_s(q)}\""
 
 
-def _build_objection_handling(competitor: dict, your_product: dict) -> list:
-    """Build objection handling responses."""
-    objections = []
-    comp_name = competitor.get("name", "They")
-
-    if competitor.get("price_advantage", False):
-        objections.append({
-            "objection": f"{comp_name} is cheaper",
-            "response": your_product.get("price_response",
-                        "Compare total cost of ownership including implementation, training, and ongoing support. Our customers see ROI within [X] months."),
-        })
-
-    for feat in competitor.get("unique_features", [])[:3]:
-        objections.append({
-            "objection": f"{comp_name} has {feat.get('name', 'this feature')}",
-            "response": feat.get("counter", f"We address this through {feat.get('alternative', 'our approach')}."),
-        })
-
-    if competitor.get("market_leader", False):
-        objections.append({
-            "objection": f"Everyone uses {comp_name}",
-            "response": your_product.get("market_response",
-                        "Market share does not mean best fit. Here is what makes us different for your specific use case."),
-        })
-
-    return objections
-
-
-def format_text(card: dict) -> str:
-    """Format battle card as text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append(f"BATTLE CARD: {card['competitor_name']}")
-    lines.append(f"Last Updated: {card['last_updated']}")
-    lines.append(f"Threat Level: {card['threat_level']}")
-    lines.append("=" * 60)
-
-    pos = card["positioning"]
-    lines.append(f"\nTHEIR POSITIONING: {pos['their_positioning']}")
-    lines.append(f"OUR POSITIONING:   {pos['your_positioning_against_them']}")
-
-    lines.append(f"\nWHERE THEY WIN:")
-    for s in card["where_they_win"]:
-        if isinstance(s, dict):
-            lines.append(f"  - {s.get('point', s)}")
-        else:
-            lines.append(f"  - {s}")
-
-    lines.append(f"\nWHERE WE WIN:")
-    for a in card["where_we_win"]:
-        if isinstance(a, dict):
-            lines.append(f"  + {a.get('point', a)}")
-        else:
-            lines.append(f"  + {a}")
-
-    lines.append(f"\nLANDMINE QUESTIONS:")
+def render(card, md):
+    h = (lambda t: f"\n## {t}") if md else (lambda t: f"\n{t.upper()}:")
+    b = "- " if md else "  - "
+    L = (["SAMPLE DATA: fictional profile with placeholder text. Not real competitor facts or customer quotes."] if card.get("sample") else [])
+    L += [f"# Battle Card: {card['competitor_name']}" if md else f"BATTLE CARD: {card['competitor_name']}",
+         f"Last updated: {card['last_updated']}  |  Threat: {card['threat']['level']} ({card['threat']['score']}/8, internal heuristic)"]
+    if card["threat"]["reasons"]:
+        L.append("Because: " + "; ".join(card["threat"]["reasons"]))
+    L.append(h("Positioning"))
+    L.append(f"Theirs: {card['positioning']['theirs'] or '(missing)'}")
+    L.append(f"Ours:   {card['positioning']['ours'] or '(missing)'}")
+    for title, key in (("Where they win", "where_they_win"), ("Where we win", "where_we_win")):
+        L.append(h(title))
+        L.extend(b + x for x in card[key]) if card[key] else L.append("  (missing)")
+    L.append(h("Landmine questions"))
     for lm in card["landmine_questions"]:
-        lines.append(f"  Q: \"{lm['question']}\"")
-        lines.append(f"     Why: {lm['why_it_works']}")
-
-    lines.append(f"\nOBJECTION HANDLING:")
-    for obj in card["objection_handling"]:
-        lines.append(f"  \"{obj['objection']}\"")
-        lines.append(f"  -> {obj['response']}")
-
+        L.append(f"{b}\"{lm['question']}\" -- why: {lm['why_it_works']}")
+    if not card["landmine_questions"]:
+        L.append("  (missing)")
+    L.append(h("Objection handling"))
+    for o in card["objection_handling"]:
+        L.append(f"{b}\"{o['objection']}\" -> {o['response']}")
+    if not card["objection_handling"]:
+        L.append("  (none triggered by the profile)")
     if card["customer_quotes"]:
-        lines.append(f"\nCUSTOMER QUOTES:")
-        for q in card["customer_quotes"]:
-            if isinstance(q, dict):
-                lines.append(f"  \"{q.get('quote', '')}\" -- {q.get('attribution', '')}")
-            else:
-                lines.append(f"  \"{q}\"")
-
-    lines.append("")
-    return "\n".join(lines)
-
-
-def format_markdown(card: dict) -> str:
-    """Format battle card as markdown."""
-    lines = []
-    lines.append(f"# Battle Card: {card['competitor_name']}")
-    lines.append(f"\n**Last Updated:** {card['last_updated']}  ")
-    lines.append(f"**Threat Level:** {card['threat_level']}")
-
-    pos = card["positioning"]
-    lines.append(f"\n## Positioning")
-    lines.append(f"**Their positioning:** {pos['their_positioning']}  ")
-    lines.append(f"**Our positioning:** {pos['your_positioning_against_them']}")
-
-    lines.append(f"\n## Where They Win")
-    for s in card["where_they_win"]:
-        text = s.get("point", s) if isinstance(s, dict) else s
-        lines.append(f"- {text}")
-
-    lines.append(f"\n## Where We Win")
-    for a in card["where_we_win"]:
-        text = a.get("point", a) if isinstance(a, dict) else a
-        lines.append(f"- {text}")
-
-    lines.append(f"\n## Landmine Questions")
-    for lm in card["landmine_questions"]:
-        lines.append(f"- **\"{lm['question']}\"** -- {lm['why_it_works']}")
-
-    lines.append(f"\n## Objection Handling")
-    for obj in card["objection_handling"]:
-        lines.append(f"- **\"{obj['objection']}\"** -> {obj['response']}")
-
-    if card["customer_quotes"]:
-        lines.append(f"\n## Customer Quotes")
-        for q in card["customer_quotes"]:
-            if isinstance(q, dict):
-                lines.append(f"> \"{q.get('quote', '')}\" -- {q.get('attribution', '')}")
-            else:
-                lines.append(f"> \"{q}\"")
-
-    lines.append("")
-    return "\n".join(lines)
+        L.append(h("Customer quotes"))
+        L.extend(b + _quote(q) for q in card["customer_quotes"])
+    if card["findings"]:
+        L.append(h("To fill in before sharing"))
+        for f in card["findings"]:
+            L.append(f"{b}[{f['rule']}] {f['where']}: {f['fix']}")
+    n = len(card["findings"])
+    L.append("")
+    L.append(f"FIX {n} gap{'s' if n != 1 else ''} before sharing" if n else "PASS: card is complete")
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate a one-page battle card from competitor profile data."
-    )
-    parser.add_argument("input_file", help="JSON file with competitor profile data")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--format", choices=["text", "markdown"], default="text",
-                        help="Output format (default: text)")
-
-    args = parser.parse_args()
-
+    p = _Parser(description="Generate a sales battle card from a competitor profile.")
+    p.add_argument("input", help="JSON file with competitor and your_product")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    card = generate_battle_card(data, args.format)
-
-    if args.json:
+        card = build(load_json(a.input))
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    if a.json or a.format == "json":
         print(json.dumps(card, indent=2))
-    elif args.format == "markdown":
-        print(format_markdown(card))
     else:
-        print(format_text(card))
+        print(render(card, a.format == "markdown"))
+    return 1 if card["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

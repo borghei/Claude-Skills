@@ -1,0 +1,9 @@
+{"topic": "Series B timing", "topic_type": "fundraising", "complexity_score": 9, "activated_roles": ["CEO", "CFO", "CMO", "CHRO", "CTO", "CISO", "COO"],
+ "phase_status": {
+  "1": {"status": "complete", "agenda": true},
+  "2": {"status": "in_progress", "isolated_contributions": false},
+  "4": {"status": "in_progress", "decision_required": true}},
+ "contributions": {
+  "CEO": {"key_points": ["a", "b", "c", "d", "e", "f"], "recommendation": "Raise now", "confidence": "Medium"},
+  "CFO": {"key_points": ["Burn is high"], "confidence": "certain"}},
+ "cross_pollination_detected": true}

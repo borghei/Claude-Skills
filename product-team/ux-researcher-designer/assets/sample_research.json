@@ -1,0 +1,303 @@
+{
+  "study": "Ward app discovery, Oct 2026",
+  "participants": [
+    {
+      "id": "INT-01",
+      "source": "interview",
+      "segment": "bedside nurses",
+      "age": 58,
+      "occupation": "ward nurse",
+      "location": "suburban",
+      "usage_frequency": "daily",
+      "primary_device": "tablet",
+      "usage_context": "work",
+      "tech_proficiency": 4,
+      "goals": [
+        "log medication rounds",
+        "hand over shift notes"
+      ],
+      "pain_points": [
+        "small tap targets",
+        "logs out mid-round"
+      ],
+      "motivations": [
+        "patient safety"
+      ],
+      "features_used": [
+        "med log",
+        "handover"
+      ],
+      "quotes": [
+        "I'm wearing gloves and the buttons are tiny."
+      ]
+    },
+    {
+      "id": "INT-02",
+      "source": "interview",
+      "segment": "bedside nurses",
+      "age": 62,
+      "occupation": "ward nurse",
+      "location": "urban",
+      "usage_frequency": "daily",
+      "primary_device": "tablet",
+      "usage_context": "work",
+      "tech_proficiency": 3,
+      "goals": [
+        "log medication rounds"
+      ],
+      "pain_points": [
+        "logs out mid-round",
+        "small tap targets"
+      ],
+      "motivations": [
+        "patient safety",
+        "less paperwork"
+      ],
+      "features_used": [
+        "med log"
+      ],
+      "quotes": [
+        "It logged me out halfway through the round again."
+      ]
+    },
+    {
+      "id": "INT-03",
+      "source": "interview",
+      "segment": "bedside nurses",
+      "age": 55,
+      "occupation": "charge nurse",
+      "location": "urban",
+      "usage_frequency": "daily",
+      "primary_device": "tablet",
+      "usage_context": "work",
+      "tech_proficiency": 5,
+      "goals": [
+        "hand over shift notes",
+        "log medication rounds"
+      ],
+      "pain_points": [
+        "logs out mid-round"
+      ],
+      "motivations": [
+        "patient safety"
+      ],
+      "features_used": [
+        "handover",
+        "med log"
+      ],
+      "quotes": [
+        "Handover takes 40 minutes because notes are in three places."
+      ]
+    },
+    {
+      "id": "SRV-14",
+      "source": "survey",
+      "segment": "bedside nurses",
+      "age": 60,
+      "occupation": "ward nurse",
+      "location": "suburban",
+      "usage_frequency": "daily",
+      "primary_device": "tablet",
+      "usage_context": "work",
+      "tech_proficiency": 4,
+      "goals": [
+        "log medication rounds"
+      ],
+      "pain_points": [
+        "small tap targets"
+      ],
+      "motivations": [
+        "less paperwork"
+      ],
+      "features_used": [
+        "med log"
+      ],
+      "quotes": []
+    },
+    {
+      "id": "SRV-22",
+      "source": "survey",
+      "segment": "bedside nurses",
+      "age": 57,
+      "occupation": "ward nurse",
+      "location": "urban",
+      "usage_frequency": "daily",
+      "primary_device": "desktop",
+      "usage_context": "work",
+      "tech_proficiency": 4,
+      "goals": [
+        "hand over shift notes"
+      ],
+      "pain_points": [
+        "logs out mid-round",
+        "small tap targets"
+      ],
+      "motivations": [
+        "patient safety"
+      ],
+      "features_used": [
+        "handover"
+      ],
+      "quotes": []
+    },
+    {
+      "id": "SRV-31",
+      "source": "survey",
+      "segment": "bedside nurses",
+      "age": 64,
+      "occupation": "ward nurse",
+      "location": "suburban",
+      "usage_frequency": "daily",
+      "primary_device": "tablet",
+      "usage_context": "work",
+      "tech_proficiency": 3,
+      "goals": [
+        "log medication rounds"
+      ],
+      "pain_points": [
+        "small tap targets"
+      ],
+      "motivations": [
+        "patient safety"
+      ],
+      "features_used": [
+        "med log"
+      ],
+      "quotes": []
+    },
+    {
+      "id": "INT-04",
+      "source": "interview",
+      "segment": "ward administrators",
+      "age": 41,
+      "occupation": "ward administrator",
+      "location": "urban",
+      "usage_frequency": "weekly",
+      "primary_device": "desktop",
+      "usage_context": "work",
+      "tech_proficiency": 7,
+      "goals": [
+        "build the weekly rota"
+      ],
+      "pain_points": [
+        "rota export breaks in Excel"
+      ],
+      "motivations": [
+        "fewer complaints"
+      ],
+      "features_used": [
+        "rota",
+        "export"
+      ],
+      "quotes": [
+        "Every Friday I fix the export by hand."
+      ]
+    },
+    {
+      "id": "INT-05",
+      "source": "interview",
+      "segment": "ward administrators",
+      "age": 38,
+      "occupation": "ward administrator",
+      "location": "urban",
+      "usage_frequency": "weekly",
+      "primary_device": "desktop",
+      "usage_context": "work",
+      "tech_proficiency": 8,
+      "goals": [
+        "build the weekly rota",
+        "track overtime"
+      ],
+      "pain_points": [
+        "rota export breaks in Excel"
+      ],
+      "motivations": [
+        "fewer complaints"
+      ],
+      "features_used": [
+        "rota"
+      ],
+      "quotes": [
+        "I rebuild the overtime sheet every month."
+      ]
+    },
+    {
+      "id": "SRV-08",
+      "source": "survey",
+      "segment": "ward administrators",
+      "age": 45,
+      "occupation": "ward administrator",
+      "location": "suburban",
+      "usage_frequency": "weekly",
+      "primary_device": "desktop",
+      "usage_context": "work",
+      "tech_proficiency": 6,
+      "goals": [
+        "track overtime"
+      ],
+      "pain_points": [
+        "no overtime report"
+      ],
+      "motivations": [
+        "fewer complaints",
+        "accurate pay"
+      ],
+      "features_used": [
+        "rota",
+        "export"
+      ],
+      "quotes": []
+    },
+    {
+      "id": "SRV-19",
+      "source": "survey",
+      "segment": "ward administrators",
+      "age": 36,
+      "occupation": "ward administrator",
+      "location": "urban",
+      "usage_frequency": "weekly",
+      "primary_device": "desktop",
+      "usage_context": "work",
+      "tech_proficiency": 7,
+      "goals": [
+        "build the weekly rota"
+      ],
+      "pain_points": [
+        "rota export breaks in Excel",
+        "no overtime report"
+      ],
+      "motivations": [
+        "accurate pay"
+      ],
+      "features_used": [
+        "rota"
+      ],
+      "quotes": []
+    },
+    {
+      "id": "SRV-27",
+      "source": "survey",
+      "segment": "ward administrators",
+      "age": 43,
+      "occupation": "ward administrator",
+      "location": "urban",
+      "usage_frequency": "weekly",
+      "primary_device": "desktop",
+      "usage_context": "work",
+      "tech_proficiency": 7,
+      "goals": [
+        "build the weekly rota"
+      ],
+      "pain_points": [
+        "rota export breaks in Excel"
+      ],
+      "motivations": [
+        "fewer complaints"
+      ],
+      "features_used": [
+        "export"
+      ],
+      "quotes": []
+    }
+  ]
+}

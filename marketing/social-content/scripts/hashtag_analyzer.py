@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""
-Hashtag Analyzer
+"""Hashtag analyzer: check the hashtags in a post against platform guidance.
 
-Analyzes hashtag usage in social media posts, scores relevance,
-and recommends optimal hashtag strategy per platform.
+Finds hashtags in your post text, flags count, duplicates, broad/generic tags,
+length and shouting, and proposes concrete replacements. Platform counts are
+heuristics drawn from platform guidance; verify against current platform rules.
 
 Usage:
-    python hashtag_analyzer.py "#marketing #growth #startup"
-    python hashtag_analyzer.py --file post.txt --platform instagram --json
+    python3 hashtag_analyzer.py post.txt --platform linkedin
+    python3 hashtag_analyzer.py --text "Launch day #saas #growth" --platform instagram
+    cat post.txt | python3 hashtag_analyzer.py - --format json
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input (empty, unreadable, no text).
 """
 
 import argparse
@@ -16,212 +19,173 @@ import re
 import sys
 from pathlib import Path
 
+# (hard cap, preferred min, preferred max). Heuristics; Instagram's 5-tag cap was
+# announced by Instagram in December 2025. Others are common practice guidance.
 PLATFORM_LIMITS = {
-    "linkedin": {"max": 5, "optimal": (3, 5), "note": "3-5 hashtags. Algorithm deprioritizes posts with 10+."},
-    "twitter": {"max": 3, "optimal": (1, 2), "note": "1-2 hashtags. More than 3 looks spammy."},
-    "instagram": {"max": 5, "optimal": (3, 5), "note": "Instagram caps posts and Reels at 5 hashtags (since Dec 2025). Use 3-5 specific tags."},
-    "tiktok": {"max": 5, "optimal": (3, 5), "note": "3-5 relevant hashtags. Mix niche and trending."},
-    "facebook": {"max": 5, "optimal": (1, 3), "note": "1-3 hashtags maximum. Low impact on reach."},
+    "linkedin": (5, 3, 5),
+    "twitter": (3, 1, 2),
+    "instagram": (5, 3, 5),
+    "tiktok": (5, 3, 5),
+    "facebook": (3, 1, 3),
 }
 
-# Common overly broad hashtags (low value due to saturation)
-BROAD_HASHTAGS = {
-    "marketing", "business", "success", "motivation", "entrepreneur",
-    "startup", "innovation", "technology", "leadership", "growth",
-    "digital", "strategy", "mindset", "goals", "hustle", "love",
-    "instagood", "photooftheday", "followme", "follow4follow",
-    "like4like", "likeforlike", "tbt", "instadaily", "picoftheday",
+# Broad tag -> more specific direction (heuristic starting points, adapt to your niche).
+BROAD = {
+    "marketing": "#b2bmarketing or #contentmarketing", "business": "#smallbusinessowner or #b2bsales",
+    "success": "a tag naming the skill or result, e.g. #salesplaybook", "motivation": "#founderlife or #careergrowth",
+    "entrepreneur": "#solofounder or #bootstrappedfounder", "startup": "#saasfounders or #seedstage",
+    "innovation": "#productinnovation or #aiproducts", "technology": "#devtools or #cloudengineering",
+    "leadership": "#engineeringleadership or #managertips", "growth": "#productledgrowth or #growthmarketing",
+    "digital": "#digitalmarketing or #martech", "strategy": "#gtmstrategy or #productstrategy",
+    "mindset": "#founderlife", "goals": "#okrs", "hustle": "#sideproject", "love": "a tag naming the topic",
+    "instagood": "a tag naming the subject of the photo", "photooftheday": "a tag naming the subject of the photo",
+    "followme": "remove it", "follow4follow": "remove it (engagement-bait tags)", "like4like": "remove it (engagement-bait tags)",
+    "likeforlike": "remove it (engagement-bait tags)", "tbt": "a tag naming the topic",
+    "instadaily": "a tag naming the topic", "picoftheday": "a tag naming the subject",
 }
 
-# Industry/niche hashtag patterns
-NICHE_PATTERNS = [
-    re.compile(r"#(saas|b2b|b2c|d2c|defi|fintech|healthtech|edtech|martech|proptech)", re.IGNORECASE),
-    re.compile(r"#(\w+tips|\w+advice|\w+strategy|\w+hacks)", re.IGNORECASE),
-    re.compile(r"#(\w+community|\w+life|\w+world)", re.IGNORECASE),
-]
-
-BRANDED_PATTERN = re.compile(r"#([A-Z][a-z]+[A-Z]|[a-z]+[A-Z])", re.IGNORECASE)
+NICHE = re.compile(r"^(saas|b2b|b2c|d2c|defi|fintech|healthtech|edtech|martech|proptech)|(tips|advice|strategy|hacks|playbook|community)$", re.I)
+CAMEL = re.compile(r"^[a-z]+[A-Z]|^[A-Z][a-z]+[A-Z]")
+# A hashtag starts with a non-word/non-# char (or line start), then # and a letter. Skips URL fragments and #123.
+TAG = re.compile(r"(?<![\w#&/])#([^\W\d_][\w]*)", re.UNICODE)
 
 
-def extract_hashtags(text: str) -> list:
-    return re.findall(r"#(\w+)", text)
+class InputError(Exception):
+    pass
 
 
-def analyze_hashtag(tag: str) -> dict:
-    lower = tag.lower()
-    result = {
-        "hashtag": f"#{tag}",
-        "length": len(tag),
-        "type": "standard",
-        "quality": "medium",
-        "issues": [],
-    }
-
-    # Check if too broad
-    if lower in BROAD_HASHTAGS:
-        result["type"] = "broad"
-        result["quality"] = "low"
-        result["issues"].append("Overly broad -- high competition, low discovery value")
-
-    # Check if niche
-    for pattern in NICHE_PATTERNS:
-        if pattern.match(f"#{tag}"):
-            result["type"] = "niche"
-            result["quality"] = "high"
-            break
-
-    # Check if branded
-    if BRANDED_PATTERN.match(tag):
-        result["type"] = "branded"
-        result["quality"] = "medium"
-
-    # Length checks
-    if len(tag) > 30:
-        result["issues"].append("Too long -- hard to read and remember")
-        result["quality"] = "low"
-    elif len(tag) < 3:
-        result["issues"].append("Too short -- likely too generic")
-        result["quality"] = "low"
-
-    # All caps
-    if tag.isupper() and len(tag) > 3:
-        result["issues"].append("ALL CAPS looks spammy")
-
-    return result
-
-
-def analyze_hashtags(text: str, platform: str = "linkedin") -> dict:
-    tags = extract_hashtags(text)
-    platform_config = PLATFORM_LIMITS.get(platform, PLATFORM_LIMITS["linkedin"])
-
-    tag_analyses = [analyze_hashtag(t) for t in tags]
-
-    # Count by quality
-    quality_dist = {"high": 0, "medium": 0, "low": 0}
-    type_dist = {"broad": 0, "niche": 0, "branded": 0, "standard": 0}
-    for ta in tag_analyses:
-        quality_dist[ta["quality"]] += 1
-        type_dist[ta["type"]] += 1
-
-    # Score
-    score = 100
+def classify(tag):
+    low = tag.lower()
     issues = []
-    recommendations = []
+    if low in BROAD:
+        kind = "broad"
+        issues.append(("generic, high competition", f"replace #{tag} with {BROAD[low]}"))
+    elif NICHE.search(tag):
+        kind = "niche"
+    elif CAMEL.match(tag):
+        kind = "branded"
+    else:
+        kind = "standard"
+    if len(tag) > 30:
+        issues.append(("over 30 characters", f"shorten #{tag} to a phrase under 30 characters"))
+    elif len(tag) < 3:
+        issues.append(("under 3 characters", f"replace #{tag} with a descriptive word"))
+    if tag.isupper() and len(tag) > 4:
+        issues.append(("all caps", f"write #{tag.capitalize()} (or CamelCase) instead of #{tag}"))
+    return kind, issues
 
-    # Count check
-    count = len(tags)
-    opt_min, opt_max = platform_config["optimal"]
-    if count == 0:
-        score -= 20
-        issues.append("No hashtags found. Add 3-5 relevant hashtags for discoverability.")
-    elif count < opt_min:
-        score -= 10
-        recommendations.append(f"Add {opt_min - count} more relevant hashtags (optimal: {opt_min}-{opt_max}).")
-    elif count > platform_config["max"]:
-        score -= 20
-        issues.append(f"Too many hashtags ({count}). {platform.title()} optimal is {opt_min}-{opt_max}.")
-    elif count > opt_max:
-        score -= 5
-        recommendations.append(f"Consider reducing to {opt_min}-{opt_max} hashtags for best results.")
 
-    # Quality check
-    if quality_dist["low"] > quality_dist["high"]:
-        score -= 15
-        issues.append("More broad/generic hashtags than niche ones. Replace generic tags with niche alternatives.")
-
-    if type_dist["broad"] > 2:
-        score -= 10
-        recommendations.append("Replace broad hashtags (e.g., #marketing) with specific alternatives (e.g., #b2bmarketing).")
-
-    # Duplicate check
-    seen = set()
-    dupes = []
+def analyze(text, platform):
+    tags = TAG.findall(text)
+    cap, lo, hi = PLATFORM_LIMITS[platform]
+    findings = []
+    rows = []
     for t in tags:
-        if t.lower() in seen:
+        kind, issues = classify(t)
+        rows.append({"hashtag": f"#{t}", "type": kind, "issues": [i[0] for i in issues]})
+        for why, fix in issues:
+            findings.append({"rule": why, "quote": f"#{t}", "threshold": "per-tag check (heuristic)", "fix": fix})
+    n = len(tags)
+    keepers = sorted(dict.fromkeys(tags), key=lambda t: bool(classify(t)[1]))  # tags without issues first
+    listing = " ".join(f"#{t}" for t in tags)
+    if n == 0:
+        findings.append({"rule": "no hashtags", "quote": "(none found in the text)",
+                         "threshold": f"{lo}-{hi} on {platform} (heuristic)",
+                         "fix": f"Add {lo} specific tags naming your topic, audience and format."})
+    elif n > cap:
+        keep = " ".join(f"#{t}" for t in keepers[:hi])
+        findings.append({"rule": "too many hashtags", "quote": listing, "threshold": f"max {cap} on {platform}",
+                         "fix": f"Keep {hi}: {keep}"})
+    elif n > hi:
+        keep = " ".join(f"#{t}" for t in keepers[:hi])
+        findings.append({"rule": "above preferred count", "quote": f"{n}: {listing}",
+                         "threshold": f"{lo}-{hi} preferred on {platform} (heuristic)", "fix": f"Trim to {keep}"})
+    elif n < lo:
+        findings.append({"rule": "below preferred count", "quote": f"{n}: {listing}",
+                         "threshold": f"{lo}-{hi} preferred on {platform} (heuristic)",
+                         "fix": f"Add {lo - n} more specific tag(s) for topic or audience."})
+    seen, dupes = set(), []
+    for t in tags:
+        if t.lower() in seen and t.lower() not in [d.lower() for d in dupes]:
             dupes.append(t)
         seen.add(t.lower())
-    if dupes:
-        score -= 10
-        issues.append(f"Duplicate hashtags: {', '.join(dupes)}")
-
-    # Mix recommendation
-    if type_dist["niche"] == 0 and count > 0:
-        recommendations.append("Add niche/industry-specific hashtags for targeted discovery.")
-    if type_dist["branded"] == 0 and count > 2:
-        recommendations.append("Consider adding a branded hashtag for community building.")
-
-    if not recommendations and score >= 80:
-        recommendations.append("Hashtag strategy looks solid.")
-
-    score = max(0, min(100, score))
-
+    for d in dupes:
+        findings.append({"rule": "duplicate hashtag", "quote": f"#{d}", "threshold": "each tag once",
+                         "fix": f"Delete the repeat of #{d}."})
+    if n >= 3 and not any(r["type"] == "niche" for r in rows):
+        findings.append({"rule": "no niche tag", "quote": listing, "threshold": "at least 1 niche tag (heuristic)",
+                         "fix": "Swap the most generic tag for a specific one such as #b2bmarketing or #saasmetrics."})
+    order = {"too many hashtags": 0, "no hashtags": 0, "above preferred count": 1, "below preferred count": 1,
+             "duplicate hashtag": 2, "no niche tag": 3}
+    findings.sort(key=lambda f: order.get(f["rule"], 4))  # stable: structural issues first
+    cleaned = " ".join(dict.fromkeys(f"#{t}" for t in tags if t.lower() not in BROAD))
+    if len(cleaned.split()) < lo:
+        cleaned = ""  # not enough good tags left to offer a paste-ready line
     return {
         "platform": platform,
-        "platform_note": platform_config["note"],
-        "hashtag_count": count,
-        "optimal_range": f"{opt_min}-{opt_max}",
-        "score": score,
-        "grade": "A" if score >= 85 else "B" if score >= 70 else "C" if score >= 55 else "D" if score >= 40 else "F",
-        "quality_distribution": quality_dist,
-        "type_distribution": type_dist,
-        "hashtags": tag_analyses,
-        "issues": issues,
-        "recommendations": recommendations,
+        "read": {"characters": len(text), "hashtags": n, "unique": len({t.lower() for t in tags})},
+        "preferred_range": f"{lo}-{hi}", "hard_cap": cap,
+        "hashtags": rows, "findings": findings,
+        "suggested_line": cleaned,
+        "next_actions": [f["fix"] for f in findings][:3],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "note": "Counts are heuristics from platform guidance; check current platform rules.",
     }
 
 
-def format_human(result: dict) -> str:
-    lines = ["\n" + "=" * 55, "  HASHTAG ANALYZER", "=" * 55]
-    lines.append(f"\n  Platform: {result['platform'].title()} | Count: {result['hashtag_count']} (optimal: {result['optimal_range']})")
-    lines.append(f"  Score: {result['score']}/100 ({result['grade']})")
-    lines.append(f"  Note: {result['platform_note']}")
-
-    if result["hashtags"]:
-        lines.append(f"\n  Hashtag Analysis:")
-        for h in result["hashtags"]:
-            q_icon = {"high": "+", "medium": "~", "low": "-"}
-            issues = f" -- {'; '.join(h['issues'])}" if h["issues"] else ""
-            lines.append(f"    [{q_icon.get(h['quality'], '?')}] {h['hashtag']} ({h['type']}, {h['quality']}){issues}")
-
-    if result["issues"]:
-        lines.append(f"\n  Issues:")
-        for i in result["issues"]:
-            lines.append(f"    ! {i}")
-
-    if result["recommendations"]:
-        lines.append(f"\n  Recommendations:")
-        for r in result["recommendations"]:
-            lines.append(f"    > {r}")
-
-    lines.append("")
-    return "\n".join(lines)
+def render(r):
+    L = [f"# Hashtag review ({r['platform']})", "",
+         f"Read {r['read']['characters']} characters, {r['read']['hashtags']} hashtags "
+         f"({r['read']['unique']} unique). Preferred {r['preferred_range']}, cap {r['hard_cap']}.", ""]
+    if r["hashtags"]:
+        L += ["| Tag | Type | Issues |", "|---|---|---|"]
+        L += [f"| {h['hashtag']} | {h['type']} | {'; '.join(h['issues']) or '-'} |" for h in r["hashtags"]]
+    if r["findings"]:
+        L += ["", "## Findings"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"{i}. {f['rule']}: {f['quote']}", f"   - Threshold: {f['threshold']}", f"   - Fix: {f['fix']}"]
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    if r["suggested_line"]:
+        L += ["", "## Paste-ready (generic tags removed, duplicates dropped)", r["suggested_line"]]
+    L += ["", r["note"], r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze hashtag strategy for social media posts.")
-    parser.add_argument("text", nargs="?", help="Text containing hashtags")
-    parser.add_argument("--file", "-f", help="File containing post text")
-    parser.add_argument("--platform", "-p", default="linkedin", choices=list(PLATFORM_LIMITS.keys()))
-    parser.add_argument("--json", action="store_true", dest="json_output")
-    args = parser.parse_args()
-
-    if args.file:
+    ap = argparse.ArgumentParser(description="Check hashtags in a post against platform guidance.")
+    ap.add_argument("file", nargs="?", help='post text file, or "-" for stdin')
+    ap.add_argument("--input", "-f", "--file", dest="file_opt", help="same as the positional file")
+    ap.add_argument("--text", help="post text given directly")
+    ap.add_argument("--platform", "-p", default="linkedin", choices=sorted(PLATFORM_LIMITS))
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    a = ap.parse_args()
+    path = a.file_opt or a.file
+    try:
+        if a.text is not None:
+            text = a.text
+        elif path == "-":
+            text = sys.stdin.read()
+        elif path:
+            try:
+                text = Path(path).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as e:
+                raise InputError(f"cannot read {path}: {e}")
+        else:
+            raise InputError("no input (pass a text file, - for stdin, or --text)")
+        if not text.strip():
+            raise InputError("input is empty")
         try:
-            text = Path(args.file).read_text()
-        except FileNotFoundError:
-            print(f"Error: {args.file} not found", file=sys.stderr)
-            sys.exit(1)
-    elif args.text:
-        text = args.text
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    result = analyze_hashtags(text, args.platform)
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_human(result))
+            if isinstance(json.loads(text), (dict, list)):
+                raise InputError("input is a JSON document, not post text; pass the post text itself")
+        except json.JSONDecodeError:
+            pass
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    r = analyze(text, a.platform)
+    print(json.dumps(r, indent=2) if (a.format == "json" or a.json_alias) else render(r))
+    sys.exit(1 if r["findings"] else 0)
 
 
 if __name__ == "__main__":

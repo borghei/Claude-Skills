@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/miniyaml.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/aims_readiness_score.py",
+      "args": [
+        "assets/sample_aims_controls.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/aims_readiness_score.py",
+      "args": [
+        "assets/flawed_aims_controls.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/aims_readiness_score.py",
+      "args": [
+        "assets/malformed_aims_controls.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/aims_readiness_score.py",
+      "args": [
+        "assets/flawed_aims_controls.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_impact_assessment_checker.py",
+      "args": [
+        "assets/sample_aiia.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_impact_assessment_checker.py",
+      "args": [
+        "assets/flawed_aiia.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_impact_assessment_checker.py",
+      "args": [
+        "assets/malformed_aiia.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_impact_assessment_checker.py",
+      "args": [
+        "assets/flawed_aiia.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/ops_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/operational_kpi_tracker.py",
+      "args": [
+        "assets/sample_kpis.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/operational_kpi_tracker.py",
+      "args": [
+        "assets/flawed_kpis.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/operational_kpi_tracker.py",
+      "args": [
+        "assets/malformed_kpis.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/operational_kpi_tracker.py",
+      "args": [
+        "assets/flawed_kpis.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/process_efficiency_scorer.py",
+      "args": [
+        "assets/sample_processes.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/process_efficiency_scorer.py",
+      "args": [
+        "assets/flawed_processes.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/process_efficiency_scorer.py",
+      "args": [
+        "assets/malformed_processes.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/process_efficiency_scorer.py",
+      "args": [
+        "assets/flawed_processes.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/capacity_modeler.py",
+      "args": [
+        "assets/sample_capacity.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/capacity_modeler.py",
+      "args": [
+        "assets/flawed_capacity.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/capacity_modeler.py",
+      "args": [
+        "assets/malformed_capacity.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/capacity_modeler.py",
+      "args": [
+        "assets/flawed_capacity.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,244 +1,211 @@
 #!/usr/bin/env python3
 """
-confidence_band_generator.py — Assign confidence bands to roadmap items
-based on lead-time, dependency, history, and discovery signals.
+confidence_band_generator.py - recommend a confidence band per roadmap item
+from readiness evidence, and flag items declared more firmly than the evidence
+supports.
 
-Reads a JSON of roadmap items with attributes (specified, designed,
-prototyped, dependency_risk, team_velocity_history, etc.); returns
-recommended band (commit / plan / aspire / strategic) with reasoning.
-
-Stdlib only. JSON or markdown output.
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 
 Usage:
-    python3 confidence_band_generator.py --input items.json
-    python3 confidence_band_generator.py --input items.json --format markdown
+    python3 confidence_band_generator.py items.json
+    python3 confidence_band_generator.py --input items.json --format json
 
-Input schema:
-{
-  "as_of": "2026-05-27",
-  "items": [
-      {
-          "id": "I-001",
-          "name": "Real-time editing",
-          "ship_target_date": "2026-06-15",
-          "spec_complete": true,
-          "design_complete": true,
-          "prototype_built": true,
-          "estimated_eng_weeks": 8,
-          "team_capacity_eng_weeks_per_qtr": 24,
-          "dependency_risk": "low",         # low|medium|high
-          "history_team_estimate_accuracy": "good",   # good|fair|poor
-          "scope_changes_last_month": 0,
-          "external_dependencies": []
-      }
-  ]
-}
+Input: {"as_of": "YYYY-MM-DD", "items": [{
+  "id", "name",
+  "spec_complete": bool, "design_complete": bool,          (required)
+  "dependency_risk": "low|medium|high",                    (required)
+  "prototype_built": bool, "ship_target_date": "YYYY-MM-DD",
+  "estimated_eng_weeks": n, "team_capacity_eng_weeks_per_qtr": n,
+  "history_team_estimate_accuracy": "good|fair|poor",
+  "scope_changes_last_month": n, "external_dependencies": [...],
+  "declared_confidence": "commit|plan|aspire|strategic intent"  (what you plan to say)
+}]}
+
+Points and cut-offs are an internal heuristic, not an industry benchmark.
+Optional fields that are absent are listed as "not provided" and cost nothing, except that
+an item with no estimate, no estimate history and no target date is capped at "plan".
+Optional fields that are present but wrong-typed or out of range are findings.
 """
-
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from dataclasses import dataclass
-from datetime import date, datetime
-from pathlib import Path
 from typing import Any
 
+from roadmap_io import BANDS, InputError, emit, load_json, norm_band, parse_date
 
-def parse_date(s: str | None) -> date | None:
-    if not s:
-        return None
-    try:
-        return datetime.strptime(s, "%Y-%m-%d").date()
-    except ValueError:
-        return None
+REQUIRED = ("spec_complete", "design_complete", "dependency_risk")
+RANK = {b: k for k, b in enumerate(reversed(BANDS))}  # higher = firmer
+NEXT_STEP = {"commit": "plan", "plan": "aspire", "aspire": "strategic intent"}
 
 
-def days_until(target: date | None, today: date) -> int:
-    return (target - today).days if target else 9999
+def assess(item: dict[str, Any], today) -> dict[str, Any]:
+    iid, name = str(item.get("id", "")), str(item.get("name", ""))
+    r: dict[str, Any] = {"id": iid, "name": name, "band": None, "points": None,
+                         "deductions": [], "not_provided": [], "problems": [], "to_reach_commit": []}
+    for k in REQUIRED:
+        if k not in item or item[k] is None:
+            r["problems"].append(f"{k} missing")
+    for k in ("spec_complete", "design_complete", "prototype_built"):
+        if k in item and item[k] is not None and not isinstance(item[k], bool):
+            r["problems"].append(f"{k}={item[k]!r} is not true/false")
+    dep = str(item.get("dependency_risk", "")).lower() if item.get("dependency_risk") is not None else ""
+    if dep and dep not in ("low", "medium", "high"):
+        r["problems"].append(f"dependency_risk={item['dependency_risk']!r} not low/medium/high")
+    hist = item.get("history_team_estimate_accuracy")
+    if hist is not None and str(hist).lower() not in ("good", "fair", "poor"):
+        r["problems"].append(f"history_team_estimate_accuracy={hist!r} not good/fair/poor")
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    for k, lo_ok in (("estimated_eng_weeks", True), ("team_capacity_eng_weeks_per_qtr", False)):
+        v = item.get(k)
+        if v is None:
+            continue
+        if not num(v) or v < 0 or (not lo_ok and v == 0):
+            r["problems"].append(f"{k}={v!r} must be a number {'>= 0' if lo_ok else '> 0'}")
+    v = item.get("scope_changes_last_month")
+    if v is not None and not (isinstance(v, int) and not isinstance(v, bool) and v >= 0):
+        r["problems"].append(f"scope_changes_last_month={v!r} must be a whole number >= 0")
+    v = item.get("ship_target_date")
+    if v is not None and parse_date(v) is None:
+        r["problems"].append(f"ship_target_date={v!r} must be YYYY-MM-DD")
+    v = item.get("external_dependencies")
+    if v is not None and not isinstance(v, list):
+        r["problems"].append(f"external_dependencies={v!r} must be a list")
+    if r["problems"]:
+        return r
 
-
-@dataclass
-class Assessment:
-    id: str
-    name: str
-    band: str
-    band_reason: str
-    confidence_score: int
-    deductions: list[str]
-
-
-def assess(item: dict[str, Any], today: date) -> Assessment:
-    name = item.get("name", "")
-    iid = item.get("id", "")
-    target = parse_date(item.get("ship_target_date"))
-    days = days_until(target, today)
-
-    # Start from "commit" and deduct as risk factors appear
-    score = 100
-    deductions: list[str] = []
-
-    if not item.get("spec_complete"):
-        score -= 25
-        deductions.append("spec not complete")
-
-    if not item.get("design_complete"):
-        score -= 15
-        deductions.append("design not complete")
-
-    if not item.get("prototype_built"):
-        score -= 10
-        deductions.append("no prototype")
-
-    cap = float(item.get("team_capacity_eng_weeks_per_qtr", 0) or 0)
-    eng_weeks = float(item.get("estimated_eng_weeks", 0) or 0)
-    if cap > 0 and eng_weeks > 0:
-        utilization = eng_weeks / cap
-        if utilization > 0.5:
-            score -= 15
-            deductions.append(f"high capacity utilization ({utilization:.0%}) — risk")
-        elif utilization > 0.3:
-            score -= 5
-            deductions.append(f"moderate capacity ({utilization:.0%})")
-
-    dep_risk = (item.get("dependency_risk") or "low").lower()
-    if dep_risk == "high":
-        score -= 20
-        deductions.append("high dependency risk")
-    elif dep_risk == "medium":
-        score -= 10
-        deductions.append("medium dependency risk")
-
-    history = (item.get("history_team_estimate_accuracy") or "fair").lower()
-    if history == "poor":
-        score -= 15
-        deductions.append("team estimate history poor")
-    elif history == "fair":
-        score -= 5
-        deductions.append("team estimate history fair (not strong)")
-
-    scope_changes = int(item.get("scope_changes_last_month", 0) or 0)
-    if scope_changes >= 2:
-        score -= 15
-        deductions.append(f"{scope_changes} scope changes in last month — unstable")
-    elif scope_changes == 1:
-        score -= 5
-
-    ext_deps = item.get("external_dependencies", []) or []
-    if ext_deps:
-        score -= min(15, len(ext_deps) * 5)
-        deductions.append(f"{len(ext_deps)} external dependency(ies)")
-
-    # Time pressure
-    if 0 < days < 30 and score < 80:
-        score -= 10
-        deductions.append("target date <30 days but score not strong")
-
-    score = max(0, score)
-
-    if score >= 80:
-        band = "commit"
-        reason = "Strong: spec/design/prototype done; capacity OK; low risk"
-    elif score >= 55:
-        band = "plan"
-        reason = "Solid plan but with risks; will probably ship; not yet committable"
-    elif score >= 30:
-        band = "aspire"
-        reason = "Exploration / aspiration; do not commit externally"
+    pts, d, fix = 100, r["deductions"], r["to_reach_commit"]
+    if not item["spec_complete"]:
+        pts -= 25; d.append("spec not complete (-25)"); fix.append("complete the spec")
+    if not item["design_complete"]:
+        pts -= 15; d.append("design not complete (-15)"); fix.append("complete the design")
+    if "prototype_built" not in item:
+        r["not_provided"].append("prototype_built")
+    elif not item["prototype_built"]:
+        pts -= 10; d.append("no prototype (-10)"); fix.append("build a prototype")
+    if dep == "high":
+        pts -= 20; d.append("high dependency risk (-20)"); fix.append("de-risk or remove the dependency")
+    elif dep == "medium":
+        pts -= 10; d.append("medium dependency risk (-10)")
+    cap, wk = item.get("team_capacity_eng_weeks_per_qtr"), item.get("estimated_eng_weeks")
+    if isinstance(cap, (int, float)) and isinstance(wk, (int, float)) and cap > 0:
+        u = wk / cap
+        if u > 0.5:
+            pts -= 15; d.append(f"uses {u:.0%} of quarterly capacity ({wk:g}/{cap:g} eng-weeks) (-15)"); fix.append("cut scope below 50% of capacity")
+        elif u > 0.3:
+            pts -= 5; d.append(f"uses {u:.0%} of quarterly capacity (-5)")
     else:
-        band = "strategic intent"
-        reason = "Direction only; significant unknowns"
-
-    return Assessment(
-        id=iid, name=name, band=band, band_reason=reason,
-        confidence_score=score, deductions=deductions,
-    )
-
-
-def generate(state: dict[str, Any]) -> dict[str, Any]:
-    today = parse_date(state.get("as_of")) or date.today()
-    items = state.get("items", []) or []
-    assessments = [assess(i, today) for i in items]
-    band_counts: dict[str, int] = {}
-    for a in assessments:
-        band_counts[a.band] = band_counts.get(a.band, 0) + 1
-    return {
-        "as_of": state.get("as_of", ""),
-        "item_count": len(items),
-        "band_counts": band_counts,
-        "assessments": [
-            {
-                "id": a.id, "name": a.name,
-                "confidence_score": a.confidence_score,
-                "band": a.band, "band_reason": a.band_reason,
-                "deductions": a.deductions,
-            }
-            for a in assessments
-        ],
-    }
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append("# Confidence Band Recommendations\n")
-    lines.append(f"_{report['item_count']} items, as of {report['as_of']}_\n")
-    bc = report["band_counts"]
-    lines.append("## Distribution")
-    for band in ("commit", "plan", "aspire", "strategic intent"):
-        lines.append(f"- {band}: {bc.get(band, 0)}")
-    lines.append("")
-    lines.append("## Per item")
-    lines.append("| ID | Item | Score | Band |")
-    lines.append("|----|------|-------|------|")
-    for a in report["assessments"]:
-        lines.append(f"| {a['id']} | {a['name']} | {a['confidence_score']}/100 | {a['band']} |")
-    lines.append("")
-    lines.append("## Detail")
-    for a in report["assessments"]:
-        lines.append(f"### {a['id']} — {a['name']}")
-        lines.append(f"_band: **{a['band']}** ({a['confidence_score']}/100)_")
-        lines.append(f"_{a['band_reason']}_")
-        if a["deductions"]:
-            lines.append("\n**Deductions:**")
-            for d in a["deductions"]:
-                lines.append(f"- {d}")
-        lines.append("")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Recommend confidence bands for roadmap items",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of roadmap items")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+        r["not_provided"].append("estimated_eng_weeks/team_capacity_eng_weeks_per_qtr")
+    if hist is None:
+        r["not_provided"].append("history_team_estimate_accuracy")
+    elif str(hist).lower() == "poor":
+        pts -= 15; d.append("team estimate history poor (-15)")
+    elif str(hist).lower() == "fair":
+        pts -= 5; d.append("team estimate history fair (-5)")
+    sc = item.get("scope_changes_last_month")
+    if isinstance(sc, int) and not isinstance(sc, bool):
+        if sc >= 2:
+            pts -= 15; d.append(f"{sc} scope changes last month (-15)"); fix.append("freeze scope for a month")
+        elif sc == 1:
+            pts -= 5; d.append("1 scope change last month (-5)")
+    else:
+        r["not_provided"].append("scope_changes_last_month")
+    ext = item.get("external_dependencies") or []
+    if ext:
+        pen = min(15, 5 * len(ext)); pts -= pen
+        d.append(f"{len(ext)} external dependencies (-{pen})")
+    days = (parse_date(item.get("ship_target_date")) - today).days if today and parse_date(item.get("ship_target_date")) else None
+    if days is None:
+        r["not_provided"].append("ship_target_date/as_of")
+    elif 0 < days < 30 and pts < 80:
+        pts -= 10; d.append(f"target in {days} days with weak readiness (-10)")
+    elif days <= 0:
+        r["problems"].append(f"ship_target_date is {abs(days)} days before as_of")
+    pts = max(0, pts)
+    r["points"] = pts
+    band = "commit" if pts >= 80 else "plan" if pts >= 55 else "aspire" if pts >= 30 else "strategic intent"
+    # hard gate: never commit on an unfinished spec or high dependency risk
+    if band == "commit" and (not item["spec_complete"] or dep == "high"):
+        band = "plan"
+    # no estimate, history or date evidence: readiness flags alone cannot support a commit
+    if band == "commit" and len(r["not_provided"]) >= 3 and "history_team_estimate_accuracy" in r["not_provided"] \
+            and "ship_target_date/as_of" in r["not_provided"] \
+            and "estimated_eng_weeks/team_capacity_eng_weeks_per_qtr" in r["not_provided"]:
+        band = "plan"
+        d.append("no estimate, estimate history or date evidence: capped at plan until one is provided")
+        fix.append("provide estimated_eng_weeks with capacity, history_team_estimate_accuracy, or ship_target_date")
+    r["band"] = band
+    return r
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Recommend confidence bands and flag over-promised items",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("items", nargs="?", help="items JSON (or use --input)")
+    p.add_argument("--input", help="items JSON")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output")
+    a = p.parse_args()
+    path = a.input or a.items
     try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        if not path:
+            raise InputError("no items file given (positional path or --input)")
+        st = load_json(path, "items")
+        if not isinstance(st, dict) or not isinstance(st.get("items"), list) or not st["items"]:
+            raise InputError('items file needs {"items": [ ... ]} with at least one item')
+        if not all(isinstance(i, dict) for i in st["items"]):
+            raise InputError("every entry in items must be an object")
+        if st.get("as_of") and parse_date(st["as_of"]) is None:
+            raise InputError(f'as_of={st["as_of"]!r} must be YYYY-MM-DD')
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    report = generate(state)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    today = parse_date(st.get("as_of"))
+    results, findings = [], []
+    for it in st["items"]:
+        r = assess(it, today)
+        results.append(r)
+        who = f"{r['id']} {r['name']}".strip() or "(unnamed item)"
+        if r["problems"]:
+            findings.append({"item": who, "quote": "; ".join(r["problems"]),
+                             "rule": "Cannot rate an item without its required evidence",
+                             "fix": f"Correct or supply the fields named above for {who} (required: {', '.join(REQUIRED)}); it is unrated until then."})
+            continue
+        raw = it.get("declared_confidence")
+        dec = norm_band(raw)
+        if raw is not None and dec is None:
+            findings.append({"item": who, "quote": f"declared_confidence={raw!r}", "rule": "Band must be commit, plan, aspire or strategic intent",
+                             "fix": f"Use one of {', '.join(BANDS)}."})
+        elif dec and RANK[dec] > RANK[r["band"]]:
+            steps = "; ".join(r["to_reach_commit"]) if dec == "commit" and r["to_reach_commit"] else "improve the listed deductions"
+            findings.append({"item": who, "quote": f'declared "{dec}", evidence supports "{r["band"]}" ({r["points"]} points)',
+                             "rule": "Declared band is firmer than readiness evidence (internal heuristic: 80+ commit, 55+ plan, 30+ aspire)",
+                             "fix": f'Say "{r["band"]}" for {who} externally, or to hold "{dec}": {steps}.'})
+    counts = {b: sum(1 for r in results if r["band"] == b) for b in BANDS}
+    counts["unrated"] = sum(1 for r in results if r["band"] is None)
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    if a.json or a.format == "json":
+        out = json.dumps({"verdict": verdict, "read": {"items": len(results), "as_of": st.get("as_of")},
+                          "band_counts": counts, "assessments": results, "findings": findings}, indent=2)
     else:
-        print(out)
-    return 0
+        L = [f"{verdict} - read {len(results)} items; " + ", ".join(f"{k}: {v}" for k, v in counts.items() if v)]
+        if findings:
+            L.append("")
+            for k, x in enumerate(findings, 1):
+                L.append(f"{k}. [{x['item']}] {x['quote']}\n   rule: {x['rule']}\n   fix: {x['fix']}")
+        L.append("\n| ID | Item | Points (heuristic) | Recommended band | Declared |\n|---|---|---|---|---|")
+        for r, it in zip(results, st["items"]):
+            L.append(f"| {r['id']} | {r['name']} | {r['points'] if r['points'] is not None else 'n/a'} | "
+                     f"{r['band'] or 'unrated'} | {it.get('declared_confidence', '-')} |")
+        for r in results:
+            if r["deductions"] or r["not_provided"]:
+                L.append(f"\n{r['id']} {r['name']}: " + ("; ".join(r["deductions"]) or "no deductions")
+                         + (f". Not provided: {', '.join(r['not_provided'])}" if r["not_provided"] else ""))
+        out = "\n".join(L)
+    emit(out, a.output)
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

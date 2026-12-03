@@ -1,0 +1,10 @@
+{
+  "meeting_date": "2026-04-15",
+  "completed": [
+    "agenda_set",
+    "topics_confirmed",
+    "decision_items",
+    "section_owners",
+    "previous_actions"
+  ]
+}

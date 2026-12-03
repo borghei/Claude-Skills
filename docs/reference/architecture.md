@@ -11,13 +11,7 @@ Claude-Skills/
 ├── .claude/                  # Claude Code configuration
 │   ├── agents/               # 6 subagents (code-reviewer, qa, docs, etc.)
 │   └── commands/             # 26 slash commands
-├── agents/                   # 68 cs-* agents + 8 personas
-│   ├── engineering/          # Tech lead, director, code auditor, etc.
-│   ├── c-level/              # CEO, CTO, CFO advisors
-│   ├── compliance/           # Compliance auditor, CISO advisor
-│   ├── marketing/            # Content creator, demand gen, SEO
-│   ├── product/              # Product manager
-│   └── personas/             # 8 cross-functional personas
+├── agents/                   # guide + index only; the 16 agents live in each domain's agents/ folder
 ├── engineering/              # 86 engineering skills + 245 tools
 ├── marketing/                # 38 marketing skills + 115 tools
 ├── c-level-advisor/          # 26 C-level skills + 73 tools
@@ -65,13 +59,9 @@ skill-name/
 
 Subagents run autonomously within Claude Code. They have full tool access and can read/write files, run commands, and interact with git.
 
-### Task Agents (agents/)
+### Agents (`<domain>/agents/`)
 
-Task agents are markdown files that define a role, its skill dependencies, and structured workflows. They are loaded into the AI assistant's context on demand.
-
-### Personas (agents/personas/)
-
-Personas combine skills from multiple domains. They define a professional identity with decision frameworks and communication style.
+Sixteen `cs-*` Claude Code agents ship inside the domain plugin whose skills they preload, for example `marketing/agents/cs-growth-marketer.md`. Claude delegates to them from their description. See `agents/README.md` for the index and `agents/CLAUDE.md` for the authoring guide. The old personas were retired.
 
 ## Data Files
 

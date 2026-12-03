@@ -338,6 +338,7 @@ class DatasetAnalyzer:
                             bbox_heights.append(bbox[3])
                             bbox_areas.append(bbox[2] * bbox[3])
 
+                stats['images_listed'] = stats.get('images_listed', 0) + len(data.get('images', []))
                 stats['images_with_annotations'] = len(img_annotations)
                 if img_annotations:
                     counts = list(img_annotations.values())
@@ -1325,11 +1326,13 @@ class DatasetValidator:
                 for ann in data['annotations']:
                     if ann.get('image_id') not in image_ids:
                         results['errors'].append(
-                            f"Annotation {ann.get('id')} references non-existent image {ann.get('image_id')}"
+                            f"{json_file.name}: annotation {ann.get('id')} references non-existent image_id {ann.get('image_id')}. "
+                            f"Fix: add an images entry with id {ann.get('image_id')} or delete annotation {ann.get('id')}"
                         )
                     if ann.get('category_id') not in category_ids:
                         results['warnings'].append(
-                            f"Annotation {ann.get('id')} references unknown category {ann.get('category_id')}"
+                            f"{json_file.name}: annotation {ann.get('id')} references unknown category_id {ann.get('category_id')}. "
+                            f"Fix: add category {ann.get('category_id')} to categories or relabel the annotation"
                         )
 
                     # Validate bbox
@@ -1337,14 +1340,16 @@ class DatasetValidator:
                         bbox = ann['bbox']
                         if len(bbox) != 4:
                             results['errors'].append(
-                                f"Annotation {ann.get('id')}: Invalid bbox format"
+                                f"{json_file.name}: annotation {ann.get('id')} bbox {bbox} has {len(bbox)} values, COCO needs 4. "
+                                f"Fix: rewrite as [x, y, width, height]"
                             )
                         elif any(v < 0 for v in bbox[:2]) or any(v <= 0 for v in bbox[2:]):
                             results['warnings'].append(
-                                f"Annotation {ann.get('id')}: Suspicious bbox values {bbox}"
+                                f"{json_file.name}: annotation {ann.get('id')} bbox {bbox} has a negative origin or zero/negative size (rule: x,y >= 0, w,h > 0). "
+                                f"Fix: correct the box or delete annotation {ann.get('id')}"
                             )
 
-                results['stats']['coco_images'] = len(data.get('images', []))
+                results['stats']['coco_images_listed'] = len(data.get('images', []))
                 results['stats']['coco_annotations'] = len(data['annotations'])
                 results['stats']['coco_categories'] = len(data.get('categories', []))
 
@@ -1463,7 +1468,7 @@ class DatasetValidator:
         for ext in SUPPORTED_IMAGE_EXTENSIONS:
             images.extend(self.dataset_path.rglob(f'*{ext}'))
 
-        results['stats']['total_images'] = len(images)
+        results['stats']['image_files_on_disk'] = len(images)
 
         # Check for empty images
         empty_images = [img for img in images if img.stat().st_size == 0]
@@ -1533,7 +1538,9 @@ Examples:
     # Analyze command
     analyze_parser = subparsers.add_parser('analyze', help='Analyze dataset structure and statistics')
     analyze_parser.add_argument('--input', '-i', required=True, help='Path to dataset')
-    analyze_parser.add_argument('--json', action='store_true', help='Output as JSON')
+    analyze_parser.add_argument('--json', action='store_true', help='Alias for --format json')
+    analyze_parser.add_argument('--format', dest='out_format', choices=['text', 'json'],
+                                default='text', help='Output format (default text)')
 
     # Convert command
     convert_parser = subparsers.add_parser('convert', help='Convert between annotation formats')
@@ -1572,10 +1579,14 @@ Examples:
     # Validate command
     validate_parser = subparsers.add_parser('validate', help='Validate dataset integrity')
     validate_parser.add_argument('--input', '-i', required=True, help='Path to dataset')
-    validate_parser.add_argument('--format', '-f',
+    validate_parser.add_argument('--dataset-format', dest='dataset_format',
                                 choices=['yolo', 'coco', 'voc'],
                                 help='Dataset format (auto-detected if not specified)')
-    validate_parser.add_argument('--json', action='store_true', help='Output as JSON')
+    validate_parser.add_argument('--format', '-f', dest='out_format',
+                                choices=['text', 'json', 'yolo', 'coco', 'voc'], default='text',
+                                help='Output format text|json (default text). yolo/coco/voc are '
+                                     'accepted for backward compatibility and mean --dataset-format')
+    validate_parser.add_argument('--json', action='store_true', help='Alias for --format json')
 
     args = parser.parse_args()
 
@@ -1588,19 +1599,31 @@ Examples:
         sys.exit(2)
 
     exit_code = 0
+    if args.command == 'validate' and args.out_format in ('yolo', 'coco', 'voc'):
+        args.dataset_format = args.dataset_format or args.out_format
+        args.out_format = 'text'
+    if getattr(args, 'json', False):
+        args.out_format = 'json'
+    as_json = getattr(args, 'out_format', 'text') == 'json'
     try:
         if args.command == 'analyze':
             analyzer = DatasetAnalyzer(args.input)
             results = analyzer.analyze()
+            if results.get('format') == 'unknown' and not results.get('total_images'):
+                print(f"error: no dataset found in {args.input} (no COCO json, YOLO txt, VOC xml or images)",
+                      file=sys.stderr)
+                sys.exit(2)
 
-            if args.json:
+            if as_json:
                 print(json.dumps(results, indent=2, default=str))
             else:
                 print("\n" + "="*60)
                 print("DATASET ANALYSIS REPORT")
                 print("="*60)
                 print(f"\nFormat: {results.get('format', 'unknown')}")
-                print(f"Total Images: {results.get('total_images', 0)}")
+                print(f"Image files found on disk: {results.get('total_images', 0)}")
+                if 'images_listed' in results.get('annotations', {}):
+                    print(f"Images listed in annotations: {results['annotations']['images_listed']}")
 
                 if 'image_stats' in results:
                     stats = results['image_stats']
@@ -1629,10 +1652,16 @@ Examples:
                         print(f"\nRecommendations:")
                         for r in q['recommendations']:
                             print(f"  → {r}")
+                nw = len(results.get('quality', {}).get('warnings', []))
+                print(f"\nDONE: analyzed {results.get('total_images', 0)} image files, {nw} warnings "
+                      "(run validate for pass/fail)")
 
         elif args.command == 'convert':
             converter = FormatConverter(args.input, args.output)
             results = converter.convert(args.format, args.source_format)
+            if 'error' in results:
+                print(f"error: {results['error']} in {args.input}", file=sys.stderr)
+                sys.exit(2)
             print(json.dumps(results, indent=2))
 
         elif args.command == 'split':
@@ -1645,6 +1674,9 @@ Examples:
                 stratify=args.stratify,
                 seed=args.seed
             )
+            if 'error' in results:
+                print(f"error: {results['error']} in {args.input}", file=sys.stderr)
+                sys.exit(2)
             print(json.dumps(results, indent=2))
 
         elif args.command == 'augment-config':
@@ -1664,11 +1696,15 @@ Examples:
                 print(output)
 
         elif args.command == 'validate':
-            validator = DatasetValidator(args.input, args.format)
+            validator = DatasetValidator(args.input, args.dataset_format)
             results = validator.validate()
+            if results.get('format') in (None, 'unknown'):
+                print(f"error: cannot validate {args.input}: no COCO json, YOLO txt or VOC xml found",
+                      file=sys.stderr)
+                sys.exit(2)
             exit_code = 0 if results.get('valid') else 1
 
-            if args.json:
+            if as_json:
                 print(json.dumps(results, indent=2))
             else:
                 print("\n" + "="*60)
@@ -1695,6 +1731,8 @@ Examples:
                     print(f"\nStatistics:")
                     for key, value in results['stats'].items():
                         print(f"  {key}: {value}")
+                n = len(results.get('errors', []))
+                print("\nPASS: no errors" if not n else f"\nFIX {n} errors")
 
     except (OSError, ValueError, KeyError) as e:
         print(f"error: {e}", file=sys.stderr)

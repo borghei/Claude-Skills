@@ -2,10 +2,13 @@
   "_note": "Illustrative figures. Pull real CVE counts and patch times from the project's advisories (GitHub Security Advisories, OSV) on the day you evaluate.",
   "security": {
     "technology": "express-js",
-    "compliance_requirements": ["SOC2", "GDPR"],
+    "compliance_requirements": [
+      "SOC2",
+      "GDPR"
+    ],
     "vulnerabilities": {
       "critical_last_12m": 0,
-      "high_last_12m": 2,
+      "high_last_12m": 0,
       "medium_last_12m": 4,
       "low_last_12m": 3,
       "critical_last_3y": 1,
@@ -15,11 +18,14 @@
       "avg_critical_patch_days": 4,
       "avg_high_patch_days": 12,
       "has_security_team": true,
-      "has_security_certifications": false,
-      "has_bug_bounty_program": false,
-      "security_audits_per_year": 1,
+      "has_security_certifications": true,
+      "has_bug_bounty_program": true,
+      "security_audits_per_year": 2,
       "years_since_major_incident": 3,
-      "common_vulnerability_types": ["prototype pollution", "ReDoS"]
+      "common_vulnerability_types": [
+        "prototype pollution",
+        "ReDoS"
+      ]
     },
     "security_features": {
       "access_controls": true,
@@ -28,9 +34,21 @@
       "audit_logging": true,
       "backup_recovery": true,
       "data_privacy": true,
-      "consent_management": false,
-      "data_portability": false,
-      "right_to_deletion": true
+      "consent_management": true,
+      "data_portability": true,
+      "right_to_deletion": true,
+      "authentication": true,
+      "authorization": true,
+      "input_validation": true,
+      "rate_limiting": true,
+      "csrf_protection": true,
+      "xss_protection": true,
+      "sql_injection_protection": true,
+      "mfa_support": true,
+      "rbac": true,
+      "secrets_management": true,
+      "security_headers": true,
+      "cors_configuration": true
     }
   }
 }

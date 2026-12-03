@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Wayfinder - Claude Skills</title>
-  <meta name="description" content="Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each">
+  <meta name="description" content="Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use wh">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/wayfinder.html">
   <meta property="og:title" content="Wayfinder - Claude Skills">
-  <meta property="og:description" content="Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each">
+  <meta property="og:description" content="Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use wh">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/wayfinder.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Wayfinder", "description": "Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each other, or estimates swing wildly.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/wayfinder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Wayfinder", "description": "Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use when work is too big for one sprint, the route is unclear, open questions block each other, or estimates swing wildly.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/wayfinder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Wayfinder</h1>
-    <p class="page-subtitle">Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each other, or estimates swing wildly.</p>
+    <p class="page-subtitle">Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use when work is too big for one sprint, the route is unclear, open questions block each other, or estimates swing wildly.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">planning</span><span class="tag">decision-tickets</span><span class="tag">tracer-bullets</span><span class="tag">dependencies</span><span class="tag">large-initiatives</span></div>
   </div>
@@ -393,12 +395,13 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Wayfinder (Project Management domain).
 
-Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each other, or estimates swing wildly.
+Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use when work is too big for one sprint, the route is unclear, open questions block each other, or estimates swing wildly.
 
 Some work is too large for one session and too foggy to estimate: the build steps depend on choices nobody has made, and those choices block each other. The agent instead charts a **map of decision tickets**, works them one per session in dependency order, and converts each answer into **thin end-to
 
 ## Your Key Capabilities
-- Exit code contract
+- Exit codes
+- Real output
 - The Map That Became a Backlog
 - Building on Hope
 - Corridor Decisions
@@ -425,12 +428,13 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Wayfinder (Project Management domain).
 
-Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each other, or estimates swing wildly.
+Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use when work is too big for one sprint, the route is unclear, open questions block each other, or estimates swing wildly.
 
 Some work is too large for one session and too foggy to estimate: the build steps depend on choices nobody has made, and those choices block each other. The agent instead charts a **map of decision tickets**, works them one per session in dependency order, and converts each answer into **thin end-to
 
 ## Your Key Capabilities
-- Exit code contract
+- Exit codes
+- Real output
 - The Map That Became a Backlog
 - Building on Hope
 - Corridor Decisions
@@ -509,12 +513,34 @@ python3 project-management/execution/wayfinder/scripts/tracer_slice_checker.py \
 | `decision_map_validator.py` | Map JSON (`destination`, `fog`, `out_of_scope`, `tickets`) | Errors/warnings, stable topological order, frontier |
 | `tracer_slice_checker.py` | Same file (implementation tickets only) | Horizontal slices, missing demo/criteria, vague criteria, refactor ordering |
 
-### Exit code contract
+### Exit codes
 
-`0` no error findings (warnings allowed) · `1` at least one error (the quality gate) · `2` unreadable input or bad arguments. Both tools exit 1 on the flawed sample by design and 0 on the clean one:
+| Code | Meaning |
+|------|---------|
+| `0` | No error findings (warnings allowed); the last line is `PASS` |
+| `1` | At least one error finding; the last line is `FIX &lt;n&gt; error(s) ...`. Each finding carries a `fix` |
+| `2` | Unusable input: missing file, invalid JSON, empty `tickets`, a list field of the wrong type, no implementation tickets (slice checker), bad arguments. One-line message, no traceback |
+
+A `blocked_by`/`derived_from` entry that is not a ticket id (e.g. a nested list) and a file that is not UTF-8 text also exit 2. `--input` takes a file path only; to pipe from stdin, write it to a file first (`-` is not supported).
+
+Both tools accept `--format text|json` (`--json` is an alias). On the flawed sample they exit 1, on the clean one 0, and on `assets/malformed_decision_map.json` 2.
+
+### Real output
 
 ```bash
-python3 project-management/execution/wayfinder/scripts/decision_map_validator.py   --input project-management/execution/wayfinder/assets/sample_decision_map_flawed.json; echo &quot;exit $?&quot;  # exit 1
+python3 project-management/execution/wayfinder/scripts/decision_map_validator.py \
+  --input project-management/execution/wayfinder/assets/sample_decision_map_flawed.json --today 2026-11-08
+```
+
+```text
+Decision map: Offline mode for the field app (deliberately flawed sample)
+Destination:  (missing)
+Cannot order (in or behind a cycle): D1, D2, D3, T2
+Findings: 9 error(s), 2 warning(s)
+  [error] D1     blocking cycle: D1 -&gt; D3 -&gt; D2 -&gt; D1
+          fix: Break the loop: drop the link whose blocker&#x27;s answer would not change the ticket&#x27;s options.
+  [error] D2     decision ticket has no owner — nobody can make the call
+          fix: Name the person or team who can make the call in &#x27;owner&#x27;.
 ```
 
 ## Workflow
@@ -562,6 +588,8 @@ Tags on the headings below: **[PROVEN]** means the rule is well established in p
 | `scripts/tracer_slice_checker.py` | Slice gate |
 | `assets/sample_decision_map_clean.json` | Usage-based billing map mid-flight; both tools exit 0 |
 | `assets/sample_decision_map_flawed.json` | Offline-mode map seeded with every failure; both tools exit 1 |
+| `assets/malformed_decision_map.json` | Invalid JSON; both tools exit 2 |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 | `assets/decision_map_template.md` | Map page template |
 | `assets/ticket_templates.md` | Decision, tracer-bullet and refactor-phase tickets |
 
@@ -611,7 +639,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Wayfinder&quot;**
-   - Description: &quot;Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each other, or estimates swing wildly.&quot;
+   - Description: &quot;Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use when work is too big for one sprint, the route is unclear, open questions block each other, or estimates swing wildly.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -678,12 +706,34 @@ python3 project-management/execution/wayfinder/scripts/tracer_slice_checker.py \
 | `decision_map_validator.py` | Map JSON (`destination`, `fog`, `out_of_scope`, `tickets`) | Errors/warnings, stable topological order, frontier |
 | `tracer_slice_checker.py` | Same file (implementation tickets only) | Horizontal slices, missing demo/criteria, vague criteria, refactor ordering |
 
-### Exit code contract
+### Exit codes
 
-`0` no error findings (warnings allowed) · `1` at least one error (the quality gate) · `2` unreadable input or bad arguments. Both tools exit 1 on the flawed sample by design and 0 on the clean one:
+| Code | Meaning |
+|------|---------|
+| `0` | No error findings (warnings allowed); the last line is `PASS` |
+| `1` | At least one error finding; the last line is `FIX &lt;n&gt; error(s) ...`. Each finding carries a `fix` |
+| `2` | Unusable input: missing file, invalid JSON, empty `tickets`, a list field of the wrong type, no implementation tickets (slice checker), bad arguments. One-line message, no traceback |
+
+A `blocked_by`/`derived_from` entry that is not a ticket id (e.g. a nested list) and a file that is not UTF-8 text also exit 2. `--input` takes a file path only; to pipe from stdin, write it to a file first (`-` is not supported).
+
+Both tools accept `--format text|json` (`--json` is an alias). On the flawed sample they exit 1, on the clean one 0, and on `assets/malformed_decision_map.json` 2.
+
+### Real output
 
 ```bash
-python3 project-management/execution/wayfinder/scripts/decision_map_validator.py   --input project-management/execution/wayfinder/assets/sample_decision_map_flawed.json; echo &quot;exit $?&quot;  # exit 1
+python3 project-management/execution/wayfinder/scripts/decision_map_validator.py \
+  --input project-management/execution/wayfinder/assets/sample_decision_map_flawed.json --today 2026-11-08
+```
+
+```text
+Decision map: Offline mode for the field app (deliberately flawed sample)
+Destination:  (missing)
+Cannot order (in or behind a cycle): D1, D2, D3, T2
+Findings: 9 error(s), 2 warning(s)
+  [error] D1     blocking cycle: D1 -&gt; D3 -&gt; D2 -&gt; D1
+          fix: Break the loop: drop the link whose blocker&#x27;s answer would not change the ticket&#x27;s options.
+  [error] D2     decision ticket has no owner — nobody can make the call
+          fix: Name the person or team who can make the call in &#x27;owner&#x27;.
 ```
 
 ## Workflow
@@ -731,6 +781,8 @@ Tags on the headings below: **[PROVEN]** means the rule is well established in p
 | `scripts/tracer_slice_checker.py` | Slice gate |
 | `assets/sample_decision_map_clean.json` | Usage-based billing map mid-flight; both tools exit 0 |
 | `assets/sample_decision_map_flawed.json` | Offline-mode map seeded with every failure; both tools exit 1 |
+| `assets/malformed_decision_map.json` | Invalid JSON; both tools exit 2 |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 | `assets/decision_map_template.md` | Map page template |
 | `assets/ticket_templates.md` | Decision, tracer-bullet and refactor-phase tickets |
 
@@ -780,7 +832,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Wayfinder&quot;**
-   - Description: &quot;Chart work too big for one sprint as a map of decision tickets, resolve them in dependency order, then turn answers into tracer-bullet tickets. Use when the route is unclear, open questions block each other, or estimates swing wildly.&quot;
+   - Description: &quot;Validate a decision map (cycles, ownerless or unrecorded decisions, premature builds, frontier) and check that implementation tickets are vertical tracer-bullet slices, each finding with a fix. Use when work is too big for one sprint, the route is unclear, open questions block each other, or estimates swing wildly.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -839,7 +891,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 </div>
 <h3>Run Python Tools</h3>
 <pre><code>python project-management/execution/wayfinder/scripts/tool_name.py --help</code></pre>
-  <h2>Python Tools</h2><div class="tool-item"><h4>Exit code contract</h4><p>`0` no error findings (warnings allowed) · `1` at least one error (the quality gate) · `2` unreadable input or bad arguments. Both tools exit 1 on the flawed sample by design and 0 on the clean one:</p></div>
+  <h2>Python Tools</h2><div class="tool-item"><h4>Exit codes</h4><p>| Code | Meaning |</p></div><div class="tool-item"><h4>Real output</h4><p>python3 project-management/execution/wayfinder/scripts/decision_map_validator.py \</p></div>
   <h2>Quick Start</h2><pre><code># Validate a map: cycles, dangling ids, ownerless decisions, premature builds; prints order + frontier
 python3 project-management/execution/wayfinder/scripts/decision_map_validator.py \
   --input project-management/execution/wayfinder/assets/sample_decision_map_clean.json --today 2026-11-08

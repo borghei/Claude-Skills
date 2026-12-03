@@ -13,7 +13,7 @@ Display a real-time dashboard of agent status within a running workflow. Shows w
 
 Read the current session from `session_manager.py`:
 ```bash
-python scripts/board_manager.py --session <session-id> --view board
+python3 scripts/board_manager.py --session <session-id> --view board
 ```
 
 ### Step 2: Render Board
@@ -39,7 +39,7 @@ CRITICAL PATH: researcher -> data_collector -> analyst -> writer (est. 8m)
 
 Drill into a specific agent:
 ```bash
-python scripts/board_manager.py --session <session-id> --agent researcher --detail
+python3 scripts/board_manager.py --session <session-id> --agent researcher --detail
 ```
 
 Shows:

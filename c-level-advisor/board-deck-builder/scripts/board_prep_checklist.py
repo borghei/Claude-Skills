@@ -83,24 +83,16 @@ DEFAULT_CHECKLIST = {
 }
 
 
-def generate_checklist(meeting_date: str, completed: list = None, deck_type: str = "quarterly") -> dict:
+def generate_checklist(meeting_dt: datetime, completed: list, deck_type: str, today: datetime) -> dict:
     """Generate a board prep checklist with dates and status."""
-    completed = completed or []
-
-    try:
-        meeting_dt = datetime.strptime(meeting_date, "%Y-%m-%d")
-    except ValueError:
-        meeting_dt = datetime.now() + timedelta(days=14)
-
-    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     days_until = (meeting_dt - today).days
 
     results = {
         "meeting_date": meeting_dt.strftime("%Y-%m-%d"),
-        "generated": datetime.now().isoformat(),
+        "as_of": today.strftime("%Y-%m-%d"),
         "days_until_meeting": days_until,
         "deck_type": deck_type,
-        "overall_readiness_pct": 0,
+        
         "phases": [],
         "overdue_tasks": [],
         "upcoming_tasks": [],
@@ -163,6 +155,7 @@ def generate_checklist(meeting_date: str, completed: list = None, deck_type: str
                         "owner": task["owner"],
                         "due": phase_date.strftime("%Y-%m-%d"),
                         "days_overdue": (today - phase_date).days,
+                        "fix": f"{task['owner']}: finish '{task['task']}' now; it was due {phase_date.strftime('%Y-%m-%d')} (T-{t_days}).",
                     })
                     results["summary"]["critical_incomplete"] += 1
             elif not is_done and not phase_overdue:
@@ -179,92 +172,77 @@ def generate_checklist(meeting_date: str, completed: list = None, deck_type: str
     results["summary"]["total_tasks"] = total_tasks
     results["summary"]["completed"] = completed_count
     results["summary"]["pending"] = total_tasks - completed_count - results["summary"]["overdue"]
-    results["overall_readiness_pct"] = round(completed_count / total_tasks * 100) if total_tasks > 0 else 0
 
     return results
 
 
+def verdict(results: dict) -> str:
+    n = results["summary"]["overdue"]
+    return "PASS" if n == 0 else f"FIX {n} overdue task(s), {results['summary']['critical_incomplete']} critical"
+
+
 def format_text(results: dict) -> str:
     """Format checklist as human-readable text."""
+    s = results["summary"]
     lines = [
-        "=" * 65,
-        "BOARD MEETING PREPARATION CHECKLIST",
-        "=" * 65,
-        f"Meeting Date: {results['meeting_date']}",
-        f"Days Until Meeting: {results['days_until_meeting']}",
-        f"Overall Readiness: {results['overall_readiness_pct']}%",
-        f"Tasks: {results['summary']['completed']}/{results['summary']['total_tasks']} complete "
-        f"({results['summary']['overdue']} overdue, {results['summary']['critical_incomplete']} critical blockers)",
+        f"Meeting {results['meeting_date']} ({results['deck_type']}), as of {results['as_of']}, "
+        f"{results['days_until_meeting']} days to go",
+        f"Read: {len(results['completed_ids'])} completed id(s) of {s['total_tasks']} tasks; "
+        f"{s['completed']} done, {s['overdue']} overdue, {s['pending']} pending",
         "",
     ]
-
-    # Blockers first
     if results["blockers"]:
-        lines.append("CRITICAL BLOCKERS:")
+        lines.append("CRITICAL BLOCKERS (overdue):")
         for b in results["blockers"]:
-            lines.append(f"  [!!] {b['task']} (Owner: {b['owner']}, {b['days_overdue']} days overdue)")
+            lines.append(f"  [!!] {b['task']} (owner {b['owner']}, due {b['due']}, {b['days_overdue']} days overdue)")
+            lines.append(f"       fix: {b['fix']}")
         lines.append("")
-
-    # Phase by phase
     for phase in results["phases"]:
-        overdue_marker = " ** OVERDUE **" if phase["is_overdue"] else ""
-        lines.append(f"{phase['phase']} (Due: {phase['due_date']}){overdue_marker}")
+        marker = " ** OVERDUE **" if phase["is_overdue"] else ""
+        lines.append(f"{phase['phase']} (due {phase['due_date']}){marker}")
         for t in phase["tasks"]:
-            if t["status"] == "done":
-                icon = "[x]"
-            elif t["status"] == "overdue":
-                icon = "[!]" if t["critical"] else "[ ]"
-            else:
-                icon = "[ ]"
-            critical_mark = " *" if t["critical"] else ""
-            lines.append(f"  {icon} {t['task']} ({t['owner']}){critical_mark}")
+            icon = "[x]" if t["status"] == "done" else ("[!]" if t["status"] == "overdue" else "[ ]")
+            lines.append(f"  {icon} {t['task']} ({t['owner']}){' *' if t['critical'] else ''}")
         lines.append("")
-
-    # Upcoming tasks
     if results["upcoming_tasks"]:
-        lines.append("UPCOMING (next 3 days):")
+        lines.append("DUE WITHIN 3 DAYS:")
         for t in results["upcoming_tasks"]:
-            lines.append(f"  -> {t['task']} ({t['owner']}, due in {t['due_in_days']} days)")
+            lines.append(f"  -> {t['task']} ({t['owner']}, in {t['due_in_days']} days)")
         lines.append("")
-
+    if results["next_actions"]:
+        lines.append("Next actions:")
+        lines += [f"  {i}. {a}" for i, a in enumerate(results["next_actions"], 1)]
+        lines.append("")
     lines.append("* = critical task")
-    lines.append("=" * 65)
+    lines.append(verdict(results))
     return "\n".join(lines)
+
+
+def fail(msg: str):
+    print(f"BLOCKED: {msg}")
+    sys.exit(2)
+
+
+def parse_date(text: str, what: str) -> datetime:
+    try:
+        return datetime.strptime(text, "%Y-%m-%d")
+    except (ValueError, TypeError):
+        fail(f"{what} {text!r} is not a valid YYYY-MM-DD date")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate and track board meeting preparation checklist"
+        description="Generate and track a board meeting prep checklist (T-14 to T-0 timeline)."
     )
-    parser.add_argument(
-        "--meeting-date", "-d",
-        default=(datetime.now() + timedelta(days=14)).strftime("%Y-%m-%d"),
-        help="Meeting date in YYYY-MM-DD format (default: 14 days from now)"
-    )
-    parser.add_argument(
-        "--completed", "-c",
-        nargs="*",
-        default=[],
-        help="List of completed task IDs"
-    )
-    parser.add_argument(
-        "--input", "-i",
-        help="JSON file with completion status"
-    )
-    parser.add_argument(
-        "--type", "-t",
-        choices=["quarterly", "monthly", "fundraising", "emergency"],
-        default="quarterly",
-        help="Deck type (default: quarterly)"
-    )
-    parser.add_argument(
-        "--json", action="store_true",
-        help="Output as JSON"
-    )
-    parser.add_argument(
-        "--list-tasks", action="store_true",
-        help="List all task IDs for reference"
-    )
+    parser.add_argument("--meeting-date", "-d", help="meeting date, YYYY-MM-DD (required unless the --input file has meeting_date)")
+    parser.add_argument("--today", help="treat this YYYY-MM-DD as today (default: system date)")
+    parser.add_argument("--completed", "-c", nargs="*", default=[], help="completed task IDs (see --list-tasks)")
+    parser.add_argument("--input", "-i", help='JSON file: {"meeting_date": "...", "completed": ["agenda_set"]}')
+    parser.add_argument("--type", "-t", choices=["quarterly", "monthly", "fundraising", "emergency"],
+                        default="quarterly", help="deck type label echoed in the report (the timeline is the same)")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--list-tasks", action="store_true", help="list all task IDs and exit")
     args = parser.parse_args()
 
     if args.list_tasks:
@@ -276,18 +254,51 @@ def main():
                 print(f"  {task['id']}: {task['task']}{crit}")
         return
 
-    completed = args.completed or []
+    completed = list(args.completed or [])
+    date_text = args.meeting_date
     if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-            completed = data.get("completed", [])
+        try:
+            with open(args.input, encoding="utf-8") as f:
+                raw = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            fail(f"cannot read {args.input}: {e}")
+        if not raw.strip():
+            fail(f"{args.input} is empty")
+        try:
+            data = json.loads(raw)
+        except ValueError as e:
+            fail(f"{args.input} is not valid JSON: {e}")
+        if not isinstance(data, dict) or not isinstance(data.get("completed", []), list):
+            fail('expected a JSON object with a "completed" list')
+        completed += [str(x) for x in data.get("completed", [])]
+        date_text = date_text or data.get("meeting_date")
+    if not date_text:
+        fail("no meeting date: pass --meeting-date YYYY-MM-DD (or meeting_date in the --input file)")
+    meeting_dt = parse_date(date_text, "meeting date")
+    if args.today:
+        today = parse_date(args.today, "--today")
+    else:
+        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if meeting_dt < today:
+        fail(f"meeting date {date_text} is in the past (today is {today.strftime('%Y-%m-%d')})")
+    known = {t["id"] for p in DEFAULT_CHECKLIST.values() for t in p["tasks"]}
+    unknown = sorted(set(completed) - known)
+    if unknown:
+        fail(f"unknown task id(s): {', '.join(unknown)}; run --list-tasks")
 
-    results = generate_checklist(args.meeting_date, completed, args.type)
+    results = generate_checklist(meeting_dt, completed, args.type, today)
+    results["completed_ids"] = sorted(set(completed))
+    results["verdict"] = verdict(results)
+    blockers = sorted(results["blockers"], key=lambda b: -b["days_overdue"])
+    others = [t for t in results["overdue_tasks"] if not t["critical"]]
+    results["next_actions"] = [b["fix"] for b in blockers][:3] or [
+        f"{t['owner']}: finish '{t['task']}' (overdue)" for t in others][:3]
 
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(results, indent=2))
     else:
         print(format_text(results))
+    sys.exit(0 if results["summary"]["overdue"] == 0 else 1)
 
 
 if __name__ == "__main__":

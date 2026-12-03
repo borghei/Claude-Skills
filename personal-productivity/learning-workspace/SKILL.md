@@ -59,7 +59,7 @@ python3 personal-productivity/learning-workspace/scripts/workspace_scaffolder.py
 ```bash
 # Before each session: due reviews, resume brief, honesty gate
 python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
-  --input personal-productivity/learning-workspace/assets/sample_learning_record_clean.json \
+  --input personal-productivity/learning-workspace/assets/sample_learning_record.json \
   --today 2026-11-08
 ```
 
@@ -70,7 +70,7 @@ python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
 | `workspace_scaffolder.py` | Spec JSON | Gate findings, then the workspace files and lesson 0001 |
 | `review_scheduler.py` | learning-record.json | Next review per item, due list, resume brief, gate findings |
 
-Both take `--format text|json`; the scheduler's `--today` keeps runs reproducible.
+Both take `--format text|json` (`--json` is an alias); the scheduler's `--today` keeps runs reproducible.
 
 ### Exit code contract
 
@@ -78,15 +78,23 @@ Both take `--format text|json`; the scheduler's `--today` keeps runs reproducibl
 |---|---|---|
 | 0 | Spec valid (files written if `--output-dir`) | Record passes the gate |
 | 1 | Vague why, unobservable criteria, broken modules | Unearned `secure`, missing evidence, future review, unrechecked misconception |
-| 2 | Unreadable input, or files exist without `--force` | Unreadable or malformed record |
+| 2 | Unreadable or non-spec input (`{}`, wrong types), or files exist without `--force` | Unreadable, empty (no modules and no items) or malformed record |
+
+Real output of the flawed sample (exit 1; trimmed):
+
+```
+Learning record: Statistics for product A/B testing  (today 2026-11-08)  [FAIL]
+Findings (6):
+  [error] items.C1: marked secure with streak 1 and widest gap 1d; needs 3 spaced recalls incl. one 5+ days apart (fluency is not storage)
+  [error] items.C2: no evidence recorded — coverage is not learning
+  [error] misconceptions.X2: open with no recheck date — it will resurface in a later lesson
+```
 
 ```bash
 # Flawed record: exits 1 by design
 python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
-  --input personal-productivity/learning-workspace/assets/sample_learning_record.json --today 2026-11-08
+  --input personal-productivity/learning-workspace/assets/flawed_learning_record.json --today 2026-11-08
 ```
-
-## Workflow
 
 ### Session zero — set up the workspace [RECOMMENDED]
 
@@ -158,7 +166,8 @@ the record after every session with the lesson template's checklist.
 | `scripts/` | The scaffolder and the review scheduler |
 | `assets/lesson-template.md` | Lesson plan with timings and the after-lesson checklist |
 | `assets/learning-record-entry-template.md` | JSON snippets for items, reviews, misconceptions, sessions |
-| `assets/sample_*.json` | Clean (exit 0) and flawed (exit 1) specs and records |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and unusable (exit 2) specs and records |
+| `assets/contract.json` | Runs verified by `scripts/skill_contract_check.py` |
 
 ## Reference Documentation
 

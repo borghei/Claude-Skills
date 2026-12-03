@@ -1,0 +1,5 @@
+{
+  "team": "Broken Inputs Ltd",
+  "current": {"roles": {"engineering_manager": "two", "senior_engineer": 4}},
+  "target": {"timeline_quarters": 0}
+}

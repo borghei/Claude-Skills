@@ -2,8 +2,10 @@
 name: spec-to-repo
 description: >
   Translate product specs (PRDs, user stories) into a ship-ready repo plan:
-  ticket decomposition, branch strategy, and PR sequencing. Use when breaking a
-  PRD into tickets or designing the branch/PR sequence.
+  ticket decomposition, branch strategy, and PR sequencing, with scripts that
+  check ticket sizes, tracer-bullet blocking links, PR plans and branch names.
+  Use when breaking a PRD or spec into tickets, validating a ticket graph or PR
+  plan before sprint planning, or linting branch names.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -53,48 +55,67 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the skill folder (`product-team/spec-to-repo`). Every tool takes a file (positional or
+`--input`), `--format text|json` (`markdown` also accepted), and prints a final verdict line.
+
 ```bash
-# Validate a tracer-bullet ticket set: vertical slices, blocking links, build waves
-# (exits 1 on the sample: one ticket has no acceptance criteria by design)
-python3 product-team/spec-to-repo/scripts/ticket_graph_validator.py \
-  --input product-team/spec-to-repo/assets/sample_tracer_tickets.json --format text
+python3 scripts/prd_to_tickets_decomposer.py assets/flawed_prd.json
 ```
+
+Real output (excerpt):
+
+```
+Ticket decomposition: Notifications v2
+Read 2 capabilities and 0 technical notes; 3 tickets, 14.0 estimated days (2 without an estimate)
+  C-001-01-bac   story      14.0d  [backend] As a user, I can mute notifications by channel  [size:XL, 14.0 days; tests not declared]
+  FINDING C-001-01-bac (size-xl): C-001-01-bac is 14.0 days (limit 5)
+          fix: split C-001 into thinner behaviours of at most 3 days each
+  FINDING C-002 (no-estimate): C-002 has no estimated_days
+          fix: add "estimated_days" to C-002; nothing is assumed
+FIX 4 findings
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (`PASS`). For `ticket_graph_validator.py`, warnings alone still exit 0. |
+| 1 | Findings to act on (`FIX n ...`): each has the quoted value, the rule and a fix. |
+| 2 | Unusable input: missing file, invalid JSON, empty list, wrong shape, bad `--pattern`. One-line message on stderr, never a traceback. |
+
+Nothing is estimated for you: a capability without `estimated_days` is reported as missing, not scored as zero.
 
 ## Workflows
 
 ### Workflow 1 — Decompose a PRD into tickets
 
 1. Pull the PRD; identify the user-facing capabilities.
-2. Run `prd_to_tickets_decomposer.py` with the user stories + technical
-   notes to surface a candidate ticket tree (epic → tickets → subtasks)
-   with size estimates and dependencies.
+2. Write them as JSON (`assets/sample_prd.json` shows the shape) and run the decomposer to
+   get a candidate ticket list with size checks and a build order.
 3. Manually review; tune for team-specific patterns.
 
 ```bash
-python3 spec-to-repo/scripts/prd_to_tickets_decomposer.py \
-  --input prd.json --format markdown
+python3 scripts/prd_to_tickets_decomposer.py assets/sample_prd.json --format json
 ```
 
 ### Workflow 2 — Validate the branch and PR plan
 
-1. Capture proposed branch + PR sequence.
-2. Run `pr_scope_analyzer.py` to flag oversized PRs, missing tests,
-   missing telemetry, and risky merges.
+1. Capture the proposed PR sequence as JSON (`assets/sample_pr_plan.json`).
+2. Run `pr_scope_analyzer.py` to flag oversized PRs, missing tests, risky merges and ordering.
 3. Adjust before opening PRs.
 
 ```bash
-python3 spec-to-repo/scripts/pr_scope_analyzer.py \
-  --input pr_plan.json --format markdown
+python3 scripts/pr_scope_analyzer.py assets/sample_pr_plan.json
 ```
 
 ### Workflow 3 — Lint branch names against convention
 
-1. Capture branch list (e.g., `git branch --list`).
-2. Run `branch_naming_validator.py` to flag non-conformant names.
+1. Capture the branch list (`git branch --list > branches.txt`).
+2. Run `branch_naming_validator.py`; each bad name gets a suggested rename. The default
+   pattern (`type/kebab-slug`, optional tracker id) is a heuristic; pass `--pattern` for yours.
 
 ```bash
-python3 spec-to-repo/scripts/branch_naming_validator.py \
-  --input branches.txt --format markdown
+python3 scripts/branch_naming_validator.py assets/flawed_branches.txt
 ```
 
 ### Workflow 4 — Slice a spec into tracer-bullet tickets with blocking links [RECOMMENDED]
@@ -123,8 +144,8 @@ from a dependency graph. Full method, exceptions and ticket format:
    blocking link, so later tickets reference real identifiers.
 
 ```bash
-python3 product-team/spec-to-repo/scripts/ticket_graph_validator.py \
-  --input tickets.json --max-days 2 --format json
+python3 scripts/ticket_graph_validator.py \
+  --input assets/sample_tracer_tickets.json --max-days 2 --format json
 ```
 
 Work then proceeds from the **frontier**: any ticket whose blockers are all done. The
@@ -269,7 +290,7 @@ Also avoid:
 **Important Caveats:**
 - The decomposer does not parse PRD prose. It works from a JSON of capabilities, and effort comes from the `estimated_days` the user enters.
 - The PR analyzer reads a plan with estimated line counts, not real diffs. The branch validator checks a list of names and does not touch the git repository.
-- Size limits such as splitting tickets over 3 days or keeping PRs under 400 lines are rules of thumb. Teams should tune them to their own history.
+- Size limits (tickets over 3 days are L, over 5 XL; PRs over 400 lines warn, over 1000 fail) are heuristics, not measured benchmarks. Teams should tune them to their own history.
 
 ## Files
 
@@ -279,13 +300,19 @@ Also avoid:
 | `scripts/pr_scope_analyzer.py` | Checks a planned PR sequence for size, missing tests, telemetry, docs and ordering |
 | `scripts/branch_naming_validator.py` | Lints branch names against a pattern |
 | `scripts/ticket_graph_validator.py` | Validates tracer-bullet tickets: vertical slices, acceptance criteria, blocking links, cycles, build waves |
-| `assets/sample_tracer_tickets.json` | Seven-ticket saved-search plan with two deliberate defects |
+| `assets/sample_prd.json`, `flawed_prd.json`, `malformed_prd.json` | Decomposer inputs: exit 0, 1, 2 |
+| `assets/sample_pr_plan.json`, `flawed_pr_plan.json`, `malformed_pr_plan.json` | PR analyzer inputs: exit 0, 1, 2 |
+| `assets/sample_branches.txt`, `flawed_branches.txt`, `malformed_branches.txt` | Branch validator inputs: exit 0, 1, 2 |
+| `assets/sound_tracer_tickets.json` | Saved-search plan with no errors (exit 0) |
+| `assets/sample_tracer_tickets.json` | Same plan with two deliberate defects (exit 1) |
+| `assets/flawed_tracer_tickets.json`, `malformed_tracer_tickets.json` | Cycle/unknown blocker case (exit 1); empty set (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Tools Overview
 
 `ticket_graph_validator.py` exits 0 when there are no errors, 1 on any error (unknown
-blocker, cycle, missing acceptance criteria, no free starting ticket), and 2 on unreadable
-input. The other three tools are described in Workflows 1–3.
+blocker, cycle, missing acceptance criteria, no free starting ticket) and 2 on unreadable
+input. The other three tools follow the exit-code table above; see Workflows 1-3.
 
 ## Reference Documentation
 

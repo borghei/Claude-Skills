@@ -1,0 +1,6 @@
+{"current_headcount":35,"current_arr":3000000,"hiring_budget_quarterly":100000,
+"planned_hires":[
+{"title":"Sr Backend Engineer","department":"Engineering","base_salary":180000,"equity_annual":30000,"benefits_pct":25,"overhead_annual":12000,"target_quarter":1,"business_case":"Unblock API rebuild"},
+{"title":"Product Manager","department":"Product","base_salary":160000,"target_quarter":1,"business_case":""},
+{"title":"People Partner","department":"People","base_salary":120000,"equity_annual":15000,"benefits_pct":25,"overhead_annual":12000,"target_quarter":2,"business_case":"Support scaling to 50"},
+{"title":"Ghost hire","base_salary":"lots","target_quarter":9}]}

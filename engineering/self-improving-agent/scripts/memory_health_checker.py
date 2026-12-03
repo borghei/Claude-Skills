@@ -12,7 +12,6 @@ Usage:
 """
 
 import argparse
-import json
 import os
 import re
 import sys
@@ -20,7 +19,9 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from common import add_format, die, finish
 
+# Limits below are internal heuristics (200 lines matches how much of an index Claude Code loads).
 MEMORY_LINE_LIMIT = 200
 TOPIC_FILE_LINE_LIMIT = 100
 STALE_AGE_DAYS = 90
@@ -188,7 +189,23 @@ def classify_entry(entry, existing_rules, all_entries):
         "classification": classification,
         "recurrence": recurrence_count,
         "issues": issues,
+        "fix": fix_for(classification, entry, metadata),
     }
+
+
+def fix_for(classification, entry, metadata):
+    line = entry["start_line"]
+    if classification == "STALE" and metadata.get("broken_pointer"):
+        return (f"Delete line {line} of the index, or create {metadata['broken_pointer']} with the lesson it should hold.")
+    if classification == "STALE":
+        return f"Delete or rewrite '{entry['title'][:40]}' (line {line}); it is low-confidence or already promoted."
+    if classification == "CONSOLIDATE":
+        return f"Merge '{entry['title'][:40]}' (line {line}) into the entry it duplicates, then delete one."
+    if classification == "PROMOTE":
+        return (f"python3 scripts/rule_promoter.py --memory <MEMORY.md> --entry-title \"{entry['title'][:40]}\" --dry-run")
+    if classification == "EXTRACT":
+        return f"Move '{entry['title'][:40]}' into its own skill, then remove it from memory."
+    return ""
 
 
 def check_constraints(memory_data, topic_files):
@@ -224,7 +241,6 @@ def run_health_check(memory_path, rules_dir, topic_dir):
         return {
             "status": "NO_MEMORY",
             "message": f"No memory file found at {memory_path}",
-            "maturity_level": 0,
         }
 
     # Load topic files
@@ -253,26 +269,13 @@ def run_health_check(memory_path, rules_dir, topic_dir):
     # Determine health status
     if violations and any(v["severity"] == "high" for v in violations):
         health_status = "CRITICAL"
-    elif counts["STALE"] > 5 or counts["CONSOLIDATE"] > 5:
+    elif violations or any(n for cls, n in counts.items() if cls != "KEEP"):
         health_status = "NEEDS_ATTENTION"
-    elif counts["PROMOTE"] > 0:
-        health_status = "GOOD_WITH_ACTIONS"
     else:
         health_status = "HEALTHY"
 
-    # Determine maturity level
-    if not memory_data["entries"]:
-        maturity = 1  # Recording (file exists but empty-ish)
-    elif counts["PROMOTE"] > 0 or len(existing_rules) > 0:
-        maturity = 3  # Promoting
-    elif counts["CONSOLIDATE"] > 0 or counts["STALE"] > 0:
-        maturity = 2  # Curating
-    else:
-        maturity = 1  # Recording
-
     return {
         "status": health_status,
-        "maturity_level": maturity,
         "memory_file": {
             "path": memory_data["path"],
             "lines": memory_data["lines"],
@@ -284,6 +287,7 @@ def run_health_check(memory_path, rules_dir, topic_dir):
         "counts": dict(counts),
         "constraint_violations": violations,
         "existing_rules": len(existing_rules),
+        "findings": [c for c in classifications if c["classification"] != "KEEP"] + violations,
     }
 
 
@@ -296,13 +300,10 @@ def format_human(result):
 
     if result["status"] == "NO_MEMORY":
         output.append(f"  {result['message']}")
-        output.append(f"  Maturity Level: 0 (Stateless)")
         return "\n".join(output)
 
     mf = result["memory_file"]
-    maturity_names = {0: "Stateless", 1: "Recording", 2: "Curating", 3: "Promoting", 4: "Extracting", 5: "Meta-Learning"}
     output.append(f"  Status:         {result['status']}")
-    output.append(f"  Maturity Level: {result['maturity_level']} ({maturity_names.get(result['maturity_level'], '?')})")
     output.append(f"  Memory file:    {mf['path']}")
     output.append(f"  Lines:          {mf['lines']}/{mf['line_limit']}")
     output.append(f"  Entries:        {mf['entry_count']}")
@@ -330,6 +331,8 @@ def format_human(result):
             output.append(f"  [{c['classification']}] Line {c['start_line']}: {c['title'][:50]}")
             for issue in c["issues"]:
                 output.append(f"    - {issue}")
+            if c["fix"]:
+                output.append(f"    Fix: {c['fix']}")
         output.append("")
 
     # Constraint violations
@@ -338,6 +341,7 @@ def format_human(result):
         output.append("-" * 60)
         for v in result["constraint_violations"]:
             output.append(f"  [{v['severity'].upper()}] {v['file']}: {v['current']} lines (limit: {v['limit']})")
+            output.append(f"    Fix: move detail into topic files so {os.path.basename(v['file'])} stays under {v['limit']} lines")
         output.append("")
 
     return "\n".join(output)
@@ -345,25 +349,30 @@ def format_human(result):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Check memory system health: line counts, stale entries, contradictions.",
-        epilog="Example: python memory_health_checker.py --memory ./MEMORY.md --rules ./.claude/rules/",
+        description="Check memory system health: line counts, stale entries, duplicates, broken pointers.",
+        epilog="Exit codes: 0 healthy, 1 findings, 2 unusable input. "
+               "Example: python3 memory_health_checker.py --memory ./MEMORY.md --rules ./.claude/rules/",
     )
     parser.add_argument("--memory", required=True, help="Path to MEMORY.md file")
     parser.add_argument("--rules", default=None, help="Path to rules directory (.claude/rules/)")
     parser.add_argument("--topics", default=None, help="Path to topic memory files directory")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
-
+    add_format(parser)
     args = parser.parse_args()
 
     if not os.path.isfile(args.memory):
-        print(f"Error: memory file not found: {args.memory}", file=sys.stderr)
-        sys.exit(2)  # a path the user named must exist; "no memory" is not a healthy state
+        die(f"memory file not found: {args.memory}")
+    for flag, value in (("--rules", args.rules), ("--topics", args.topics)):
+        if value and not os.path.isdir(value):
+            die(f"{flag} is not a directory: {value}")
     result = run_health_check(args.memory, args.rules, args.topics)
+    if result["memory_file"]["entry_count"] == 0:
+        die(f"{args.memory} has no '## ' entries and no '- [Title](file.md)' pointers; nothing to check")
 
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_human(result))
+    n = len(result["findings"])
+    text = format_human(result)
+    text += f"\n  Read {result['memory_file']['lines']} lines, {result['memory_file']['entry_count']} entries.\n"
+    text += f"\nFIX {n} issue{'s' if n != 1 else ''}" if n else "\nPASS"
+    finish(args, result, text, 1 if n else 0)
 
 
 if __name__ == "__main__":

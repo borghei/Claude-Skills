@@ -1,9 +1,11 @@
 ---
 name: mediation-analysis
 description: >
-  Dispute analysis and mediation preparation framework. Use when preparing
-  for mediation, analyzing disputes, calculating settlement ranges, mapping
-  party interests, or developing negotiation strategy.
+  Dispute analysis and mediation preparation: reads a dispute description
+  for parties, claims, amounts, dates and evidence gaps, and computes BATNA,
+  WATNA, ZOPA and three settlement scenarios from your own numbers. Use when
+  preparing for mediation, checking whether a dispute write-up is complete,
+  sizing a settlement range, or mapping party interests.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -83,46 +85,56 @@ Provide the materials and specify which analysis sections are needed. The framew
 
 ## Tools
 
+Both tools read your input, never assume defaults for the numbers that drive the result, and take `--format text|json` (`--json` is an alias) and `--output FILE` (also writes the report).
+
 ### Dispute Analyzer
 
-Extracts structured dispute data from text descriptions.
+Reads a dispute description and reports parties, claim types, amounts, dated events, evidence references and interest keywords, each quoted from the text, then lists gaps with a fix per gap. Interest keywords are a keyword match (heuristic), not a finding about what the parties want.
 
 ```bash
-# Analyze a dispute description
-python scripts/dispute_analyzer.py --input dispute.txt
-
-# Analyze with JSON output
-python scripts/dispute_analyzer.py --input dispute.txt --json
-
-# Analyze inline text
-python scripts/dispute_analyzer.py --text "Party A claims breach of contract for failure to deliver..."
-
-# Save structured analysis
-python scripts/dispute_analyzer.py --input dispute.txt --output analysis.json
+python3 scripts/dispute_analyzer.py assets/sample_dispute.txt
+python3 scripts/dispute_analyzer.py assets/flawed_dispute.txt --format json
+python3 scripts/dispute_analyzer.py --text "Acme Ltd v Beta Inc. Acme claims USD 50,000 for unpaid invoices dated 1 May 2026."
+cat dispute.txt | python3 scripts/dispute_analyzer.py -
 ```
 
 ### Settlement Calculator
 
-Calculates BATNA, WATNA, ZOPA, and settlement scenarios.
+Needs `claimed_amount`, `litigation_cost_a`, `litigation_cost_b` and `success_probability`; missing fields stop the run (exit 2). Optional: `time_to_trial_months` with `discount_rate_annual` (both or neither), `counterclaim_amount` with `counterclaim_probability`, `non_monetary_factors`, party names. Scenario anchors (midpoint, one third, two thirds into the ZOPA) are internal heuristics, labelled as such.
 
 ```bash
-# Calculate from parameters file
-python scripts/settlement_calculator.py --input params.json
-
-# Calculate with JSON output
-python scripts/settlement_calculator.py --input params.json --json
-
-# Quick inline calculation
-python scripts/settlement_calculator.py \
-  --claimed 500000 \
-  --litigation-cost-a 80000 \
-  --litigation-cost-b 120000 \
-  --probability 0.65 \
-  --time-to-trial 18
-
-# Save settlement analysis
-python scripts/settlement_calculator.py --input params.json --output settlement.json
+python3 scripts/settlement_calculator.py assets/sample_params.json
+python3 scripts/settlement_calculator.py assets/sample_params.json --format json
+python3 scripts/settlement_calculator.py --claimed 500000 --litigation-cost-a 80000 \
+  --litigation-cost-b 120000 --probability 0.65 --time-to-trial 18 --discount-rate 0.05
 ```
+
+Real output (`assets/sample_params.json`, trimmed):
+
+```
+PASS: ZOPA 68,667.84 to 165,667.84
+
+Inputs read
+  claimed 184,500.00; probability 70%; costs A 42,000.00 / B 55,000.00
+  discounted 5.0% a year over 14 months
+  counterclaim 40,000.00 at 30%
+
+...
+ZOPA
+  68,667.84 to 165,667.84 (width 97,000.00, midpoint 117,167.84 = 63.5% of claim)
+...
+PASS: ZOPA 68,667.84 to 165,667.84
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: description complete / ZOPA exists and inputs are coherent |
+| 1 | Findings to act on (gaps in the description; no ZOPA, negative claimant expected value, or probability of exactly 0 or 1) |
+| 2 | Unusable input: missing, empty, unreadable, bad JSON, missing required numbers, or text that is not a dispute description. One `BLOCKED:` line on stderr |
+
+Samples for every outcome live in `assets/` (`sample_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the runs.
 
 ---
 
@@ -295,9 +307,9 @@ ZOPA range: [A minimum ... B maximum]
 ### Workflow 1: Full Mediation Preparation
 
 1. Gather dispute information (Mode 1 or Mode 2).
-2. Run `scripts/dispute_analyzer.py` on available materials.
+2. Run `python3 scripts/dispute_analyzer.py` on available materials.
 3. Complete the 6-section Core Analysis Framework.
-4. Run `scripts/settlement_calculator.py` with dispute parameters.
+4. Run `python3 scripts/settlement_calculator.py` with dispute parameters.
 5. Prepare opening statement and settlement proposals.
 6. Complete Mediation Readiness Checklist.
 7. **Validation:** All 6 sections complete, BATNA/ZOPA calculated, proposals prepared.
@@ -305,7 +317,7 @@ ZOPA range: [A minimum ... B maximum]
 ### Workflow 2: Quick Settlement Range
 
 1. Identify claimed amount, litigation costs, and success probability.
-2. Run `scripts/settlement_calculator.py` with parameters.
+2. Run `python3 scripts/settlement_calculator.py` with parameters.
 3. Review ZOPA range and three scenarios.
 4. Adjust parameters for sensitivity analysis.
 5. **Validation:** Settlement range established with supporting rationale.
@@ -373,5 +385,5 @@ ZOPA range: [A minimum ... B maximum]
 
 | Tool | Input | Output | Use Case |
 |------|-------|--------|----------|
-| `dispute_analyzer.py` | Dispute description text | Structured analysis with parties, issues, interests, timeline | First-pass dispute structuring |
-| `settlement_calculator.py` | Dispute parameters (amounts, costs, probability) | BATNA/WATNA, ZOPA, 3 settlement scenarios | Quantitative settlement range analysis |
+| `dispute_analyzer.py` | Dispute description (file, `--text`, stdin) | Parties, claims, amounts, timeline, evidence, gaps with fixes | First-pass check of a dispute write-up |
+| `settlement_calculator.py` | JSON or flags: claim, both costs, probability | Expected values, ZOPA, 3 scenarios, sensitivity, findings | Quantitative settlement range analysis |

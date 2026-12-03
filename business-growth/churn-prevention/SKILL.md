@@ -1,9 +1,11 @@
 ---
 name: churn-prevention
 description: >
-  SaaS churn reduction covering cancel flow design, dynamic save offers, exit
-  survey architecture, dunning sequences, payment recovery, win-back campaigns,
-  and churn impact modeling.
+  SaaS churn reduction: cancel flow design, dynamic save offers, exit survey
+  analysis, dunning sequences, payment recovery, win-back campaigns and churn
+  impact modeling. Use when monthly churn is rising, when you have exit survey
+  or failed-payment data to analyze, or when sizing the revenue value of a lower
+  churn rate or higher save rate.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -245,7 +247,7 @@ User selects exit reason →
 
 ## Dunning Sequence Engineering
 
-Failed payments cause 20-40% of total churn. Most of it is recoverable with proper dunning.
+Failed payments are a large share of total churn in many subscription businesses (the exact share varies; measure yours from billing data). Most of it is recoverable with proper dunning.
 
 ### Smart Retry Schedule
 
@@ -350,6 +352,8 @@ Risk Score = Sum of (Signal Weight x Signal Present)
 
 ## Metrics and Benchmarks
 
+Ranges in this section and in the tables above are working heuristics, not published benchmarks. Replace them with your own history.
+
 ### Key Metrics
 
 | Metric | Formula | Good | Excellent |
@@ -418,69 +422,88 @@ Example:
 
 ## Tool Reference
 
+All three tools run on your input, print a verdict line (`PASS` or `FIX n issues`) first, quote the numbers behind each finding and give a fix. Thresholds are internal heuristics, not published benchmarks, and are labelled as such in the output. `--format json` (or the legacy `--json`) prints the same content as JSON.
+
+**Exit codes:** `0` no findings, `1` findings to act on, `2` unusable input (missing file, invalid JSON, wrong shape, invalid number) with a one-line message on stderr.
+
 ### 1. churn_impact_calculator.py
 
-**Purpose:** Calculate the revenue impact of churn reduction at various improvement levels.
+Revenue impact of moving churn to a target and of a save rate. All four inputs are required; nothing is assumed.
 
 ```bash
-python scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --save-rate 20
-python scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --save-rate 20 --json
+python3 scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --target-churn 3.0 --save-rate 20
+python3 scripts/churn_impact_calculator.py --mrr 500000 --churn-rate 4.0 --target-churn 3.0 --save-rate 20 --involuntary-share 30 --format json
 ```
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--mrr` | Yes | Current monthly recurring revenue in dollars |
-| `--churn-rate` | Yes | Current monthly churn rate as percentage (e.g., 4.0 for 4%) |
-| `--save-rate` | No | Cancel flow save rate as percentage (default: 15) |
-| `--target-churn` | No | Target churn rate as percentage (default: current minus 1) |
-| `--json` | No | Output results as JSON |
+| `--mrr` | Yes | Current monthly recurring revenue |
+| `--churn-rate` | Yes | Current monthly churn, percent (4.0 = 4%) |
+| `--target-churn` | Yes | Target monthly churn, percent; must be below `--churn-rate` |
+| `--save-rate` | Yes | Cancel-flow save rate, percent. Treated as incremental to the churn rate; pass 0 if your churn already reflects saves |
+| `--involuntary-share` | No | Percent of churn that is failed payments; adds a recovery estimate only when given |
+| `--format` | No | `text` (default) or `json` |
+
+The model is linear (monthly x 12, no compounding). The retention figure is gross monthly retention, not NRR.
 
 ### 2. dunning_sequence_analyzer.py
 
-**Purpose:** Analyze dunning email sequence effectiveness and recommend retry timing optimizations.
+Recovery by failure reason and retry attempt, retry days actually used, payments never retried, unrecoverable failures retried.
 
 ```bash
-python scripts/dunning_sequence_analyzer.py dunning_data.json
-python scripts/dunning_sequence_analyzer.py dunning_data.json --json
+python3 scripts/dunning_sequence_analyzer.py assets/sample_dunning.json
+python3 scripts/dunning_sequence_analyzer.py your_dunning.json --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `dunning_data.json` | Yes | JSON file with failed payment and retry data |
-| `--json` | No | Output results as JSON |
+Input JSON (see `assets/sample_dunning.json`):
 
-**Input JSON format:**
 ```json
-{
-  "failed_payments": [
-    {
-      "payment_id": "PAY-001",
-      "amount": 99.00,
-      "failure_reason": "expired_card",
-      "retry_attempts": [
-        {"day": 0, "recovered": false},
-        {"day": 3, "recovered": false},
-        {"day": 7, "recovered": true}
-      ]
-    }
-  ]
-}
+{"failed_payments": [
+  {"payment_id": "PAY-001", "amount": 99.00, "failure_reason": "expired_card",
+   "retry_attempts": [{"day": 3, "recovered": false}, {"day": 7, "recovered": true}]}
+]}
 ```
+
+Attempts after a recovery are not counted. Missing `amount` is reported, not scored as zero. Per-reason rates are compared with internal heuristic rates only when a reason has at least 5 failures.
 
 ### 3. exit_survey_analyzer.py
 
-**Purpose:** Analyze exit survey responses to identify churn patterns, save offer effectiveness, and systemic issues.
+Reason concentration, completion, save rate overall and per reason, competitors named, features requested, plus a paste-ready reason-to-offer table.
 
 ```bash
-python scripts/exit_survey_analyzer.py survey_data.json
-python scripts/exit_survey_analyzer.py survey_data.json --json
+python3 scripts/exit_survey_analyzer.py assets/flawed_exit_survey.json --period "Q1 2026"
+python3 scripts/exit_survey_analyzer.py your_survey.json --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `survey_data.json` | Yes | JSON file with exit survey response data |
-| `--json` | No | Output results as JSON |
-| `--period` | No | Analysis period label (default: "current") |
+Input JSON (see `assets/sample_exit_survey.json`): `{"total_cancel_attempts": 66, "responses": [{"reason": "PRICE", "mrr": 99, "saved": false}]}`. Reasons: PRICE, LOW_USAGE, MISSING_FEATURE, COMPETITOR, PROJECT_END, COMPLEXITY, TESTING, OTHER; anything else is counted as OTHER and flagged. Without `total_cancel_attempts` the completion rate is reported as not computed.
+
+Real output (excerpt) from the flawed sample, exit code 1:
+
+```text
+FIX 6 issues
+Exit survey analysis, period: unspecified
+Read 20 of 20 responses
+Completion 40.0% | save rate 5.0% (1 saved) | MRR at risk 1,880.00, saved 99.00
+
+Reasons
+Reason           Count      % Saved  Save%   MRR risk
+PRICE               11   55.0     0    0.0      1,089
+LOW_USAGE            5   25.0     0    0.0        245
+COMPETITOR           2   10.0     0    0.0        398
+MISSING_FEATURE      1    5.0     1  100.0         99
+OTHER                1    5.0     0    0.0         49
+
+Competitors named: Acme Billing (2)
+Features requested: SSO (1)
+
+Findings
+[CRITICAL] reason_concentration: PRICE = 11 of 20 responses (55.0%, limit 40%)
+    Fix: Treat PRICE as a product/pricing issue, not a cancel-flow issue: offer 30-50% off for 3 months or a cheaper plan; escalate the count to the owner of that area.
+[HIGH] survey_completion: 20 responses / 50 cancel attempts = 40.0% (minimum 70%)
+    ...
+```
+
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2. `assets/contract.json` lists every run; check with `python3 scripts/skill_contract_check.py --skill business-growth/churn-prevention`.
 
 ---
 

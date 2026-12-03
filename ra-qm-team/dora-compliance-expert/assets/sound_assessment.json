@@ -1,0 +1,141 @@
+{
+  "organization": {
+    "name": "Example Bank AG",
+    "entity_type": "credit_institution",
+    "simplified_framework": false,
+    "assessment_date": "2026-12-03"
+  },
+  "pillars": {
+    "pillar_1": {
+      "controls": {
+        "P1.1": {
+          "response": "yes"
+        },
+        "P1.2": {
+          "response": "yes"
+        },
+        "P1.3": {
+          "response": "yes"
+        },
+        "P1.4": {
+          "response": "yes"
+        },
+        "P1.5": {
+          "response": "yes"
+        },
+        "P1.6": {
+          "response": "yes"
+        },
+        "P1.7": {
+          "response": "yes"
+        },
+        "P1.8": {
+          "response": "yes"
+        },
+        "P1.9": {
+          "response": "yes"
+        },
+        "P1.10": {
+          "response": "yes"
+        }
+      }
+    },
+    "pillar_2": {
+      "controls": {
+        "P2.1": {
+          "response": "yes"
+        },
+        "P2.2": {
+          "response": "yes"
+        },
+        "P2.3": {
+          "response": "yes"
+        },
+        "P2.4": {
+          "response": "yes"
+        },
+        "P2.5": {
+          "response": "yes"
+        },
+        "P2.6": {
+          "response": "yes"
+        },
+        "P2.7": {
+          "response": "yes"
+        }
+      }
+    },
+    "pillar_3": {
+      "controls": {
+        "P3.1": {
+          "response": "yes"
+        },
+        "P3.2": {
+          "response": "yes"
+        },
+        "P3.3": {
+          "response": "yes"
+        },
+        "P3.4": {
+          "response": "yes"
+        },
+        "P3.5": {
+          "response": "yes"
+        },
+        "P3.6": {
+          "response": "yes"
+        },
+        "P3.7": {
+          "response": "yes"
+        },
+        "P3.8": {
+          "response": "yes"
+        }
+      }
+    },
+    "pillar_4": {
+      "controls": {
+        "P4.1": {
+          "response": "yes"
+        },
+        "P4.2": {
+          "response": "yes"
+        },
+        "P4.3": {
+          "response": "yes"
+        },
+        "P4.4": {
+          "response": "yes"
+        },
+        "P4.5": {
+          "response": "yes"
+        },
+        "P4.6": {
+          "response": "yes"
+        },
+        "P4.7": {
+          "response": "yes"
+        },
+        "P4.8": {
+          "response": "yes"
+        }
+      }
+    },
+    "pillar_5": {
+      "controls": {
+        "P5.1": {
+          "response": "yes"
+        },
+        "P5.2": {
+          "response": "yes"
+        },
+        "P5.3": {
+          "response": "yes"
+        },
+        "P5.4": {
+          "response": "yes"
+        }
+      }
+    }
+  }
+}

@@ -1,253 +1,229 @@
 #!/usr/bin/env python3
-"""
-budget_realism_checker.py — Audit a grant budget for realism + common
-errors.
+"""budget_realism_checker.py - audit a grant budget for common errors.
 
-Reads a JSON of budget line items; checks personnel effort percentages,
-PI effort sum, equipment/supplies balance, travel reasonability,
-indirect rate, justification coverage; flags issues.
-
-Stdlib only. JSON or markdown output.
+Reads a JSON budget (personnel lines and per-year non-personnel arrays) and
+checks PI effort, effort bounds, fringe, justification coverage, equipment,
+travel, indirect rate and per-year array length. Totals are computed from the
+input; thresholds are labelled heuristics unless a source is named.
 
 Usage:
-    python3 budget_realism_checker.py --input budget.json
-    python3 budget_realism_checker.py --input budget.json --format markdown
+    python3 budget_realism_checker.py budget.json
+    python3 budget_realism_checker.py --input budget.json --format json
 
-Input schema:
-{
-  "project_title": "...",
-  "duration_years": 4,
-  "indirect_rate_pct": 60,
-  "personnel": [
-      {
-          "name": "Smith, J", "role": "PI",
-          "annual_salary_usd": 220000,
-          "effort_pct_by_year": [25, 25, 25, 25],
-          "fringe_pct": 28,
-          "justification_present": true
-      }
-  ],
-  "non_personnel": {
-      "equipment_usd_by_year": [50000, 0, 0, 0],
-      "supplies_usd_by_year": [40000, 40000, 40000, 40000],
-      "travel_usd_by_year": [8000, 8000, 8000, 8000],
-      "publications_usd_by_year": [0, 0, 4000, 8000],
-      "computing_usd_by_year": [10000, 10000, 10000, 10000],
-      "subawards_usd_by_year": [100000, 100000, 100000, 100000],
-      "other_usd_by_year": [0, 0, 0, 0]
-  }
-}
+Exit codes: 0 no fail/warn findings, 1 at least one fail or warn finding,
+2 unusable input (missing, unreadable, not JSON, wrong shape).
+
+Required: duration_years, indirect_rate_pct, personnel (non-empty list; each
+with name, role, annual_salary_usd, effort_pct_by_year, fringe_pct).
+Optional: justification_present per person, salary_cap_usd (the funder's cap,
+you supply it), project_title, non_personnel{<category>_usd_by_year: [...]}
+with categories equipment, supplies, travel, publications, computing,
+subawards, other.
 """
-
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-
-@dataclass
-class Issue:
-    severity: str
-    line: str
-    message: str
+CATS = ("equipment", "supplies", "travel", "publications", "computing", "subawards", "other")
 
 
-def check_pi_effort(personnel: list[dict[str, Any]]) -> list[Issue]:
-    issues: list[Issue] = []
-    pi = next((p for p in personnel if (p.get("role") or "").lower() == "pi"), None)
-    if not pi:
-        issues.append(Issue("fail", "PI", "No PI identified in personnel"))
-        return issues
-    effort_by_year = pi.get("effort_pct_by_year", []) or []
-    avg = sum(effort_by_year) / max(1, len(effort_by_year))
-    if avg < 10:
-        issues.append(Issue("fail", "PI",
-                          f"PI effort averages {avg:.0f}% — too thin for major grant"))
-    elif avg < 15:
-        issues.append(Issue("warn", "PI",
-                          f"PI effort averages {avg:.0f}% — review whether lead-able"))
-    if avg > 70:
-        issues.append(Issue("warn", "PI",
-                          f"PI effort averages {avg:.0f}% — verify sum of all sources ≤ 100%"))
-    return issues
+class InputError(Exception):
+    pass
 
 
-def check_personnel_general(personnel: list[dict[str, Any]]) -> list[Issue]:
-    issues: list[Issue] = []
-    for p in personnel:
-        name = p.get("name", "(unnamed)")
-        effort = p.get("effort_pct_by_year", []) or []
-        if any(e > 100 for e in effort):
-            issues.append(Issue("fail", name, "effort >100% in some year"))
-        if any(e < 0 for e in effort):
-            issues.append(Issue("fail", name, "negative effort in some year"))
-        if not p.get("justification_present"):
-            issues.append(Issue("warn", name, "no justification narrative declared"))
-        salary = float(p.get("annual_salary_usd", 0) or 0)
-        if salary > 250000:
-            issues.append(Issue("info", name,
-                              f"salary ${salary:,.0f} likely above NIH salary cap; institution must cover difference"))
-        fringe = float(p.get("fringe_pct", 0) or 0)
-        if fringe == 0:
-            issues.append(Issue("warn", name, "fringe % not declared — use institutional rate"))
-        elif fringe > 50:
-            issues.append(Issue("info", name, f"fringe {fringe}% unusually high — verify"))
-    return issues
+def num(v: Any, label: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"{label}: {v!r} is not a number")
+    f = float(v)
+    if f != f or f in (float("inf"), float("-inf")):
+        raise InputError(f"{label}: {v!r} is not a finite number")
+    return f
 
 
-def check_non_personnel(np: dict[str, Any], duration_years: int) -> list[Issue]:
-    issues: list[Issue] = []
-    eq = np.get("equipment_usd_by_year", []) or []
-    if any(e > 100000 for e in eq):
-        issues.append(Issue("warn", "equipment",
-                          "year with equipment > $100K — justify against institutional shared resources"))
-    if duration_years >= 4 and eq and eq[0] > sum(eq[1:]):
-        # OK if year 1 needs scaffolding; flag if year-2+ is empty
-        if all(e == 0 for e in eq[1:]):
-            issues.append(Issue("info", "equipment",
-                              "all equipment in year 1 — amortization assumed"))
-    supplies = np.get("supplies_usd_by_year", []) or []
-    if supplies and any(s > 200000 for s in supplies):
-        issues.append(Issue("info", "supplies",
-                          "high supplies budget — verify itemization in justification"))
-    travel = np.get("travel_usd_by_year", []) or []
-    if travel and all(t == 0 for t in travel):
-        issues.append(Issue("info", "travel",
-                          "no travel budgeted — verify whether conferences / collaborator visits planned"))
-    if travel and any(t > 30000 for t in travel):
-        issues.append(Issue("warn", "travel",
-                          "travel >$30K/year unusual; justify trip count"))
-    subs = np.get("subawards_usd_by_year", []) or []
-    if subs and any(s > 0 for s in subs):
-        issues.append(Issue("info", "subawards",
-                          "subawards present — confirm subaward institutional approval + letters"))
-    return issues
+def numlist(v: Any, label: str) -> list[float]:
+    if not isinstance(v, list) or not v:
+        raise InputError(f"{label} must be a non-empty list of numbers")
+    return [num(x, f"{label}[{i}]") for i, x in enumerate(v)]
 
 
-def check_indirect_rate(rate: float) -> list[Issue]:
-    issues: list[Issue] = []
-    if rate <= 0:
-        issues.append(Issue("warn", "indirect",
-                          "indirect rate is 0% — confirm institutional / funder policy"))
-    elif rate > 75:
-        issues.append(Issue("info", "indirect",
-                          f"indirect rate {rate}% high — confirm institutional negotiated rate"))
-    elif 30 <= rate <= 65:
-        issues.append(Issue("info", "indirect",
-                          f"indirect rate {rate}% in typical range"))
-    return issues
+def validate(b: Any) -> dict[str, Any]:
+    if not isinstance(b, dict) or not b:
+        raise InputError("input must be a non-empty JSON object")
+    for k in ("duration_years", "indirect_rate_pct", "personnel"):
+        if b.get(k) in (None, ""):
+            raise InputError(f"missing required field: {k}")
+    dur = num(b["duration_years"], "duration_years")
+    if dur < 1 or dur != int(dur):
+        raise InputError("duration_years must be a whole number >= 1")
+    rate = num(b["indirect_rate_pct"], "indirect_rate_pct")
+    if rate < 0 or rate > 100:
+        raise InputError("indirect_rate_pct must be 0-100")
+    people = b["personnel"]
+    if not isinstance(people, list) or not people or not all(isinstance(p, dict) for p in people):
+        raise InputError("personnel must be a non-empty list of objects")
+    clean = []
+    for i, p in enumerate(people):
+        for k in ("name", "role", "annual_salary_usd", "effort_pct_by_year", "fringe_pct"):
+            if p.get(k) in (None, ""):
+                raise InputError(f"personnel[{i}]: missing {k}")
+        clean.append({"name": str(p["name"]), "role": str(p["role"]),
+                      "salary": num(p["annual_salary_usd"], f"personnel[{i}].annual_salary_usd"),
+                      "fringe": num(p["fringe_pct"], f"personnel[{i}].fringe_pct"),
+                      "effort": numlist(p["effort_pct_by_year"], f"personnel[{i}].effort_pct_by_year"),
+                      "just": bool(p.get("justification_present"))})
+    np = b.get("non_personnel") or {}
+    if not isinstance(np, dict):
+        raise InputError("non_personnel must be an object")
+    nonp = {}
+    for c in CATS:
+        if c + "_usd_by_year" in np:
+            nonp[c] = numlist(np[c + "_usd_by_year"], f"non_personnel.{c}_usd_by_year")
+    cap = b.get("salary_cap_usd")
+    return {"title": str(b.get("project_title", "")), "dur": int(dur), "rate": rate,
+            "people": clean, "np": nonp, "cap": num(cap, "salary_cap_usd") if cap is not None else None}
 
 
-def total_direct(np: dict[str, Any], personnel: list[dict[str, Any]],
-                duration_years: int) -> float:
-    total = 0.0
-    for p in personnel:
-        salary = float(p.get("annual_salary_usd", 0) or 0)
-        fringe_rate = float(p.get("fringe_pct", 0) or 0) / 100.0
-        effort = p.get("effort_pct_by_year", []) or []
-        for e in effort:
-            total += salary * (e / 100.0) * (1 + fringe_rate)
-    for category in ("equipment", "supplies", "travel", "publications",
-                    "computing", "subawards", "other"):
-        years = np.get(f"{category}_usd_by_year", []) or []
-        total += sum(years)
-    return total
+def audit(b: dict[str, Any]) -> dict[str, Any]:
+    F: list[dict[str, str]] = []
+
+    def add(sev, line, quote, rule, fix):
+        F.append({"severity": sev, "line": line, "input": quote, "rule": rule, "fix": fix})
+
+    dur = b["dur"]
+    pis = [p for p in b["people"] if p["role"].strip().lower() == "pi"]
+    if not pis:
+        add("fail", "PI", "roles: " + ", ".join(p["role"] for p in b["people"]),
+            "a budget needs a PI line", "Add a personnel entry with role \"PI\" and the PI's effort.")
+    for p in b["people"]:
+        n = p["name"]
+        if len(p["effort"]) != dur:
+            add("fail", n, f"effort_pct_by_year has {len(p['effort'])} values",
+                f"one value per year (duration_years = {dur})",
+                f"Give exactly {dur} effort values for {n}.")
+        if any(e > 100 or e < 0 for e in p["effort"]):
+            add("fail", n, f"effort {p['effort']}", "effort must be 0-100% each year",
+                "Correct the out-of-range year; total effort across all sources cannot exceed 100%.")
+        if not p["just"]:
+            add("warn", n, "justification_present: false", "every personnel line needs a justification",
+                f"Write the role, effort and tasks for {n} in the budget justification, then set justification_present to true.")
+        if p["fringe"] == 0:
+            add("warn", n, "fringe_pct: 0", "fringe must be the institutional rate",
+                "Enter your institution's negotiated fringe rate.")
+        elif p["fringe"] > 50:
+            add("info", n, f"fringe_pct: {p['fringe']:g}", "heuristic: above 50% is unusual",
+                "Confirm the rate with your sponsored-programs office.")
+        if b["cap"] and p["salary"] > b["cap"]:
+            add("warn", n, f"annual_salary_usd: {p['salary']:,.0f} (cap {b['cap']:,.0f})",
+                "salary above the cap you supplied",
+                f"Budget {n}'s salary at {b['cap']:,.0f}; the institution covers the difference.")
+    for pi in pis:
+        e = pi["effort"]
+        avg = sum(e) / len(e)
+        if avg < 10:
+            add("fail", pi["name"], f"PI effort averages {avg:.0f}%", "heuristic: under 10% is too thin to lead",
+                "Raise PI effort to at least 10-15% or name a co-PI who carries the day-to-day lead.")
+        elif avg < 15:
+            add("warn", pi["name"], f"PI effort averages {avg:.0f}%", "heuristic: under 15% invites reviewer doubt",
+                "Justify the low effort explicitly or raise it.")
+        elif avg > 70:
+            add("warn", pi["name"], f"PI effort averages {avg:.0f}%", "heuristic: over 70% leaves little for other awards",
+                "Confirm total effort across all awards is at most 100%.")
+    for c, vals in b["np"].items():
+        if len(vals) != dur:
+            add("fail", c, f"{c}_usd_by_year has {len(vals)} values", f"one value per year (duration_years = {dur})",
+                f"Give exactly {dur} yearly amounts for {c}.")
+        if any(v < 0 for v in vals):
+            add("fail", c, f"{c}: {vals}", "amounts cannot be negative", "Correct the negative amount.")
+    eq = b["np"].get("equipment", [])
+    if any(v > 100000 for v in eq):
+        add("warn", "equipment", f"equipment {eq}", "heuristic: a year above $100K needs a shared-resource argument",
+            "Justify why institutional shared equipment cannot be used, or lease/rent.")
+    tr = b["np"].get("travel", [])
+    if tr and all(v == 0 for v in tr):
+        add("info", "travel", f"travel {tr}", "no travel budgeted", "Add dissemination travel or state why none is needed.")
+    if any(v > 30000 for v in tr):
+        add("warn", "travel", f"travel {tr}", "heuristic: over $30K/year needs a trip count",
+            "List trips, travelers and unit cost in the justification.")
+    if "subawards" in b["np"] and any(v > 0 for v in b["np"]["subawards"]):
+        add("info", "subawards", f"subawards {b['np']['subawards']}", "subawards need partner approval",
+            "Collect each subrecipient's budget, justification and signed commitment.")
+    if b["rate"] == 0:
+        add("warn", "indirect", "indirect_rate_pct: 0", "0% is only valid if the funder disallows indirects",
+            "Enter the negotiated rate or cite the funder's no-indirect policy.")
+    elif b["rate"] > 75:
+        add("info", "indirect", f"indirect_rate_pct: {b['rate']:g}", "heuristic: above 75% is unusual",
+            "Confirm the negotiated rate agreement.")
+
+    direct = 0.0
+    for p in b["people"]:
+        direct += sum(p["salary"] * e / 100 * (1 + p["fringe"] / 100) for e in p["effort"])
+    direct += sum(sum(v) for v in b["np"].values())
+    indirect = direct * b["rate"] / 100
+    sc = {s: sum(1 for f in F if f["severity"] == s) for s in ("fail", "warn", "info")}
+    code = 1 if sc["fail"] or sc["warn"] else 0
+    rank = {"fail": 0, "warn": 1, "info": 2}
+    F.sort(key=lambda f: rank[f["severity"]])
+    actions = [f"{f['line']}: {f['fix']}" for f in F if f["severity"] != "info"][:3]
+    return {"project_title": b["title"], "duration_years": dur, "indirect_rate_pct": b["rate"],
+            "read": {"personnel_lines": len(b["people"]), "non_personnel_categories": sorted(b["np"])},
+            "total_direct_usd": round(direct), "total_indirect_usd": round(indirect),
+            "total_usd": round(direct + indirect),
+            "totals_note": "computed from input; indirect applied to all direct costs (no base exclusions)",
+            "issues": F, "severity_counts": sc, "next_actions": actions, "exit_code": code}
 
 
-def audit(budget: dict[str, Any]) -> dict[str, Any]:
-    personnel = budget.get("personnel", []) or []
-    np = budget.get("non_personnel", {}) or {}
-    duration = int(budget.get("duration_years", 1) or 1)
-    indirect_rate = float(budget.get("indirect_rate_pct", 0) or 0)
-
-    issues = []
-    issues.extend(check_pi_effort(personnel))
-    issues.extend(check_personnel_general(personnel))
-    issues.extend(check_non_personnel(np, duration))
-    issues.extend(check_indirect_rate(indirect_rate))
-
-    direct = total_direct(np, personnel, duration)
-    indirect = direct * (indirect_rate / 100.0)
-    total = direct + indirect
-
-    sev_counts = {"fail": 0, "warn": 0, "info": 0}
-    for i in issues:
-        sev_counts[i.severity] += 1
-
-    return {
-        "project_title": budget.get("project_title", ""),
-        "duration_years": duration,
-        "indirect_rate_pct": indirect_rate,
-        "total_direct_usd_approx": round(direct, 0),
-        "total_indirect_usd_approx": round(indirect, 0),
-        "total_usd_approx": round(total, 0),
-        "issues": [
-            {"severity": i.severity, "line": i.line, "message": i.message}
-            for i in issues
-        ],
-        "severity_counts": sev_counts,
-    }
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Budget Realism Audit — {report.get('project_title','(unnamed)')}\n")
-    lines.append(f"**Duration:** {report['duration_years']} years")
-    lines.append(f"**Indirect rate:** {report['indirect_rate_pct']}%")
-    lines.append(f"**Total direct (approx):** ${report['total_direct_usd_approx']:,.0f}")
-    lines.append(f"**Total indirect (approx):** ${report['total_indirect_usd_approx']:,.0f}")
-    lines.append(f"**Total (approx):** ${report['total_usd_approx']:,.0f}\n")
-    sc = report["severity_counts"]
-    lines.append(f"**Severity:** fail {sc['fail']} | warn {sc['warn']} | info {sc['info']}\n")
-    sev_order = {"fail": 0, "warn": 1, "info": 2}
-    sorted_issues = sorted(report["issues"], key=lambda i: sev_order.get(i["severity"], 9))
-    lines.append("## Issues")
-    if not sorted_issues:
-        lines.append("_No issues detected._")
-    else:
-        lines.append("| Severity | Line | Message |")
-        lines.append("|----------|------|---------|")
-        for i in sorted_issues:
-            lines.append(f"| {i['severity']} | {i['line']} | {i['message']} |")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Audit grant budget for realism + common errors",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of budget")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def render_text(r: dict[str, Any]) -> str:
+    sc = r["severity_counts"]
+    L = [f"# Budget audit: {r['project_title'] or '(untitled)'}",
+         f"Read: {r['read']['personnel_lines']} personnel lines, non-personnel: {', '.join(r['read']['non_personnel_categories']) or 'none'}",
+         f"Duration {r['duration_years']} yr, indirect {r['indirect_rate_pct']:g}%",
+         f"Direct ${r['total_direct_usd']:,}, indirect ${r['total_indirect_usd']:,}, total ${r['total_usd']:,} ({r['totals_note']})", ""]
+    for f in r["issues"]:
+        L.append(f"- [{f['severity']}] {f['line']}: {f['input']} ({f['rule']}) -> {f['fix']}")
+    if r["next_actions"]:
+        L.append("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            L.append(f"{i}. {a}")
+    L.append(f"\n{'PASS' if r['exit_code'] == 0 else 'FIX'}: fail {sc['fail']}, warn {sc['warn']}, info {sc['info']}")
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Audit a grant budget for realism and common errors", epilog=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("path", nargs="?", help="JSON budget file")
+    p.add_argument("--input", dest="input_opt", help="same as the positional path")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write to file instead of stdout")
+    a = p.parse_args()
+    path = a.input_opt or a.path
+    if not path:
+        print("error: no input file given", file=sys.stderr)
+        return 2
     try:
-        budget = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        b = validate(json.loads(Path(path).read_text(encoding="utf-8")))
     except OSError as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        print(f"error: input is not valid JSON: {e}", file=sys.stderr)
         return 2
-
-    report = audit(budget)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    r = audit(b)
+    out = json.dumps(r, indent=2) if (a.json or a.format == "json") else render_text(r)
+    if a.output:
+        Path(a.output).write_text(out, encoding="utf-8")
+        print(f"wrote {a.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return r["exit_code"]
 
 
 if __name__ == "__main__":

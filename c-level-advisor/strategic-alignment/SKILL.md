@@ -1,10 +1,11 @@
 ---
 name: strategic-alignment
 description: >
-  Cascades strategy from boardroom to individual contributor and detects
-  misalignment. Use when teams pull in different directions, OKRs don't connect,
-  departments optimize locally at company expense, or strategy doesn't translate
-  to execution.
+  Checks whether company strategy cascades into team OKRs: finds orphan goals,
+  coverage gaps and likely cross-team conflicts, builds a balanced-scorecard
+  strategy map, and scores alignment from five 1-10 self-ratings. Use when teams
+  pull in different directions, OKRs don't connect, departments optimize locally
+  at company expense, or strategy doesn't translate to execution.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -317,7 +318,7 @@ Agenda:
 
 ## Alignment Score
 
-Quick health check. Score each area 0-10.
+Quick health check. Score each area 1-10 (the scorer rejects 0 and anything above 10).
 
 | Area | Question | Score |
 |------|----------|-------|
@@ -447,8 +448,41 @@ Prevent recurrence with a quarterly check:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/okr_cascade_validator.py` | Validate that team OKRs connect to company OKRs, detecting orphans, conflicts, and coverage gaps | `python scripts/okr_cascade_validator.py --company-okrs company_okrs.csv --team-okrs team_okrs.csv --json` |
-| `scripts/strategy_map_generator.py` | Generate a balanced scorecard strategy map linking financial, customer, process, and learning perspectives | `python scripts/strategy_map_generator.py --objective "Win mid-market healthcare in DACH" --financial "5M ARR by Q4" --customer "NPS > 40" --process "Ship workflow automation" --learning "Hire 3 healthcare domain experts" --json` |
-| `scripts/alignment_scorer.py` | Calculate alignment score across 5 dimensions with trend tracking and recommendations | `python scripts/alignment_scorer.py --clarity 8 --cascade 6 --conflicts 7 --coverage 5 --communication 6 --previous-score 28 --json` |
+Standard library only, no network. Run from this skill folder. All three accept `--format text|json` (`--json` is a legacy alias).
+
+| Tool | Purpose |
+|------|---------|
+| `scripts/okr_cascade_validator.py` | Finds orphan team OKRs, uncovered company OKRs and possible conflicts (keyword heuristic) |
+| `scripts/strategy_map_generator.py` | Builds a balanced scorecard map; flags objectives with no measurable target, more than 4 per perspective, duplicates, or a strategic objective over 25 words (heuristics) |
+| `scripts/alignment_scorer.py` | Totals five 1-10 self-ratings (0 is rejected) into a /50 score; `--previous-score` (5-50) adds a trend |
+
+```bash
+python3 scripts/okr_cascade_validator.py --company-okrs assets/sound_company_okrs.csv --team-okrs assets/sound_team_okrs.csv
+python3 scripts/okr_cascade_validator.py --company-okrs assets/sound_company_okrs.csv --team-okrs assets/flawed_team_okrs.csv
+python3 scripts/strategy_map_generator.py --objective "Win mid-market healthcare in DACH by Q4" --financial "5M ARR by Q4" --customer "NPS > 40" --process "Ship workflow automation to 80% of accounts" --learning "Hire 3 healthcare domain experts"
+python3 scripts/alignment_scorer.py --clarity 8 --cascade 6 --conflicts 7 --coverage 5 --communication 6 --previous-score 28
+```
+
+CSV columns: company file `id,objective`; team file `team,objective,parent`. Inline alternatives: `--company` and `--team 'team:objective:parent'`.
+
+Real output of the second command (flawed sample):
+
+```
+CASCADE SCORE: 4.0/10 (NEEDS WORK)  [internal heuristic: 10 - 1.5 per orphan - 2 per gap - 1 per conflict, floor 0]
+
+ORPHANS: 2 (50.0% of team OKRs)
+  [!] Marketing: "Generate 1000 MQLs" -- no parent given
+      fix: Set parent to the closest company OKR, e.g. 'Reach 5M ARR by Q4', or cut this goal
+...
+FIX 4 issue(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no orphans, gaps or conflicts; every objective measurable; alignment total 35 or more |
+| 1 | Findings. Expected on weak input: the scorer example above totals 32/50, so it exits 1 |
+| 2 | Unusable input (missing or empty file, wrong columns, empty argument, rating outside 1-10, `--previous-score` outside 5-50, bad flags). One `BLOCKED:` line on stderr, no traceback |
+
+Score bands (45/35/20) and the conflict keyword check are internal heuristics of this skill, not external benchmarks. Treat flagged conflicts as candidates to review, not verdicts. Sample inputs live in `assets/`; `assets/contract.json` lists the runs checked by `scripts/skill_contract_check.py`.

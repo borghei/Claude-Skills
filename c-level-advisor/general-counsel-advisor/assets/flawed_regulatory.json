@@ -1,0 +1,50 @@
+{
+  "as_of": "2026-12-03",
+  "org_name": "Northwind Health",
+  "items": [
+    {
+      "id": "REG-001",
+      "regime": "GDPR",
+      "jurisdiction": "EU",
+      "item_type": "filing",
+      "title": "Breach notification follow-up",
+      "date": "2026-11-20",
+      "owner": "DPO",
+      "action_required": "Complete and file",
+      "criticality": "critical"
+    },
+    {
+      "id": "REG-002",
+      "regime": "Annual report",
+      "jurisdiction": "EU",
+      "item_type": "filing",
+      "title": "State annual report filing",
+      "date": "2026-12-10",
+      "owner": "",
+      "action_required": "File",
+      "criticality": "medium"
+    },
+    {
+      "id": "REG-003",
+      "regime": "Trademark",
+      "jurisdiction": "EU",
+      "item_type": "renewal",
+      "title": "Renewal",
+      "date": "2027-02-01",
+      "owner": "IP counsel",
+      "action_required": "",
+      "criticality": "medium"
+    },
+    {
+      "id": "REG-004",
+      "regime": "SOC 2",
+      "jurisdiction": "EU",
+      "item_type": "filing",
+      "title": "Audit window",
+      "date": "soon",
+      "owner": "GC",
+      "action_required": "Complete and file",
+      "criticality": "medium"
+    }
+  ]
+}

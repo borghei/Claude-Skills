@@ -1,274 +1,178 @@
 #!/usr/bin/env python3
-"""Paywall Trigger Auditor - Audit paywall trigger configuration for timing and compliance issues.
+"""Paywall Trigger Auditor - audit paywall trigger rules for timing, frequency and fairness.
 
-Reads a JSON file of trigger rules and user event data, then flags misconfigured
-triggers, missing cooldowns, dark-pattern risks, and coverage gaps.
+Reads {"triggers": [...]} and checks each trigger against internal heuristics (each finding names
+its rule). Fields that are absent are reported as "not set", never assumed to be safe or unsafe.
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python paywall_trigger_auditor.py triggers.json
-    python paywall_trigger_auditor.py triggers.json --format json
+    python3 paywall_trigger_auditor.py triggers.json
+    python3 paywall_trigger_auditor.py triggers.json --format json
 """
 
 import argparse
 import json
+import re
 import sys
-from typing import Any
+
+MIN_COOLDOWN_DAYS = 3      # heuristic
+MAX_PER_MONTH = 3          # heuristic
+MAX_PER_SESSION = 1        # heuristic
+MIN_SECONDS_BEFORE = 5     # heuristic
+VALID_TYPES = ["feature_gate", "usage_limit", "trial_expiration", "time_based", "milestone_based", "team_based"]
+SHAME = re.compile(
+    r"\b(no,?\s+i\s+(don'?t|do not|hate|want to miss|prefer)|i\s+(don'?t|do not)\s+(need|like|want)|"
+    r"i'?ll\s+pay\s+full\s+price|i\s+hate\s+saving)", re.I)
+HEURISTIC = "internal heuristic"
 
 
-# Best-practice thresholds
-BEST_PRACTICES = {
-    "max_paywalls_per_session": 1,
-    "min_cooldown_days_after_dismiss": 3,
-    "max_paywalls_per_month": 3,
-    "min_seconds_before_trigger": 5,
-    "require_escape_hatch": True,
-    "require_value_first": True,
-}
-
-DARK_PATTERN_KEYWORDS = [
-    "no, i don't want",
-    "no thanks, i prefer",
-    "i don't need",
-    "i hate saving",
-    "i'll pay full price",
-]
-
-REQUIRED_TRIGGER_FIELDS = ["id", "type", "timing"]
-VALID_TRIGGER_TYPES = [
-    "feature_gate", "usage_limit", "trial_expiration",
-    "time_based", "milestone_based", "team_based",
-]
+class InputError(Exception):
+    pass
 
 
-def validate_trigger(trigger: dict, index: int) -> list[dict]:
-    """Validate a single trigger rule against best practices."""
-    issues = []
-    trigger_id = trigger.get("id", f"trigger_{index}")
-
-    # Check required fields
-    for field in REQUIRED_TRIGGER_FIELDS:
-        if field not in trigger:
-            issues.append({
-                "trigger_id": trigger_id,
-                "severity": "error",
-                "issue": f"Missing required field: {field}",
-                "recommendation": f"Add '{field}' to trigger configuration",
-            })
-
-    # Check trigger type
-    trigger_type = trigger.get("type", "")
-    if trigger_type and trigger_type not in VALID_TRIGGER_TYPES:
-        issues.append({
-            "trigger_id": trigger_id,
-            "severity": "warning",
-            "issue": f"Unknown trigger type: {trigger_type}",
-            "recommendation": f"Use one of: {', '.join(VALID_TRIGGER_TYPES)}",
-        })
-
-    # Check cooldown
-    cooldown_days = trigger.get("cooldown_days", 0)
-    if cooldown_days < BEST_PRACTICES["min_cooldown_days_after_dismiss"]:
-        issues.append({
-            "trigger_id": trigger_id,
-            "severity": "warning",
-            "issue": f"Cooldown too short: {cooldown_days} days (minimum: {BEST_PRACTICES['min_cooldown_days_after_dismiss']})",
-            "recommendation": "Increase cooldown to at least 3 days after dismissal to avoid user annoyance",
-        })
-
-    # Check frequency cap
-    max_per_month = trigger.get("max_per_month")
-    if max_per_month is not None and max_per_month > BEST_PRACTICES["max_paywalls_per_month"]:
-        issues.append({
-            "trigger_id": trigger_id,
-            "severity": "warning",
-            "issue": f"Monthly frequency cap too high: {max_per_month} (recommended max: {BEST_PRACTICES['max_paywalls_per_month']})",
-            "recommendation": "Cap at 3 paywalls per month to prevent churn from annoyance",
-        })
-
-    # Check escape hatch
-    if not trigger.get("has_escape_hatch", True):
-        issues.append({
-            "trigger_id": trigger_id,
-            "severity": "error",
-            "issue": "No escape hatch (close/dismiss option) configured",
-            "recommendation": "Always provide a clear 'Not now' or close button -- hiding it is a dark pattern",
-        })
-
-    # Check value-first principle
-    if trigger.get("fires_before_activation", False):
-        issues.append({
-            "trigger_id": trigger_id,
-            "severity": "error",
-            "issue": "Trigger fires before user activation (aha moment)",
-            "recommendation": "Delay trigger until after user has experienced core value -- this is the #1 paywall CRO rule",
-        })
-
-    # Check for interruption during tasks
-    if trigger.get("fires_during_active_task", False):
-        issues.append({
-            "trigger_id": trigger_id,
-            "severity": "warning",
-            "issue": "Trigger fires during active user task",
-            "recommendation": "Never interrupt users mid-workflow -- wait for natural pause points",
-        })
-
-    # Check dark pattern copy
-    decline_text = trigger.get("decline_text", "").lower()
-    for pattern in DARK_PATTERN_KEYWORDS:
-        if pattern in decline_text:
-            issues.append({
-                "trigger_id": trigger_id,
-                "severity": "error",
-                "issue": f"Dark pattern detected in decline text: '{trigger.get('decline_text')}'",
-                "recommendation": "Use neutral decline text: 'Maybe later', 'Not now', 'No thanks'",
-            })
-            break
-
-    # Check sessions per paywall
-    max_per_session = trigger.get("max_per_session", 1)
-    if max_per_session > BEST_PRACTICES["max_paywalls_per_session"]:
-        issues.append({
-            "trigger_id": trigger_id,
-            "severity": "warning",
-            "issue": f"Multiple paywalls per session allowed: {max_per_session}",
-            "recommendation": "Limit to 1 paywall per session to maintain trust",
-        })
-
-    return issues
+def num(trigger, key):
+    v = trigger.get(key)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"trigger {trigger.get('id', '?')!r}: {key} must be a number, got {v!r}")
+    return v
 
 
-def calculate_coverage(triggers: list[dict]) -> dict:
-    """Calculate trigger coverage across trigger types."""
-    covered_types = set()
-    for trigger in triggers:
-        t = trigger.get("type", "")
-        if t in VALID_TRIGGER_TYPES:
-            covered_types.add(t)
+def audit_trigger(t, i):
+    tid = t.get("id", f"trigger_{i}")
+    out = []
 
-    missing_types = set(VALID_TRIGGER_TYPES) - covered_types
-    coverage_pct = (len(covered_types) / len(VALID_TRIGGER_TYPES)) * 100 if VALID_TRIGGER_TYPES else 0
+    def add(sev, quote, rule, fix):
+        out.append({"trigger_id": tid, "severity": sev, "quote": quote, "rule": rule, "fix": fix})
 
-    return {
-        "covered_types": sorted(covered_types),
-        "missing_types": sorted(missing_types),
-        "coverage_pct": round(coverage_pct, 1),
-        "total_triggers": len(triggers),
-    }
+    for field in ("id", "type", "timing"):
+        if field not in t:
+            add("error", "(missing)", f"required field '{field}'", f'Add "{field}" to trigger #{i + 1}')
+    ttype = t.get("type")
+    if ttype and ttype not in VALID_TYPES:
+        add("warn", f"type: {ttype}", "unknown trigger type", f"Use one of: {', '.join(VALID_TYPES)}")
 
+    cd = num(t, "cooldown_days")
+    if cd is None:
+        add("warn", "cooldown_days not set", f"cooldown after dismissal unknown ({HEURISTIC}: >= {MIN_COOLDOWN_DAYS} days)",
+            f'Set "cooldown_days": {MIN_COOLDOWN_DAYS}')
+    elif cd < MIN_COOLDOWN_DAYS:
+        add("warn", f"cooldown_days: {cd}", f"{HEURISTIC}: >= {MIN_COOLDOWN_DAYS} days after a dismissal",
+            f'Change "cooldown_days" to {MIN_COOLDOWN_DAYS} or more')
 
-def audit_triggers(data: dict) -> dict:
-    """Run full audit on trigger configuration."""
-    triggers = data.get("triggers", [])
+    pm = num(t, "max_per_month")
+    if pm is None:
+        add("warn", "max_per_month not set", f"no monthly cap ({HEURISTIC}: <= {MAX_PER_MONTH})", f'Set "max_per_month": {MAX_PER_MONTH}')
+    elif pm > MAX_PER_MONTH:
+        add("warn", f"max_per_month: {pm}", f"{HEURISTIC}: <= {MAX_PER_MONTH} per month", f'Change "max_per_month" to {MAX_PER_MONTH}')
 
-    all_issues = []
-    for i, trigger in enumerate(triggers):
-        issues = validate_trigger(trigger, i)
-        all_issues.extend(issues)
+    ps = num(t, "max_per_session")
+    if ps is None:
+        add("warn", "max_per_session not set", f"no session cap ({HEURISTIC}: <= {MAX_PER_SESSION})", f'Set "max_per_session": {MAX_PER_SESSION}')
+    elif ps > MAX_PER_SESSION:
+        add("warn", f"max_per_session: {ps}", f"{HEURISTIC}: <= {MAX_PER_SESSION} per session", f'Change "max_per_session" to {MAX_PER_SESSION}')
 
-    # Count by severity
-    error_count = sum(1 for i in all_issues if i["severity"] == "error")
-    warning_count = sum(1 for i in all_issues if i["severity"] == "warning")
+    delay = num(t, "min_seconds_before_trigger")
+    if delay is not None and delay < MIN_SECONDS_BEFORE:
+        add("warn", f"min_seconds_before_trigger: {delay}", f"{HEURISTIC}: >= {MIN_SECONDS_BEFORE}s after the screen loads",
+            f'Change it to {MIN_SECONDS_BEFORE}')
 
-    coverage = calculate_coverage(triggers)
+    esc = t.get("has_escape_hatch")
+    if esc is None:
+        add("warn", "has_escape_hatch not set", "dismiss option unverified", 'Set "has_escape_hatch": true and show a visible "Not now"')
+    elif esc is False:
+        add("error", "has_escape_hatch: false", "a dismiss option is required; hiding it is a dark pattern",
+            'Set "has_escape_hatch": true and add a "Not now" button')
 
-    # Overall health rating
-    if error_count == 0 and warning_count <= 2:
-        health = "Healthy"
-    elif error_count <= 2 and warning_count <= 5:
-        health = "Needs Attention"
-    else:
-        health = "Critical"
+    fba = t.get("fires_before_activation")
+    if fba is None:
+        add("warn", "fires_before_activation not set", "value-first rule unverified (paywall only after the aha moment)",
+            'Set "fires_before_activation": false once the trigger waits for the activation event')
+    elif fba:
+        add("error", "fires_before_activation: true", "value-first rule: no paywall before the user has had value",
+            "Gate the trigger on your activation event, then set it to false")
 
-    return {
-        "summary": {
-            "total_triggers": len(triggers),
-            "total_issues": len(all_issues),
-            "errors": error_count,
-            "warnings": warning_count,
-            "health_rating": health,
-        },
-        "coverage": coverage,
-        "issues": all_issues,
-        "best_practices": BEST_PRACTICES,
-    }
+    if t.get("fires_during_active_task"):
+        add("warn", "fires_during_active_task: true", "do not interrupt a task in progress",
+            "Fire on a natural pause (task completed, session start) and set it to false")
 
-
-def format_text(result: dict) -> str:
-    """Format audit results as human-readable text."""
-    lines = []
-    summary = result["summary"]
-
-    lines.append("=" * 60)
-    lines.append("PAYWALL TRIGGER AUDIT REPORT")
-    lines.append("=" * 60)
-    lines.append("")
-    lines.append(f"Health Rating: {summary['health_rating']}")
-    lines.append(f"Total Triggers: {summary['total_triggers']}")
-    lines.append(f"Total Issues: {summary['total_issues']} ({summary['errors']} errors, {summary['warnings']} warnings)")
-    lines.append("")
-
-    # Coverage
-    cov = result["coverage"]
-    lines.append("-" * 40)
-    lines.append("TRIGGER COVERAGE")
-    lines.append("-" * 40)
-    lines.append(f"Coverage: {cov['coverage_pct']}% of trigger types")
-    lines.append(f"Covered: {', '.join(cov['covered_types']) if cov['covered_types'] else 'None'}")
-    if cov["missing_types"]:
-        lines.append(f"Missing: {', '.join(cov['missing_types'])}")
-    lines.append("")
-
-    # Issues
-    if result["issues"]:
-        lines.append("-" * 40)
-        lines.append("ISSUES FOUND")
-        lines.append("-" * 40)
-        for issue in result["issues"]:
-            severity_marker = "[ERROR]" if issue["severity"] == "error" else "[WARN]"
-            lines.append(f"\n{severity_marker} {issue['trigger_id']}")
-            lines.append(f"  Issue: {issue['issue']}")
-            lines.append(f"  Fix: {issue['recommendation']}")
-    else:
-        lines.append("No issues found. Trigger configuration follows best practices.")
-
-    lines.append("")
-    return "\n".join(lines)
+    decline = t.get("decline_text")
+    if isinstance(decline, str) and SHAME.search(decline):
+        add("error", f"decline_text: {decline!r}", "shame language in decline text (dark pattern)",
+            'Change "decline_text" to "Not now"')
+    return out
 
 
-def main() -> None:
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Audit paywall trigger configuration for timing, frequency, and compliance issues."
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file with trigger rules",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    args = parser.parse_args()
-
+def load(path):
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+        raw = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror}")
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not UTF-8 text")
+    if not raw.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{path} is not valid JSON ({exc.msg} at line {exc.lineno})")
+    if not isinstance(data, dict) or not isinstance(data.get("triggers"), list):
+        raise InputError('expected {"triggers": [ {...}, ... ]}')
+    if not data["triggers"]:
+        raise InputError("'triggers' is empty; nothing to audit")
+    if not all(isinstance(t, dict) for t in data["triggers"]):
+        raise InputError("every entry in 'triggers' must be an object")
+    return data
 
-    result = audit_triggers(data)
 
-    if args.format == "json":
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+def build(data):
+    trig = data["triggers"]
+    findings = []
+    for i, t in enumerate(trig):
+        findings += audit_trigger(t, i)
+    findings.sort(key=lambda x: 0 if x["severity"] == "error" else 1)
+    types = sorted({t.get("type") for t in trig if t.get("type") in VALID_TYPES})
+    errors = sum(1 for x in findings if x["severity"] == "error")
+    n = len(findings)
+    return {
+        "verdict": "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}",
+        "read": {"triggers": len(trig), "trigger_types_seen": types,
+                 "trigger_types_not_used": sorted(set(VALID_TYPES) - set(types))},
+        "summary": {"errors": errors, "warnings": n - errors},
+        "findings": findings,
+        "next_actions": [f"{x['trigger_id']}: {x['fix']}" for x in findings[:3]],
+        "note": "Thresholds are internal heuristics, not measured benchmarks. Unused trigger types are information, not defects.",
+    }
+
+
+def render(r):
+    out = ["Paywall trigger audit",
+           f"Read: {r['read']['triggers']} trigger(s); types in use: {', '.join(r['read']['trigger_types_seen']) or 'none valid'}",
+           f"Errors: {r['summary']['errors']}  Warnings: {r['summary']['warnings']}"]
+    for x in r["findings"]:
+        out += ["", f"[{x['severity'].upper()}] {x['trigger_id']}: {x['quote']}", f"  Rule: {x['rule']}", f"  Fix: {x['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions (highest impact first):"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out += ["", r["note"], r["verdict"]]
+    return "\n".join(out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Audit paywall trigger rules (JSON) for timing, frequency and fairness.")
+    ap.add_argument("input_file", help='JSON file: {"triggers": [...]} ("-" for stdin)')
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    try:
+        r = build(load(a.input_file))
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

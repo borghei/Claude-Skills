@@ -1,13 +1,14 @@
 ---
 name: sprint-retrospective
 description: >
-  Data-driven sprint retrospectives from git history — velocity, cycle/lead
-  time, contributor insights, and churn hotspots. Use to run a
-  retrospective, analyze team velocity or throughput, or generate a retro
-  report from commit history.
+  Data-driven sprint retrospectives from git history: velocity, cycle/lead
+  time, contributor insights, churn hotspots and a markdown retro report with
+  action-item carry-over. Use when running a sprint retrospective, analyzing
+  team throughput or cycle time from commits, finding churn hotspots or
+  bus-factor risks, or checking follow-through on a previous retro's action items.
 license: MIT + Commons Clause
 metadata:
-  version: 2.0.1
+  version: 2.0.2
   author: borghei
   category: project-management
   domain: agile-ceremonies
@@ -52,19 +53,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`: each takes `--days N` or `--since/--until YYYY-MM-DD`, `--repo PATH`, `-f text|json`). `retro_report_generator.py` reads their JSON output and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot).
+Three tools read git history (`velocity_analyzer.py`, `contributor_insights.py`, `code_churn_analyzer.py`). Each takes `--days N` (default 7) or `--since/--until YYYY-MM-DD`, `--repo PATH` (a repository, or a `.bundle` file made with `git bundle create`), and `--format text|json` (`--json` is an alias). `retro_report_generator.py` reads their JSON and writes the markdown report (`-v` velocity JSON, required; `-c` contributors; `-u` churn; `--previous-retro` last report for action-item carry-over; `--previous-velocity` for deltas; `-s` sprint name; `-o` output file; `--save DIR` snapshot; `--format json` for a summary plus the markdown).
+
+Real command, on the bundled sample repository (10 commits, one merged branch):
 
 ```bash
-# Try the report without a repo: the samples are the three tools' JSON for a 3-person sprint
-python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
-  -v project-management/sprint-retrospective/assets/sample_velocity.json \
-  -c project-management/sprint-retrospective/assets/sample_contributors.json \
-  -u project-management/sprint-retrospective/assets/sample_churn.json \
-  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s "Sprint 23"
+python3 project-management/sprint-retrospective/scripts/velocity_analyzer.py \
+  --repo project-management/sprint-retrospective/assets/sample_repo.bundle \
+  --since 2026-03-01 --until 2026-03-15
 ```
 
+```text
+Sprint Velocity Report (2026-03-01 to 2026-03-15)
+=======================================================
+Read: 9 commits, 1 merge commits, 3 authors
+
+  Throughput:       0.6 commits/day
+  LOC Net:          +10 lines (added: 10, removed: 0)
+  PRs Merged:       1
+  Avg PR Size:      2 LOC
+  Cycle Time:       30.0 hours
+  Deploy Frequency: 0.1/day
+```
+
+Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo):
+
 ```bash
-# Full pipeline on a real repo, last 14 days (JSON goes to a temp dir, not the repo)
 S=project-management/sprint-retrospective/scripts; OUT=$(mktemp -d)
 python3 $S/velocity_analyzer.py --days 14 --repo . -f json > $OUT/v.json
 python3 $S/contributor_insights.py --days 14 --repo . -f json > $OUT/c.json
@@ -72,9 +86,28 @@ python3 $S/code_churn_analyzer.py --days 14 --repo . -f json > $OUT/ch.json
 python3 $S/retro_report_generator.py -v $OUT/v.json -c $OUT/c.json -u $OUT/ch.json -s "Sprint 23" -o $OUT/retro.md
 ```
 
-On the sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas, one single-owner directory, and two of three previous action items still open.
+Report without a repo, from the sample JSON (a fictional 3-person sprint):
 
-**Exit codes:** `0` report produced · `2` not a repository, an invalid `--since`/`--until` date, or a report input that is missing, unreadable or not the tools' JSON. The tools report; they do not gate.
+```bash
+python3 project-management/sprint-retrospective/scripts/retro_report_generator.py \
+  -v project-management/sprint-retrospective/assets/sample_velocity.json \
+  -c project-management/sprint-retrospective/assets/sample_contributors.json \
+  -u project-management/sprint-retrospective/assets/sample_churn.json \
+  --previous-retro project-management/sprint-retrospective/assets/sample_previous_retro.md -s "Sprint 23"
+```
+
+On that sample the report flags churn rate 0.34 and hotspot concentration 0.32 as attention areas (cut-offs are this skill's heuristics, not an industry standard), one single-owner directory, and two of three previous action items still open.
+
+Missing data stays missing: with no merge commits (squash or rebase history) cycle time and PR size print `n/a` and are `null` in JSON, and the report says so. A report run without `-u` says code health was not assessed instead of calling it healthy.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Analysis or report produced. The tools report; they do not gate, so findings do not change the exit code |
+| `2` | Unusable input: not a repository or bundle, invalid or reversed `--since/--until`, `--days` below 1, **no commits in the window**, or a report input that is missing, unreadable, empty of commits, or not the matching tool's JSON. One-line message on stderr, no traceback |
+
+Exit `1` is not used.
 
 ## Anti-Patterns
 
@@ -131,7 +164,11 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/velocity_analyzer.py` | Throughput, cycle/lead time, commit types, sessions |
 | `scripts/contributor_insights.py` | Specialization, sessions, collaboration and bus-factor data |
 | `scripts/code_churn_analyzer.py` | Hotspots, directory churn, health indicators, refactoring candidates |
+| `scripts/repo_source.py` | Library: lets `--repo` accept a `.bundle` file |
 | `scripts/retro_report_generator.py` | Markdown retro report from the three JSON outputs |
 | `assets/sample_velocity.json`, `assets/sample_contributors.json`, `assets/sample_churn.json` | Tool-shaped outputs for a sample sprint |
+| `assets/sample_repo.bundle` | 10-commit git bundle for trying the three git tools |
+| `assets/malformed_repo.bundle`, `assets/malformed_velocity.json` | Deliberately unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_previous_retro.md` | Previous retro with action items for carry-over |
 | `assets/retro_report_template.md` | Report template |

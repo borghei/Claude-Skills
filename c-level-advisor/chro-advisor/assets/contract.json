@@ -1,0 +1,13 @@
+{"schema":1,"library":["scripts/chro_io.py"],"runs":[
+{"tool":"scripts/retention_risk_scorer.py","args":["assets/sample_employees.json"],"exit":0},
+{"tool":"scripts/retention_risk_scorer.py","args":["assets/flawed_employees.json"],"exit":1},
+{"tool":"scripts/retention_risk_scorer.py","args":["assets/malformed_employees.json"],"exit":2},
+{"tool":"scripts/retention_risk_scorer.py","args":["assets/flawed_employees.json","--format","json"],"exit":1,"json":true},
+{"tool":"scripts/comp_band_analyzer.py","args":["assets/sample_comp.json"],"exit":0},
+{"tool":"scripts/comp_band_analyzer.py","args":["assets/flawed_comp.json"],"exit":1},
+{"tool":"scripts/comp_band_analyzer.py","args":["assets/malformed_comp.json"],"exit":2},
+{"tool":"scripts/comp_band_analyzer.py","args":["assets/flawed_comp.json","--format","json"],"exit":1,"json":true},
+{"tool":"scripts/headcount_planner.py","args":["assets/sample_plan.json"],"exit":0},
+{"tool":"scripts/headcount_planner.py","args":["assets/flawed_plan.json"],"exit":1},
+{"tool":"scripts/headcount_planner.py","args":["assets/malformed_plan.json"],"exit":2},
+{"tool":"scripts/headcount_planner.py","args":["assets/flawed_plan.json","--format","json"],"exit":1,"json":true}]}

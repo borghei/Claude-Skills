@@ -1,0 +1,40 @@
+{
+  "sprint_length_days": 10,
+  "historical_velocity": 40,
+  "historical_net_hours": 200,
+  "proposed_commitment_points": 32,
+  "team_members": [
+    {
+      "name": "A",
+      "role": "Dev",
+      "available_days": 10,
+      "hours_per_day": 6,
+      "allocation_percent": 100,
+      "planned_pto_days": 0
+    },
+    {
+      "name": "B",
+      "role": "Dev",
+      "available_days": 10,
+      "hours_per_day": 6,
+      "allocation_percent": 100,
+      "planned_pto_days": 0
+    },
+    {
+      "name": "C",
+      "role": "Dev",
+      "available_days": 10,
+      "hours_per_day": 6,
+      "allocation_percent": 100,
+      "planned_pto_days": 1
+    },
+    {
+      "name": "D",
+      "role": "Dev",
+      "available_days": 10,
+      "hours_per_day": 6,
+      "allocation_percent": 100,
+      "planned_pto_days": 0
+    }
+  ]
+}

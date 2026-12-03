@@ -1,0 +1,74 @@
+{
+  "project_name": "Patient appointment reminders",
+  "version": "1.0",
+  "date": "2026-11-02",
+  "controller": {
+    "name": "Praxis Beispiel GmbH",
+    "contact": "datenschutz@praxis-beispiel.example",
+    "dpo_contact": "dpo@praxis-beispiel.example"
+  },
+  "processing_activity": {
+    "description": "Send SMS reminders for booked appointments",
+    "purposes": [
+      "Appointment reminders"
+    ],
+    "legal_basis": "consent",
+    "legal_basis_justification": "Patients tick a separate, withdrawable SMS opt-in at booking",
+    "necessity_justification": "A reminder needs only the phone number, name and appointment time; no diagnosis is sent"
+  },
+  "data_subjects": {
+    "categories": [
+      "patients"
+    ],
+    "estimated_number": "about 4,000",
+    "vulnerable_groups": true,
+    "vulnerable_groups_details": "patients"
+  },
+  "personal_data": {
+    "categories": [
+      "name",
+      "phone number",
+      "appointment time"
+    ],
+    "special_categories": [
+      "health (implied by practice)"
+    ],
+    "special_category_condition": "9(2)(a) explicit consent",
+    "source": "Booking form",
+    "retention_period": "Deleted 30 days after the appointment"
+  },
+  "processing_operations": {
+    "collection_method": "Online booking form",
+    "storage_location": "EU data centre (Frankfurt)",
+    "access_controls": "Role-based access, MFA, access log reviewed monthly",
+    "automated_decisions": false,
+    "profiling": false,
+    "human_review": false
+  },
+  "data_recipients": {
+    "internal": [
+      "reception staff"
+    ],
+    "external_processors": [
+      "SMS gateway provider"
+    ],
+    "processor_agreements_in_place": true,
+    "third_countries": [],
+    "transfer_mechanism": ""
+  },
+  "dpia_triggers": [
+    "sensitive_data"
+  ],
+  "identified_risks": [
+    {
+      "description": "SMS reveals a patient relationship to a third party reading the phone",
+      "likelihood": "medium",
+      "severity": "medium",
+      "mitigation": "Message omits practice specialty and doctor name",
+      "residual_risk": "low"
+    }
+  ],
+  "mitigations_planned": [
+    "Quarterly review of the opt-in log"
+  ]
+}

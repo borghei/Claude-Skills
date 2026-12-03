@@ -43,17 +43,53 @@ def load_tickets(path: Path) -> List[Dict[str, Any]]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise InputError(f"file not found: {path}")
+    except (UnicodeDecodeError, OSError) as exc:
+        raise InputError(f"{path.name} cannot be read as UTF-8 text: {exc}")
     except json.JSONDecodeError as exc:
         raise InputError(f"{path.name} is not valid JSON: {exc}")
     tickets = data.get("tickets") if isinstance(data, dict) else data
     if not isinstance(tickets, list) or not all(isinstance(t, dict) for t in tickets):
         raise InputError("expected a map object with a 'tickets' list, or a list of ticket objects")
-    return [t for t in tickets if t.get("kind") == "implementation"]
+    for i, t in enumerate(tickets):
+        for key in LIST_FIELDS:
+            if t.get(key) is not None and not isinstance(t[key], list):
+                raise InputError(f"ticket {t.get('id', i)!r}: '{key}' must be a list, got {type(t[key]).__name__}")
+            if key in ("blocked_by", "derived_from") and any(not isinstance(x, (str, int)) or isinstance(x, bool) for x in (t.get(key) or [])):
+                raise InputError(f"ticket {t.get('id', i)!r}: '{key}' must contain only ticket ids (strings or integers)")
+    impl = [t for t in tickets if t.get("kind") == "implementation"]
+    if not impl:
+        raise InputError("no tickets with kind \"implementation\"; nothing to check (convert resolved decisions first)")
+    return impl
+
+
+LIST_FIELDS = ("blocked_by", "derived_from", "layers", "acceptance_criteria")
+
+# (pattern on the message, concrete fix). First match wins; {t} is the ticket id.
+FIXES = [
+    (r"horizontal slice", "Merge {t} with the tickets for the other layers it needs and re-title it as one behaviour a person can see."),
+    (r"title names a layer", "Retitle {t} as the behaviour delivered, e.g. 'A user can <do X> and sees <Y>'."),
+    (r"no demo statement", "Add 'demo' on {t}: the exact thing a person can see or run when it lands."),
+    (r"no acceptance criteria", "Add 'acceptance_criteria' on {t}: two or more observable, countable checks."),
+    (r"not testable", "Replace the vague word with a number, an input and an expected output."),
+    (r"file paths or line numbers", "Describe the behaviour instead of the file; paths go stale."),
+    (r"split into thinner", "Split {t} so each slice is within the day limit and still crosses every layer."),
+    (r"no refactor_group", "Set 'refactor_group' on {t} to a shared name for its expand, migrate and contract tickets."),
+    (r"exactly one expand", "Add or merge so the group has one expand ticket that introduces the new form beside the old."),
+    (r"no migrate batches", "Add migrate tickets that move callers to the new form in batches."),
+    (r"not blocked by the expand", "Add the expand ticket id to blocked_by on {t}."),
+    (r"contract can run before", "Add every migrate ticket id to blocked_by on {t}."),
+    (r"no contract ticket", "Add a contract ticket blocked by every migrate batch that removes the old form."),
+]
 
 
 def finding(sev: str, ticket: str, msg: str) -> Dict[str, str]:
-    """Build one finding record."""
-    return {"severity": sev, "ticket": ticket, "message": msg}
+    """Build one finding record with a concrete fix."""
+    fix = "Review the ticket against references/decisions-to-tracer-bullets.md."
+    for pattern, text in FIXES:
+        if re.search(pattern, msg):
+            fix = text.replace("{t}", ticket)
+            break
+    return {"severity": sev, "ticket": ticket, "message": msg, "fix": fix}
 
 
 def check_slice(t: Dict[str, Any], min_layers: int, max_days: float) -> List[Dict[str, str]]:
@@ -162,9 +198,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     print(f"Findings: {report['errors']} error(s), {report['warnings']} warning(s)")
     for f in report["findings"]:
         print(f"  [{f['severity']:5}] {f['ticket']:<10} {f['message']}")
-    if not report["implementation_tickets"]:
-        print("  (no implementation tickets yet — convert resolved decisions first)")
-    print("\nRESULT: " + ("PASS" if report["passed"] else "FAIL — reslice before handing tickets out"))
+        print(f"             fix: {f['fix']}")
+    print("\n" + ("PASS" if report["passed"] else f"FIX {report['errors']} error(s) before handing tickets out"))
 
 
 def main() -> None:
@@ -174,7 +209,10 @@ def main() -> None:
     parser.add_argument("--min-layers", type=int, default=2, help="layers a slice must cross (default: 2)")
     parser.add_argument("--max-days", type=float, default=3.0, help="warn above this estimate (default: 3)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
     if args.min_layers < 1 or args.max_days <= 0:
         print("error: --min-layers must be >= 1 and --max-days > 0", file=sys.stderr)
         sys.exit(2)

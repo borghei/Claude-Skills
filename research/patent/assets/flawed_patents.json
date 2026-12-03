@@ -1,0 +1,10 @@
+{
+  "landscape_name": "Messy export",
+  "as_of": "2026-05-27",
+  "patents": [
+    {"id": "US5000001A", "assignee": "Old Co", "filing_date": "2003-04-01", "primary_classification": "G06F12/12", "claim_type": "method", "status": "active"},
+    {"id": "US5000001A", "assignee": "Old Co", "filing_date": "2003-04-01", "primary_classification": "G06F12/12", "claim_type": "method", "status": "active"},
+    {"id": "US5000002B1", "assignee": "", "filing_date": "04/05/2021", "claim_type": "widget", "status": "live"},
+    {"id": "US5000003B1", "assignee": "New Co", "filing_date": "2027-01-01", "primary_classification": "G06F12/12", "claim_type": "system", "status": "active"}
+  ]
+}

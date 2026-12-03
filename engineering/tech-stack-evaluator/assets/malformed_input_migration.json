@@ -1,0 +1,6 @@
+{
+  "migration": {
+    "source_technology": "A",
+    "target_technology": "B"
+  }
+}

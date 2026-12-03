@@ -55,7 +55,7 @@ def detect_conflict(fmt: str, values: List[Any]) -> str:
         if fmt == "yes-no":
             keys = [k.split()[0].strip(",.;:-") if k.split() else k for k in keys]
         distinct = sorted(set(keys))
-        return f"split answers: {', '.join(distinct)}" if len(distinct) > 1 else ""
+        return f"split answers: {', '.join(distinct)} (quoted: {' | '.join(map(str, values))})" if len(distinct) > 1 else ""
     if fmt == "ranked":
         firsts = sorted({str(v[0]).strip().lower() for v in values if isinstance(v, list) and v})
         return f"different first choices: {', '.join(firsts)}" if len(firsts) > 1 else ""
@@ -75,12 +75,20 @@ def detect_conflict(fmt: str, values: List[Any]) -> str:
 
 def consolidate(q: Dict[str, Any], answers: Dict[str, Any], today: date) -> Dict[str, Any]:
     """Merge responses into per-question results and an overall decision state."""
+    if not isinstance(q, dict):
+        raise ValueError("questionnaire must be a JSON object")
     questions = q.get("questions")
     if not isinstance(questions, list) or not questions:
         raise ValueError("questionnaire needs a non-empty 'questions' list")
     responses = answers.get("responses") if isinstance(answers, dict) else None
     if not isinstance(responses, list):
         raise ValueError("answers file needs a 'responses' list")
+    if any(not isinstance(r, dict) for r in responses):
+        raise ValueError("every entry in 'responses' must be an object with 'respondent' and 'answers'")
+    if any(not isinstance(i, dict) for i in questions):
+        raise ValueError("every entry in 'questions' must be an object")
+    if not isinstance(q, dict):
+        raise ValueError("questionnaire must be a JSON object")
     deadline = parse_day(q["deadline"], "deadline") if q.get("deadline") else None
     past_deadline = bool(deadline and today > deadline)
     recipients = [str(r) for r in (q.get("to") or [])]
@@ -142,6 +150,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         return
     print(f"DECISION RECORD DRAFT  {report['title']}")
     print(f"  Decision: {report['decision']}")
+    print(f"  Verdict: {'FIX: follow up on ' + ', '.join(report['blocking_questions']) if report['outcome'] == 'needs-follow-up' else 'PASS: ' + report['outcome']}")
+    print(f"  Read: {len(report['responded'])} responses, {len(report['questions'])} questions")
     print(f"  Outcome: {report['outcome'].upper()}  (deadline {report['deadline']}, today {report['today']})")
     print(f"  Responded: {', '.join(report['responded']) or 'nobody'}")
     if report["missing_respondents"]:
@@ -161,6 +171,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(f"\n  Answers to unknown question ids ignored: {', '.join(report['stray_answer_ids'])}")
     if report["blocking_questions"]:
         print(f"\n  Follow up before recording: {', '.join(report['blocking_questions'])} (* = critical)")
+        print("  Fix: ask the named respondents one question: 'Which option do you approve, given the other answer?' "
+              "or apply default_if_no_answer after the deadline.")
 
 
 def main() -> None:
@@ -168,11 +180,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Consolidate questionnaire answers into a decision-record draft.")
     parser.add_argument("--input", required=True, help="questionnaire JSON that was sent")
     parser.add_argument("--answers", required=True, help="responses JSON ({'responses': [...]})")
-    parser.add_argument("--today", default="2026-11-08", help="reference date YYYY-MM-DD (default 2026-11-08)")
+    parser.add_argument("--today", default=None, help="reference date YYYY-MM-DD (default: the system date)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
     args = parser.parse_args()
     try:
-        report = consolidate(load_json(args.input), load_json(args.answers), parse_day(args.today, "--today"))
+        report = consolidate(load_json(args.input), load_json(args.answers), parse_day(args.today, "--today") if args.today else date.today())
     except FileNotFoundError as exc:
         print(f"error: file not found: {exc.filename}", file=sys.stderr)
         sys.exit(2)

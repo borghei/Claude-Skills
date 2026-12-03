@@ -442,41 +442,40 @@ def format_json(migrations: List[Migration]) -> str:
     }, indent=2)
 
 
+def _read(path):
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {path}: {e}", file=sys.stderr)
+        sys.exit(2)
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Compare two SQL schema files and generate migration ALTER statements."
+        description="Compare two SQL schema files and generate forward and rollback migration SQL. "
+                    "Exit 0 no differences, 1 differences found, 2 unusable input."
     )
     parser.add_argument("old_schema", help="Path to the current/old SQL schema file")
     parser.add_argument("new_schema", help="Path to the target/new SQL schema file")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
     parser.add_argument("--no-rollback", action="store_true",
                         help="Omit rollback SQL from output")
     parser.add_argument("-o", "--output", help="Write migration SQL to file")
     args = parser.parse_args()
 
-    try:
-        with open(args.old_schema, 'r') as f:
-            old_sql = f.read()
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.old_schema}", file=sys.stderr)
-        sys.exit(2)
-    except IOError as e:
-        print(f"Error reading file: {e}", file=sys.stderr)
-        sys.exit(2)
-
-    try:
-        with open(args.new_schema, 'r') as f:
-            new_sql = f.read()
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.new_schema}", file=sys.stderr)
-        sys.exit(2)
-    except IOError as e:
-        print(f"Error reading file: {e}", file=sys.stderr)
-        sys.exit(2)
+    old_sql = _read(args.old_schema)
+    new_sql = _read(args.new_schema)
 
     old_tables, old_indexes = parse_schema(old_sql)
     new_tables, new_indexes = parse_schema(new_sql)
+    for label, path, tb in (("old", args.old_schema, old_tables), ("new", args.new_schema, new_tables)):
+        if not tb:
+            print(f"Error: no CREATE TABLE statements found in the {label} schema {path}; cannot diff.",
+                  file=sys.stderr)
+            sys.exit(2)
 
     migrations = diff_schemas(old_tables, old_indexes, new_tables, new_indexes)
 
@@ -486,16 +485,25 @@ def main():
             with open(args.output, 'w') as f:
                 f.write(sql_out + '\n')
             print(f"Migration SQL written to {args.output}")
-        except IOError as e:
+        except OSError as e:
             print(f"Error writing output file: {e}", file=sys.stderr)
             sys.exit(2)
 
-    if args.json_output:
-        print(format_json(migrations))
-    elif not args.output:
-        print(format_human(migrations))
+    read_line = (f"Read: old {len(old_tables)} tables/{len(old_indexes)} indexes, "
+                 f"new {len(new_tables)} tables/{len(new_indexes)} indexes")
+    if args.json_output or args.format == "json":
+        data = json.loads(format_json(migrations))
+        data["read"] = {"old_tables": len(old_tables), "old_indexes": len(old_indexes),
+                        "new_tables": len(new_tables), "new_indexes": len(new_indexes)}
+        data["verdict"] = "PASS" if not migrations else "REVIEW"
+        print(json.dumps(data, indent=2))
+    else:
+        if not args.output:
+            print(read_line)
+            print(format_human(migrations))
+        print("PASS: schemas are identical" if not migrations
+              else f"REVIEW {len(migrations)} change{'s' if len(migrations) != 1 else ''}: check the SQL before applying")
 
-    # Exit code: 0 = no changes, 1 = changes found (useful in CI)
     sys.exit(0 if not migrations else 1)
 
 

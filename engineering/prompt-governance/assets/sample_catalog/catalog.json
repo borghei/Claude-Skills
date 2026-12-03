@@ -1,0 +1,46 @@
+{
+  "created": "2026-12-03T02:24:15.326016",
+  "updated": "2026-12-03T02:24:15.434755",
+  "total_prompts": 1,
+  "total_versions": 2,
+  "entries": {
+    "support-v1": [
+      {
+        "name": "support-v1",
+        "version": "1.0.0",
+        "status": "draft",
+        "author": "amin",
+        "created": "2026-12-03T02:24:15.363469",
+        "updated": "2026-12-03T02:24:15.363474",
+        "description": "Billing support assistant",
+        "tags": [
+          "support",
+          "billing"
+        ],
+        "model_targets": [],
+        "content_hash": "0ca79d644b7ec574",
+        "content_file": "support-v1_v1_0_0.txt",
+        "audit_status": "pending",
+        "token_estimate": 56
+      },
+      {
+        "name": "support-v1",
+        "version": "1.0.1",
+        "status": "approved",
+        "author": "amin",
+        "created": "2026-12-03T02:24:15.399108",
+        "updated": "2026-12-03T02:24:15.434749",
+        "description": "Billing support assistant, shorter replies",
+        "tags": [
+          "support",
+          "billing"
+        ],
+        "model_targets": [],
+        "content_hash": "abb0b2c5ef50ba29",
+        "content_file": "support-v1_v1_0_1.txt",
+        "audit_status": "pending",
+        "token_estimate": 33
+      }
+    ]
+  }
+}

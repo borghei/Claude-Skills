@@ -3,7 +3,7 @@ name: sprint-plan
 description: >
   Build and audit the plan for one iteration: goal, real capacity, commit vs stretch,
   dependencies, risks and definition of done. Use when planning the next
-  sprint or auditing a plan for a team that keeps missing its sprints.
+  sprint, or when auditing a JSON sprint plan (capacity, commits, dependencies, DoD) for a team that keeps missing its sprints.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -25,8 +25,7 @@ metadata:
 
 The goal is a plan the team actually finishes: one sentence of purpose, commits sized to real
 capacity, a small stretch nothing depends on, and every dependency and risk owned before day 1.
-Done means `sprint_planner.py` reports no `fail` findings and every `warn` is either fixed or
-accepted out loud.
+Done means `sprint_planner.py` prints `PASS`; every `fail` and `warn` is fixed, or accepted out loud.
 
 ## When to Use
 
@@ -56,18 +55,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 5. **Dependencies.** Each one has an owner, a needed-by date and the owner's confirmation. Unconfirmed is a risk, not a plan.
 6. **Risks.** One or two per commit item (technical, dependency, estimate, key person), each with mitigation and owner.
 7. **Definition of done.** Per item; the default set the audit checks is code reviewed, tests, telemetry, docs. Add a11y, QA or flag configuration where they apply.
-8. **Audit and fix** until there are no `fail` findings:
+8. **Audit and fix** until it prints PASS:
 
 ```bash
 python3 project-management/execution/sprint-plan/scripts/sprint_planner.py \
-  --input project-management/execution/sprint-plan/assets/sample_sprint_plan.json --format markdown
+  project-management/execution/sprint-plan/assets/flawed_sprint_plan.json
+```
+
+Real output (excerpt):
+
+```text
+# Sprint plan audit: Sprint 24 (flawed)
+
+Read: 5 items, 4 team members, 3 velocity sprints.
+Capacity 180h | commits 3 items / 158h | stretch 2 items / 52h | fill 116.7%
+
+| fail | (capacity) | commit + stretch = 210h = 117% of 180h capacity | cut at least 48h to get to 90% |
+| warn | (capacity) | team_members sum to 144h but total_available_hours is 180h (tolerance 5%) | set total_available_hours to 144 or correct the member hours |
+...
+FIX 10 issues (1 fail, 9 warn)
 ```
 
 Mid-sprint, when commits turn out too big: drop stretch first, then descope a commit early and tell stakeholders. Adding hours is rarely real capacity.
 
 ## Tool: `sprint_planner.py`
 
-Reads a JSON plan (shape in `--help` and `assets/sample_sprint_plan.json`) and reports findings by severity.
+Reads a JSON plan (shape in `--help` and `assets/sound_sprint_plan.json`) and reports findings by severity.
 
 | Severity | Checks |
 |---|---|
@@ -75,9 +88,9 @@ Reads a JSON plan (shape in `--help` and `assets/sample_sprint_plan.json`) and r
 | warn | Commit + stretch over 90%; commits over 1.1 × commit target; per-member hours not matching the total (±5%); commit target over 90%; commit points over average velocity; unrefined items; items ≥13 points; no assignee; dependencies without owner or confirmation |
 | info | Stretch well over its target; commit items with no risks; missing default DoD items |
 
-Flags: `--input FILE` (required), `--format json|markdown` (default json), `--output FILE`.
+Flags: plan file as positional argument or `--input FILE`, `--format text|json` (default text; `markdown` and `--json` are aliases), `--output FILE`.
 
-**Exit codes:** 0 no `fail` findings, 1 at least one `fail` (`assets/sample_sprint_plan_flawed.json` exits 1 by design: 117% fill), 2 missing file, invalid JSON or wrong shape.
+**Exit codes:** 0 no `fail` or `warn` findings (info only), 1 at least one `fail` or `warn` (`assets/flawed_sprint_plan.json`: 117% fill), 2 unusable input (missing or unreadable file, invalid JSON, wrong shape, non-numeric hours or points; one-line message). Items missing `estimated_hours` or a valid `type` are reported, not counted as zero.
 
 ## Anti-Patterns
 
@@ -113,8 +126,8 @@ More, with fixes and a bad-to-good worked plan: `references/sprint-anti-patterns
 | File | Purpose |
 |---|---|
 | `scripts/sprint_planner.py` | Plan audit (above) |
-| `assets/sample_sprint_plan.json` | Sound plan: 86% fill, exits 0 |
-| `assets/sample_sprint_plan_flawed.json` | Over-filled plan with mismatched capacity, unrefined items, unowned dependency; exits 1 |
+| `assets/sound_sprint_plan.json` | Sound plan: 86% fill, exits 0 |
+| `assets/flawed_sprint_plan.json` | Over-filled plan with mismatched capacity, unrefined items, unowned dependency; exits 1 |
 | `assets/sprint_plan_template.md` | Plan document template |
 
 ## References

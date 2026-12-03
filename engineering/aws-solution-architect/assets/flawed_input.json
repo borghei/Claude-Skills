@@ -1,0 +1,10 @@
+{
+  "application_type": "saas_platform",
+  "expected_users": 60000,
+  "requests_per_second": 300,
+  "budget_monthly_usd": 150,
+  "team_size": 2,
+  "aws_experience": "beginner",
+  "compliance": ["GDPR"],
+  "data_size_gb": 200
+}

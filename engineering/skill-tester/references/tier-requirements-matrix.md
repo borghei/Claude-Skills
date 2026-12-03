@@ -238,13 +238,13 @@ parser = argparse.ArgumentParser(
     epilog="""
 Examples:
   Basic usage:
-    python script.py process input.json --output results/
+    python3 script.py process input.json --output results/
   
   Advanced batch processing:
-    python script.py batch data/ --format json --parallel 4 --filter "*.csv"
+    python3 script.py batch data/ --format json --parallel 4 --filter "*.csv"
   
   Custom configuration:
-    python script.py process input.json --config custom.yaml --dry-run
+    python3 script.py process input.json --config custom.yaml --dry-run
 """
 )
 

@@ -106,8 +106,9 @@ COMPLIANCE_MAPPINGS = {
         "requirements": [
             "11.3.1: Internal vulnerability scans quarterly",
             "11.3.2: External vulnerability scans quarterly",
-            "11.4.1: Penetration testing annually",
-            "11.4.3: Segmentation testing every 6 months",
+            "11.4.2: Internal penetration testing at least annually and after significant change",
+            "11.4.3: External penetration testing at least annually and after significant change",
+            "11.4.5: Segmentation controls tested at least annually (every 6 months for service providers, 11.4.6)",
             "6.2.4: Web application security testing",
         ],
         "scope_notes": "All systems in the Cardholder Data Environment (CDE) and connected systems.",
@@ -163,22 +164,46 @@ PHASE_DETAILS = {
 }
 
 
+MAX_DAYS = 1000          # hard limit: beyond this the input is unusable (exit 2)
+LONG_DAYS = 130          # heuristic: over about 6 months is a programme, not an engagement
+
+
+class InputError(Exception):
+    """Unusable input: reported as one line, exit 2."""
+
+
 def parse_duration(duration_str: str) -> int:
-    """Parse duration string to business days (e.g., '2w', '10d', '3w')."""
-    match = re.match(r'(\d+)\s*([dwm])', duration_str.lower())
+    """Parse duration string to business days (e.g., '2w', '10d', '3w').
+
+    Raises InputError for anything that is not <number><d|w|m> with number >= 1.
+    """
+    match = re.fullmatch(r'\s*(\d+)\s*([dwm])\s*', duration_str.lower())
     if not match:
-        return 10  # default 2 weeks
+        raise InputError(f"unreadable --duration {duration_str!r}; use <number><d|w|m>, e.g. 10d, 2w, 1m")
 
     num = int(match.group(1))
     unit = match.group(2)
+    if num < 1:
+        raise InputError(f"--duration must be at least 1 day, got {duration_str!r}")
 
-    if unit == 'd':
-        return num
-    elif unit == 'w':
-        return num * 5
-    elif unit == 'm':
-        return num * 22
-    return num
+    days = num if unit == 'd' else num * 5 if unit == 'w' else num * 22  # 22 business days per month (planning convention)
+    if days > MAX_DAYS:
+        raise InputError(f"--duration {duration_str!r} = {days} business days is not a plan; the limit is {MAX_DAYS} (about 4 years)")
+    return days
+
+
+def add_business_days(start: datetime, days: int) -> datetime:
+    """Return the date `days` business days after start (weekends skipped)."""
+    current = start
+    remaining = days
+    try:
+        while remaining > 0:
+            current += timedelta(days=1)
+            if current.weekday() < 5:
+                remaining -= 1
+    except OverflowError:
+        raise InputError(f"dates run past year 9999 ({days} business days from {start.strftime('%Y-%m-%d')}); use an earlier --start or shorter --duration")
+    return current
 
 
 @dataclass
@@ -199,14 +224,19 @@ class EngagementPlan:
     test_categories: List[str]
     compliance: Optional[Dict] = None
     risk_notes: List[str] = field(default_factory=list)
+    findings: List[Dict] = field(default_factory=list)
+    unknown_targets: List[str] = field(default_factory=list)
 
 
-def generate_roe(engagement_type: Dict, targets: List[str]) -> Dict:
+def generate_roe(engagement_type: Dict, targets: List[str],
+                 authorization_ref: Optional[str] = None,
+                 emergency_contact: Optional[str] = None) -> Dict:
     """Generate rules of engagement."""
     is_stealth = engagement_type.get("stealth", False)
 
     return {
         "authorization": "Written authorization required from asset owner before engagement begins.",
+        "authorization_reference": authorization_ref or "NOT PROVIDED",
         "scope": f"Testing limited to: {', '.join(targets)}",
         "out_of_scope": [
             "Production data modification or deletion",
@@ -228,7 +258,7 @@ def generate_roe(engagement_type: Dict, targets: List[str]) -> Dict:
         "communication": {
             "daily_standup": not is_stealth,
             "critical_finding_notification": "Within 1 hour of discovery",
-            "emergency_contact": "Security team on-call: [FILL IN]",
+            "emergency_contact": emergency_contact or "NOT PROVIDED",
             "escalation_path": "Tester -> Engagement Lead -> CISO -> CTO",
         },
         "data_handling": {
@@ -274,7 +304,7 @@ def generate_phases(engagement_type: Dict, duration_days: int,
         pct = details["pct"] / total_pct
         phase_days = max(1, round(duration_days * pct))
 
-        end_date = current_date + timedelta(days=phase_days)
+        end_date = add_business_days(current_date, phase_days)
 
         phases.append({
             "name": phase_name.replace("-", " ").title(),
@@ -327,13 +357,27 @@ def generate_deliverables(engagement_type_key: str) -> List[str]:
 
 
 def plan_engagement(engagement_type_key: str, target_list: List[str],
-                    duration_str: str, compliance_key: Optional[str] = None) -> EngagementPlan:
+                    duration_str: str, compliance_key: Optional[str] = None,
+                    start_date: Optional[str] = None,
+                    authorization_ref: Optional[str] = None,
+                    emergency_contact: Optional[str] = None) -> EngagementPlan:
     """Generate a complete engagement plan."""
-    eng_type = ENGAGEMENT_TYPES.get(engagement_type_key, ENGAGEMENT_TYPES["pentest"])
+    eng_type = ENGAGEMENT_TYPES[engagement_type_key]
     duration_days = parse_duration(duration_str)
-    start = datetime.now() + timedelta(days=7)  # 1 week lead time
-    while start.weekday() >= 5:  # roll a Saturday or Sunday start to Monday
-        start += timedelta(days=1)
+    if start_date:
+        try:
+            start = datetime.strptime(start_date, "%Y-%m-%d")
+        except ValueError:
+            raise InputError(f"unreadable --start {start_date!r}; use YYYY-MM-DD")
+    else:
+        start = datetime.now() + timedelta(days=7)  # 1 week lead time
+    try:
+        while start.weekday() >= 5:  # roll a Saturday or Sunday start to Monday
+            start += timedelta(days=1)
+    except OverflowError:
+        raise InputError(f"--start {start_date!r} is past year 9999")
+    authorization_ref = (authorization_ref or "").strip() or None
+    emergency_contact = (emergency_contact or "").strip() or None
 
     # Collect methodologies and tools from targets
     methodologies = set()
@@ -347,14 +391,15 @@ def plan_engagement(engagement_type_key: str, target_list: List[str],
             tools.update(info["tools_suggested"])
             categories.extend(info["test_categories"])
 
+    unknown = [t for t in target_list if t.lower().replace(" ", "-") not in TARGET_TYPES]
     if not methodologies:
-        methodologies.add("PTES (Penetration Testing Execution Standard)")
+        raise InputError("no recognised target in --target; choose from: " + ", ".join(TARGET_TYPES))
 
     phases = generate_phases(eng_type, duration_days, start)
-    roe = generate_roe(eng_type, target_list)
+    roe = generate_roe(eng_type, target_list, authorization_ref, emergency_contact)
     deliverables = generate_deliverables(engagement_type_key)
 
-    end_date = start + timedelta(days=duration_days)
+    end_date = add_business_days(start, duration_days)
 
     plan = EngagementPlan(
         engagement_type=eng_type["name"],
@@ -370,18 +415,49 @@ def plan_engagement(engagement_type_key: str, target_list: List[str],
         deliverables=deliverables,
         tools_suggested=sorted(tools),
         test_categories=categories,
+        unknown_targets=unknown,
     )
 
     if compliance_key and compliance_key in COMPLIANCE_MAPPINGS:
         plan.compliance = COMPLIANCE_MAPPINGS[compliance_key]
 
-    # Add risk notes
+    # Findings: each quotes the input, names the rule and gives a fix. Thresholds are
+    # internal planning heuristics, not published standards.
+    def add(rule, quote, fix):
+        plan.findings.append({"rule": rule, "input": quote, "fix": fix})
+
+    if not authorization_ref:
+        add("authorization reference missing (no engagement without written sign-off)",
+            "--authorization-ref not given",
+            "Re-run with --authorization-ref \"<signed ROE document id or date>\" once the asset owner has signed")
+    if not emergency_contact:
+        add("emergency contact missing (ROE needs a reachable on-call)",
+            "--emergency-contact not given",
+            "Re-run with --emergency-contact \"<name, phone>\" of the defender-side on-call")
     if duration_days < 5:
-        plan.risk_notes.append("Very short engagement. Coverage will be limited. Prioritize critical areas.")
+        add("very short engagement (heuristic: under 5 business days)",
+            f"--duration {duration_str} = {duration_days} business days",
+            "Use at least --duration 1w or cut the target list so each target gets a day or more")
+    if engagement_type_key == "red-team" and 5 <= duration_days < 10:
+        add("short red team (heuristic: adversary simulation under 10 business days)",
+            f"--duration {duration_str} = {duration_days} business days",
+            "Use --duration 2w or more, or switch to --type pentest")
+    if engagement_type_key == "red-team" and 0 < duration_days < 5:
+        add("short red team (heuristic: adversary simulation under 10 business days)",
+            f"--duration {duration_str} = {duration_days} business days",
+            "Use --duration 2w or more, or switch to --type pentest")
+    if duration_days > LONG_DAYS:
+        add("very long engagement (heuristic: over 130 business days, about 6 months)",
+            f"--duration {duration_str} = {duration_days} business days",
+            "Split into phased engagements of 6 months or less, each with its own signed ROE")
     if len(target_list) > 3:
-        plan.risk_notes.append("Multiple target types. Consider phased approach or additional resources.")
-    if engagement_type_key == "red-team" and duration_days < 10:
-        plan.risk_notes.append("Red team engagements typically require 2+ weeks for meaningful results.")
+        add("many target types (heuristic: more than 3 in one engagement)",
+            f"--target {','.join(target_list)}",
+            "Split into two engagements, or extend --duration so each target keeps 3+ business days")
+    for u in unknown:
+        add("unrecognised target ignored", f"--target ... {u!r}",
+            "Use one of: " + ", ".join(TARGET_TYPES))
+    plan.risk_notes = [f["rule"] for f in plan.findings]
 
     return plan
 
@@ -425,6 +501,8 @@ def format_human(plan: EngagementPlan) -> str:
     lines.append("-" * 60)
     roe = plan.rules_of_engagement
     lines.append(f"  Authorization: {roe['authorization']}")
+    lines.append(f"  Authorization reference: {roe['authorization_reference']}")
+    lines.append(f"  Emergency contact: {roe['communication']['emergency_contact']}")
     lines.append(f"  Scope: {roe['scope']}")
     lines.append(f"  Stealth: {'Yes' if roe['stealth_rules']['stealth_required'] else 'No'}")
     lines.append("  Out of Scope:")
@@ -448,47 +526,87 @@ def format_human(plan: EngagementPlan) -> str:
     for d in plan.deliverables:
         lines.append(f"  [ ] {d}")
 
-    lines.append("\n" + "=" * 70)
+    lines.append("")
+    if plan.findings:
+        lines.append("FINDINGS:")
+        for n, f in enumerate(plan.findings, 1):
+            lines.append(f"  {n}. {f['rule']}")
+            lines.append(f"     Input: {f['input']}")
+            lines.append(f"     Fix: {f['fix']}")
+        lines.append("")
+    lines.append(f"Read: type={plan.engagement_type}, {len(plan.targets)} target(s), {plan.duration_days} business days")
+    lines.append(verdict(plan))
     return "\n".join(lines)
+
+
+def verdict(plan: EngagementPlan) -> str:
+    if plan.findings:
+        n = len(plan.findings)
+        return f"FIX {n} issue{'s' if n != 1 else ''} before this plan goes to sign-off"
+    return "PASS: plan complete, authorization and contact recorded"
 
 
 def format_json(plan: EngagementPlan) -> str:
     """Format as JSON."""
-    return json.dumps(asdict(plan), indent=2)
+    data = asdict(plan)
+    data["verdict"] = verdict(plan)
+    return json.dumps(data, indent=2)
+
+
+class OneLineParser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Engagement Planner - Plan red team and penetration testing engagements"
+    parser = OneLineParser(
+        description="Engagement Planner - Plan red team and penetration testing engagements. "
+                    "Exit codes: 0 plan complete, 1 plan has findings to resolve, 2 unusable input."
     )
     parser.add_argument("--type", required=True, choices=list(ENGAGEMENT_TYPES.keys()),
                         help="Engagement type")
     parser.add_argument("--target", required=True,
                         help="Comma-separated targets: web-application,network,api,cloud,full-org")
     parser.add_argument("--duration", default="2w",
-                        help="Duration (e.g., 2w, 10d, 1m). Default: 2w")
+                        help="Duration in business days: <n>d, <n>w or <n>m (default 2w)")
+    parser.add_argument("--start", help="Start date YYYY-MM-DD (default: 7 days from today, weekends rolled to Monday)")
     parser.add_argument("--compliance", choices=list(COMPLIANCE_MAPPINGS.keys()),
                         help="Compliance framework to map against")
+    parser.add_argument("--authorization-ref", help="Reference of the signed authorization / ROE document")
+    parser.add_argument("--emergency-contact", help="Defender-side on-call contact for the ROE")
     parser.add_argument("--output", help="Write plan to file")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
-                        help="Output format (default: human)")
+    parser.add_argument("--format", choices=["text", "human", "json"], default=None,
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
 
     args = parser.parse_args()
+    fmt = "json" if args.json else (args.format or "text")
 
-    targets = [t.strip() for t in args.target.split(",")]
-    plan = plan_engagement(args.type, targets, args.duration, args.compliance)
+    targets = [t.strip() for t in args.target.split(",") if t.strip()]
+    try:
+        if not targets:
+            raise InputError("--target is empty; give at least one of: " + ", ".join(TARGET_TYPES))
+        plan = plan_engagement(args.type, targets, args.duration, args.compliance, args.start,
+                               args.authorization_ref, args.emergency_contact)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
-    if args.format == "json":
-        output = format_json(plan)
-    else:
-        output = format_human(plan)
+    output = format_json(plan) if fmt == "json" else format_human(plan)
 
     if args.output:
-        Path(args.output).write_text(output)
+        try:
+            Path(args.output).write_text(output)
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
         print(f"Plan written to: {args.output}")
+        print(verdict(plan))
     else:
         print(output)
+    return 1 if plan.findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

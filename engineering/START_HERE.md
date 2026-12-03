@@ -144,7 +144,7 @@ tree .
 
 ```bash
 # Try a script
-python scripts/model_deployment_pipeline.py --help
+python3 scripts/model_deployment_pipeline.py --help
 
 # Read a reference
 cat references/mlops_production_patterns.md

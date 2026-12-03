@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/scenario_runner.py",
+      "args": [
+        "--suite",
+        "assets/sample_suite.json",
+        "--transcripts",
+        "assets/sound_transcripts.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/scenario_runner.py",
+      "args": [
+        "--suite",
+        "assets/sample_suite.json",
+        "--transcripts",
+        "assets/sample_transcripts_candidate.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/scenario_runner.py",
+      "args": [
+        "--suite",
+        "assets/malformed_suite.json",
+        "--transcripts",
+        "assets/sound_transcripts.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/scenario_runner.py",
+      "args": [
+        "--suite",
+        "assets/sample_suite.json",
+        "--transcripts",
+        "assets/sample_transcripts_candidate.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/eval_diff.py",
+      "args": [
+        "--baseline",
+        "assets/sample_baseline_report.json",
+        "--candidate",
+        "assets/sample_baseline_report.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/eval_diff.py",
+      "args": [
+        "--baseline",
+        "assets/sample_baseline_report.json",
+        "--candidate",
+        "assets/sample_candidate_report.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/eval_diff.py",
+      "args": [
+        "--baseline",
+        "assets/sample_baseline_report.json",
+        "--candidate",
+        "assets/malformed_report.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/eval_diff.py",
+      "args": [
+        "--baseline",
+        "assets/sample_baseline_report.json",
+        "--candidate",
+        "assets/sample_candidate_report.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

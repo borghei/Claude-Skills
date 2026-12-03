@@ -1,0 +1,14 @@
+{
+  "project": "Billing Rewrite",
+  "stakeholders": [
+    {
+      "name": "Ana Ruiz",
+      "role": "VP Engineering"
+    },
+    {
+      "name": "Bo Lang",
+      "power": "high",
+      "interest": 3
+    }
+  ]
+}

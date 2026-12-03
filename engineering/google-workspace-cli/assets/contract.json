@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/workspace_audit.py",
+      "args": [
+        "assets/sound_workspace_config.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/workspace_audit.py",
+      "args": [
+        "assets/flawed_workspace_config.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/workspace_audit.py",
+      "args": [
+        "assets/malformed_workspace_config.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/workspace_audit.py",
+      "args": [
+        "assets/flawed_workspace_config.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/gws_doctor.py",
+      "args": [
+        "assets/sound_doctor_config.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/gws_doctor.py",
+      "args": [
+        "assets/flawed_doctor_config.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/gws_doctor.py",
+      "args": [
+        "assets/malformed_doctor_config.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/gws_doctor.py",
+      "args": [
+        "assets/flawed_doctor_config.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/auth_setup_guide.py",
+      "args": [
+        "--method",
+        "service-account",
+        "--scopes",
+        "admin,drive",
+        "--domain-delegation"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/auth_setup_guide.py",
+      "args": [
+        "--method",
+        "oauth",
+        "--scopes",
+        "drive",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/auth_setup_guide.py",
+      "args": [
+        "--method",
+        "oauth",
+        "--scopes",
+        "bogus"
+      ],
+      "exit": 2
+    }
+  ]
+}

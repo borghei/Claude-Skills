@@ -9,7 +9,7 @@ Usage:
     python3 link_checker.py --input article.md
     python3 link_checker.py --input article.md --format json --fail-on broken
 
-Exit codes: 0 = all internal targets resolve, 1 = tool error, 2 = broken targets.
+Exit codes: 0 = all internal targets resolve, 1 = broken targets, 2 = unusable input (missing/empty/non-UTF-8 file).
 """
 
 import argparse
@@ -28,6 +28,12 @@ EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "tel:", "ftp://", "//")
 DATA_IMAGE_RE = re.compile(r"^data:image/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+={0,2}$")
 
 
+def die(message: str) -> None:
+    """Report unusable input on one line and exit 2."""
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+
 @dataclass
 class LinkRef:
     """One link or image reference extracted from a Markdown source file."""
@@ -39,16 +45,24 @@ class LinkRef:
     kind: str = "unknown"
     status: str = "unchecked"
     detail: str = ""
+    fix: str = ""
 
 
 def read_lines(path: Path) -> List[str]:
     """Read a UTF-8 text file into a list of lines, exiting cleanly on failure."""
     try:
-        return path.read_text(encoding="utf-8").splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
-        raise SystemExit(f"error: file not found: {path}")
+        die(f"error: file not found: {path}")
     except UnicodeDecodeError:
-        raise SystemExit(f"error: file is not UTF-8 text: {path}")
+        die(f"error: file is not UTF-8 text: {path}")
+    except OSError as exc:
+        die(f"error: cannot read {path}: {exc.strerror}")
+    if not "".join(lines).strip():
+        die(f"error: file is empty: {path}")
+    if lines[0].strip() == "---" and not any(l.strip() == "---" for l in lines[1:]):
+        die("error: frontmatter opens with --- on line 1 but is never closed; add a closing --- line")
+    return lines
 
 
 def slugify(text: str) -> str:
@@ -151,6 +165,23 @@ def resolve_relative(ref: LinkRef, source: Path,
         ref.detail = f"{candidate} has no anchor '{fragment}'"
 
 
+def suggest_fix(ref: LinkRef, source: Path, own_anchors: Set[str]) -> str:
+    """Build a concrete fix: nearest existing anchor or sibling file, else create/remove."""
+    import difflib
+    if ref.kind == "anchor":
+        near = difflib.get_close_matches(ref.target.lstrip("#").lower(), sorted(own_anchors), n=1)
+        if near:
+            return f"change the link to (#{near[0]})"
+        return f"add a heading that slugs to '{ref.target.lstrip('#')}' or remove the link"
+    name = ref.target.partition("#")[0]
+    folder = (source.parent / name).parent
+    siblings = sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
+    near = difflib.get_close_matches(Path(name).name, siblings, n=1)
+    if near:
+        return f"change the target to '{near[0]}' (closest existing file in {folder.name}/)"
+    return f"create '{name}' or point the link at an existing file"
+
+
 def check_links(source: Path, root: Optional[Path]) -> List[LinkRef]:
     """Resolve every extracted reference; external links are inventoried only."""
     refs = extract_links(source)
@@ -182,6 +213,8 @@ def check_links(source: Path, root: Optional[Path]) -> List[LinkRef]:
                 ref.detail = str(candidate) if candidate.exists() else f"no file at {candidate}"
         else:
             resolve_relative(ref, source, anchor_cache)
+        if ref.status == "broken":
+            ref.fix = suggest_fix(ref, source, own_anchors)
     return refs
 
 
@@ -234,6 +267,7 @@ def output(source: Path, refs: List[LinkRef], external: List[Dict[str, Any]], su
             kind = "image" if ref.is_image else "link"
             print(f"    line {ref.line:>4}  {kind} [{ref.text}] -> {ref.target}")
             print(f"              {ref.detail}")
+            print(f"              fix: {ref.fix}")
     else:
         print("  no broken internal targets")
     unchecked = [r for r in refs if r.status == "unchecked"]
@@ -250,7 +284,7 @@ def output(source: Path, refs: List[LinkRef], external: List[Dict[str, Any]], su
         for row in external:
             print(f"    {row['occurrences']}x  {row['url']}  [{row['host']}]")
     print("-" * 72)
-    print(f"  RESULT: {'PASS' if passed else 'FAIL'}")
+    print(f"  {'PASS' if passed else 'FIX ' + str(summary['broken'] + (summary['unchecked'] if summary['unchecked'] and summary['broken'] == 0 else 0)) + ' issues'}")
 
 
 def main() -> None:
@@ -259,12 +293,15 @@ def main() -> None:
         description="Offline Markdown link checker: resolves relative file targets "
                     "and anchor fragments on disk; inventories external links "
                     "without ever making a network request.",
-        epilog="Exit codes: 0 ok, 1 tool error, 2 broken internal targets.")
-    parser.add_argument("--input", required=True,
-                        help="Path to the Markdown file to check.")
+        epilog="Exit codes: 0 ok, 1 broken internal targets, 2 unusable input.")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Markdown file to check (or use --input).")
+    parser.add_argument("--input", default=None, help="Path to the Markdown file to check.")
     parser.add_argument("--root", default=None,
                         help="Project root used to resolve root-relative (/path) "
                              "targets. Without it those are reported as unchecked.")
+    parser.add_argument("--config", default=None,
+                        help="Accepted for parity with the other review tools; the link checker has no "
+                             "settings, so the file is only checked to be readable JSON.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
     parser.add_argument("--fail-on", choices=["broken", "unchecked", "never"],
@@ -274,6 +311,16 @@ def main() -> None:
     parser.add_argument("--no-external", action="store_true",
                         help="Omit the external link inventory from the report.")
     args = parser.parse_args()
+    args.input = args.input or args.input_pos
+    if not args.input:
+        die("error: no input file; pass a Markdown file as INPUT or --input")
+    if args.config:
+        try:
+            json.loads(Path(args.config).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            die(f"error: config file not found: {args.config}")
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            die(f"error: config file is not valid JSON ({exc})")
     try:
         source = Path(args.input)
         root = Path(args.root).resolve() if args.root else None
@@ -287,12 +334,12 @@ def main() -> None:
         else:
             passed = summary["broken"] == 0
         output(source, refs, external, summary, find_duplicate_anchors(source), passed, args.format)
-        sys.exit(0 if passed else 2)
+        sys.exit(0 if passed else 1)
     except SystemExit:
         raise
     except Exception as exc:  # pragma: no cover - defensive CLI guard
         print(f"error: link check failed: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

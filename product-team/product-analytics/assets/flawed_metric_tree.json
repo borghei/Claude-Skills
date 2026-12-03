@@ -1,0 +1,4 @@
+{"product_name":"Acme","as_of":"2026-05-27",
+ "north_star":{"name":"Total signups","definition":"","value_aligned":false,"single_number":true,"can_move_weekly":true,"hard_to_game":false,"is_revenue_or_count_metric":true},
+ "inputs":[{"name":"Page views","owner":"Marketing"},{"name":"Downloads"}],
+ "guardrails":[]}

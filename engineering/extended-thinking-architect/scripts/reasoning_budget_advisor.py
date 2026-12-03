@@ -22,6 +22,7 @@ License: MIT + Commons Clause
 import argparse
 import json
 import sys
+from pathlib import Path
 from dataclasses import dataclass, asdict, field
 from typing import List, Dict
 
@@ -175,7 +176,6 @@ def advise(
         )
         guardrails.append("Resolve ambiguity (clarify spec, add 1-2 examples) before spending any reasoning budget.")
     elif amb:
-        score += 0  # medium ambiguity doesn't add reasoning value; it adds risk
         warnings.append("Medium ambiguity: confirm the goal; reasoning amplifies whatever target you give it.")
 
     # Cheaper-model gate: low-value, low-stakes, routing-style tasks.
@@ -226,108 +226,136 @@ def advise(
 # CLI
 # --------------------------------------------------------------------------- #
 
-def render_human(rec: Recommendation) -> str:
-    lines = []
-    lines.append("=" * 64)
-    lines.append("  REASONING BUDGET RECOMMENDATION")
-    lines.append("=" * 64)
-    headline = rec.recommendation.upper()
-    if rec.recommendation in EFFORT_ORDER:
-        headline = f"{headline} EFFORT"
-    lines.append(f"  Recommendation : {headline}")
-    if rec.recommendation in ("prompt-first", "cheaper-model"):
-        lines.append(f"  (underlying effort if you proceed: {rec.effort})")
+def render_human(rec: Recommendation, read: Dict, fixes: List[str]) -> str:
     lo, hi = rec.cost_multiplier_range
-    lines.append(f"  Value score    : {rec.value_score}")
-    lines.append(f"  Cost vs no-think: ~{lo:g}x-{hi:g}x output cost & latency (illustrative; measure on your eval)")
+    lines = ["Read: " + ", ".join(f"{k}={v}" for k, v in read.items()), ""]
+    if rec.recommendation == "prompt-first":
+        lines.append("BLOCKED: ambiguity is high; fix the prompt before spending reasoning "
+                     f"(underlying effort if you proceed: {rec.effort})")
+    elif rec.recommendation == "cheaper-model":
+        lines.append(f"PASS: route '{read['task_type']}' to a cheaper model with a sharper prompt "
+                     f"(underlying effort: {rec.effort})")
+    else:
+        lines.append(f"PASS: use {rec.recommendation.upper()} effort")
+    lines.append(f"Value score: {rec.value_score} (internal heuristic: affinity + steps + error cost - unverifiable)")
+    lines.append(f"Cost vs no-thinking call ({rec.effort}): ~{lo:g}x-{hi:g}x output cost and latency "
+                 "(heuristic range, not a measurement; confirm on a 20-50 item eval)")
     if rec.capped_by_latency:
-        lines.append("  (effort was capped by the latency budget)")
-    lines.append("")
-    lines.append("  Rationale:")
-    for r in rec.rationale:
-        lines.append(f"    - {r}")
+        lines.append("Effort was capped by the latency budget.")
+    lines += ["", "Rationale:"] + [f"  - {r}" for r in rec.rationale]
     if rec.guardrails:
-        lines.append("")
-        lines.append("  Guardrails:")
-        for g in rec.guardrails:
-            lines.append(f"    * {g}")
+        lines += ["", "Guardrails:"] + [f"  * {g}" for g in rec.guardrails]
     if rec.warnings:
-        lines.append("")
-        lines.append("  Warnings:")
-        for w in rec.warnings:
-            lines.append(f"    ! {w}")
-    lines.append("=" * 64)
+        lines += ["", "Warnings:"] + [f"  ! {w}" for w in rec.warnings]
+    if fixes:
+        lines += ["", "Fix:"] + [f"  {i}. {f}" for i, f in enumerate(fixes[:3], 1)]
     return "\n".join(lines)
 
 
+FIELDS = ["task_type", "error_cost", "steps", "ambiguity", "latency_budget", "verifiable"]
+
+class _OneLineParser(argparse.ArgumentParser):
+    """argparse that reports a bad argument as one line, exit 2, no usage block."""
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        raise SystemExit(2)
+
+
+MAX_STEPS = 500  # above this a loop is not a plan; also the allocator's search limit
+
+
+def _fail(msg: str) -> int:
+    print(f"error: {msg}", file=sys.stderr)
+    return 2
+
+
+def load_input(path: str):
+    """Read a JSON object from a file or '-' (stdin). Returns (dict, error)."""
+    try:
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return None, f"cannot read {path}: {exc}"
+    if not text.strip():
+        return None, f"{path} is empty; expected a JSON object with {', '.join(FIELDS)}"
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        return None, f"{path} is not valid JSON: {exc}"
+    if not isinstance(data, dict):
+        return None, f"{path} must hold a JSON object, got {type(data).__name__}"
+    return {k.replace("-", "_"): v for k, v in data.items()}, None
+
+
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(
-        description="Recommend an extended-thinking effort level for an LLM task.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    p = _OneLineParser(
+        description="Recommend an extended-thinking effort level for an LLM task. Give the task signals as "
+                    "flags, or as a JSON file (or '-' for stdin). Every signal is required: nothing is assumed.",
+        epilog="Exit codes: 0 recommendation given, 1 blocked (prompt-first), 2 unusable input.",
     )
-    p.add_argument(
-        "--task-type",
-        required=True,
-        choices=sorted(TASK_AFFINITY.keys()),
-        help="What the model is actually doing.",
-    )
-    p.add_argument(
-        "--error-cost",
-        default="medium",
-        choices=sorted(ERROR_COST_POINTS.keys()),
-        help="How expensive a wrong answer is.",
-    )
-    p.add_argument(
-        "--steps",
-        type=int,
-        default=1,
-        help="Expected number of reasoning/tool steps for the task.",
-    )
-    p.add_argument(
-        "--ambiguity",
-        default="low",
-        choices=sorted(AMBIGUITY_POINTS.keys()),
-        help="How underspecified the request is.",
-    )
-    p.add_argument(
-        "--latency-budget",
-        default="interactive",
-        choices=sorted(LATENCY_CAP.keys()),
-        help="Latency tolerance: realtime (caps low), interactive (caps medium), batch (no cap).",
-    )
-    p.add_argument(
-        "--verifiable",
-        dest="verifiable",
-        action="store_true",
-        default=True,
-        help="Output has ground truth or a checker (default: assumed true).",
-    )
-    p.add_argument(
-        "--not-verifiable",
-        dest="verifiable",
-        action="store_false",
-        help="Output has no checker / no ground truth.",
-    )
-    p.add_argument("--json", action="store_true", help="Emit JSON instead of a human-readable report.")
-    args = p.parse_args(argv)
+    p.add_argument("input", nargs="?", help="JSON file (or '-') with the fields below; flags override it.")
+    p.add_argument("--task-type", choices=sorted(TASK_AFFINITY), help="What the model is actually doing.")
+    p.add_argument("--error-cost", choices=sorted(ERROR_COST_POINTS), help="How expensive a wrong answer is.")
+    p.add_argument("--steps", type=int, help="Expected number of reasoning/tool steps (1 to 500).")
+    p.add_argument("--ambiguity", choices=sorted(AMBIGUITY_POINTS), help="How underspecified the request is.")
+    p.add_argument("--latency-budget", choices=sorted(LATENCY_CAP),
+                   help="realtime (caps low), interactive (caps medium), batch (no cap).")
+    vg = p.add_mutually_exclusive_group()
+    vg.add_argument("--verifiable", dest="verifiable", action="store_true", default=None,
+                    help="Output has ground truth or a checker.")
+    vg.add_argument("--not-verifiable", dest="verifiable", action="store_false",
+                    help="Output has no checker / no ground truth.")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="Output format.")
+    p.add_argument("--json", action="store_true", help="Alias for --format json.")
+    try:
+        args = p.parse_args(argv)
+    except SystemExit as exc:
+        return 0 if exc.code in (0, None) else 2
 
-    if args.steps < 1:
-        p.error("--steps must be >= 1")
+    vals: Dict = {}
+    if args.input:
+        vals, err = load_input(args.input)
+        if err:
+            return _fail(err)
+    for f in FIELDS:
+        v = getattr(args, f)
+        if v is not None:
+            vals[f] = v
+    missing = [f for f in FIELDS if f not in vals]
+    if missing:
+        return _fail("missing " + ", ".join("--" + m.replace("_", "-") for m in missing)
+                     + " (all six signals are required; none are assumed)")
+    choices = {"task_type": TASK_AFFINITY, "error_cost": ERROR_COST_POINTS,
+               "ambiguity": AMBIGUITY_POINTS, "latency_budget": LATENCY_CAP}
+    for f, allowed in choices.items():
+        if vals[f] not in allowed:
+            return _fail(f"{f}={vals[f]!r} is not one of {', '.join(sorted(allowed))}")
+    if isinstance(vals["steps"], bool) or not isinstance(vals["steps"], int) or not 1 <= vals["steps"] <= MAX_STEPS:
+        return _fail(f"steps={vals['steps']!r} must be an integer from 1 to {MAX_STEPS}")
+    if not isinstance(vals["verifiable"], bool):
+        return _fail(f"verifiable={vals['verifiable']!r} must be true or false")
 
-    rec = advise(
-        task_type=args.task_type,
-        error_cost=args.error_cost,
-        steps=args.steps,
-        ambiguity=args.ambiguity,
-        latency_budget=args.latency_budget,
-        verifiable=args.verifiable,
-    )
-
-    if args.json:
-        print(json.dumps(asdict(rec), indent=2))
+    rec = advise(**{f: vals[f] for f in FIELDS})
+    fixes: List[str] = []
+    if rec.recommendation == "prompt-first":
+        fixes = [
+            "Rewrite the request to state the goal, constraints and output format in three sentences, "
+            "and add 1-2 worked examples.",
+            "Re-run with --ambiguity low (or medium) once the request is rewritten.",
+        ]
+    elif rec.recommendation == "cheaper-model":
+        fixes = [f"Switch the '{vals['task_type']}' call to a smaller, faster model and add a few-shot example.",
+                 "Run 20-50 items at the cheaper model; escalate to the next effort level only if checks fail."]
+    elif rec.effort != "none":
+        fixes = [f"Set the provider's '{rec.effort}' effort (or an equivalent thinking-token cap) on this call.",
+                 "Escalate one notch only when a check fails."]
+    if args.format == "json" or args.json:
+        out = asdict(rec)
+        out.update({"read": vals, "verdict": "BLOCKED" if rec.recommendation == "prompt-first" else "PASS",
+                    "next_actions": fixes[:3]})
+        print(json.dumps(out, indent=2))
     else:
-        print(render_human(rec))
-    return 0
+        print(render_human(rec, {k: vals[k] for k in FIELDS}, fixes))
+    return 1 if rec.recommendation == "prompt-first" else 0
 
 
 if __name__ == "__main__":

@@ -12,13 +12,13 @@ Automated security risk assessment following ISO 27001 Clause 6.1.2 methodology.
 
 ```bash
 # Full risk assessment
-python scripts/risk_assessment.py --scope "cloud-infrastructure" --output risks.json
+python3 scripts/risk_assessment.py --assets assets.csv --scope "cloud-infrastructure" --output risks.json
 
 # Healthcare-specific assessment
-python scripts/risk_assessment.py --scope "ehr-system" --template healthcare --output risks.json
+python3 scripts/risk_assessment.py --assets assets.csv --scope "ehr-system" --template healthcare --format json --output risks.json
 
 # Quick asset-based assessment
-python scripts/risk_assessment.py --assets assets.csv --output risks.json
+python3 scripts/risk_assessment.py --assets assets.csv --format json --output risks.json
 ```
 
 **Parameters:**
@@ -46,23 +46,23 @@ Verify ISO 27001/27002 control implementation status.
 
 ```bash
 # Check all ISO 27001 controls
-python scripts/compliance_checker.py --standard iso27001
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file controls.csv
 
 # Gap analysis with recommendations
-python scripts/compliance_checker.py --standard iso27001 --gap-analysis
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file controls.csv --gap-analysis
 
 # Check specific control domains
-python scripts/compliance_checker.py --standard iso27001 --domains "access-control,cryptography"
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file controls.csv --domains "access-control,cryptography"
 
 # Export compliance report
-python scripts/compliance_checker.py --standard iso27001 --output compliance_report.md
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file controls.csv --output compliance_report.md
 ```
 
 **Parameters:**
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
-| `--standard` | Yes | Standard to check: `iso27001`, `iso27002`, `hipaa` |
+| `--standard` | Yes | Standard to check: `iso27001`, `iso27002` |
 | `--controls-file` | No | CSV with current control status |
 | `--gap-analysis` | No | Include remediation recommendations |
 | `--domains` | No | Specific control domains to check |
@@ -92,7 +92,7 @@ Document organizational context and ISMS boundaries:
 **Step 2: Conduct Risk Assessment**
 
 ```bash
-python scripts/risk_assessment.py --scope "full-organization" --template general --output initial_risks.json
+python3 scripts/risk_assessment.py --assets assets.csv --scope "full-organization" --template general --output initial_risks.json
 ```
 
 - Identify information assets
@@ -107,7 +107,7 @@ python scripts/risk_assessment.py --scope "full-organization" --template general
 Map risks to ISO 27002 controls:
 
 ```bash
-python scripts/compliance_checker.py --standard iso27002 --gap-analysis --output control_gaps.md
+python3 scripts/compliance_checker.py --standard iso27002 --controls-file controls.csv --gap-analysis --output control_gaps.md
 ```
 
 Control categories:
@@ -160,7 +160,7 @@ Identify threats per asset category:
 **Step 3: Vulnerability Assessment**
 
 ```bash
-python scripts/risk_assessment.py --scope "network-infrastructure" --output vuln_risks.json
+python3 scripts/risk_assessment.py --assets assets.csv --scope "network-infrastructure" --output vuln_risks.json
 ```
 
 Document vulnerabilities:
@@ -267,10 +267,10 @@ Run periodic checks:
 
 ```bash
 # Monthly compliance check
-python scripts/compliance_checker.py --standard iso27001 --output monthly_$(date +%Y%m).md
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file controls.csv --output monthly_$(date +%Y%m).md
 
 # Quarterly gap analysis
-python scripts/compliance_checker.py --standard iso27001 --gap-analysis --output quarterly_gaps.md
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file controls.csv --gap-analysis --output quarterly_gaps.md
 ```
 
 ---
@@ -282,7 +282,7 @@ python scripts/compliance_checker.py --standard iso27001 --gap-analysis --output
 ### Step 1: Define Assets
 
 ```bash
-python scripts/risk_assessment.py --scope "patient-data-system" --template healthcare
+python3 scripts/risk_assessment.py --assets assets.csv --scope "patient-data-system" --template healthcare
 ```
 
 **Asset inventory output:**
@@ -315,7 +315,7 @@ python scripts/risk_assessment.py --scope "patient-data-system" --template healt
 ### Step 4: Verify Implementation
 
 ```bash
-python scripts/compliance_checker.py --controls-file implemented_controls.csv
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file implemented_controls.csv
 ```
 
 **Verification output:**
@@ -374,11 +374,12 @@ Automated security risk assessment following ISO 27001 Clause 6.1.2 methodology.
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--scope <name>` | Yes (unless `--assets`) | System or area to assess (e.g., `cloud-infrastructure`, `ehr-system`, `patient-data-system`) |
+| `--scope <name>` | No | Label for the report (default: asset file name) (e.g., `cloud-infrastructure`, `ehr-system`, `patient-data-system`) |
 | `--template <type>` | No | Assessment template: `general` (default), `healthcare`, `cloud` -- each provides context-appropriate threat catalogs |
-| `--assets <file>` | No | CSV file with asset inventory (columns: asset_id, name, type, owner, classification) |
+| `--assets <file>` | Yes (or `--demo`) | CSV inventory: id (or asset_id), name, type, owner, classification; optional impact, likelihood, threats, control_effectiveness |
+| `--demo` | No | Labelled DEMO DATA sample assets |
 | `--output <file>` | No | Output file path (default: stdout) |
-| `--format <fmt>` | No | Output format: `json` (default), `csv`, `markdown` |
+| `--format <fmt>` | No | Output format: `text` (default, markdown alias), `json`, `csv` |
 
 **Output:** Asset inventory with classification, threat and vulnerability mapping, risk scores (Likelihood x Impact on 1-5 scale), treatment recommendations per risk level, and residual risk calculations.
 
@@ -388,10 +389,10 @@ Verifies ISO 27001/27002 control implementation status with gap analysis and rem
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--standard <std>` | Yes | Standard to check: `iso27001`, `iso27002`, `hipaa` |
-| `--controls-file <file>` | No | CSV file with current control implementation status |
+| `--standard <std>` | Yes | Standard to check: `iso27001`, `iso27002` |
+| `--controls-file <file>` | Yes | CSV file with current control implementation status |
 | `--gap-analysis` | No | Include detailed remediation recommendations in output |
-| `--domains <domains>` | No | Comma-separated specific control domains to check (e.g., `access-control,cryptography`) |
+| `--domains <domains>` | No | Comma-separated specific control domains to check (e.g., `organizational,technological`) |
 | `--output <file>` | No | Output file path for compliance report |
 
 **Output:** Control implementation status per domain, compliance percentage by theme/domain, gap analysis with priorities (when `--gap-analysis` flag used), and remediation recommendations mapped to ISO 27002 control guidance.

@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/agent_delegation_scorer.py",
+      "args": [
+        "--input",
+        "assets/backlog_within_capacity.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/agent_delegation_scorer.py",
+      "args": [
+        "--input",
+        "assets/backlog_sample.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/agent_delegation_scorer.py",
+      "args": [
+        "--input",
+        "assets/backlog_malformed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/agent_delegation_scorer.py",
+      "args": [
+        "--input",
+        "assets/backlog_sample.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/agent_delegation_scorer.py",
+      "args": [
+        "--input",
+        "assets/backlog_within_capacity.json",
+        "--json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/agent_delivery_metrics.py",
+      "args": [
+        "--input",
+        "assets/delivery_records_sound.json",
+        "--gate"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/agent_delivery_metrics.py",
+      "args": [
+        "--input",
+        "assets/delivery_records_sample.json",
+        "--gate"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/agent_delivery_metrics.py",
+      "args": [
+        "--input",
+        "assets/delivery_records_sample.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/agent_delivery_metrics.py",
+      "args": [
+        "--input",
+        "assets/delivery_records_malformed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/agent_delivery_metrics.py",
+      "args": [
+        "--input",
+        "assets/delivery_records_sample.json",
+        "--gate",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

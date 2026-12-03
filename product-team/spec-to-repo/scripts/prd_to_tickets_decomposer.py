@@ -1,289 +1,186 @@
 #!/usr/bin/env python3
-"""
-prd_to_tickets_decomposer.py — Decompose a PRD into a candidate ticket tree
-with size estimates, dependencies, and decomposition health checks.
+"""Decompose a capabilities JSON into a candidate ticket list with sizing checks.
 
-Reads a JSON describing the PRD as: user_capabilities + technical_notes +
-team. Produces an Epic → Story → Ticket tree, flags oversized items,
-identifies cross-team dependencies, and emits sequence recommendations.
+Reads a JSON description of a PRD (see assets/sample_prd.json):
+  {"epic_name": "...", "ship_target": "YYYY-MM-DD", "team": {"backend": 2},
+   "user_capabilities": [{"id": "C-001", "story": "As a user, I can ...",
+      "components_touched": ["backend", "frontend"], "estimated_days": 4,
+      "feature_flag_required": true, "cross_team_dependencies": [],
+      "telemetry_events_added": 2, "docs_required": true, "tests_required": true}],
+   "technical_notes": [{"id": "T-001", "description": "...", "estimated_days": 1,
+      "type": "scaffolding"}]}
 
-Stdlib only. JSON or markdown output.
+It does not parse PRD prose and invents no estimates: effort is the `estimated_days` you
+enter, split evenly across `components_touched`. Per-ticket bands follow the sizing table in
+SKILL.md (heuristic): over 3 days is size L, over 5 is XL and must be split. Telemetry, docs
+and flag tickets are added at 0.5 day each (a planning placeholder, shown as such).
 
 Usage:
-    python3 prd_to_tickets_decomposer.py --input prd.json
-    python3 prd_to_tickets_decomposer.py --input prd.json --format markdown
+  python3 prd_to_tickets_decomposer.py --input prd.json
+  python3 prd_to_tickets_decomposer.py prd.json --format json
 
-Input schema:
-{
-  "epic_name": "Notifications v2",
-  "ship_target": "2026-07-15",
-  "team": {"backend": 2, "frontend": 2, "infra": 1},
-  "user_capabilities": [
-      {
-          "id": "C-001",
-          "story": "As a user, I can mute notifications by channel",
-          "components_touched": ["backend", "frontend"],
-          "estimated_days": 4,
-          "feature_flag_required": true,
-          "cross_team_dependencies": [],
-          "telemetry_events_added": 2,
-          "docs_required": true,
-          "tests_required": true
-      }
-  ],
-  "technical_notes": [
-      {
-          "id": "T-001",
-          "description": "Database migration to add notification_preferences table",
-          "blocking_for_capabilities": ["C-001","C-002"],
-          "estimated_days": 1,
-          "type": "scaffolding"        # scaffolding|telemetry|infra|rollout|docs
-      }
-  ]
-}
+Exit codes: 0 = no findings, 1 = at least one finding (oversized ticket, missing estimate,
+tests not declared, cross-team dependency, ...), 2 = input missing, unreadable or not a PRD
+with a non-empty "user_capabilities" list. Standard library only; no network.
 """
-
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-
-@dataclass
-class Ticket:
-    id: str
-    parent: str
-    title: str
-    component: str
-    type: str
-    estimated_days: float
-    notes: list[str] = field(default_factory=list)
-    flags: list[str] = field(default_factory=list)
+PLACEHOLDER_DAYS = 0.5
+L_DAYS, XL_DAYS = 3, 5
 
 
-def decompose_capability(cap: dict[str, Any]) -> list[Ticket]:
-    cap_id = cap.get("id", "C-?")
-    story = cap.get("story", "")
-    components = list(cap.get("components_touched", []) or [])
-    days = float(cap.get("estimated_days", 0) or 0)
-    tickets: list[Ticket] = []
-    seq = 0
-
-    def next_id(suffix: str) -> str:
-        nonlocal seq
-        seq += 1
-        return f"{cap_id}-{seq:02d}-{suffix}"
-
-    per_component_days = days / max(1, len(components))
-
-    for comp in components:
-        seq_id = next_id(comp[:3])
-        notes = []
-        flags = []
-        if per_component_days > 3:
-            flags.append(f"size:L — {per_component_days:.1f} days; consider splitting")
-        elif per_component_days > 5:
-            flags.append(f"size:XL — {per_component_days:.1f} days; MUST split")
-        if not cap.get("tests_required", False):
-            flags.append("tests not declared")
-        tickets.append(Ticket(
-            id=seq_id, parent=cap_id, title=f"[{comp}] {story[:60]}",
-            component=comp, type="story",
-            estimated_days=per_component_days, notes=notes, flags=flags,
-        ))
-
-    if cap.get("telemetry_events_added", 0) > 0:
-        tickets.append(Ticket(
-            id=next_id("tel"), parent=cap_id,
-            title=f"[telemetry] {cap.get('telemetry_events_added',0)} events for {story[:40]}",
-            component="telemetry", type="telemetry",
-            estimated_days=0.5,
-        ))
-
-    if cap.get("docs_required"):
-        tickets.append(Ticket(
-            id=next_id("doc"), parent=cap_id,
-            title=f"[docs] User-facing docs for {story[:40]}",
-            component="docs", type="docs", estimated_days=0.5,
-        ))
-
-    if cap.get("feature_flag_required"):
-        tickets.append(Ticket(
-            id=next_id("flag"), parent=cap_id,
-            title=f"[flag] Enable flag for {story[:40]}",
-            component="rollout", type="rollout", estimated_days=0.5,
-            notes=["enable AFTER all story tickets merged + telemetry verified"],
-        ))
-
-    return tickets
+def num(value: Any, where: str) -> float | None:
+    """Return a number, None when absent; raise ValueError when present but not numeric."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{where} must be a number, got {value!r}")
+    return float(value)
 
 
-def decompose_technical(tech: dict[str, Any]) -> Ticket:
-    return Ticket(
-        id=tech.get("id", "T-?"),
-        parent="",
-        title=tech.get("description", "")[:80],
-        component="infra",
-        type=tech.get("type", "scaffolding"),
-        estimated_days=float(tech.get("estimated_days", 0) or 0),
-        notes=[],
-    )
-
-
-def sequence_recommendation(
-    technical: list[Ticket],
-    cap_tickets_by_cap: dict[str, list[Ticket]],
-    capabilities: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    seq: list[dict[str, Any]] = []
-    # Scaffolding first
-    for t in technical:
-        if t.type == "scaffolding":
-            seq.append({"step": len(seq) + 1, "ticket": t.id, "reason": "scaffolding (no behavior change)"})
-    # Then capability stories
-    for cap in capabilities:
-        cap_id = cap.get("id", "")
-        for t in cap_tickets_by_cap.get(cap_id, []):
-            if t.type == "story":
-                seq.append({"step": len(seq) + 1, "ticket": t.id, "reason": "behind feature flag"})
-    # Then telemetry
-    for cap in capabilities:
-        cap_id = cap.get("id", "")
-        for t in cap_tickets_by_cap.get(cap_id, []):
-            if t.type == "telemetry":
-                seq.append({"step": len(seq) + 1, "ticket": t.id, "reason": "telemetry"})
-    # Then docs
-    for cap in capabilities:
-        cap_id = cap.get("id", "")
-        for t in cap_tickets_by_cap.get(cap_id, []):
-            if t.type == "docs":
-                seq.append({"step": len(seq) + 1, "ticket": t.id, "reason": "documentation"})
-    # Then rollout (flags)
-    for cap in capabilities:
-        cap_id = cap.get("id", "")
-        for t in cap_tickets_by_cap.get(cap_id, []):
-            if t.type == "rollout":
-                seq.append({"step": len(seq) + 1, "ticket": t.id, "reason": "flag enablement"})
-    return seq
-
-
-def cross_team_warnings(capabilities: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    warnings = []
-    for cap in capabilities:
-        deps = cap.get("cross_team_dependencies", []) or []
-        for d in deps:
-            warnings.append({
-                "capability_id": cap.get("id", ""),
-                "dependency": d,
-                "action": "create explicit coordination ticket BEFORE sprint start",
-            })
-    return warnings
+def finding(ticket: str, rule: str, message: str, fix: str) -> dict[str, str]:
+    return {"ticket": ticket, "rule": rule, "message": message, "fix": fix}
 
 
 def decompose(prd: dict[str, Any]) -> dict[str, Any]:
-    capabilities = prd.get("user_capabilities", []) or []
-    technical = prd.get("technical_notes", []) or []
+    tickets: list[dict[str, Any]] = []
+    findings: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for n, t in enumerate(prd.get("technical_notes") or [], 1):
+        if not isinstance(t, dict):
+            raise ValueError(f"technical_notes[{n - 1}] must be an object")
+        tid = str(t.get("id") or f"T-{n:03d}")
+        days = num(t.get("estimated_days"), f"{tid}.estimated_days")
+        tickets.append({"id": tid, "parent": "", "title": str(t.get("description", ""))[:80],
+                        "component": "infra", "type": str(t.get("type", "scaffolding")),
+                        "estimated_days": days, "flags": []})
+        if days is None:
+            findings.append(finding(tid, "no-estimate", f"technical note {tid} has no estimated_days",
+                                    f'add "estimated_days" to {tid}'))
+    caps = prd["user_capabilities"]
+    for n, cap in enumerate(caps, 1):
+        if not isinstance(cap, dict):
+            raise ValueError(f"user_capabilities[{n - 1}] must be an object")
+        cid = str(cap.get("id") or f"C-{n:03d}")
+        if cid in seen:
+            findings.append(finding(cid, "duplicate-id", f"capability id {cid} is used twice",
+                                    "give each capability a unique id"))
+        seen.add(cid)
+        story = str(cap.get("story") or "").strip()
+        comps = [str(c) for c in (cap.get("components_touched") or [])]
+        days = num(cap.get("estimated_days"), f"{cid}.estimated_days")
+        if not story:
+            findings.append(finding(cid, "no-story", f"{cid} has no story text",
+                                    f'add "story": "As a <user>, I can <behaviour>" to {cid}'))
+        if not comps:
+            findings.append(finding(cid, "no-components", f"{cid} lists no components_touched, so no tickets can be cut",
+                                    f'add "components_touched": ["backend", "frontend"] (the layers {cid} crosses)'))
+        if days is None:
+            findings.append(finding(cid, "no-estimate", f"{cid} has no estimated_days",
+                                    f'add "estimated_days" to {cid}; nothing is assumed'))
+        share = days / len(comps) if (days is not None and comps) else None
+        for i, comp in enumerate(comps, 1):
+            tid = f"{cid}-{i:02d}-{comp[:3]}"
+            flags = []
+            if share is not None and share > XL_DAYS:
+                flags.append(f"size:XL, {share:.1f} days")
+                findings.append(finding(tid, "size-xl", f"{tid} is {share:.1f} days (limit {XL_DAYS})",
+                                        f"split {cid} into thinner behaviours of at most {L_DAYS} days each"))
+            elif share is not None and share > L_DAYS:
+                flags.append(f"size:L, {share:.1f} days")
+                findings.append(finding(tid, "size-l", f"{tid} is {share:.1f} days (limit {L_DAYS})",
+                                        f"cut {cid} to a narrower first slice, or split the {comp} work"))
+            if not cap.get("tests_required"):
+                flags.append("tests not declared")
+                findings.append(finding(tid, "no-tests", f"{cid} does not set tests_required",
+                                        f'set "tests_required": true on {cid} and include tests in {tid}'))
+            tickets.append({"id": tid, "parent": cid, "title": f"[{comp}] {story[:60]}", "component": comp,
+                            "type": "story", "estimated_days": None if share is None else round(share, 1),
+                            "flags": flags})
+        extras = []
+        ev = cap.get("telemetry_events_added") or 0
+        if isinstance(ev, (int, float)) and ev > 0:
+            extras.append(("tel", "telemetry", "telemetry", f"[telemetry] {int(ev)} events for {story[:40]}"))
+        if cap.get("docs_required"):
+            extras.append(("doc", "docs", "docs", f"[docs] User-facing docs for {story[:40]}"))
+        if cap.get("feature_flag_required"):
+            extras.append(("flag", "rollout", "rollout", f"[flag] Enable flag for {story[:40]}"))
+        for k, (suffix, comp, typ, title) in enumerate(extras, len(comps) + 1):
+            tickets.append({"id": f"{cid}-{k:02d}-{suffix}", "parent": cid, "title": title,
+                            "component": comp, "type": typ, "estimated_days": PLACEHOLDER_DAYS,
+                            "flags": ["0.5 day placeholder"]})
+        for d in cap.get("cross_team_dependencies") or []:
+            findings.append(finding(cid, "cross-team", f"{cid} depends on '{d}'",
+                                    f"open a coordination ticket with '{d}' before sprint start"))
+    order = {"scaffolding": 0, "story": 1, "telemetry": 2, "docs": 3, "rollout": 4}
+    seq = sorted(tickets, key=lambda t: order.get(t["type"], 0 if t["parent"] == "" else 1))
+    sequence = [{"step": i, "ticket": t["id"], "type": t["type"]} for i, t in enumerate(seq, 1)]
+    est = [t["estimated_days"] for t in tickets if t["estimated_days"] is not None]
+    return {"epic_name": prd.get("epic_name", ""), "ship_target": prd.get("ship_target", ""),
+            "team": prd.get("team", {}),
+            "read": {"capabilities": len(caps), "technical_notes": len(prd.get("technical_notes") or [])},
+            "summary": {"total_tickets": len(tickets), "total_estimated_days": round(sum(est), 1),
+                        "tickets_without_estimate": len(tickets) - len(est)},
+            "tickets": tickets, "sequence": sequence, "findings": findings}
 
-    technical_tickets = [decompose_technical(t) for t in technical]
-    cap_tickets_by_cap: dict[str, list[Ticket]] = {}
-    all_cap_tickets: list[Ticket] = []
-    for cap in capabilities:
-        tt = decompose_capability(cap)
-        cap_tickets_by_cap[cap.get("id", "")] = tt
-        all_cap_tickets.extend(tt)
 
-    sequence = sequence_recommendation(technical_tickets, cap_tickets_by_cap, capabilities)
-    warnings = cross_team_warnings(capabilities)
-
-    all_tickets = technical_tickets + all_cap_tickets
-    total_days = sum(t.estimated_days for t in all_tickets)
-    oversized = [t for t in all_tickets if t.estimated_days > 3]
-
-    return {
-        "epic_name": prd.get("epic_name", ""),
-        "ship_target": prd.get("ship_target", ""),
-        "team": prd.get("team", {}),
-        "summary": {
-            "total_tickets": len(all_tickets),
-            "total_estimated_days": round(total_days, 1),
-            "oversized_count": len(oversized),
-        },
-        "tickets": [
-            {
-                "id": t.id, "parent": t.parent, "title": t.title,
-                "component": t.component, "type": t.type,
-                "estimated_days": round(t.estimated_days, 1),
-                "notes": t.notes, "flags": t.flags,
-            }
-            for t in all_tickets
-        ],
-        "sequence_recommendation": sequence,
-        "cross_team_warnings": warnings,
-    }
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Ticket Decomposition — {report.get('epic_name','(epic)')}")
-    lines.append(f"_ship target: {report.get('ship_target','(unset)')}_\n")
-    s = report["summary"]
-    lines.append(f"## Summary: {s['total_tickets']} tickets, "
-                f"~{s['total_estimated_days']} engineer-days, "
-                f"{s['oversized_count']} oversized\n")
-    lines.append("## Tickets")
-    lines.append("| ID | Type | Component | Title | Days | Flags |")
-    lines.append("|----|------|-----------|-------|------|-------|")
-    for t in report["tickets"]:
-        lines.append(f"| {t['id']} | {t['type']} | {t['component']} | {t['title']} | "
-                    f"{t['estimated_days']} | {', '.join(t['flags']) or '—'} |")
-    lines.append("")
-    lines.append("## Sequence recommendation")
-    for s in report["sequence_recommendation"]:
-        lines.append(f"{s['step']}. {s['ticket']} — {s['reason']}")
-    lines.append("")
-    if report["cross_team_warnings"]:
-        lines.append("## Cross-team coordination needed")
-        for w in report["cross_team_warnings"]:
-            lines.append(f"- {w['capability_id']} depends on {w['dependency']}: {w['action']}")
+def render_text(rep: dict[str, Any], md: bool) -> str:
+    s, r = rep["summary"], rep["read"]
+    lines = [("# Ticket decomposition: " if md else "Ticket decomposition: ") + (rep["epic_name"] or "(unnamed)"),
+             f"Read {r['capabilities']} capabilities and {r['technical_notes']} technical notes; "
+             f"{s['total_tickets']} tickets, {s['total_estimated_days']} estimated days "
+             f"({s['tickets_without_estimate']} without an estimate)"]
+    for t in rep["tickets"]:
+        d = "?" if t["estimated_days"] is None else t["estimated_days"]
+        lines.append(f"  {t['id']:<14} {t['type']:<10} {d:>4}d  {t['title']}"
+                     + (f"  [{'; '.join(t['flags'])}]" if t["flags"] else ""))
+    lines.append("Build order: " + ", ".join(x["ticket"] for x in rep["sequence"]))
+    for f in rep["findings"]:
+        lines.append(f"  FINDING {f['ticket']} ({f['rule']}): {f['message']}\n          fix: {f['fix']}")
+    n = len(rep["findings"])
+    lines.append(f"FIX {n} findings" if n else f"PASS: {s['total_tickets']} tickets, no findings")
     return "\n".join(lines)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Decompose a PRD into a ticket tree",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON describing the PRD")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
-
-
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Decompose a capabilities JSON into tickets")
+    p.add_argument("input_pos", nargs="?", help="PRD JSON")
+    p.add_argument("--input", help="PRD JSON")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file")
+    a = p.parse_args()
+    src = a.input or a.input_pos
+    if not src:
+        print("error: give a PRD JSON file (positional or --input)", file=sys.stderr)
+        return 2
     try:
-        prd = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        prd = json.loads(Path(src).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(f"error: cannot read {src}: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
+    caps = prd.get("user_capabilities") if isinstance(prd, dict) else None
+    if not isinstance(caps, list) or not caps:
+        print(f"error: {src} needs an object with a non-empty 'user_capabilities' list", file=sys.stderr)
         return 2
-
-    report = decompose(prd)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    try:
+        rep = decompose(prd)
+    except ValueError as e:
+        print(f"error: {src}: {e}", file=sys.stderr)
+        return 2
+    fmt = "json" if a.json else a.format
+    out = json.dumps(rep, indent=2) if fmt == "json" else render_text(rep, fmt == "markdown")
+    if a.output:
+        Path(a.output).write_text(out + "\n", encoding="utf-8")
     else:
         print(out)
-    return 0
+    return 1 if rep["findings"] else 0
 
 
 if __name__ == "__main__":

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Senior Qa - Claude Skills</title>
-  <meta name="description" content="Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving tes">
+  <meta name="description" content="Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for Re">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/senior-qa.html">
   <meta property="og:title" content="Senior Qa - Claude Skills">
-  <meta property="og:description" content="Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving tes">
+  <meta property="og:description" content="Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for Re">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/senior-qa.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Senior Qa", "description": "Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving test quality.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/senior-qa.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Senior Qa", "description": "Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for React components, a coverage gate for CI, or an E2E scaffold for an App/Pages Router app.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/senior-qa.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Senior Qa</h1>
-    <p class="page-subtitle">Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving test quality.</p>
+    <p class="page-subtitle">Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for React components, a coverage gate for CI, or an E2E scaffold for an App/Pages Router app.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">test-strategy</span><span class="tag">automation</span><span class="tag">performance-testing</span><span class="tag">test-frameworks</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Senior Qa (Engineering domain).
 
-Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving test quality.
+Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for React components, a coverage gate for CI, or an E2E scaffold for an App/Pages Router app.
 
 Test automation, coverage analysis, and quality assurance patterns for React and Next.js applications. Generates Jest + React Testing Library unit test stubs, analyzes Istanbul/LCOV coverage for gaps, and scaffolds Playwright E2E suites for App Router and Pages Router projects. - **Unit test generat
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Senior Qa (Engineering domain).
 
-Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving test quality.
+Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for React components, a coverage gate for CI, or an E2E scaffold for an App/Pages Router app.
 
 Test automation, coverage analysis, and quality assurance patterns for React and Next.js applications. Generates Jest + React Testing Library unit test stubs, analyzes Istanbul/LCOV coverage for gaps, and scaffolds Playwright E2E suites for App Router and Pages Router projects. - **Unit test generat
 
@@ -489,24 +491,45 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `test_suite_generator.py` | Jest + RTL stubs from React components; reads the `XProps` interface to build typed `mockProps` for required props (`--output`, `--include-a11y`, `--scan-only`, `--json`) | `python scripts/test_suite_generator.py assets/sample_components --output /tmp/qa/tests` |
-| `coverage_analyzer.py` | Istanbul JSON / LCOV gap analysis with critical-path weighting (`--threshold`, `--strict`, `--critical-paths`, `--format text/html/json`, `--json`) | `python scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80 --strict` |
-| `e2e_test_scaffolder.py` | Playwright specs, page objects, fixtures and `playwright.config.ts` from Next.js routes, all written under `--output` | `python scripts/e2e_test_scaffolder.py assets/sample_app/app --output /tmp/qa/e2e` |
+| `test_suite_generator.py` | Jest + RTL stubs from React components; reads the `XProps` interface to build typed `mockProps` for required props (`--output`, `--include-a11y`, `--scan-only`, `--format text/json`) | `python3 scripts/test_suite_generator.py assets/sample_components --output out/tests` |
+| `coverage_analyzer.py` | Istanbul JSON / LCOV gap analysis with critical-path weighting (`--threshold`, `--critical-paths`, `--format text/html/json`) | `python3 scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80` |
+| `e2e_test_scaffolder.py` | Playwright specs, page objects, fixtures and `playwright.config.ts` from Next.js routes, all written under `--output` | `python3 scripts/e2e_test_scaffolder.py assets/sample_app/app --output out/e2e` |
 
-Exit codes: `0` ok; `1` coverage below `--threshold` when `--strict` is set (without
-`--strict` the analyzer always reports and exits 0, so use `--strict` in CI); `2` bad input
-(path not found, unparseable report). With `--json` the report goes to stderr and stdout is
-pure JSON.
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: coverage meets `--threshold`, or stubs/specs were generated |
+| `1` | `coverage_analyzer.py` only: line coverage is below `--threshold` (`--strict` is accepted but no longer needed) |
+| `2` | Unusable input: path missing, no coverage records (empty `{}`, non-report text), or no components/routes found. One-line `error:` on stderr, no traceback |
+
+`--format json` (alias `--json`) prints pure JSON on stdout; progress text goes to stderr.
+The coverage JSON carries `verdict`, per-file `files`, `gaps` (each with `finding` and `fix`) and at most three `next_actions`.
+
+## Example
+
+```
+$ python3 scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80
+Threshold (80%): FAIL
+CRITICAL GAPS (requires immediate attention):
+  - src/lib/payment/charge.ts
+    Line coverage at 37.5% (target: 95%)
+    Uncovered lines: 6, 7, 20, 21, 22
+...
+FIX line coverage 64.3% is below the 80% threshold
+$ echo $?
+1
+```
 
 Generated stubs are a starting point: they render with valid required props and leave
 `TODO` assertions, so they compile but assert nothing until you write the checks. The
-sample LCOV has a payment file at 37.5% line coverage, so `--strict --threshold 80` exits 1.
+sample LCOV has a payment file at 37.5% line coverage, so `--threshold 80` exits 1 (`assets/sound_lcov.info` exits 0).
 
 ## Workflow
 
 1. Generate stubs or scaffold E2E specs into the project&#x27;s test folder (always pass `--output`).
 2. Replace every `TODO` with an assertion on behaviour the user can see (role, text, called handler); delete stubs that test nothing useful.
-3. Run the project&#x27;s tests with coverage, then `coverage_analyzer.py &lt;report&gt; --threshold &lt;n&gt; --strict`.
+3. Run the project&#x27;s tests with coverage, then `coverage_analyzer.py &lt;report&gt; --threshold &lt;n&gt;`.
 4. Done when the suite passes, the analyzer exits 0, and no generated test is still assertion-free.
 
 ## References
@@ -559,7 +582,9 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/e2e_test_scaffolder.py` | Playwright scaffolder for Next.js routes |
 | `assets/sample_components/Button.tsx` | Component with a typed props interface for the generator |
 | `assets/sample_app/app/` | Two-route Next.js App Router tree for the scaffolder |
-| `assets/sample_lcov.info` | LCOV report with an under-tested payment file (strict gate exits 1 at 80) |
+| `assets/sample_lcov.info` | LCOV report with an under-tested payment file (exits 1 at 80) |
+| `assets/sound_lcov.info`, `assets/malformed_*`, `assets/empty_*` | Passing, unparseable and empty inputs (exits 0 / 2 / 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `references/*.md` | Workflows, CLI reference, strategies, automation patterns, best practices |
 
 ---
@@ -588,7 +613,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Senior Qa&quot;**
-   - Description: &quot;Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving test quality.&quot;
+   - Description: &quot;Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for React components, a coverage gate for CI, or an E2E scaffold for an App/Pages Router app.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -645,24 +670,45 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `test_suite_generator.py` | Jest + RTL stubs from React components; reads the `XProps` interface to build typed `mockProps` for required props (`--output`, `--include-a11y`, `--scan-only`, `--json`) | `python scripts/test_suite_generator.py assets/sample_components --output /tmp/qa/tests` |
-| `coverage_analyzer.py` | Istanbul JSON / LCOV gap analysis with critical-path weighting (`--threshold`, `--strict`, `--critical-paths`, `--format text/html/json`, `--json`) | `python scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80 --strict` |
-| `e2e_test_scaffolder.py` | Playwright specs, page objects, fixtures and `playwright.config.ts` from Next.js routes, all written under `--output` | `python scripts/e2e_test_scaffolder.py assets/sample_app/app --output /tmp/qa/e2e` |
+| `test_suite_generator.py` | Jest + RTL stubs from React components; reads the `XProps` interface to build typed `mockProps` for required props (`--output`, `--include-a11y`, `--scan-only`, `--format text/json`) | `python3 scripts/test_suite_generator.py assets/sample_components --output out/tests` |
+| `coverage_analyzer.py` | Istanbul JSON / LCOV gap analysis with critical-path weighting (`--threshold`, `--critical-paths`, `--format text/html/json`) | `python3 scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80` |
+| `e2e_test_scaffolder.py` | Playwright specs, page objects, fixtures and `playwright.config.ts` from Next.js routes, all written under `--output` | `python3 scripts/e2e_test_scaffolder.py assets/sample_app/app --output out/e2e` |
 
-Exit codes: `0` ok; `1` coverage below `--threshold` when `--strict` is set (without
-`--strict` the analyzer always reports and exits 0, so use `--strict` in CI); `2` bad input
-(path not found, unparseable report). With `--json` the report goes to stderr and stdout is
-pure JSON.
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: coverage meets `--threshold`, or stubs/specs were generated |
+| `1` | `coverage_analyzer.py` only: line coverage is below `--threshold` (`--strict` is accepted but no longer needed) |
+| `2` | Unusable input: path missing, no coverage records (empty `{}`, non-report text), or no components/routes found. One-line `error:` on stderr, no traceback |
+
+`--format json` (alias `--json`) prints pure JSON on stdout; progress text goes to stderr.
+The coverage JSON carries `verdict`, per-file `files`, `gaps` (each with `finding` and `fix`) and at most three `next_actions`.
+
+## Example
+
+```
+$ python3 scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80
+Threshold (80%): FAIL
+CRITICAL GAPS (requires immediate attention):
+  - src/lib/payment/charge.ts
+    Line coverage at 37.5% (target: 95%)
+    Uncovered lines: 6, 7, 20, 21, 22
+...
+FIX line coverage 64.3% is below the 80% threshold
+$ echo $?
+1
+```
 
 Generated stubs are a starting point: they render with valid required props and leave
 `TODO` assertions, so they compile but assert nothing until you write the checks. The
-sample LCOV has a payment file at 37.5% line coverage, so `--strict --threshold 80` exits 1.
+sample LCOV has a payment file at 37.5% line coverage, so `--threshold 80` exits 1 (`assets/sound_lcov.info` exits 0).
 
 ## Workflow
 
 1. Generate stubs or scaffold E2E specs into the project&#x27;s test folder (always pass `--output`).
 2. Replace every `TODO` with an assertion on behaviour the user can see (role, text, called handler); delete stubs that test nothing useful.
-3. Run the project&#x27;s tests with coverage, then `coverage_analyzer.py &lt;report&gt; --threshold &lt;n&gt; --strict`.
+3. Run the project&#x27;s tests with coverage, then `coverage_analyzer.py &lt;report&gt; --threshold &lt;n&gt;`.
 4. Done when the suite passes, the analyzer exits 0, and no generated test is still assertion-free.
 
 ## References
@@ -715,7 +761,9 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/e2e_test_scaffolder.py` | Playwright scaffolder for Next.js routes |
 | `assets/sample_components/Button.tsx` | Component with a typed props interface for the generator |
 | `assets/sample_app/app/` | Two-route Next.js App Router tree for the scaffolder |
-| `assets/sample_lcov.info` | LCOV report with an under-tested payment file (strict gate exits 1 at 80) |
+| `assets/sample_lcov.info` | LCOV report with an under-tested payment file (exits 1 at 80) |
+| `assets/sound_lcov.info`, `assets/malformed_*`, `assets/empty_*` | Passing, unparseable and empty inputs (exits 0 / 2 / 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `references/*.md` | Workflows, CLI reference, strategies, automation patterns, best practices |
 
 ---
@@ -744,7 +792,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Senior Qa&quot;**
-   - Description: &quot;Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring Jest, or improving test quality.&quot;
+   - Description: &quot;Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test stubs for React components, a coverage gate for CI, or an E2E scaffold for an App/Pages Router app.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -805,7 +853,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/senior-qa/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/senior-qa/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

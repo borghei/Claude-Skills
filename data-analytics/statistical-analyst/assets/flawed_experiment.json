@@ -1,0 +1,8 @@
+{
+  "test": "two_proportion",
+  "description": "Enterprise trial-to-paid pilot: two sales scripts, 6 weeks, one unit per account. Too few conversions for the z test.",
+  "groups": {
+    "script_a": {"successes": 3, "trials": 61},
+    "script_b": {"successes": 9, "trials": 58}
+  }
+}

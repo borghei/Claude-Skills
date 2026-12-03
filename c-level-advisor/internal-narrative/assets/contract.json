@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/narrative_consistency_checker.py", "args": ["assets/sample_investor_update.txt", "assets/sample_allhands_deck.txt"], "exit": 0},
+    {"tool": "scripts/narrative_consistency_checker.py", "args": ["assets/flawed_investor_update.txt", "assets/flawed_allhands_deck.txt"], "exit": 1},
+    {"tool": "scripts/narrative_consistency_checker.py", "args": ["assets/sample_investor_update.txt", "assets/malformed_short_text.txt"], "exit": 2},
+    {"tool": "scripts/narrative_consistency_checker.py", "args": ["assets/flawed_investor_update.txt", "assets/flawed_allhands_deck.txt", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/messaging_framework_generator.py", "args": ["--input", "assets/sample_narrative.txt"], "exit": 0},
+    {"tool": "scripts/messaging_framework_generator.py", "args": ["--input", "assets/sample_narrative.txt", "--audiences", "employees,investors", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/messaging_framework_generator.py", "args": ["--input", "assets/malformed_narrative.txt"], "exit": 2},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["report", "--store", "assets/sample_stakeholders.json", "--today", "2026-12-03"], "exit": 0},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["report", "--store", "assets/flawed_stakeholders.json", "--today", "2026-12-03"], "exit": 1},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["report", "--store", "assets/flawed_stakeholders.json", "--today", "2026-12-03", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["report", "--store", "assets/malformed_stakeholders.json"], "exit": 2},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["list", "--store", "assets/sample_stakeholders.json"], "exit": 0},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["matrix", "--store", "assets/sample_stakeholders.json"], "exit": 0},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["contact", "--store", "assets/sample_stakeholders.json", "--name", "Industry press", "--date", "2026-12-01"], "exit": 0},
+    {"tool": "scripts/stakeholder_mapper.py", "args": ["add", "--store", "scratch_store.json", "--name", "Partners", "--influence", "medium", "--interest", "low"], "exit": 0}
+  ]
+}

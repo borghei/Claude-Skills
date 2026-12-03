@@ -294,6 +294,10 @@ def validate_openai_function(func: dict, strict: bool = False) -> list[dict]:
 # ---------------------------------------------------------------------------
 def detect_protocol(data: dict) -> str:
     """Heuristically detect which protocol a schema belongs to."""
+    if isinstance(data, list):
+        data = {"tools": data}
+    if not isinstance(data, dict):
+        return "unknown"
     if data.get("type") == "function" and isinstance(data.get("function"), dict):
         return "openai"  # single wrapped tool, as schema_generator.py --protocol openai writes
     if "inputSchema" in data:
@@ -305,6 +309,8 @@ def detect_protocol(data: dict) -> str:
     # Check if it wraps a list of tools
     if "tools" in data and isinstance(data["tools"], list):
         first = data["tools"][0] if data["tools"] else {}
+        if not isinstance(first, dict):
+            return "unknown"
         if "inputSchema" in first:
             return "mcp"
         if "function" in first:
@@ -323,16 +329,24 @@ def validate_file(filepath: str, protocol: str, strict: bool) -> dict:
         result["issues"].append(_issue(SEVERITY_ERROR, "INVALID_JSON",
                                        f"Failed to parse JSON: {exc}"))
         return result
-    except OSError as exc:
-        result["issues"].append(_issue(SEVERITY_ERROR, "FILE_READ_ERROR", str(exc)))
+    except (OSError, UnicodeDecodeError) as exc:
+        result["issues"].append(_issue(SEVERITY_ERROR, "FILE_READ_ERROR",
+                                       f"cannot read as UTF-8 JSON: {exc}"))
         return result
 
+    if isinstance(data, list):  # bare list of tool definitions
+        data = {"tools": data}
+    if not isinstance(data, dict) or not data:
+        result["issues"].append(_issue(SEVERITY_ERROR, "EMPTY_OR_WRONG_SHAPE",
+                                       "top level must be a non-empty JSON object or list of tools"))
+        return result
     detected = protocol if protocol != "auto" else detect_protocol(data)
     result["protocol"] = detected
 
     if detected == "mcp":
         # Could be a single tool or a list
         tools = [data] if "name" in data else data.get("tools", [data])
+        tools = [t for t in tools if isinstance(t, dict)]
         for idx, tool in enumerate(tools):
             tool_issues = validate_mcp_tool(tool, strict)
             for iss in tool_issues:
@@ -348,6 +362,7 @@ def validate_file(filepath: str, protocol: str, strict: bool) -> dict:
             funcs = [data["function"]]
         else:
             funcs = [data] if "name" in data else [f.get("function", f) for f in data.get("tools", data.get("functions", [data]))]
+        funcs = [f for f in funcs if isinstance(f, dict)]
         for idx, func in enumerate(funcs):
             func_issues = validate_openai_function(func, strict)
             for iss in func_issues:
@@ -356,7 +371,7 @@ def validate_file(filepath: str, protocol: str, strict: bool) -> dict:
 
     else:
         result["issues"].append(_issue(SEVERITY_ERROR, "UNKNOWN_PROTOCOL",
-                                       "Could not detect protocol — use --protocol to specify"))
+                                       "Could not detect protocol (no inputSchema, parameters, skills or tools key) — use --protocol to specify"))
 
     return result
 
@@ -364,6 +379,57 @@ def validate_file(filepath: str, protocol: str, strict: bool) -> dict:
 # ---------------------------------------------------------------------------
 # Output formatting
 # ---------------------------------------------------------------------------
+FIXES = {
+    "BAD_NAME_FORMAT": "rename to lowercase snake_case, e.g. search_docs",
+    "BAD_FUNCTION_NAME": "use letters, digits, underscores or dashes only, max 64 chars",
+    "NAME_TOO_LONG": "shorten the name to 64 characters or fewer",
+    "MISSING_NAME": 'add a "name" such as "search_docs"',
+    "MISSING_DESCRIPTION": "add a description: what it does, when to use it, what it returns",
+    "SHORT_DESCRIPTION": "expand to one sentence of what it does plus one of when to use it and what it returns",
+    "LONG_DESCRIPTION": "move detail into parameter descriptions; keep the tool description under 1024 chars",
+    "NAME_NO_VERB_NOUN": "use verb_noun, e.g. get_" + "<name>",
+    "DESCRIPTION_NO_USAGE_GUIDANCE": 'add "Use when ..." and "Returns ..." to the description',
+    "DESCRIPTION_NO_PERIOD": "end the description with a period",
+    "MISSING_INPUT_SCHEMA": 'add "inputSchema": {"type": "object", "properties": {...}}',
+    "INPUT_SCHEMA_TYPE": 'set inputSchema "type" to "object"',
+    "INPUT_SCHEMA_NOT_OBJECT": "make inputSchema a JSON object",
+    "PARAMS_TYPE": 'set parameters "type" to "object"',
+    "REQUIRED_MISSING_PROP": "add the missing property under properties, or remove it from required",
+    "REQUIRED_NOT_ARRAY": 'make "required" a list of property names',
+    "PROP_NO_TYPE": 'add a "type" (string, integer, boolean, array, object)',
+    "PROP_NO_DESCRIPTION": 'add a "description" saying what to pass and the allowed range',
+    "INVALID_TYPE": "use one of string, number, integer, boolean, array, object, null",
+    "ARRAY_NO_ITEMS": 'add "items": {"type": ...}',
+    "EMPTY_ENUM": "list at least one allowed value",
+    "UNKNOWN_FORMAT": "use a standard format (date-time, uri, email, uuid) or drop it",
+    "NO_PROPERTIES": "declare the parameters under properties, or accept that the tool takes none",
+    "STRICT_ADDITIONAL_PROPS": 'set "additionalProperties": false on the parameters object',
+    "STRICT_ALL_REQUIRED": "add the property to required (make it nullable if optional)",
+    "NO_AUTH": 'add "authentication": {"schemes": ["Bearer"]} or whichever scheme the agent enforces',
+    "NO_AUTH_SCHEMES": 'list at least one scheme in authentication.schemes',
+    "NO_PROVIDER_ORG": 'add "provider": {"organization": "<your org>"}',
+    "NO_SKILLS": "add at least one entry in skills with id, name, description",
+    "SKILL_NO_EXAMPLES": "add two or three example prompts per skill",
+    "NO_INPUT_MODES": 'add "defaultInputModes": ["text/plain"]',
+    "NO_OUTPUT_MODES": 'add "defaultOutputModes": ["text/plain"]',
+    "INVALID_URL": "use an absolute http(s) URL",
+    "CAPABILITIES_NOT_OBJECT": "make capabilities a JSON object",
+    "SCHEMA_NOT_OBJECT": "make this schema a JSON object",
+    "UNKNOWN_PROTOCOL": "pass --protocol mcp|a2a|openai",
+}
+
+
+def fix_for(iss: dict) -> str:
+    code = iss["code"]
+    if code in FIXES:
+        return FIXES[code]
+    if code.startswith("MISSING_"):
+        return f'add the "{code[8:].lower()}" field to the agent card'
+    if code.startswith("NO_"):
+        return f'declare capabilities.{code[3:].lower()} explicitly (true or false)'
+    return "see the message and the protocol spec"
+
+
 SEVERITY_SYMBOLS = {
     SEVERITY_ERROR: "[ERROR]  ",
     SEVERITY_WARNING: "[WARN]   ",
@@ -405,16 +471,17 @@ def format_human(results: list[dict]) -> str:
             if iss.get("path"):
                 loc += f"({iss['path']}) "
             lines.append(f"  {prefix}{loc}{iss['code']}: {iss['message']}")
+            lines.append(f"            fix: {fix_for(iss)}")
 
     lines.append(f"\n{'='*60}")
     lines.append(f"Total: {len(results)} file(s), {total_errors} error(s), {total_warnings} warning(s)")
 
     if total_errors > 0:
-        lines.append("Result: FAIL")
+        lines.append(f"FIX {total_errors} error(s) before shipping")
     elif total_warnings > 0:
-        lines.append("Result: PASS with warnings")
+        lines.append(f"PASS with {total_warnings} warning(s)")
     else:
-        lines.append("Result: PASS")
+        lines.append("PASS")
 
     return "\n".join(lines)
 
@@ -441,9 +508,13 @@ def main() -> int:
                         help="Protocol to validate against (default: auto-detect)")
     parser.add_argument("--strict", action="store_true",
                         help="Enable strict validation with additional checks")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
     parser.add_argument("--json", dest="json_output", action="store_true",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
     args = parser.parse_args()
+    if args.format == "json":
+        args.json_output = True
 
     missing = [f for f in args.files if not os.path.isfile(f)]
     if missing:
@@ -455,6 +526,11 @@ def main() -> int:
         if any(i.get("code") in ("INVALID_JSON", "FILE_READ_ERROR") for i in res["issues"]):
             print(f"Error: cannot parse {filepath}: {res['issues'][0]['message']}", file=sys.stderr)
             return 2
+        if any(i.get("code") in ("EMPTY_OR_WRONG_SHAPE", "UNKNOWN_PROTOCOL") for i in res["issues"]):
+            print(f"Error: {filepath}: {res['issues'][0]['message']}", file=sys.stderr)
+            return 2
+        for iss in res["issues"]:
+            iss["fix"] = fix_for(iss)
         results.append(res)
 
     if args.json_output:

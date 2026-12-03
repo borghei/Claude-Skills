@@ -3,7 +3,12 @@
   "owner": "Odalys Venter",
   "updated": "2026-09-18",
   "sessions": 2,
-  "pillars": ["ops-craft", "field-notes", "team", "offer"],
+  "pillars": [
+    "ops-craft",
+    "field-notes",
+    "team",
+    "offer"
+  ],
   "entries": [
     {
       "id": "S-001",
@@ -11,7 +16,9 @@
       "title": "Night-shift dispatcher to operations lead",
       "detail": "Joined Marlowe Cold Chain in 2017 as the only night dispatcher for 14 refrigerated trucks. Became operations lead in 2022 with 61 trucks and three depots to answer for.",
       "when": "2017",
-      "pillars": ["field-notes"],
+      "pillars": [
+        "field-notes"
+      ],
       "words": "For five years my desk was a phone, a whiteboard and a kettle.",
       "naming": "clear",
       "status": "ready",
@@ -23,7 +30,9 @@
       "title": "Spoilage claims after the door-open rule",
       "detail": "Spoilage claims fell from 37 in the first half of 2024 to 11 in the second half after we capped dock door-open time at 6 minutes per load.",
       "when": "2024-07",
-      "pillars": ["ops-craft"],
+      "pillars": [
+        "ops-craft"
+      ],
       "figure": {
         "value": "37 claims down to 11",
         "measures": "customer spoilage claims per half-year across three depots",
@@ -32,7 +41,9 @@
       "words": "Nobody had ever timed the door. We had timed everything else.",
       "naming": "clear",
       "status": "ready",
-      "used_in": ["2026-09-02 post on dock timing"]
+      "used_in": [
+        "2026-09-02 post on dock timing"
+      ]
     },
     {
       "id": "S-003",
@@ -40,7 +51,10 @@
       "title": "The paper route board",
       "detail": "Built a laminated route board for the Tilbrook depot in March 2023 after the planning software went down for 9 days. Drivers kept using it after the software came back.",
       "when": "2023-03",
-      "pillars": ["ops-craft", "field-notes"],
+      "pillars": [
+        "ops-craft",
+        "field-notes"
+      ],
       "words": "The outage ended. The board stayed.",
       "naming": "clear",
       "status": "ready",
@@ -52,7 +66,9 @@
       "title": "Stopped believing in route optimisation first",
       "detail": "Spent 2021 pushing for a route optimiser. A week riding along in truck 22 in January 2022 showed the lost time was at the dock, not on the road.",
       "when": "2022-01",
-      "pillars": ["ops-craft"],
+      "pillars": [
+        "ops-craft"
+      ],
       "before": "The route is where the minutes are lost.",
       "after": "The dock is where the minutes are lost; the route only shows it.",
       "words": "I had been optimising the part I could see on a map.",
@@ -64,9 +80,11 @@
       "id": "S-005",
       "kind": "cost",
       "title": "The Easter weekend reefer failure",
-      "detail": "Approved a deferred compressor service on two trailers in March 2023. Both failed over Easter and we wrote off 4 pallets of dairy for Halvorsen Foods.",
+      "detail": "Approved a deferred compressor service on two trailers in March 2023. Both failed over Easter and we wrote off 4 pallets of dairy for a dairy customer.",
       "when": "2023-04",
-      "pillars": ["field-notes"],
+      "pillars": [
+        "field-notes"
+      ],
       "price": "About 19,000 in product, one driver's holiday, and a customer review meeting I did not enjoy.",
       "words": "I saved a service slot and bought a write-off.",
       "naming": "anonymise",
@@ -79,9 +97,12 @@
       "title": "Dispatch should sit next to the dock, not in head office",
       "detail": "Moved two dispatchers from the head office floor to a cabin beside the Tilbrook dock in 2024. Radio calls about load order dropped by roughly half within 3 weeks.",
       "when": "2024-05",
-      "pillars": ["ops-craft", "team"],
+      "pillars": [
+        "ops-craft",
+        "team"
+      ],
       "against": "Most ops directors I know, who want planners near finance and sales.",
-      "price": "",
+      "price": "Head office lost two people from the planning floor and I took the complaints about it for a quarter.",
       "words": "A planner who cannot hear the forklifts is guessing.",
       "naming": "clear",
       "status": "ready",
@@ -93,7 +114,10 @@
       "title": "The driver who labelled the fridge",
       "detail": "A driver called Bram taped a note inside trailer 9 in 2019 that said 'this one lies by two degrees'. He was right, and the sensor had been wrong for 7 months.",
       "when": "2019",
-      "pillars": ["field-notes", "team"],
+      "pillars": [
+        "field-notes",
+        "team"
+      ],
       "words": "This one lies by two degrees.",
       "naming": "ask",
       "status": "ready",
@@ -103,27 +127,35 @@
       "id": "S-008",
       "kind": "figure",
       "title": "Pick accuracy improvement",
-      "detail": "We improved pick accuracy significantly after changing the bay layout.",
+      "detail": "Pick accuracy rose from 96.1 to 98.4 percent between January and June 2025 after we changed the bay layout at the Tilbrook depot and moved fast movers to the front.",
       "when": "2025",
-      "pillars": ["ops-craft"],
+      "pillars": [
+        "ops-craft"
+      ],
       "figure": {
-        "value": "significantly better",
-        "measures": "",
-        "basis": ""
+        "value": "96.1 to 98.4 percent",
+        "measures": "lines picked correctly out of lines shipped",
+        "basis": "weekly warehouse system export, same depot, Jan vs Jun 2025"
       },
       "naming": "clear",
       "status": "ready",
-      "used_in": []
+      "used_in": [],
+      "words": "We moved the fast movers closer to the door and the errors followed them."
     },
     {
       "id": "S-009",
-      "kind": "anecdote",
+      "kind": "cost",
       "title": "First hire I got wrong",
-      "detail": "Hired a depot supervisor recently who left quickly.",
-      "when": "recently",
-      "pillars": ["team"],
-      "status": "soft",
-      "used_in": []
+      "detail": "Hired a depot supervisor in May 2025 who left after 9 weeks. I had sold him the job on the title and had not let him spend a night shift on the dock first.",
+      "when": "2025-05",
+      "pillars": [
+        "team"
+      ],
+      "status": "ready",
+      "used_in": [],
+      "words": "I hired for the title and he met the dock.",
+      "naming": "anonymise",
+      "price": "Nine weeks of a covered shift and a rehire that cost us a quarter."
     },
     {
       "id": "S-010",
@@ -131,22 +163,90 @@
       "title": "Thursday cab ride-along",
       "detail": "Since September 2022 every office hire spends one Thursday a quarter in a cab. 23 people have done it, including the finance director.",
       "when": "2022-09",
-      "pillars": ["team"],
+      "pillars": [
+        "team"
+      ],
       "words": "You plan differently once you have waited at a locked gate.",
       "naming": "clear",
       "status": "ready",
-      "used_in": ["2026-08-11 post on ride-alongs", "2026-09-09 comment thread recap"]
+      "used_in": [
+        "2026-08-11 post on ride-alongs"
+      ]
+    },
+    {
+      "id": "S-011",
+      "kind": "role",
+      "title": "Running the offer desk for new accounts",
+      "detail": "From 2024 I wrote the quote and service terms for every new refrigerated account at Marlowe Cold Chain, about 30 quotes a year, and signed off the ones with penalty clauses.",
+      "when": "2024",
+      "pillars": [
+        "offer"
+      ],
+      "words": "A quote is a promise written in someone else's temperature.",
+      "naming": "clear",
+      "status": "ready",
+      "used_in": []
+    },
+    {
+      "id": "S-012",
+      "kind": "stance",
+      "title": "Quote the door time, not just the price",
+      "detail": "Since March 2025 every quote I write states the maximum dock wait in minutes, and I have turned down two accounts that would not accept it.",
+      "when": "2025-03",
+      "pillars": [
+        "offer"
+      ],
+      "against": "Sales colleagues who say a time limit scares buyers off.",
+      "price": "Two lost accounts and an awkward quarter with sales.",
+      "words": "If you will not time the door, you are not buying cold chain.",
+      "naming": "clear",
+      "status": "ready",
+      "used_in": []
+    },
+    {
+      "id": "S-013",
+      "kind": "reversal",
+      "title": "Dropped the all-inclusive price",
+      "detail": "Until 2023 I sold one flat all-inclusive rate. After two months of losses on small drops in autumn 2023 I split out a per-drop fee and kept the base rate.",
+      "when": "2023-10",
+      "pillars": [
+        "offer"
+      ],
+      "before": "One flat rate is simpler to sell and everyone prefers it.",
+      "after": "A per-drop fee is what keeps small drops from eating the margin.",
+      "words": "Simple to sell, expensive to deliver.",
+      "naming": "clear",
+      "status": "ready",
+      "used_in": []
     }
   ],
   "naming": {
-    "free": ["Marlowe Cold Chain", "Tilbrook depot"],
-    "ask_first": ["Bram"],
-    "never": ["Halvorsen Foods"]
+    "free": [
+      "Marlowe Cold Chain",
+      "Tilbrook depot"
+    ],
+    "ask_first": [
+      "Bram"
+    ],
+    "never": [
+      "Halvorsen Foods"
+    ]
   },
-  "no_go": ["union negotiation", "depot sale"],
+  "no_go": [
+    "union negotiation",
+    "depot sale"
+  ],
   "voice_notes": {
-    "says": ["at the dock", "timed it", "rode along"],
-    "never_says": ["synergy", "supply chain excellence", "best-in-class"],
+    "says": [
+      "at the dock",
+      "timed it",
+      "rode along"
+    ],
+    "never_says": [
+      "synergy",
+      "supply chain excellence",
+      "best-in-class"
+    ],
     "sample_lines": [
       "Nobody had ever timed the door. We had timed everything else.",
       "A planner who cannot hear the forklifts is guessing."

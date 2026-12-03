@@ -1,9 +1,10 @@
 ---
 name: spec-driven-workflow
 description: >
-  Run development from an executable specification with traceable requirement IDs
-  and merge-time coverage gates. Use when starting a greenfield feature, reviving a
-  stale spec, or gating merges on requirement coverage.
+  Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift
+  detection, and reports spec-to-code coverage in both directions. Use when you have a
+  spec (or a conversation to turn into one) and need to check it is verifiable, freeze
+  its IDs, or gate merges on requirement coverage.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -55,13 +56,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root. Samples: `sound_*` (exit 0), `sample_*` / `flawed_*` (exit 1), `malformed_*` (exit 2).
+
 ```bash
-# Lint the spec, freeze IDs, then gate on coverage (lint and coverage exit 1 on the samples' deliberate flaws;
-# every tool exits 2 on bad input such as a missing file or invalid JSON)
 python3 engineering/spec-driven-workflow/scripts/spec_lint.py --spec engineering/spec-driven-workflow/assets/sample_spec.md
-python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sample_spec.md --format text
+python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sound_spec.md
 python3 engineering/spec-driven-workflow/scripts/trace_coverage.py --requirements engineering/spec-driven-workflow/assets/sample_requirements.json --index engineering/spec-driven-workflow/assets/sample_trace_index.json
 ```
+
+Real output of the first command (abridged):
+
+```
+assets/sample_spec.md: 13 normative statements, precision ratio 0.54
+  9 errors, 3 warnings
+
+L13    [error] unquantified-adjective
+        unmeasurable term(s): fast — replace with a number and unit
+        > Keys must be fast to generate.
+        fix: Replace "fast" with a measurable target, e.g. "within 200 ms at p95" (pick the real number for your system) ...
+...
+FIX 12 issues (9 errors, 3 warnings) across 13 normative statements
+```
+
+## Exit codes
+
+All three tools: `0` clean, `1` findings to act on, `2` unusable input (missing file, empty
+file, a spec with no must/shall/should/may statement, invalid or empty JSON, not a directory).
+`--format json` is available on all three; the last text line is the verdict (`PASS` / `FIX n issues`).
+
+- `spec_lint.py`: 1 when errors exceed `--max-findings` (default 0) or the precision ratio is below `--min-precision`.
+- `spec_parse.py`: 1 when a requirement drifted against `--baseline`, or with `--require-acceptance` when a mandatory requirement has no acceptance criteria.
+- `trace_coverage.py`: 1 when mandatory coverage is below `--min-coverage` (default 1.0) or any orphan annotation exists.
 
 ## Workflows
 
@@ -90,7 +115,7 @@ worked rules: `references/conversation-capture-and-implementation-loop.md`, Part
 2. Attach given/when/then acceptance criteria directly beneath each requirement.
 3. Run the ambiguity linter. Fix every error before circulating the draft; errors are
    statements no engineer could implement without guessing.
-4. Re-run until the precision ratio clears 0.85. Below that, review meetings will be
+4. Re-run until the precision ratio clears 0.85 (a heuristic starting bar, not an industry standard). Below that, review meetings will be
    spent discovering ambiguity rather than discussing design.
 
 ```bash
@@ -99,7 +124,7 @@ python3 engineering/spec-driven-workflow/scripts/spec_lint.py \
   --max-findings 0 --min-precision 0.85 --format text
 ```
 
-The shipped sample scores 0.46 on purpose — it contains the exact failures the linter
+The shipped sample scores 0.54 on purpose — it contains the exact failures the linter
 is built to catch, so you can see each rule fire before pointing it at real work.
 
 ### Workflow 2 — Extract requirement IDs and freeze the baseline
@@ -193,6 +218,8 @@ Every requirement sits in one of four states. Only one is acceptable at merge.
 
 ### Coverage floors by requirement modality [RECOMMENDED]
 
+These floors are heuristics from practice, not a published standard; tune them to your risk.
+
 | Modality | Keyword | Coverage floor at merge |
 |----------|---------|------------------------|
 | Mandatory | must, shall | 1.0 — no exceptions; a mandatory requirement without a test is not implemented |
@@ -264,6 +291,10 @@ gets waived twice stops being read.
 | `assets/sample_spec.md` | Runnable sample spec containing both precise and deliberately ambiguous requirements |
 | `assets/sample_requirements.json` | Parsed baseline for the drift and coverage workflows |
 | `assets/sample_trace_index.json` | Prebuilt trace index exercising covered, untested, test-only, and orphan states |
+| `assets/sound_spec.md`, `sound_requirements.json`, `sound_trace_index.json` | Clean samples: lint, parse and coverage all pass |
+| `assets/flawed_baseline.json` | Baseline with one drifted fingerprint, makes `spec_parse.py --baseline` exit 1 |
+| `assets/malformed_spec.md`, `malformed_requirements.json` | Unusable input, tools exit 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/spec-template.md` | Skeleton for a new specification with the required structure |
 
 ## Scope & Limitations

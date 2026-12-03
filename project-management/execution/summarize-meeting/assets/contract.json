@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "assets/sound_meetings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "assets/sample_meetings.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "assets/malformed_meetings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "assets/sample_meetings.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/decision_log_builder.py",
+      "args": [
+        "assets/sound_meetings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/decision_log_builder.py",
+      "args": [
+        "assets/sample_meetings.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/decision_log_builder.py",
+      "args": [
+        "assets/malformed_meetings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/decision_log_builder.py",
+      "args": [
+        "assets/sample_meetings.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/meeting_effectiveness_scorer.py",
+      "args": [
+        "assets/sound_meetings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/meeting_effectiveness_scorer.py",
+      "args": [
+        "assets/sample_meetings.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/meeting_effectiveness_scorer.py",
+      "args": [
+        "assets/malformed_meetings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/meeting_effectiveness_scorer.py",
+      "args": [
+        "assets/sample_meetings.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/decision_log_builder.py",
+      "args": [
+        "assets/sample_meetings.json",
+        "--search",
+        "postgres"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "assets/sample_meetings.json",
+        "--as-of",
+        "not-a-date"
+      ],
+      "exit": 2
+    }
+  ]
+}

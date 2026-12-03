@@ -1,0 +1,54 @@
+{
+ "organization": "Flawed Co",
+ "values": [
+  {
+   "name": "Integrity",
+   "stated_importance": 10,
+   "behavioral_evidence_score": 3,
+   "observed_violations": [
+    "Q3 revenue restated without telling staff"
+   ]
+  },
+  {
+   "name": "Innovation",
+   "stated_importance": 9,
+   "behavioral_evidence_score": 6,
+   "trade_off": ""
+  },
+  {
+   "name": "Teamwork",
+   "stated_importance": 8,
+   "behavioral_evidence_score": 7,
+   "trade_off": "Teamwork over individual bonus"
+  },
+  {
+   "name": "Excellence",
+   "stated_importance": 8,
+   "behavioral_evidence_score": 8
+  },
+  {
+   "name": "Passion",
+   "stated_importance": 7,
+   "behavioral_evidence_score": 7
+  },
+  {
+   "name": "Speed",
+   "stated_importance": 7,
+   "behavioral_evidence_score": 7
+  }
+ ],
+ "cvf_assessment": {
+  "current": {
+   "clan": 10,
+   "adhocracy": 10,
+   "market": 20,
+   "hierarchy": 70
+  },
+  "desired": {
+   "clan": 40,
+   "adhocracy": 40,
+   "market": 30,
+   "hierarchy": 20
+  }
+ }
+}

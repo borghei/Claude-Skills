@@ -55,11 +55,13 @@ class InterestRate:
 class DebtPrioritizer:
     """Main class for prioritizing technical debt items."""
     
-    def __init__(self, team_size: int = 5, sprint_capacity_hours: int = 80):
+    def __init__(self, team_size: int = 5, sprint_capacity_hours: int = 80, debt_share: float = 0.2):
+        self.debt_share = debt_share
         self.team_size = team_size
         self.sprint_capacity_hours = sprint_capacity_hours
         self.debt_items = []
         self.prioritized_items = []
+        self.skipped_items = 0
         
         # Prioritization framework weights
         self.framework_weights = {
@@ -97,11 +99,25 @@ class DebtPrioritizer:
             else:
                 raise ValueError("Invalid debt inventory format")
             
-            print(f"Loaded {len(self.debt_items)} debt items from {file_path}")
+            def _ok(i):
+                if not (isinstance(i, dict) and isinstance(i.get("type"), str) and i.get("type")):
+                    return False
+                return all(isinstance(i.get(k), str) for k in ("description", "severity", "file_path", "fix") if k in i and i.get(k) is not None)
+            valid = [i for i in self.debt_items if _ok(i)]
+            for i in valid:
+                if not i.get("description"):
+                    i["description"] = i["type"].replace("_", " ") + (f" in {i['file_path']}" if i.get("file_path") else "")
+            self.skipped_items = len(self.debt_items) - len(valid)
+            if not valid:
+                raise ValueError("no debt items with a 'type' field (expected a scanner inventory: a list or {'debt_items': [...]})")
+            self.debt_items = valid
+            print(f"Loaded {len(valid)} debt items from {file_path}" +
+                  (f" ({self.skipped_items} skipped: not an object with a string 'type' and string description/severity/file_path)" if self.skipped_items else ""),
+                  file=sys.stderr)
             return True
             
         except Exception as e:
-            print(f"Error loading debt inventory: {e}")
+            print(f"error: cannot read inventory {file_path}: {e}", file=sys.stderr)
             return False
     
     def analyze_and_prioritize(self, framework: str = "cost_of_delay") -> Dict[str, Any]:
@@ -114,9 +130,6 @@ class DebtPrioritizer:
         Returns:
             Dictionary containing prioritized backlog and analysis
         """
-        print(f"Analyzing {len(self.debt_items)} debt items...")
-        print(f"Using {framework} prioritization framework")
-        print("=" * 50)
         
         # Step 1: Enrich debt items with estimates
         enriched_items = []
@@ -155,6 +168,9 @@ class DebtPrioritizer:
                 "framework_used": framework,
                 "team_size": self.team_size,
                 "sprint_capacity_hours": self.sprint_capacity_hours,
+                "debt_share": self.debt_share,
+                "items_skipped": self.skipped_items,
+                "model_note": "effort, impact and interest figures come from fixed per-type tables in this script (heuristics, not measurements); the ranking is only as good as the item types and severities in the inventory",
                 "total_items_analyzed": len(self.debt_items)
             },
             "prioritized_backlog": self.prioritized_items,
@@ -164,6 +180,18 @@ class DebtPrioritizer:
             "recommendations": self._generate_recommendations()
         }
     
+    DEFAULT_FIX = {
+        "large_function": "Split into helpers of at most 50 lines.",
+        "high_complexity": "Replace nested branches with early returns or a lookup table; extract each branch.",
+        "duplicate_code": "Extract the repeated block into one shared function.",
+        "security_risk": "Move the secret or unsafe call out of source (environment variable or secret store) and rotate any exposed credential.",
+        "todo_comment": "Open a ticket and replace the comment with its id, or do the work.",
+        "missing_docstring": "Add a one-line docstring.",
+        "large_file": "Split by responsibility into modules under 500 lines.",
+        "test_debt": "Add a failing test for the behaviour first, then refactor.",
+        "dependency_debt": "Upgrade or replace the dependency in its own PR; run the test suite.",
+    }
+
     def _enrich_debt_item(self, item: Dict[str, Any]) -> Dict[str, Any]:
         """Enrich debt item with detailed estimates and impact analysis."""
         enriched = item.copy()
@@ -185,6 +213,7 @@ class DebtPrioritizer:
         
         # Assign categories and tags
         enriched["category"] = self._categorize_debt_item(item)
+        enriched.setdefault("fix", self.DEFAULT_FIX.get(item.get("type"), "Review the flagged code and refactor it; re-scan to confirm it is gone."))
         enriched["impact_tags"] = self._generate_impact_tags(item, business_impact)
         
         return enriched
@@ -389,9 +418,11 @@ class DebtPrioritizer:
         
         categories = {
             "code_quality": ["large_function", "high_complexity", "duplicate_code", 
-                           "long_line", "missing_docstring"],
+                           "long_line", "missing_docstring", "too_many_parameters",
+                           "empty_catch", "hardcoded_paths", "print_debug", "deep_nesting",
+                           "syntax_error"],
             "architecture": ["architecture_debt", "large_file"],
-            "security": ["security_risk", "hardcoded_secrets"],
+            "security": ["security_risk", "hardcoded_secrets", "sql_injection_risk"],
             "testing": ["test_debt", "missing_tests"],
             "maintenance": ["todo_comment", "commented_code"],
             "dependencies": ["dependency_debt", "outdated_packages"],
@@ -531,7 +562,7 @@ class DebtPrioritizer:
                                for item in self.prioritized_items)
         
         # Assume 20% of sprint capacity goes to tech debt
-        debt_capacity_per_sprint = self.sprint_capacity_hours * 0.2
+        debt_capacity_per_sprint = self.sprint_capacity_hours * self.debt_share
         
         # Allocate items to sprints
         sprints = []
@@ -621,6 +652,7 @@ class DebtPrioritizer:
             "total_effort_hours": round(total_effort, 1),
             "effort_by_category": {k: round(v, 1) for k, v in effort_by_category.items()},
             "priority_distribution": dict(priorities),
+            "cost_of_delay_unit": "developer-hours (heuristic model, not currency)",
             "high_risk_items_count": len(high_risk_items),
             "quick_wins_count": len(quick_wins),
             "total_cost_of_delay": round(total_cost_of_delay, 1),
@@ -724,7 +756,7 @@ class DebtPrioritizer:
         
         # Team capacity
         total_effort = insights["total_effort_hours"]
-        weeks_needed = total_effort / (self.sprint_capacity_hours * 0.2)
+        weeks_needed = total_effort / (self.sprint_capacity_hours * self.debt_share)
         if weeks_needed > 26:  # Half a year
             recommendations.append(
                 f"With current capacity allocation, debt backlog will take {weeks_needed:.0f} weeks. "
@@ -746,7 +778,10 @@ def format_prioritized_report(analysis_result: Dict[str, Any]) -> str:
     output.append(f"Analysis Date: {metadata['analysis_date']}")
     output.append(f"Framework: {metadata['framework_used'].upper()}")
     output.append(f"Team Size: {metadata['team_size']}")
-    output.append(f"Sprint Capacity: {metadata['sprint_capacity_hours']} hours")
+    output.append(f"Sprint Capacity: {metadata['sprint_capacity_hours']} hours, {metadata['debt_share']:.0%} reserved for debt")
+    if metadata.get("items_skipped"):
+        output.append(f"Skipped {metadata['items_skipped']} entries that were not debt items")
+    output.append("Note: effort/impact numbers are heuristic per-type estimates, not measurements")
     output.append("")
     
     # Executive Summary
@@ -755,7 +790,7 @@ def format_prioritized_report(analysis_result: Dict[str, Any]) -> str:
     output.append("-" * 30)
     output.append(f"Total Debt Items: {metadata['total_items_analyzed']}")
     output.append(f"Total Effort Required: {insights['total_effort_hours']} hours")
-    output.append(f"Total Cost of Delay: ${insights['total_cost_of_delay']:,.0f}")
+    output.append(f"Total Cost of Delay: {insights['total_cost_of_delay']:,.0f} developer-hours (heuristic model)")
     output.append(f"Quick Wins Available: {insights['quick_wins_count']}")
     output.append(f"High-Risk Items: {insights['high_risk_items_count']}")
     output.append("")
@@ -781,9 +816,11 @@ def format_prioritized_report(analysis_result: Dict[str, Any]) -> str:
     output.append("-" * 30)
     for i, item in enumerate(analysis_result["prioritized_backlog"][:10], 1):
         output.append(f"{i}. [{item['priority_score']:.1f}] {item['description']}")
+        output.append(f"   Where: {item.get('file_path', '?')}" + (f":{item['line_number']}" if item.get('line_number') else "") + f"  (severity {item.get('severity', 'unspecified')})")
         output.append(f"   Category: {item['category']}, "
                     f"Effort: {item['effort_estimate']['hours_estimate']:.1f}h, "
-                    f"Cost of Delay: ${item['cost_of_delay']:.0f}")
+                    f"Cost of Delay: {item['cost_of_delay']:.0f} dev-hours")
+        output.append(f"   Fix: {item['fix']}")
         if item["impact_tags"]:
             output.append(f"   Tags: {', '.join(item['impact_tags'])}")
         output.append("")
@@ -791,9 +828,14 @@ def format_prioritized_report(analysis_result: Dict[str, Any]) -> str:
     # Recommendations
     output.append("RECOMMENDATIONS")
     output.append("-" * 30)
-    for i, rec in enumerate(analysis_result["recommendations"], 1):
+    for i, rec in enumerate(analysis_result["recommendations"][:3], 1):
         output.append(f"{i}. {rec}")
         output.append("")
+    urgent = [x for x in analysis_result["prioritized_backlog"] if x.get("severity") in ("critical", "high")]
+    if urgent:
+        output.append(f"FIX {len(urgent)} critical/high items first (of {metadata['total_items_analyzed']} ranked)")
+    else:
+        output.append(f"PASS no critical or high items ({metadata['total_items_analyzed']} ranked)")
     
     return "\n".join(output)
 
@@ -804,7 +846,10 @@ def main():
     parser.add_argument("inventory_file", help="Path to debt inventory JSON file")
     parser.add_argument("--output", help="Output file path")
     parser.add_argument("--format", choices=["json", "text", "both"], 
-                       default="both", help="Output format")
+                       default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--debt-share", type=float, default=0.2,
+                       help="Fraction of sprint capacity reserved for debt (default 0.2, a common rule of thumb)")
     parser.add_argument("--framework", choices=["cost_of_delay", "wsjf", "rice"],
                        default="cost_of_delay", help="Prioritization framework")
     parser.add_argument("--team-size", type=int, default=5, help="Team size")
@@ -812,9 +857,14 @@ def main():
                        help="Sprint capacity in hours")
     
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    if args.team_size < 1 or args.sprint_capacity < 1 or not 0 < args.debt_share <= 1:
+        print("error: --team-size and --sprint-capacity must be >= 1 and --debt-share in (0, 1]", file=sys.stderr)
+        sys.exit(2)
     
     # Initialize prioritizer
-    prioritizer = DebtPrioritizer(args.team_size, args.sprint_capacity)
+    prioritizer = DebtPrioritizer(args.team_size, args.sprint_capacity, args.debt_share)
     
     # Load inventory
     if not prioritizer.load_debt_inventory(args.inventory_file):
@@ -824,7 +874,7 @@ def main():
     try:
         analysis_result = prioritizer.analyze_and_prioritize(args.framework)
     except Exception as e:
-        print(f"error: analysis failed: {e}", file=sys.stderr)
+        print("error: analysis failed: inventory items have unexpected field types (description, severity, file_path and fix must be strings)", file=sys.stderr)
         sys.exit(2)
     
     # Output results
@@ -836,8 +886,6 @@ def main():
                 f.write(json_output)
             print(f"JSON report written to: {output_path}")
         else:
-            print("JSON REPORT:")
-            print("=" * 50)
             print(json_output)
     
     if args.format in ["text", "both"]:
@@ -848,9 +896,10 @@ def main():
                 f.write(text_output)
             print(f"Text report written to: {output_path}")
         else:
-            print("\nTEXT REPORT:")
-            print("=" * 50)
             print(text_output)
+    
+    urgent = any(i.get("severity") in ("critical", "high") for i in analysis_result["prioritized_backlog"])
+    sys.exit(1 if urgent else 0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,97 @@
+evidence:
+  CC1:
+    information_security_policy_signed:
+      date: 2026-10-15
+      location: https://evidence.example.com/information_security_policy_signed
+    background_check_records:
+      date: 2026-10-15
+      location: https://evidence.example.com/background_check_records
+    training_completion_records:
+      date: 2026-10-15
+      location: https://evidence.example.com/training_completion_records
+    code_of_conduct_signatures:
+      date: 2026-10-15
+      location: https://evidence.example.com/code_of_conduct_signatures
+  CC2:
+    security_policy_publication_proof:
+      date: 2026-10-15
+      location: https://evidence.example.com/security_policy_publication_proof
+    customer_security_documentation:
+      date: 2026-10-15
+      location: https://evidence.example.com/customer_security_documentation
+  CC3:
+    annual_risk_assessment:
+      date: 2026-10-15
+      location: https://evidence.example.com/annual_risk_assessment
+    risk_register_with_owners:
+      date: 2026-10-15
+      location: https://evidence.example.com/risk_register_with_owners
+    risk_treatment_evidence:
+      date: 2026-10-15
+      location: https://evidence.example.com/risk_treatment_evidence
+  CC4:
+    vulnerability_scan_reports:
+      date: 2026-10-15
+      location: https://evidence.example.com/vulnerability_scan_reports
+    vulnerability_remediation_tracking:
+      date: 2026-10-15
+      location: https://evidence.example.com/vulnerability_remediation_tracking
+    pen_test_report:
+      date: 2026-10-15
+      location: https://evidence.example.com/pen_test_report
+  CC5:
+    control_catalog:
+      date: 2026-10-15
+      location: https://evidence.example.com/control_catalog
+  CC6:
+    mfa_enforcement_proof:
+      date: 2026-10-15
+      location: https://evidence.example.com/mfa_enforcement_proof
+    sso_configuration:
+      date: 2026-10-15
+      location: https://evidence.example.com/sso_configuration
+    quarterly_access_review_records:
+      date: 2026-10-15
+      location: https://evidence.example.com/quarterly_access_review_records
+    encryption_configuration:
+      date: 2026-10-15
+      location: https://evidence.example.com/encryption_configuration
+    termination_access_revocation_logs:
+      date: 2026-10-15
+      location: https://evidence.example.com/termination_access_revocation_logs
+  CC7:
+    incident_response_runbook:
+      date: 2026-10-15
+      location: https://evidence.example.com/incident_response_runbook
+    past_period_incident_records:
+      date: 2026-10-15
+      location: https://evidence.example.com/past_period_incident_records
+    dr_test_results:
+      date: 2026-10-15
+      location: https://evidence.example.com/dr_test_results
+    backup_restore_test_results:
+      date: 2026-10-15
+      location: https://evidence.example.com/backup_restore_test_results
+    siem_configuration:
+      date: 2026-10-15
+      location: https://evidence.example.com/siem_configuration
+  CC8:
+    code_review_evidence:
+      date: 2026-10-15
+      location: https://evidence.example.com/code_review_evidence
+    production_deploy_approvals:
+      date: 2026-10-15
+      location: https://evidence.example.com/production_deploy_approvals
+    emergency_change_records:
+      date: 2026-10-15
+      location: https://evidence.example.com/emergency_change_records
+  CC9:
+    vendor_inventory:
+      date: 2026-10-15
+      location: https://evidence.example.com/vendor_inventory
+    vendor_due_diligence_records:
+      date: 2026-10-15
+      location: https://evidence.example.com/vendor_due_diligence_records
+    vendor_soc2_reports:
+      date: 2026-10-15
+      location: https://evidence.example.com/vendor_soc2_reports

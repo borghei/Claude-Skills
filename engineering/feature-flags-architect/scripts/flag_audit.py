@@ -6,12 +6,15 @@ Scans source files for flag-system SDK calls, extracts flag keys, optionally
 cross-references against a flag-system export (JSON), and produces a debt
 report with per-flag categorization and recommended actions.
 
-Stdlib only. JSON + markdown + human-readable output.
+Stdlib only. Text, markdown and JSON output.
+
+Exit codes: 0 no flag debt, 1 debt found, 2 unusable input (bad path, nothing
+scanned, unreadable or empty export, bad pattern or date).
 
 Usage:
-    python3 flag_audit.py --path . --format markdown
-    python3 flag_audit.py --path ./src --flag-export ./flags.json --format json
-    python3 flag_audit.py --path . --format human --owner-team growth-eng
+    python3 flag_audit.py --path ./src --flag-export ./flags.json
+    python3 flag_audit.py --path ./src/checkout.ts --flag-export ./flags.json --format json
+    python3 flag_audit.py --path . --owner-team growth-eng --format markdown
 """
 
 from __future__ import annotations
@@ -89,23 +92,32 @@ class FlagRecord:
     removal_complexity: str = "unknown"
 
 
+class _OneLineParser(argparse.ArgumentParser):
+    """Argument errors print one line and exit 2 (no usage dump)."""
+
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
+    p = _OneLineParser(
         description="Audit feature flag references in a codebase",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    p.add_argument("--path", required=True, help="Root path of codebase to scan")
+    p.add_argument("--path", required=True, help="Directory or single source file to scan")
     p.add_argument(
         "--flag-export",
         help="Optional path to flag-system export JSON. If provided, cross-references code refs against the control plane to find dead/stranded flags.",
     )
     p.add_argument(
         "--format",
-        choices=["json", "markdown", "human"],
-        default="human",
-        help="Output format (default: human)",
+        choices=["text", "json", "markdown", "human"],
+        default="text",
+        help="Output format (default: text; 'human' is an alias of text)",
     )
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
     p.add_argument("--output", help="Output file path. If omitted, writes to stdout.")
     p.add_argument(
         "--owner-team",
@@ -130,6 +142,13 @@ def should_skip_dir(dirname: str) -> bool:
     return dirname in SKIP_DIRS or dirname.startswith(".")
 
 
+def _rel(path: Path) -> str:
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        return str(path)
+
+
 def scan_file(path: Path) -> list[FlagReference]:
     """Scan a single file for flag SDK calls and constant definitions."""
     refs: list[FlagReference] = []
@@ -152,7 +171,7 @@ def scan_file(path: Path) -> list[FlagReference]:
             snippet = lines[line_no - 1].strip() if 0 < line_no <= len(lines) else ""
             refs.append(
                 FlagReference(
-                    path=str(path),
+                    path=_rel(path),
                     line=line_no,
                     flag_key=flag_key,
                     matched_pattern=pattern.pattern[:60] + "...",
@@ -172,7 +191,7 @@ def scan_file(path: Path) -> list[FlagReference]:
                 continue
             refs.append(
                 FlagReference(
-                    path=str(path),
+                    path=_rel(path),
                     line=line_no,
                     flag_key=flag_key,
                     matched_pattern=f"constant {const_name}",
@@ -183,17 +202,28 @@ def scan_file(path: Path) -> list[FlagReference]:
     return refs
 
 
-def scan_codebase(root: Path) -> list[FlagReference]:
-    """Walk a directory and scan all relevant files."""
+def scan_codebase(root: Path) -> tuple[list[FlagReference], int]:
+    """Scan a file or directory. Returns (de-duplicated references, files scanned)."""
     all_refs: list[FlagReference] = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if not should_skip_dir(d)]
-        for fn in filenames:
-            ext = Path(fn).suffix
-            if ext in SCAN_EXTENSIONS:
-                refs = scan_file(Path(dirpath) / fn)
-                all_refs.extend(refs)
-    return all_refs
+    files = 0
+    if root.is_file():
+        candidates = [root] if root.suffix in SCAN_EXTENSIONS else []
+    else:
+        candidates = []
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if not should_skip_dir(d)]
+            candidates += [Path(dirpath) / fn for fn in filenames if Path(fn).suffix in SCAN_EXTENSIONS]
+    for c in candidates:
+        files += 1
+        all_refs.extend(scan_file(c))
+    seen: set[tuple[str, int, str]] = set()
+    unique: list[FlagReference] = []
+    for r in all_refs:
+        k = (r.path, r.line, r.flag_key)
+        if k not in seen:
+            seen.add(k)
+            unique.append(r)
+    return unique, files
 
 
 def load_flag_export(export_path: Path) -> list[dict[str, Any]]:
@@ -204,15 +234,17 @@ def load_flag_export(export_path: Path) -> list[dict[str, Any]]:
     - [...] (bare list)
     Each item should have at minimum: key/name, value/state, optionally type/tags/owner/lastModified.
     """
-    data = json.loads(export_path.read_text())
+    data = json.loads(export_path.read_text(encoding="utf-8"))
     if isinstance(data, list):
         return data
-    for key in ("flags", "items", "features", "data", "results"):
-        if isinstance(data.get(key), list):
-            return data[key]
-    raise ValueError(f"Could not find flag list in export. Tried keys: flags, items, features, data, results.")
+    if isinstance(data, dict):
+        for key in ("flags", "items", "features", "data", "results"):
+            if isinstance(data.get(key), list):
+                return data[key]
+    raise ValueError("could not find a flag list in the export (tried a bare list and the keys flags, items, features, data, results)")
 
 
+HAVE_EXPORT = False  # set when --flag-export is given; orphan checks need it
 AS_OF: datetime | None = None  # set by --as-of so ages are reproducible
 
 
@@ -265,6 +297,28 @@ def normalize_flag_record(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _value_state(value: str) -> str:
+    """Return 'on', 'off', 'partial' or 'unknown' for a control-plane value."""
+    v = value.strip().lower().rstrip("%")
+    if v in ("true", "on", "enabled"):
+        return "on"
+    if v in ("false", "off", "disabled"):
+        return "off"
+    try:
+        n = float(v)
+    except ValueError:
+        return "unknown"
+    if n == 100 or (value.strip().lower() == "1"):
+        return "on"
+    if n == 0:
+        return "off"
+    return "partial"
+
+
+STALE_DAYS = 30        # heuristic: a release flag untouched at 0/100% this long is stranded
+CONFIG_DAYS = 180      # heuristic: a non-ops flag unchanged this long is configuration
+
+
 def categorize(record: FlagRecord) -> tuple[str, str, str]:
     """
     Return (category, recommendation, removal_complexity).
@@ -272,38 +326,39 @@ def categorize(record: FlagRecord) -> tuple[str, str, str]:
     Categories:
       dead_unreferenced — in control plane, not in code
       orphan_reference  — in code, not in control plane
-      stranded_at_0     — value=off/0% for > 30 days
-      stranded_at_100   — value=on/100% for > 30 days
-      permanent_should_be_config — same value > 180 days, not a kill switch
-      ghost_owner       — owner left or empty
+      stranded_at_0     — release flag off/0% for > 30 days (heuristic)
+      stranded_at_100   — release flag on/100% for > 30 days (heuristic)
+      permanent_should_be_config — non-ops flag unchanged > 180 days (heuristic)
+      ghost_owner       — in control plane with no owner recorded
       active_healthy    — everything else
     """
     in_code = bool(record.code_references)
     in_cp = record.in_control_plane
-    days = record.days_at_current_value or 0
-    value = record.current_value_prod.lower()
+    days = record.days_at_current_value
+    state = _value_state(record.current_value_prod)
     type_ = record.type_declared.lower()
+    k = record.key
 
     if in_cp and not in_code:
-        return ("dead_unreferenced", "Delete from control plane immediately — no code references.", "trivial")
+        return ("dead_unreferenced", f"Delete `{k}` in the flag console: no code reads it.", "trivial")
+
+    if in_code and not in_cp and not HAVE_EXPORT:
+        return ("active_healthy", "No flag export given, so this read cannot be checked against the control plane.", "n/a")
 
     if in_code and not in_cp:
-        return ("orphan_reference", "Code reads a flag that doesn't exist in control plane — using default. Investigate.", "low")
+        loc = record.code_references[0]
+        return ("orphan_reference", f"`{k}` ({loc['path']}:{loc['line']}) is read in code but missing from the export, so it serves its default. Create it in the console or fix the key.", "low")
 
-    is_at_100 = value in ("true", "1", "100", "100%", "on", "enabled") or "100" in value
-    is_at_0 = value in ("false", "0", "0%", "off", "disabled") or value == "0"
+    if days is not None:
+        if type_ == "release" and state == "on" and days > STALE_DAYS:
+            return ("stranded_at_100", f"Release flag `{k}` at 100% for {days} days (> {STALE_DAYS}, heuristic). Delete the flag and keep the enabled branch at the reads listed below.", "medium")
+        if type_ == "release" and state == "off" and days > STALE_DAYS:
+            return ("stranded_at_0", f"Release flag `{k}` at 0% for {days} days (> {STALE_DAYS}, heuristic). Ship it with a ramp or delete flag and code.", "low")
+        if type_ != "ops" and days > CONFIG_DAYS:
+            return ("permanent_should_be_config", f"`{k}` ({type_}) unchanged {days} days (> {CONFIG_DAYS}, heuristic). Move the value to config or entitlements and delete the flag.", "medium")
 
-    if type_ == "release" and is_at_100 and days > 30:
-        return ("stranded_at_100", f"Release flag at 100% for {days} days. Remove flag + dead branch.", "medium")
-
-    if type_ == "release" and is_at_0 and days > 30:
-        return ("stranded_at_0", f"Release flag at 0% for {days} days. Either ship or kill.", "low")
-
-    if type_ != "ops" and days > 180:
-        return ("permanent_should_be_config", f"Same value for {days} days, not an ops flag. Move to config system.", "medium")
-
-    if record.owner_status == "ghost":
-        return ("ghost_owner", "Owner no longer at the company. Reassign or remove.", "low")
+    if not record.owner.strip():
+        return ("ghost_owner", f"`{k}` has no owner in the export. Set an owner in the flag console.", "low")
 
     return ("active_healthy", "Active and healthy. No action.", "n/a")
 
@@ -314,9 +369,18 @@ def build_records(
     owner_filter: str | None,
 ) -> dict[str, FlagRecord]:
     by_key: dict[str, FlagRecord] = {}
+    other_owner_keys: set[str] = set()
+    if flag_export and owner_filter:
+        for raw in flag_export:
+            if isinstance(raw, dict):
+                n = normalize_flag_record(raw)
+                if n["key"] and n["owner"] != owner_filter:
+                    other_owner_keys.add(n["key"])
 
     # Code references first
     for ref in code_refs:
+        if ref.flag_key in other_owner_keys:
+            continue
         rec = by_key.setdefault(ref.flag_key, FlagRecord(key=ref.flag_key))
         rec.in_code = True
         rec.code_references.append(
@@ -326,6 +390,8 @@ def build_records(
     # Then control-plane records
     if flag_export:
         for raw in flag_export:
+            if not isinstance(raw, dict):
+                continue
             norm = normalize_flag_record(raw)
             if owner_filter and norm["owner"] != owner_filter:
                 continue
@@ -346,17 +412,34 @@ def build_records(
     return by_key
 
 
-def render_json(records: dict[str, FlagRecord], include_active: bool) -> str:
-    items = [r for r in records.values() if include_active or r.category != "active_healthy"]
-    summary = build_summary(records)
-    out = {
-        "summary": summary,
-        "flags": [asdict(r) for r in sorted(items, key=lambda r: (r.category, r.key))],
-    }
-    return json.dumps(out, indent=2, default=str)
+PRIORITY = ["dead_unreferenced", "stranded_at_100", "stranded_at_0",
+            "permanent_should_be_config", "ghost_owner", "orphan_reference"]
 
 
-def build_summary(records: dict[str, FlagRecord]) -> dict[str, Any]:
+def debt_items(records: dict[str, FlagRecord]) -> list[FlagRecord]:
+    return sorted((r for r in records.values() if r.category != "active_healthy"),
+                  key=lambda r: (PRIORITY.index(r.category) if r.category in PRIORITY else 99, r.key))
+
+
+def verdict(records: dict[str, FlagRecord]) -> str:
+    n = len(debt_items(records))
+    return f"FIX {n} flag{'s' if n != 1 else ''} with debt" if n else "PASS: no flag debt found"
+
+
+def next_actions(records: dict[str, FlagRecord]) -> list[str]:
+    """At most three actions, one per category, highest-priority category first."""
+    out: list[str] = []
+    for cat in PRIORITY:
+        items = [r for r in debt_items(records) if r.category == cat]
+        if items:
+            keys = ", ".join(f"`{r.key}`" for r in items[:3])
+            out.append(f"{cat} ({len(items)}): {items[0].recommendation} Flags: {keys}.")
+        if len(out) == 3:
+            break
+    return out
+
+
+def build_summary(records: dict[str, FlagRecord], info: dict[str, Any]) -> dict[str, Any]:
     by_cat: dict[str, int] = {}
     for r in records.values():
         by_cat[r.category] = by_cat.get(r.category, 0) + 1
@@ -367,169 +450,177 @@ def build_summary(records: dict[str, FlagRecord]) -> dict[str, Any]:
         "by_category": by_cat,
         "recommended_immediate_removals": by_cat.get("dead_unreferenced", 0),
         "recommended_after_review": (
-            by_cat.get("stranded_at_100", 0)
-            + by_cat.get("stranded_at_0", 0)
-            + by_cat.get("permanent_should_be_config", 0)
-            + by_cat.get("ghost_owner", 0)
+            by_cat.get("stranded_at_100", 0) + by_cat.get("stranded_at_0", 0)
+            + by_cat.get("permanent_should_be_config", 0) + by_cat.get("ghost_owner", 0)
         ),
-        "audit_run_at": datetime.now(timezone.utc).isoformat(),
+        "flags_with_unknown_age": sum(1 for r in records.values() if r.in_control_plane and r.days_at_current_value is None),
+        "read": info,
     }
 
 
-def render_markdown(records: dict[str, FlagRecord], include_active: bool) -> str:
-    summary = build_summary(records)
-    out: list[str] = ["# Feature Flag Audit Report", ""]
-    out.append(f"_Generated: {summary['audit_run_at']}_")
-    out.append("")
-    out.append("## Summary")
-    out.append("")
+def read_line(info: dict[str, Any]) -> str:
+    parts = [f"{info['files_scanned']} source file(s) scanned, {info['code_references']} flag read(s) found"]
+    if info.get("export_entries") is not None:
+        parts.append(f"{info['export_entries']} export entr{'y' if info['export_entries'] == 1 else 'ies'} read"
+                     + (f", {info['export_unusable']} unusable (not an object or no key)" if info["export_unusable"] else ""))
+    else:
+        parts.append("no flag export given (dead and stranded checks skipped)")
+    return "; ".join(parts)
+
+
+def render_json(records, include_active, info) -> str:
+    items = [r for r in records.values() if include_active or r.category != "active_healthy"]
+    items.sort(key=lambda r: (r.category, r.key))
+    out = {
+        "verdict": verdict(records),
+        "summary": build_summary(records, info),
+        "next_actions": next_actions(records),
+        "flags": [asdict(r) for r in items],
+    }
+    return json.dumps(out, indent=2, default=str)
+
+
+def render_markdown(records, include_active, info) -> str:
+    summary = build_summary(records, info)
+    out: list[str] = ["# Feature Flag Audit Report", "", f"_Read: {read_line(info)}._", "", "## Summary", ""]
     out.append(f"- **Total flags tracked**: {summary['total_flags']}")
     out.append(f"- **Flags in code**: {summary['flags_in_code']}")
     out.append(f"- **Flags in control plane**: {summary['flags_in_control_plane']}")
     out.append(f"- **Immediate removals (zero risk)**: {summary['recommended_immediate_removals']}")
     out.append(f"- **Removals after review**: {summary['recommended_after_review']}")
-    out.append("")
-    out.append("### By category")
-    out.append("")
-    out.append("| Category | Count |")
-    out.append("|----------|-------|")
+    if summary["flags_with_unknown_age"]:
+        out.append(f"- **Age unknown (no lastModified in export)**: {summary['flags_with_unknown_age']}; stale checks skipped for these")
+    out += ["", "### By category", "", "| Category | Count |", "|----------|-------|"]
     for cat, n in sorted(summary["by_category"].items(), key=lambda kv: -kv[1]):
         out.append(f"| {cat} | {n} |")
     out.append("")
-
     items = [r for r in records.values() if include_active or r.category != "active_healthy"]
-    if not items:
-        out.append("_No debt to report._")
-        return "\n".join(out)
-
-    out.append("## Debt items")
-    out.append("")
-    for cat in [
-        "dead_unreferenced",
-        "stranded_at_100",
-        "stranded_at_0",
-        "permanent_should_be_config",
-        "ghost_owner",
-        "orphan_reference",
-    ]:
-        cat_items = [r for r in items if r.category == cat]
-        if not cat_items:
-            continue
-        out.append(f"### {cat} ({len(cat_items)})")
-        out.append("")
-        out.append("| Flag | Type | Owner | Current | Days | Refs | Recommendation |")
-        out.append("|------|------|-------|---------|------|------|----------------|")
-        for r in sorted(cat_items, key=lambda r: r.key):
-            refs = len(r.code_references)
-            owner = r.owner[:30] or "—"
-            cur = (r.current_value_prod or "—")[:15]
-            days = str(r.days_at_current_value) if r.days_at_current_value is not None else "—"
-            out.append(f"| `{r.key}` | {r.type_declared} | {owner} | {cur} | {days} | {refs} | {r.recommendation[:80]} |")
-        out.append("")
-
-    if include_active:
-        active = [r for r in items if r.category == "active_healthy"]
-        if active:
-            out.append(f"### active_healthy ({len(active)})")
+    if items:
+        out += ["## Debt items", ""]
+        for cat in PRIORITY + (["active_healthy"] if include_active else []):
+            cat_items = sorted((r for r in items if r.category == cat), key=lambda r: r.key)
+            if not cat_items:
+                continue
+            out += [f"### {cat} ({len(cat_items)})", "",
+                    "| Flag | Type | Owner | Current | Days | Refs | Fix |",
+                    "|------|------|-------|---------|------|------|-----|"]
+            for r in cat_items:
+                days = str(r.days_at_current_value) if r.days_at_current_value is not None else "unknown"
+                out.append(f"| `{r.key}` | {r.type_declared} | {r.owner[:30] or 'none'} | {r.current_value_prod[:15]} | {days} | {len(r.code_references)} | {r.recommendation} |")
             out.append("")
-            for r in sorted(active, key=lambda r: r.key):
-                out.append(f"- `{r.key}` ({r.type_declared}, owner: {r.owner or '—'})")
-            out.append("")
-
+    acts = next_actions(records)
+    if acts:
+        out += ["## Next actions", ""] + [f"{i}. {a}" for i, a in enumerate(acts, 1)] + [""]
+    out.append(verdict(records))
     return "\n".join(out)
 
 
-def render_human(records: dict[str, FlagRecord], include_active: bool) -> str:
-    summary = build_summary(records)
-    lines: list[str] = []
-    lines.append("=" * 60)
-    lines.append("FEATURE FLAG AUDIT REPORT")
-    lines.append("=" * 60)
-    lines.append(f"Generated: {summary['audit_run_at']}")
-    lines.append("")
-    lines.append(f"Total flags:                  {summary['total_flags']}")
-    lines.append(f"In code:                      {summary['flags_in_code']}")
-    lines.append(f"In control plane:             {summary['flags_in_control_plane']}")
-    lines.append(f"Immediate removal candidates: {summary['recommended_immediate_removals']}")
-    lines.append(f"After-review candidates:      {summary['recommended_after_review']}")
-    lines.append("")
-    lines.append("By category:")
+def render_text(records, include_active, info) -> str:
+    summary = build_summary(records, info)
+    lines = ["FEATURE FLAG AUDIT", "=" * 60, f"Read: {read_line(info)}", "",
+             f"Total flags:                  {summary['total_flags']}",
+             f"In code:                      {summary['flags_in_code']}",
+             f"In control plane:             {summary['flags_in_control_plane']}",
+             f"Immediate removal candidates: {summary['recommended_immediate_removals']}",
+             f"After-review candidates:      {summary['recommended_after_review']}"]
+    if summary["flags_with_unknown_age"]:
+        lines.append(f"Age unknown:                  {summary['flags_with_unknown_age']} (stale checks skipped)")
+    lines += ["", "By category:"]
     for cat, n in sorted(summary["by_category"].items(), key=lambda kv: -kv[1]):
         lines.append(f"  {cat:<35} {n}")
-    lines.append("")
-
     items = [r for r in records.values() if include_active or r.category != "active_healthy"]
-    if not items:
-        lines.append("No debt items to report.")
-        return "\n".join(lines)
-
-    lines.append("-" * 60)
-    lines.append("DEBT ITEMS")
-    lines.append("-" * 60)
-    for r in sorted(items, key=lambda r: (r.category, r.key)):
-        lines.append(f"\n[{r.category}] {r.key}")
-        lines.append(f"  Type:        {r.type_declared}")
-        lines.append(f"  Owner:       {r.owner or '—'}")
-        lines.append(f"  Value(prod): {r.current_value_prod}")
-        lines.append(f"  Days at val: {r.days_at_current_value or '—'}")
-        lines.append(f"  Refs:        {len(r.code_references)}")
-        lines.append(f"  Action:      {r.recommendation}")
-        lines.append(f"  Complexity:  {r.removal_complexity}")
-        if r.code_references:
-            for ref in r.code_references[:3]:
-                lines.append(f"    @ {ref['path']}:{ref['line']}  {ref['snippet'][:80]}")
-            if len(r.code_references) > 3:
-                lines.append(f"    ... and {len(r.code_references) - 3} more refs")
+    items.sort(key=lambda r: (PRIORITY.index(r.category) if r.category in PRIORITY else 99, r.key))
+    for r in items:
+        days = r.days_at_current_value if r.days_at_current_value is not None else "unknown"
+        lines += [f"\n[{r.category}] {r.key}",
+                  f"  Type: {r.type_declared}   Owner: {r.owner or 'none'}   Value(prod): {r.current_value_prod}   Days at value: {days}",
+                  f"  Fix:  {r.recommendation}"]
+        for ref in r.code_references[:3]:
+            lines.append(f"    @ {ref['path']}:{ref['line']}  {ref['snippet'][:80]}")
+        if len(r.code_references) > 3:
+            lines.append(f"    ... and {len(r.code_references) - 3} more reads")
+    acts = next_actions(records)
+    if acts:
+        lines += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(acts, 1)]
+    lines += ["", verdict(records)]
     return "\n".join(lines)
+
+
+def fail(msg: str) -> int:
+    print(f"error: {msg}", file=sys.stderr)
+    return 2
 
 
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
+    if args.format == "human":
+        args.format = "text"
 
     for extra in args.pattern:
         try:
-            SDK_CALL_PATTERNS.append(re.compile(extra))
+            pat = re.compile(extra)
         except re.error as exc:
-            print(f"error: invalid --pattern {extra!r}: {exc}", file=sys.stderr)
-            return 2
+            return fail(f"invalid --pattern {extra!r}: {exc}")
+        if pat.groups < 1:
+            return fail(f"--pattern {extra!r} needs a capture group for the flag key")
+        SDK_CALL_PATTERNS.append(pat)
     global AS_OF
     if args.as_of:
         try:
             AS_OF = datetime.fromisoformat(args.as_of).replace(tzinfo=timezone.utc)
         except ValueError:
-            print(f"error: invalid --as-of {args.as_of!r} (use YYYY-MM-DD)", file=sys.stderr)
-            return 2
+            return fail(f"invalid --as-of {args.as_of!r} (use YYYY-MM-DD)")
+    if not args.path.strip():
+        return fail("--path is empty; give a source file or directory")
     root = Path(args.path).resolve()
     if not root.exists():
-        print(f"error: path not found: {root}", file=sys.stderr)
-        return 2
+        return fail(f"path not found: {root}")
 
-    code_refs = scan_codebase(root)
+    code_refs, files = scan_codebase(root)
 
     flag_export = None
+    export_unusable = 0
     if args.flag_export:
         try:
             flag_export = load_flag_export(Path(args.flag_export))
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
-            print(f"error: failed to load flag export: {exc}", file=sys.stderr)
-            return 2
+        except (OSError, ValueError, UnicodeDecodeError) as exc:  # JSONDecodeError is a ValueError
+            return fail(f"cannot read flag export {args.flag_export}: {exc}")
+        usable = [r for r in flag_export if isinstance(r, dict) and normalize_flag_record(r)["key"]]
+        export_unusable = len(flag_export) - len(usable)
+        if not usable:
+            return fail(f"flag export {args.flag_export} has no entries with a key")
+        if args.owner_team and not any(normalize_flag_record(r)["owner"] == args.owner_team for r in usable):
+            return fail(f"no export entry has owner {args.owner_team!r}")
+    elif files == 0:
+        return fail(f"no source files with a known extension under {root} and no --flag-export: nothing to audit")
 
+    info = {"files_scanned": files, "code_references": len(code_refs),
+            "export_entries": len(flag_export) if flag_export is not None else None,
+            "export_unusable": export_unusable}
+    if not code_refs and flag_export is None:
+        return fail(f"scanned {files} file(s) and found no flag reads; pass --pattern for your SDK or --flag-export")
+
+    global HAVE_EXPORT
+    HAVE_EXPORT = flag_export is not None
     records = build_records(code_refs, flag_export, args.owner_team)
 
     if args.format == "json":
-        out = render_json(records, args.include_active)
+        out = render_json(records, args.include_active, info)
     elif args.format == "markdown":
-        out = render_markdown(records, args.include_active)
+        out = render_markdown(records, args.include_active, info)
     else:
-        out = render_human(records, args.include_active)
+        out = render_text(records, args.include_active, info)
 
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out, encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
+        print(verdict(records))
     else:
         print(out)
 
-    return 0
+    return 1 if debt_items(records) else 0
 
 
 if __name__ == "__main__":

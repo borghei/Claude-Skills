@@ -1,10 +1,16 @@
 {
+  "verdict": "PASS",
   "rfp_info": {
     "rfp_name": "Enterprise Data Analytics Platform RFP",
     "customer": "Acme Financial Services",
     "due_date": "2026-03-15",
-    "strategic_value": "high",
-    "deal_value": "$450,000 ARR"
+    "deal_value": "$450,000 ARR",
+    "strategic_value": "high"
+  },
+  "read": {
+    "requirements_in_file": 21,
+    "scored": 21,
+    "unreadable": 0
   },
   "coverage_summary": {
     "overall_coverage_percentage": 84.5,
@@ -82,14 +88,15 @@
   },
   "bid_recommendation": {
     "decision": "BID",
-    "confidence": "high",
     "overall_coverage_percentage": 84.5,
     "must_have_gaps": 0,
     "strategic_value": "high",
     "reasons": [
-      "Coverage score 84.5% exceeds 70% threshold"
-    ]
+      "coverage 84.5% meets the 70% threshold"
+    ],
+    "basis": "internal heuristic thresholds, not an external benchmark"
   },
+  "findings": [],
   "gap_analysis": [
     {
       "id": "R-004",
@@ -99,7 +106,8 @@
       "coverage_status": "partial",
       "severity": "high",
       "effort_hours": 16,
-      "mitigation": "Document supported CDC sources; provide configuration guide for non-standard sources"
+      "rule": "should-have requirement scored partial (50% credit, weight 2x)",
+      "fix": "Document supported CDC sources; provide configuration guide for non-standard sources"
     },
     {
       "id": "R-007",
@@ -109,7 +117,8 @@
       "coverage_status": "planned",
       "severity": "high",
       "effort_hours": 24,
-      "mitigation": "Share roadmap timeline; offer guided query builder as interim solution"
+      "rule": "should-have requirement scored planned (25% credit, weight 2x)",
+      "fix": "Share roadmap timeline; offer guided query builder as interim solution"
     },
     {
       "id": "R-012",
@@ -119,7 +128,8 @@
       "coverage_status": "gap",
       "severity": "high",
       "effort_hours": 40,
-      "mitigation": "Evaluate HIPAA certification timeline with compliance team; consider data masking as interim"
+      "rule": "should-have requirement scored gap (0% credit, weight 2x)",
+      "fix": "Evaluate HIPAA certification timeline with compliance team; consider data masking as interim"
     },
     {
       "id": "R-015",
@@ -129,7 +139,8 @@
       "coverage_status": "partial",
       "severity": "high",
       "effort_hours": 20,
-      "mitigation": "Confirm customer region requirements; provide APAC beta access if needed"
+      "rule": "should-have requirement scored partial (50% credit, weight 2x)",
+      "fix": "Confirm customer region requirements; provide APAC beta access if needed"
     },
     {
       "id": "R-008",
@@ -139,7 +150,8 @@
       "coverage_status": "partial",
       "severity": "low",
       "effort_hours": 20,
-      "mitigation": "Demonstrate Python integration for custom models; provide example notebooks"
+      "rule": "nice-to-have requirement scored partial (50% credit, weight 1x)",
+      "fix": "Demonstrate Python integration for custom models; provide example notebooks"
     },
     {
       "id": "R-018",
@@ -149,7 +161,8 @@
       "coverage_status": "planned",
       "severity": "low",
       "effort_hours": 30,
-      "mitigation": "Current API extensibility covers most use cases; plugin framework will expand options"
+      "rule": "nice-to-have requirement scored planned (25% credit, weight 1x)",
+      "fix": "Current API extensibility covers most use cases; plugin framework will expand options"
     },
     {
       "id": "R-021",
@@ -159,15 +172,16 @@
       "coverage_status": "gap",
       "severity": "low",
       "effort_hours": 80,
-      "mitigation": "Position cloud-first architecture benefits; offer VPC deployment as alternative"
+      "rule": "nice-to-have requirement scored gap (0% credit, weight 1x)",
+      "fix": "Position cloud-first architecture benefits; offer VPC deployment as alternative"
     }
   ],
   "risk_assessment": [
     {
-      "risk": "High customization effort",
+      "risk": "Customization effort",
       "impact": "high",
-      "description": "230 hours estimated for non-full requirements",
-      "mitigation": "Evaluate resource availability and timeline feasibility before committing"
+      "description": "230h estimated across non-full requirements (thresholds 80h / 200h are heuristics)",
+      "mitigation": "Confirm engineering capacity against the delivery date before committing."
     }
   ],
   "effort_estimate": {
@@ -175,6 +189,8 @@
     "gap_closure_hours": 230,
     "full_coverage_hours": 64
   },
+  "next_actions": [],
+  "compliance_matrix_markdown": "| ID | Requirement | Priority | Response | Notes |\n|---|---|---|---|---|\n| R-001 | Real-time data ingestion from multiple sources (APIs, databases, streaming) | must-have | Compliant | Native connectors for 200+ data sources |\n| R-002 | Support for SQL and NoSQL data sources | must-have | Compliant | Supports PostgreSQL, MySQL, MongoDB, Cassandra, and more |\n| R-003 | Automated ETL pipeline creation with visual designer | should-have | Compliant | Drag-and-drop pipeline builder included |\n| R-004 | Change data capture (CDC) for real-time sync | should-have | Partially compliant | CDC supported for major databases; some require custom configuration |\n| R-005 | Interactive dashboard creation with drag-and-drop | must-have | Compliant | Full drag-and-drop dashboard builder with 50+ chart types |\n| R-006 | Embedded analytics with white-labeling support | must-have | Compliant | Full embedding SDK with CSS customization |\n| R-007 | Natural language query interface for business users | should-have | Roadmap | NLQ feature on roadmap for Q3 2026 |\n| R-008 | Predictive analytics and ML model integration | nice-to-have | Partially compliant | Python/R integration available; no built-in ML models |\n| R-009 | Role-based access control (RBAC) with row-level security | must-have | Compliant | Granular RBAC with row-level and column-level security |\n| R-010 | SOC 2 Type II certification | must-have | Compliant | Current SOC 2 Type II report available upon NDA |\n| R-011 | Data encryption at rest and in transit (AES-256, TLS 1.3) | must-have | Compliant | AES-256 at rest, TLS 1.3 in transit, customer-managed keys supported |\n| R-012 | HIPAA compliance for healthcare data handling | should-have | Non-compliant | HIPAA BAA not currently offered |\n| R-013 | Horizontal scaling to handle 10B+ rows | must-have | Compliant | Distributed query engine scales to 50B+ rows |\n| R-014 | Sub-second query response for cached dashboards | must-have | Compliant | Intelligent caching layer with <500ms p95 for cached queries |\n| R-015 | Multi-region deployment with data residency controls | should-have | Partially compliant | US and EU regions available; APAC region in beta |\n| R-016 | RESTful API with comprehensive documentation | must-have | Compliant | Full REST API with OpenAPI spec and interactive documentation |\n| R-017 | Webhook support for event-driven workflows | should-have | Compliant | Webhook support for 30+ event types |\n| R-018 | Custom plugin/extension framework | nice-to-have | Roadmap | Plugin framework on roadmap for Q4 2026 |\n| R-019 | 24/7 enterprise support with 1-hour critical response time | must-have | Compliant | Premium support tier includes 24/7 coverage with 30-min critical response SLA |\n| R-020 | Dedicated customer success manager | should-have | Compliant | Included in Enterprise tier |\n| R-021 | On-premise deployment option | nice-to-have | Non-compliant | Cloud-only platform; no on-premise offering |",
   "requirements_detail": [
     {
       "id": "R-001",

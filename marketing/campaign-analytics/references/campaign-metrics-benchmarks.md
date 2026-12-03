@@ -2,6 +2,8 @@
 
 Industry benchmark reference for marketing campaign performance metrics. Use these benchmarks to contextualize your campaign results, identify underperformance, and set realistic targets.
 
+> Note: the ranges below are unsourced rule-of-thumb heuristics, not citations. `campaign_roi_calculator.py` does not apply them; set your own `targets` instead.
+
 ---
 
 ## How to Use This Reference

@@ -12,7 +12,7 @@ git log --oneline v1.0.0..HEAD | python changelog_generator.py --version 1.1.0 -
 git log --oneline v1.0.0..HEAD | python version_bumper.py --current-version 1.0.0 --analysis
 
 # Assess release readiness
-python release_planner.py --input release-plan.json --include-checklist --include-rollback
+python3 release_planner.py --input release-plan.json --include-checklist --include-rollback
 ```
 
 ---
@@ -41,7 +41,7 @@ git log --oneline v1.2.0..HEAD | python changelog_generator.py \
 5. **Validation checkpoint:** Readiness score >80%; zero blocking issues; rollback runbook generated with time estimates
 
 ```bash
-python release_planner.py --input release-plan.json \
+python3 release_planner.py --input release-plan.json \
   --output-format json --include-checklist --include-communication --include-rollback
 ```
 
@@ -121,7 +121,7 @@ Pre-release progression: `alpha.N` -> `beta.1` -> `rc.1` -> stable release.
 **Usage:**
 ```bash
 git log --oneline v1.0.0..HEAD | python changelog_generator.py
-python changelog_generator.py --input commits.txt --version 2.0.0 --format json
+python3 changelog_generator.py --input commits.txt --version 2.0.0 --format json
 cat commits.json | python changelog_generator.py --input-format json --summary
 ```
 
@@ -162,7 +162,7 @@ git log --oneline v1.2.0..HEAD | python changelog_generator.py \
 **Usage:**
 ```bash
 git log --oneline v1.2.0..HEAD | python version_bumper.py --current-version 1.2.0
-python version_bumper.py -c 2.0.0-beta.3 -i commits.json --input-format json --prerelease rc
+python3 version_bumper.py -c 2.0.0-beta.3 -i commits.json --input-format json --prerelease rc
 git log --oneline v1.0.0..HEAD | python version_bumper.py -c 1.0.0 -f json --analysis --include-commands
 ```
 
@@ -205,9 +205,9 @@ git log --oneline v2.1.0..HEAD | python version_bumper.py \
 
 **Usage:**
 ```bash
-python release_planner.py --input release-plan.json
-python release_planner.py -i plan.json -f json --include-checklist --include-rollback
-python release_planner.py -i plan.json -f markdown --include-checklist --include-communication --include-rollback
+python3 release_planner.py --input release-plan.json
+python3 release_planner.py -i plan.json -f json --include-checklist --include-rollback
+python3 release_planner.py -i plan.json -f markdown --include-checklist --include-communication --include-rollback
 ```
 
 **Flags/Parameters:**
@@ -225,7 +225,7 @@ python release_planner.py -i plan.json -f markdown --include-checklist --include
 
 **Example:**
 ```bash
-python release_planner.py \
+python3 release_planner.py \
   --input release-plan.json \
   --output-format json \
   --output readiness-report.json \

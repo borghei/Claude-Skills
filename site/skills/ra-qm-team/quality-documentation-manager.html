@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quality Documentation Manager - Claude Skills</title>
-  <meta name="description" content="Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and elect">
+  <meta name="description" content="Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document&#x27;s metadata JSON. Use when setting up or auditing do">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/quality-documentation-manager.html">
   <meta property="og:title" content="Quality Documentation Manager - Claude Skills">
-  <meta property="og:description" content="Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and elect">
+  <meta property="og:description" content="Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document&#x27;s metadata JSON. Use when setting up or auditing do">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/quality-documentation-manager.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Quality Documentation Manager", "description": "Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and electronic signature compliance.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/quality-documentation-manager.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Quality Documentation Manager", "description": "Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document's metadata JSON. Use when setting up or auditing document control, validating a document record before release, or checking review dates, approvals, change history and e-signature controls.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/quality-documentation-manager.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Quality Documentation Manager</h1>
-    <p class="page-subtitle">Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and electronic signature compliance.</p>
+    <p class="page-subtitle">Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document&#x27;s metadata JSON. Use when setting up or auditing document control, validating a document record before release, or checking review dates, approvals, change history and e-signature controls.</p>
     <div class="badge-bar"><span class="badge badge-domain">Compliance</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">document-control</span><span class="tag">21-cfr-part-11</span><span class="tag">electronic-signatures</span><span class="tag">sop</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Quality Documentation Manager (Compliance domain).
 
-Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and electronic signature compliance.
+Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document&#x27;s metadata JSON. Use when setting up or auditing document control, validating a document record before release, or checking review dates, approvals, change history and e-signature controls.
 
 Document control system design and management for ISO 13485-compliant quality management systems, including numbering conventions, approval workflows, change control, and electronic record compliance. - [Document Control Workflow](#document-control-workflow) - [Document Numbering System](#document-n
 
@@ -410,6 +412,7 @@ Document control system design and management for ISO 13485-compliant quality ma
 - | TF | Template/Form | Controlled forms |
 - - Compliance checklist and gap assessment template
 - | Forms/Templates | Every 3 years |
+- | `--sample` | Print a JSON input template and exit 0 |
 
 ## How to Help
 When the user asks for help in this domain:
@@ -429,7 +432,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Quality Documentation Manager (Compliance domain).
 
-Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and electronic signature compliance.
+Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document&#x27;s metadata JSON. Use when setting up or auditing document control, validating a document record before release, or checking review dates, approvals, change history and e-signature controls.
 
 Document control system design and management for ISO 13485-compliant quality management systems, including numbering conventions, approval workflows, change control, and electronic record compliance. - [Document Control Workflow](#document-control-workflow) - [Document Numbering System](#document-n
 
@@ -446,6 +449,7 @@ Document control system design and management for ISO 13485-compliant quality ma
 - | TF | Template/Form | Controlled forms |
 - - Compliance checklist and gap assessment template
 - | Forms/Templates | Every 3 years |
+- | `--sample` | Print a JSON input template and exit 0 |
 
 ## How to Help
 When the user asks for help in this domain:
@@ -798,50 +802,51 @@ See `references/21cfr11-compliance-guide.md` for detailed compliance requirement
 ### Document Validator
 
 ```bash
-# Validate document metadata
-python scripts/document_validator.py --doc document.json
-
-# Interactive validation mode
-python scripts/document_validator.py --interactive
-
-# JSON output for integration
-python scripts/document_validator.py --doc document.json --output json
-
-# Generate sample document JSON
-python scripts/document_validator.py --sample &gt; sample_doc.json
+python3 scripts/document_validator.py assets/flawed_document.json
+python3 scripts/document_validator.py assets/flawed_document.json --format json
+python3 scripts/document_validator.py --sample &gt; my_doc.json   # input template to edit
+python3 scripts/document_validator.py --interactive            # answer prompts
 ```
 
-Validates:
-- Document numbering convention compliance
-- Title and status requirements
-- Date validation (effective, review due)
-- Approval requirements by document type
-- Change history completeness
-- 21 CFR Part 11 controls (audit trail, signatures)
+Input is one JSON object (fields: `number`, `title`, `doc_type`, `revision`, `status`,
+`effective_date`, `review_date`, `approval_date`, `author`, `approver`, `change_history`,
+`has_audit_trail`, `has_electronic_signature`, `signature_components`). Dates are `YYYY-MM-DD`.
+Missing fields are reported as missing, never defaulted. Unknown fields are listed as ignored.
 
-### Sample Document Input
+Checks: numbering and prefix vs `doc_type`; title; status lifecycle; effective/approval/review
+dates (overdue, upcoming, ordering); author/approver (independent approver); change history
+(complete entries, last entry matches `revision`); Part 11 audit trail (11.10(e)) and
+e-signature components (11.200(a)). Thresholds not tied to a regulation (title length,
+30-day review window, 2-year suggested cycle) are internal heuristics and labelled so.
 
-```json
-{
-  &quot;number&quot;: &quot;SOP-02-001&quot;,
-  &quot;title&quot;: &quot;Document Control Procedure&quot;,
-  &quot;doc_type&quot;: &quot;SOP&quot;,
-  &quot;revision&quot;: &quot;03&quot;,
-  &quot;status&quot;: &quot;Effective&quot;,
-  &quot;effective_date&quot;: &quot;2024-01-15&quot;,
-  &quot;review_date&quot;: &quot;2025-01-15&quot;,
-  &quot;author&quot;: &quot;J. Smith&quot;,
-  &quot;approver&quot;: &quot;M. Jones&quot;,
-  &quot;change_history&quot;: [
-    {&quot;revision&quot;: &quot;01&quot;, &quot;date&quot;: &quot;2022-01-01&quot;, &quot;description&quot;: &quot;Initial release&quot;},
-    {&quot;revision&quot;: &quot;02&quot;, &quot;date&quot;: &quot;2023-01-15&quot;, &quot;description&quot;: &quot;Updated workflow&quot;},
-    {&quot;revision&quot;: &quot;03&quot;, &quot;date&quot;: &quot;2024-01-15&quot;, &quot;description&quot;: &quot;Added e-signature requirements&quot;}
-  ],
-  &quot;has_audit_trail&quot;: true,
-  &quot;has_electronic_signature&quot;: true,
-  &quot;signature_components&quot;: 2
-}
+Real output (excerpt, `assets/flawed_document.json`):
+
 ```
+Critical 2  Major 4  Minor 2  Info 0
+
+[Critical] DOC-APR-002 [approver]
+  Issue: Effective document has no approver
+  Fix:   Obtain the approval signature and record the approver&#x27;s name
+[Major] DOC-DTE-003 [review_date=&#x27;2024-06-01&#x27;]
+  Issue: Review was due 2024-06-01, 915 days ago
+...
+FIX 8 issues
+```
+
+(The overdue-day count depends on the run date.) `--format json` returns `verdict`, `counts`,
+`findings` (rule, severity, field, value, message, fix) and up to three `next_actions`.
+`--output json` and `--json` are legacy aliases.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: no Critical/Major/Minor findings (Info items do not fail) |
+| 1 | `FIX n issues`: at least one finding to act on |
+| 2 | Unusable input: missing, empty, invalid JSON, not an object, no recognised fields, wrong field types. One-line `ERROR:` on stderr |
+
+Samples: `assets/sound_document.json` (0), `assets/flawed_document.json` (1),
+`assets/malformed_document.json` (2); runs are declared in `assets/contract.json`.
 
 ---
 
@@ -909,12 +914,12 @@ Track document control system performance.
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Document validator reports &quot;invalid numbering format&quot; | Document number does not match the `PREFIX-CATEGORY-SEQUENCE` pattern | Ensure the number follows the format `SOP-02-001` (type prefix, 2-digit category code, 3-digit sequence). Check that the prefix matches a recognized document type (QM, SOP, WI, TF, SPEC, PLN). |
+| Document validator reports &quot;invalid numbering format&quot; | Document number does not match the `PREFIX-CATEGORY-SEQUENCE` pattern | Ensure the number follows the format `SOP-02-001` (type prefix, 2-digit category code, 3-digit sequence). Check that the prefix matches a recognized document type (QM, SOP, WI, TF, POL, SPEC, PLN, RPT) and `doc_type`. |
 | Validation flags missing approver despite having signatures | `approver` field is null or empty in the input JSON | Populate the `approver` field with the name of the approving authority. For SOPs, both Process Owner and QA Manager are required. |
 | Review date validation fails for a current document | `review_date` is in the past | Update the review date to reflect the next scheduled review. Documents past their review date should be flagged for periodic review and re-approval. |
 | Change history marked incomplete | Not all revisions have entries in the `change_history` array | Every revision increment must have a corresponding change history entry with revision number, date, description, and author. Fill gaps in the history. |
 | Part 11 controls flagged despite using an eDMS | `has_audit_trail` or `has_electronic_signature` set to false | Set both to `true` and ensure `signature_components` is at least 2 (user ID + password minimum per Part 11). Verify the eDMS produces computer-generated, timestamped audit trails. |
-| Interactive mode does not display all validation rules | Terminal width too narrow for table output | Widen the terminal window or use `--output json` for structured output that is not affected by display width. |
+| Interactive mode does not display all validation rules | Terminal width too narrow for table output | Use `--format json` for structured output that is not affected by display width. |
 | Obsolete documents still appearing as &quot;Effective&quot; | Status field not updated during revision cycle | When a new revision is released, update the prior revision&#x27;s status to &quot;Superseded&quot; and ensure it is removed from points of use. Run the validator against the superseded document to confirm. |
 
 ---
@@ -968,14 +973,12 @@ Track document control system performance.
 
 ### document_validator.py
 
-Validates document metadata, numbering conventions, and regulatory control requirements.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--doc` | Yes (or `--interactive` or `--sample`) | Path to document metadata JSON file containing number, title, type, revision, status, dates, approvers, change history, and Part 11 fields |
-| `--interactive` | No | Launch interactive validation mode for guided document entry |
-| `--output` | No | Output format: `json` for structured output with severity-rated findings, omit for human-readable text |
-| `--sample` | No | Generate a sample document JSON template (pipe to file with `&gt; sample_doc.json`) |
+| Flag | Description |
+|------|-------------|
+| `FILE` / `--doc` / `--input` | Document metadata JSON (required unless `--interactive` or `--sample`) |
+| `--format text\|json` | Output format; `--output` and `--json` are legacy aliases |
+| `--interactive` | Prompt for fields (answers are validated like a file) |
+| `--sample` | Print a JSON input template and exit 0 |
 
 ---
 
@@ -1003,7 +1006,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Quality Documentation Manager&quot;**
-   - Description: &quot;Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and electronic signature compliance.&quot;
+   - Description: &quot;Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document&#x27;s metadata JSON. Use when setting up or auditing document control, validating a document record before release, or checking review dates, approvals, change history and e-signature controls.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1351,50 +1354,51 @@ See `references/21cfr11-compliance-guide.md` for detailed compliance requirement
 ### Document Validator
 
 ```bash
-# Validate document metadata
-python scripts/document_validator.py --doc document.json
-
-# Interactive validation mode
-python scripts/document_validator.py --interactive
-
-# JSON output for integration
-python scripts/document_validator.py --doc document.json --output json
-
-# Generate sample document JSON
-python scripts/document_validator.py --sample &gt; sample_doc.json
+python3 scripts/document_validator.py assets/flawed_document.json
+python3 scripts/document_validator.py assets/flawed_document.json --format json
+python3 scripts/document_validator.py --sample &gt; my_doc.json   # input template to edit
+python3 scripts/document_validator.py --interactive            # answer prompts
 ```
 
-Validates:
-- Document numbering convention compliance
-- Title and status requirements
-- Date validation (effective, review due)
-- Approval requirements by document type
-- Change history completeness
-- 21 CFR Part 11 controls (audit trail, signatures)
+Input is one JSON object (fields: `number`, `title`, `doc_type`, `revision`, `status`,
+`effective_date`, `review_date`, `approval_date`, `author`, `approver`, `change_history`,
+`has_audit_trail`, `has_electronic_signature`, `signature_components`). Dates are `YYYY-MM-DD`.
+Missing fields are reported as missing, never defaulted. Unknown fields are listed as ignored.
 
-### Sample Document Input
+Checks: numbering and prefix vs `doc_type`; title; status lifecycle; effective/approval/review
+dates (overdue, upcoming, ordering); author/approver (independent approver); change history
+(complete entries, last entry matches `revision`); Part 11 audit trail (11.10(e)) and
+e-signature components (11.200(a)). Thresholds not tied to a regulation (title length,
+30-day review window, 2-year suggested cycle) are internal heuristics and labelled so.
 
-```json
-{
-  &quot;number&quot;: &quot;SOP-02-001&quot;,
-  &quot;title&quot;: &quot;Document Control Procedure&quot;,
-  &quot;doc_type&quot;: &quot;SOP&quot;,
-  &quot;revision&quot;: &quot;03&quot;,
-  &quot;status&quot;: &quot;Effective&quot;,
-  &quot;effective_date&quot;: &quot;2024-01-15&quot;,
-  &quot;review_date&quot;: &quot;2025-01-15&quot;,
-  &quot;author&quot;: &quot;J. Smith&quot;,
-  &quot;approver&quot;: &quot;M. Jones&quot;,
-  &quot;change_history&quot;: [
-    {&quot;revision&quot;: &quot;01&quot;, &quot;date&quot;: &quot;2022-01-01&quot;, &quot;description&quot;: &quot;Initial release&quot;},
-    {&quot;revision&quot;: &quot;02&quot;, &quot;date&quot;: &quot;2023-01-15&quot;, &quot;description&quot;: &quot;Updated workflow&quot;},
-    {&quot;revision&quot;: &quot;03&quot;, &quot;date&quot;: &quot;2024-01-15&quot;, &quot;description&quot;: &quot;Added e-signature requirements&quot;}
-  ],
-  &quot;has_audit_trail&quot;: true,
-  &quot;has_electronic_signature&quot;: true,
-  &quot;signature_components&quot;: 2
-}
+Real output (excerpt, `assets/flawed_document.json`):
+
 ```
+Critical 2  Major 4  Minor 2  Info 0
+
+[Critical] DOC-APR-002 [approver]
+  Issue: Effective document has no approver
+  Fix:   Obtain the approval signature and record the approver&#x27;s name
+[Major] DOC-DTE-003 [review_date=&#x27;2024-06-01&#x27;]
+  Issue: Review was due 2024-06-01, 915 days ago
+...
+FIX 8 issues
+```
+
+(The overdue-day count depends on the run date.) `--format json` returns `verdict`, `counts`,
+`findings` (rule, severity, field, value, message, fix) and up to three `next_actions`.
+`--output json` and `--json` are legacy aliases.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: no Critical/Major/Minor findings (Info items do not fail) |
+| 1 | `FIX n issues`: at least one finding to act on |
+| 2 | Unusable input: missing, empty, invalid JSON, not an object, no recognised fields, wrong field types. One-line `ERROR:` on stderr |
+
+Samples: `assets/sound_document.json` (0), `assets/flawed_document.json` (1),
+`assets/malformed_document.json` (2); runs are declared in `assets/contract.json`.
 
 ---
 
@@ -1462,12 +1466,12 @@ Track document control system performance.
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Document validator reports &quot;invalid numbering format&quot; | Document number does not match the `PREFIX-CATEGORY-SEQUENCE` pattern | Ensure the number follows the format `SOP-02-001` (type prefix, 2-digit category code, 3-digit sequence). Check that the prefix matches a recognized document type (QM, SOP, WI, TF, SPEC, PLN). |
+| Document validator reports &quot;invalid numbering format&quot; | Document number does not match the `PREFIX-CATEGORY-SEQUENCE` pattern | Ensure the number follows the format `SOP-02-001` (type prefix, 2-digit category code, 3-digit sequence). Check that the prefix matches a recognized document type (QM, SOP, WI, TF, POL, SPEC, PLN, RPT) and `doc_type`. |
 | Validation flags missing approver despite having signatures | `approver` field is null or empty in the input JSON | Populate the `approver` field with the name of the approving authority. For SOPs, both Process Owner and QA Manager are required. |
 | Review date validation fails for a current document | `review_date` is in the past | Update the review date to reflect the next scheduled review. Documents past their review date should be flagged for periodic review and re-approval. |
 | Change history marked incomplete | Not all revisions have entries in the `change_history` array | Every revision increment must have a corresponding change history entry with revision number, date, description, and author. Fill gaps in the history. |
 | Part 11 controls flagged despite using an eDMS | `has_audit_trail` or `has_electronic_signature` set to false | Set both to `true` and ensure `signature_components` is at least 2 (user ID + password minimum per Part 11). Verify the eDMS produces computer-generated, timestamped audit trails. |
-| Interactive mode does not display all validation rules | Terminal width too narrow for table output | Widen the terminal window or use `--output json` for structured output that is not affected by display width. |
+| Interactive mode does not display all validation rules | Terminal width too narrow for table output | Use `--format json` for structured output that is not affected by display width. |
 | Obsolete documents still appearing as &quot;Effective&quot; | Status field not updated during revision cycle | When a new revision is released, update the prior revision&#x27;s status to &quot;Superseded&quot; and ensure it is removed from points of use. Run the validator against the superseded document to confirm. |
 
 ---
@@ -1521,14 +1525,12 @@ Track document control system performance.
 
 ### document_validator.py
 
-Validates document metadata, numbering conventions, and regulatory control requirements.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--doc` | Yes (or `--interactive` or `--sample`) | Path to document metadata JSON file containing number, title, type, revision, status, dates, approvers, change history, and Part 11 fields |
-| `--interactive` | No | Launch interactive validation mode for guided document entry |
-| `--output` | No | Output format: `json` for structured output with severity-rated findings, omit for human-readable text |
-| `--sample` | No | Generate a sample document JSON template (pipe to file with `&gt; sample_doc.json`) |
+| Flag | Description |
+|------|-------------|
+| `FILE` / `--doc` / `--input` | Document metadata JSON (required unless `--interactive` or `--sample`) |
+| `--format text\|json` | Output format; `--output` and `--json` are legacy aliases |
+| `--interactive` | Prompt for fields (answers are validated like a file) |
+| `--sample` | Print a JSON input template and exit 0 |
 
 ---
 
@@ -1556,7 +1558,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Quality Documentation Manager&quot;**
-   - Description: &quot;Document control for medical device QMS, covering numbering, version control, change management, and 21 CFR Part 11 compliance. Use for document control procedures, change control workflows, and electronic signature compliance.&quot;
+   - Description: &quot;Document control for medical device QMS: numbering, lifecycle, change control and 21 CFR Part 11 compliance, plus a validator that checks a document&#x27;s metadata JSON. Use when setting up or auditing document control, validating a document record before release, or checking review dates, approvals, change history and e-signature controls.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1617,7 +1619,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python ra-qm-team/quality-documentation-manager/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>EU AI Act readiness assessment and sprint playbook. Use when preparing for the high-risk AI...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook. Use when an ISO 42001 certification...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness orchestrator. Use when preparing for multi-framework...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Fda Qsr Audit Prep</h3><p>FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Gdpr Audit Prep</h3><p>GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook: the 4/8/12-week sprint to audit-ready for a Type I or Type II...</p></a></div>
+  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>Checks a declared EU AI Act readiness file article by article (high-risk Arts. 4, 9-17, 72-73)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook with two checkers: a controls-YAML...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness: scores readiness from a controls YAML you fill in, finds...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Fda Qsr Audit Prep</h3><p>FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Gdpr Audit Prep</h3><p>Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook plus two checkers: score a controls file per Trust Services Criterion...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/ra-qm-team/quality-documentation-manager/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

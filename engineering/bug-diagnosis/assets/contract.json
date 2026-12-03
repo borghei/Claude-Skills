@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/hypothesis_log.py", "args": ["assets/sound_diagnosis_log.json"], "exit": 0},
+    {"tool": "scripts/hypothesis_log.py", "args": ["assets/flawed_diagnosis_log.json"], "exit": 1},
+    {"tool": "scripts/hypothesis_log.py", "args": ["assets/malformed_diagnosis_log.json"], "exit": 2},
+    {"tool": "scripts/hypothesis_log.py", "args": ["assets/flawed_diagnosis_log.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/redact_scan.py", "args": ["assets/sound_debug_log.txt"], "exit": 0},
+    {"tool": "scripts/redact_scan.py", "args": ["assets/flawed_debug_log.txt", "--pii"], "exit": 1},
+    {"tool": "scripts/redact_scan.py", "args": ["assets/malformed_debug_log.txt"], "exit": 2},
+    {"tool": "scripts/redact_scan.py", "args": ["assets/flawed_debug_log.txt", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

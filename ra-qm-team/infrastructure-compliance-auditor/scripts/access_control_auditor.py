@@ -344,16 +344,10 @@ CONTROLS = [
 ]
 
 
-def get_nested_value(data, dotted_key):
-    """Retrieve value from nested dict using dot notation."""
-    keys = dotted_key.split(".")
-    current = data
-    for k in keys:
-        if isinstance(current, dict) and k in current:
-            current = current[k]
-        else:
-            return None
-    return current
+from audit_common import (get_nested_value, evaluate, describe_expected, rating as _rating,
+                          load_config, die, template_from_keys, render_text)
+
+KNOWN_SECTIONS = {c[4].split(".")[0] for c in CONTROLS} | {"mfa", "service_accounts"}
 
 
 def run_access_audit(config):
@@ -367,19 +361,9 @@ def run_access_audit(config):
     for check_id, title, severity, frameworks, config_key, expected, category, remediation in CONTROLS:
         value = get_nested_value(config, config_key)
         weight = SEVERITY_WEIGHTS.get(severity, 0)
-
-        if value is None:
-            result = "not_applicable"
+        result, note = evaluate(value, expected)
+        if result == "not_applicable":
             category_stats[category]["na"] += 1
-        elif isinstance(expected, bool):
-            result = "pass" if bool(value) == expected else "fail"
-        elif isinstance(expected, (int, float)):
-            try:
-                result = "pass" if float(value) >= float(expected) else "fail"
-            except (ValueError, TypeError):
-                result = "fail"
-        else:
-            result = "pass" if value == expected else "fail"
 
         finding = {
             "check_id": check_id,
@@ -388,7 +372,12 @@ def run_access_audit(config):
             "frameworks": frameworks,
             "category": category,
             "result": result,
+            "config_key": config_key,
+            "observed": value,
+            "expected": describe_expected(expected),
         }
+        if note:
+            finding["note"] = note
 
         if result == "pass":
             category_stats[category]["passed"] += 1
@@ -403,38 +392,71 @@ def run_access_audit(config):
         findings.append(finding)
 
     # MFA coverage analysis
-    mfa_config = config.get("mfa", {})
-    total_users = mfa_config.get("total_users", 0)
-    mfa_enrolled = mfa_config.get("enrolled_users", 0)
-    hardware_key_users = mfa_config.get("hardware_key_users", 0)
-    admin_count = mfa_config.get("admin_count", 0)
-    admin_with_hardware_keys = mfa_config.get("admins_with_hardware_keys", 0)
+    mfa_config = config.get("mfa")
+    if mfa_config is not None and not isinstance(mfa_config, dict):
+        die("'mfa' must be an object")
+    mfa_config = mfa_config or {}
+    counts = {}
+    for k in ("total_users", "enrolled_users", "hardware_key_users", "admin_count", "admins_with_hardware_keys"):
+        v = mfa_config.get(k)
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 0):
+            die(f"mfa.{k} must be a non-negative integer, got {json.dumps(v)}")
+        counts[k] = v
+    if counts["total_users"] is not None:
+        for k in ("enrolled_users", "hardware_key_users"):
+            if counts[k] is not None and counts[k] > counts["total_users"]:
+                die(f"mfa.{k} ({counts[k]}) exceeds mfa.total_users ({counts['total_users']})")
+    if counts["admin_count"] is not None and counts["admins_with_hardware_keys"] is not None \
+            and counts["admins_with_hardware_keys"] > counts["admin_count"]:
+        die(f"mfa.admins_with_hardware_keys ({counts['admins_with_hardware_keys']}) exceeds "
+            f"mfa.admin_count ({counts['admin_count']})")
 
+    def pct(n, d):
+        return round(n / d * 100, 1) if n is not None and d else None
+
+    total_users, mfa_enrolled = counts["total_users"], counts["enrolled_users"]
+    hardware_key_users, admin_count = counts["hardware_key_users"], counts["admin_count"]
+    admin_with_hardware_keys = counts["admins_with_hardware_keys"]
     mfa_analysis = {
+        "provided": any(v is not None for v in counts.values()),
         "total_users": total_users,
         "mfa_enrolled": mfa_enrolled,
-        "mfa_coverage": round((mfa_enrolled / total_users * 100), 1) if total_users > 0 else 0,
+        "mfa_coverage": pct(mfa_enrolled, total_users),
         "hardware_key_users": hardware_key_users,
-        "hardware_key_coverage": round((hardware_key_users / total_users * 100), 1) if total_users > 0 else 0,
+        "hardware_key_coverage": pct(hardware_key_users, total_users),
         "admin_count": admin_count,
         "admins_with_hardware_keys": admin_with_hardware_keys,
-        "admin_hardware_key_coverage": round((admin_with_hardware_keys / admin_count * 100), 1) if admin_count > 0 else 0,
+        "admin_hardware_key_coverage": pct(admin_with_hardware_keys, admin_count),
         "gaps": [],
     }
-
-    if total_users > 0 and mfa_enrolled < total_users:
-        mfa_analysis["gaps"].append(
-            f"{total_users - mfa_enrolled} users without MFA. Immediately enforce MFA for these accounts."
-        )
-    if admin_count > 0 and admin_with_hardware_keys < admin_count:
-        mfa_analysis["gaps"].append(
-            f"{admin_count - admin_with_hardware_keys} admin accounts without hardware security keys. Issue YubiKeys immediately."
-        )
+    extra = []
+    if total_users and mfa_enrolled is not None and mfa_enrolled < total_users:
+        n = total_users - mfa_enrolled
+        msg = f"{n} of {total_users} users without MFA (mfa.enrolled_users = {mfa_enrolled})"
+        mfa_analysis["gaps"].append(msg + ". Immediately enforce MFA for these accounts.")
+        extra.append({"check_id": "AC-MFA-COVERAGE", "title": "MFA not enrolled for every user",
+                      "severity": "Critical", "found": msg,
+                      "fix": f"Enrol the {n} remaining users in MFA and block sign-in for accounts without it "
+                             f"(target mfa.enrolled_users = {total_users})."})
+    if admin_count and admin_with_hardware_keys is not None and admin_with_hardware_keys < admin_count:
+        n = admin_count - admin_with_hardware_keys
+        msg = (f"{n} of {admin_count} admin accounts without hardware keys "
+               f"(mfa.admins_with_hardware_keys = {admin_with_hardware_keys})")
+        mfa_analysis["gaps"].append(msg + ". Issue FIDO2 hardware keys.")
+        extra.append({"check_id": "AC-MFA-ADMIN-HW", "title": "Admins without hardware security keys",
+                      "severity": "High", "found": msg,
+                      "fix": f"Issue FIDO2/WebAuthn keys (two per admin) to the {n} remaining admins and "
+                             "disable TOTP/SMS fallback for them."})
 
     # Service account analysis
-    sa_config = config.get("service_accounts", {})
-    sa_list = sa_config.get("accounts", [])
+    sa_config = config.get("service_accounts")
+    if sa_config is not None and not isinstance(sa_config, dict):
+        die("'service_accounts' must be an object")
+    sa_list = (sa_config or {}).get("accounts", [])
+    if not isinstance(sa_list, list) or not all(isinstance(x, dict) for x in sa_list):
+        die("service_accounts.accounts must be a list of objects")
     sa_analysis = {
+        "provided": bool(sa_list),
         "total_service_accounts": len(sa_list),
         "without_owner": 0,
         "shared_credentials": 0,
@@ -443,19 +465,25 @@ def run_access_audit(config):
         "issues": [],
     }
 
+    sa_fixes = {
+        "no owner": ("without_owner", "Assign a named human owner and record it in the account's `owner` field."),
+        "shared credentials": ("shared_credentials", "Issue a unique credential per service and revoke the shared one."),
+        "overdue rotation": ("overdue_rotation", "Rotate the credential now and automate rotation (<= 90 days is a common internal target, a heuristic)."),
+        "excessive permissions": ("excessive_permissions", "Replace the broad role with a least-privilege role scoped to what the service calls."),
+    }
     for sa in sa_list:
-        if not sa.get("owner"):
-            sa_analysis["without_owner"] += 1
-            sa_analysis["issues"].append(f"Service account '{sa.get('name', 'unknown')}' has no assigned owner.")
-        if sa.get("shared_credentials"):
-            sa_analysis["shared_credentials"] += 1
-            sa_analysis["issues"].append(f"Service account '{sa.get('name', 'unknown')}' uses shared credentials.")
-        if sa.get("rotation_overdue"):
-            sa_analysis["overdue_rotation"] += 1
-            sa_analysis["issues"].append(f"Service account '{sa.get('name', 'unknown')}' has overdue credential rotation.")
-        if sa.get("excessive_permissions"):
-            sa_analysis["excessive_permissions"] += 1
-            sa_analysis["issues"].append(f"Service account '{sa.get('name', 'unknown')}' has excessive permissions.")
+        name = sa.get("name", "unknown")
+        checks = (("no owner", not sa.get("owner")), ("shared credentials", bool(sa.get("shared_credentials"))),
+                  ("overdue rotation", bool(sa.get("rotation_overdue"))),
+                  ("excessive permissions", bool(sa.get("excessive_permissions"))))
+        for label, bad in checks:
+            if bad:
+                counter, fix = sa_fixes[label]
+                sa_analysis[counter] += 1
+                sa_analysis["issues"].append(f"Service account '{name}': {label}.")
+                extra.append({"check_id": "AC-SA-" + counter.upper().replace("_", "-"),
+                              "title": f"Service account '{name}': {label}", "severity": "High",
+                              "found": f"service_accounts.accounts[name={name!r}] has {label}", "fix": fix})
 
     # Calculate category scores
     category_scores = {}
@@ -475,18 +503,9 @@ def run_access_audit(config):
     # Overall score
     total_wp = sum(s["weighted_passed"] for s in category_stats.values())
     total_wt = sum(s["weighted_total"] for s in category_stats.values())
-    overall_score = round((total_wp / total_wt) * 100, 1) if total_wt > 0 else 0.0
+    overall_score = round((total_wp / total_wt) * 100, 1) if total_wt > 0 else None
 
-    if overall_score >= 90:
-        rating = "Excellent"
-    elif overall_score >= 80:
-        rating = "Good"
-    elif overall_score >= 70:
-        rating = "Fair"
-    elif overall_score >= 60:
-        rating = "Poor"
-    else:
-        rating = "Critical"
+    rating = _rating(overall_score) if total_wt > 0 else "Not assessed"
 
     # Severity summary
     severity_counts = defaultdict(int)
@@ -523,6 +542,8 @@ def run_access_audit(config):
             "version": "1.0.0",
             "total_controls_evaluated": sum(1 for f in findings if f["result"] != "not_applicable"),
             "total_controls_skipped": sum(1 for f in findings if f["result"] == "not_applicable"),
+            "unrecognised_keys": sorted(k for k in config
+                                        if not k.startswith("_") and k not in KNOWN_SECTIONS),
         },
         "overall_score": overall_score,
         "overall_rating": rating,
@@ -537,6 +558,7 @@ def run_access_audit(config):
         "mfa_analysis": mfa_analysis,
         "service_account_analysis": sa_analysis,
         "findings": findings,
+        "extra_findings": extra,
     }
 
 
@@ -575,7 +597,7 @@ def format_markdown(report):
 
     # MFA Analysis
     mfa = report["mfa_analysis"]
-    if mfa["total_users"] > 0:
+    if mfa["provided"] and mfa["total_users"]:
         lines.append("## MFA Coverage Analysis")
         lines.append("")
         lines.append(f"| Metric | Value |")
@@ -630,6 +652,7 @@ def format_markdown(report):
             lines.append(f"### [{f['severity']}] {f['check_id']}: {f['title']}")
             lines.append("")
             lines.append(f"**Category:** {f['category']}")
+            lines.append(f"**Found:** `{f['config_key']}` = `{json.dumps(f['observed'])}` (expected {f['expected']})")
             lines.append(f"**Frameworks:** {', '.join(FRAMEWORK_LABELS.get(fw, fw) for fw in f['frameworks'])}")
             if "remediation" in f:
                 lines.append(f"**Remediation:** {f['remediation']}")
@@ -650,172 +673,84 @@ def format_markdown(report):
 
 
 def generate_template():
-    """Generate template access control configuration."""
-    template = {
-        "_description": "Access Control Audit Configuration Template",
-        "_instructions": "Fill in each value based on your current access control state. Set boolean values to true/false.",
-        "idp": {
-            "deployed": False,
-            "provider": "okta|azure_ad|google_workspace|other",
-            "all_apps_integrated": False,
-            "admin_hardware_mfa": False,
-            "audit_logs_to_siem": False
-        },
-        "sso": {
-            "protocol_saml_oidc": False,
-            "session_timeout_8h": False,
-            "local_auth_disabled": False,
-            "scim_enabled": False,
-            "deprovision_revokes_sessions": False
-        },
-        "mfa": {
-            "enforced_all_accounts": False,
-            "phishing_resistant_privileged": False,
-            "sms_prohibited": False,
-            "totp_accepted": True,
-            "hardware_keys_all_admins": False,
-            "recovery_process_documented": False,
-            "enrollment_100_percent": False,
-            "total_users": 0,
-            "enrolled_users": 0,
-            "hardware_key_users": 0,
-            "admin_count": 0,
-            "admins_with_hardware_keys": 0
-        },
-        "hardware_keys": {
-            "issued_to_admins": False,
-            "backup_keys_issued": False,
-            "pin_configured": False,
-            "inventory_maintained": False,
-            "lost_key_process": False,
-            "required_high_value": False
-        },
-        "pam": {
-            "jit_access_enabled": False,
-            "approval_required": False,
-            "session_time_limited": False,
-            "session_recording": False,
-            "break_glass_documented": False,
-            "inventory_quarterly_review": False,
-            "no_permanent_admins": False
-        },
-        "rbac": {
-            "model_documented": False,
-            "quarterly_recertification": False,
-            "separation_of_duties": False,
-            "default_deny": False,
-            "changes_logged": False
-        },
-        "service_accounts": {
-            "no_shared_credentials": False,
-            "least_privilege": False,
-            "rotation_90_days": False,
-            "inventory_with_owner": False,
-            "unused_disabled": False,
-            "accounts": [
-                {
-                    "name": "example-sa",
-                    "owner": "team-name",
-                    "shared_credentials": False,
-                    "rotation_overdue": False,
-                    "excessive_permissions": False
-                }
-            ]
-        },
-        "api_keys": {
-            "scoped_minimum": False,
-            "have_expiration": False,
-            "usage_monitored": False,
-            "inventory_maintained": False
-        },
-        "ssh": {
-            "strong_key_algorithms": False,
-            "certificate_based": False,
-            "passphrase_required": False,
-            "key_inventory": False,
-            "annual_rotation": False,
-            "root_login_disabled": False,
-            "password_auth_disabled": False
-        },
-        "zero_trust": {
-            "identity_based_access": False,
-            "device_posture_check": False,
-            "no_network_trust": False,
-            "continuous_verification": False,
-            "microsegmentation": False
-        }
-    }
-    return template
+    """Template config: one null per control key plus the mfa and service_accounts sections."""
+    return template_from_keys([c[4] for c in CONTROLS], extra={
+        "mfa": {"total_users": None, "enrolled_users": None, "hardware_key_users": None,
+                "admin_count": None, "admins_with_hardware_keys": None},
+        "service_accounts": {"accounts": []},
+        "_service_accounts_note": "each account: {name, owner, shared_credentials, rotation_overdue, excessive_permissions}",
+    })
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Access Control Auditor — comprehensive audit of identity, authentication, authorization, and access governance.",
+        description="Access Control Auditor: check a JSON description of your identity and access setup "
+                    "(IdP, SSO, MFA, PAM, RBAC, service accounts, SSH/API keys, Zero Trust) against 55 controls "
+                    "mapped to 10 frameworks. Reads your config only; makes no API calls.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Exit codes: 0 no failed controls or gaps, 1 at least one failure, 2 unusable input.
+
 Examples:
-  # Generate config template
-  python access_control_auditor.py --generate-template --output template.json
-
-  # Run audit
-  python access_control_auditor.py --config access_controls.json --output report.json
-
-  # Markdown report
-  python access_control_auditor.py --config access_controls.json --format markdown --output report.md
+  python3 access_control_auditor.py --generate-template --output template.json
+  python3 access_control_auditor.py --config access_controls.json
+  python3 access_control_auditor.py access_controls.json --format json --output report.json
         """,
     )
 
+    parser.add_argument("config_pos", nargs="?", metavar="CONFIG", help="Access control config JSON (same as --config)")
     parser.add_argument("--config", type=str, help="Path to access control configuration JSON")
-    parser.add_argument("--output", type=str, help="Output file path (default: stdout)")
-    parser.add_argument("--format", type=str, choices=["json", "markdown"], default="json",
-                        help="Output format (default: json)")
+    parser.add_argument("--output", type=str, help="Write the report here (default: stdout)")
+    parser.add_argument("--format", type=str, choices=["text", "json", "markdown"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--generate-template", action="store_true",
-                        help="Generate template configuration JSON")
+                        help="Print a config template (one null per control key)")
 
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
+
+    def emit(text):
+        if args.output:
+            try:
+                with open(args.output, "w", encoding="utf-8") as f:
+                    f.write(text + "\n")
+            except OSError as e:
+                die(f"cannot write {args.output}: {e.strerror or e}")
+        else:
+            print(text)
 
     if args.generate_template:
-        template = generate_template()
-        output = json.dumps(template, indent=2)
-        if args.output:
-            with open(args.output, "w") as f:
-                f.write(output)
-            print(f"Template written to {args.output}", file=sys.stderr)
-        else:
-            print(output)
-        return
+        emit(json.dumps(generate_template(), indent=2))
+        return 0
 
-    if not args.config:
-        parser.error("--config is required (or use --generate-template)")
-
-    try:
-        with open(args.config, "r") as f:
-            config = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: Config file not found: {args.config}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+    path = args.config or args.config_pos
+    if not path:
+        die("a config file is required (positional or --config); use --generate-template for the shape")
+    config = load_config(path)
 
     report = run_access_audit(config)
+    read = (report["audit_metadata"]["total_controls_evaluated"]
+            + report["mfa_analysis"]["provided"] + report["service_account_analysis"]["provided"])
+    if read == 0:
+        die(f"{path} contains none of the keys this tool checks (sections: "
+            f"{', '.join(sorted(KNOWN_SECTIONS))}); run --generate-template for the shape")
 
-    if args.format == "markdown":
-        output = format_markdown(report)
+    n_fail = (sum(1 for f in report["findings"] if f["result"] == "fail")
+              + len(report["extra_findings"]))
+    verdict = "PASS" if n_fail == 0 else f"FIX {n_fail} failures"
+    if fmt == "markdown":
+        out = format_markdown(report)
+    elif fmt == "json":
+        report["verdict"] = verdict
+        out = json.dumps(report, indent=2)
     else:
-        output = json.dumps(report, indent=2)
-
+        out = render_text(report, "Access control audit", "category", "Category")
+    emit(out)
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
-        print(f"Report written to {args.output}", file=sys.stderr)
-        print(f"Score: {report['overall_score']}/100 ({report['overall_rating']})", file=sys.stderr)
-        ss = report["severity_summary"]
-        print(f"Failures: {ss['critical_failures']} Critical, {ss['high_failures']} High, "
-              f"{ss['medium_failures']} Medium, {ss['low_failures']} Low", file=sys.stderr)
-    else:
-        print(output)
+        print(f"{verdict}; report written to {args.output}")
+    return 1 if n_fail else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

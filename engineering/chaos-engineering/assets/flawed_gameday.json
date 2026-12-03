@@ -1,0 +1,1 @@
+{"service": "search-api", "scenarios": ["pod-kill", "latency", "partition", "dep-error", "pod-kill"], "duration": "half", "env": "production", "team_size": 3}

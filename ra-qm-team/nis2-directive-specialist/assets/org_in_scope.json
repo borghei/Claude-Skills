@@ -1,0 +1,8 @@
+{
+  "sector": "energy",
+  "sub_sector": "electricity",
+  "employees": 520,
+  "turnover_millions_eur": 140,
+  "balance_sheet_millions_eur": 120,
+  "significant_impact": true
+}

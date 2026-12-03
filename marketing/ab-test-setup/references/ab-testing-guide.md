@@ -85,7 +85,7 @@ Test duration = Required sample size per variant / Daily traffic per variant
 
 ### 1. Peeking Problem
 
-Checking results repeatedly before reaching full sample size inflates false positive rate. At 5% alpha with daily checks, the actual false positive rate can exceed 30%.
+Checking results repeatedly before reaching full sample size inflates false positive rate. At 5% alpha, checking daily and stopping at the first significant result raises the actual false positive rate well above 5% (heuristic; simulate it for your own traffic and number of looks).
 
 **Solutions:**
 - Pre-commit to analysis date
@@ -142,7 +142,7 @@ Testing more than 2 variants simultaneously:
 Allows checking results at pre-defined intervals with controlled error rates:
 - **Group Sequential:** Check at fixed intervals (weekly), use adjusted boundaries
 - **Always Valid:** Continuous monitoring with confidence sequences
-- Trade-off: ~20-30% larger sample size for flexibility of early stopping
+- Trade-off: a somewhat larger sample size (often tens of percent, depending on the boundary and number of looks) for the flexibility of early stopping
 
 ### Bayesian A/B Testing
 

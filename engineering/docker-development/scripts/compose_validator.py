@@ -394,34 +394,56 @@ def format_json(findings: List[Finding], services: Dict) -> str:
     }, indent=2)
 
 
+def verdict(findings: List[Finding]) -> str:
+    n = sum(1 for f in findings if f.severity in ("critical", "warning"))
+    if n:
+        return f"FIX {n} issue{'s' if n != 1 else ''} (critical or warning)"
+    return "PASS"
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate docker-compose files for correctness and best practices."
-    )
-    parser.add_argument("--file", "-f", required=True, help="Path to docker-compose file")
+        description="Validate docker-compose files for correctness and best practices. "
+                    "Exit 0 = no critical/warning finding, 1 = findings to fix, 2 = unusable input.")
+    parser.add_argument("compose_file", nargs="?", help="Path to docker-compose file (or use --file)")
+    parser.add_argument("--file", "-f", dest="file", help="Path to docker-compose file")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--check-ports", action="store_true", help="Run only the port-conflict check (skips every other check)")
     args = parser.parse_args()
 
-    path = Path(args.file)
-    if not path.exists():
-        print(f"Error: File not found: {args.file}", file=sys.stderr)
+    target = args.file or args.compose_file
+    if not target:
+        print("Error: give a compose file path (positional or --file).", file=sys.stderr)
+        sys.exit(2)
+    path = Path(target)
+    if not path.is_file():
+        print(f"Error: not a readable file: {target}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        content = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"Error: cannot read {target} as UTF-8 text ({exc.__class__.__name__}).", file=sys.stderr)
+        sys.exit(2)
+    if not re.search(r"^services\s*:", content, re.M):
+        print(f"Error: {target} has no top-level 'services:' key; it is not a compose file.", file=sys.stderr)
         sys.exit(2)
 
-    content = path.read_text()
     validator = ComposeValidator(content, check_ports=args.check_ports)
     findings = validator.validate()
+    v = verdict(findings)
 
-    if args.format == "json":
+    if args.format == "json" or args.json:
         report = json.loads(format_json(findings, validator.services))
         report["checks_run"] = (["ports"] if args.check_ports else
                                 ["structure", "dependencies", "ports", "volumes", "security", "best-practices"])
+        report["verdict"] = v
         print(json.dumps(report, indent=2))
     else:
         print(format_text(findings, validator.services, ports_only=args.check_ports))
+        print(v)
 
-    if any(f.severity == "critical" for f in findings):
-        sys.exit(1)
+    sys.exit(0 if v == "PASS" else 1)
 
 
 if __name__ == "__main__":

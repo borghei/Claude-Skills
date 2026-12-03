@@ -43,6 +43,7 @@ class Finding:
     recommendation: str
 
 
+KNOWN_SECTIONS = {"compute", "data", "observability", "network", "identity", "security", "operations"}
 SEVERITY_LEVEL = {"info": 0, "warning": 1, "critical": 2}
 
 
@@ -155,9 +156,20 @@ def _scalar(s: str):
 
 # -- Workload spec rules --
 
-def validate_workload(spec: dict[str, Any]) -> list[Finding]:
+def _off(d: dict, key: str, label: str, np: list[str]) -> bool:
+    """True only when the key is present and falsy; an absent key is recorded as not provided."""
+    if key not in d:
+        np.append(f"{label}.{key}")
+        return False
+    return not d[key]
+
+
+def validate_workload(spec: dict[str, Any]) -> tuple[list[Finding], list[str]]:
     findings: list[Finding] = []
-    tier = spec.get("tier", 2)
+    np: list[str] = []
+    tier = spec.get("tier")
+    if tier is None:
+        np.append("tier (tier-1 rules skipped)")
     compute = spec.get("compute", {}) or {}
     data_services = spec.get("data", []) or []
     identity = spec.get("identity", {}) or {}
@@ -165,20 +177,24 @@ def validate_workload(spec: dict[str, Any]) -> list[Finding]:
     observability = spec.get("observability", {}) or {}
     security = spec.get("security", {}) or {}
 
-    if tier == 1 and not compute.get("multi_zone") and not compute.get("regional"):
+    if tier == 1 and "multi_zone" not in compute and "regional" not in compute:
+        np.extend(["compute.multi_zone", "compute.regional"])
+    elif tier == 1 and not compute.get("multi_zone") and not compute.get("regional"):
         findings.append(Finding("critical", "WS001", "Tier-1 compute not multi-zone/regional",
                                 "compute.multi_zone", f"multi_zone={compute.get('multi_zone')} regional={compute.get('regional')}",
                                 "Use regional MIG / Cloud Run (regional) / GKE regional cluster for tier-1."))
-    if tier == 1 and not compute.get("multi_region"):
+    if tier == 1 and "multi_region" not in compute:
+        np.append("compute.multi_region")
+    elif tier == 1 and not compute.get("multi_region"):
         findings.append(Finding("warning", "WS002", "Tier-1 single-region",
                                 "compute.multi_region", "No multi-region plan",
                                 "Document multi-region DR posture for tier-1 workloads."))
 
-    if not network.get("vpc"):
+    if _off(network, "vpc", "network", np):
         findings.append(Finding("warning", "WS003", "No VPC",
                                 "network.vpc", "VPC not configured",
                                 "Create a custom VPC; delete the default. Plan subnets explicitly."))
-    if network.get("vpc") and not network.get("private_service_connect"):
+    if network.get("vpc") and _off(network, "private_service_connect", "network", np):
         findings.append(Finding("warning", "WS004", "VPC without Private Service Connect",
                                 "network.private_service_connect", "PSC not enabled",
                                 "Use PSC for private access to managed services."))
@@ -191,7 +207,7 @@ def validate_workload(spec: dict[str, Any]) -> list[Finding]:
         findings.append(Finding("critical", "WS006", "Service Account keys in use",
                                 "identity.service_account_keys", "service_account_keys=true",
                                 "Switch to Workload Identity / Workload Identity Federation. Avoid SA keys."))
-    if not identity.get("workload_identity"):
+    if _off(identity, "workload_identity", "identity", np):
         findings.append(Finding("warning", "WS007", "Workload Identity not enabled",
                                 "identity.workload_identity", "workload_identity=false",
                                 "Enable Workload Identity for GKE / use ambient identity for Cloud Run."))
@@ -202,20 +218,20 @@ def validate_workload(spec: dict[str, Any]) -> list[Finding]:
                                 "identity.uses_basic_roles", "uses_basic_roles=true",
                                 "Replace basic (owner/editor/viewer) with predefined or custom roles at smallest scope."))
 
-    if not observability.get("cloud_logging"):
+    if _off(observability, "cloud_logging", "observability", np):
         findings.append(Finding("critical", "WS009", "Cloud Logging not enabled",
                                 "observability.cloud_logging", "cloud_logging=false",
                                 "Enable Cloud Logging; required for audit + ops."))
-    if not observability.get("alerts"):
+    if _off(observability, "alerts", "observability", np):
         findings.append(Finding("warning", "WS010", "No alerts configured",
                                 "observability.alerts", "alerts=false",
                                 "Configure alerts on SLO-relevant signals."))
 
-    if not security.get("mfa_enforced"):
+    if _off(security, "mfa_enforced", "security", np):
         findings.append(Finding("critical", "WS011", "MFA not enforced for admin",
                                 "security.mfa_enforced", "mfa_enforced=false",
                                 "Enforce MFA on admin Google Accounts via org policy / Google Workspace."))
-    if not security.get("scc_enabled"):
+    if _off(security, "scc_enabled", "security", np):
         findings.append(Finding("warning", "WS012", "Security Command Center not enabled",
                                 "security.scc_enabled", "scc_enabled=false",
                                 "Enable SCC (Premium for production orgs) for threat detection."))
@@ -224,7 +240,7 @@ def validate_workload(spec: dict[str, Any]) -> list[Finding]:
         if not isinstance(ds, dict):
             continue
         svc = ds.get("service", "unknown")
-        if tier == 1 and svc == "cloud-sql" and not ds.get("ha"):
+        if tier == 1 and svc == "cloud-sql" and _off(ds, "ha", f"data[{i}]", np):
             findings.append(Finding("critical", "WS013", f"Cloud SQL not HA",
                                     f"data[{i}].ha", f"service={svc}",
                                     "Enable HA on Cloud SQL (regional with sync replica)."))
@@ -232,7 +248,7 @@ def validate_workload(spec: dict[str, Any]) -> list[Finding]:
             findings.append(Finding("critical", "WS014", f"Public IP on {svc}",
                                     f"data[{i}].public_ip", f"service={svc}",
                                     "Disable public IP. Use private IP via Service Networking + PSC."))
-        if not ds.get("backup_tested"):
+        if _off(ds, "backup_tested", f"data[{i}]", np):
             findings.append(Finding("critical", "WS015", f"Backup not tested on {svc}",
                                     f"data[{i}].backup_tested", f"service={svc}",
                                     "Test backup restore quarterly."))
@@ -245,12 +261,12 @@ def validate_workload(spec: dict[str, Any]) -> list[Finding]:
                                     f"data[{i}]", f"service={svc}",
                                     "Remove allUsers / allAuthenticatedUsers. Use signed URLs for temporary public access."))
 
-    if not spec.get("operations", {}).get("org_policies"):
+    if _off(spec.get("operations", {}) or {}, "org_policies", "operations", np):
         findings.append(Finding("warning", "WS018", "No Org Policies",
                                 "operations.org_policies", "org_policies=false",
                                 "Enable Org Policy constraints (allowed regions, disallowed services, no public IPs)."))
 
-    return findings
+    return findings, sorted(set(np))
 
 
 # -- Terraform scanning rules --
@@ -310,18 +326,19 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--workload-config", help="Path to workload YAML spec")
     p.add_argument("--terraform", nargs="*", default=[], help="Terraform file paths or globs")
     p.add_argument("--severity", choices=["info", "warning", "critical"], default="info")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
-def render_markdown(findings: list[Finding], min_sev: str) -> str:
+def render_markdown(findings: list[Finding], min_sev: str, not_provided: list[str], read: str) -> str:
     rel = [f for f in findings if SEVERITY_LEVEL[f.severity] >= SEVERITY_LEVEL[min_sev]]
     out = ["# GCP Architecture Validation Report", ""]
-    out.append(f"_Total findings (>= {min_sev}): {len(rel)}_")
+    out.append(f"Read: {read}")
     out.append("")
-    out.append("_Terraform rules checked (text patterns, not a plan evaluation): " + "; ".join(TF_RULES)
-               + ". A clean result covers only these rules._")
+    out.append("Terraform rules checked (text patterns, not a plan evaluation): " + "; ".join(TF_RULES)
+               + ". A clean result covers only these rules.")
     out.append("")
     by_sev: dict[str, list[Finding]] = {}
     for f in rel:
@@ -332,49 +349,102 @@ def render_markdown(findings: list[Finding], min_sev: str) -> str:
             continue
         out.append(f"## {sev.upper()} ({len(items)})")
         out.append("")
-        out.append("| Rule | Name | Location | Detail | Recommendation |")
-        out.append("|------|------|----------|--------|----------------|")
+        out.append("| Rule | Name | Location | Input | Fix |")
+        out.append("|------|------|----------|-------|-----|")
         for f in items:
-            out.append(f"| {f.rule_id} | {f.rule_name} | `{f.location}` | {f.detail[:60]} | {f.recommendation[:80]} |")
+            out.append(f"| {f.rule_id} | {f.rule_name} | `{f.location}` | {f.detail} | {f.recommendation} |")
         out.append("")
+    if not_provided:
+        out.append(f"## Not provided ({len(not_provided)}), not judged")
+        out.append("")
+        out.append(", ".join(not_provided))
+        out.append("")
+    n_crit = sum(1 for f in findings if f.severity == "critical")
+    if rel:
+        out.append(f"FIX {len(rel)} issues ({n_crit} critical)" if n_crit else f"REVIEW {len(rel)} warnings (no critical)")
+    else:
+        out.append("PASS no findings")
     return "\n".join(out)
+
+
+
+SHAPE_SECTIONS = ("compute", "observability", "network", "identity", "security", "operations")
+
+
+def shape_error(spec: Any) -> str | None:
+    """Return a one-line reason when the spec is not a mapping of correctly typed sections."""
+    if not isinstance(spec, dict) or not spec:
+        return "workload spec is empty or not a mapping (see assets/sample_workload.yaml)"
+    for sec in SHAPE_SECTIONS:
+        if sec in spec and spec[sec] is not None and not isinstance(spec[sec], dict):
+            return f"section '{sec}' must be a mapping of keys, got {type(spec[sec]).__name__}"
+    data = spec.get("data")
+    if data is not None and (not isinstance(data, list) or not all(isinstance(d, dict) for d in data)):
+        return "section 'data' must be a list of service entries (- service: ...)"
+    return None
 
 
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
     findings: list[Finding] = []
+    not_provided: list[str] = []
+    read: list[str] = []
     if args.workload_config:
         try:
             spec = parse_yaml(Path(args.workload_config).read_text())
-            findings.extend(validate_workload(spec))
-        except OSError as e:
-            print(f"error: {e}", file=sys.stderr)
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"error: cannot read {args.workload_config}: {e}", file=sys.stderr)
             return 2
+        err = shape_error(spec)
+        if err:
+            print(f"error: {err}", file=sys.stderr)
+            return 2
+        if not (set(spec) & KNOWN_SECTIONS):
+            print(f"error: {args.workload_config} is empty or has no workload sections "
+                  f"({', '.join(sorted(KNOWN_SECTIONS))}); see assets/sample_workload.yaml", file=sys.stderr)
+            return 2
+        f, not_provided = validate_workload(spec)
+        findings.extend(f)
+        read.append(f"spec {args.workload_config} (sections: {', '.join(sorted(set(spec) & KNOWN_SECTIONS))})")
     tf_files: list[str] = []
     for s in args.terraform:
         if "*" in s:
             tf_files.extend(sorted(glob.glob(s)))
         else:
             tf_files.append(s)
+    if args.terraform and not tf_files:
+        print("error: --terraform matched no files", file=sys.stderr)
+        return 2
     for f in tf_files:
         try:
-            findings.extend(scan_tf_file(f, Path(f).read_text()))
-        except OSError as e:
+            text = Path(f).read_text()
+        except (OSError, UnicodeDecodeError) as e:
             print(f"error: cannot read {f}: {e}", file=sys.stderr)
             return 2
+        if not re.search(r'^\s*(resource|module|data|provider|terraform)\b', text, re.M):
+            print(f"error: {f} has no Terraform blocks (resource/module/data/provider)", file=sys.stderr)
+            return 2
+        findings.extend(scan_tf_file(f, text))
     if not args.workload_config and not tf_files:
         print("error: provide --workload-config or --terraform", file=sys.stderr)
         return 2
+    if tf_files:
+        read.append(f"{len(tf_files)} Terraform file(s)")
+    rel = [f for f in findings if SEVERITY_LEVEL[f.severity] >= SEVERITY_LEVEL[args.severity]]
     if args.format == "json":
-        out = json.dumps({"findings": [asdict(f) for f in findings], "terraform_rules_checked": TF_RULES}, indent=2)
+        out = json.dumps({"read": read, "findings": [asdict(f) for f in rel], "not_provided": not_provided,
+                          "terraform_rules_checked": TF_RULES,
+                          "verdict": "FIX" if rel else "PASS"}, indent=2)
     else:
-        out = render_markdown(findings, args.severity)
+        out = render_markdown(findings, args.severity, not_provided, "; ".join(read))
     if args.output:
         Path(args.output).write_text(out)
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 1 if any(f.severity == "critical" for f in findings) else 0
+    return 1 if rel else 0
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
 ---
 name: team-communications
 description: >
-  Design a delivery team's communication system — channel routing, meeting-load
-  reduction, status structure, escalation SLAs, timezone norms. Use when the
-  calendar is full, updates go unread, or blockers surface late.
+  Audit a team's recurring meetings (cost, KEEP/TRIM/ASYNC/KILL verdicts), route
+  pending messages to sync, async or a written decision, and check a status
+  update for progress, risk, decision and ask. Use when the calendar is full,
+  updates go unread, blockers surface late, or a team goes distributed.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -56,7 +57,7 @@ Before generating, settle the inputs below. When one is missing or vague and wou
 - **Which failure you are fixing — load, unread updates, or late blockers:** the three have opposite remedies; cutting meetings without installing written status makes late blockers worse.
 - **Core-hours overlap across the team:** under 3 hours the recommendation inverts from "meet on disagreement" to "sync is an escalation".
 - **Whether cancelling meetings is actually in scope:** an audit you cannot act on is a grievance document; if the calendar is fixed, the leverage moves entirely to written quality.
-- **Fully-loaded hourly cost, or permission to estimate it:** the dollar figure is what moves stakeholders; base salary alone understates by 30-40%.
+- **Fully-loaded hourly cost, or permission to estimate it:** the dollar figure is what moves stakeholders; base salary alone understates it (loaded cost is commonly assumed to be well above salary; the multiplier is a heuristic, use your finance team's figure).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
@@ -76,11 +77,11 @@ Ask about the two or three inputs that matter most for this request, not the who
    is too high has to precede the argument about any specific meeting.
 5. Cancel every `KILL` outright, convert every `ASYNC` to a written update with
    a comment window, then merge the 60%+ audience overlaps.
-6. Re-audit in six weeks. Expect 20-30% regrowth — that is normal, cut it again.
+6. Re-audit in six weeks. Expect some regrowth (heuristic, not a measured rate) — that is normal, cut it again.
 
 ```bash
-python3 project-management/team-communications/scripts/meeting_load_auditor.py \
-  --input project-management/team-communications/assets/sample_calendar.json \
+python3 scripts/meeting_load_auditor.py \
+  --input assets/sample_calendar.json \
   --maker-hours-target 24 --format text
 ```
 
@@ -100,33 +101,56 @@ python3 project-management/team-communications/scripts/meeting_load_auditor.py \
    argument resolves by reference instead of by seniority.
 
 ```bash
-python3 project-management/team-communications/scripts/channel_router.py \
-  --input project-management/team-communications/assets/sample_messages.json \
+python3 scripts/channel_router.py \
+  --input assets/sample_messages.json \
   --core-overlap-hours 3 --format text
 ```
 
 ### Workflow 3 — Score a status update before sending it
 
 1. Draft the update against `assets/status_update_template.md`.
-2. Score it. The tool checks the four load-bearing elements (progress, risk,
-   decision needed, ask), executive readability, and skimmability.
-3. Fix in the order the tool lists — completeness gaps first, because a missing
+2. Check it. The tool looks for the four load-bearing elements (progress, risk,
+   decision needed, ask), a verdict in the lede, quantified claims, hedges,
+   jargon and structure. Each finding quotes your draft and gives a rewrite or a
+   line to paste in. There is no 0-100 score: it could not separate a weak update
+   from a strong one reliably.
+3. Fix in the order the tool lists, completeness gaps first, because a missing
    ask costs more than a long sentence.
-4. Anything under 70 does not get sent. Rewrite and re-score.
-5. Keep the scores. A team whose median drifts below 70 over a quarter has a
+4. Send only at exit 0 (`PASS`). Otherwise rewrite and re-run.
+5. Track how many updates pass first time. A team that rarely passes has a
    reporting problem, not a bad week.
 
 ```bash
-python3 project-management/team-communications/scripts/status_update_scorer.py \
-  --input project-management/team-communications/assets/sample_status_update.json \
+python3 scripts/status_update_scorer.py \
+  --input assets/sample_status_update.json \
   --format text
+```
+
+### Real output
+
+```bash
+python3 scripts/channel_router.py assets/flawed_messages.json
+```
+
+```
+COMMUNICATION CHANNEL ROUTING
+FIX 4 issues
+Read: 5 messages, 4 routed; core-hours overlap: 1h; sync share 75.0%
+...
+[f5] Decide whether to adopt the new linter
+     -> UNROUTED
+        why: missing: reversibility, stakeholders, needs_decision, urgency_hours, context_shared
+...
+2. sync-heavy mix: [f1] Split ownership of the billing service between two teams
+   rule: sync share 75.0% > 34% (heuristic)
+   fix:  Write a one-page context doc for f1 and set context_shared to 'medium'; re-route ...
 ```
 
 ## Decision frameworks
 
-Tags on the headings below: **[PROVEN]** means the rule is well established in practice and the tool enforces it; **[RECOMMENDED]** means a sensible default threshold to tune to your team.
+Tags on the headings below: **[HEURISTIC]** means the rule is well established in practice and the tool enforces it; **[RECOMMENDED]** means a sensible default threshold to tune to your team.
 
-### Channel routing — first rule that fires wins [PROVEN]
+### Channel routing — first rule that fires wins [HEURISTIC]
 
 | Rank | Condition | Channel |
 |------|-----------|---------|
@@ -140,7 +164,7 @@ Tags on the headings below: **[PROVEN]** means the rule is well established in p
 Seniority of the requester never appears in this table. A VP wanting a meeting
 is not a reason; a VP lacking context is (rank 4).
 
-### Meeting verdicts — decisions per month is the test [PROVEN]
+### Meeting verdicts — decisions per month is the test [HEURISTIC]
 
 | Verdict | Trigger | Action |
 |---------|---------|--------|
@@ -202,7 +226,17 @@ them ready to fill in.
 **Why it happens:** Nobody has standing to cancel someone else's meeting, and the original owner has left, so it has no one to defend or kill it.
 **Instead:** Give every recurring meeting an expiry date 3-6 months out at creation, plus a named owner. At expiry it is re-justified or it dies by default. Where one already exists with no owner, trial-cancel it for four weeks and ask what broke — roughly two-thirds never come back.
 
-**Exit codes (all three tools):** `0` report produced · `2` missing or unreadable file, invalid JSON, or the wrong shape. The tools report; they do not gate.
+## Exit codes (all three tools)
+
+| Code | Meaning |
+|------|---------|
+| `0` | No findings: every meeting KEEP, mix healthy and every message routed, or the update passes every check |
+| `1` | Findings to act on (each quotes the input and gives a fix) |
+| `2` | Unusable input: missing or unreadable file, invalid JSON, wrong shape, bad enum or number, update under 15 words. One-line message, no traceback |
+
+All three take the file positionally or via `--input`, `--format text|json` (`--json` is an alias).
+Facts the tools need are never defaulted: an unrouted message or an UNKNOWN meeting verdict is reported
+as missing input. Cost totals say which person lacks an `hourly_cost` instead of counting them as zero.
 
 ## Files
 
@@ -210,21 +244,23 @@ them ready to fill in.
 |------|---------|
 | `scripts/meeting_load_auditor.py` | Person-hours, annual cost, KEEP/TRIM/ASYNC/KILL verdicts, double bookings, consolidation proposal |
 | `scripts/channel_router.py` | Routes each message to sync / async / written decision / 1:1 / broadcast with reasons and an SLA |
-| `scripts/status_update_scorer.py` | Scores a draft 0-100 on completeness, executive readability and skimmability |
+| `scripts/status_update_scorer.py` | Checks a draft for progress/risk/decision/ask, lede, numbers, hedges, jargon and structure; quoted findings with rewrites |
 | `references/channel-selection-and-meeting-load.md` | Routing model, cost arithmetic, verdict rubric, consolidation, timezone regimes, escalation ladder, status thresholds, instrumentation |
 | `references/operating-rhythm-and-charter.md` | Six-ritual minimum rhythm, ritual design rules, async writing standards, channel taxonomy, maturity model, rollout sequence, failure modes |
 | `assets/communication_charter_template.md` | One-page charter: core hours, channel and meeting rules, SLAs, escalation, decision protocol, timezone norms |
 | `assets/status_update_template.md` | Update skeleton built for a 20-second executive skim |
 | `assets/sample_calendar.json` | Runnable 8-person, 8-meeting calendar export |
 | `assets/sample_messages.json` | Runnable set of 7 pending communications |
-| `assets/sample_status_update.json` | Runnable mid-quality draft (scores 50 — REVISE) |
+| `assets/sample_status_update.json` | Runnable mid-quality draft (exit 1) |
+| `assets/sound_*`, `assets/flawed_*`, `assets/malformed_*` | Exit 0 / 1 / 2 samples for each tool (calendar, messages, status update) |
+| `assets/contract.json` | Runs verified by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 
 **In Scope:**
 - Meeting-load audit: person-hours, annual cost, KEEP/TRIM/ASYNC/KILL verdicts, double bookings, maker hours per person and a consolidation proposal (`meeting_load_auditor.py`)
 - Channel routing of pending messages to live 1:1, written decision record, broadcast, live meeting or async thread, with an urgency band, SLA and reason (`channel_router.py`)
-- Status update scoring from 0 to 100 on completeness, executive readability and skimmability (`status_update_scorer.py`)
+- Status update checking for the four required elements, lede, quantification, hedges, jargon and structure (`status_update_scorer.py`)
 - A one-page communication charter covering core hours, channel and meeting rules, SLAs, escalation and timezone norms
 
 **Out of Scope:**
@@ -236,5 +272,5 @@ them ready to fill in.
 **Important Caveats:**
 - Inputs are manual. The calendar export, hourly costs and decisions per month have to be prepared by hand, and decisions per month is an estimate made with the meeting owner.
 - Meeting verdicts use decisions per month as a proxy for value. A meeting that produces trust or context but few decisions can be marked ASYNC or KILL wrongly.
-- The status scorer checks structure and readability, not whether the reported facts are true.
-- Thresholds such as the 70-point send bar, the 34% sync share and the 24 maker hours are this skill's recommended defaults. The team decides whether they fit.
+- The status checker tests structure and readability, not whether the reported facts are true.
+- Thresholds such as the 34% sync share, the 24 maker hours, the 40-hour week, 46 meeting weeks per year, the 1.25-1.4x loaded-cost multiplier and the expected meeting regrowth after a cut (override with `--work-week-hours`, `--weeks-per-year`) are this skill's heuristics, not sourced benchmarks. The team decides whether they fit.

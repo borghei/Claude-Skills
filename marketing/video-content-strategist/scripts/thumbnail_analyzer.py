@@ -1,332 +1,201 @@
 #!/usr/bin/env python3
-"""
-Thumbnail Analyzer
+"""Thumbnail Analyzer
 
-Analyzes thumbnail text, composition patterns, and their correlation with
-video performance (CTR, views). Identifies which thumbnail characteristics
-drive higher click-through rates.
+Compares CTR across thumbnail attributes you tagged by hand (face, text, word
+count, emotion, colour) and flags the groups that underperform the rest of YOUR
+videos. It never looks at images. Correlation in a small sample, not proof.
 
-Expected CSV columns: video_id, title, views, ctr_pct, has_face, has_text,
-  text_words, colors_dominant, emotion
+CSV columns (required): video_id, ctr_pct. Optional: title, views, has_face,
+has_text, text_words, colors_dominant, emotion.
 
 Usage:
     python thumbnail_analyzer.py thumbnails.csv
-    python thumbnail_analyzer.py thumbnails.csv --format json
-    python thumbnail_analyzer.py thumbnails.csv --min-views 1000
-    python thumbnail_analyzer.py thumbnails.csv --top 10
-"""
+    python thumbnail_analyzer.py thumbnails.csv --min-views 1000 --format json
 
+Exit codes: 0 no underperforming group found, 1 at least one found, 2 unusable input.
+"""
 import argparse
 import csv
 import json
 import statistics
 import sys
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Tuple
+
+MIN_GROUP = 3      # heuristic: a group needs >= 3 videos, and so must the rest
+MIN_GAP = 0.20     # heuristic: flag a group whose mean CTR is >= 20% below the rest
+YES = ("yes", "true", "1", "y")
+NO = ("no", "false", "0", "n")
 
 
-def load_thumbnail_data(filepath: str) -> List[Dict[str, Any]]:
-    """Load thumbnail data from CSV."""
-    data = []
-    with open(filepath, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            try:
-                entry = {
-                    "video_id": row.get("video_id", "").strip(),
-                    "title": row.get("title", "").strip(),
-                    "views": int(row.get("views", 0)),
-                    "ctr_pct": float(row.get("ctr_pct", 0)),
-                    "has_face": row.get("has_face", "").strip().lower() in ("yes", "true", "1"),
-                    "has_text": row.get("has_text", "").strip().lower() in ("yes", "true", "1"),
-                    "text_words": int(row.get("text_words", 0)),
-                    "colors_dominant": row.get("colors_dominant", "").strip().lower(),
-                    "emotion": row.get("emotion", "neutral").strip().lower(),
-                }
-                data.append(entry)
-            except (ValueError, KeyError):
-                continue
-    return data
+class Bad(Exception):
+    pass
 
 
-def calculate_stats(values: List[float]) -> Dict[str, float]:
-    """Calculate basic statistics for a list of values."""
-    if not values:
-        return {"count": 0, "mean": 0, "median": 0, "stdev": 0, "min": 0, "max": 0}
-    return {
-        "count": len(values),
-        "mean": round(statistics.mean(values), 2),
-        "median": round(statistics.median(values), 2),
-        "stdev": round(statistics.stdev(values), 2) if len(values) > 1 else 0,
-        "min": round(min(values), 2),
-        "max": round(max(values), 2),
-    }
-
-
-def analyze_by_attribute(data: List[Dict], attribute: str, value_key: str = "ctr_pct") -> Dict[str, Any]:
-    """Analyze performance grouped by a boolean or categorical attribute."""
-    groups = defaultdict(list)
-    for entry in data:
-        val = entry.get(attribute)
-        if isinstance(val, bool):
-            key = "yes" if val else "no"
-        else:
-            key = str(val) if val else "unknown"
-        groups[key].append(entry[value_key])
-
-    result = {}
-    for key, values in sorted(groups.items()):
-        result[key] = calculate_stats(values)
-    return result
-
-
-def analyze_text_word_count(data: List[Dict]) -> Dict[str, Any]:
-    """Analyze CTR by number of text words on thumbnail."""
-    buckets = {"0 words": [], "1-3 words": [], "4-5 words": [], "6+ words": []}
-
-    for entry in data:
-        wc = entry["text_words"]
-        ctr = entry["ctr_pct"]
-        if wc == 0:
-            buckets["0 words"].append(ctr)
-        elif wc <= 3:
-            buckets["1-3 words"].append(ctr)
-        elif wc <= 5:
-            buckets["4-5 words"].append(ctr)
-        else:
-            buckets["6+ words"].append(ctr)
-
-    return {k: calculate_stats(v) for k, v in buckets.items()}
-
-
-def analyze_color_performance(data: List[Dict]) -> Dict[str, Any]:
-    """Analyze CTR by dominant thumbnail colors."""
-    color_ctrs = defaultdict(list)
-    for entry in data:
-        colors = entry["colors_dominant"]
-        if not colors:
+def load(path, min_views):
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as fh:
+            rd = csv.DictReader(fh)
+            cols = [c.strip().lower() for c in (rd.fieldnames or [])]
+            rows = list(rd)
+    except OSError as e:
+        raise Bad(f"cannot read {path}: {e.strerror}")
+    except (UnicodeDecodeError, csv.Error):
+        raise Bad(f"{path} is not a readable CSV")
+    if "ctr_pct" not in cols or "video_id" not in cols:
+        raise Bad("CSV needs header columns video_id and ctr_pct")
+    good, skipped = [], []
+    for n, raw in enumerate(rows, 2):
+        r = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items()}
+        try:
+            ctr = float(r["ctr_pct"])
+            if not 0 <= ctr <= 100:
+                raise ValueError
+        except (ValueError, KeyError):
+            skipped.append({"line": n, "reason": f"ctr_pct {r.get('ctr_pct')!r} is not a number 0-100"})
             continue
-        # Handle multi-color entries like "red-yellow"
-        for color in colors.replace(",", "-").split("-"):
-            color = color.strip()
-            if color:
-                color_ctrs[color].append(entry["ctr_pct"])
+        views = None
+        if r.get("views"):
+            try:
+                views = int(float(r["views"]))
+            except ValueError:
+                skipped.append({"line": n, "reason": f"views {r['views']!r} is not a number"})
+                continue
+        if min_views and (views is None or views < min_views):
+            skipped.append({"line": n, "reason": f"views below --min-views {min_views}"})
+            continue
 
-    return {color: calculate_stats(ctrs) for color, ctrs in sorted(color_ctrs.items())}
-
-
-def find_top_performers(data: List[Dict], n: int = 10) -> List[Dict]:
-    """Find top N performing thumbnails by CTR."""
-    sorted_data = sorted(data, key=lambda x: x["ctr_pct"], reverse=True)
-    return sorted_data[:n]
-
-
-def find_bottom_performers(data: List[Dict], n: int = 10) -> List[Dict]:
-    """Find bottom N performing thumbnails by CTR."""
-    sorted_data = sorted(data, key=lambda x: x["ctr_pct"])
-    return sorted_data[:n]
-
-
-def generate_recommendations(analysis: Dict[str, Any]) -> List[Dict[str, str]]:
-    """Generate actionable recommendations from analysis."""
-    recs = []
-
-    # Face analysis
-    face_data = analysis.get("face_analysis", {})
-    if "yes" in face_data and "no" in face_data:
-        face_ctr = face_data["yes"]["mean"]
-        no_face_ctr = face_data["no"]["mean"]
-        if face_ctr > no_face_ctr * 1.1:
-            lift = ((face_ctr - no_face_ctr) / no_face_ctr * 100)
-            recs.append({
-                "category": "Faces",
-                "recommendation": f"Include faces in thumbnails - {lift:.0f}% higher CTR with faces "
-                                  f"({face_ctr:.1f}% vs {no_face_ctr:.1f}%)",
-                "priority": "high",
-            })
-        elif no_face_ctr > face_ctr * 1.1:
-            recs.append({
-                "category": "Faces",
-                "recommendation": "Thumbnails without faces perform better for your content - "
-                                  "consider graphic/text-focused designs",
-                "priority": "medium",
-            })
-
-    # Text analysis
-    text_data = analysis.get("text_analysis", {})
-    if "yes" in text_data and "no" in text_data:
-        text_ctr = text_data["yes"]["mean"]
-        no_text_ctr = text_data["no"]["mean"]
-        if text_ctr > no_text_ctr * 1.05:
-            recs.append({
-                "category": "Text",
-                "recommendation": f"Text overlays improve CTR ({text_ctr:.1f}% vs {no_text_ctr:.1f}%)",
-                "priority": "high",
-            })
-
-    # Word count analysis
-    wc_data = analysis.get("word_count_analysis", {})
-    if wc_data:
-        best_bucket = max(
-            [(k, v["mean"]) for k, v in wc_data.items() if v["count"] >= 3],
-            key=lambda x: x[1],
-            default=(None, 0),
-        )
-        if best_bucket[0]:
-            recs.append({
-                "category": "Text Length",
-                "recommendation": f"Optimal text length: {best_bucket[0]} (avg CTR: {best_bucket[1]:.1f}%)",
-                "priority": "medium",
-            })
-
-    # Emotion analysis
-    emotion_data = analysis.get("emotion_analysis", {})
-    if emotion_data:
-        valid_emotions = [(k, v["mean"]) for k, v in emotion_data.items() if v["count"] >= 3]
-        if valid_emotions:
-            best_emotion = max(valid_emotions, key=lambda x: x[1])
-            if best_emotion[1] > 0:
-                recs.append({
-                    "category": "Emotion",
-                    "recommendation": f"Best performing emotion: '{best_emotion[0]}' "
-                                      f"(avg CTR: {best_emotion[1]:.1f}%)",
-                    "priority": "medium",
-                })
-
-    # Color analysis
-    color_data = analysis.get("color_analysis", {})
-    if color_data:
-        valid_colors = [(k, v["mean"]) for k, v in color_data.items() if v["count"] >= 3]
-        if valid_colors:
-            top_colors = sorted(valid_colors, key=lambda x: x[1], reverse=True)[:3]
-            color_list = ", ".join(f"{c[0]} ({c[1]:.1f}%)" for c in top_colors)
-            recs.append({
-                "category": "Colors",
-                "recommendation": f"Top performing colors: {color_list}",
-                "priority": "low",
-            })
-
-    return recs
+        def flag(k):
+            v = r.get(k, "").lower()
+            return "yes" if v in YES else "no" if v in NO else None
+        words = None
+        if r.get("text_words"):
+            try:
+                words = int(float(r["text_words"]))
+            except ValueError:
+                words = None
+        good.append({"video_id": r.get("video_id", ""), "title": r.get("title", ""), "ctr": ctr, "views": views,
+                     "face": flag("has_face"), "text": flag("has_text"), "words": words,
+                     "emotion": r.get("emotion", "").lower() or None,
+                     "colors": [c for c in r.get("colors_dominant", "").lower().replace(",", "-").split("-") if c.strip()]})
+    if not good:
+        raise Bad("no usable rows (need numeric ctr_pct 0-100)")
+    bad = [x for x in skipped if "min-views" not in x["reason"]]
+    if bad and len(bad) * 2 >= len(rows):
+        raise Bad(f"{len(bad)} of {len(rows)} rows rejected (e.g. line {bad[0]['line']}: {bad[0]['reason']}); fix the CSV")
+    return good, skipped
 
 
-def print_human(analysis: Dict[str, Any], top: List[Dict], bottom: List[Dict],
-                recs: List[Dict]) -> None:
-    """Print analysis in human-readable format."""
-    print("=" * 70)
-    print("  Thumbnail Performance Analysis")
-    print("=" * 70)
-
-    overall = analysis["overall_stats"]
-    print(f"\n  Total Thumbnails Analyzed: {overall['count']}")
-    print(f"  Average CTR: {overall['mean']:.2f}%")
-    print(f"  Median CTR:  {overall['median']:.2f}%")
-    print(f"  CTR Range:   {overall['min']:.2f}% - {overall['max']:.2f}%")
-
-    # Face analysis
-    print(f"\n  --- Face Presence ---")
-    for key, stats in analysis.get("face_analysis", {}).items():
-        print(f"  {key:<6}: avg CTR {stats['mean']:.2f}% (n={stats['count']})")
-
-    # Text analysis
-    print(f"\n  --- Text Overlay ---")
-    for key, stats in analysis.get("text_analysis", {}).items():
-        print(f"  {key:<6}: avg CTR {stats['mean']:.2f}% (n={stats['count']})")
-
-    # Word count
-    print(f"\n  --- Text Word Count ---")
-    for bucket, stats in analysis.get("word_count_analysis", {}).items():
-        if stats["count"] > 0:
-            bar = "#" * max(1, int(stats["mean"] * 2))
-            print(f"  {bucket:<12}: avg CTR {stats['mean']:.2f}% (n={stats['count']})  {bar}")
-
-    # Emotion
-    print(f"\n  --- Emotion ---")
-    for emotion, stats in sorted(analysis.get("emotion_analysis", {}).items(),
-                                  key=lambda x: x[1]["mean"], reverse=True):
-        if stats["count"] > 0:
-            bar = "#" * max(1, int(stats["mean"] * 2))
-            print(f"  {emotion:<12}: avg CTR {stats['mean']:.2f}% (n={stats['count']})  {bar}")
-
-    # Colors
-    print(f"\n  --- Dominant Colors ---")
-    for color, stats in sorted(analysis.get("color_analysis", {}).items(),
-                                key=lambda x: x[1]["mean"], reverse=True):
-        if stats["count"] > 0:
-            bar = "#" * max(1, int(stats["mean"] * 2))
-            print(f"  {color:<12}: avg CTR {stats['mean']:.2f}% (n={stats['count']})  {bar}")
-
-    # Top performers
-    print(f"\n  --- Top Performers ---")
-    for i, t in enumerate(top[:5], 1):
-        face = "Face" if t["has_face"] else "No face"
-        text_info = f"{t['text_words']} words" if t["has_text"] else "No text"
-        print(f"  {i}. {t['title'][:35]:<35} CTR: {t['ctr_pct']:.1f}%  ({face}, {text_info})")
-
-    # Bottom performers
-    print(f"\n  --- Bottom Performers ---")
-    for i, t in enumerate(bottom[:5], 1):
-        face = "Face" if t["has_face"] else "No face"
-        text_info = f"{t['text_words']} words" if t["has_text"] else "No text"
-        print(f"  {i}. {t['title'][:35]:<35} CTR: {t['ctr_pct']:.1f}%  ({face}, {text_info})")
-
-    # Recommendations
-    if recs:
-        print(f"\n  --- Recommendations ---")
-        priority_order = {"high": 0, "medium": 1, "low": 2}
-        for rec in sorted(recs, key=lambda r: priority_order.get(r["priority"], 9)):
-            marker = {"high": "[!!!]", "medium": "[ ! ]", "low": "[   ]"}.get(rec["priority"], "[   ]")
-            print(f"  {marker} {rec['category']}: {rec['recommendation']}")
-
-    print()
+def bucket(w):
+    return None if w is None else "0 words" if w == 0 else "1-3 words" if w <= 3 else "4-5 words" if w <= 5 else "6+ words"
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze thumbnail text and composition patterns for optimization"
-    )
-    parser.add_argument("file", help="CSV file with thumbnail data")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument("--min-views", type=int, default=0, help="Minimum views filter")
-    parser.add_argument("--top", type=int, default=10, help="Number of top/bottom performers to show")
-    args = parser.parse_args()
+FIXES = {
+    "face": ("Face", {"no": "Re-shoot the weakest no-face thumbnails with a clear face; test one first."}),
+    "text": ("Text overlay", {"no": "Add a 1-3 word overlay to the weakest text-free thumbnails.",
+                              "yes": "Remove or shorten overlay text on the weakest thumbnails."}),
+    "words": ("Text length", {"*": "Cut overlay text to 1-3 words on the weakest thumbnails."}),
+    "emotion": ("Emotion", {"*": "Swap the expression on the weakest thumbnails for your best-performing emotion."}),
+    "color": ("Colour", {"*": "Re-grade the weakest thumbnails toward your best-performing colour."}),
+}
 
-    data = load_thumbnail_data(args.file)
-    if not data:
-        print("Error: No valid thumbnail data found", file=sys.stderr)
-        sys.exit(1)
 
-    if args.min_views > 0:
-        data = [d for d in data if d["views"] >= args.min_views]
-        if not data:
-            print(f"Error: No thumbnails with >= {args.min_views} views", file=sys.stderr)
-            sys.exit(1)
+def groups(data):
+    g = defaultdict(list)
+    for d in data:
+        if d["face"]:
+            g[("face", d["face"])].append(d)
+        if d["text"]:
+            g[("text", d["text"])].append(d)
+        if bucket(d["words"]):
+            g[("words", bucket(d["words"]))].append(d)
+        if d["emotion"]:
+            g[("emotion", d["emotion"])].append(d)
+        for c in set(d["colors"]):
+            g[("color", c.strip())].append(d)
+    return g
 
-    ctrs = [d["ctr_pct"] for d in data]
 
-    analysis = {
-        "overall_stats": calculate_stats(ctrs),
-        "face_analysis": analyze_by_attribute(data, "has_face"),
-        "text_analysis": analyze_by_attribute(data, "has_text"),
-        "word_count_analysis": analyze_text_word_count(data),
-        "emotion_analysis": analyze_by_attribute(data, "emotion"),
-        "color_analysis": analyze_color_performance(data),
-    }
+def analyse(data):
+    findings, table, seen = [], [], {}
+    order = {"face": 0, "text": 1, "words": 2, "emotion": 3, "color": 4}
+    for (attr, val), members in sorted(groups(data).items(), key=lambda kv: (order[kv[0][0]], kv[0][1])):
+        ids = {id(m) for m in members}
+        rest = [d for d in data if id(d) not in ids]
+        row = {"attribute": attr, "value": val, "n": len(members),
+               "mean_ctr": round(statistics.mean(m["ctr"] for m in members), 2)}
+        if len(members) >= MIN_GROUP and len(rest) >= MIN_GROUP:
+            rm = statistics.mean(d["ctr"] for d in rest)
+            row["rest_mean_ctr"], row["rest_n"] = round(rm, 2), len(rest)
+            if rm > 0 and row["mean_ctr"] <= rm * (1 - MIN_GAP):
+                worst = min(members, key=lambda m: m["ctr"])
+                key = frozenset(ids)
+                if key in seen:
+                    seen[key]["quote"] += f" [same videos also tagged {attr}={val}; cannot separate]"
+                    table.append(row)
+                    continue
+                label, fx = FIXES[attr]
+                fix = fx.get(val) or fx.get("*") or fx.get("yes", "")
+                findings.append({
+                    "rule": f"{label} group within 20% of the rest of your videos (heuristic)",
+                    "quote": f"{label} = {val}: avg CTR {row['mean_ctr']:.1f}% (n={len(members)}) vs "
+                             f"{rm:.1f}% for the other {len(rest)} videos",
+                    "threshold": f"group mean >= {(1 - MIN_GAP) * 100:.0f}% of the rest; groups need >= {MIN_GROUP} videos",
+                    "fix": f"{fix} Start with {worst['video_id']}"
+                           + (f" '{worst['title'][:40]}'" if worst["title"] else "") + f" ({worst['ctr']:.1f}% CTR).",
+                    "gap_pct": round((row["mean_ctr"] / rm - 1) * 100)})
+                seen[key] = findings[-1]
+        table.append(row)
+    findings.sort(key=lambda x: x["gap_pct"])
+    return findings, table
 
-    top = find_top_performers(data, args.top)
-    bottom = find_bottom_performers(data, args.top)
-    recs = generate_recommendations(analysis)
 
-    if args.format == "json":
-        output = {
-            "analysis": analysis,
-            "top_performers": top,
-            "bottom_performers": bottom,
-            "recommendations": recs,
-        }
-        print(json.dumps(output, indent=2, default=str))
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Find underperforming thumbnail attributes from tagged CTR data")
+    ap.add_argument("file", nargs="?")
+    ap.add_argument("--input", dest="input")
+    ap.add_argument("--format", choices=["text", "human", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--min-views", type=int, default=0, help="ignore videos below this view count")
+    ap.add_argument("--top", type=int, default=5, help="best/worst videos to list")
+    a = ap.parse_args(argv)
+    path = a.input or a.file
+    try:
+        if not path:
+            raise Bad("no input file given")
+        data, skipped = load(path, a.min_views)
+    except Bad as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    findings, table = analyse(data)
+    ranked = sorted(data, key=lambda d: d["ctr"])
+    mean = statistics.mean(d["ctr"] for d in data)
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' * (len(findings) != 1)}"
+    res = {"verdict": verdict, "read": {"rows_used": len(data), "rows_skipped": len(skipped), "mean_ctr": round(mean, 2)},
+           "skipped": skipped, "groups": table, "findings": findings,
+           "best": ranked[::-1][:a.top], "worst": ranked[:a.top]}
+    if a.json or a.format == "json":
+        print(json.dumps(res, indent=2))
     else:
-        print_human(analysis, top, bottom, recs)
+        print(f"# Thumbnail analysis\nRead {len(data)} videos (mean CTR {mean:.2f}%), skipped {len(skipped)}.")
+        for s in skipped[:5]:
+            print(f"  skipped line {s['line']}: {s['reason']}")
+        if len(data) < 2 * MIN_GROUP:
+            print(f"Only {len(data)} videos: groups need >= {MIN_GROUP} videos and so does the rest, so no comparison is reliable.")
+        print("\nGroups (avg CTR, n):")
+        for t in table:
+            print(f"  {t['attribute']}={t['value']}: {t['mean_ctr']:.2f}% (n={t['n']})")
+        print("\nWorst: " + "; ".join(f"{d['video_id']} {d['ctr']:.1f}%" for d in ranked[:a.top]))
+        print("Best:  " + "; ".join(f"{d['video_id']} {d['ctr']:.1f}%" for d in ranked[::-1][:a.top]))
+        print("Tags are hand-entered and this is correlation in your own sample, not a causal test.")
+        for i, f in enumerate(findings, 1):
+            print(f"\n[{i}] {f['rule']}\n    found: {f['quote']}\n    threshold: {f['threshold']}\n    fix: {f['fix']}")
+        if findings:
+            print("\nNext actions:")
+            for i, f in enumerate(findings[:3], 1):
+                print(f"  {i}. {f['fix']}")
+        print(f"\n{verdict}")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

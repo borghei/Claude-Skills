@@ -4,6 +4,8 @@ description: >
   Landing page and marketing page conversion rate optimization covering value
   proposition clarity, headline effectiveness, CTA hierarchy, visual flow,
   social proof placement, objection handling, and structured A/B testing.
+  Use when auditing a landing page, homepage or pricing page, checking
+  headline copy, or judging whether a conversion rate is low for its page type.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -90,7 +92,7 @@ Analyze every marketing page across these 7 dimensions, in order of typical impa
 | Matches traffic source | No connection | Loose match | Exact message match |
 | Emotional or logical hook | Neither | One | Both |
 
-**Total: 0-10. Score < 6 = rewrite needed.**
+**Total: 0-10 (internal heuristic). Under 7 = rewrite; `headline_scorer.py` applies these rules.**
 
 ### Dimension 3: CTA Hierarchy and Placement
 
@@ -342,7 +344,7 @@ For paid traffic: Compare the ad copy with the landing page headline. They must 
 
 ### Test Priority Matrix
 
-| Priority | What to Test | Expected Impact |
+| Priority | What to Test | Typical lift (heuristic, varies widely) |
 |----------|-------------|-----------------|
 | 1 | Headline copy | 10-30% conversion lift |
 | 2 | CTA copy and color | 5-20% conversion lift |
@@ -374,6 +376,8 @@ For paid traffic: Compare the ad copy with the landing page headline. They must 
 ## Metrics and Benchmarks
 
 ### Conversion Rate Benchmarks
+
+Rule-of-thumb bands (internal heuristics, not a published study; replace with your own history). `conversion_benchmark_calculator.py` uses its own table, which differs; run it for the page type, traffic and industry you have.
 
 | Page Type | Below Average | Average | Good | Excellent |
 |-----------|-------------|---------|------|-----------|
@@ -421,52 +425,76 @@ For paid traffic: Compare the ad copy with the landing page headline. They must 
 
 ## Tool Reference
 
+All tools are standard-library Python, read your input, and never print canned data. Every tool supports `--format text|json` (`--json` is an alias).
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every assessed check passes / rate at or above the average band |
+| 1 | Findings: each one quotes your input and gives a fix |
+| 2 | Unusable input (empty, unreadable, wrong shape, out-of-range number): one-line message, no traceback |
+
 ### 1. page_cro_scorer.py
 
-**Purpose:** Score a marketing page across the 7 CRO dimensions and generate an audit report with severity ratings.
+Scores a page audit across the 7 dimensions. Input is JSON: `{"page": {"url": "...", "type": "...", "checks": {"cta_above_fold": false, ...}}}`. A check may be `true`/`false` or `{"pass": false, "evidence": "quote from the page"}`. Checks you leave out are reported as not assessed and excluded from the score, never counted as failures. Check keys are listed in `DIMENSIONS` in the script; `assets/sample_audit.json` has all 32. Weights are an internal heuristic.
 
 ```bash
-python scripts/page_cro_scorer.py page_audit.json
-python scripts/page_cro_scorer.py page_audit.json --json
+python3 scripts/page_cro_scorer.py assets/flawed_audit.json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `page_audit.json` | Yes | JSON file with page elements and dimension checks |
-| `--json` | No | Output results as JSON |
+Real output excerpt:
+
+```
+Read 30 of 32 checks; 2 not assessed (excluded from the score).
+Assessed score: 77.7% (weights are an internal heuristic; score covers assessed checks only)
+
+FINDING 4 [Social Proof & Trust] failed: Testimonials are specific (include metrics)
+  evidence: ""Great product!" - J."
+  fix: Replace generic praise with a quote containing a number or concrete result.
+...
+FIX 6 failed checks
+```
 
 ### 2. headline_scorer.py
 
-**Purpose:** Score headline effectiveness against the 5-criteria rubric and generate copy alternatives.
+Checks one headline (`--headline`) or many (`--input file`, one per line, `-` for stdin) against five copy rules: outcome, specificity, audience, traffic match, hook. Each finding quotes the headline and proposes a rewrite built from its own words, with brackets for facts only you can supply. Traffic match is judged only for `paid-social`; other sources are reported as not assessed. The 0-100% score is an internal heuristic and passes at 70%.
 
 ```bash
-python scripts/headline_scorer.py --headline "Marketing Automation Software" --audience "B2B marketers" --traffic-source paid-search
-python scripts/headline_scorer.py --headline "Marketing Automation Software" --json
+python3 scripts/headline_scorer.py --headline "Powerful Marketing Automation Software" --audience "agency owners"
+python3 scripts/headline_scorer.py --input assets/sample_headlines.txt --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--headline` | Yes | The headline text to score |
-| `--audience` | No | Target audience description (default: "general") |
-| `--traffic-source` | No | Primary traffic source: organic, paid-search, paid-social, email, referral (default: organic) |
-| `--json` | No | Output results as JSON |
+| Flag | Description |
+|------|-------------|
+| `--headline` / `--input` | Text to check (at least one required) |
+| `--audience` | Who the page is for; used for the audience check and rewrites |
+| `--traffic-source` | organic (default), paid-search, paid-social, email, referral |
 
 ### 3. conversion_benchmark_calculator.py
 
-**Purpose:** Calculate conversion rate benchmarks for a given page type, traffic source, and industry, and assess current performance.
+Compares a conversion rate with rule-of-thumb bands. The built-in bands and traffic multipliers are internal heuristics, not a published study; supply your own with `--average` (and `--good`) and the tool uses those and says so. Give `--current-rate`, or `--visitors` with `--conversions`.
 
 ```bash
-python scripts/conversion_benchmark_calculator.py --page-type landing-page --traffic paid --current-rate 8.5
-python scripts/conversion_benchmark_calculator.py --page-type homepage --traffic organic --current-rate 3.0 --json
+python3 scripts/conversion_benchmark_calculator.py --page-type landing-page --traffic paid --current-rate 4.2
+python3 scripts/conversion_benchmark_calculator.py --page-type pricing --traffic organic --visitors 8200 --conversions 230 --average 4 --good 7
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--page-type` | Yes | Page type: homepage, landing-page, pricing, feature, blog |
-| `--traffic` | Yes | Traffic source: organic, paid, email, social, referral |
-| `--current-rate` | Yes | Current conversion rate as percentage |
-| `--industry` | No | Industry for benchmarks: saas, ecommerce, fintech, healthcare, education (default: saas) |
-| `--json` | No | Output results as JSON |
+Excerpt of the first command:
+
+```
+Average band 10.4%, good band 19.5%
+Assessment: BELOW AVERAGE
+  to reach average: 10.4% (+147.6% relative)
+FIX 1 issue: conversion rate below the average band
+```
+
+| Flag | Description |
+|------|-------------|
+| `--page-type` | homepage, landing-page, pricing, feature, blog |
+| `--traffic` | organic, paid, email, social, referral |
+| `--industry` | saas (default), ecommerce, fintech, healthcare, education |
+| `--average`, `--good` | Your own band, percent |
 
 ---
 
@@ -478,7 +506,7 @@ python scripts/conversion_benchmark_calculator.py --page-type homepage --traffic
 | Page converts on desktop but not mobile | Mobile UX not optimized | Check touch targets (44px+), form field count on mobile, CTA visibility without scrolling; score with page_cro_scorer.py |
 | CTA click rate below 2% | CTA is generic, below the fold, or visually weak | Replace "Submit" with value-specific copy; ensure CTA is visible above fold and repeated after key sections |
 | High scroll depth but low conversion | Visitors read but are not convinced to act | Add social proof near CTA positions; address objections in FAQ; add risk reversal (free trial, no CC) |
-| A/B test shows no significant winner after 4 weeks | Change too small to detect or insufficient traffic | Use ab_test_calculator.py from form-cro to validate sample size; test bigger changes (headline rewrite vs word swap) |
+| A/B test shows no significant winner after 4 weeks | Change too small to detect or insufficient traffic | Validate sample size with a standard two-proportion calculator; test bigger changes (headline rewrite vs word swap) |
 | Paid traffic converts worse than organic | Landing page not tailored to paid traffic intent | Create dedicated landing pages for paid campaigns with message match; remove navigation on paid landing pages |
 | Social proof section is ignored | Generic testimonials or poor placement | Use specific, attributed testimonials with metrics; place after the section that makes the claim they validate |
 
@@ -486,9 +514,9 @@ python scripts/conversion_benchmark_calculator.py --page-type homepage --traffic
 
 ## Success Criteria
 
-- Page CRO score of 70+ across the 7-dimension framework (scored by page_cro_scorer.py)
-- Headline scores 7+ on the 10-point rubric (scored by headline_scorer.py)
-- Conversion rate at or above industry benchmark for page type (verified by conversion_benchmark_calculator.py)
+- `page_cro_scorer.py` exits 0 (no failed checks among those assessed)
+- `headline_scorer.py` exits 0 on the final headline
+- Conversion rate at or above your own average band (`conversion_benchmark_calculator.py` exits 0)
 - Above-the-fold contains: headline, CTA, and at least one social proof element
 - Message match verified for all paid traffic campaigns (ad copy matches landing page headline)
 - Mobile conversion rate within 20% of desktop rate

@@ -1,0 +1,19 @@
+{
+  "horizon_quarters": 4,
+  "baseline_effective_hours_per_quarter": 1000,
+  "hours_per_fte_quarter": 300,
+  "demand_hours_per_quarter": [
+    1000,
+    1100,
+    1200,
+    1300
+  ],
+  "scenarios": [
+    {
+      "name": "Hire",
+      "type": "hire",
+      "count": 1,
+      "seniority": "mid"
+    }
+  ]
+}

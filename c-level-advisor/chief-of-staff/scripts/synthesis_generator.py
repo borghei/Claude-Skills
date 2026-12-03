@@ -2,233 +2,224 @@
 """
 Synthesis Generator - Merge multi-advisor outputs into decision-ready format.
 
-Takes independent advisor contributions, identifies consensus and conflicts,
-maps dependencies, and frames the decision for founder review.
+Reads a JSON file of independent advisor contributions, finds consensus and
+conflicts, maps dependencies and frames the decision for founder review.
+
+Input shape:
+  {"topic": "...", "contributions": {"CFO": {"recommendation": "...",
+     "confidence": "High|Medium|Low", "key_points": ["..."], "key_concern": "...",
+     "action_items": [{"action": "...", "owner": "...", "deadline": "..."}]}}}
+
+Exit codes: 0 aligned and complete, 1 findings (disagreement, missing owner/
+deadline/confidence, low confidence), 2 unusable input.
 """
 
 import argparse
 import json
+import re
 import sys
-from datetime import datetime
+
+DIRECTIONS = {
+    "proceed": ["proceed", "go ahead", "invest", "approve", "launch", "do it", "move forward", "yes"],
+    "wait": ["wait", "delay", "defer", "pause", "postpone", "not yet", "hold off"],
+    "modify": ["modify", "adjust", "alternative", "instead", "restructure"],
+}
+STOP = set("a an the and or of to in on for is are be by at it we our with as that this from not but".split())
+DEP_WORDS = ["depends on", "requires", "contingent", "assuming", "if"]
+VALID_CONF = {"high", "medium", "low"}
+
+
+def die(msg):
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def has_word(text, phrase):
+    return re.search(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", text) is not None
+
+
+def direction_of(rec: str) -> str:
+    """Direction = the earliest direction phrase in the recommendation (heuristic)."""
+    low = rec.lower()
+    best, best_pos = "neutral", len(low) + 1
+    for d, words in DIRECTIONS.items():
+        for w in words:
+            m = re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", low)
+            if m and m.start() < best_pos:
+                best, best_pos = d, m.start()
+    return best
+
+
+def content_words(text):
+    return {w for w in re.findall(r"[a-z0-9.%]+", text.lower()) if w not in STOP and len(w) > 1}
+
+
+def similar(a, b):
+    wa, wb = content_words(a), content_words(b)
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= 0.5
+
+
+def validate(data):
+    if not isinstance(data, dict):
+        die("input must be a JSON object with 'topic' and 'contributions'")
+    contribs = data.get("contributions")
+    if not isinstance(contribs, dict) or not contribs:
+        die("'contributions' must be a non-empty object keyed by advisor role")
+    for role, c in contribs.items():
+        if not isinstance(c, dict):
+            die(f"contribution for {role} must be an object")
+        if not isinstance(c.get("recommendation"), str) or not c["recommendation"].strip():
+            die(f"contribution for {role} has no 'recommendation' text")
+    if len(contribs) < 2:
+        die("need at least 2 advisors to synthesize; one contribution is not a synthesis")
 
 
 def synthesize(data: dict) -> dict:
-    """Synthesize multiple advisor contributions."""
-    topic = data.get("topic", "")
-    contributions = data.get("contributions", {})
-    complexity = data.get("complexity_score", 5)
+    topic = str(data.get("topic") or "").strip()
+    contribs = data["contributions"]
+    findings = []
+    r = {"topic": topic, "advisors_consulted": list(contribs), "consensus_points": [],
+         "disagreements": [], "dependencies": [], "action_items": [], "findings": findings}
+    if not topic:
+        findings.append({"rule": "missing-topic", "quote": "", "fix": 'Add a "topic" string to the input so the decision frame names what is being decided.'})
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "topic": topic,
-        "complexity_score": complexity,
-        "advisors_consulted": list(contributions.keys()),
-        "consensus_points": [],
-        "disagreements": [],
-        "dependencies": [],
-        "action_items": [],
-        "decision_frame": {},
-        "risk_note": "",
-    }
+    conf = {}
+    for role, c in contribs.items():
+        v = c.get("confidence")
+        if v is None:
+            findings.append({"rule": "confidence-missing", "quote": role, "fix": f'Add "confidence": "High|Medium|Low" for {role}; it was not assumed.'})
+        elif str(v).lower() not in VALID_CONF:
+            findings.append({"rule": "confidence-invalid", "quote": f"{role}: {v}", "fix": f'Use High, Medium or Low for {role}.'})
+        conf[role] = str(v).capitalize() if v is not None else None
 
-    # Extract all recommendations and key points
-    all_recommendations = {}
-    all_key_points = {}
-    all_concerns = {}
-    confidence_map = {}
+    # Consensus: key points from 2+ advisors sharing >= 50% of content words (Jaccard, heuristic).
+    pts = [(role, p) for role, c in contribs.items() for p in c.get("key_points", []) if isinstance(p, str)]
+    used = set()
+    for i, (ri, pi) in enumerate(pts):
+        if i in used:
+            continue
+        group = [(ri, pi)]
+        for j in range(i + 1, len(pts)):
+            if j not in used and pts[j][0] not in [g[0] for g in group] and similar(pi, pts[j][1]):
+                group.append(pts[j]); used.add(j)
+        if len(group) >= 2:
+            roles = [g[0] for g in group]
+            r["consensus_points"].append({"point": pi, "agreed_by": roles,
+                                          "strength": "Strong" if len(roles) >= 3 else "Moderate"})
 
-    for role, contrib in contributions.items():
-        recommendation = contrib.get("recommendation", "")
-        all_recommendations[role] = recommendation
-        all_key_points[role] = contrib.get("key_points", [])
-        all_concerns[role] = contrib.get("key_concern", "")
-        confidence_map[role] = contrib.get("confidence", "Medium")
+    # Positions
+    clusters = {}
+    for role, c in contribs.items():
+        clusters.setdefault(direction_of(c["recommendation"]), []).append(role)
+    positions = {d: m for d, m in clusters.items() if d != "neutral"}
+    if len(positions) >= 2:
+        for d, members in positions.items():
+            r["disagreements"].append({"position": d, "advisors": members,
+                                       "reasoning": [contribs[m]["recommendation"] for m in members],
+                                       "concerns": [contribs[m].get("key_concern", "") for m in members]})
+        findings.append({"rule": "advisors-disagree",
+                         "quote": "; ".join(f"{d}: {', '.join(m)}" for d, m in positions.items()),
+                         "fix": "Founder decides between the positions; name what each side is protecting (see decision frame) and log the choice."})
+    if "neutral" in clusters:
+        for role in clusters["neutral"]:
+            findings.append({"rule": "no-clear-position", "quote": f'{role}: "{contribs[role]["recommendation"]}"',
+                             "fix": f"Ask {role} to restate as proceed, wait or modify with one condition."})
 
-    # Find consensus (themes mentioned by 2+ advisors)
-    point_themes = {}
-    for role, points in all_key_points.items():
-        for point in points:
-            # Simple theme matching by first 3 words
-            theme = " ".join(point.lower().split()[:4])
-            if theme not in point_themes:
-                point_themes[theme] = []
-            point_themes[theme].append({"role": role, "point": point})
+    for role, c in contribs.items():
+        for p in c.get("key_points", []):
+            if isinstance(p, str) and any(has_word(p.lower(), w) for w in DEP_WORDS):
+                r["dependencies"].append({"from_advisor": role, "dependency": p})
 
-    for theme, entries in point_themes.items():
-        if len(entries) >= 2:
-            roles = [e["role"] for e in entries]
-            results["consensus_points"].append({
-                "point": entries[0]["point"],
-                "agreed_by": roles,
-                "strength": "Strong" if len(roles) >= 3 else "Moderate",
-            })
+    for role, c in contribs.items():
+        for a in c.get("action_items", []) or []:
+            if not isinstance(a, dict) or not a.get("action"):
+                continue
+            item = {"action": a["action"], "owner": a.get("owner") or role,
+                    "deadline": a.get("deadline"), "success_criteria": a.get("success_criteria")}
+            r["action_items"].append(item)
+            if not item["deadline"]:
+                findings.append({"rule": "deadline-missing", "quote": a["action"],
+                                 "fix": f'Add "deadline" to this action (owner {item["owner"]}); no date was assumed.'})
+    if len(r["action_items"]) > 5:
+        dropped = len(r["action_items"]) - 5
+        r["action_items"] = r["action_items"][:5]
+        findings.append({"rule": "too-many-actions", "quote": f"{dropped + 5} actions",
+                         "fix": f"Output keeps the first 5; merge or cut {dropped} (SKILL.md: max 5 actions)."})
 
-    # Find disagreements
-    rec_clusters = {}
-    for role, rec in all_recommendations.items():
-        direction = "proceed" if any(w in rec.lower() for w in ["proceed", "go", "invest", "yes", "approve", "recommend"]) else "wait" if any(w in rec.lower() for w in ["wait", "delay", "defer", "pause"]) else "modify" if any(w in rec.lower() for w in ["modify", "adjust", "change", "alternative"]) else "neutral"
-        if direction not in rec_clusters:
-            rec_clusters[direction] = []
-        rec_clusters[direction].append({"role": role, "recommendation": rec, "confidence": confidence_map.get(role, "Medium")})
-
-    if len(rec_clusters) > 1:
-        for direction, members in rec_clusters.items():
-            if direction != "neutral":
-                results["disagreements"].append({
-                    "position": direction,
-                    "advisors": [m["role"] for m in members],
-                    "reasoning": [m["recommendation"] for m in members],
-                })
-
-    # Dependencies
-    for role, points in all_key_points.items():
-        for point in points:
-            if any(w in point.lower() for w in ["depends on", "requires", "contingent", "assuming", "if"]):
-                results["dependencies"].append({
-                    "from_advisor": role,
-                    "dependency": point,
-                })
-
-    # Action items (max 5)
-    action_count = 0
-    for role, contrib in contributions.items():
-        for action in contrib.get("action_items", []):
-            if action_count < 5:
-                results["action_items"].append({
-                    "action": action.get("action", ""),
-                    "owner": action.get("owner", role),
-                    "deadline": action.get("deadline", "TBD"),
-                    "success_criteria": action.get("success_criteria", ""),
-                })
-                action_count += 1
+    low = [x for x, v in conf.items() if v == "Low"]
+    if low:
+        findings.append({"rule": "low-confidence", "quote": ", ".join(low),
+                         "fix": "Name the unvalidated assumption behind the low confidence and assign someone to test it before deciding."})
 
     # Decision frame
-    if results["disagreements"]:
-        option_a = results["disagreements"][0] if len(results["disagreements"]) > 0 else {}
-        option_b = results["disagreements"][1] if len(results["disagreements"]) > 1 else {}
-        results["decision_frame"] = {
-            "question": f"Regarding {topic}: should we {option_a.get('position', 'proceed')} or {option_b.get('position', 'wait')}?",
-            "option_a": {
-                "position": option_a.get("position", ""),
-                "supported_by": option_a.get("advisors", []),
-                "trade_off": f"Gain: execution speed. Risk: {all_concerns.get(option_a.get('advisors', [''])[0], 'unknown')}",
-            },
-            "option_b": {
-                "position": option_b.get("position", ""),
-                "supported_by": option_b.get("advisors", []),
-                "trade_off": f"Gain: reduced risk. Risk: {all_concerns.get(option_b.get('advisors', [''])[0], 'missed opportunity')}",
-            },
-        }
+    if len(positions) >= 2:
+        r["decision_frame"] = {
+            "question": f"Regarding {topic or '(topic missing)'}: choose between " + " or ".join(positions) + ".",
+            "options": [{"position": d, "supported_by": m,
+                         "stated_concerns": [contribs[x].get("key_concern") for x in m if contribs[x].get("key_concern")]}
+                        for d, m in positions.items()]}
     else:
-        majority_rec = max(all_recommendations.items(), key=lambda x: confidence_map.get(x[0], "Medium") == "High") if all_recommendations else ("", "")
-        results["decision_frame"] = {
-            "question": f"Regarding {topic}: advisors are aligned on approach.",
-            "recommendation": majority_rec[1] if majority_rec else "No recommendation",
-            "confidence": "High" if len(results["consensus_points"]) >= 2 else "Medium",
-        }
-
-    # Risk note
-    low_confidence = [role for role, conf in confidence_map.items() if conf == "Low"]
-    if low_confidence:
-        results["risk_note"] = f"Low confidence from {', '.join(low_confidence)}. Key assumption may be unvalidated."
-    elif results["disagreements"]:
-        results["risk_note"] = f"Fundamental disagreement exists ({len(results['disagreements'])} positions). Founder judgment required."
-    else:
-        results["risk_note"] = "Advisors aligned. Verify assumptions match current market conditions."
-
-    return results
+        pos = next(iter(positions), "neutral")
+        r["decision_frame"] = {"question": f"Regarding {topic or '(topic missing)'}: advisors align on '{pos}'.",
+                               "position": pos, "supported_by": clusters.get(pos, [])}
+    r["verdict"] = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    r["next_actions"] = [f["fix"] for f in findings[:3]] or ["Log the decision with owners and deadlines."]
+    return r
 
 
-def format_text(results: dict) -> str:
-    """Format synthesis as structured output."""
-    lines = [
-        "=" * 60,
-        f"SYNTHESIS: {results['topic']}",
-        "=" * 60,
-        f"Date: {results['timestamp'][:10]}",
-        f"Advisors Consulted: {', '.join(results['advisors_consulted'])}",
-        f"Complexity Score: {results['complexity_score']}/10",
-        "",
-    ]
-
-    if results["consensus_points"]:
-        lines.append("CONSENSUS:")
-        for cp in results["consensus_points"]:
-            lines.append(f"  [{cp['strength']}] {cp['point']} (agreed: {', '.join(cp['agreed_by'])})")
-        lines.append("")
-
-    if results["disagreements"]:
-        lines.append("DISAGREEMENTS:")
-        for d in results["disagreements"]:
-            lines.append(f"  Position '{d['position']}': {', '.join(d['advisors'])}")
-            for r in d["reasoning"][:1]:
-                lines.append(f"    Reasoning: {r}")
-        lines.append("")
-
-    if results["action_items"]:
-        lines.append("RECOMMENDED ACTIONS:")
-        for i, ai in enumerate(results["action_items"], 1):
-            lines.append(f"  {i}. {ai['action']} -- Owner: {ai['owner']} -- By: {ai['deadline']}")
-        lines.append("")
-
-    df = results["decision_frame"]
-    lines.extend(["YOUR DECISION POINT:", f"  {df.get('question', '')}"])
-    if "option_a" in df:
-        lines.append(f"  Option A ({df['option_a']['position']}): Supported by {', '.join(df['option_a']['supported_by'])}")
-        lines.append(f"    Trade-off: {df['option_a']['trade_off']}")
-    if "option_b" in df:
-        lines.append(f"  Option B ({df['option_b']['position']}): Supported by {', '.join(df['option_b']['supported_by'])}")
-        lines.append(f"    Trade-off: {df['option_b']['trade_off']}")
-    if "recommendation" in df:
-        lines.append(f"  Recommendation: {df['recommendation']} (Confidence: {df.get('confidence', 'Medium')})")
-
-    lines.extend(["", f"RISK NOTE: {results['risk_note']}", "", "=" * 60])
-    return "\n".join(lines)
+def format_text(r):
+    L = [f"SYNTHESIS: {r['topic'] or '(no topic)'}", f"Advisors: {', '.join(r['advisors_consulted'])}", ""]
+    if r["consensus_points"]:
+        L.append("Consensus:")
+        L += [f"  [{c['strength']}] {c['point']} (agreed: {', '.join(c['agreed_by'])})" for c in r["consensus_points"]]
+        L.append("")
+    if r["disagreements"]:
+        L.append("Disagreements:")
+        for d in r["disagreements"]:
+            L.append(f"  '{d['position']}': {', '.join(d['advisors'])}")
+            L += [f'    "{x}"' for x in d["reasoning"]]
+        L.append("")
+    if r["dependencies"]:
+        L.append("Dependencies:")
+        L += [f"  {d['from_advisor']}: {d['dependency']}" for d in r["dependencies"]]
+        L.append("")
+    if r["action_items"]:
+        L.append("Actions:")
+        for i, a in enumerate(r["action_items"], 1):
+            L.append(f"  {i}. {a['action']} -- Owner: {a['owner']} -- By: {a['deadline'] or 'MISSING'}")
+        L.append("")
+    L.append("Decision point: " + r["decision_frame"]["question"])
+    for o in r["decision_frame"].get("options", []):
+        L.append(f"  {o['position']} ({', '.join(o['supported_by'])}); concerns: {'; '.join(o['stated_concerns']) or 'none stated'}")
+    if r["findings"]:
+        L += ["", "Findings:"]
+        L += [f'  - {f["rule"]}: "{f["quote"]}" -> {f["fix"]}' for f in r["findings"]]
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L.append(r["verdict"] if r["verdict"] == "PASS" else r["verdict"])
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Synthesize multi-advisor contributions")
-    parser.add_argument("--input", "-i", help="JSON file with advisor contributions")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
+    ap = argparse.ArgumentParser(description="Synthesize multi-advisor contributions")
+    ap.add_argument("input", nargs="?", help="JSON file with advisor contributions")
+    ap.add_argument("--input", "-i", dest="input_opt", help="Same as the positional argument")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    a = ap.parse_args()
+    path = a.input_opt or a.input
+    if not path:
+        die("no input: pass a JSON file of contributions")
+    try:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    else:
-        data = {
-            "topic": "Series B timing",
-            "complexity_score": 8,
-            "contributions": {
-                "CFO": {
-                    "recommendation": "Proceed with fundraising in Q2. Metrics are strong enough.",
-                    "confidence": "High",
-                    "key_points": ["Burn multiple at 1.8x is fundable", "Runway covers 15 months", "NRR at 115% is above median"],
-                    "key_concern": "Market window may close if we wait",
-                    "action_items": [{"action": "Engage 3 investment banks", "owner": "CFO", "deadline": "2 weeks"}],
-                },
-                "CEO": {
-                    "recommendation": "Proceed but improve burn multiple to 1.5x first for better terms.",
-                    "confidence": "Medium",
-                    "key_points": ["Burn multiple at 1.8x is fundable but not ideal", "Board relationships are warm", "Market conditions favorable"],
-                    "key_concern": "Valuation expectations may not match current metrics",
-                    "action_items": [{"action": "Schedule board member pre-conversations", "owner": "CEO", "deadline": "1 week"}],
-                },
-                "CRO": {
-                    "recommendation": "Wait until Q3. Pipeline needs one more quarter to show sustained growth.",
-                    "confidence": "Medium",
-                    "key_points": ["Pipeline is building but not yet mature", "Q2 pipeline depends on new SDR team ramping"],
-                    "key_concern": "Pipeline story may not be convincing enough yet",
-                    "action_items": [{"action": "Deliver Q1 pipeline targets", "owner": "CRO", "deadline": "End of Q1"}],
-                },
-            },
-        }
-
-    results = synthesize(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    except (OSError, UnicodeDecodeError) as e:
+        die(f"cannot read {path}: {e}")
+    except json.JSONDecodeError as e:
+        die(f"{path} is not valid JSON: {e}")
+    validate(data)
+    r = synthesize(data)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else format_text(r))
+    sys.exit(0 if not r["findings"] else 1)
 
 
 if __name__ == "__main__":

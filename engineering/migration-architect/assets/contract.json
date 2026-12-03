@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/migration_planner.py",
+      "args": [
+        "--input",
+        "assets/sample_database_migration.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/migration_planner.py",
+      "args": [
+        "--input",
+        "assets/sample_service_migration.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/migration_planner.py",
+      "args": [
+        "--input",
+        "assets/malformed_migration.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/migration_planner.py",
+      "args": [
+        "--input",
+        "assets/sample_database_migration.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/compatibility_checker.py",
+      "args": [
+        "--before",
+        "assets/database_schema_before.json",
+        "--after",
+        "assets/database_schema_additive.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/compatibility_checker.py",
+      "args": [
+        "--before",
+        "assets/database_schema_before.json",
+        "--after",
+        "assets/database_schema_after.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/compatibility_checker.py",
+      "args": [
+        "--before",
+        "assets/malformed_schema.json",
+        "--after",
+        "assets/malformed_schema.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/compatibility_checker.py",
+      "args": [
+        "--before",
+        "assets/database_schema_before.json",
+        "--after",
+        "assets/database_schema_after.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rollback_generator.py",
+      "args": [
+        "--input",
+        "assets/sample_database_plan.json",
+        "--contacts",
+        "assets/sample_contacts.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rollback_generator.py",
+      "args": [
+        "--input",
+        "assets/sample_database_migration.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rollback_generator.py",
+      "args": [
+        "--input",
+        "assets/sample_database_plan.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

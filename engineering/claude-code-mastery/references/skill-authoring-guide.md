@@ -259,9 +259,9 @@ Detailed description of what the tool does, what input it expects,
 and what output it produces.
 
 Usage:
-    python tool_name.py input_arg
-    python tool_name.py input_arg --option value
-    python tool_name.py input_arg --json
+    python3 tool_name.py input_arg
+    python3 tool_name.py input_arg --option value
+    python3 tool_name.py input_arg --json
 """
 
 import argparse
@@ -434,7 +434,7 @@ instructions live. There is no `custom-instructions` frontmatter key.
 Analyzing: $ARGUMENTS
 
 \```bash
-python ${CLAUDE_SKILL_DIR}/scripts/analyzer.py ${CLAUDE_PROJECT_DIR} $0
+python3 ${CLAUDE_SKILL_DIR}/scripts/analyzer.py ${CLAUDE_PROJECT_DIR} $0
 \```
 ```
 

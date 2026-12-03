@@ -1,7 +1,7 @@
 {
   "schema_before": "{\n  \"schema_version\": \"1.0\",\n  \"database\": \"user_management\",\n  \"tables\": {\n    \"users\": {\n      \"columns\": {\n        \"id\": {\n          \"type\": \"bigint\",\n          \"nullable\": false,\n          \"primary_key\": true,\n          \"auto_increment\": true\n        },\n        \"username\": {\n          \"type\": \"varchar\",\n          \"length\": 50,\n          \"nullable\": false,\n          \"unique\": true\n        },\n        \"email\": {\n          \"type\": \"varchar\",\n          \"length\": 255,\n          \"nullable\": false,\n...",
   "schema_after": "{\n  \"schema_version\": \"2.0\",\n  \"database\": \"user_management_v2\",\n  \"tables\": {\n    \"users\": {\n      \"columns\": {\n        \"id\": {\n          \"type\": \"bigint\",\n          \"nullable\": false,\n          \"primary_key\": true,\n          \"auto_increment\": true\n        },\n        \"username\": {\n          \"type\": \"varchar\",\n          \"length\": 50,\n          \"nullable\": false,\n          \"unique\": true\n        },\n        \"email\": {\n          \"type\": \"varchar\",\n          \"length\": 320,\n          \"nullable\": fals...",
-  "analysis_date": "2026-02-16T13:47:27.050459",
+  "analysis_date": "2026-12-03T02:11:59.013075",
   "overall_compatibility": "potentially_incompatible",
   "breaking_changes_count": 0,
   "potentially_breaking_count": 4,
@@ -186,7 +186,6 @@
     "Implement monitoring for migration success metrics",
     "Test all migration scripts in staging environment",
     "Implement migration progress monitoring",
-    "Create detailed communication plan for stakeholders",
-    "Implement feature flags for gradual rollout"
+    "Announce the change to every consumer of the affected fields before cutover"
   ]
 }

@@ -33,12 +33,43 @@ def load_log(path: Path) -> Dict[str, Any]:
         raise ValueError("question log must be an object with a 'questions' list")
     if not data["questions"]:
         raise ValueError("question log has no questions")
+    for pos, q in enumerate(data["questions"], start=1):
+        if not isinstance(q, dict):
+            raise ValueError(f"questions[{pos}] must be an object, got {type(q).__name__}")
     return data
 
 
-def finding(sev: str, qid: str, msg: str) -> Dict[str, str]:
-    """Build one finding record."""
-    return {"severity": sev, "question": qid, "message": msg}
+FIXES = [
+    ("duplicate question id", "give each question a unique id"),
+    ("question text is empty", "write the question as a full sentence"),
+    ("unknown category", "set category to one of: " + ", ".join(CORE_CATEGORIES + EXTRA_CATEGORIES)),
+    ("status must be", "set status to open, asked, answered, deferred or assumed"),
+    ("kind must be", "set kind to 'decision' (the user's call) or 'fact' (look it up)"),
+    ("depends_on must be", "make depends_on a list of question ids, e.g. [\"Q1\"]"),
+    ("depends on unknown", "fix the id in depends_on or add that question to the log"),
+    ("before prerequisite", "re-ask after the prerequisite is answered, or drop the dependency"),
+    ("without a recommended", "add a 'recommended' answer with a one-line reason"),
+    ("never confirmed", "ask the decision-maker to confirm, then set confirmed: true, or reset status to open"),
+    ("fact was put to the user", "look the fact up and set resolved_by: agent with a source"),
+    ("fact assumed with no source", "add a 'source' (file, query or document) or verify the fact"),
+    ("answer is empty", "log the user's answer verbatim in 'answer'"),
+    ("deferred without", "add an 'owner' and a 'reason', or answer the question"),
+    ("still ", "answer it, defer it with owner and reason, or accept an assumption the user confirms"),
+    ("dependency cycle", "remove one depends_on link in the cycle; one of those questions does not need the other"),
+    ("core category", "add at least one question in this category"),
+    ("was never asked", "add a question in this category or note why it does not apply"),
+]
+
+
+def finding(sev: str, qid: str, msg: str, quote: str = "") -> Dict[str, str]:
+    """Build one finding record with a concrete fix and the offending question text."""
+    fix = next((f for key, f in FIXES if key in msg), "correct the entry")
+    return {"severity": sev, "question": qid, "message": msg, "fix": fix, "quote": quote[:80]}
+
+
+def qtext(q: Dict[str, Any]) -> str:
+    """Return the question text for quoting in findings."""
+    return str(q.get("question", "")).strip()
 
 
 def validate_fields(questions: List[Dict[str, Any]], findings: List[Dict[str, str]]) -> Dict[str, Dict[str, Any]]:
@@ -47,20 +78,20 @@ def validate_fields(questions: List[Dict[str, Any]], findings: List[Dict[str, st
     for pos, q in enumerate(questions, start=1):
         qid = str(q.get("id") or f"#{pos}")
         if qid in index:
-            findings.append(finding("error", qid, "duplicate question id"))
+            findings.append(finding("error", qid, "duplicate question id", qtext(q)))
             continue
         index[qid] = q
         if not str(q.get("question", "")).strip():
-            findings.append(finding("error", qid, "question text is empty"))
+            findings.append(finding("error", qid, "question text is empty", qtext(q)))
         cat = q.get("category")
         if cat not in CORE_CATEGORIES + EXTRA_CATEGORIES:
-            findings.append(finding("error", qid, f"unknown category {cat!r}"))
+            findings.append(finding("error", qid, f"unknown category {cat!r}", qtext(q)))
         if q.get("status") not in STATUSES:
-            findings.append(finding("error", qid, f"status must be one of {sorted(STATUSES)}"))
+            findings.append(finding("error", qid, f"status must be one of {sorted(STATUSES)}", qtext(q)))
         if q.get("kind") not in KINDS:
-            findings.append(finding("error", qid, "kind must be 'decision' or 'fact'"))
+            findings.append(finding("error", qid, "kind must be 'decision' or 'fact'", qtext(q)))
         if not isinstance(q.get("depends_on", []), list):
-            findings.append(finding("error", qid, "depends_on must be a list"))
+            findings.append(finding("error", qid, "depends_on must be a list", qtext(q)))
             q["depends_on"] = []
     return index
 
@@ -96,7 +127,7 @@ def check_questions(index: Dict[str, Dict[str, Any]], stage: str, findings: List
         deps = q.get("depends_on", [])
         for dep in deps:
             if dep not in index:
-                findings.append(finding("error", qid, f"depends on unknown question {dep!r}"))
+                findings.append(finding("error", qid, f"depends on unknown question {dep!r}", qtext(q)))
         asked = status in {"asked", "answered", "deferred"} and q.get("resolved_by") != "agent"
         if asked and isinstance(q.get("round"), int):
             for dep in deps:
@@ -106,22 +137,22 @@ def check_questions(index: Dict[str, Dict[str, Any]], stage: str, findings: List
                 d_round = d.get("round") if isinstance(d.get("round"), int) else 0
                 if d.get("status") not in SETTLED or d_round >= q["round"]:
                     findings.append(finding("error", qid,
-                                            f"asked in round {q['round']} before prerequisite {dep} was settled"))
+                                            f"asked in round {q['round']} before prerequisite {dep} was settled", qtext(q)))
         if kind == "decision" and status != "open" and not str(q.get("recommended", "")).strip():
-            findings.append(finding("error", qid, "decision put to the user without a recommended answer"))
+            findings.append(finding("error", qid, "decision put to the user without a recommended answer", qtext(q)))
         if kind == "decision" and status == "assumed" and not q.get("confirmed"):
             findings.append(finding("error", qid,
-                                    "decision recorded as an assumption the user never confirmed"))
+                                    "decision recorded as an assumption the user never confirmed", qtext(q)))
         if kind == "fact" and q.get("resolved_by") == "user":
-            findings.append(finding("warn", qid, "fact was put to the user; look facts up before asking"))
+            findings.append(finding("warn", qid, "fact was put to the user; look facts up before asking", qtext(q)))
         if kind == "fact" and status == "assumed" and not q.get("source"):
-            findings.append(finding("warn", qid, "fact assumed with no source; verify it or log where it came from"))
+            findings.append(finding("warn", qid, "fact assumed with no source; verify it or log where it came from", qtext(q)))
         if status == "answered" and not str(q.get("answer", "")).strip():
-            findings.append(finding("error", qid, "marked answered but the answer is empty"))
+            findings.append(finding("error", qid, "marked answered but the answer is empty", qtext(q)))
         if status == "deferred" and not (q.get("owner") and q.get("reason")):
-            findings.append(finding("error", qid, "deferred without both an owner and a reason"))
+            findings.append(finding("error", qid, "deferred without both an owner and a reason", qtext(q)))
         if stage == "final" and status in {"open", "asked"}:
-            findings.append(finding("error", qid, f"still {status} at the final gate"))
+            findings.append(finding("error", qid, f"still {status} at the final gate", qtext(q)))
 
 
 def coverage(index: Dict[str, Dict[str, Any]], findings: List[Dict[str, str]]) -> Dict[str, Dict[str, int]]:
@@ -181,6 +212,7 @@ def analyse(data: Dict[str, Any], stage: str) -> Dict[str, Any]:
         "subject": data.get("subject", "(untitled)"),
         "stage": stage,
         "questions": len(index),
+        "read": f"{len(index)} questions parsed",
         "status_counts": statuses,
         "coverage": cov,
         "frontier": front,
@@ -198,7 +230,7 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    verdict = "PASS" if report["passed"] else "FAIL"
+    verdict = "PASS" if report["passed"] else f"FIX {report['errors']} issues"
     print(f"{verdict}  {report['subject']}  (stage: {report['stage']}, {report['questions']} questions, "
           f"{report['errors']} errors, {report['warnings']} warnings)")
     print("\nCoverage (settled / asked)")
@@ -212,7 +244,9 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if report["findings"]:
         print("\nFindings")
         for f in report["findings"]:
-            print(f"  [{f['severity']:5}] {f['question']:<5} {f['message']}")
+            quote = f" ({f['quote']!r})" if f.get("quote") else ""
+            print(f"  [{f['severity']:5}] {f['question']:<5} {f['message']}{quote}")
+            print(f"           fix: {f['fix']}")
 
 
 def main() -> None:
@@ -225,8 +259,8 @@ def main() -> None:
     args = parser.parse_args()
     try:
         report = analyse(load_log(Path(args.input)), args.stage)
-    except FileNotFoundError:
-        print(f"error: file not found: {args.input}", file=sys.stderr)
+    except OSError as exc:
+        print(f"error: cannot read {args.input}: {exc.strerror or exc}", file=sys.stderr)
         sys.exit(2)
     except json.JSONDecodeError as exc:
         print(f"error: {args.input} is not valid JSON: {exc}", file=sys.stderr)

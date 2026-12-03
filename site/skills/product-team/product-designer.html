@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -395,17 +397,18 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 
 Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, and heuristic design critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.
 
-The work between research and pixels: deciding which moment in a journey hurts most, whether a flow is usable enough to ship, and which problems to fix first. Three tools do the arithmetic so the conclusions rest on the input rather than on impressions. The journey mapper builds the map
+Describe a flow against 52 checkpoints; get the problems ranked by severity, each quoting your note with a fix. **Before** (`assets/sample_critique_answers_flawed.json`, one answer): ```json
 
 ## Your Key Capabilities
+- Exit codes
 - Journey map: find the stage to fix first
 - Usability test: decide ship or hold
 - Design critique: order the fixes
 - Before and after a redesign
 - The Persona-Free Journey
-- Grading by the Letter
 
 ## Frameworks &amp; Templates You Know
+- `journey_mapper.py --template` prints a labelled starting point, not your data.
 - Decision frameworks
 
 ## How to Help
@@ -428,17 +431,18 @@ Start by asking the user what they need help with.">
 
 Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, and heuristic design critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.
 
-The work between research and pixels: deciding which moment in a journey hurts most, whether a flow is usable enough to ship, and which problems to fix first. Three tools do the arithmetic so the conclusions rest on the input rather than on impressions. The journey mapper builds the map
+Describe a flow against 52 checkpoints; get the problems ranked by severity, each quoting your note with a fix. **Before** (`assets/sample_critique_answers_flawed.json`, one answer): ```json
 
 ## Your Key Capabilities
+- Exit codes
 - Journey map: find the stage to fix first
 - Usability test: decide ship or hold
 - Design critique: order the fixes
 - Before and after a redesign
 - The Persona-Free Journey
-- Grading by the Letter
 
 ## Frameworks &amp; Templates You Know
+- `journey_mapper.py --template` prints a labelled starting point, not your data.
 - Decision frameworks
 
 ## How to Help
@@ -468,6 +472,47 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 ## Complete Skill Definition
 
 # Product Designer
+
+## What you get
+
+Describe a flow against 52 checkpoints; get the problems ranked by severity, each quoting your note with a fix.
+
+**Before** (`assets/sample_critique_answers_flawed.json`, one answer):
+
+```json
+&quot;check&quot;: &quot;Text meets 4.5:1 contrast ratio (WCAG AA)&quot;,
+&quot;pass&quot;: false,
+&quot;severity&quot;: 3,
+&quot;notes&quot;: &quot;Muted grey body text measures 2.9:1 on white&quot;
+```
+
+**After running `design_critique.py`** (exit 1):
+
+```
+  COMPLIANCE SCORE: 61.5%  (Grade: D)
+  Checks: 32 passed / 20 failed / 52 total
+
+  1. [CRITICAL] Undo is available for destructive actions
+     Heuristic: N3 - User control and freedom
+     Notes: Deleting a client removes all their invoices with no undo
+     Fix: Add an &#x27;Undo&#x27; toast for 10 seconds after the action, or soft-delete with a restore option.
+  4. [CRITICAL] Text meets 4.5:1 contrast ratio (WCAG AA)
+     Notes: Muted grey body text measures 2.9:1 on white
+     Fix: Darken the text colour until it measures at least 4.5:1 against its background (WCAG 2.2 SC 1.4.3); check with a contrast tool.
+  BLOCKED: fix Critical issues first
+```
+
+Fix the criticals and `assets/sample_critique_answers.json` scores 94.2% (Grade A), exit 0. A file with invented checkpoints, or under half the 52 answered, exits 2 instead of scoring.
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/design_critique.py --answers assets/sample_critique_answers_flawed.json
+python3 scripts/journey_mapper.py --stages assets/sample_journey.json
+python3 scripts/usability_scorer.py --sus-responses assets/sample_sus.csv --task-data assets/sample_tasks.csv
+```
+
+For the whole job end to end, use the `cs-design-lead` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-design-lead`).
 
 The work between research and pixels: deciding which moment in a journey hurts most, whether a
 flow is usable enough to ship, and which problems to fix first. Three tools do the arithmetic so
@@ -533,6 +578,23 @@ python3 product-team/product-designer/scripts/design_critique.py \
 | `journey_mapper.py` | `--template saas\|ecommerce\|mobile_app` or `--stages file.json` | Emotion curve, stage details, health metrics (average, lowest stage, biggest drops), findings | 0 mapped, 1 a stage at emotion &lt;= 2 has no opportunity, 2 bad input |
 | `usability_scorer.py` | `--sus-responses` CSV (participant, q1-q10) and/or `--task-data` CSV (participant, task, completed, time_seconds, errors); `sample [--out-dir DIR] [--force]` copies a borderline sample there (refuses to overwrite without `--force`) | Per-participant and aggregate SUS with grade, acceptability, spread and per-item averages; per-task completion, mean and median time, errors, severity | 0 SUS &gt;= 68 and no task under 75%, 1 otherwise, 2 bad input |
 | `design_critique.py` | `--checklist` or `--answers file.json` | Empty checklist (52 checkpoints), or compliance score, grade, severity distribution, top five priorities, strengths, all issues | 0 checklist or pass, 1 any Critical or grade D/F, 2 bad input |
+
+Each tool prints a FINDINGS block (the quoted input, the rule, a concrete fix) and ends on a
+verdict line (`PASS`, `FIX n issues`, `BLOCKED: ...`). The mapper fails on placeholder text
+(`&#x27;x&#x27;`) and warns on flat curves and thin evidence; the scorer fails on straight-lined SUS rows
+and duplicate participants and warns under 5 participants; the critique rejects checkpoints that
+are not in the checklist. The SUS 68 line is the average reported across published SUS studies
+(Sauro, 2011); letter bands are simplified.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: map has no failing finding, SUS &gt;= 68 with no task under 75%, critique has no Critical issue and grade A-C |
+| 1 | Findings to act on (see FINDINGS) |
+| 2 | Unusable input: missing or malformed file, out-of-range value, unknown checkpoint, too few answers |
+
+`journey_mapper.py --template` prints a labelled starting point, not your data.
 
 All three are stdlib-only, offline and deterministic, and take `--format text|json` (`--json`
 still works). Missing or out-of-range values exit 2 instead of being filled in: a neutral 3
@@ -648,6 +710,8 @@ reviewed.
 | `assets/sample_sus_borderline.csv`, `assets/sample_tasks_borderline.csv` | Source for `sample`, which copies them to `--out-dir` (default: current directory) as `sample_sus.csv` / `sample_tasks.csv`, refusing to overwrite unless `--force`: SUS 67.5, just under the line (exit 1) |
 | `assets/sample_critique_answers.json` | Sound critique: 94.2%, grade A (exit 0) |
 | `assets/sample_critique_answers_flawed.json` | Failing critique: 61.5%, five Critical issues (exit 1) |
+| `assets/malformed_journey.json`, `malformed_sus.csv`, `malformed_tasks.csv`, `malformed_critique_answers.json` | Broken or invented input (exit 2) |
+| `assets/contract.json` | Every command with its expected exit code, checked by `scripts/skill_contract_check.py` |
 | `assets/usability-test-plan-template.md` | Test plan with tasks, targets and pass line |
 
 ## Integration Points
@@ -735,6 +799,47 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 # Product Designer
 
+## What you get
+
+Describe a flow against 52 checkpoints; get the problems ranked by severity, each quoting your note with a fix.
+
+**Before** (`assets/sample_critique_answers_flawed.json`, one answer):
+
+```json
+&quot;check&quot;: &quot;Text meets 4.5:1 contrast ratio (WCAG AA)&quot;,
+&quot;pass&quot;: false,
+&quot;severity&quot;: 3,
+&quot;notes&quot;: &quot;Muted grey body text measures 2.9:1 on white&quot;
+```
+
+**After running `design_critique.py`** (exit 1):
+
+```
+  COMPLIANCE SCORE: 61.5%  (Grade: D)
+  Checks: 32 passed / 20 failed / 52 total
+
+  1. [CRITICAL] Undo is available for destructive actions
+     Heuristic: N3 - User control and freedom
+     Notes: Deleting a client removes all their invoices with no undo
+     Fix: Add an &#x27;Undo&#x27; toast for 10 seconds after the action, or soft-delete with a restore option.
+  4. [CRITICAL] Text meets 4.5:1 contrast ratio (WCAG AA)
+     Notes: Muted grey body text measures 2.9:1 on white
+     Fix: Darken the text colour until it measures at least 4.5:1 against its background (WCAG 2.2 SC 1.4.3); check with a contrast tool.
+  BLOCKED: fix Critical issues first
+```
+
+Fix the criticals and `assets/sample_critique_answers.json` scores 94.2% (Grade A), exit 0. A file with invented checkpoints, or under half the 52 answered, exits 2 instead of scoring.
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/design_critique.py --answers assets/sample_critique_answers_flawed.json
+python3 scripts/journey_mapper.py --stages assets/sample_journey.json
+python3 scripts/usability_scorer.py --sus-responses assets/sample_sus.csv --task-data assets/sample_tasks.csv
+```
+
+For the whole job end to end, use the `cs-design-lead` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-design-lead`).
+
 The work between research and pixels: deciding which moment in a journey hurts most, whether a
 flow is usable enough to ship, and which problems to fix first. Three tools do the arithmetic so
 the conclusions rest on the input rather than on impressions. The journey mapper builds the map
@@ -799,6 +904,23 @@ python3 product-team/product-designer/scripts/design_critique.py \
 | `journey_mapper.py` | `--template saas\|ecommerce\|mobile_app` or `--stages file.json` | Emotion curve, stage details, health metrics (average, lowest stage, biggest drops), findings | 0 mapped, 1 a stage at emotion &lt;= 2 has no opportunity, 2 bad input |
 | `usability_scorer.py` | `--sus-responses` CSV (participant, q1-q10) and/or `--task-data` CSV (participant, task, completed, time_seconds, errors); `sample [--out-dir DIR] [--force]` copies a borderline sample there (refuses to overwrite without `--force`) | Per-participant and aggregate SUS with grade, acceptability, spread and per-item averages; per-task completion, mean and median time, errors, severity | 0 SUS &gt;= 68 and no task under 75%, 1 otherwise, 2 bad input |
 | `design_critique.py` | `--checklist` or `--answers file.json` | Empty checklist (52 checkpoints), or compliance score, grade, severity distribution, top five priorities, strengths, all issues | 0 checklist or pass, 1 any Critical or grade D/F, 2 bad input |
+
+Each tool prints a FINDINGS block (the quoted input, the rule, a concrete fix) and ends on a
+verdict line (`PASS`, `FIX n issues`, `BLOCKED: ...`). The mapper fails on placeholder text
+(`&#x27;x&#x27;`) and warns on flat curves and thin evidence; the scorer fails on straight-lined SUS rows
+and duplicate participants and warns under 5 participants; the critique rejects checkpoints that
+are not in the checklist. The SUS 68 line is the average reported across published SUS studies
+(Sauro, 2011); letter bands are simplified.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: map has no failing finding, SUS &gt;= 68 with no task under 75%, critique has no Critical issue and grade A-C |
+| 1 | Findings to act on (see FINDINGS) |
+| 2 | Unusable input: missing or malformed file, out-of-range value, unknown checkpoint, too few answers |
+
+`journey_mapper.py --template` prints a labelled starting point, not your data.
 
 All three are stdlib-only, offline and deterministic, and take `--format text|json` (`--json`
 still works). Missing or out-of-range values exit 2 instead of being filled in: a neutral 3
@@ -914,6 +1036,8 @@ reviewed.
 | `assets/sample_sus_borderline.csv`, `assets/sample_tasks_borderline.csv` | Source for `sample`, which copies them to `--out-dir` (default: current directory) as `sample_sus.csv` / `sample_tasks.csv`, refusing to overwrite unless `--force`: SUS 67.5, just under the line (exit 1) |
 | `assets/sample_critique_answers.json` | Sound critique: 94.2%, grade A (exit 0) |
 | `assets/sample_critique_answers_flawed.json` | Failing critique: 61.5%, five Critical issues (exit 1) |
+| `assets/malformed_journey.json`, `malformed_sus.csv`, `malformed_tasks.csv`, `malformed_critique_answers.json` | Broken or invented input (exit 2) |
+| `assets/contract.json` | Every command with its expected exit code, checked by `scripts/skill_contract_check.py` |
 | `assets/usability-test-plan-template.md` | Test plan with tasks, targets and pass line |
 
 ## Integration Points
@@ -1035,7 +1159,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 </div>
 <h3>Run Python Tools</h3>
 <pre><code>python product-team/product-designer/scripts/tool_name.py --help</code></pre>
-  
+  <h2>Python Tools</h2><div class="tool-item"><h4>Exit codes</h4><p>| Code | Meaning |</p></div>
   <h2>Quick Start</h2><pre><code># Journey map from your own stages (exit 1 if a low point has no opportunity)
 python3 product-team/product-designer/scripts/journey_mapper.py \
   --stages product-team/product-designer/assets/sample_journey.json
@@ -1050,7 +1174,7 @@ python3 product-team/product-designer/scripts/design_critique.py --checklist --f
 python3 product-team/product-designer/scripts/design_critique.py \
   --answers product-team/product-designer/assets/sample_critique_answers.json
 </code></pre>
-  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and run statistically rigorous A/B tests and experiments. Use when planning experiments,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use for writing user...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-direction.html" class="skill-card" style="text-decoration:none"><h3>Design Direction</h3><p>Turns a product brief into a design-system spec: style direction, contrast-checked palette, type...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html" class="skill-card" style="text-decoration:none"><h3>Design System Lead</h3><p>Design systems leadership across component libraries, design tokens, and design-dev...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics for instrumenting products, defining metrics, and building retention funnels....</p></a></div>
+  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Check an A/B hypothesis, size the test, and analyse results from a CSV with data-quality checks...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use when you have an epic...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-direction.html" class="skill-card" style="text-decoration:none"><h3>Design Direction</h3><p>Turns a product brief into a design-system spec: style direction, contrast-checked palette, type...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html" class="skill-card" style="text-decoration:none"><h3>Design System Lead</h3><p>Design systems leadership across component libraries, design tokens, and design-dev...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics checks for metric trees, event taxonomies and retention cohorts. Use when...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/product-team/product-designer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

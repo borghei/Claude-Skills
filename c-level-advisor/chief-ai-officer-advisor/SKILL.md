@@ -2,8 +2,10 @@
 name: chief-ai-officer-advisor
 description: >
   AI leadership advisor on AI strategy, governance, risk, investment, and org
-  design. Use when defining an AI strategy, building an AI governance program,
-  scoring AI maturity, or drafting an AI risk register.
+  design, with three scripts that read your JSON (maturity score, budget
+  allocation, seeded risk register). Use when defining an AI strategy, building
+  an AI governance program, scoring AI maturity from a state file, allocating an
+  AI budget across initiatives, or seeding an AI risk register.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -65,8 +67,8 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 4. Translate gaps into a quarterly OKR draft for the AI org.
 
 ```bash
-python3 chief-ai-officer-advisor/scripts/ai_maturity_assessor.py \
-  --input company_ai_state.json --format markdown
+python3 c-level-advisor/chief-ai-officer-advisor/scripts/ai_maturity_assessor.py \
+  c-level-advisor/chief-ai-officer-advisor/assets/sample_ai_state.json
 ```
 
 ### Workflow 2 — Plan AI investment for the next budget cycle
@@ -78,8 +80,8 @@ python3 chief-ai-officer-advisor/scripts/ai_maturity_assessor.py \
 3. Use the output to build the CFO submission and the board appendix.
 
 ```bash
-python3 chief-ai-officer-advisor/scripts/ai_investment_planner.py \
-  --input ai_portfolio.json --budget 5000000 --format markdown
+python3 c-level-advisor/chief-ai-officer-advisor/scripts/ai_investment_planner.py \
+  c-level-advisor/chief-ai-officer-advisor/assets/sample_ai_portfolio.json --budget 5M
 ```
 
 ### Workflow 3 — Stand up a baseline AI risk register
@@ -91,9 +93,41 @@ python3 chief-ai-officer-advisor/scripts/ai_investment_planner.py \
 3. Assign owners and review cadences; route through the governance committee.
 
 ```bash
-python3 chief-ai-officer-advisor/scripts/ai_risk_register_generator.py \
-  --input ai_systems.json --framework nist-ai-rmf --format markdown
+python3 c-level-advisor/chief-ai-officer-advisor/scripts/ai_risk_register_generator.py \
+  c-level-advisor/chief-ai-officer-advisor/assets/sample_ai_systems.json --framework nist-ai-rmf
 ```
+
+## Run it
+
+Every tool takes the JSON file as a positional argument or `--input`, and `--format text|json`
+(`--json` is an alias). `ai_investment_planner.py` also needs `--budget` (`5000000` or `5M`) and
+takes `--reserve-pct`. Samples live in `assets/`: `sample_*` (exit 0), `flawed_*` (exit 1),
+`malformed_*` (exit 2).
+
+Real output, from the repo root:
+
+```bash
+python3 c-level-advisor/chief-ai-officer-advisor/scripts/ai_investment_planner.py \
+  c-level-advisor/chief-ai-officer-advisor/assets/flawed_ai_portfolio.json --budget 5M
+```
+
+```
+## Warnings
+- must-fund spend (4,800,000) exceeds non-reserve budget (4,500,000): cut 300,000 of must-fund scope, lower --reserve-pct, or raise the budget.
+- INIT-102 depends on unknown id 'INIT-999': add it or remove the dependency
+...
+FIX 4 warning(s): see Warnings
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean. Maturity: all five dimensions provided and each at least 50. Planner: no warnings. Risk register: generated. |
+| 1 | Findings to act on. Maturity: a dimension not provided or below 50. Planner: must-fund over budget, bucket drift over 15 points, or an unknown dependency. |
+| 2 | Unusable input: file missing or not JSON, `{}` or no usable dimension/systems/initiatives, out-of-range or wrong-typed field. One-line message, no traceback. |
+
+Text output ends with a verdict line (`PASS`, `FIX ...`, `DONE ...`).
 
 ## Decision frameworks
 
@@ -119,8 +153,8 @@ units. The advisor will recommend this as the default unless context says otherw
 
 ### When to declare a system "high-risk" under EU AI Act
 
-Use `ai_risk_register_generator.py --framework eu-ai-act` to test classification
-against Annex III categories. If the system is in scope of one of the eight
+Use `ai_risk_register_generator.py --framework eu-ai-act` to map a system you have
+already tagged with an Annex III category (the tool does not classify it for you). If the system is in scope of one of the eight
 high-risk categories (e.g., employment screening, credit scoring, critical
 infrastructure), trigger the conformity assessment + post-market monitoring
 playbook from `references/ai-risk-and-governance.md`.
@@ -157,7 +191,7 @@ playbook from `references/ai-risk-and-governance.md`.
 - **Banning the LLM tool that everyone is already using.** Set acceptable-use policies, provide a sanctioned tool, monitor — don't drive usage underground.
 - **Treating AI risk as someone else's problem.** The CAIO owns the model risk taxonomy; legal/compliance partners on enforcement.
 - **Buying eight LLM platforms.** Consolidate to one or two; the value is in eval, governance, and shared infra, not in tool sprawl.
-- **Forgetting that 70% of "AI" cost is data + people.** Infra is the noisy line; people and data quality are where you actually spend.
+- **Forgetting that data and people are most of the AI cost.** Infra is the noisy line; check your own spend split (the investment planner shows it by bucket and theme) before assuming otherwise.
 
 ## Scope & Limitations
 
@@ -175,8 +209,8 @@ playbook from `references/ai-risk-and-governance.md`.
 - Building, training or deploying models (see `engineering/senior-ml-engineer/`)
 
 **Important Caveats:**
-- All three tools score only the JSON you supply. Missing keys score 0 for that dimension, and the Annex III category is an input the tool does not determine for you.
-- The scores, weights and risk catalog are fixed heuristics. They structure a discussion; they are not a benchmark against peer companies.
+- All three tools read only the JSON you supply. A maturity dimension you omit is reported as not provided and left out of the overall score (an overall needs at least 3 of 5); fields missing inside a dimension are listed as not stated and score 0 for that field. The Annex III category is an input the tool does not determine for you.
+- The scores, weights, the 50/35/15 run/grow/transform target mix and the risk catalog severity ratings are internal heuristics (weights and mix can be overridden in the input). They structure a discussion; they are not a benchmark against peer companies.
 - A seeded risk register is a starting point. Owners, likelihood and treatment still need review by your governance committee and legal or compliance partners.
 - The output is not legal advice. EU AI Act obligations and guidance change over time, so check current texts before relying on a classification.
 

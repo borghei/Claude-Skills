@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/copy_rules.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/page_copy_auditor.py",
+      "args": [
+        "assets/sample_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/page_copy_auditor.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/page_copy_auditor.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/page_copy_auditor.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/cta_optimizer.py",
+      "args": [
+        "--file",
+        "assets/sample_ctas.txt",
+        "--product",
+        "payout matching",
+        "--offer",
+        "trial"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cta_optimizer.py",
+      "args": [
+        "--file",
+        "assets/flawed_ctas.txt",
+        "--product",
+        "payout matching",
+        "--offer",
+        "trial"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cta_optimizer.py",
+      "args": [
+        "--file",
+        "assets/malformed_ctas.txt",
+        "--product",
+        "payout matching",
+        "--offer",
+        "trial"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cta_optimizer.py",
+      "args": [
+        "--page",
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--file",
+        "assets/sample_headlines.txt",
+        "--product",
+        "payout matching"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--file",
+        "assets/flawed_headlines.txt",
+        "--product",
+        "payout matching"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--file",
+        "assets/malformed_headlines.txt",
+        "--product",
+        "payout matching"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--file",
+        "assets/flawed_headlines.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

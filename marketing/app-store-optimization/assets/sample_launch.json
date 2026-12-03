@@ -1,0 +1,20 @@
+{
+  "platform": "both",
+  "app": {
+    "name": "TaskFlow",
+    "category": "Productivity",
+    "target_audience": "Teams of 3 to 50",
+    "title": "TaskFlow: Task Manager & Todo",
+    "subtitle": "Team planner and daily lists",
+    "keywords": "checklist,reminder,schedule,project,organizer,goal,habit,agenda,calendar,priority,focus,work",
+    "short_description": "Task manager for teams: shared lists, reminders and calendar sync in one app.",
+    "privacy_policy_url": "https://example.com/privacy",
+    "app_icon": "icon-1024.png",
+    "feature_graphic": "feature-1024x500.png"
+  },
+  "per_platform": {"google": {"title": "TaskFlow: Team Task Manager, Todo List & Planner"}},
+  "launch_date": "2027-03-02",
+  "as_of": "2026-12-01",
+  "completed": ["App bundle ID registered", "Keyword research completed", "Competitor analysis done"],
+  "update_plan": {"current_version": "1.0.0", "planned_features": ["Dark mode", "List templates", "Home-screen widget"], "update_frequency": "monthly"}
+}

@@ -68,7 +68,7 @@ Both are conformance levels of regular PDF — exporting "as PDF/A-2b" from Word
 
 ```bash
 # Audit
-python scripts/pdf_auditor.py outbound.pdf
+python3 scripts/pdf_auditor.py outbound.pdf
 
 # Check the Info dictionary
 # - Author = your name (or your company)?

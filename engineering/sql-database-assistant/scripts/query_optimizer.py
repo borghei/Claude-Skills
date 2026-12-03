@@ -26,16 +26,23 @@ class Finding:
     message: str
     recommendation: str
 
+    def __post_init__(self):
+        self.query_excerpt = " ".join(self.query_excerpt.split())
+
 
 class SQLQueryAnalyzer:
     """Analyzes SQL queries for performance issues."""
 
     def __init__(self):
         self.findings: List[Finding] = []
+        self.statements_read = 0
+        self.statements_skipped: List[str] = []
 
     def analyze(self, sql: str, source: str = "") -> List[Finding]:
         """Analyze a SQL query or batch of queries."""
         self.findings = []
+        self.statements_read = 0
+        self.statements_skipped = []
 
         # Drop comments first: a statement preceded by "-- note" lines must still be analysed
         # (quoted strings containing "--" are rare in query files; they would be cut short)
@@ -53,8 +60,12 @@ class SQLQueryAnalyzer:
         """Analyze a single SQL statement."""
         upper = sql.upper()
 
-        if not any(upper.startswith(kw) for kw in ["SELECT", "INSERT", "UPDATE", "DELETE", "WITH"]):
+        # A statement needs its keyword plus a body: a bare "SELECT" is a fragment, not a query
+        if (not any(upper.startswith(kw) for kw in ["SELECT", "INSERT", "UPDATE", "DELETE", "WITH"])
+                or len(upper.split()) < 2):
+            self.statements_skipped.append(sql[:60])
             return
+        self.statements_read += 1
 
         self._check_select_star(sql, upper)
         self._check_like_patterns(sql, upper)
@@ -70,57 +81,58 @@ class SQLQueryAnalyzer:
 
     def _check_select_star(self, sql: str, upper: str):
         """Check for SELECT * usage."""
-        if re.search(r'\bSELECT\s+\*\s', upper):
+        if re.search(r'\bSELECT\s+\*(?=\s|,|$)', upper):
             # Exclude COUNT(*) and EXISTS(SELECT *)
             if not re.search(r'\bCOUNT\s*\(\s*\*\s*\)', upper) and \
                not re.search(r'\bEXISTS\s*\(\s*SELECT\s+\*', upper):
+                tbl = re.search(r'\bFROM\s+([\w.]+)', sql, re.I)
+                tname = tbl.group(1) if tbl else "<table>"
                 self.findings.append(Finding(
                     severity="warning",
                     category="select",
                     query_excerpt=sql[:100],
                     message="SELECT * fetches all columns, including unnecessary data.",
-                    recommendation="List only the specific columns needed. This reduces I/O, memory, and network usage.",
+                    recommendation=f"Name the columns you use: SELECT <col1>, <col2> FROM {tname} ...",
                 ))
 
     def _check_like_patterns(self, sql: str, upper: str):
         """Check for leading wildcard LIKE patterns."""
-        # Match LIKE '%something' or LIKE '%something%'
-        leading_wildcard = re.findall(r"LIKE\s+['\"]%[^'\"]+['\"]", upper)
-        if leading_wildcard:
-            for pattern in leading_wildcard:
-                self.findings.append(Finding(
-                    severity="critical",
-                    category="index",
-                    query_excerpt=pattern,
-                    message="Leading wildcard in LIKE prevents index usage, causing full table scan.",
-                    recommendation="Use full-text search (FTS), trigram indexes, or restructure to avoid leading wildcards.",
-                ))
-
-        # Trailing wildcard is fine but note it
-        trailing_only = re.findall(r"LIKE\s+['\"][^%][^'\"]*%['\"]", upper)
-        if trailing_only:
-            for pattern in trailing_only:
-                self.findings.append(Finding(
-                    severity="info",
-                    category="index",
-                    query_excerpt=pattern,
-                    message="Trailing wildcard LIKE can use B-tree indexes efficiently.",
-                    recommendation="Ensure the column used in LIKE has a B-tree index.",
-                ))
+        tbl = re.search(r'\bFROM\s+([\w.]+)', sql, re.I)
+        tname = tbl.group(1) if tbl else "<table>"
+        for m in re.finditer(r"([\w.]+)\s+(?:NOT\s+)?I?LIKE\s+('%[^']*'|\"%[^\"]*\")", sql, re.I):
+            col, pat = m.group(1), m.group(2)
+            self.findings.append(Finding(
+                severity="critical",
+                category="index",
+                query_excerpt=m.group(0),
+                message=f"Leading wildcard in {pat} prevents a B-tree index on {col}, so every row is scanned.",
+                recommendation=(f"PostgreSQL: CREATE EXTENSION pg_trgm; CREATE INDEX idx_{tname.split('.')[-1]}_{col.split('.')[-1]}_trgm "
+                                f"ON {tname} USING gin ({col.split('.')[-1]} gin_trgm_ops);  "
+                                f"or use full-text search; or drop the leading %."),
+            ))
+        for m in re.finditer(r"([\w.]+)\s+I?LIKE\s+(?:'[^%'][^']*%'|\"[^%\"][^\"]*%\")", sql, re.I):
+            col = m.group(1)
+            self.findings.append(Finding(
+                severity="info",
+                category="index",
+                query_excerpt=m.group(0),
+                message=f"Prefix LIKE on {col} can use a B-tree index (PostgreSQL needs text_pattern_ops unless the database collation is C).",
+                recommendation=f"CREATE INDEX idx_{tname.split('.')[-1]}_{col.split('.')[-1]} ON {tname} ({col.split('.')[-1]} text_pattern_ops);",
+            ))
 
     def _check_missing_where(self, sql: str, upper: str):
         """Check for queries without WHERE clause."""
         if upper.startswith("SELECT") and "WHERE" not in upper:
             # Skip if it's a simple lookup or has LIMIT
-            if "LIMIT" not in upper and "TOP" not in upper:
-                from_match = re.search(r'\bFROM\s+(\w+)', upper)
-                table = from_match.group(1) if from_match else "unknown"
+            from_match = re.search(r'\bFROM\s+(\w+)', sql, re.I)
+            if from_match and "LIMIT" not in upper and "TOP" not in upper:
+                table = from_match.group(1)
                 self.findings.append(Finding(
                     severity="warning",
                     category="scan",
                     query_excerpt=sql[:100],
                     message=f"SELECT from '{table}' without WHERE clause may cause full table scan.",
-                    recommendation="Add WHERE conditions to filter rows, or add LIMIT if fetching a sample.",
+                    recommendation=f"Filter the rows (WHERE <col> = ...) or cap them (LIMIT 100) if this really is only a sample of {table}.",
                 ))
 
         if upper.startswith("UPDATE") and "WHERE" not in upper:
@@ -144,16 +156,16 @@ class SQLQueryAnalyzer:
     def _check_subqueries(self, sql: str, upper: str):
         """Check for correlated subqueries (N+1 pattern)."""
         # Look for subqueries in SELECT or WHERE that reference outer table
-        subquery_in_select = re.findall(r'\(\s*SELECT\b[^)]+\)', upper)
+        subquery_in_select = re.findall(r'\(\s*SELECT\b[^)]+\)', sql, re.I)
         for sq in subquery_in_select:
             # Simple heuristic: if subquery is in SELECT clause
-            if "WHERE" in sq:
+            if "WHERE" in sq.upper():
                 self.findings.append(Finding(
                     severity="warning",
                     category="n+1",
                     query_excerpt=sq[:80],
                     message="Subquery in SELECT/WHERE may execute once per row (correlated subquery).",
-                    recommendation="Rewrite as a JOIN or use a CTE (WITH clause) for better performance.",
+                    recommendation="Rewrite as a JOIN against a pre-aggregated CTE: WITH agg AS (SELECT <key>, <aggregate> FROM <t> GROUP BY <key>) SELECT ... JOIN agg ON ...",
                 ))
 
     def _check_joins(self, sql: str, upper: str):
@@ -204,25 +216,19 @@ class SQLQueryAnalyzer:
 
     def _check_functions_on_columns(self, sql: str, upper: str):
         """Check for functions applied to indexed columns in WHERE."""
-        function_patterns = [
-            (r'WHERE\s+\w+\s*\(\s*\w+\s*\)\s*=', "Function on column in WHERE"),
-            (r'WHERE\s+UPPER\s*\(', "UPPER() on column prevents index usage"),
-            (r'WHERE\s+LOWER\s*\(', "LOWER() on column prevents index usage"),
-            (r'WHERE\s+CAST\s*\(', "CAST() on column prevents index usage"),
-            (r'WHERE\s+COALESCE\s*\(', "COALESCE() on column prevents index usage"),
-            (r'WHERE\s+DATE\s*\(', "DATE() on column prevents index usage"),
-            (r'WHERE\s+YEAR\s*\(', "YEAR() on column prevents index usage"),
-        ]
-
-        for pattern, msg in function_patterns:
-            if re.search(pattern, upper):
-                self.findings.append(Finding(
-                    severity="warning",
-                    category="index",
-                    query_excerpt=msg,
-                    message=f"{msg} - prevents index usage.",
-                    recommendation="Apply the function to the comparison value instead, or create a computed/expression index.",
-                ))
+        for m in re.finditer(r'\b(?:WHERE|AND|OR)\s+((UPPER|LOWER|CAST|COALESCE|DATE|YEAR|MONTH|TRIM|SUBSTR|SUBSTRING|LENGTH)\s*\(\s*([\w.]+)[^)]*\))',
+                             sql, re.I):
+            expr, fn, col = m.group(1), m.group(2).upper(), m.group(3).split(".")[-1]
+            tbl = re.search(r'\bFROM\s+([\w.]+)', sql, re.I)
+            tname = tbl.group(1) if tbl else "<table>"
+            self.findings.append(Finding(
+                severity="warning",
+                category="index",
+                query_excerpt=m.group(0),
+                message=f"{fn}() wraps column {col} in the filter, so a plain index on {col} is not used.",
+                recommendation=(f"CREATE INDEX idx_{tname.split('.')[-1]}_{col}_{fn.lower()} ON {tname} ({expr});  "
+                                f"or compare the bare column against a computed value / range."),
+            ))
 
     def _check_distinct(self, sql: str, upper: str):
         """Check for DISTINCT usage that might indicate a JOIN issue."""
@@ -262,17 +268,19 @@ class SQLQueryAnalyzer:
 
     def _check_null_comparisons(self, sql: str, upper: str):
         """Check for incorrect NULL comparisons."""
-        if re.search(r'=\s*NULL\b', upper) or re.search(r'!=\s*NULL\b', upper) or re.search(r'<>\s*NULL\b', upper):
+        m = re.search(r'[\w.]+\s*(?:=|!=|<>)\s*NULL\b', sql, re.I)
+        if m:
+            col = re.match(r'[\w.]+', m.group(0)).group(0)
             self.findings.append(Finding(
                 severity="critical",
                 category="correctness",
-                query_excerpt="comparison with NULL",
+                query_excerpt=m.group(0),
                 message="Using = or != with NULL always evaluates to NULL (unknown), not TRUE/FALSE.",
-                recommendation="Use IS NULL or IS NOT NULL instead.",
+                recommendation=f"Write {col} IS NULL (or {col} IS NOT NULL for the negated forms).",
             ))
 
 
-def format_text(findings: List[Finding], source: str) -> str:
+def format_text(findings: List[Finding], source: str, read: int = 0, skipped: int = 0) -> str:
     """Format as human-readable text."""
     lines = []
     lines.append("=" * 60)
@@ -285,6 +293,7 @@ def format_text(findings: List[Finding], source: str) -> str:
     warnings = [f for f in findings if f.severity == "warning"]
     info = [f for f in findings if f.severity == "info"]
 
+    lines.append(f"Read: {read} statement(s)" + (f", skipped {skipped} non-DML" if skipped else ""))
     lines.append(f"\nFindings: {len(critical)} critical, {len(warnings)} warnings, {len(info)} info")
     lines.append("-" * 60)
 
@@ -298,17 +307,22 @@ def format_text(findings: List[Finding], source: str) -> str:
             lines.append(f"    Fix: {f.recommendation}")
             lines.append("")
 
-    if not findings:
-        lines.append("\nNo optimization issues found.")
-
     lines.append("=" * 60)
+    actionable = [f for f in findings if f.severity != "info"]
+    if actionable:
+        lines.append(f"FIX {len(actionable)} issue(s)")
+    else:
+        lines.append("PASS: no critical or warning findings")
     return "\n".join(lines)
 
 
-def format_json(findings: List[Finding], source: str) -> str:
+def format_json(findings: List[Finding], source: str, read: int = 0, skipped: int = 0) -> str:
     """Format as JSON."""
     return json.dumps({
         "source": source,
+        "statements_read": read,
+        "statements_skipped": skipped,
+        "verdict": "FIX" if any(f.severity != "info" for f in findings) else "PASS",
         "findings": [asdict(f) for f in findings],
         "summary": {
             "total": len(findings),
@@ -321,38 +335,43 @@ def format_json(findings: List[Finding], source: str) -> str:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Analyze SQL queries for performance issues and optimization opportunities."
+        description="Analyze SQL queries for performance issues and optimization opportunities. "
+                    "Exit 0 clean (info only), 1 critical/warning findings, 2 unusable input."
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--file", "-f", help="Path to SQL file")
     group.add_argument("--query", "-q", help="SQL query string to analyze")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
-    parser.add_argument("--strict", action="store_true", help="Exit non-zero on any finding")
+    parser.add_argument("--json", action="store_const", const="json", dest="format", help="Alias for --format json")
+    parser.add_argument("--strict", action="store_true", help="Also exit 1 on info-level findings")
     args = parser.parse_args()
 
     analyzer = SQLQueryAnalyzer()
 
     if args.file:
         path = Path(args.file)
-        if not path.exists():
-            print(f"Error: File not found: {args.file}", file=sys.stderr)
+        try:
+            sql = path.read_text()
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"Error: cannot read {args.file}: {exc.__class__.__name__}", file=sys.stderr)
             sys.exit(2)
-        sql = path.read_text()
         source = str(path)
     else:
         sql = args.query
         source = "inline"
 
     findings = analyzer.analyze(sql, source)
+    if analyzer.statements_read == 0:
+        print(f"Error: no SELECT/INSERT/UPDATE/DELETE/WITH statement found in {source}", file=sys.stderr)
+        sys.exit(2)
 
+    skipped = len(analyzer.statements_skipped)
     if args.format == "json":
-        print(format_json(findings, source))
+        print(format_json(findings, source, analyzer.statements_read, skipped))
     else:
-        print(format_text(findings, source))
+        print(format_text(findings, source, analyzer.statements_read, skipped))
 
-    if any(f.severity == "critical" for f in findings):
-        sys.exit(1)
-    if args.strict and findings:
+    if any(f.severity != "info" for f in findings) or (args.strict and findings):
         sys.exit(1)
 
 

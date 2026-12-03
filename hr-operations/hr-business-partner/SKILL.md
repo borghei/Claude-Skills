@@ -2,8 +2,10 @@
 name: hr-business-partner
 description: >
   HR business partnership across talent strategy, org development, and employee
-  relations. Use when building workforce plans, designing performance reviews,
-  resolving employee relations cases, or advising leadership on org change.
+  relations, with scripts that check department health metrics, pay bands and
+  pay gaps, and HRIS exports. Use when building workforce plans, preparing
+  calibration, reviewing compensation or offers, resolving employee relations
+  cases, or advising leadership on org change.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -180,19 +182,56 @@ WORKFORCE PLAN
 
 ## Scripts
 
+Each script takes a CSV (positional or `--file`), reports what it read, quotes the value behind
+every finding with a fix, and ends with a verdict line. Missing or unparseable values are reported
+as missing, never defaulted. Thresholds are internal heuristics and say so in the output.
+
 ```bash
-# Score organizational health from workforce metrics
-python scripts/org_health_scorer.py --file org_metrics.csv
-python scripts/org_health_scorer.py --file org_metrics.csv --json
+# Department health: threshold breaches per metric. A dimension is scored only when all its columns exist.
+python3 scripts/org_health_scorer.py assets/sample_org_metrics.csv
+python3 scripts/org_health_scorer.py assets/flawed_org_metrics.csv --threshold 60 --format json
 
-# Analyze compensation for pay equity
-python scripts/compensation_analyzer.py --file comp_data.csv
-python scripts/compensation_analyzer.py --file comp_data.csv --json
+# Pay bands, compa-ratio, within-level pay gaps (default group column: gender)
+python3 scripts/compensation_analyzer.py assets/sample_comp_data.csv
+python3 scripts/compensation_analyzer.py assets/flawed_comp_data.csv --group gender --format json
 
-# Generate workforce dashboard from HR data
-python scripts/workforce_dashboard.py --file workforce.csv
-python scripts/workforce_dashboard.py --file workforce.csv --json
+# Dashboard from an HRIS export; attrition uses an explicit window ending at --as-of (default today)
+python3 scripts/workforce_dashboard.py assets/sample_workforce.csv --as-of 2026-03-31 --period Q1-2026
 ```
+
+Input columns are listed in each script's `--help` and docstring. `--json` remains an alias for
+`--format json`. `assets/` holds a sound, a flawed and a malformed sample per script.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings the user must act on (`FIX n issues`) |
+| 2 | Unusable input: missing file, missing required column, no data rows (`BLOCKED: ...` on stderr) |
+
+### Real output
+
+`python3 scripts/compensation_analyzer.py assets/flawed_comp_data.csv` (excerpt):
+
+```
+COMPENSATION CHECK
+
+Read: 22 rows, 21 analyzed, 1 skipped; 21 with a usable band
+Avg salary 91,714; avg compa-ratio 0.982; below band 3; above band 1
+...
+Findings:
+  1. ALL: 3 of 21 below band (14.3%); rule: more than 5% of staff below minimum (heuristic)
+     fix: Fund a band-minimum correction: 4,720 total, or refresh the bands if market data is stale.
+  2. E001: salary 67,584; rule: below band minimum 70,000 (level IC2)
+     fix: Raise E001 from 67,584 to at least 70,000 (+2,416) at the next cycle.
+...
+FIX 11 issues
+```
+
+Equity output compares group averages within a level. It is not controlled for tenure or
+performance and is a pointer for review with Legal, not a finding of discrimination. Groups under 5
+people are suppressed.
 
 ## Troubleshooting
 

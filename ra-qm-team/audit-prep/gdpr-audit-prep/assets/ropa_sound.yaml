@@ -1,0 +1,30 @@
+activities:
+  - name: Payroll
+    purpose: Pay employees and file tax returns
+    data_subjects: employees
+    data_categories: name, address, IBAN, salary, tax id
+    recipients: payroll provider, tax authority
+    international_transfers: none
+    retention_period: 10 years after the end of the financial year
+    security_measures: AES-256 at rest, TLS 1.3, role-based access, quarterly access review
+    lawful_basis: legal_obligation
+    dpia_reference: not required, no high-risk criteria met
+    special_category_data_flag: false
+    controller_contact: privacy@example.com
+    dpo_contact: dpo@example.com
+    last_updated: 2026-10-01
+  - name: Newsletter
+    purpose: Send product news to subscribers
+    data_subjects: subscribers
+    data_categories: email address, name
+    recipients: email service provider
+    international_transfers: United States
+    transfer_mechanism: SCCs-2021
+    retention_period: until consent is withdrawn, reviewed every 24 months
+    security_measures: TLS, encrypted database, double opt-in
+    lawful_basis: consent
+    dpia_reference: not required
+    special_category_data_flag: false
+    controller_contact: privacy@example.com
+    dpo_contact: dpo@example.com
+    last_updated: 2026-11-15

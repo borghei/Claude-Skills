@@ -1,0 +1,5 @@
+{"project_title":"Overstretched budget","duration_years":3,"indirect_rate_pct":0,"salary_cap_usd":225000,
+ "personnel":[
+  {"name":"Jones, A","role":"PI","annual_salary_usd":260000,"effort_pct_by_year":[5,5,5],"fringe_pct":0},
+  {"name":"Kim, R","role":"Technician","annual_salary_usd":50000,"effort_pct_by_year":[100,120],"fringe_pct":30,"justification_present":true}],
+ "non_personnel":{"equipment_usd_by_year":[250000,0,0],"travel_usd_by_year":[45000,45000,45000]}}

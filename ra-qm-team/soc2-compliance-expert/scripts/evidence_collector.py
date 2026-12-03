@@ -678,19 +678,51 @@ def generate_checklist(categories: list[str] | None = None) -> dict:
 def load_tracker(path: str) -> dict:
     """Load evidence tracker from JSON file."""
     try:
-        with open(path, "r") as f:
-            return json.load(f)
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
     except FileNotFoundError:
-        print(f"Error: Tracker file not found: {path}", file=sys.stderr)
-        sys.exit(1)
+        die(f"tracker file not found: {path}")
+    except (OSError, UnicodeDecodeError) as e:
+        die(f"cannot read {path}: {e}")
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in tracker file: {e}", file=sys.stderr)
-        sys.exit(1)
+        die(f"{path} is not valid JSON ({e})")
+    validate_tracker(data, path)
+    return data
+
+
+def die(msg: str):
+    """Unusable input: one line on stderr, exit 2."""
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+VALID_STATUSES = {"pending", "in_progress", "collected", "missing", "not_applicable"}
+
+
+def validate_tracker(data, path: str) -> None:
+    cats = data.get("categories") if isinstance(data, dict) else None
+    if not isinstance(cats, list) or not cats:
+        die(f'{path}: no "categories" list; this is not a tracker. Create one with --generate-checklist --format json')
+    n = 0
+    for c in cats:
+        if not isinstance(c, dict) or "category_id" not in c or "category_name" not in c or not isinstance(c.get("items"), list):
+            die(f"{path}: every category needs category_id, category_name and an items list")
+        for it in c["items"]:
+            if not isinstance(it, dict) or "item_id" not in it or "name" not in it:
+                die(f"{path}: every item needs item_id and name")
+            st = it.get("status", "pending")
+            if not isinstance(st, str) or st not in VALID_STATUSES:
+                die(f"{path}: item {it['item_id']} has status {st!r}; allowed: {', '.join(sorted(VALID_STATUSES))}")
+            if not isinstance(it.get("artifacts", []), list) or not all(isinstance(a, str) for a in it.get("artifacts", [])):
+                die(f"{path}: item {it['item_id']} artifacts must be a list of strings")
+            n += 1
+    if n == 0:
+        die(f"{path}: tracker has no items")
 
 
 def save_tracker(tracker: dict, path: str) -> None:
     """Save evidence tracker to JSON file."""
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(tracker, f, indent=2)
     print(f"Tracker saved to: {path}")
 
@@ -757,7 +789,7 @@ def calculate_readiness(tracker: dict) -> dict:
                 cat_na += 1
 
         applicable = cat_total - cat_na
-        readiness_pct = round((cat_collected / applicable) * 100, 1) if applicable > 0 else 100.0
+        readiness_pct = round((cat_collected / applicable) * 100, 1) if applicable > 0 else None
 
         results["categories"].append({
             "category_id": category["category_id"],
@@ -779,7 +811,7 @@ def calculate_readiness(tracker: dict) -> dict:
         total_na += cat_na
 
     total_applicable = total_items - total_na
-    overall_pct = round((total_collected / total_applicable) * 100, 1) if total_applicable > 0 else 100.0
+    overall_pct = round((total_collected / total_applicable) * 100, 1) if total_applicable > 0 else None
 
     results["overall"] = {
         "total_items": total_items,
@@ -791,6 +823,25 @@ def calculate_readiness(tracker: dict) -> dict:
         "readiness_pct": overall_pct,
     }
 
+    open_items = [
+        (it, c["category_name"])
+        for c in tracker.get("categories", []) for it in c.get("items", [])
+        if it.get("status", "pending") not in ("collected", "not_applicable")
+    ]
+    order = {"missing": 0, "in_progress": 1, "pending": 2}
+    open_items.sort(key=lambda t: order.get(t[0].get("status", "pending"), 3))
+    results["open_items"] = [
+        {"item_id": it["item_id"], "name": it["name"], "status": it.get("status", "pending"),
+         "collection_method": it.get("collection_method", ""), "artifacts": it.get("artifacts", [])}
+        for it, _ in open_items
+    ]
+    results["next_actions"] = [
+        f"{o['item_id']} ({o['status']}): collect via {o['collection_method'] or 'your usual source'}; artifacts: "
+        + "; ".join(o["artifacts"][:3]) + f". Then run: --update <tracker> --item {o['item_id']} --new-status collected --collector <name>"
+        for o in results["open_items"][:3]
+    ]
+    n = len(results["open_items"])
+    results["verdict"] = "PASS" if n == 0 else f"FIX {n} open evidence item{'s' if n != 1 else ''}"
     return results
 
 
@@ -840,11 +891,12 @@ def format_dashboard(readiness: dict) -> str:
     lines.append("")
 
     overall = readiness["overall"]
-    bar_filled = int(overall["readiness_pct"] / 5)
+    bar_filled = int((overall["readiness_pct"] or 0) / 5)
     bar_empty = 20 - bar_filled
     bar = "#" * bar_filled + "." * bar_empty
 
-    lines.append(f"OVERALL READINESS: [{bar}] {overall['readiness_pct']}%")
+    lines.append(f"Read: {overall['total_items']} evidence items. Readiness = items marked collected / applicable items (self-reported status; artifacts are not inspected).")
+    lines.append(f"OVERALL READINESS: [{bar}] {'n/a' if overall['readiness_pct'] is None else str(overall['readiness_pct']) + '%'}")
     lines.append(f"  Collected: {overall['collected']} | In Progress: {overall['in_progress']} | Pending: {overall['pending']} | Missing: {overall['missing']} | N/A: {overall['not_applicable']}")
     lines.append("")
 
@@ -853,14 +905,15 @@ def format_dashboard(readiness: dict) -> str:
     lines.append("-" * 78)
 
     for cat in readiness["categories"]:
-        cat_bar_filled = int(cat["readiness_pct"] / 10)
+        cat_bar_filled = int((cat["readiness_pct"] or 0) / 10)
         cat_bar_empty = 10 - cat_bar_filled
         cat_bar = "#" * cat_bar_filled + "." * cat_bar_empty
 
-        status_icon = "PASS" if cat["readiness_pct"] >= 80 else "WARN" if cat["readiness_pct"] >= 50 else "FAIL"
+        rp = cat["readiness_pct"]
+        status_icon = "N/A " if rp is None else "PASS" if rp >= 80 else "WARN" if rp >= 50 else "FAIL"
 
         lines.append(
-            f"  [{status_icon}] {cat['category_name']:<30} [{cat_bar}] {cat['readiness_pct']:>5.1f}%"
+            f"  [{status_icon}] {cat['category_name']:<30} [{cat_bar}] {('  n/a' if rp is None else format(rp, '5.1f'))}%"
             f"   {cat['collected']:>5}/{cat['total']:<3}"
             f" {cat['in_progress']:>6}"
             f" {cat['pending']:>8}"
@@ -869,21 +922,15 @@ def format_dashboard(readiness: dict) -> str:
 
     lines.append("")
 
-    # Recommendations
-    if overall["readiness_pct"] >= 90:
-        lines.append("STATUS: Ready for audit. Final review of collected evidence recommended.")
-    elif overall["readiness_pct"] >= 70:
-        lines.append("STATUS: Nearly ready. Focus on collecting remaining evidence items.")
-    elif overall["readiness_pct"] >= 50:
-        lines.append("STATUS: Moderate readiness. Significant evidence gaps remain.")
-    else:
-        lines.append("STATUS: Not ready. Major evidence collection effort required.")
-
     if overall["missing"] > 0:
-        lines.append(f"WARNING: {overall['missing']} evidence items marked as MISSING. These require immediate attention.")
-
+        lines.append(f"WARNING: {overall['missing']} evidence items marked as MISSING.")
     lines.append("")
-    lines.append("=" * 78)
+    if readiness["next_actions"]:
+        lines.append("NEXT ACTIONS")
+        for i, act in enumerate(readiness["next_actions"], 1):
+            lines.append(f"  {i}. {act}")
+        lines.append("")
+    lines.append(readiness["verdict"])
 
     return "\n".join(lines)
 
@@ -936,7 +983,7 @@ Examples:
   %(prog)s --generate-checklist --categories all
   %(prog)s --generate-checklist --categories security availability --format json > tracker.json
   %(prog)s --status tracker.json
-  %(prog)s --update tracker.json --item CC6.1-MFA --status collected --collector "Jane Doe"
+  %(prog)s --update tracker.json --item CC6.1-MFA --status collected --collector "<name>"
   %(prog)s --dashboard tracker.json
   %(prog)s --export tracker.json --format json
 
@@ -984,10 +1031,11 @@ Evidence Status Values:
     )
     parser.add_argument(
         "--format",
-        choices=["human", "json"],
+        choices=["human", "text", "json"],
         default="human",
         help="Output format (default: human)",
     )
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--item",
         help="Evidence item ID (for --update)",
@@ -996,7 +1044,7 @@ Evidence Status Values:
         "--new-status",
         dest="new_status",
         choices=["pending", "in_progress", "collected", "missing", "not_applicable"],
-        help="New status value (for --update). Use this or positional --status-value.",
+        help="New status value (for --update).",
     )
     parser.add_argument(
         "--collector",
@@ -1008,50 +1056,51 @@ Evidence Status Values:
     )
 
     args = parser.parse_args()
+    as_json = args.format == "json" or args.json
+    code = 0
 
     if args.generate_checklist:
+        bad = [c for c in args.categories if c != "all" and c not in EVIDENCE_CATALOG]
+        if bad:
+            die(f"unknown categories: {', '.join(bad)}; allowed: all, {', '.join(EVIDENCE_CATALOG)}")
         checklist = generate_checklist(args.categories)
-        if args.format == "json":
+        if as_json:
             print(json.dumps(checklist, indent=2))
         else:
             print(format_checklist_human(checklist))
 
     elif args.status:
         tracker = load_tracker(args.status)
-        print(format_status_report(tracker))
+        readiness = calculate_readiness(tracker)
+        print(json.dumps({"readiness": readiness, "tracker": tracker}, indent=2) if as_json else format_status_report(tracker))
+        code = 0 if readiness["verdict"] == "PASS" else 1
 
     elif args.update:
         if not args.item:
-            parser.error("--item is required with --update")
-        status_val = args.new_status
-        if not status_val:
-            parser.error("--new-status is required with --update")
+            die("--item is required with --update")
+        if not args.new_status:
+            die("--new-status is required with --update")
         tracker = load_tracker(args.update)
-        if update_item_status(tracker, args.item, status_val, args.collector, args.notes):
+        if update_item_status(tracker, args.item, args.new_status, args.collector, args.notes):
             save_tracker(tracker, args.update)
-            print(f"Updated {args.item} to status: {status_val}")
+            print(f"Updated {args.item} to status: {args.new_status}")
+            print("PASS")
         else:
-            sys.exit(1)
+            sys.exit(2)
 
     elif args.dashboard:
         tracker = load_tracker(args.dashboard)
         readiness = calculate_readiness(tracker)
-        if args.format == "json":
-            print(json.dumps(readiness, indent=2))
-        else:
-            print(format_dashboard(readiness))
+        print(json.dumps(readiness, indent=2) if as_json else format_dashboard(readiness))
+        code = 0 if readiness["verdict"] == "PASS" else 1
 
     elif args.export:
         tracker = load_tracker(args.export)
-        if args.format == "json":
-            readiness = calculate_readiness(tracker)
-            export = {
-                "readiness": readiness,
-                "tracker": tracker,
-            }
-            print(json.dumps(export, indent=2))
-        else:
-            print(format_status_report(tracker))
+        readiness = calculate_readiness(tracker)
+        print(json.dumps({"readiness": readiness, "tracker": tracker}, indent=2) if as_json else format_status_report(tracker))
+        code = 0 if readiness["verdict"] == "PASS" else 1
+
+    sys.exit(code)
 
 
 if __name__ == "__main__":

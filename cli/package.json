@@ -1,6 +1,6 @@
 {
   "name": "@borghei/claude-skills",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Install any skill from the Claude Skills library into your AI assistant in one command.",
   "publishConfig": {
     "access": "public"

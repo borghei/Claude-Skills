@@ -1,0 +1,16 @@
+{
+  "name": "Mid-Market SaaS - Data Team Buyer",
+  "version": "2026-Q4",
+  "must_have": [
+    {"field": "industry", "value": ["saas", "software"], "weight": 20},
+    {"field": "size", "min": 100, "max": 2000, "weight": 20},
+    {"field": "country", "value": ["US", "UK", "DE"], "weight": 10}
+  ],
+  "nice_to_have": [
+    {"field": "signals", "value": ["snowflake", "dbt"], "weight": 10},
+    {"field": "signals", "value": ["series b", "series c"], "weight": 10}
+  ],
+  "disqualifiers": [
+    {"field": "industry", "value": ["government", "defense"]}
+  ]
+}

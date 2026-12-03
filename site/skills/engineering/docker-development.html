@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -470,15 +472,17 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Analyse** the Dockerfile with `dockerfile_analyzer.py` and the Compose file with `compose_validator.py`.
 2. **Fix critical findings first**: secrets in `ENV`/environment, root user, privileged mode, host port conflicts. Then floating tags, then layer and cache order, then health checks and limits.
 3. **Change the design where the findings point to it**: a multi-stage build when build tools ship in the runtime image, a non-root `USER`, dependency files copied before source.
-4. **Verify** by rerunning both tools (critical count must be 0), then a real `docker build` and `docker compose config` to confirm the files still work. The analyzers read text; only a build proves the image.
+4. **Verify** by rerunning both tools (exit 0, no critical or warning findings), then a real `docker build` and `docker compose config` to confirm the files still work. The analyzers read text; only a build proves the image.
 
 ## Quick Start
 
 ```bash
-python3 scripts/dockerfile_analyzer.py --file examples/Dockerfile.sample                 # latest tag, ENV secret, root (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml          # port clash, privileged, literal passwords (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sound.yml           # clean (exit 0)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml --check-ports   # port check only
+python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.flawed                  # latest tag, ENV secret, root (exit 1)
+python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.sound                   # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml            # port clash, privileged, literal passwords (exit 1)
+python3 scripts/compose_validator.py --file assets/docker-compose.sound.yml             # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml --check-ports   # port check only (exit 1)
+python3 scripts/dockerfile_analyzer.py assets/Dockerfile.malformed                      # unusable input (exit 2)
 ```
 
 In CI, write one report per tool (two JSON documents in one file is not valid JSON) and gate on the exit codes:
@@ -488,12 +492,43 @@ python3 scripts/dockerfile_analyzer.py --file Dockerfile --format json &gt; dock
 python3 scripts/compose_validator.py --file docker-compose.yml --format json &gt; compose-report.json
 ```
 
+Real output of the sound Compose sample (exit 0):
+
+```
+Services found: 2
+  - app
+  - postgres
+
+Findings: 0 critical, 0 warnings, 0 info
+------------------------------------------------------------
+
+No issues found by the structure, dependency, port, volume, security and best-practice checks.
+============================================================
+PASS
+============================================================
+```
+
+The flawed sample ends with `FIX &lt;n&gt; issues (critical or warning)` instead of `PASS` and exits 1.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: no critical or warning finding (info findings do not fail) |
+| 1 | FIX n: at least one critical or warning finding |
+| 2 | Unusable input: missing file, a directory, non-UTF-8 bytes, no `FROM` in a Dockerfile, no top-level `services:` in a Compose file. One-line message, no traceback |
+
+```
+$ python3 scripts/dockerfile_analyzer.py assets/Dockerfile.malformed
+Error: assets/Dockerfile.malformed has no FROM instruction; it is not a Dockerfile.     (exit 2)
+```
+
 ## Tools Overview
 
 | Tool | Checks | Key flags | Exit codes |
 |------|--------|-----------|------------|
-| `dockerfile_analyzer.py` | Root user, `latest`/untagged base, secrets in `ENV`/`ARG`, oversized base images, runs of consecutive `RUN` layers, missing `--no-install-recommends`, cache-breaking `COPY .` before installs, single-stage builds with many steps, missing `HEALTHCHECK`, missing `.dockerignore` next to the Dockerfile | `--file`, `--security-only`, `--format text|json` | 0 no critical, 1 critical finding, 2 file not found |
-| `compose_validator.py` | Structure, circular `depends_on`, host port conflicts, Docker socket and sensitive mounts, privileged and host network mode, floating image tags, literal passwords/secrets/tokens in `environment`, restart policy, resource limits | `--file`, `--check-ports` (runs only the port check), `--format text|json` | 0 no critical, 1 critical finding, 2 file not found |
+| `dockerfile_analyzer.py` | Root user, `latest`/untagged base, secrets in `ENV`/`ARG`, oversized base images, runs of consecutive `RUN` layers, missing `--no-install-recommends`, cache-breaking `COPY .` before installs, single-stage builds with many steps, missing `HEALTHCHECK`, missing `.dockerignore` next to the Dockerfile | `--file`, `--security-only`, `--format text|json` | 0 PASS, 1 critical or warning finding, 2 unusable input |
+| `compose_validator.py` | Structure, circular `depends_on`, host port conflicts, Docker socket and sensitive mounts, privileged and host network mode, floating image tags, literal passwords/secrets/tokens in `environment`, restart policy, resource limits | `--file`, `--check-ports` (runs only the port check), `--format text|json` | 0 PASS, 1 critical or warning finding, 2 unusable input |
 
 ## Anti-Patterns
 
@@ -512,7 +547,8 @@ python3 scripts/compose_validator.py --file docker-compose.yml --format json &gt
 ## Files
 
 - `scripts/dockerfile_analyzer.py`, `scripts/compose_validator.py` — the analyzers.
-- `examples/Dockerfile.sample`, `examples/docker-compose.sample.yml` (deliberately flawed), `examples/docker-compose.sound.yml` (passes).
+- `assets/Dockerfile.flawed`, `assets/docker-compose.flawed.yml` (deliberately flawed, exit 1); `assets/Dockerfile.sound`, `assets/docker-compose.sound.yml` (pass, exit 0); `assets/Dockerfile.malformed`, `assets/docker-compose.malformed.yml` (exit 2).
+- `assets/contract.json` — commands and expected exit codes used by `scripts/skill_contract_check.py`.
 
 ## Scope &amp; Limitations
 
@@ -612,15 +648,17 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Analyse** the Dockerfile with `dockerfile_analyzer.py` and the Compose file with `compose_validator.py`.
 2. **Fix critical findings first**: secrets in `ENV`/environment, root user, privileged mode, host port conflicts. Then floating tags, then layer and cache order, then health checks and limits.
 3. **Change the design where the findings point to it**: a multi-stage build when build tools ship in the runtime image, a non-root `USER`, dependency files copied before source.
-4. **Verify** by rerunning both tools (critical count must be 0), then a real `docker build` and `docker compose config` to confirm the files still work. The analyzers read text; only a build proves the image.
+4. **Verify** by rerunning both tools (exit 0, no critical or warning findings), then a real `docker build` and `docker compose config` to confirm the files still work. The analyzers read text; only a build proves the image.
 
 ## Quick Start
 
 ```bash
-python3 scripts/dockerfile_analyzer.py --file examples/Dockerfile.sample                 # latest tag, ENV secret, root (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml          # port clash, privileged, literal passwords (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sound.yml           # clean (exit 0)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml --check-ports   # port check only
+python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.flawed                  # latest tag, ENV secret, root (exit 1)
+python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.sound                   # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml            # port clash, privileged, literal passwords (exit 1)
+python3 scripts/compose_validator.py --file assets/docker-compose.sound.yml             # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml --check-ports   # port check only (exit 1)
+python3 scripts/dockerfile_analyzer.py assets/Dockerfile.malformed                      # unusable input (exit 2)
 ```
 
 In CI, write one report per tool (two JSON documents in one file is not valid JSON) and gate on the exit codes:
@@ -630,12 +668,43 @@ python3 scripts/dockerfile_analyzer.py --file Dockerfile --format json &gt; dock
 python3 scripts/compose_validator.py --file docker-compose.yml --format json &gt; compose-report.json
 ```
 
+Real output of the sound Compose sample (exit 0):
+
+```
+Services found: 2
+  - app
+  - postgres
+
+Findings: 0 critical, 0 warnings, 0 info
+------------------------------------------------------------
+
+No issues found by the structure, dependency, port, volume, security and best-practice checks.
+============================================================
+PASS
+============================================================
+```
+
+The flawed sample ends with `FIX &lt;n&gt; issues (critical or warning)` instead of `PASS` and exits 1.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: no critical or warning finding (info findings do not fail) |
+| 1 | FIX n: at least one critical or warning finding |
+| 2 | Unusable input: missing file, a directory, non-UTF-8 bytes, no `FROM` in a Dockerfile, no top-level `services:` in a Compose file. One-line message, no traceback |
+
+```
+$ python3 scripts/dockerfile_analyzer.py assets/Dockerfile.malformed
+Error: assets/Dockerfile.malformed has no FROM instruction; it is not a Dockerfile.     (exit 2)
+```
+
 ## Tools Overview
 
 | Tool | Checks | Key flags | Exit codes |
 |------|--------|-----------|------------|
-| `dockerfile_analyzer.py` | Root user, `latest`/untagged base, secrets in `ENV`/`ARG`, oversized base images, runs of consecutive `RUN` layers, missing `--no-install-recommends`, cache-breaking `COPY .` before installs, single-stage builds with many steps, missing `HEALTHCHECK`, missing `.dockerignore` next to the Dockerfile | `--file`, `--security-only`, `--format text|json` | 0 no critical, 1 critical finding, 2 file not found |
-| `compose_validator.py` | Structure, circular `depends_on`, host port conflicts, Docker socket and sensitive mounts, privileged and host network mode, floating image tags, literal passwords/secrets/tokens in `environment`, restart policy, resource limits | `--file`, `--check-ports` (runs only the port check), `--format text|json` | 0 no critical, 1 critical finding, 2 file not found |
+| `dockerfile_analyzer.py` | Root user, `latest`/untagged base, secrets in `ENV`/`ARG`, oversized base images, runs of consecutive `RUN` layers, missing `--no-install-recommends`, cache-breaking `COPY .` before installs, single-stage builds with many steps, missing `HEALTHCHECK`, missing `.dockerignore` next to the Dockerfile | `--file`, `--security-only`, `--format text|json` | 0 PASS, 1 critical or warning finding, 2 unusable input |
+| `compose_validator.py` | Structure, circular `depends_on`, host port conflicts, Docker socket and sensitive mounts, privileged and host network mode, floating image tags, literal passwords/secrets/tokens in `environment`, restart policy, resource limits | `--file`, `--check-ports` (runs only the port check), `--format text|json` | 0 PASS, 1 critical or warning finding, 2 unusable input |
 
 ## Anti-Patterns
 
@@ -654,7 +723,8 @@ python3 scripts/compose_validator.py --file docker-compose.yml --format json &gt
 ## Files
 
 - `scripts/dockerfile_analyzer.py`, `scripts/compose_validator.py` — the analyzers.
-- `examples/Dockerfile.sample`, `examples/docker-compose.sample.yml` (deliberately flawed), `examples/docker-compose.sound.yml` (passes).
+- `assets/Dockerfile.flawed`, `assets/docker-compose.flawed.yml` (deliberately flawed, exit 1); `assets/Dockerfile.sound`, `assets/docker-compose.sound.yml` (pass, exit 0); `assets/Dockerfile.malformed`, `assets/docker-compose.malformed.yml` (exit 2).
+- `assets/contract.json` — commands and expected exit codes used by `scripts/skill_contract_check.py`.
 
 ## Scope &amp; Limitations
 
@@ -766,10 +836,12 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/docker-development/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python3 scripts/dockerfile_analyzer.py --file examples/Dockerfile.sample                 # latest tag, ENV secret, root (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml          # port clash, privileged, literal passwords (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sound.yml           # clean (exit 0)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml --check-ports   # port check only
+  <h2>Quick Start</h2><pre><code>python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.flawed                  # latest tag, ENV secret, root (exit 1)
+python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.sound                   # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml            # port clash, privileged, literal passwords (exit 1)
+python3 scripts/compose_validator.py --file assets/docker-compose.sound.yml             # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml --check-ports   # port check only (exit 1)
+python3 scripts/dockerfile_analyzer.py assets/Dockerfile.malformed                      # unusable input (exit 2)
 </code></pre>
 
 In CI, write one report per tool (two JSON documents in one file is not valid JSON) and gate on the exit codes:
@@ -777,7 +849,24 @@ In CI, write one report per tool (two JSON documents in one file is not valid JS
 <pre><code>python3 scripts/dockerfile_analyzer.py --file Dockerfile --format json &gt; dockerfile-report.json
 python3 scripts/compose_validator.py --file docker-compose.yml --format json &gt; compose-report.json
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the sound Compose sample (exit 0):
+
+<pre><code>Services found: 2
+  - app
+  - postgres
+
+Findings: 0 critical, 0 warnings, 0 info
+------------------------------------------------------------
+
+No issues found by the structure, dependency, port, volume, security and best-practice checks.
+============================================================
+PASS
+============================================================
+</code></pre>
+
+The flawed sample ends with `FIX <n> issues (critical or warning)` instead of `PASS` and exits 1.
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/docker-development/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -29,12 +29,12 @@ def load_data(path: str) -> Dict[str, Any]:
         with Path(path).open(encoding="utf-8") as handle:
             return json.load(handle)
     except FileNotFoundError:
-        print(f"ERROR: file not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"ERROR: {path} is not valid JSON (line {exc.lineno}): "
-              f"{exc.msg}", file=sys.stderr)
-        sys.exit(1)
+        print(f"BLOCKED: file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        where = f" (line {exc.lineno}): {exc.msg}" if isinstance(exc, json.JSONDecodeError) else ": not UTF-8 text"
+        print(f"BLOCKED: {path} is not valid JSON{where}", file=sys.stderr)
+        sys.exit(2)
 
 
 def interpret(result: Dict[str, Any], alpha: float, comparisons: int) -> Dict[str, Any]:
@@ -57,9 +57,13 @@ def interpret(result: Dict[str, Any], alpha: float, comparisons: int) -> Dict[st
     else:
         verdict = ("Not significant at the adjusted threshold. Absence of "
                    "evidence is not evidence of absence — report the interval.")
+    warnings = result.get("warnings", [])
+    status = (f"FIX {len(warnings)} assumption warning(s): fix them or use the fallback test before "
+              "reporting this result" if warnings else
+              f"PASS: {result['test']} ran with no assumption warning")
     return {**result, "alpha": alpha, "comparisons": comparisons,
             "adjusted_alpha": round(adjusted, 6), "significant": significant,
-            "verdict": verdict}
+            "verdict": verdict, "status": status, "exit_code": 1 if warnings else 0}
 
 
 def output(result: Dict[str, Any], fmt: str) -> None:
@@ -67,6 +71,7 @@ def output(result: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(result, indent=2))
         return
+    print(result["status"])
     print(f"Test: {result['test']}")
     print("=" * 66)
     for key in ("rate_baseline", "rate_variant", "absolute_difference",
@@ -110,24 +115,30 @@ def main() -> None:
                         help="Output format (default: text).")
     args = parser.parse_args()
 
-    if args.comparisons < 1:
-        print("ERROR: --comparisons must be at least 1.", file=sys.stderr)
-        sys.exit(1)
+    if args.comparisons < 1 or not 0 < args.alpha < 1:
+        print("BLOCKED: --comparisons must be at least 1 and --alpha between 0 and 1.", file=sys.stderr)
+        sys.exit(2)
     data = load_data(args.input)
+    if not isinstance(data, dict):
+        print(f"BLOCKED: {args.input} must be a JSON object with 'test' and 'groups' (or 'table'); "
+              "see assets/sample_experiment.json.", file=sys.stderr)
+        sys.exit(2)
 
     name = args.test or data.get("test")
     if name not in TESTS:
-        print(f"ERROR: unknown test {name!r}. Choose one of: "
+        print(f"BLOCKED: unknown test {name!r}. Choose one of: "
               f"{', '.join(sorted(TESTS))}.", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     try:
         result = TESTS[name](data, args.alpha)
-    except (KeyError, ValueError, TypeError, IndexError) as exc:
-        print(f"ERROR: could not run {name}: {exc}. Check the input shape "
+    except (KeyError, ValueError, TypeError, IndexError, AttributeError, ZeroDivisionError) as exc:
+        print(f"BLOCKED: could not run {name}: {exc}. Check the input shape "
               "against assets/sample_experiment.json.", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
-    output(interpret(result, args.alpha, args.comparisons), args.format)
+    final = interpret(result, args.alpha, args.comparisons)
+    output(final, args.format)
+    sys.exit(final["exit_code"])
 
 
 if __name__ == "__main__":

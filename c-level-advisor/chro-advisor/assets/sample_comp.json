@@ -1,0 +1,6 @@
+{"bands":{"L3":{"min":130000,"mid":155000,"max":180000},"L4":{"min":170000,"mid":200000,"max":230000}},
+"employees":[
+{"name":"Ana","level":"L3","base_salary":150000,"performance_rating":3,"gender":"F"},
+{"name":"Ben","level":"L3","base_salary":155000,"performance_rating":3,"gender":"M"},
+{"name":"Cy","level":"L4","base_salary":198000,"performance_rating":4,"gender":"F"},
+{"name":"Di","level":"L4","base_salary":204000,"performance_rating":4,"gender":"M"}]}

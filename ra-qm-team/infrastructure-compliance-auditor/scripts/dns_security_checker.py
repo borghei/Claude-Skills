@@ -30,19 +30,30 @@ import re
 import subprocess
 import sys
 import socket
+import shutil
 from datetime import datetime, timezone
 from collections import defaultdict
+from audit_common import die
 
 
 # ---------------------------------------------------------------------------
 # DNS Query Helpers (standard library only)
 # ---------------------------------------------------------------------------
 
+# Offline mode: --records FILE replaces live lookups with the records in the file.
+OFFLINE = None            # {"<name>": {"TXT": [...], "CAA": [...], ...}}
+OFFLINE_RESOLVES = set()  # names that count as resolving (for dangling-CNAME checks)
+QUERY_STATS = {"queries": 0, "errors": 0}   # a failed query is not a missing record
+
+
 def run_dig(domain, record_type, timeout=10):
     """
-    Query DNS using dig command.
-    Returns list of record values or empty list if dig is not available.
+    Query DNS using dig (or the offline records). Returns a list of record values.
+    A failed lookup (timeout, SERVFAIL, no dig) is counted in QUERY_STATS["errors"].
     """
+    QUERY_STATS["queries"] += 1
+    if OFFLINE is not None:
+        return [str(x).strip().strip('"') for x in OFFLINE.get(domain.lower().rstrip("."), {}).get(record_type, [])]
     try:
         result = subprocess.run(
             ["dig", "+short", "+time={}".format(timeout), domain, record_type],
@@ -51,8 +62,10 @@ def run_dig(domain, record_type, timeout=10):
         if result.returncode == 0:
             lines = [line.strip().strip('"') for line in result.stdout.strip().split("\n") if line.strip()]
             return lines
+        QUERY_STATS["errors"] += 1
         return []
     except (FileNotFoundError, subprocess.TimeoutExpired):
+        QUERY_STATS["errors"] += 1
         return []
 
 
@@ -61,6 +74,9 @@ def run_dig_full(domain, record_type, timeout=10):
     Query DNS using dig with full output for DNSSEC checks.
     Returns raw output string.
     """
+    QUERY_STATS["queries"] += 1
+    if OFFLINE is not None:
+        return "RRSIG" if OFFLINE.get(domain.lower().rstrip("."), {}).get("RRSIG") else ""
     try:
         result = subprocess.run(
             ["dig", "+dnssec", "+time={}".format(timeout), domain, record_type],
@@ -68,8 +84,10 @@ def run_dig_full(domain, record_type, timeout=10):
         )
         if result.returncode == 0:
             return result.stdout
+        QUERY_STATS["errors"] += 1
         return ""
     except (FileNotFoundError, subprocess.TimeoutExpired):
+        QUERY_STATS["errors"] += 1
         return ""
 
 
@@ -84,6 +102,9 @@ def query_txt_records(domain):
             r = r.replace('" "', '').strip('"')
             cleaned.append(r)
         return cleaned
+
+    if OFFLINE is not None:
+        return []
 
     # Fallback: use nslookup
     try:
@@ -108,7 +129,7 @@ def query_txt_records(domain):
 def query_caa_records(domain):
     """Query CAA records."""
     records = run_dig(domain, "CAA")
-    if records:
+    if records or OFFLINE is not None:
         return records
 
     try:
@@ -133,6 +154,8 @@ def query_cname(domain):
 
 def resolve_domain(domain):
     """Check if domain resolves to an IP."""
+    if OFFLINE is not None:
+        return domain.lower().rstrip(".") in OFFLINE_RESOLVES
     try:
         socket.getaddrinfo(domain, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
         return True
@@ -305,8 +328,10 @@ def check_dkim(domain, selectors=None):
             "title": "DKIM record exists",
             "severity": "High",
             "result": "fail",
-            "detail": f"No DKIM records found for {domain} (checked selectors: {', '.join(selectors[:8])}...).",
-            "remediation": "Configure DKIM signing with your email provider and add the DKIM TXT record."
+            "detail": f"No DKIM record at any of {len(selectors)} selectors tried ({', '.join(selectors)}). "
+                      "Selectors cannot be listed from DNS, so a custom selector would be missed.",
+            "remediation": f"If you sign mail, pass your real selector: --dkim-selectors <selector>. "
+                           f"Otherwise publish the key from your mail provider at <selector>._domainkey.{domain}."
         })
         return findings
 
@@ -733,10 +758,12 @@ def check_mta_sts(domain):
         # (standard library has urllib but we keep it simple)
         findings.append({
             "check_id": "DNS-MTA-001",
-            "title": "MTA-STS policy published",
+            "title": "MTA-STS policy file published",
             "severity": "Medium",
-            "result": "pass",
-            "detail": "MTA-STS DNS record present. Verify policy at https://mta-sts.{}//.well-known/mta-sts.txt".format(domain)
+            "result": "unverified",
+            "detail": "The _mta-sts TXT record exists, but this tool does not fetch the policy file (no network "
+                      "beyond DNS). Not scored.",
+            "remediation": "Open https://mta-sts.{}/.well-known/mta-sts.txt and confirm it returns 'mode: enforce'.".format(domain)
         })
     else:
         findings.append({
@@ -973,63 +1000,151 @@ def format_markdown(report):
     return "\n".join(lines)
 
 
+DOMAIN_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def load_records(path):
+    """Read the offline records file; exit 2 with one line when it is unusable."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        die(f"cannot read {path}: {e.strerror or e}")
+    except UnicodeDecodeError:
+        die(f"{path} is not UTF-8 text")
+    if not text.strip():
+        die(f"{path} is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        die(f"{path} is not valid JSON ({e.msg} at line {e.lineno})")
+    if not isinstance(data, dict) or not isinstance(data.get("records"), dict) or not data["records"]:
+        die(f"{path} must be an object with a non-empty 'records' object "
+            '({"domain": "example.com", "records": {"example.com": {"TXT": [...]}}})')
+    for name, types in data["records"].items():
+        if not isinstance(types, dict):
+            die(f"{path}: records[{name!r}] must be an object of record types")
+    return data
+
+
+def render_text(report, mode):
+    fails = [f for f in report["findings"] if f["result"] == "fail"]
+    order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
+    fails.sort(key=lambda f: (order.get(f["severity"], 4), f["check_id"]))
+    unver = [f for f in report["findings"] if f["result"] == "unverified"]
+    s = report["summary"]
+    out = [("PASS: no failed DNS checks" if not fails else f"FIX {len(fails)} failed DNS check{'s' if len(fails) != 1 else ''}"),
+           "", f"DNS security audit: {report['audit_metadata']['domain']}",
+           f"Read: {report['audit_metadata']['queries_made']} lookups ({mode}); {s['total_checks']} checks scored, "
+           f"{len(unver)} not verifiable",
+           f"Score: {report['score']}/100 ({report['rating']}; severity-weighted share of checks passed, internal heuristic)"
+           if s["total_checks"] else "Score: not assessed", ""]
+    for f in fails:
+        out.append(f"[{f['severity']}] {f['check_id']} {f['title']}")
+        out.append(f"  found: {f['detail']}")
+        out.append(f"  fix: {f.get('remediation', 'see detail')}")
+    for f in unver:
+        out.append(f"[not verified] {f['check_id']} {f['title']}: {f['detail']}")
+        out.append(f"  fix: {f.get('remediation', '')}")
+    if fails:
+        out += ["", "Next actions:"]
+        for i, f in enumerate(fails[:3], 1):
+            out.append(f"  {i}. {f['check_id']}: {f.get('remediation', f['title'])}")
+    return "\n".join(out)
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="DNS Security Checker — validate SPF, DKIM, DMARC, DNSSEC, CAA, MTA-STS, and subdomain security.",
+        description="DNS Security Checker: validate SPF, DKIM, DMARC, DNSSEC, CAA, MTA-STS/TLS-RPT and "
+                    "dangling-CNAME risk for a domain. Live mode runs `dig` (DNS lookups only); "
+                    "--records audits a saved JSON snapshot of the records offline.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Exit codes: 0 no failed checks, 1 at least one failed check, 2 unusable input
+(bad domain, no dig, failed lookups, unreadable records file).
+
+Records file shape:
+  {"domain": "example.com",
+   "records": {"example.com": {"TXT": ["v=spf1 -all"], "CAA": ["0 issue \\"letsencrypt.org\\""],
+                               "DS": [], "DNSKEY": [], "RRSIG": false},
+               "_dmarc.example.com": {"TXT": ["v=DMARC1; p=reject"]},
+               "www.example.com": {"CNAME": ["old.herokuapp.com."]}},
+   "resolvable": ["cdn.example.net"]}
+
 Examples:
-  # Basic DNS security check
-  python dns_security_checker.py --domain example.com
-
-  # Check specific DKIM selectors
-  python dns_security_checker.py --domain example.com --dkim-selectors google,selector1,mandrill
-
-  # Check for subdomain takeover
-  python dns_security_checker.py --domain example.com --subdomains www,mail,blog,shop,api,cdn,staging
-
-  # Output as markdown
-  python dns_security_checker.py --domain example.com --format markdown --output dns_report.md
+  python3 dns_security_checker.py --domain example.com
+  python3 dns_security_checker.py --domain example.com --dkim-selectors google,selector1 --subdomains www,api
+  python3 dns_security_checker.py --records assets/sample_dns_records.json --format json
         """,
     )
 
-    parser.add_argument("--domain", type=str, required=True, help="Domain to audit")
-    parser.add_argument("--output", type=str, help="Output file path (default: stdout)")
-    parser.add_argument("--format", type=str, choices=["json", "markdown"], default="json",
-                        help="Output format (default: json)")
+    parser.add_argument("domain_pos", nargs="?", metavar="DOMAIN", help="Domain to audit (same as --domain)")
+    parser.add_argument("--domain", type=str, help="Domain to audit")
+    parser.add_argument("--records", type=str, help="Offline mode: JSON file of DNS records (no lookups are made)")
+    parser.add_argument("--output", type=str, help="Write the report here (default: stdout)")
+    parser.add_argument("--format", type=str, choices=["text", "json", "markdown"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--dkim-selectors", type=str,
-                        help="Comma-separated DKIM selectors to check (default: common selectors)")
+                        help="Comma-separated DKIM selectors to check (default: 19 common selectors)")
     parser.add_argument("--subdomains", type=str,
                         help="Comma-separated subdomains to check for takeover risk")
 
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
+    global OFFLINE, OFFLINE_RESOLVES
 
-    dkim_selectors = None
-    if args.dkim_selectors:
-        dkim_selectors = [s.strip() for s in args.dkim_selectors.split(",")]
+    domain = (args.domain or args.domain_pos or "").strip().lower().rstrip(".")
+    if args.records:
+        data = load_records(args.records)
+        OFFLINE = {k.lower().rstrip("."): v for k, v in data["records"].items()}
+        OFFLINE_RESOLVES = {str(x).lower().rstrip(".") for x in data.get("resolvable", [])}
+        domain = domain or str(data.get("domain", "")).strip().lower().rstrip(".")
+    if not domain:
+        die("a domain is required (--domain example.com, or a 'domain' field in the --records file)")
+    if not DOMAIN_RE.match(domain):
+        die(f"'{domain}' is not a valid domain name")
+    if OFFLINE is not None and domain not in OFFLINE:
+        die(f"--records has no entry for {domain}; its names are: {', '.join(sorted(OFFLINE)[:6])}")
+    if OFFLINE is None:
+        if shutil.which("dig") is None:
+            die("`dig` is not installed, so live lookups are impossible; install it or audit a saved "
+                "snapshot with --records FILE")
+        if not resolve_domain(domain) and not run_dig(domain, "NS"):
+            die(f"{domain} does not resolve and has no NS records; check the spelling")
 
-    subdomains = None
-    if args.subdomains:
-        subdomains = [s.strip() for s in args.subdomains.split(",")]
+    dkim_selectors = [x.strip() for x in args.dkim_selectors.split(",") if x.strip()] if args.dkim_selectors else None
+    subdomains = [x.strip() for x in args.subdomains.split(",") if x.strip()] if args.subdomains else None
 
-    report = run_dns_audit(args.domain, dkim_selectors, subdomains)
+    QUERY_STATS["errors"] = 0
+    report = run_dns_audit(domain, dkim_selectors, subdomains)
+    if QUERY_STATS["errors"]:
+        die(f"{QUERY_STATS['errors']} of {QUERY_STATS['queries']} DNS lookups failed (timeout or resolver "
+            "error); results would report missing records that may exist. Retry, or use --records")
+    report["audit_metadata"]["queries_made"] = QUERY_STATS["queries"]
+    report["audit_metadata"]["mode"] = "offline records" if OFFLINE is not None else "live dig"
+    if report["summary"]["total_checks"] == 0:
+        report["score"], report["rating"] = None, "Not assessed"
+    n_fail = report["summary"]["failed"]
 
-    if args.format == "markdown":
-        output = format_markdown(report)
+    if fmt == "markdown":
+        out = format_markdown(report)
+    elif fmt == "json":
+        report["verdict"] = "PASS" if n_fail == 0 else f"FIX {n_fail} failed checks"
+        out = json.dumps(report, indent=2)
     else:
-        output = json.dumps(report, indent=2)
-
+        out = render_text(report, report["audit_metadata"]["mode"])
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
-        print(f"DNS security report written to {args.output}", file=sys.stderr)
-        print(f"Score: {report['score']}/100 ({report['rating']})", file=sys.stderr)
-        s = report["summary"]
-        print(f"Results: {s['passed']} passed, {s['failed']} failed "
-              f"({s['critical_failures']} Critical, {s['high_failures']} High)", file=sys.stderr)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(out + "\n")
+        except OSError as e:
+            die(f"cannot write {args.output}: {e.strerror or e}")
+        print(f"{'PASS' if n_fail == 0 else 'FIX ' + str(n_fail) + ' failed checks'}; report written to {args.output}")
     else:
-        print(output)
+        print(out)
+    return 1 if n_fail else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

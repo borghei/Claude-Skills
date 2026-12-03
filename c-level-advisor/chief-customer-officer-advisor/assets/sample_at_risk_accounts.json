@@ -1,0 +1,3 @@
+{"as_of":"2026-11-30","accounts":[
+{"id":"ACC-101","name":"Fabrikam","segment":"enterprise","arr_usd":240000,"health":"yellow","risk_drivers":["adoption-decline"],"days_to_renewal":120,"last_touch_days_ago":12,"exec_sponsor_engaged":true,"support_open_p1":0},
+{"id":"ACC-102","name":"Tailspin","segment":"mid-market","arr_usd":60000,"health":"yellow","risk_drivers":["low-engagement"],"days_to_renewal":95,"last_touch_days_ago":20,"exec_sponsor_engaged":true,"support_open_p1":0}]}

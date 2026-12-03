@@ -120,6 +120,35 @@ All five are standalone, stdlib-only, deterministic, offline, and support `--for
 (light and dark), 21 type pairings, 91 UX rules, 22 chart rules, 23 page patterns
 (13 landing, 10 screen), 12 motion interactions, 14 stacks, plus token presets.
 
+## Exit codes
+
+| Code | Meaning (all five tools) |
+|------|--------------------------|
+| 0 | Clean: consistent spec, complete extraction, no critical/high finding, or a search with results |
+| 1 | Findings to act on: brief conflicts (`fail`), extraction gaps, critical/high token findings (any with `--strict`), or a search with no match |
+| 2 | Unusable input: missing, unreadable, empty, not JSON, wrong shape, no CSS custom properties, bad flag value. One-line `error:` message, never a traceback |
+
+## Real output
+
+Auditing the flawed inherited theme shipped in `assets/` (exit 1):
+
+```bash
+python3 product-team/design-direction/scripts/css_token_extractor.py \
+  --css product-team/design-direction/assets/sample_theme_flawed.css --format json > tokens.json
+python3 product-team/design-direction/scripts/design_spec_checker.py --tokens tokens.json
+```
+
+```
+TOKEN AUDIT  FAIL  target AA  modes light
+  critical 3  high 10  medium 7  low 0
+  [critical] A11Y-04  [light] on_primary #FFFFFF on primary #60A5FA is 2.54:1, needs 4.5:1
+  [critical] A11Y-05  focus ring 1px is thinner than 2px
+  [high    ] A11Y-02  [light] muted_fg #9CA3AF on bg #FFFFFF is 2.54:1, needs 4.5:1
+  [high    ] CLR-02  no dark-mode roles defined; ... (declare "modes": ["light"] or color-scheme: light if light-only is deliberate)
+```
+
+Each finding quotes the measured value, the rule id and the threshold.
+
 ## Workflows
 
 ### Workflow 1 — Brief to spec
@@ -400,6 +429,10 @@ entries, only transform and opacity, and the listed reduced-motion replacement.
 | `assets/sample_theme.css` | Sound CSS theme rendered from the sound brief (extractor and checker exit 0) |
 | `assets/sample_theme_flawed.css` | Flawed inherited theme (extractor exit 1, checker exit 1) |
 | `assets/sample_theme_framework.css` | Sound theme in component-library style: bare HSL channels, `oklch`, `color-mix`, `var()` chains, `@layer`, nested `.dark &` (extractor and checker exit 0) |
+| `assets/sample_spec.json`, `assets/sample_spec_flawed.json` | Specs rendered from the sound and the contradictory brief (renderer exit 0 / 1) |
+| `assets/sample_tokens_flawed.json` | Tokens extracted from the flawed theme (checker exit 1) |
+| `assets/malformed_*.json`, `assets/malformed_theme.css` | Unusable inputs for each tool (exit 2) |
+| `assets/contract.json` | 26 runs covering every command, checked by `scripts/skill_contract_check.py` |
 | `assets/design-spec-template.md` | Decision record and sign-off sheet |
 
 ## Scope & Limitations

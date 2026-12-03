@@ -300,7 +300,7 @@ def print_human_report(findings, title="Tenant Configuration Validation"):
 
     print("\n" + "-" * 70)
     passed = counts[SEVERITY_CRITICAL] == 0
-    verdict = "PASSED (no critical issues)" if passed else "FAILED (critical issues found)"
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issues ({counts[SEVERITY_CRITICAL]} critical)"
     print(f"  Verdict: {verdict}")
     print()
 
@@ -330,8 +330,10 @@ def main():
                         help="File extensions to scan (default: .ts .tsx .js .jsx)")
     parser.add_argument("--severity", choices=["critical", "warning", "info"], default="info",
                         help="Minimum severity to report (default: info)")
-    parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format",
+                        help="Alias for --format json")
 
     args = parser.parse_args()
 
@@ -342,7 +344,11 @@ def main():
     if args.config:
         try:
             with open(args.config, "r", encoding="utf-8") as f:
-                json.load(f)
+                cfg = json.load(f)
+            if not isinstance(cfg, dict) or not isinstance(cfg.get("tenants"), list) or not cfg["tenants"]:
+                print(f"error: {args.config} is not a tenant config (expected an object with a non-empty 'tenants' array)",
+                      file=sys.stderr)
+                sys.exit(2)
         except OSError as e:
             print(f"error: cannot read config {args.config}: {e.strerror}", file=sys.stderr)
             sys.exit(2)
@@ -374,9 +380,11 @@ def main():
 
     counts = summarize(filtered)
     has_critical = counts[SEVERITY_CRITICAL] > 0
+    has_findings = len(filtered) > 0
 
     result = {
-        "success": not has_critical,
+        "success": not has_findings,
+        "verdict": "PASS" if not has_findings else f"FIX {len(filtered)} issues",
         "total_findings": len(filtered),
         "summary": counts,
         "findings": filtered,
@@ -385,12 +393,12 @@ def main():
         "source_dirs": args.src or [],
     }
 
-    if args.json_output:
+    if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_human_report(filtered)
 
-    sys.exit(1 if has_critical else 0)
+    sys.exit(1 if has_findings else 0)
 
 
 if __name__ == "__main__":

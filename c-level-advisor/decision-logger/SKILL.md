@@ -4,6 +4,9 @@ description: >
   Two-layer memory for executive decisions, separating raw deliberation from
   approved decisions to prevent hallucinated consensus. Use when logging
   decisions, reviewing past decisions, or checking overdue action items.
+  Use when you have a decisions JSON log to audit for overdue actions, stale or
+  conflicting decisions, self-scored decision quality to review, or a decision
+  tree to evaluate by expected value.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -400,47 +403,59 @@ memory/
 
 ## Tool Reference
 
+Run from the skill folder. Input is a positional file or `--input`; `--format text|json` (`--json` is an alias). Missing data is reported as missing, never defaulted. Weights and thresholds marked "heuristic" are internal, not external benchmarks.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings to act on (each quotes the input, names the rule, gives a fix) |
+| 2 | Unusable input: missing file, bad JSON, empty list, wrong shape (one-line `BLOCKED:` message on stderr) |
+
 ### 1. decision_tracker.py
 
-Tracks executive decisions with full lifecycle management (Proposed > Approved > Active > Completed/Superseded/Expired). Scans for overdue action items, stale decisions, and generates status summaries.
+Lifecycle checks on a decision log: overdue action items, past-due reviews, stale decisions (>90 days, heuristic), missing owner/date/status, owner concentration, and possible conflicts (two or more shared tags between live decisions, heuristic). Input: `{"analysis_date": "YYYY-MM-DD", "decisions": [{title, date, status, owner, review_date, last_updated, tags, action_items: [{description, owner, due_date, completed}]}]}`. `--today YYYY-MM-DD` overrides the analysis date; without either the system clock is used and stated.
 
 ```bash
-python scripts/decision_tracker.py --input decisions.json --json
-python scripts/decision_tracker.py --input decisions.json
+python3 scripts/decision_tracker.py assets/flawed_decisions.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision records (title, status, owner, deadline, action items, tags) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output (excerpt):
+
+```
+Read 3 decisions, 2 action items (0 done); as of 2026-06-01 (analysis_date)
+Status: active=1, approved=1, maybe=1
+
+[action-overdue] Adopt usage-based pricing for the API
+  Found: "Publish new price page" owner=Marketing lead due 2026-01-15 (137d overdue)
+  Rule: due date before analysis date
+  Fix: finish "Publish new price page" or move its due_date with a reason; escalate if >14d
+
+[review-overdue] Adopt usage-based pricing for the API
+...
+FIX 11 issue(s)
+```
 
 ### 2. decision_quality_scorer.py
 
-Scores decision quality across 6 dimensions: framing (problem definition), alternatives (options considered), information (evidence quality), reasoning (logic soundness), commitment (action clarity), and metacognition (awareness of uncertainty). Generates improvement recommendations.
+Reviews self-assessed scores (1-10) for framing, alternatives, information, reasoning, commitment and metacognition. A dimension below 5 is a finding with a specific fix; an unscored dimension is a finding and is excluded from the weighted average (never defaulted). Weights are a heuristic; outcome data is shown as counts only. Scores outside 1-10 or unknown dimensions exit 2.
 
 ```bash
-python scripts/decision_quality_scorer.py --input decision_assessments.json --json
-python scripts/decision_quality_scorer.py --input decision_assessments.json
+python3 scripts/decision_quality_scorer.py assets/flawed_assessments.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision assessments (dimension scores 1-10, optional outcome data) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ### 3. decision_tree_builder.py
 
-Builds decision trees with expected value analysis. Calculates optimal paths through probability-weighted outcomes, identifies highest-value decisions, and generates sensitivity analysis on key assumptions.
+Expected value of a tree you supply (`decision` > `chance` > `outcome` nodes; option `cost` is subtracted). Findings: chance probabilities not summing to 1 (with rescaled values), a single-option decision, a close call (top two within 5%, heuristic), a recommendation that flips under +/-20% of `sensitivity_variable`, or a sensitivity variable that matches nothing.
 
 ```bash
-python scripts/decision_tree_builder.py --input tree_data.json --json
-python scripts/decision_tree_builder.py --input tree_data.json
+python3 scripts/decision_tree_builder.py assets/sample_tree.json --format json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision nodes (options, probabilities, outcomes, values) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+### Samples and contract
+
+`assets/` holds `sample_*` (exit 0), `flawed_*` (exit 1) and `malformed_*` (exit 2) inputs for each tool, and `assets/contract.json` declares the runs. Verify with `python3 scripts/skill_contract_check.py --skill c-level-advisor/decision-logger` from the repo root.
 
 ---
 

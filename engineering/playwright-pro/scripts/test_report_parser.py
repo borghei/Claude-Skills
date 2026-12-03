@@ -8,8 +8,13 @@ pass/fail/skip counts, duration statistics, flaky test identification
 Usage:
     python test_report_parser.py test-results.json
     python test_report_parser.py test-results.json --flaky-threshold 5
-    python test_report_parser.py test-results.json --json
+    python test_report_parser.py test-results.json --format json
     python test_report_parser.py test-results.json --top-slow 10
+
+Exit codes: 0 all tests passed and the flaky rate is within the threshold, 1 failures,
+timeouts or a flaky rate above the threshold, 2 unusable input (missing/unreadable file, not a
+Playwright JSON report, no tests in it). The default flaky threshold (5%) and the 10-minute
+suite-duration note are internal heuristics, not published benchmarks.
 """
 
 import argparse
@@ -123,6 +128,8 @@ def extract_test_results(report):
                 _walk_suites(suite["suites"], current_path)
 
     # Handle top-level structure
+    if not isinstance(report, dict):
+        return results
     if "suites" in report:
         _walk_suites(report["suites"])
     elif "specs" in report:
@@ -271,7 +278,7 @@ def format_human(results, stats, top_slow, flaky_threshold):
 
         if stats["flaky_rate"] > flaky_threshold:
             output.append(f"  WARNING: Flaky rate ({stats['flaky_rate']}%) exceeds threshold ({flaky_threshold}%)")
-            output.append(f"  Action: Quarantine flaky tests and fix within 48 hours")
+            output.append(f"  Fix: reproduce each with `npx playwright test <file> --repeat-each=10 --trace on`, fix the race; quarantine (test.fixme) only while the fix is in progress")
             output.append("")
 
     # Failed tests
@@ -306,13 +313,15 @@ def format_human(results, stats, top_slow, flaky_threshold):
     # Verdict
     output.append("=" * 70)
     if stats["failed"] > 0:
-        output.append("VERDICT: FAILED - Fix failing tests before merging")
+        output.append(f"FIX {stats['failed'] + stats['timed_out']} failing test(s) before merging (see FAILED TESTS above)")
+    elif stats["timed_out"] > 0:
+        output.append(f"FIX {stats['timed_out']} timed-out test(s)")
     elif stats["flaky_rate"] > flaky_threshold:
-        output.append(f"VERDICT: UNSTABLE - Flaky rate ({stats['flaky_rate']}%) exceeds {flaky_threshold}% threshold")
-    elif stats["total_duration_ms"] > 600000:
-        output.append(f"VERDICT: SLOW - Suite took {format_duration(stats['total_duration_ms'])} (target: <10min)")
+        output.append(f"FIX flaky rate {stats['flaky_rate']}% (threshold {flaky_threshold}%)")
     else:
-        output.append("VERDICT: PASSED")
+        output.append("PASS")
+        if stats["total_duration_ms"] > 600000:
+            output.append(f"Note: suite took {format_duration(stats['total_duration_ms'])}; consider sharding (--shard=1/N) if that is too slow for your pipeline")
     output.append("=" * 70)
 
     return "\n".join(output)
@@ -324,7 +333,8 @@ def main():
         epilog="Example: python test_report_parser.py test-results.json --flaky-threshold 3",
     )
     parser.add_argument("report", help="Path to Playwright JSON report file")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
     parser.add_argument(
         "--flaky-threshold",
         type=float,
@@ -349,14 +359,15 @@ def main():
     results = extract_test_results(report)
 
     if not results:
-        print("Warning: No test results found in the report.", file=sys.stderr)
-        # Still produce output with zeros
-        results = []
+        print(f"Error: '{args.report}' contains no tests (expected Playwright JSON reporter output with a 'suites' array).", file=sys.stderr)
+        sys.exit(2)
 
     stats = compute_stats(results)
 
-    if args.json_output:
+    failing = stats["failed"] + stats["timed_out"] > 0 or stats["flaky_rate"] > args.flaky_threshold
+    if args.json_output or args.format == "json":
         output = {
+            "tests_read": len(results),
             "stats": stats,
             "flaky_tests": [r for r in results if r["is_flaky"]],
             "failed_tests": [r for r in results if r["status"] in ("failed", "timedOut")],
@@ -367,6 +378,7 @@ def main():
         print(json.dumps(output, indent=2))
     else:
         print(format_human(results, stats, args.top_slow, args.flaky_threshold))
+    sys.exit(1 if failing else 0)
 
 
 if __name__ == "__main__":

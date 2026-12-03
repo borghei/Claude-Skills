@@ -1,0 +1,4 @@
+{"organization": "Acme Ops (sound)", "quarters": 4, "quarterly_growth_rate_pct": 5,
+ "adjustments": {"attrition_rate_pct": 10, "ramp_factor": 0.95, "buffer_pct": 5},
+ "cost_per_fte_annual": 90000, "recruiting_cost_pct_of_salary": 15, "onboarding_cost_per_hire": 5000,
+ "teams": [{"name": "Onboarding", "current_headcount": 12, "volume_per_period": 40, "productivity_per_person": 8, "utilization_pct": 80}]}

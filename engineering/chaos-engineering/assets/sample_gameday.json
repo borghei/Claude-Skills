@@ -1,0 +1,1 @@
+{"service": "search-api", "scenarios": ["dep-timeout", "partition", "az-degraded"], "duration": "half", "env": "staging", "team_size": 6}

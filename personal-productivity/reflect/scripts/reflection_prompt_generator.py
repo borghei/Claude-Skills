@@ -7,8 +7,11 @@ status, overdue and repeatedly-missed items get accountability prompts, and the
 set closes with a required behaviour change. Deterministic: no clock reads, no
 network, no randomness.
 
+Exit codes: 0 nothing needs a decision, 1 at least one commitment needs a decision
+(missed, partial, overdue, chronic, or low keep rate), 2 unusable input.
+
 Usage:
-    python3 reflection_prompt_generator.py --input assets/sample_commitments.json --cadence weekly
+    python3 reflection_prompt_generator.py --input assets/sample_commitments.json --cadence weekly --as-of 2026-07-21
     python3 reflection_prompt_generator.py --input c.json --cadence quarterly --as-of 2026-07-21 --format json
 """
 
@@ -63,17 +66,27 @@ CADENCE_SPEC: Dict[str, Dict[str, Any]] = {
 
 def load_commitments(path: Path) -> List[Dict[str, Any]]:
     """Load commitment records from a JSON list or an object with a 'commitments' key."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise ValueError(f"{path.name} is not UTF-8 text")
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path.name} is not valid JSON ({exc.msg}, line {exc.lineno})")
     if isinstance(data, dict):
         if "commitments" not in data:
             raise ValueError(
                 f"{path.name} is a JSON object with no 'commitments' key "
-                f"(found: {', '.join(sorted(data)) or 'nothing'}) — expected a commitment log")
+                f"(found: {', '.join(sorted(data)) or 'nothing'}) - expected a commitment log")
         items = data["commitments"]
     else:
         items = data
     if not isinstance(items, list):
         raise ValueError("input must be a JSON list or an object with a 'commitments' list")
+    if not items:
+        raise ValueError("commitment log is empty - nothing to review")
+    for n, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"entry {n} is not an object: {json.dumps(item)[:60]}")
     return items
 
 
@@ -89,12 +102,20 @@ def parse_date(value: Any) -> Optional[date]:
 
 def classify_commitment(item: Dict[str, Any], as_of: Optional[date]) -> Dict[str, Any]:
     """Attach status, overdue days, and carry count to one commitment."""
+    label = f"commitment {item.get('id', '?')}"
+    if not str(item.get("text", "")).strip():
+        raise ValueError(f"{label} has no 'text': {json.dumps(item)[:80]}")
     status = str(item.get("status", "open")).lower()
     if status not in {"kept", "missed", "partial", "open"}:
-        raise ValueError(f"unknown status {status!r} — use kept, missed, partial, or open")
+        raise ValueError(f"{label}: unknown status {status!r} - use kept, missed, partial, or open")
     due = parse_date(item.get("due"))
+    if item.get("due") and due is None:
+        raise ValueError(f"{label}: due {item.get('due')!r} is not a YYYY-MM-DD date")
     overdue = (as_of - due).days if due and as_of and as_of > due and status != "kept" else 0
-    carried = int(item.get("carried_cycles", 0))
+    raw_carry = item.get("carried_cycles", 0)
+    if isinstance(raw_carry, bool) or not isinstance(raw_carry, int) or raw_carry < 0:
+        raise ValueError(f"{label}: carried_cycles {raw_carry!r} must be a whole number >= 0")
+    carried = raw_carry
     return {
         "id": str(item.get("id", "?")),
         "text": str(item.get("text", "")).strip(),
@@ -102,7 +123,7 @@ def classify_commitment(item: Dict[str, Any], as_of: Optional[date]) -> Dict[str
         "due": str(item["due"])[:10] if item.get("due") else None,
         "overdue_days": overdue,
         "carried_cycles": carried,
-        "chronic": carried >= REPEAT_MISS_THRESHOLD,
+        "chronic": carried >= REPEAT_MISS_THRESHOLD and status != "kept",
     }
 
 
@@ -168,12 +189,37 @@ def keep_rate_note(keep_rate: Optional[float]) -> str:
             "commitments per cycle before trying to improve execution.")
 
 
+def halved(total_open_or_closed: int) -> int:
+    """Half the commitment count, rounded up, never below 1."""
+    return max(1, (total_open_or_closed + 1) // 2)
+
+
 def build(commitments: List[Dict[str, Any]], cadence: str, as_of: Optional[date]) -> Dict[str, Any]:
     """Assemble the full prompt set for the requested cadence."""
     spec = CADENCE_SPEC[cadence]
     classified = [classify_commitment(c, as_of) for c in commitments]
     summary = summarise(classified)
+    prompts = accountability_prompts(classified)
+    findings = list(prompts)
+    keep = summary["keep_rate"]
+    if keep is not None and keep < 0.6:
+        findings.append(f"Keep rate {keep:.0%} is below 60% (heuristic band): commit to "
+                        f"{halved(summary['total'])} items next cycle instead of {summary['total']}.")
+    actions = []
+    if summary["chronic"]:
+        actions.append("Decide the chronic commitments first (" + ", ".join(summary["chronic"])
+                       + "): date, delegate or kill each.")
+    if keep is not None and keep < 0.6:
+        actions.append(f"Cut next cycle's list to {halved(summary['total'])} commitments.")
+    if summary["overdue"]:
+        actions.append("Re-date or drop the overdue items (" + ", ".join(summary["overdue"]) + ").")
     return {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} item{'s' if len(findings) != 1 else ''}",
+        "read": {"commitments": len(commitments),
+                 "overdue_checked": as_of is not None,
+                 "note": None if as_of else "no --as-of date given: overdue dates were not checked"},
+        "findings_count": len(findings),
+        "next_actions": actions[:3],
         "cadence": cadence,
         "as_of": as_of.isoformat() if as_of else None,
         "time_budget_min": spec["minutes"],
@@ -181,7 +227,7 @@ def build(commitments: List[Dict[str, Any]], cadence: str, as_of: Optional[date]
         "summary": summary,
         "keep_rate_note": keep_rate_note(summary["keep_rate"]),
         "core_prompts": spec["core"],
-        "accountability_prompts": accountability_prompts(classified),
+        "accountability_prompts": prompts,
         "closing_requirement": spec["closing"],
         "commitments": classified,
     }
@@ -195,7 +241,9 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     print(f"{report['cadence'].upper()} REFLECTION — {report['time_budget_min']} minutes")
     print(report["purpose"])
     counts = report["summary"]["counts"]
-    print(f"\nCommitments: {counts['kept']} kept, {counts['missed']} missed, "
+    print(f"\nRead {report['read']['commitments']} commitments"
+          + (f" ({report['read']['note']})" if report["read"]["note"] else ""))
+    print(f"Commitments: {counts['kept']} kept, {counts['missed']} missed, "
           f"{counts['partial']} partial, {counts['open']} open")
     print(report["keep_rate_note"])
     print("-" * 66)
@@ -207,6 +255,11 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         for prompt in report["accountability_prompts"]:
             print(f"  - {prompt}")
     print(f"\nClosing requirement:\n  {report['closing_requirement']}")
+    if report["next_actions"]:
+        print("\nNext actions:")
+        for n, act in enumerate(report["next_actions"], start=1):
+            print(f"  {n}. {act}")
+    print(f"\n{report['verdict']}")
 
 
 def main() -> None:
@@ -218,17 +271,25 @@ def main() -> None:
     parser.add_argument("--cadence", required=True, choices=sorted(CADENCE_SPEC), help="Reflection cadence to generate")
     parser.add_argument("--as-of", help="Reference date YYYY-MM-DD for overdue calculations (omit to skip)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = parser.parse_args()
+    code = 0
 
     try:
         path = Path(args.input)
-        if not path.exists():
+        if not path.is_file():
             raise FileNotFoundError(f"commitment log not found: {path}")
-        as_of = datetime.strptime(args.as_of, "%Y-%m-%d").date() if args.as_of else None
-        output(build(load_commitments(path), args.cadence, as_of), args.format)
-    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        try:
+            as_of = datetime.strptime(args.as_of, "%Y-%m-%d").date() if args.as_of else None
+        except ValueError:
+            raise ValueError(f"--as-of {args.as_of!r} is not a YYYY-MM-DD date")
+        report = build(load_commitments(path), args.cadence, as_of)
+        output(report, args.format)
+        code = 1 if report["findings_count"] else 0
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

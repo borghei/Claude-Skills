@@ -2,12 +2,12 @@
 """
 dependency_graph.py - Cross-team dependency analyzer: risk-ranked summary, critical
 path (the longest chain of hand-offs, with slack per link), Mermaid graph, and
-team-pair counts. Formats: json | markdown | mermaid | confluence | notion | linear.
+team-pair counts. Formats: text (default) | json | markdown | mermaid | confluence | notion | linear.
 
 Usage:
     python dependency_graph.py --input ../assets/dependency-template.json --format markdown
     python dependency_graph.py --demo --format mermaid --criticality critical,high
-Exit codes: 0 report written, 2 bad input. Standard library only.
+Exit codes: 0 no findings, 1 findings (blocked/late/unowned work), 2 unusable input. Standard library only.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import argparse
 import json
 import sys
 from collections import Counter, defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 
@@ -105,6 +105,17 @@ def normalize_dep(dep: dict[str, Any], idx: int) -> dict[str, Any]:
     missing = [k for k in required if k not in dep]
     if missing:
         raise ValueError(f"Dependency {dep.get('id', f'<index {idx}>')} missing fields: {', '.join(missing)}")
+    for k in ("id", "from_team", "to_team", "description"):
+        if not isinstance(dep[k], str) or not dep[k].strip():
+            raise ValueError(f"dependency at index {idx}: '{k}' must be a non-empty string")
+    for k in ("needed_by", "expected_delivery"):
+        try:
+            parse_date(dep[k])
+        except (TypeError, ValueError):
+            raise ValueError(f"Dependency {dep['id']}: '{k}' must be YYYY-MM-DD, got {dep[k]!r}")
+    for k in ("owner", "notes"):
+        if not isinstance(dep.get(k, ""), str):
+            raise ValueError(f"Dependency {dep['id']}: '{k}' must be a string")
     status = dep["status"]
     if status not in VALID_STATUSES:
         raise ValueError(f"Dependency {dep['id']} has invalid status: {status}")
@@ -285,9 +296,14 @@ def compute(
     # Summary counts
     status_counts = Counter(d["status"] for d in deps)
 
+    findings = build_findings(deps, as_of)
     return {
         "program": program,
         "as_of": as_of.isoformat(),
+        "verdict": (f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}" if findings else "PASS"),
+        "findings": findings,
+        "next_actions": next_actions(findings),
+        "rows_read": len(deps),
         "summary": {
             "total_dependencies": len(deps),
             "done": status_counts.get("done", 0),
@@ -303,6 +319,72 @@ def compute(
         "by_team_pair": by_team_pair,
         "all_dependencies": sorted_deps,
     }
+
+
+# ---------- findings ----------
+
+def _plus_days(iso: str, n: int) -> str:
+    return (parse_date(iso) + timedelta(days=n)).isoformat()
+
+
+def build_findings(deps: list[dict[str, Any]], as_of: date) -> list[dict[str, Any]]:
+    """One finding per problem: quotes the input row, names the rule, gives a fix."""
+    out: list[dict[str, Any]] = []
+    seen: Counter = Counter(d["id"] for d in deps)
+    for d in deps:
+        if d["status"] == "done":
+            continue
+        quote = f"{d['id']} \"{d['description']}\" ({d['from_team']} needs from {d['to_team']}, needed {d['needed_by']}, expected {d['expected_delivery']}, {d['status']})"
+        base = {"id": d["id"], "quote": quote}
+        if d["from_team"] == d["to_team"]:
+            out.append({**base, "rule": "self-dependency", "severity": "high",
+                        "detail": f"from_team and to_team are both {d['from_team']!r}; this is not a cross-team dependency.",
+                        "fix": f"Remove {d['id']} from the file and track it on {d['from_team']}'s own board, or correct the team that owes the work."})
+        if seen[d["id"]] > 1:
+            out.append({**base, "rule": "duplicate-id", "severity": "medium",
+                        "detail": f"id {d['id']} appears {seen[d['id']]} times.",
+                        "fix": "Give each dependency a unique id."})
+        if d["status"] == "blocked":
+            out.append({**base, "rule": "blocked", "severity": "critical",
+                        "detail": "status is blocked.",
+                        "fix": f"Name who can unblock it, escalate to {d['to_team']}'s lead this week, and record the unblock date in notes"
+                                + (f" (current note: {d['notes']!r})." if d["notes"] else ".")})
+        elif d["risk"] == "high":
+            if d["slack_days"] < 0:
+                fix = (f"Expected delivery is {-d['slack_days']} day(s) after needed_by. Either pull delivery in to "
+                       f"{d['needed_by']} (ask {d['to_team']} what scope to cut) or move needed_by to "
+                       f"{d['expected_delivery']} and re-plan {d['from_team']}'s work.")
+                detail = f"negative slack {d['slack_days']:+d} days (needed_by minus expected_delivery)."
+            elif d["status"] == "at_risk":
+                fix = f"Agree a recovery date with {d['to_team']} and either set status to in_progress with it or escalate."
+                detail = "status is at_risk."
+            else:
+                left = (parse_date(d["needed_by"]) - as_of).days
+                fix = f"Not started with {left} day(s) left (rule: not_started within 14 days). Get {d['to_team']} to commit a start date, or move needed_by."
+                detail = f"not_started with {left} days to needed_by (heuristic threshold 14 days)."
+            out.append({**base, "rule": "high-risk", "severity": "high", "detail": detail, "fix": fix})
+        if parse_date(d["needed_by"]) < as_of:
+            out.append({**base, "rule": "overdue", "severity": "high",
+                        "detail": f"needed_by {d['needed_by']} is before the as-of date {as_of.isoformat()} and status is {d['status']}.",
+                        "fix": f"Confirm with {d['to_team']} whether it is delivered (set status done) or reset needed_by to a real date."})
+        if not d["owner"].strip():
+            out.append({**base, "rule": "no-owner", "severity": "medium",
+                        "detail": "owner is empty; the item cannot be walked weekly.",
+                        "fix": f"Set \"owner\" for {d['id']} to a named person on {d['to_team']}."})
+    return out
+
+
+def next_actions(findings: list[dict[str, Any]]) -> list[str]:
+    order = {"critical": 0, "high": 1, "medium": 2}
+    ranked = sorted(findings, key=lambda f: order[f["severity"]])
+    acts: list[str] = []
+    for f in ranked:
+        a = f"{f['id']} ({f['rule']}): {f['fix']}"
+        if a not in acts:
+            acts.append(a)
+        if len(acts) == 3:
+            break
+    return acts
 
 
 # ---------- renderers ----------
@@ -322,11 +404,38 @@ def _dep_row(d: dict[str, Any]) -> str:
     )
 
 
+def render_text(data: dict[str, Any]) -> str:
+    s = data["summary"]
+    lines = [f"Dependency map: {data['program']} (as of {data['as_of']})"]
+    if data.get("demo"):
+        lines.insert(0, "DEMO DATA - built-in sample, not your program")
+    lines.append(f"Read {data['rows_read']} dependencies ({s['done']} done, {s['blocked']} blocked, "
+                 f"{s['at_risk']} at_risk, {s['in_progress']} in_progress, {s['not_started']} not_started)")
+    cp = data["critical_path"]
+    if cp:
+        lines.append("Critical path (longest hand-off chain; negative slack = late): "
+                     + " -> ".join(f"{d['id']} [{d['from_team']} needs {d['to_team']}, slack {d['slack_days']:+d}d]" for d in cp))
+    lines.append("")
+    if data["findings"]:
+        lines.append("Findings")
+        for i, f in enumerate(data["findings"], 1):
+            lines.append(f"{i}. [{f['severity']}] {f['rule']}: {f['quote']}")
+            lines.append(f"   Why: {f['detail']}")
+            lines.append(f"   Fix: {f['fix']}")
+        lines.append("")
+        lines.append("Next actions")
+        for i, a in enumerate(data["next_actions"], 1):
+            lines.append(f"{i}. {a}")
+        lines.append("")
+    lines.append(data["verdict"])
+    return "\n".join(lines) + "\n"
+
+
 def render_markdown(data: dict[str, Any]) -> str:
     lines: list[str] = []
     lines.append(f"# Dependency Map: {data['program']}")
     lines.append("")
-    lines.append(f"_As of {data['as_of']}._")
+    lines.append(f"_As of {data['as_of']}. {data['verdict']}._")
     lines.append("")
     s = data["summary"]
     lines.append("## Summary")
@@ -544,6 +653,7 @@ def render_linear(data: dict[str, Any]) -> str:
 
 
 RENDERERS = {
+    "text": render_text,
     "json": render_json,
     "markdown": render_markdown,
     "mermaid": render_mermaid,
@@ -551,6 +661,20 @@ RENDERERS = {
     "notion": render_notion,
     "linear": render_linear,
 }
+
+
+DEMO_NOTE = "DEMO DATA - built-in sample, not your program"
+
+
+def mark_demo(output: str, fmt: str) -> str:
+    """Label demo output so canned numbers cannot be pasted anywhere unmarked."""
+    if fmt in ("text", "json"):
+        return output  # text prints its own banner; json carries "demo": true
+    if fmt == "mermaid":
+        return output.replace("```mermaid\n", f"```mermaid\n%% {DEMO_NOTE}\n", 1)
+    if fmt == "confluence":
+        return f"<p><strong>{DEMO_NOTE}</strong></p>\n" + output
+    return f"> **{DEMO_NOTE}**\n\n" + output
 
 
 # ---------- CLI ----------
@@ -562,8 +686,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--input", help="JSON file with program + dependencies")
     parser.add_argument("--demo", action="store_true", help="Use built-in demo data")
-    parser.add_argument("--format", default="markdown", choices=list(RENDERERS.keys()),
-                        help="Output format (default: markdown)")
+    parser.add_argument("--format", default="text",
+                        help="Output format: " + ", ".join(RENDERERS) + " (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--output", help="Output file path (default: stdout)")
     parser.add_argument("--criticality",
                         help="Comma-separated criticality filter (critical,high,medium,low)")
@@ -573,8 +698,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="Reference date for risk (YYYY-MM-DD; default: the file's as_of, else today)")
     args = parser.parse_args(argv)
 
+    if args.json:
+        args.format = "json"
+    if args.format not in RENDERERS:
+        print(f"error: unknown --format '{args.format}' (choose from {', '.join(RENDERERS)})", file=sys.stderr)
+        return 2
     if not args.input and not args.demo:
-        parser.error("Provide --input or --demo.")
+        print("error: provide --input FILE or --demo", file=sys.stderr)
+        return 2
 
     if args.demo:
         payload = DEMO_DATA
@@ -586,7 +717,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: cannot read {args.input}: {exc}", file=sys.stderr)
             return 2
     if not isinstance(payload, dict) or not isinstance(payload.get("dependencies"), list) \
-            or not payload["dependencies"]:
+            or not payload["dependencies"] or not all(isinstance(d, dict) for d in payload["dependencies"]):
         print("error: input must be a JSON object with a non-empty 'dependencies' list", file=sys.stderr)
         return 2
 
@@ -608,14 +739,20 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         print(f"error: bad input: {exc}", file=sys.stderr)
         return 2
+    if not data["all_dependencies"]:
+        print("error: no dependencies left after the --criticality/--team filter", file=sys.stderr)
+        return 2
+    data["demo"] = bool(args.demo)
 
     output = RENDERERS[args.format](data)
+    if args.demo:
+        output = mark_demo(output, args.format)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
             f.write(output)
     else:
         sys.stdout.write(output)
-    return 0
+    return 1 if data["findings"] else 0
 
 
 if __name__ == "__main__":

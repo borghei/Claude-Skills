@@ -1,0 +1,1 @@
+{"type": "viral", "initial_users": 1000, "k_factor": 1.2, "cycle_time_days": 14, "churn_rate": 0.05, "months": 6}

@@ -1,0 +1,27 @@
+VENDOR SERVICES AGREEMENT
+
+This Agreement is entered into between Orbit Systems Inc ("Vendor") and the customer named in the order form.
+
+1. Fees and Payment
+Customer shall pay all invoices within fifteen (15) days.
+
+2. Intellectual Property
+Customer hereby assigns all right, title and interest in any materials, tools and know-how used in the services to Vendor.
+
+3. Indemnification
+Customer shall indemnify Vendor against all claims arising from use of the services. This is the sole indemnification obligation under this Agreement.
+
+4. Limitation of Liability
+Customer's liability shall not be limited in any way. Vendor excludes all liability, including consequential damages shall apply to Customer.
+
+5. Warranties
+The services are provided as-is, without any warranty of any kind. Vendor disclaims all warranties.
+
+6. Term and Termination
+This Agreement shall continue indefinitely and automatically renews for successive terms unless Vendor decides otherwise. Vendor may effect immediate termination at any time.
+
+7. Audit
+Vendor may audit Customer systems at any time.
+
+8. Governing Law
+Each party waives the right to a jury trial in any dispute.

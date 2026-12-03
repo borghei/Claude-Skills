@@ -1,9 +1,11 @@
 ---
 name: prioritization-frameworks
 description: >
-  Pick a prioritization method and rank a backlog: RICE, ICE, opportunity,
-  MoSCoW and weighted scoring, plus four reference-only methods. Use when
-  ranking features, problems or initiatives against each other.
+  Ranks a backlog with RICE, ICE, Opportunity Score, MoSCoW or a weighted
+  matrix and flags padded confidence, uniform impact, ties and Must-Have
+  overload; also guides choosing among nine methods. Use when ranking
+  features, problems or initiatives against each other, or when picking a
+  prioritization method.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.2
@@ -54,19 +56,50 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 1. **Decide what you are ranking.** Problems first (Opportunity Score), then solutions to the chosen problems (RICE or ICE). Personal tasks: Eisenhower. Uncertain bets: Risk vs Reward. Decision tree: `references/frameworks-catalog.md`.
 2. **Gather estimates with their sources.** Reach from data, Effort from engineering, Confidence capped at 50% without a written source.
-3. **Score:**
+3. **Score** (from the repo root; swap `--framework` and the input file for your data):
 
 ```bash
 python3 project-management/execution/prioritization-frameworks/scripts/prioritization_scorer.py \
   --input project-management/execution/prioritization-frameworks/assets/sample_rice_items.json --framework rice
-# --demo --framework ice|opportunity|moscow|weighted shows each input shape; --format json for pipelines
 ```
 
-4. **Verify** [RECOMMENDED] before publishing: spot-check one score by hand (the report prints each formula), check no more than 30% of items share the top Impact value, and read the top five as a group: does the order match the strategy? If not, find which estimate is wrong rather than overriding the rank.
+Real output (abridged):
 
-Input schemas per framework: `references/tool-and-troubleshooting.md`. Missing fields fall back to defaults (for example, MoSCoW items without a `category` are "Could Have"), so check the report for items that all landed in one bucket.
+```text
+PASS: RICE ranking of 5 items
+Read: 5 items, all parsed
 
-**Exit codes:** 0 ranked; 2 missing file, invalid JSON, wrong shape, or items that do not fit the chosen framework.
+  1. Advanced search  score 2666.67
+     (5000 * 2 * 0.80) / 3 = 2666.67
+  2. Mobile app  score 1500.0
+     (8000 * 3 * 0.50) / 8 = 1500.00
+  ...
+PASS
+```
+
+Run on `assets/flawed_rice_items.json` it ends `FIX 2 issues` and lists, for example, `[uniform-impact] 3 of 5 items (60%) share the top impact = 3 ...` with a `fix:` line under each finding. `--format json` prints `{framework, demo, verdict, items_read, results, findings}`. `--demo --framework ice` scores built-in sample data and labels it `DEMO DATA`.
+
+4. **Act on the findings.** Each one names the items, the rule and the fix. Spot-check one score by hand (the report prints each formula) and read the top five as a group: does the order match the strategy? If not, find which estimate is wrong rather than overriding the rank.
+
+**Input fields** (nothing is defaulted; a missing or out-of-range field is an error naming the item):
+
+| Framework | Per item | Top level | Checks that raise findings |
+|---|---|---|---|
+| `rice` | `name`, `reach` >= 0, `impact` 0.25-3, `confidence` (0-1 or 1-100), `effort` > 0, optional `confidence_source` | | confidence above 50% with no source; more than 30% of items at the top impact; ties |
+| `ice` | `name`, `impact`, `confidence`, `ease`, each 1-10 | | more than 30% at the top impact; ties |
+| `opportunity` | `name`, `importance` 0-10, `satisfaction` | optional `satisfaction_scale` 1 (default, 0-1) or 10 | satisfaction at 100%; ties |
+| `moscow` | `name`, `category` (must/should/could/wont), optional `effort` > 0 | | Musts over 60% of effort; missing effort; all items in one bucket |
+| `weighted` | `name`, `scores` {criterion: 0-10} | `criteria` [{`name`, `weight` > 0}] (required) | one weight above 50%; ties |
+
+The 30% and 50% limits are this skill's heuristics; the 60% Must limit is the usual MoSCoW rule of thumb.
+
+## Exit Codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Ranked, no findings (`PASS`) |
+| 1 | Ranked, with findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing file, invalid JSON, no `items`, a missing or out-of-range field, an unknown MoSCoW category, no `criteria` for `weighted` |
 
 ## Anti-Patterns
 
@@ -101,7 +134,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |---|---|
 | `scripts/prioritization_scorer.py` | Scores and ranks for the five scored frameworks |
-| `assets/sample_rice_items.json` | Five RICE items (Advanced search scores 2666.67) |
+| `assets/sample_*_items.json`, `flawed_*`, `malformed_*` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) input per framework |
+| `assets/contract.json` | Commands and expected exit codes run by `scripts/skill_contract_check.py` |
 | `assets/prioritization_matrix_template.md` | Manual scoring templates for every framework |
 | `examples/rice-vs-ice-q3-backlog.md` | Same backlog ranked two ways |
 
@@ -112,7 +146,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 - Scored and ranked by the tool (5): RICE, ICE, Opportunity Score, MoSCoW, Weighted Decision Matrix
 - Reference-only, applied by hand (4): Eisenhower, Impact vs. Effort, Risk vs. Reward, Kano
 - Framework selection guidance via Decision Tree
-- Demo data for each framework to illustrate input/output formats
+- `--demo` sample data (labelled DEMO DATA) for each framework
 
 **Out of Scope:**
 - Real-time Jira/Linear backlog integration (manual JSON input required)

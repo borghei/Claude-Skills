@@ -1,0 +1,797 @@
+{
+  "brief": {
+    "product": "Meditation and sleep app with guided breathing sessions",
+    "audience": "older adults managing anxiety, many with vestibular sensitivity",
+    "platform": "web",
+    "mode": "dark",
+    "motion": "expressive",
+    "density": "spacious",
+    "contrast_target": "AAA",
+    "brand_color": "#9FD8C2",
+    "stack": "swiftui",
+    "data_questions": [
+      "sleep hours trend",
+      "mood by day of week",
+      "streak calendar",
+      "session completion vs goal",
+      "favourite sounds pie"
+    ],
+    "must_avoid": [
+      "calm-utility",
+      "organic-natural"
+    ]
+  },
+  "product_type": {
+    "id": "mental-wellness",
+    "name": "Mental health or meditation",
+    "candidates": [
+      {
+        "id": "mental-wellness",
+        "score": 8
+      },
+      {
+        "id": "saas-b2b",
+        "score": 0
+      },
+      {
+        "id": "saas-marketing",
+        "score": 0
+      }
+    ]
+  },
+  "mode": "dark",
+  "platform": "web",
+  "density": "spacious",
+  "motion_tier": "expressive",
+  "motion_notes": "springy entrances and celebration moments",
+  "direction": {
+    "id": "calm-utility",
+    "name": "Calm Utility",
+    "summary": "Soft neutrals, generous spacing, rounded but not bubbly; built for daily repeated use.",
+    "signatures": [
+      "muted surfaces",
+      "medium radius",
+      "low-contrast dividers with strong text contrast",
+      "quiet iconography"
+    ],
+    "best_for": [
+      "productivity",
+      "personal finance",
+      "notes and planning",
+      "wellbeing"
+    ],
+    "avoid_when": [
+      "the product sells excitement",
+      "dense data must fit one screen"
+    ],
+    "light": "preferred",
+    "dark": "yes",
+    "radius": {
+      "sm": 6,
+      "md": 10,
+      "lg": 16
+    },
+    "elevation": "soft",
+    "motion": "calm",
+    "density": "comfortable",
+    "type_ratio": 1.2,
+    "a11y_risk": "medium",
+    "perf_cost": "low",
+    "pitfalls": [
+      "pastel text failing 4.5:1",
+      "everything the same visual weight so nothing leads"
+    ],
+    "pairing": "neutral-ui"
+  },
+  "palette": {
+    "id": "meadow+brand",
+    "name": "Meadow",
+    "summary": "Leaf green and clay on warm paper",
+    "checks": {
+      "dark": [
+        {
+          "pair": "fg/bg",
+          "ratio": 15.82,
+          "min": 7.0,
+          "pass": true
+        },
+        {
+          "pair": "fg/surface",
+          "ratio": 14.25,
+          "min": 7.0,
+          "pass": true
+        },
+        {
+          "pair": "muted_fg/bg",
+          "ratio": 8.3,
+          "min": 7.0,
+          "pass": true
+        },
+        {
+          "pair": "muted_fg/surface",
+          "ratio": 7.47,
+          "min": 7.0,
+          "pass": true
+        },
+        {
+          "pair": "on_primary/primary",
+          "ratio": 11.47,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_accent/accent",
+          "ratio": 8.37,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_danger/danger",
+          "ratio": 8.3,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "primary/bg",
+          "ratio": 11.47,
+          "min": 3.0,
+          "pass": true
+        },
+        {
+          "pair": "focus/bg",
+          "ratio": 11.47,
+          "min": 3.0,
+          "pass": true
+        },
+        {
+          "pair": "danger/bg",
+          "ratio": 8.3,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/bg",
+          "ratio": 9.85,
+          "min": 4.5,
+          "pass": true
+        }
+      ]
+    }
+  },
+  "typography": {
+    "display": "Atkinson Hyperlegible",
+    "body": "Atkinson Hyperlegible",
+    "mono": "JetBrains Mono",
+    "fallback": "Verdana, system-ui, sans-serif",
+    "why": "Letterforms are drawn to be told apart (I/l/1, O/0), which matters most for low-vision readers.",
+    "reason": "brief mentions low-vision or older readers",
+    "ratio": 1.2
+  },
+  "tokens": {
+    "contrast_target": "AAA",
+    "modes": [
+      "dark"
+    ],
+    "color": {
+      "dark": {
+        "primary": "#9FD8C2",
+        "on_primary": "#12150F",
+        "accent": "#F09A6C",
+        "on_accent": "#12150F",
+        "bg": "#12150F",
+        "surface": "#1B2017",
+        "fg": "#ECEFE4",
+        "muted_fg": "#A9B19C",
+        "border": "#303826",
+        "focus": "#9FD8C2",
+        "danger": "#F49580",
+        "on_danger": "#12150F",
+        "success": "#9BCB7C"
+      }
+    },
+    "font": {
+      "families": [
+        "Atkinson Hyperlegible",
+        "JetBrains Mono"
+      ],
+      "base_size": 18,
+      "line_height": 1.5,
+      "heading_line_height": 1.2,
+      "scale": [
+        13,
+        15,
+        18,
+        22,
+        26,
+        31,
+        37,
+        45
+      ]
+    },
+    "space": [
+      4,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96,
+      128
+    ],
+    "radius": {
+      "sm": 6,
+      "md": 10,
+      "lg": 16,
+      "full": 9999
+    },
+    "elevation": [
+      "0 1px 2px rgba(0,0,0,.06)",
+      "0 4px 12px rgba(0,0,0,.08)"
+    ],
+    "motion": {
+      "durations_ms": [
+        180,
+        280,
+        420
+      ],
+      "easing": "cubic-bezier(0.34, 1.3, 0.64, 1)",
+      "reduced_motion": true
+    },
+    "touch_target": 44,
+    "focus": {
+      "width": 2,
+      "offset": 2
+    },
+    "icon": {
+      "sizes": [
+        16,
+        20,
+        24
+      ],
+      "stroke": 1.5
+    }
+  },
+  "ux_rules": [
+    {
+      "id": "A11Y-01",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Body text reaches 4.5:1 contrast against its background (7:1 for AAA).",
+      "why": "Below this, low-vision and glare-affected readers lose the text.",
+      "check": "Compute the ratio for every text/background pair in both modes.",
+      "auto": "contrast-text"
+    },
+    {
+      "id": "A11Y-04",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Text on coloured fills (buttons, badges, banners) reaches 4.5:1.",
+      "why": "White on mid-blue or mid-orange is the most common real-world failure.",
+      "check": "on_primary vs primary, on_accent vs accent, on_danger vs danger.",
+      "auto": "contrast-on-fill"
+    },
+    {
+      "id": "A11Y-05",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Every interactive element shows a visible focus indicator at least 2px thick.",
+      "why": "Keyboard and switch users navigate by focus alone.",
+      "check": "Tab through the page; token focus width >= 2.",
+      "auto": "focus-ring"
+    },
+    {
+      "id": "A11Y-06",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Colour is never the only carrier of meaning; pair it with text, icon or pattern.",
+      "why": "About 1 in 12 men have a colour vision deficiency.",
+      "check": "View in greyscale; every status still reads.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-07",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Icon-only buttons have an accessible name.",
+      "why": "Screen readers announce an unnamed button as 'button'.",
+      "check": "Inspect aria-label / accessibilityLabel on every icon button.",
+      "auto": null
+    },
+    {
+      "id": "MOT-04",
+      "category": "motion",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Nothing flashes more than three times per second.",
+      "why": "Photosensitive seizure risk (WCAG 2.3.1).",
+      "check": "Review every looping or flashing effect.",
+      "auto": null
+    },
+    {
+      "id": "FRM-01",
+      "category": "forms",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Every input has a visible label; placeholder is never the label.",
+      "why": "Placeholders vanish on typing and fail contrast.",
+      "check": "Inspect each field.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-02",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Secondary and muted text also reaches 4.5:1; it is not exempt for being less important.",
+      "why": "Muted text usually carries timestamps, hints and errors people need.",
+      "check": "Ratio of muted text against background and against surface.",
+      "auto": "contrast-muted"
+    },
+    {
+      "id": "A11Y-03",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Controls, input borders and focus indicators reach 3:1 against adjacent colours.",
+      "why": "WCAG 1.4.11: users must be able to see where a control is.",
+      "check": "Ratio of primary and focus colour against background.",
+      "auto": "contrast-ui"
+    },
+    {
+      "id": "A11Y-08",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "web",
+      "rule": "Headings form a logical outline with one h1 and no skipped levels.",
+      "why": "Screen-reader users jump by heading.",
+      "check": "Run a heading outline tool.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-09",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Text scales to 200% (or OS large text) without loss of content.",
+      "why": "WCAG 1.4.4 and native Dynamic Type users.",
+      "check": "Zoom to 200% / largest accessibility size and look for clipping.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-10",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "web",
+      "rule": "Focused elements are never fully hidden behind sticky headers, footers or banners.",
+      "why": "WCAG 2.2 focus-not-obscured.",
+      "check": "Tab through with sticky elements visible; set scroll-padding.",
+      "auto": null
+    },
+    {
+      "id": "MOT-01",
+      "category": "motion",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Respect the reduced-motion setting: remove parallax, autoplay and large movement.",
+      "why": "Vestibular disorders make motion physically sickening.",
+      "check": "prefers-reduced-motion block or OS setting read; token reduced_motion true.",
+      "auto": "reduced-motion"
+    },
+    {
+      "id": "TRS-01",
+      "category": "trust",
+      "severity": "high",
+      "platform": "all",
+      "rule": "No dark patterns: no pre-ticked upsells, fake timers, confirm-shaming or hidden costs.",
+      "why": "They convert once and lose the customer; several are illegal in the EU and UK.",
+      "check": "Walk checkout and cancellation as a new user.",
+      "auto": null
+    },
+    {
+      "id": "TRS-02",
+      "category": "trust",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Total price, fees and renewal terms are visible before commitment.",
+      "why": "Surprise costs are the top reason for abandoned checkouts.",
+      "check": "Compare first price shown with final price.",
+      "auto": null
+    }
+  ],
+  "charts": [
+    {
+      "id": "trend",
+      "question": "How did a value change over time?",
+      "keywords": [
+        "trend",
+        "over time",
+        "time series",
+        "growth",
+        "history",
+        "daily",
+        "monthly"
+      ],
+      "best": "Line chart",
+      "alternatives": [
+        "area chart for one series",
+        "sparkline inside a table"
+      ],
+      "avoid_when": "fewer than four time points (show the numbers) or no time axis",
+      "max": "five series before it tangles; beyond that, small multiples",
+      "a11y": "distinguish series by line style and direct labels, not colour alone; offer the data table",
+      "matched_from": "sleep hours trend"
+    },
+    {
+      "id": "heat-calendar",
+      "question": "When does activity happen?",
+      "keywords": [
+        "calendar",
+        "heatmap",
+        "activity",
+        "day of week",
+        "hour of day",
+        "streak",
+        "intensity"
+      ],
+      "best": "Calendar heatmap or day-by-hour grid",
+      "alternatives": [
+        "bar chart by weekday"
+      ],
+      "avoid_when": "exact values matter more than the pattern",
+      "max": "one year per view",
+      "a11y": "sequential single-hue scale with a legend and tooltips that read the value",
+      "matched_from": "mood by day of week"
+    },
+    {
+      "id": "heat-calendar",
+      "question": "When does activity happen?",
+      "keywords": [
+        "calendar",
+        "heatmap",
+        "activity",
+        "day of week",
+        "hour of day",
+        "streak",
+        "intensity"
+      ],
+      "best": "Calendar heatmap or day-by-hour grid",
+      "alternatives": [
+        "bar chart by weekday"
+      ],
+      "avoid_when": "exact values matter more than the pattern",
+      "max": "one year per view",
+      "a11y": "sequential single-hue scale with a legend and tooltips that read the value",
+      "matched_from": "streak calendar"
+    },
+    {
+      "id": "target",
+      "question": "Are we on track against a goal?",
+      "keywords": [
+        "target",
+        "goal",
+        "progress",
+        "quota",
+        "budget vs actual",
+        "okr",
+        "on track"
+      ],
+      "best": "Bullet chart",
+      "alternatives": [
+        "progress bar with the target marked",
+        "line with a target band"
+      ],
+      "avoid_when": "there is no agreed target",
+      "max": "one bullet per row; stack rows for many goals",
+      "a11y": "state actual, target and percent in text; status needs a word, not just a colour",
+      "matched_from": "session completion vs goal"
+    },
+    {
+      "id": "part-whole",
+      "question": "What share does each part make up?",
+      "keywords": [
+        "share",
+        "pie",
+        "proportion",
+        "percentage",
+        "breakdown",
+        "composition",
+        "split",
+        "part of whole"
+      ],
+      "best": "Stacked bar (100%) or a single bar split into parts",
+      "alternatives": [
+        "donut with at most five slices",
+        "waffle chart for one share"
+      ],
+      "avoid_when": "parts do not add to a meaningful whole, or there are more than five parts",
+      "max": "five parts; group the rest as 'other'",
+      "a11y": "label each segment with name and percent; avoid adjacent hues that collapse under colour blindness",
+      "matched_from": "favourite sounds pie"
+    }
+  ],
+  "page_patterns": {
+    "landing": {
+      "id": "app-download",
+      "kind": "landing",
+      "name": "Mobile app download",
+      "keywords": [
+        "mobile app",
+        "download",
+        "app store",
+        "ios app",
+        "android app",
+        "consumer app"
+      ],
+      "sections": [
+        "headline and device frame showing the main screen",
+        "store badges",
+        "three core moments, each with a screen",
+        "ratings from the stores",
+        "privacy summary",
+        "repeat store badges"
+      ],
+      "cta": "store badges in the hero and at the end; a QR code on desktop",
+      "proof": "store rating with count, privacy label summary",
+      "avoid_when": "the main job also works on the web; offer the web path first",
+      "motion": "standard"
+    },
+    "screens": [
+      {
+        "id": "player",
+        "kind": "screen",
+        "name": "Media player",
+        "keywords": [
+          "player",
+          "video",
+          "music",
+          "podcast",
+          "streaming",
+          "watch"
+        ],
+        "sections": [
+          "artwork or video",
+          "play, pause, seek and volume reachable by keyboard and touch",
+          "captions and transcript controls",
+          "queue or up next",
+          "mini player that persists across navigation"
+        ],
+        "cta": "play; autoplay of the next item can be turned off",
+        "proof": "captions available and labelled",
+        "avoid_when": "never autoplay with sound",
+        "motion": "standard"
+      },
+      {
+        "id": "onboarding",
+        "kind": "screen",
+        "name": "First-run onboarding",
+        "keywords": [
+          "onboarding",
+          "first run",
+          "setup",
+          "welcome",
+          "signup flow",
+          "activation"
+        ],
+        "sections": [
+          "one question per step, three to five steps",
+          "progress indicator",
+          "skip for optional steps",
+          "first useful result before any upsell",
+          "checklist that persists until done"
+        ],
+        "cta": "continue button in the same place on every step",
+        "proof": "say why each question is asked",
+        "avoid_when": "the product works without setup; let people start and ask later",
+        "motion": "standard"
+      }
+    ]
+  },
+  "motion_map": [
+    {
+      "id": "press",
+      "name": "Press and hover feedback",
+      "ms": 160,
+      "easing": "ease-out",
+      "animate": [
+        "background-color",
+        "opacity",
+        "transform: scale(0.98) or translateY(-1px)"
+      ],
+      "reduced": "colour change only",
+      "rule": "feedback starts within 100ms of the input; never move neighbouring content"
+    },
+    {
+      "id": "state-change",
+      "name": "Toggle, checkbox and tab switch",
+      "ms": 200,
+      "easing": "standard",
+      "animate": [
+        "transform",
+        "background-color",
+        "opacity"
+      ],
+      "reduced": "instant state change with the colour change kept",
+      "rule": "the new state is readable without the animation; motion only connects old and new"
+    },
+    {
+      "id": "overlay-enter",
+      "name": "Dialog, sheet and popover entry",
+      "ms": 300,
+      "easing": "decelerate",
+      "animate": [
+        "opacity",
+        "transform: translate or scale from 0.96"
+      ],
+      "reduced": "fade only, 120ms or less",
+      "rule": "the trigger and the overlay are spatially linked; exit runs faster than entry"
+    },
+    {
+      "id": "overlay-exit",
+      "name": "Dialog, sheet and popover exit",
+      "ms": 200,
+      "easing": "accelerate",
+      "animate": [
+        "opacity",
+        "transform"
+      ],
+      "reduced": "instant removal",
+      "rule": "focus returns to the element that opened the overlay"
+    },
+    {
+      "id": "toast",
+      "name": "Toast and inline notice",
+      "ms": 260,
+      "easing": "decelerate",
+      "animate": [
+        "opacity",
+        "transform: translateY(8px)"
+      ],
+      "reduced": "fade only",
+      "rule": "stays at least 5s, pauses on hover and focus, and is announced politely"
+    },
+    {
+      "id": "page-transition",
+      "name": "Route or screen change",
+      "ms": 360,
+      "easing": "standard",
+      "animate": [
+        "opacity",
+        "transform: shared element or short slide"
+      ],
+      "reduced": "cross-fade or none",
+      "rule": "navigation is never blocked while the transition runs; back reverses the direction"
+    },
+    {
+      "id": "list-stagger",
+      "name": "List or grid entrance",
+      "ms": 280,
+      "easing": "decelerate",
+      "animate": [
+        "opacity",
+        "transform: translateY(8px)"
+      ],
+      "reduced": "all items appear together",
+      "rule": "stagger step 20-40ms and the whole group finishes within 500ms; only the first screen of items staggers"
+    },
+    {
+      "id": "scroll-reveal",
+      "name": "Scroll-linked reveal",
+      "ms": 500,
+      "easing": "decelerate",
+      "animate": [
+        "opacity",
+        "transform"
+      ],
+      "reduced": "content shown in its final state; parallax removed",
+      "rule": "content is readable before and without the effect; never hijack scroll speed"
+    },
+    {
+      "id": "loading",
+      "name": "Loading and skeletons",
+      "ms": 1200,
+      "easing": "linear loop",
+      "animate": [
+        "opacity pulse",
+        "background-position for shimmer"
+      ],
+      "reduced": "static skeleton with a text status",
+      "rule": "show nothing for the first 300ms to avoid flashes; skeletons match the final layout"
+    },
+    {
+      "id": "data-update",
+      "name": "Live data and number changes",
+      "ms": 600,
+      "easing": "standard",
+      "animate": [
+        "opacity",
+        "transform",
+        "chart path for the first render only"
+      ],
+      "reduced": "values swap in place",
+      "rule": "never animate values that change more than once a second; announce changes that matter, not every tick"
+    },
+    {
+      "id": "celebration",
+      "name": "Success and celebration moment",
+      "ms": 800,
+      "easing": "spring",
+      "animate": [
+        "transform",
+        "opacity"
+      ],
+      "reduced": "static badge or check mark with the message",
+      "rule": "reserved for real milestones, at most once per session, never during a task"
+    },
+    {
+      "id": "drag",
+      "name": "Drag, reorder and swipe",
+      "ms": 240,
+      "easing": "decelerate",
+      "animate": [
+        "transform",
+        "box-shadow on the lifted item"
+      ],
+      "reduced": "item moves without the settle animation",
+      "rule": "the item follows the pointer with no lag; a button or menu offers the same action"
+    }
+  ],
+  "stack": {
+    "id": "swiftui",
+    "name": "SwiftUI",
+    "platform": "mobile",
+    "keywords": [
+      "swiftui",
+      "ios",
+      "swift",
+      "iphone",
+      "ipad"
+    ],
+    "notes": [
+      "Define colour roles as asset-catalogue colours with Any/Dark appearances; reference them by role name.",
+      "Use text styles (body, headline) so Dynamic Type scales the type ramp; avoid fixed point sizes.",
+      "Minimum hit area 44x44pt; use contentShape or frame on small icons.",
+      "Read accessibilityReduceMotion from the environment and swap movement for opacity.",
+      "Prefer system materials over custom blur; they adapt to contrast settings."
+    ]
+  },
+  "avoid": [
+    "fast or looping animation",
+    "guilt-based notifications",
+    "pastel text failing 4.5:1",
+    "everything the same visual weight so nothing leads"
+  ],
+  "risks": [
+    "streak pressure",
+    "crisis resources hard to find"
+  ],
+  "findings": [
+    {
+      "level": "fail",
+      "code": "direction-conflict",
+      "message": "calm-utility, organic-natural are all excluded or cannot render dark mode"
+    },
+    {
+      "level": "fail",
+      "code": "motion-audience",
+      "message": "expressive motion for a motion-sensitive audience; use calm and honour reduced motion",
+      "rule": "MOT-01"
+    },
+    {
+      "level": "warn",
+      "code": "density-data",
+      "message": "spacious density with 5 data views; expect scrolling, consider comfortable"
+    },
+    {
+      "level": "fail",
+      "code": "stack-platform",
+      "message": "stack SwiftUI runs on mobile but the brief targets web"
+    }
+  ],
+  "verdict": "CONFLICTS"
+}

@@ -4,7 +4,7 @@
 
 ### Composite Score Components
 
-The investment screener uses a weighted composite score (0-100):
+The investment screener uses a weighted composite score (0-100). The weights and every score band below are internal heuristics, not a published standard:
 
 | Component | Weight | Measures |
 |-----------|--------|----------|

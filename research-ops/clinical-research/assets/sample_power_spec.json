@@ -6,7 +6,7 @@
   "power": 0.8,
   "allocation_ratio": 1.0,
   "dropout_rate": 0.15,
-  "planned_n_per_group": 160,
+  "planned_n_per_group": 180,
   "two_proportion": {
     "p_control": 0.4,
     "p_treatment": 0.55

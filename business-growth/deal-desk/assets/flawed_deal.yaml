@@ -1,0 +1,12 @@
+deal_id: D-2042
+customer:
+  name: Contoso Retail
+standard_acv: 1200000
+requested_acv: 700000
+discount_pct: 15
+contract_length_months: 48
+mfn_requested: yes
+custom_sla: 99.99 percent uptime with credits
+custom_legal_terms: uncapped indemnity
+liability_cap_multiplier: 3
+gross_margin_pct: 0.78

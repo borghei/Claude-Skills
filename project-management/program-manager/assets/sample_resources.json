@@ -32,15 +32,9 @@
       "role": "Engineer"
     },
     {
-      "person": "Carol Davis",
-      "project": "DevOps Modernization",
-      "allocation_pct": 30,
-      "role": "Consultant"
-    },
-    {
       "person": "Dave Wilson",
       "project": "Analytics Platform",
-      "allocation_pct": 40,
+      "allocation_pct": 60,
       "role": "Data Engineer"
     }
   ]

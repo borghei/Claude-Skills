@@ -62,6 +62,7 @@ from typing import Any, Dict, List, Optional, Tuple
 # Thresholds and configuration
 # ---------------------------------------------------------------------------
 
+# All thresholds below except the four-fifths rule are internal heuristics.
 # Representation ratio: dataset proportion / population proportion
 # Acceptable range: 0.8 to 1.25 (within 20% of expected)
 REPRESENTATION_RATIO_MIN = 0.8
@@ -71,7 +72,8 @@ REPRESENTATION_RATIO_MAX = 1.25
 # Acceptable: > 0.5 (no group less than half the largest)
 CLASS_IMBALANCE_THRESHOLD = 0.5
 
-# Four-fifths rule for disparate impact
+# Four-fifths rule for disparate impact (US EEOC Uniform Guidelines on Employee
+# Selection Procedures, 1978; a screening heuristic, not an EU AI Act legal threshold)
 # Ratio of positive outcome rates: minority / majority must be >= 0.8
 FOUR_FIFTHS_THRESHOLD = 0.8
 
@@ -186,13 +188,11 @@ def analyze_outcome_fairness(
         rates = {}
         for group_name, group_info in groups.items():
             count = group_info.get("count", 0)
-            positive = group_info.get("positive_outcomes", 0)
-            if count > 0:
-                rates[group_name] = positive / count
-            else:
-                rates[group_name] = 0.0
+            if "positive_outcomes" not in group_info or count <= 0:
+                continue  # outcome rate not computable; never treated as 0%
+            rates[group_name] = group_info["positive_outcomes"] / count
 
-        if not rates:
+        if len(rates) < 2:
             continue
 
         max_rate = max(rates.values())
@@ -548,22 +548,22 @@ def _assess_art10_compliance(
         "art_10_2_e": {
             "requirement": "Data sufficient for intended purpose",
             "status": "UNKNOWN",
-            "note": f"Dataset contains {data.get('total_samples', 0)} samples. Sufficiency depends on model complexity and intended purpose — requires domain assessment.",
+            "note": f"Dataset contains {data.get('total_samples') if data.get('total_samples') is not None else 'an unspecified number of'} samples. Sufficiency depends on model complexity and intended purpose — requires domain assessment.",
         },
         "art_10_2_f_representativeness": {
             "requirement": "Data representative of target population",
-            "status": "ASSESSED",
+            "status": "ASSESSED" if data.get("population_distribution") else "NOT_ASSESSABLE",
             "issues_found": len([f for f in representation if f["type"] == "representation_ratio" and not f["passed"]]),
             "note": "",
         },
         "art_10_2_f_bias_examination": {
             "requirement": "Datasets examined for possible biases",
-            "status": "COMPLETED",
-            "note": f"Bias examination completed. {len(representation) + len(fairness) + len(proxy)} checks performed.",
+            "status": "COMPUTED_FROM_SUPPLIED_STATISTICS",
+            "note": f"Statistical checks run on the supplied counts only (not a substitute for a documented examination of the data itself). {len(representation) + len(fairness) + len(proxy)} checks performed.",
         },
         "art_10_2_g_bias_mitigation": {
             "requirement": "Appropriate bias mitigation measures",
-            "status": "RECOMMENDATIONS_PROVIDED",
+            "status": "RECOMMENDATIONS_LISTED",
             "note": "See mitigation recommendations section for specific measures to address identified biases.",
         },
     }
@@ -602,7 +602,9 @@ def format_text_report(result: Dict[str, Any]) -> str:
     lines.append("=" * 72)
     lines.append("")
     lines.append(f"Dataset:              {result['dataset_name']}")
-    lines.append(f"Total Samples:        {result['total_samples']:,}")
+    ts = result.get("total_samples")
+    ts_txt = f"{ts:,}" if isinstance(ts, (int, float)) else "not supplied"
+    lines.append(f"Total Samples:        {ts_txt}")
     lines.append(f"Target Variable:      {result['target_variable']}")
     lines.append(f"Analysis Date:        {result['analysis_date']}")
     lines.append(f"Attributes Analyzed:  {', '.join(result['protected_attributes_analyzed'])}")
@@ -715,55 +717,168 @@ def format_text_report(result: Dict[str, Any]) -> str:
 # CLI
 # ---------------------------------------------------------------------------
 
+def validate_data(data: Any) -> List[str]:
+    """Return errors that make the input unusable (exit 2)."""
+    if not isinstance(data, dict):
+        return ["input must be a JSON object with a 'demographics' section"]
+    demo = data.get("demographics")
+    if not isinstance(demo, dict) or not demo:
+        return ["'demographics' is missing or empty: provide {attribute: {group: {count, positive_outcomes}}}"]
+    errors = []
+    for attr, groups in demo.items():
+        if not isinstance(groups, dict) or not groups:
+            errors.append(f"demographics.{attr} must be a non-empty object of groups")
+            continue
+        for g, info in groups.items():
+            if not isinstance(info, dict):
+                errors.append(f"demographics.{attr}.{g} must be an object with 'count'")
+                continue
+            c = info.get("count")
+            if isinstance(c, bool) or not isinstance(c, (int, float)) or c < 0:
+                errors.append(f"demographics.{attr}.{g}.count must be a non-negative number, got {c!r}")
+                continue
+            if "positive_outcomes" in info:
+                po = info["positive_outcomes"]
+                if isinstance(po, bool) or not isinstance(po, (int, float)) or po < 0 or po > c:
+                    errors.append(f"demographics.{attr}.{g}.positive_outcomes must be between 0 and count ({c}), got {po!r}")
+    for key in ("population_distribution", "feature_correlations"):
+        v = data.get(key)
+        if v is not None and not isinstance(v, dict):
+            errors.append(f"'{key}' must be an object")
+    for feat, row in (data.get("feature_correlations") or {}).items() if isinstance(data.get("feature_correlations"), dict) else []:
+        if not isinstance(row, dict) or any(isinstance(x, bool) or not isinstance(x, (int, float)) or abs(x) > 1 for x in row.values()):
+            errors.append(f"feature_correlations.{feat} must map attributes to numbers between -1 and 1")
+    pop = data.get("population_distribution")
+    if isinstance(pop, dict):
+        for attr, row in pop.items():
+            if not isinstance(row, dict) or any(isinstance(x, bool) or not isinstance(x, (int, float)) or x < 0 for x in row.values()):
+                errors.append(f"population_distribution.{attr} must map groups to non-negative numbers")
+    return errors
+
+
+def fix_for(f: Dict[str, Any]) -> str:
+    t = f["type"]
+    if t == "demographic_parity" or t == "pairwise_disparity":
+        return (f"Re-weight or re-sample so '{f.get('disadvantaged_group')}' reaches at least 80% of the "
+                f"'{f.get('advantaged_group')}' outcome rate, or document why the gap is justified; then re-run this tool.")
+    if t == "representation_ratio":
+        return f"Collect or re-sample '{f['group']}' data until its share is within 0.8-1.25x of the {f['expected_proportion']:.0%} population share."
+    if t == "class_imbalance":
+        return f"Add samples for '{f['smallest_group']}' (now {f['smallest_count']}) or apply class weights."
+    if t == "small_sample":
+        return f"Collect at least {MIN_GROUP_SIZE} records for '{f['group']}' or merge it into a documented larger group."
+    if t == "proxy_variable":
+        return f"Remove '{f['feature']}', coarsen it, or test model outputs for dependence on '{f['protected_attribute']}'."
+    return ""
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="EU AI Act Bias Detector — Analyze dataset statistics for bias indicators (Art. 10)",
+        description="EU AI Act Bias Detector: dataset statistics checked for bias indicators (Art. 10)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Exit codes: 0 no failed check, 1 at least one failed check, 2 unusable input.
+
 Examples:
-  %(prog)s --input dataset_stats.json
-  %(prog)s --input dataset_stats.json --json
-  %(prog)s --input dataset_stats.json --protected-attributes gender,age_group,ethnicity
-  %(prog)s --input dataset_stats.json --output report.json
+  %(prog)s dataset_stats.json
+  %(prog)s --input dataset_stats.json --format json
+  %(prog)s --input dataset_stats.json --protected-attributes gender,age_group
         """,
     )
-    parser.add_argument("--input", "-i", required=True, help="Path to JSON file with dataset statistics")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to JSON file with dataset statistics")
+    parser.add_argument("--input", "-i", help="Path to JSON file with dataset statistics")
     parser.add_argument("--output", "-o", help="Path to write output report (default: stdout)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--protected-attributes",
         help="Comma-separated list of protected attributes to analyze (default: all in input)",
     )
 
     args = parser.parse_args()
-
+    path = args.input or args.input_pos
+    if not path:
+        print("Error: provide an input file (positional or --input)", file=sys.stderr)
+        sys.exit(2)
     try:
-        with open(args.input, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
-        print(f"Error: File not found — {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input} — {e}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Error: file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+        print(f"Error: input is not valid JSON ({e})", file=sys.stderr)
+        sys.exit(2)
+
+    errors = validate_data(data)
+    if errors:
+        print("Error: " + "; ".join(errors[:5]), file=sys.stderr)
+        sys.exit(2)
 
     protected_attrs = None
     if args.protected_attributes:
-        protected_attrs = [a.strip() for a in args.protected_attributes.split(",")]
+        protected_attrs = [a.strip() for a in args.protected_attributes.split(",") if a.strip()]
+        missing = [a for a in protected_attrs if a not in data["demographics"]]
+        if missing:
+            print(f"Error: attributes not in input: {', '.join(missing)}; available: {', '.join(data['demographics'])}",
+                  file=sys.stderr)
+            sys.exit(2)
 
     result = run_bias_analysis(data, protected_attrs)
+    claimed = data.get("total_samples")
+    summed = sum(g["count"] for grp in data["demographics"].values() for g in grp.values())
+    result["total_samples"] = claimed if claimed is not None else None
+    result["notes"] = []
+    if claimed is None:
+        result["notes"].append("total_samples not supplied; not used in any check")
+    for attr, grp in data["demographics"].items():
+        missing_po = [g for g, i in grp.items() if "positive_outcomes" not in i]
+        if missing_po:
+            result["notes"].append(f"{attr}: outcome fairness skipped for groups without positive_outcomes: {', '.join(missing_po)}")
+    failed = [f for f in result["representation_findings"] + result["fairness_findings"] + result["proxy_findings"]
+              if not f.get("passed", True)]
+    for f in failed:
+        f["fix"] = fix_for(f)
+    result["failed_findings"] = failed
+    result["input_read"] = {
+        "attributes": len(data["demographics"]),
+        "groups": sum(len(g) for g in data["demographics"].values()),
+        "records_counted": summed,
+        "has_population_distribution": bool(data.get("population_distribution")),
+        "has_feature_correlations": bool(data.get("feature_correlations")),
+    }
+    sev = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+    ranked = sorted(failed, key=lambda f: sev.get(f.get("severity"), 3))
+    result["next_actions"] = [f["fix"] for f in ranked if f.get("fix")][:3]
+    code = 1 if failed else 0
+    verdict = (f"FIX {len(failed)} failed checks ({result['overall_assessment']['high_severity_count']} high severity)"
+               if failed else "PASS: no failed bias check on the supplied statistics")
+    result["verdict"] = verdict
 
-    if args.json:
+    if args.json or args.format == "json":
         output = json.dumps(result, indent=2, ensure_ascii=False)
     else:
-        output = format_text_report(result)
+        ir = result["input_read"]
+        output = verdict + "\n\n" + format_text_report(result)
+        output += (f"\nRead: {ir['attributes']} attributes, {ir['groups']} groups, {ir['records_counted']} records; "
+                   f"population data: {'yes' if ir['has_population_distribution'] else 'no'}; "
+                   f"correlations: {'yes' if ir['has_feature_correlations'] else 'no'}\n")
+        for n in result["notes"]:
+            output += f"Note: {n}\n"
+        if failed:
+            output += "\nFIXES (worst first)\n"
+            for f in ranked[:10]:
+                output += f"  - [{f.get('severity')}] {f.get('issue', f['type'])}\n      Fix: {f['fix']}\n"
+        output += "\n" + verdict
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
             f.write(output)
         print(f"Report written to {args.output}")
+        print(verdict)
     else:
         print(output)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

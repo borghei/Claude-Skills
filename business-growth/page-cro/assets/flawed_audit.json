@@ -1,0 +1,41 @@
+{
+  "page": {
+    "url": "https://example.com/lp",
+    "type": "landing-page",
+    "checks": {
+      "benefit_stated_explicitly": false,
+      "customer_language": true,
+      "differentiator_clear": true,
+      "specific_numbers": false,
+      "passes_5_second_test": true,
+      "communicates_core_value": true,
+      "specific_not_generic": true,
+      "addresses_target_audience": true,
+      "matches_traffic_source": true,
+      "one_clear_primary_cta": true,
+      "cta_above_fold": false,
+      "cta_communicates_value": true,
+      "cta_repeated": true,
+      "secondary_cta_distinct": true,
+      "headline_most_prominent": true,
+      "scannable_in_10_seconds": true,
+      "adequate_whitespace": true,
+      "images_support_message": true,
+      "customer_logos": true,
+      "testimonials_specific": {
+        "pass": false,
+        "evidence": "\"Great product!\" - J."
+      },
+      "testimonials_attributed": true,
+      "trust_badges": true,
+      "numbers_based_proof": true,
+      "price_value_addressed": true,
+      "fit_addressed": true,
+      "risk_reduction": false,
+      "setup_complexity_addressed": true,
+      "faq_present": false,
+      "form_optimized": false,
+      "next_step_clear": true
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "as_of": "2026-12-03",
+  "org_name": "Northwind Health",
+  "risks": [
+    {
+      "id": "LR-001",
+      "title": "EU customer data residency",
+      "category": "privacy",
+      "description": "EU customers expect EU hosting.",
+      "severity": 4,
+      "likelihood": 3,
+      "velocity": 2,
+      "detection": 3,
+      "mitigation_strength": 4,
+      "current_controls": [
+        "EU region live",
+        "SCCs signed"
+      ],
+      "owner_hint": "DPO + GC"
+    },
+    {
+      "id": "LR-002",
+      "title": "Open-source licence drift",
+      "category": "ip",
+      "description": "Copyleft code in a build.",
+      "severity": 3,
+      "likelihood": 2,
+      "mitigation_strength": 3,
+      "current_controls": [
+        "SBOM scan in CI"
+      ]
+    },
+    {
+      "id": "LR-003",
+      "title": "Contractor misclassification",
+      "category": "employment",
+      "description": "Two long-term contractors.",
+      "severity": 3,
+      "likelihood": 3,
+      "mitigation_strength": 3,
+      "current_controls": [
+        "Counsel review of both agreements"
+      ]
+    }
+  ]
+}

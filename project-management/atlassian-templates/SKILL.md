@@ -55,22 +55,41 @@ Grab a ready-made starting point from `references/confluence-templates.md` or `r
 
 ## Tools
 
-Each tool reads one JSON file and prints a text report (`--json` for machine output).
-`--example` prints the input shape; samples ship in `assets/`. Bad input (missing file,
-invalid JSON, wrong shape) exits 2 with a one-line error.
+Run from the skill folder. Each tool takes one JSON file, positional or via `--template` / `--spec` / `--usage`; `-` reads stdin. `--format text|json` selects output (`--json` is an alias); `--example` prints the input shape. Samples ship in `assets/`; `assets/contract.json` lists every run with its expected exit code.
 
 ```bash
-python3 project-management/atlassian-templates/scripts/template_scaffolder.py --spec project-management/atlassian-templates/assets/sample_template_spec.json --format confluence
-python3 project-management/atlassian-templates/scripts/template_validator.py --template project-management/atlassian-templates/assets/sample_template.json         # exit 0
-python3 project-management/atlassian-templates/scripts/template_validator.py --template project-management/atlassian-templates/assets/sample_template_flawed.json  # exit 1
-python3 project-management/atlassian-templates/scripts/template_usage_analyzer.py --usage project-management/atlassian-templates/assets/sample_template_usage.json
+python3 scripts/template_scaffolder.py assets/sample_template_spec.json --target confluence
+python3 scripts/template_scaffolder.py assets/sample_template_spec.json --target jira --format json
+python3 scripts/template_validator.py assets/sample_template.json          # exit 0
+python3 scripts/template_validator.py assets/sample_template_flawed.json   # exit 1
+python3 scripts/template_usage_analyzer.py assets/sample_template_usage_flawed.json   # exit 1
 ```
 
-| Tool | What it does | Exit |
-|------|--------------|------|
-| `template_scaffolder.py` | Turns a section spec into Confluence wiki markup or a Jira description (`--format confluence\|jira`) | 0 |
-| `template_validator.py` | 10 weighted checks: name, owner, description, 3+ sections, inline instructions, example, dynamic content, version, updated within 12 months of `as_of` (default today), labels | 0 all pass, 1 any fail |
-| `template_usage_analyzer.py` | Adoption, quality score and freshness per template; flags zero-use, low-quality and ownerless templates. Freshness is measured from the file's `as_of`, else its latest `last_updated` | 0 |
+| Tool | What it does | Flags |
+|------|--------------|-------|
+| `template_scaffolder.py` | Turns a section spec into Confluence wiki markup or a Jira description | `--target confluence\|jira`, `--output FILE` (markup only) |
+| `template_validator.py` | 11 weighted checks: name, owner, description, 3+ sections, inline instructions, no empty/TBD section content, example, dynamic content, version, updated within 12 months of `as_of` (default today), labels. Each failure quotes the input and gives a concrete fix | `--template`, `--format` |
+| `template_usage_analyzer.py` | Adoption, completeness and freshness per template; flags zero-use, low-quality and ownerless templates. Freshness is measured from the file's `as_of`, else its latest `last_updated` | `--usage`, `--format` |
+
+Weights and thresholds are internal heuristics, not external benchmarks.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: scaffold written, every validator check passes, analyzer has no findings |
+| 1 | Findings: a validator check failed, or the analyzer reported findings (the scaffolder never exits 1) |
+| 2 | Unusable input: missing file, binary/non-UTF-8 file, invalid JSON, wrong shape or wrong-typed fields. One-line `error:` message on stderr, never a traceback |
+
+### Example
+
+```text
+$ python3 scripts/template_validator.py assets/sample_template_flawed.json
+Template validation: PRD
+Checks: 0/11 passed   weighted score 0/100 (weights are an internal heuristic)
+  [FAIL] Descriptive name (more than 5 characters)  (name = 'PRD')
+         fix: Set "name": "PRD Template" (say what the page is for).
+```
 
 ## Anti-Patterns
 

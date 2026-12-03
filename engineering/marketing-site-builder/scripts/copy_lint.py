@@ -130,6 +130,16 @@ def segments_from_markdown(text: str) -> List[Dict]:
     return segs
 
 
+FUNCTION_WORDS = frozenset("""
+the of and to in is it you your for on with that this are as be we our at by or from an not can all more
+will has have was their they us if so but what how who when do no up out about one get new
+der die das und ist nicht ein eine mit für auf von zu den dem des im sie wir ihr sich auch oder wie bei nur aus
+le la les et est un une des pour dans que qui vous nous sur pas avec
+el los las y es una por con para que del se su
+il lo gli e che di per una con non sono
+""".split())
+
+
 def load(path: Path, lexicon_path: Path) -> tuple:
     """Read the page and the lexicon; raise InputError on any problem."""
     if not path.is_file():
@@ -154,6 +164,15 @@ def load(path: Path, lexicon_path: Path) -> tuple:
     segs = parser.segments if is_html else segments_from_markdown(raw)
     if not any(s["text"].strip() for s in segs):
         raise InputError(f"no visible text found in {path}")
+    words = sum(len(s["text"].split()) for s in segs)
+    if words < 8:
+        raise InputError(f"only {words} words of copy in {path}: too little to judge (minimum 8)")
+    text_all = " ".join(s["text"] for s in segs)
+    toks = re.findall(r"[^\W\d_]+", text_all.lower())
+    hits = sum(1 for t in toks if t in FUNCTION_WORDS)
+    if hits < 2 or hits / max(len(toks), 1) < 0.08:
+        raise InputError(f"{path} does not read as prose: {hits} common words in {len(toks)} (gibberish or a word list); "
+                         "pass real copy in English, German, French, Spanish or Italian")
     if not isinstance(lex, dict) or not all(isinstance(lex.get(k), dict) for k in
                                             ("hype_words", "stock_phrases", "residue", "vague_ctas")):
         raise InputError("lexicon must be an object with hype_words, stock_phrases, residue and vague_ctas sections")

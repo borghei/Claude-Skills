@@ -1,0 +1,27 @@
+{
+  "nodes": {
+    "model.shop.fct_orders": {
+      "metadata": {
+        "name": "fct_orders"
+      },
+      "columns": {
+        "order_id": {
+          "type": "BIGINT"
+        },
+        "amount": {
+          "type": "VARCHAR"
+        }
+      }
+    },
+    "model.shop.dim_customer": {
+      "metadata": {
+        "name": "dim_customer"
+      },
+      "columns": {
+        "customer_id": {
+          "type": "BIGINT"
+        }
+      }
+    }
+  }
+}

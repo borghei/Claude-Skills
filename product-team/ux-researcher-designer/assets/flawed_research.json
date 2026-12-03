@@ -1,0 +1,42 @@
+{
+  "participants": [
+    {
+      "id": "n1",
+      "age": 70,
+      "occupation": "nurse",
+      "primary_device": "tablet",
+      "pain_points": [
+        "font too small"
+      ],
+      "quotes": [
+        "I can't read the dosage on this screen."
+      ]
+    },
+    {
+      "id": "s2",
+      "age": 24,
+      "occupation": "student",
+      "primary_device": "phone",
+      "usage_frequency": "monthly"
+    },
+    {
+      "id": "a3",
+      "age": 47,
+      "occupation": "accountant",
+      "primary_device": "desktop",
+      "pain_points": [
+        "export is slow"
+      ]
+    },
+    {
+      "id": "d4",
+      "age": 33,
+      "occupation": "developer",
+      "primary_device": "laptop",
+      "goals": [
+        "automate reports"
+      ],
+      "favourite_colour": "green"
+    }
+  ]
+}

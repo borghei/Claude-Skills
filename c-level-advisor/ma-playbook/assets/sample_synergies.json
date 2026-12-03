@@ -1,0 +1,5 @@
+{"deal_value": 5000000, "one_time_costs": 600000, "synergies": [
+ {"name": "Tool and vendor consolidation", "type": "cost", "annual_run_rate": 180000, "confidence": 0.8, "start_month": 2, "ramp_months": 6, "owner": "COO", "metric": "annual vendor invoices cancelled, from AP ledger"},
+ {"name": "Overlapping G&A roles", "type": "cost", "annual_run_rate": 350000, "confidence": 0.7, "start_month": 3, "ramp_months": 6, "owner": "CHRO", "metric": "payroll cost of eliminated roles"},
+ {"name": "Cross-sell to acquired accounts", "type": "revenue", "annual_run_rate": 300000, "confidence": 0.4, "margin": 0.7, "start_month": 6, "ramp_months": 12, "owner": "CRO", "metric": "ARR booked from the acquired customer list"}
+]}

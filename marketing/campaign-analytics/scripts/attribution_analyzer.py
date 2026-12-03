@@ -9,6 +9,10 @@ Implements 5 attribution models:
   - time-decay: Exponential decay favoring recent touchpoints
   - position-based: 40% first, 40% last, 20% split among middle
 
+Exit codes: 0 clean, 1 data-quality findings (journeys skipped), 2 unusable input.
+Journeys that cannot be used (bad timestamp, converted without revenue, ...) are
+reported, never scored as zero or filled with a default revenue.
+
 Usage:
     python attribution_analyzer.py data.json
     python attribution_analyzer.py data.json --model time-decay
@@ -109,6 +113,11 @@ def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> f
 
 def parse_timestamp(ts: str) -> datetime:
     """Parse an ISO-format timestamp string into a datetime object."""
+    if not isinstance(ts, str):
+        raise ValueError(f"Cannot parse timestamp: {ts!r}")
+    ts = ts.strip()
+    if ts.endswith("Z"):
+        ts = ts[:-1]
     for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
         try:
             return datetime.strptime(ts, fmt)
@@ -128,7 +137,7 @@ def first_touch_attribution(journeys: List[Dict]) -> Dict[str, float]:
             continue
         sorted_tp = sorted(touchpoints, key=lambda t: parse_timestamp(t["timestamp"]))
         channel = sorted_tp[0]["channel"]
-        revenue = journey.get("revenue", 1.0)
+        revenue = journey["revenue"]
         credits[channel] = credits.get(channel, 0.0) + revenue
     return credits
 
@@ -144,7 +153,7 @@ def last_touch_attribution(journeys: List[Dict]) -> Dict[str, float]:
             continue
         sorted_tp = sorted(touchpoints, key=lambda t: parse_timestamp(t["timestamp"]))
         channel = sorted_tp[-1]["channel"]
-        revenue = journey.get("revenue", 1.0)
+        revenue = journey["revenue"]
         credits[channel] = credits.get(channel, 0.0) + revenue
     return credits
 
@@ -158,7 +167,7 @@ def linear_attribution(journeys: List[Dict]) -> Dict[str, float]:
         touchpoints = journey.get("touchpoints", [])
         if not touchpoints:
             continue
-        revenue = journey.get("revenue", 1.0)
+        revenue = journey["revenue"]
         share = safe_divide(revenue, len(touchpoints))
         for tp in touchpoints:
             channel = tp["channel"]
@@ -184,7 +193,7 @@ def time_decay_attribution(journeys: List[Dict], half_life_days: float = 7.0) ->
         if not touchpoints:
             continue
 
-        revenue = journey.get("revenue", 1.0)
+        revenue = journey["revenue"]
         sorted_tp = sorted(touchpoints, key=lambda t: parse_timestamp(t["timestamp"]))
         conversion_time = parse_timestamp(sorted_tp[-1]["timestamp"])
 
@@ -218,7 +227,7 @@ def position_based_attribution(journeys: List[Dict]) -> Dict[str, float]:
         if not touchpoints:
             continue
 
-        revenue = journey.get("revenue", 1.0)
+        revenue = journey["revenue"]
         sorted_tp = sorted(touchpoints, key=lambda t: parse_timestamp(t["timestamp"]))
 
         if len(sorted_tp) == 1:
@@ -260,23 +269,130 @@ def run_model(model_name: str, journeys: List[Dict], half_life: float = 7.0) -> 
         raise ValueError(f"Unknown model: {model_name}. Choose from: {', '.join(MODELS)}")
 
 
-def compute_summary(journeys: List[Dict]) -> Dict[str, Any]:
-    """Compute summary statistics about the journey data."""
-    total_journeys = len(journeys)
+def _num(v: Any) -> Optional[float]:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    if v != v or v in (float("inf"), float("-inf")):
+        return None
+    return float(v)
+
+
+def validate_journeys(journeys: List[Any]) -> Dict[str, Any]:
+    """Split journeys into usable ones and findings. Nothing is defaulted."""
+    clean: List[Dict] = []
+    findings: List[Dict[str, str]] = []
+    for idx, j in enumerate(journeys):
+        jid = j.get("journey_id", f"#{idx + 1}") if isinstance(j, dict) else f"#{idx + 1}"
+        if not isinstance(j, dict):
+            findings.append({"journey": str(jid), "problem": f"journey is not an object: {json.dumps(j)[:60]}",
+                             "rule": "each journey must be an object", "fix": "make it {\"touchpoints\": [...], \"converted\": bool, \"revenue\": number}"})
+            continue
+        tps = j.get("touchpoints")
+        if not isinstance(tps, list) or not tps:
+            findings.append({"journey": str(jid), "problem": f"touchpoints = {json.dumps(tps)}",
+                             "rule": "a journey needs at least one touchpoint", "fix": "add touchpoints with channel and timestamp, or remove the journey"})
+            continue
+        bad = None
+        for tp in tps:
+            if not isinstance(tp, dict) or not isinstance(tp.get("channel"), str) or not tp["channel"].strip():
+                bad = (f"touchpoint {json.dumps(tp)[:60]}", "touchpoint needs a non-empty string 'channel'",
+                       "set channel to e.g. email, paid_search, organic_search")
+                break
+            try:
+                parse_timestamp(tp.get("timestamp"))
+            except ValueError:
+                bad = (f"{tp['channel']} timestamp = {json.dumps(tp.get('timestamp'))}",
+                       "timestamp must be ISO (YYYY-MM-DD[THH:MM:SS])",
+                       "rewrite it as e.g. 2025-10-01T10:00:00")
+                break
+        if bad:
+            findings.append({"journey": str(jid), "problem": bad[0], "rule": bad[1], "fix": bad[2]})
+            continue
+        conv = j.get("converted", False)
+        if not isinstance(conv, bool):
+            findings.append({"journey": str(jid), "problem": f"converted = {json.dumps(conv)}",
+                             "rule": "converted must be true or false", "fix": "set converted to true or false"})
+            continue
+        item = dict(j)
+        if conv:
+            rev = _num(j.get("revenue"))
+            if rev is None or rev < 0:
+                findings.append({"journey": str(jid), "problem": f"converted but revenue = {json.dumps(j.get('revenue'))}",
+                                 "rule": "converted journeys need a numeric revenue >= 0 (not defaulted)",
+                                 "fix": "add the order value, e.g. \"revenue\": 120.00"})
+                continue
+            item["revenue"] = rev
+        clean.append(item)
+    return {"journeys": clean, "findings": findings}
+
+
+def compute_summary(journeys: List[Dict], total_read: int) -> Dict[str, Any]:
+    """Compute summary statistics about the usable journey data."""
     converted = sum(1 for j in journeys if j.get("converted", False))
-    total_revenue = sum(j.get("revenue", 0.0) for j in journeys if j.get("converted", False))
+    total_revenue = sum(j["revenue"] for j in journeys if j.get("converted", False))
     all_channels = set()
     for j in journeys:
         for tp in j.get("touchpoints", []):
             all_channels.add(tp["channel"])
-
     return {
-        "total_journeys": total_journeys,
+        "journeys_read": total_read,
+        "journeys_used": len(journeys),
+        "journeys_skipped": total_read - len(journeys),
         "converted_journeys": converted,
-        "conversion_rate": round(safe_divide(converted, total_journeys) * 100, 2),
+        "conversion_rate": round(safe_divide(converted, len(journeys)) * 100, 2),
         "total_revenue": round(total_revenue, 2),
         "channels_observed": sorted(all_channels),
     }
+
+
+def build_observations(models: Dict[str, Dict[str, float]]) -> List[str]:
+    """Internal-heuristic notes (do not change the exit code)."""
+    obs: List[str] = []
+    if "first-touch" in models and "last-touch" in models:
+        f, l = models["first-touch"], models["last-touch"]
+        ft, lt = sum(f.values()) or 1.0, sum(l.values()) or 1.0
+        for ch in sorted(set(f) | set(l)):
+            diff = (l.get(ch, 0.0) / lt - f.get(ch, 0.0) / ft) * 100
+            if abs(diff) >= 20:
+                role = "closer" if diff > 0 else "opener"
+                obs.append(f"{ch}: share is {f.get(ch, 0.0) / ft * 100:.0f}% first-touch vs "
+                           f"{l.get(ch, 0.0) / lt * 100:.0f}% last-touch ({diff:+.0f} pts, heuristic >= 20 pts): "
+                           f"it works as {"an" if role == "opener" else "a"} {role}; judge it on that role, not on one model.")
+    if "last-touch" in models and models["last-touch"]:
+        lt = sum(models["last-touch"].values()) or 1.0
+        d = models["last-touch"].get("direct", 0.0) / lt * 100
+        if d >= 50:
+            obs.append(f"direct holds {d:.0f}% of last-touch revenue (heuristic >= 50%): "
+                       "likely untagged traffic; check UTM tagging before moving budget.")
+    return obs
+
+
+def build_result(data: Any, model: Optional[str], half_life: float, reclassify: bool) -> Dict[str, Any]:
+    if not isinstance(data, dict) or not isinstance(data.get("journeys"), list) or not data["journeys"]:
+        raise ValueError("input must be a JSON object with a non-empty 'journeys' array")
+    if half_life <= 0:
+        raise ValueError("--half-life must be greater than 0")
+    v = validate_journeys(data["journeys"])
+    journeys = v["journeys"]
+    if not any(j["converted"] for j in journeys):
+        raise ValueError(f"no usable converted journeys to attribute ({len(data['journeys'])} read, "
+                         f"{len(v['findings'])} skipped as invalid)")
+    reclass = classify_ai_assistant(journeys) if reclassify else 0
+    models_to_run = [model] if model else MODELS
+    models = {m: {ch: round(c, 2) for ch, c in run_model(m, journeys, half_life).items()} for m in models_to_run}
+    summary = compute_summary(journeys, len(data["journeys"]))
+    if reclass:
+        summary["ai_assistant_reclassified"] = reclass
+    findings = v["findings"]
+    obs = build_observations(models)
+    actions: List[str] = []
+    if findings:
+        actions.append(f"Fix the {len(findings)} skipped journey record(s) above and re-run; revenue shown excludes them.")
+    if obs:
+        actions.append("Compare first-touch and last-touch before shifting budget: " + obs[0].split(":")[0] + " changes role between models.")
+    return {"verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+            "summary": summary, "models": models, "findings": findings,
+            "observations": obs, "next_actions": actions[:3]}
 
 
 def format_text(results: Dict[str, Any]) -> str:
@@ -289,7 +405,7 @@ def format_text(results: Dict[str, Any]) -> str:
     summary = results["summary"]
     lines.append("")
     lines.append("SUMMARY")
-    lines.append(f"  Total Journeys:     {summary['total_journeys']}")
+    lines.append(f"  Journeys read:      {summary['journeys_read']} ({summary['journeys_used']} used, {summary['journeys_skipped']} skipped)")
     lines.append(f"  Converted:          {summary['converted_journeys']}")
     lines.append(f"  Conversion Rate:    {summary['conversion_rate']}%")
     lines.append(f"  Total Revenue:      ${summary['total_revenue']:,.2f}")
@@ -302,131 +418,92 @@ def format_text(results: Dict[str, Any]) -> str:
         lines.append("-" * 70)
         lines.append(f"MODEL: {model_name.upper()}")
         lines.append("-" * 70)
-
-        if not credits:
-            lines.append("  No conversions to attribute.")
-            continue
-
         total_credit = sum(credits.values())
         sorted_channels = sorted(credits.items(), key=lambda x: x[1], reverse=True)
-
         lines.append(f"  {'Channel':<25} {'Revenue Credit':>15} {'Share':>10}")
         lines.append(f"  {'-'*25} {'-'*15} {'-'*10}")
-
         for channel, credit in sorted_channels:
             pct = safe_divide(credit, total_credit) * 100
             lines.append(f"  {channel:<25} ${credit:>13,.2f} {pct:>8.1f}%")
-
         lines.append(f"  {'TOTAL':<25} ${total_credit:>13,.2f} {'100.0%':>10}")
 
-    # Comparison table
     if len(results["models"]) > 1:
         lines.append("")
         lines.append("=" * 70)
         lines.append("CROSS-MODEL COMPARISON")
         lines.append("=" * 70)
-
-        all_channels = set()
-        for credits in results["models"].values():
-            all_channels.update(credits.keys())
-        all_channels_sorted = sorted(all_channels)
-
+        all_channels_sorted = sorted({ch for c in results["models"].values() for ch in c})
         model_names = list(results["models"].keys())
         header = f"  {'Channel':<20}"
         for mn in model_names:
-            short = mn.replace("-", " ").title()
-            header += f" {short:>14}"
+            header += f" {mn.replace('-', ' ').title():>14}"
         lines.append(header)
         lines.append(f"  {'-'*20}" + f" {'-'*14}" * len(model_names))
-
         for ch in all_channels_sorted:
             row = f"  {ch:<20}"
             for mn in model_names:
-                val = results["models"][mn].get(ch, 0.0)
-                row += f" ${val:>12,.2f}"
+                row += f" ${results['models'][mn].get(ch, 0.0):>12,.2f}"
             lines.append(row)
 
+    if results["observations"]:
+        lines.append("")
+        lines.append("OBSERVATIONS (do not affect exit code)")
+        for o in results["observations"]:
+            lines.append(f"  - {o}")
+    if results["findings"]:
+        lines.append("")
+        lines.append("FINDINGS")
+        for i, f in enumerate(results["findings"], 1):
+            lines.append(f"  {i}. journey {f['journey']}: {f['problem']}")
+            lines.append(f"     rule: {f['rule']}")
+            lines.append(f"     fix:  {f['fix']}")
+    if results["next_actions"]:
+        lines.append("")
+        lines.append("NEXT ACTIONS")
+        for i, a in enumerate(results["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
     lines.append("")
+    lines.append(results["verdict"])
     return "\n".join(lines)
 
 
 def main() -> None:
     """Main entry point for the attribution analyzer."""
     parser = argparse.ArgumentParser(
-        description="Multi-touch attribution analyzer for marketing campaigns.",
+        description="Multi-touch attribution analyzer for marketing campaigns. "
+                    "Exit 0 clean, 1 findings, 2 unusable input.",
         epilog="Example: python attribution_analyzer.py data.json --model linear --format json",
     )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file containing journey/touchpoint data",
-    )
-    parser.add_argument(
-        "--model",
-        choices=MODELS,
-        default=None,
-        help="Run a specific attribution model (default: run all 5 models)",
-    )
-    parser.add_argument(
-        "--half-life",
-        type=float,
-        default=7.0,
-        help="Half-life in days for time-decay model (default: 7)",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["json", "text"],
-        default="text",
-        dest="output_format",
-        help="Output format (default: text)",
-    )
-    parser.add_argument(
-        "--no-ai-reclassify",
-        action="store_true",
-        help="Do not reclassify AI assistant referrals (chatgpt.com, perplexity.ai, ...) to 'ai_assistant'",
-    )
-
+    parser.add_argument("input_file", help="Path to JSON file containing journey/touchpoint data")
+    parser.add_argument("--model", choices=MODELS, default=None,
+                        help="Run a specific attribution model (default: run all 5 models)")
+    parser.add_argument("--half-life", type=float, default=7.0,
+                        help="Half-life in days for time-decay model (default: 7)")
+    parser.add_argument("--format", choices=["json", "text"], default="text", dest="output_format",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="output_format",
+                        help="Alias for --format json")
+    parser.add_argument("--no-ai-reclassify", action="store_true",
+                        help="Do not reclassify AI assistant referrals (chatgpt.com, perplexity.ai, ...) to 'ai_assistant'")
     args = parser.parse_args()
 
-    # Load input data
     try:
-        with open(args.input_file, "r") as f:
+        with open(args.input_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {args.input_file}: {e}", file=sys.stderr)
+        sys.exit(2)
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Error: invalid JSON in {args.input_file}: {e}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        results = build_result(data, args.model, args.half_life, not args.no_ai_reclassify)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
 
-    journeys = data.get("journeys", [])
-    if not journeys:
-        print("Error: No 'journeys' array found in input data.", file=sys.stderr)
-        sys.exit(1)
-
-    ai_reclassified = 0 if args.no_ai_reclassify else classify_ai_assistant(journeys)
-
-    # Determine which models to run
-    models_to_run = [args.model] if args.model else MODELS
-
-    # Run models
-    model_results: Dict[str, Dict[str, float]] = {}
-    for model_name in models_to_run:
-        credits = run_model(model_name, journeys, args.half_life)
-        model_results[model_name] = {ch: round(v, 2) for ch, v in credits.items()}
-
-    # Build output
-    summary = compute_summary(journeys)
-    if ai_reclassified:
-        summary["ai_assistant_reclassified"] = ai_reclassified
-    results: Dict[str, Any] = {
-        "summary": summary,
-        "models": model_results,
-    }
-
-    if args.output_format == "json":
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    print(json.dumps(results, indent=2) if args.output_format == "json" else format_text(results))
+    sys.exit(1 if results["findings"] else 0)
 
 
 if __name__ == "__main__":

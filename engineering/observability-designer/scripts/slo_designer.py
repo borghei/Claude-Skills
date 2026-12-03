@@ -19,13 +19,14 @@ import argparse
 import sys
 import math
 from typing import Dict, List, Any, Tuple
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 
 
 class SLODesigner:
     """Design and generate SLO frameworks for services."""
     
-    # SLO target recommendations based on service criticality
+    # SLO target defaults per criticality tier: internal heuristic starting points (common
+    # industry tiers), NOT measured from your service. Agree the real target with the owner.
     SLO_TARGETS = {
         'critical': {
             'availability': 0.9999,  # 99.99% - 4.38 minutes downtime/month
@@ -53,7 +54,7 @@ class SLODesigner:
         }
     }
     
-    # Burn rate windows for multi-window alerting
+    # Burn-rate windows and thresholds: Google SRE Workbook, 'Alerting on SLOs' (2018).
     BURN_RATE_WINDOWS = [
         {'short': '5m', 'long': '1h', 'burn_rate': 14.4, 'budget_consumed': '2%'},
         {'short': '30m', 'long': '6h', 'burn_rate': 6, 'budget_consumed': '5%'},
@@ -80,17 +81,38 @@ class SLODesigner:
         """Load service definition from JSON file."""
         try:
             with open(file_path, 'r') as f:
-                return json.load(f)
+                data = json.load(f)
         except FileNotFoundError:
             raise ValueError(f"Service definition file not found: {file_path}")
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             raise ValueError(f"Invalid JSON in service definition: {e}")
+        return self.validate_service_definition(data)
+
+    VALID_TYPES = ['api', 'web', 'database', 'queue', 'batch', 'ml']
+    VALID_CRITICALITY = ['critical', 'high', 'medium', 'low']
+
+    def validate_service_definition(self, data: Any) -> Dict[str, Any]:
+        """Reject input that is not a usable service definition (missing fields are never defaulted)."""
+        if not isinstance(data, dict):
+            raise ValueError("service definition must be a JSON object")
+        missing = [k for k in ('name', 'type', 'criticality', 'user_facing') if k not in data]
+        if missing:
+            raise ValueError("service definition is missing required field(s): " + ", ".join(missing))
+        if not isinstance(data['name'], str) or not data['name'].strip():
+            raise ValueError("'name' must be a non-empty string")
+        if data['type'] not in self.VALID_TYPES:
+            raise ValueError(f"'type' is {data['type']!r}; expected one of {', '.join(self.VALID_TYPES)}")
+        if data['criticality'] not in self.VALID_CRITICALITY:
+            raise ValueError(f"'criticality' is {data['criticality']!r}; expected one of {', '.join(self.VALID_CRITICALITY)}")
+        if not isinstance(data['user_facing'], bool):
+            raise ValueError("'user_facing' must be true or false")
+        return data
 
     def create_service_definition(self, service_type: str, criticality: str, 
                                 user_facing: bool, name: str = None) -> Dict[str, Any]:
         """Create a service definition from parameters."""
         return {
-            'name': name or f'{service_type}_service',
+            'name': name,
             'type': service_type,
             'criticality': criticality,
             'user_facing': user_facing,
@@ -312,41 +334,35 @@ class SLODesigner:
         return error_budgets
 
     def _generate_burn_rate_alerts(self, slo: Dict[str, Any], error_budget_rate: float) -> List[Dict[str, Any]]:
-        """Generate multi-window burn rate alerts."""
+        """Multi-window burn-rate alerts (Google SRE Workbook, 2018): error ratio over both
+        windows must exceed burn_rate * error budget rate."""
         alerts = []
-        service_name = slo['service']
-        sli_query = self._get_sli_query_for_burn_rate(slo)
-        
-        for window_config in self.BURN_RATE_WINDOWS:
-            alert = {
-                'name': f"{slo['sli_name']} Burn Rate {window_config['budget_consumed']} Alert",
-                'description': f"Alert when {slo['sli_name']} is consuming error budget at {window_config['burn_rate']}x rate",
-                'severity': self._determine_alert_severity(float(window_config['budget_consumed'].rstrip('%'))),
-                'short_window': window_config['short'],
-                'long_window': window_config['long'],
-                'burn_rate_threshold': window_config['burn_rate'],
-                'budget_consumed': window_config['budget_consumed'],
-                'condition': f"({sli_query}_short > {window_config['burn_rate']}) and ({sli_query}_long > {window_config['burn_rate']})",
+        for w in self.BURN_RATE_WINDOWS:
+            threshold = round(w['burn_rate'] * error_budget_rate, 6)
+            short_q = self._get_sli_query_for_burn_rate(slo, w['short'])
+            long_q = self._get_sli_query_for_burn_rate(slo, w['long'])
+            alerts.append({
+                'name': f"{slo['sli_name']} Burn Rate {w['budget_consumed']} Alert",
+                'description': f"{slo['sli_name']} is consuming error budget at {w['burn_rate']}x the sustainable rate",
+                'severity': self._determine_alert_severity(float(w['budget_consumed'].rstrip('%'))),
+                'short_window': w['short'],
+                'long_window': w['long'],
+                'burn_rate_threshold': w['burn_rate'],
+                'error_ratio_threshold': threshold,
+                'budget_consumed': w['budget_consumed'],
+                'condition': f"({short_q} > {threshold}) and ({long_q} > {threshold})",
                 'annotations': {
-                    'summary': f"High burn rate detected for {slo['sli_name']}",
-                    'description': f"Error budget consumption rate is {window_config['burn_rate']}x normal, will exhaust {window_config['budget_consumed']} of monthly budget"
+                    'summary': f"High burn rate for {slo['sli_name']}",
+                    'description': f"At {w['burn_rate']}x burn, {w['budget_consumed']} of the 30d error budget is gone within the long window"
                 }
-            }
-            alerts.append(alert)
-            
+            })
         return alerts
 
-    def _get_sli_query_for_burn_rate(self, slo: Dict[str, Any]) -> str:
-        """Generate SLI query fragment for burn rate calculation."""
-        service_name = slo['service']
-        sli_name = slo['sli_name'].lower().replace(' ', '_')
-        
-        if 'availability' in sli_name or 'success' in sli_name:
-            return f"(1 - (sum(rate(http_requests_total{{service='{service_name}',code!~'5..'}})) / sum(rate(http_requests_total{{service='{service_name}'}}))))"
-        elif 'error' in sli_name:
-            return f"(sum(rate(http_requests_total{{service='{service_name}',code=~'5..'}})) / sum(rate(http_requests_total{{service='{service_name}'}})))"
-        else:
-            return f"sli_burn_rate_{sli_name}"
+    def _get_sli_query_for_burn_rate(self, slo: Dict[str, Any], window: str) -> str:
+        """Error-ratio PromQL over one window. Metric names are a template: replace with yours."""
+        svc = slo['service']
+        return (f'sum(rate(http_requests_total{{service="{svc}",code=~"5.."}}[{window}])) / '
+                f'sum(rate(http_requests_total{{service="{svc}"}}[{window}]))')
 
     def _determine_alert_severity(self, budget_consumed_percent: float) -> str:
         """Determine alert severity based on budget consumption rate."""
@@ -437,13 +453,19 @@ class SLODesigner:
         framework = {
             'metadata': {
                 'service': service_def,
-                'generated_at': datetime.utcnow().isoformat() + 'Z',
+                'generated_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'framework_version': '1.0'
             },
             'slis': slis,
             'slos': slos,
             'error_budgets': error_budgets,
             'sla_recommendations': sla_recommendations,
+            'basis': {
+                'slo_targets': 'tier defaults (internal heuristic), not measured from this service',
+                'burn_rate_windows': 'Google SRE Workbook, Alerting on SLOs (2018)',
+                'sla_credits': 'illustrative tiers only; set with legal and finance',
+                'promql': 'template metric names (http_requests_total); replace with your own'
+            },
             'monitoring_recommendations': self._generate_monitoring_recommendations(service_def),
             'implementation_guide': self._generate_implementation_guide(service_def, slis, slos)
         }
@@ -546,124 +568,90 @@ class SLODesigner:
             json.dump(framework, f, indent=2)
 
     def print_summary(self, framework: Dict[str, Any]):
-        """Print human-readable summary of the SLO framework."""
+        """Print the framework as markdown-ish text ending with a verdict."""
         service = framework['metadata']['service']
-        slis = framework['slis']
-        slos = framework['slos']
-        error_budgets = framework['error_budgets']
-        
-        print(f"\n{'='*60}")
-        print(f"SLO FRAMEWORK SUMMARY FOR {service['name'].upper()}")
-        print(f"{'='*60}")
-        
-        print(f"\nService Details:")
-        print(f"  Type: {service['type']}")
-        print(f"  Criticality: {service['criticality']}")
-        print(f"  User Facing: {'Yes' if service.get('user_facing') else 'No'}")
-        print(f"  Team: {service.get('team', 'Unknown')}")
-        
-        print(f"\nService Level Indicators ({len(slis)}):")
-        for i, sli in enumerate(slis, 1):
-            print(f"  {i}. {sli['name']}")
-            print(f"     Description: {sli['description']}")
-            print(f"     Type: {sli['type']}")
-            print()
-        
-        print(f"Service Level Objectives ({len(slos)}):")
-        for i, slo in enumerate(slos, 1):
-            print(f"  {i}. {slo['name']}")
-            print(f"     Target: {slo['target_display']}")
-            print(f"     Measurement Window: {slo['measurement_window']}")
-            print()
-        
-        print(f"Error Budget Summary:")
-        for budget in error_budgets:
-            print(f"  {budget['slo_name']}:")
-            print(f"    Monthly Budget: {budget['error_budget_percentage']}")
-            print(f"    Burn Rate Alerts: {len(budget['burn_rate_alerts'])}")
-            print()
-        
+        slis, slos = framework['slis'], framework['slos']
+        print(f"# SLO framework: {service['name']} ({service['type']}, {service['criticality']}, "
+              f"{'user-facing' if service['user_facing'] else 'internal'})\n")
+        print("## SLIs")
+        for sli in slis:
+            print(f"- {sli['name']} ({sli['type']}): {sli['description']}")
+        print("\n## SLOs (30d window)")
+        for slo in slos:
+            print(f"- {slo['name']}: {slo['operator']} {slo['target_display']}")
+        for b in framework['error_budgets']:
+            print(f"\n## Error budget: {b['slo_name']} ({b['error_budget_percentage']})")
+            for w, v in b['budgets_by_window'].items():
+                print(f"- {w}: {v}")
+            print("Burn-rate alerts:")
+            for a in b['burn_rate_alerts']:
+                print(f"- [{a['severity']}] {a['burn_rate_threshold']}x over {a['short_window']}/{a['long_window']} "
+                      f"(error ratio > {a['error_ratio_threshold']})")
+                print(f"  {a['condition']}")
         sla = framework['sla_recommendations']
+        print("\n## SLA")
         if sla['applicable']:
-            print(f"SLA Recommendations:")
-            print(f"  Commitments: {len(sla['commitments'])}")
-            print(f"  Penalty Tiers: {len(sla['penalties'])}")
+            for c in sla['commitments']:
+                print(f"- {c['metric']}: {c['target_display']} monthly (SLO minus 0.1 point buffer)")
         else:
-            print(f"SLA Recommendations: {sla['reason']}")
-        
-        print(f"\nImplementation Timeline: 1-2 weeks")
-        print(f"Framework generated at: {framework['metadata']['generated_at']}")
-        print(f"{'='*60}\n")
+            print(f"- {sla['reason']}")
+        print("\nBasis: " + "; ".join(f"{k}: {v}" for k, v in framework['basis'].items()))
+        print(f"\nPASS: framework generated ({len(slis)} SLIs, {len(slos)} SLOs, {len(framework['error_budgets'])} error budgets)")
 
 
 def main():
     """Main function for CLI usage."""
     parser = argparse.ArgumentParser(
-        description='Generate comprehensive SLO frameworks for services',
+        description='Generate an SLI/SLO framework with error budgets and burn-rate alerts. '
+                    'Exit 0 on success, 2 on unusable input.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-    # Generate from service definition file
-    python slo_designer.py --input service.json --output framework.json
-    
-    # Generate from command line parameters
-    python slo_designer.py --service-type api --criticality high --user-facing true --output framework.json
-    
-    # Generate and display summary only
-    python slo_designer.py --service-type web --criticality critical --user-facing true --summary-only
+    python slo_designer.py assets/sample_service_api.json
+    python slo_designer.py --service-type web --service-name checkout --criticality high --user-facing true
+    python slo_designer.py assets/sample_service_api.json --format json --output framework.json
         """
     )
-    
-    parser.add_argument('--input', '-i', 
-                       help='Input service definition JSON file')
-    parser.add_argument('--output', '-o', 
-                       help='Output framework JSON file')
-    parser.add_argument('--service-type', 
-                       choices=['api', 'web', 'database', 'queue', 'batch', 'ml'],
-                       help='Service type')
-    parser.add_argument('--criticality',
-                       choices=['critical', 'high', 'medium', 'low'],
-                       help='Service criticality level')
-    parser.add_argument('--user-facing',
-                       choices=['true', 'false'],
-                       help='Whether service is user-facing')
-    parser.add_argument('--service-name',
-                       help='Service name')
-    parser.add_argument('--summary-only', action='store_true',
-                       help='Only display summary, do not save JSON')
-    
+    parser.add_argument('input_pos', nargs='?', metavar='INPUT', help='Service definition JSON (or use --input)')
+    parser.add_argument('--input', '-i', help='Service definition JSON file')
+    parser.add_argument('--output', '-o', help='Also write the framework JSON to this file')
+    parser.add_argument('--service-type', choices=SLODesigner.VALID_TYPES, help='Service type')
+    parser.add_argument('--criticality', choices=SLODesigner.VALID_CRITICALITY, help='Service criticality level')
+    parser.add_argument('--user-facing', choices=['true', 'false'], help='Whether service is user-facing')
+    parser.add_argument('--service-name', help='Service name')
+    parser.add_argument('--format', choices=['text', 'json'], default='text', help='stdout format')
+    parser.add_argument('--json', action='store_true', help='Alias for --format json')
     args = parser.parse_args()
-    
-    if not args.input and not (args.service_type and args.criticality and args.user_facing):
-        parser.error("Must provide either --input file or --service-type, --criticality, and --user-facing")
-    
+    fmt = 'json' if args.json else args.format
+    path = args.input or args.input_pos
+
     designer = SLODesigner()
-    
     try:
-        # Load or create service definition
-        if args.input:
-            service_def = designer.load_service_definition(args.input)
+        if path:
+            service_def = designer.load_service_definition(path)
         else:
-            user_facing = args.user_facing.lower() == 'true'
-            service_def = designer.create_service_definition(
-                args.service_type, args.criticality, user_facing, args.service_name
-            )
-        
-        # Generate framework
+            if not (args.service_type and args.criticality and args.user_facing and args.service_name):
+                raise ValueError("provide an input file, or all of --service-type, --criticality, --user-facing and --service-name")
+            service_def = designer.validate_service_definition({
+                'name': args.service_name, 'type': args.service_type, 'criticality': args.criticality,
+                'user_facing': args.user_facing == 'true'})
         framework = designer.generate_framework(service_def)
-        
-        # Output results
-        if not args.summary_only:
-            output_file = args.output or f"{service_def['name']}_slo_framework.json"
-            designer.export_json(framework, output_file)
-            print(f"SLO framework saved to: {output_file}")
-        
-        # Always show summary
-        designer.print_summary(framework)
-        
-    except Exception as e:
+        if args.output:
+            designer.export_json(framework, args.output)
+    except (ValueError, OSError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
+    except Exception as e:
+        print(f"Error: unusable input ({type(e).__name__}: {e})", file=sys.stderr)
+        sys.exit(2)
+
+    if fmt == 'json':
+        print(json.dumps(framework, indent=2))
+    else:
+        designer.print_summary(framework)
+        if args.output:
+            print(f"Framework JSON written to {args.output}")
+    sys.exit(0)
 
 
 if __name__ == "__main__":

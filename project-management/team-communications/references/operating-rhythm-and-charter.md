@@ -253,7 +253,7 @@ sequence has the best odds:
    from the decisions already made in weeks 2-3.
 6. **Week 6 — merge the overlapping meetings** once the written channel has
    proven it works.
-7. **Week 12 — re-audit.** Publish the delta. Expect 20-30% regrowth and cut
+7. **Week 12 — re-audit.** Publish the delta. Expect some regrowth (heuristic) and cut
    it again; this is normal, not failure.
 
 The two steps teams skip are 1 and 4 — measurement and the written artefact.

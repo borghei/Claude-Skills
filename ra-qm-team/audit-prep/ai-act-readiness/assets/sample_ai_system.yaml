@@ -1,0 +1,56 @@
+system_name: CV screening assistant
+risk_class: high-risk
+annex_iii_areas: [employment]
+articles:
+  Art9_Risk_Management:
+    risk_management_system_documented: true
+    continuous_risk_identification: true
+    mitigation_measures_implemented: true
+    post_market_risk_integration: true
+  Art10_Data_Governance:
+    training_data_documented: true
+    data_quality_metrics: true
+    representativeness_analysis: true
+    bias_examination: true
+    data_preparation_documented: true
+  Art11_Technical_Documentation:
+    annex_iv_documentation: true
+    documentation_current: true
+    system_architecture_documented: true
+  Art12_Record_Keeping:
+    automatic_logging_enabled: true
+    log_retention_period_defined: true
+    authority_access_procedure: true
+  Art13_Transparency_Deployers:
+    instructions_for_use: true
+    performance_characteristics_documented: true
+    limitations_documented: true
+    input_output_specified: true
+  Art14_Human_Oversight:
+    oversight_measures_designed: true
+    oversight_personnel_trained: true
+    intervention_tested: true
+    stop_mechanism_tested: true
+  Art15_Accuracy_Robustness_Cyber:
+    accuracy_metrics_declared: true
+    adversarial_testing_performed: true
+    cybersecurity_documented: true
+    data_poisoning_resilience: true
+  Art17_QMS:
+    qms_documented: true
+    compliance_strategy: true
+    techniques_documented: true
+    testing_strategy: true
+  Art72_Post_Market_Monitoring:
+    monitoring_plan_documented: true
+    active_monitoring: true
+    drift_detection: true
+    periodic_reviews: true
+  Art73_Serious_Incident_Reporting:
+    incident_identification_process: true
+    15_day_reporting_capability: true
+    incident_log_maintained: true
+  Art4_AI_Literacy:
+    training_provided: true
+    role_based_content: true
+    periodic_refresh: true

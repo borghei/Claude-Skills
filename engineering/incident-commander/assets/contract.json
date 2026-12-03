@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/severity_classifier.py",
+      "args": [
+        "assets/sound_incident_data.json",
+        "--fail-on",
+        "SEV2"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/severity_classifier.py",
+      "args": [
+        "assets/sample_incident_data.json",
+        "--fail-on",
+        "SEV2"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/severity_classifier.py",
+      "args": [
+        "assets/malformed_incident_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/severity_classifier.py",
+      "args": [
+        "assets/sample_incident_data.json",
+        "--fail-on",
+        "SEV2",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/incident_classifier.py",
+      "args": [
+        "--input",
+        "assets/sound_incident_classification.json",
+        "--format",
+        "text",
+        "--fail-on",
+        "SEV2"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/incident_classifier.py",
+      "args": [
+        "--input",
+        "assets/sample_incident_classification.json",
+        "--format",
+        "text",
+        "--fail-on",
+        "SEV2"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/incident_classifier.py",
+      "args": [
+        "--input",
+        "assets/malformed_incident_classification.json",
+        "--format",
+        "text"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/incident_classifier.py",
+      "args": [
+        "--input",
+        "assets/sample_incident_classification.json",
+        "--format",
+        "json",
+        "--fail-on",
+        "SEV2"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/timeline_reconstructor.py",
+      "args": [
+        "--input",
+        "assets/sound_timeline_events.json",
+        "--format",
+        "text",
+        "--gap-analysis"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/timeline_reconstructor.py",
+      "args": [
+        "--input",
+        "assets/sample_timeline_events.json",
+        "--format",
+        "text",
+        "--gap-analysis"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/timeline_reconstructor.py",
+      "args": [
+        "--input",
+        "assets/malformed_timeline_events.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/timeline_reconstructor.py",
+      "args": [
+        "--input",
+        "assets/sample_timeline_events.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/incident_timeline_builder.py",
+      "args": [
+        "assets/sound_incident_events.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/incident_timeline_builder.py",
+      "args": [
+        "assets/sample_incident_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/incident_timeline_builder.py",
+      "args": [
+        "assets/malformed_incident_events.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/incident_timeline_builder.py",
+      "args": [
+        "assets/sample_incident_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/postmortem_generator.py",
+      "args": [
+        "assets/sound_postmortem_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/postmortem_generator.py",
+      "args": [
+        "assets/sample_incident_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/postmortem_generator.py",
+      "args": [
+        "assets/malformed_postmortem_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/postmortem_generator.py",
+      "args": [
+        "assets/sample_incident_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pir_generator.py",
+      "args": [
+        "--incident",
+        "assets/sound_pir_data.json",
+        "--format",
+        "text"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pir_generator.py",
+      "args": [
+        "--incident",
+        "assets/sample_incident_pir_data.json",
+        "--format",
+        "text"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pir_generator.py",
+      "args": [
+        "--incident",
+        "assets/malformed_pir_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pir_generator.py",
+      "args": [
+        "--incident",
+        "assets/flawed_pir_no_actions.json",
+        "--action-items",
+        "--rca-method",
+        "fishbone"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pir_generator.py",
+      "args": [
+        "--incident",
+        "assets/sample_incident_pir_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

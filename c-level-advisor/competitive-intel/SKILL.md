@@ -2,8 +2,10 @@
 name: competitive-intel
 description: >
   Systematic competitor tracking that feeds positioning, battlecards, and roadmap
-  decisions. Use when analyzing competitors, building battlecards, tracking market
-  moves, conducting win/loss analysis, or updating positioning.
+  decisions, with three offline scripts that read your JSON: landscape tiers and
+  gaps, snapshot-to-snapshot movement alerts, and SWOT ranking. Use when analyzing
+  competitors, building battlecards, tracking market moves, running win/loss
+  analysis, or updating positioning.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -319,47 +321,54 @@ RISK WATCH
 
 ## Tool Reference
 
+All three tools read a JSON file you supply (`--input`, or the path as the first argument), accept
+`--format text|json` (`--json` is a legacy alias), report what they read, and never default missing
+data to zero. Sample inputs live in `assets/`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings to act on (each quotes your input and gives a fix) |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape or out-of-range number (one-line message on stderr) |
+
 ### 1. market_landscape_mapper.py
 
-Maps the competitive landscape across configurable dimensions, classifying competitors by tier, plotting market positioning, and identifying whitespace opportunities.
+Tiers competitors from `icp_overlap` (high/medium/low) and `same_problem`, finds whitespace (no competitor at 7/10 or above) and positioning gaps (you trail the competitor average by 1 or more points). The 0-100 threat score is a heuristic weighting of tier, funding, growth and share, computed only from fields you provide; a competitor with too few fields is "unrated". Dimensions default to the union of the score keys in your file.
 
 ```bash
-python scripts/market_landscape_mapper.py --input competitors.json --json
-python scripts/market_landscape_mapper.py --input competitors.json
+python3 scripts/market_landscape_mapper.py --input assets/flawed_landscape.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with competitor data (name, tier, dimensions, scores) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ### 2. competitor_tracker.py
 
-Tracks competitor movements over time across 8 dimensions (product, pricing, funding, hiring, partnerships, customers, messaging, market share). Detects significant changes and generates alerts.
+Compares each competitor's two latest dated snapshots (0-10 scores for product, pricing, funding, hiring, partnerships, customers, messaging, market_share). Alerts when a dimension moves past a heuristic threshold (HIGH at 3+ points). A competitor with fewer than two snapshots is reported, not scored.
 
 ```bash
-python scripts/competitor_tracker.py --input tracking_data.json --json
-python scripts/competitor_tracker.py --input tracking_data.json
+python3 scripts/competitor_tracker.py --input assets/flawed_tracking.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with competitor tracking entries over time |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output (excerpt):
+
+```
+TRACKING: read 2 competitors; 1 alerts; 1 without two snapshots
+
+[HIGH] Rival One product: 5 -> 8 (2026-09-01 to 2026-10-01)
+  rule: absolute move 3 >= 2 (heuristic threshold for product; HIGH at 3+)
+  fix: review their release notes and update the feature-gap table and battlecard
+
+Newcomer: 1 snapshot(s); need 2 or more to compare
+FIX 2 issues
+```
 
 ### 3. swot_analyzer.py
 
-Performs structured SWOT analysis with weighted scoring, cross-impact assessment (SO/WO/ST/WT strategies), and strategic priority recommendations.
+Ranks SWOT items by impact x confidence (both 1-10, required, no default) and pairs top items into SO/WO/ST/WT prompts. Flags empty quadrants, critical weaknesses and threats (score 7 or above, heuristic), and high-impact items with low confidence.
 
 ```bash
-python scripts/swot_analyzer.py --input swot_data.json --json
-python scripts/swot_analyzer.py --input swot_data.json
+python3 scripts/swot_analyzer.py --input assets/sample_swot.json --format json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with strengths, weaknesses, opportunities, threats (each with description, impact 1-10, confidence 1-10) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ---
 

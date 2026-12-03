@@ -17,7 +17,7 @@ Load the workflow definition and run a final validation pass. Ensure all depende
 
 Create an orchestration session using `session_manager.py`:
 ```bash
-python scripts/session_manager.py create --workflow workflow.json
+python3 scripts/session_manager.py create --workflow workflow.json
 ```
 
 This creates a session record tracking:

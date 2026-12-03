@@ -55,6 +55,8 @@ class ComplianceControl:
 class ComplianceChecker:
     """Verify security compliance against industry frameworks."""
 
+    SEARCH_EXTENSIONS = ('.js', '.ts', '.py', '.go', '.java', '.md', '.yml', '.yaml', '.json')
+    SKIP_DIRS = {'node_modules', '.git', '__pycache__', 'venv', '.venv', 'dist', 'build', 'coverage', '.next'}
     FRAMEWORKS = ['soc2', 'pci-dss', 'hipaa', 'gdpr', 'all']
 
     def __init__(
@@ -90,6 +92,12 @@ class ComplianceChecker:
 
         if not self.target_path.exists():
             return {"status": "error", "message": f"Path not found: {self.target_path}"}
+        if not self.target_path.is_dir():
+            return {"status": "error", "message": f"Not a directory: {self.target_path}"}
+        self.files_scanned = len(self._candidate_files())
+        if self.files_scanned == 0:
+            return {"status": "error", "message": (
+                f"no source, config or doc files ({', '.join(self.SEARCH_EXTENSIONS)}) under {self.target_path}")}
 
         start_time = datetime.now()
 
@@ -119,8 +127,8 @@ class ComplianceChecker:
             "target": str(self.target_path),
             "framework": self.framework,
             "scan_duration_seconds": round(scan_duration, 2),
-            "compliance_score": compliance_score,
-            "compliance_level": self._get_compliance_level(compliance_score),
+            "files_searched": self.files_scanned,
+            "evidence_coverage_pct": compliance_score,
             "summary": {
                 "passed": passed,
                 "failed": failed,
@@ -129,11 +137,18 @@ class ComplianceChecker:
                 "total": len(self.controls)
             },
             "controls": [asdict(c) for c in self.controls],
+            "verdict": ("PASS" if failed == 0 else
+                        f"FIX {failed} control{'s' if failed != 1 else ''} without code evidence"),
             "evidence_note": ("Static code-evidence check. 'failed' means no evidence was found in "
                               "the repository, not that the control is absent; policies, HR, vendor "
                               "and operational controls must be evidenced outside the code."),
         }
 
+        result["next_actions"] = [
+            f"{c.control_id} {c.title}: {c.recommendation}"
+            for c in sorted((c for c in self.controls if c.status == 'failed'),
+                            key=lambda c: {'critical': 0, 'high': 1, 'medium': 2, 'low': 3}.get(c.severity, 4))[:3]
+        ]
         self._print_summary(result)
 
         return result
@@ -952,34 +967,31 @@ class ComplianceChecker:
             severity='medium' if status == 'failed' else 'low'
         ))
 
+    def _candidate_files(self) -> List[Path]:
+        if getattr(self, '_cand', None) is None:
+            found = []
+            for root, dirs, files in os.walk(self.target_path):
+                dirs[:] = [d for d in dirs if d not in self.SKIP_DIRS]
+                for filename in files:
+                    if filename.endswith(self.SEARCH_EXTENSIONS):
+                        found.append(Path(root) / filename)
+            self._cand = found
+            self._text = {}
+        return self._cand
+
     def _search_files(self, pattern: str, case_sensitive: bool = True) -> List[str]:
-        """Search files for pattern matches."""
+        """Return up to 10 relative paths of files whose text matches the pattern."""
         matches = []
         flags = 0 if case_sensitive else re.IGNORECASE
-
-        try:
-            for root, dirs, files in os.walk(self.target_path):
-                # Skip common non-relevant directories
-                dirs[:] = [d for d in dirs if d not in {
-                    'node_modules', '.git', '__pycache__', 'venv', '.venv',
-                    'dist', 'build', 'coverage', '.next'
-                }]
-
-                for filename in files:
-                    if filename.endswith(('.js', '.ts', '.py', '.go', '.java', '.md', '.yml', '.yaml', '.json')):
-                        file_path = Path(root) / filename
-                        try:
-                            content = file_path.read_text(encoding='utf-8', errors='ignore')
-                            if re.search(pattern, content, flags):
-                                rel_path = str(file_path.relative_to(self.target_path))
-                                matches.append(rel_path)
-                                self.files_scanned += 1
-                        except Exception:
-                            pass
-        except Exception:
-            pass
-
-        return matches[:10]  # Limit results
+        for file_path in self._candidate_files():
+            if file_path not in self._text:
+                try:
+                    self._text[file_path] = file_path.read_text(encoding='utf-8', errors='ignore')
+                except OSError:
+                    self._text[file_path] = ''
+            if re.search(pattern, self._text[file_path], flags):
+                matches.append(str(file_path.relative_to(self.target_path)))
+        return matches[:10]
 
     def _calculate_compliance_score(self) -> float:
         """Calculate overall compliance score (0-100)."""
@@ -1002,44 +1014,35 @@ class ComplianceChecker:
 
         return round((total_score / total_weight) * 100, 1) if total_weight > 0 else 0.0
 
-    def _get_compliance_level(self, score: float) -> str:
-        """Get compliance level from score."""
-        if score >= 90:
-            return "COMPLIANT"
-        elif score >= 70:
-            return "PARTIALLY_COMPLIANT"
-        elif score >= 50:
-            return "NON_COMPLIANT"
-        return "CRITICAL_GAPS"
-
     def _print_summary(self, result: Dict):
-        """Print compliance summary."""
+        """Print every control that lacks evidence, with its fix."""
         print("\n" + "=" * 60)
-        print("COMPLIANCE CHECK SUMMARY")
+        print("COMPLIANCE EVIDENCE CHECK")
         print("=" * 60)
         print(f"Target: {result['target']}")
         print(f"Framework: {result['framework'].upper()}")
-        print(f"Scan duration: {result['scan_duration_seconds']}s")
-        print(f"Code-evidence score: {result['compliance_score']}% ({result['compliance_level']})")
+        print(f"Files searched: {result['files_searched']}")
+        print(f"Evidence coverage: {result['evidence_coverage_pct']}% of severity-weighted controls (heuristic, not an audit result)")
         print(f"Note: {result['evidence_note']}")
-        print()
-
         summary = result['summary']
-        print(f"Controls checked: {summary['total']}")
-        print(f"  Passed:  {summary['passed']}")
-        print(f"  Failed:  {summary['failed']}")
-        print(f"  Warning: {summary['warnings']}")
-        print(f"  N/A:     {summary['not_applicable']}")
+        print(f"Controls: {summary['total']} checked, {summary['passed']} passed, "
+              f"{summary['warnings']} partial, {summary['failed']} failed")
         print("=" * 60)
 
-        # Show failed controls
-        failed = [c for c in result['controls'] if c['status'] == 'failed']
-        if failed:
-            print("\nFailed controls requiring remediation:")
-            for control in failed[:5]:
-                print(f"\n  [{control['severity'].upper()}] {control['control_id']}")
-                print(f"  {control['title']}")
-                print(f"  Recommendation: {control['recommendation']}")
+        for control in result['controls']:
+            if control['status'] not in ('failed', 'warning'):
+                continue
+            label = 'NO EVIDENCE' if control['status'] == 'failed' else 'PARTIAL'
+            print(f"\n  [{control['severity'].upper()}] {control['control_id']} {control['title']} - {label}")
+            print(f"  Searched {result['files_searched']} files for: {control['description']}")
+            if control['evidence']:
+                print(f"  Found: {', '.join(control['evidence'])}")
+            print(f"  Fix:   {control['recommendation']}")
+        if result['next_actions']:
+            print("\nNext actions:")
+            for n, action in enumerate(result['next_actions'], 1):
+                print(f"  {n}. {action}")
+        print(f"\n{result['verdict']}")
 
 
 def main():
@@ -1072,9 +1075,15 @@ Examples:
         help="Enable verbose output"
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)"
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
-        help="Output results as JSON"
+        help="Alias for --format json"
     )
     parser.add_argument(
         "--output", "-o",
@@ -1082,6 +1091,9 @@ Examples:
     )
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    args.json = args.format == "json"
 
     checker = ComplianceChecker(
         target_path=args.target,
@@ -1108,8 +1120,8 @@ Examples:
             json.dump(result, f, indent=2)
         print(f"\nResults written to {args.output}")
 
-    # Exit 1 when evidence is missing for enough controls to score below 70 (exit 2 = bad input)
-    if result.get('compliance_level') in ('NON_COMPLIANT', 'CRITICAL_GAPS'):
+    # Exit 1 when any control has no code evidence (exit 2 = unusable input)
+    if result.get('summary', {}).get('failed', 0):
         sys.exit(1)
 
 

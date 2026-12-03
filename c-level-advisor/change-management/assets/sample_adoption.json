@@ -1,0 +1,9 @@
+{"change_name": "New CRM", "go_live_date": "2026-09-01",
+ "targets": {"usage_rate_pct": 80, "reversion_rate_pct": 10, "satisfaction_pct": 60, "target_week": 8},
+ "weekly_data": [
+  {"usage_rate_pct": 30, "reversion_rate_pct": 12, "satisfaction_pct": 62, "support_requests": 40},
+  {"usage_rate_pct": 45, "reversion_rate_pct": 9, "satisfaction_pct": 64, "support_requests": 30},
+  {"usage_rate_pct": 60, "reversion_rate_pct": 8, "satisfaction_pct": 66, "support_requests": 22},
+  {"usage_rate_pct": 72, "reversion_rate_pct": 6, "satisfaction_pct": 70, "support_requests": 14},
+  {"usage_rate_pct": 85, "reversion_rate_pct": 5, "satisfaction_pct": 74, "support_requests": 9}],
+ "group_data": [{"name": "Sales", "usage_rate_pct": 88}, {"name": "Finance", "usage_rate_pct": 70}]}

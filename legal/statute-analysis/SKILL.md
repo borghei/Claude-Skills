@@ -1,9 +1,10 @@
 ---
 name: statute-analysis
 description: >
-  Statute and regulation interpretation framework. Use when reading statutes,
-  classifying requirements, analyzing operative keywords, applying canons of
-  construction, or mapping compliance obligations from legislative text.
+  Reads statute and regulation text: extracts obligations, prohibitions, exceptions, definitions and
+  cross-references, flags and/or ambiguity, untargeted "notwithstanding" clauses and undefined standards,
+  and classifies requirements by type, team and priority. Use when reading a statute, extracting
+  compliance obligations from legislative text, or building an implementation matrix.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -85,39 +86,55 @@ Before interpreting any statutory provision, complete these checks:
 
 ### Statute Keyword Analyzer
 
-Scans statute text for operative keywords and classifies obligations, permissions, conditions, and exemptions.
+Scans statute text for operative language and reports findings (each quotes the sentence and gives a fix).
+Rules are drafting heuristics, not case law: `and/or` ambiguity, `notwithstanding` with no named provision,
+and open-textured standards ("appropriate", "reasonable", "promptly") inside obligations.
 
 ```bash
-# Analyze a statute file
-python scripts/statute_keyword_analyzer.py --input statute.txt
+python3 scripts/statute_keyword_analyzer.py assets/flawed_statute.txt
+python3 scripts/statute_keyword_analyzer.py statute.txt --format json
+python3 scripts/statute_keyword_analyzer.py --text "The controller shall keep records and/or logs."
+python3 scripts/statute_keyword_analyzer.py statute.txt --output analysis.json   # also saves JSON
+```
 
-# Analyze with JSON output
-python scripts/statute_keyword_analyzer.py --input regulation.txt --json
+Real output excerpt (`assets/flawed_statute.txt`, trimmed to the first two findings; the Fix text is shown in full):
 
-# Analyze inline text
-python scripts/statute_keyword_analyzer.py --text "The controller shall implement appropriate technical measures..."
-
-# Save analysis report
-python scripts/statute_keyword_analyzer.py --input statute.txt --output analysis.json
+```
+--- FINDINGS ---
+  [1] ambiguous-conjunction [and/or]
+      Quote: The operator shall take appropriate measures to protect records and/or logs.
+      Fix:   Resolve 'and/or': read the whole act and its recitals, then record whether ALL items are required (read 'and') or ANY one suffices (read 'or'); flag for counsel if the text does not settle it.
+  [2] override-without-target [notwithstanding]
+      Quote: Notwithstanding any other provision, the operator may disclose data to a regulator.
+      Fix:   Name the provision this 'notwithstanding' displaces: search the act for the conflicting provision and record it beside this clause.
+  ...
+FIX 5 issues  (read 271 characters, 3 sentences)
 ```
 
 ### Requirement Classifier
 
-Classifies statutory requirements by type, implementation team, enforcement mechanism, and penalty.
+Classifies each requirement by type, team, enforcement and priority. Requirements with no type keyword or
+no shall/must/should/may are reported as findings, not defaulted. Type confidence is a keyword-hit heuristic
+(hits/3, capped at 1), not a probability.
 
 ```bash
-# Classify requirements from a JSON list
-python scripts/requirement_classifier.py --input requirements.json
-
-# Classify with JSON output
-python scripts/requirement_classifier.py --input requirements.json --json
-
-# Classify inline requirement
-python scripts/requirement_classifier.py --text "Controllers must provide data subjects with a privacy notice at the point of collection"
-
-# Generate implementation matrix
-python scripts/requirement_classifier.py --input requirements.json --output matrix.json
+python3 scripts/requirement_classifier.py assets/sample_requirements.json
+python3 scripts/requirement_classifier.py assets/flawed_requirements.json --format json
+python3 scripts/requirement_classifier.py --text "Controllers must provide data subjects with a privacy notice at the point of collection"
+python3 scripts/requirement_classifier.py requirements.json --output matrix.json
 ```
+
+Input: a JSON list of `{"id", "text"}` objects, or plain text with one requirement per line.
+
+### Exit codes (both tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to resolve (`FIX n issues`) |
+| 2 | Unusable input: missing or empty file, invalid JSON, or no operative legal language (`BLOCKED: reason`) |
+
+Both support `--format text|json` (`--json` is a legacy alias). Samples live in `assets/`; the runs are declared in `assets/contract.json`.
 
 ---
 

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/prompt_auditor.py", "args": ["assets/sample_prompt.txt"], "exit": 0},
+    {"tool": "scripts/prompt_auditor.py", "args": ["assets/flawed_prompt.txt"], "exit": 1},
+    {"tool": "scripts/prompt_auditor.py", "args": ["assets/malformed_prompt.txt"], "exit": 2},
+    {"tool": "scripts/prompt_auditor.py", "args": ["assets/flawed_prompt.txt", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/prompt_auditor.py", "args": ["assets/sample_prompt.txt", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/prompt_auditor.py", "args": ["assets/flawed_prompt.txt", "--checks", "injection,safety"], "exit": 1},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--list", "--all-versions"], "exit": 0},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--list", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--diff", "--name", "support-v1"], "exit": 0},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--search", "billing"], "exit": 0},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--search", "nonexistent-term"], "exit": 1},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--add", "--name", "support-v1", "--file", "assets/sample_prompt.txt"], "exit": 1},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--add", "--name", "support-v2", "--file", "assets/flawed_prompt.txt"], "exit": 0},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/sample_catalog", "--status", "retired", "--name", "missing-prompt"], "exit": 2},
+    {"tool": "scripts/prompt_catalog_manager.py", "args": ["--catalog-dir", "assets/malformed_catalog", "--list"], "exit": 2}
+  ]
+}

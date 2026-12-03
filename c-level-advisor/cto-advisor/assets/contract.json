@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/team_scaling_calculator.py",
+      "args": [
+        "assets/sample_team.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/team_scaling_calculator.py",
+      "args": [
+        "assets/flawed_team.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/team_scaling_calculator.py",
+      "args": [
+        "assets/malformed_team.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/team_scaling_calculator.py",
+      "args": [
+        "assets/flawed_team.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/tech_debt_analyzer.py",
+      "args": [
+        "assets/sample_system.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tech_debt_analyzer.py",
+      "args": [
+        "assets/flawed_system.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tech_debt_analyzer.py",
+      "args": [
+        "assets/malformed_system.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tech_debt_analyzer.py",
+      "args": [
+        "assets/flawed_system.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -8,7 +8,10 @@ indicators, and violations of the 10 golden rules.
 Usage:
     python test_analyzer.py path/to/tests/
     python test_analyzer.py path/to/tests/ --severity high
-    python test_analyzer.py path/to/tests/ --json
+    python test_analyzer.py path/to/tests/ --format json
+
+Exit codes: 0 no high or medium findings, 1 high or medium findings, 2 unusable input
+(missing path, not a test file, unreadable, or no test() blocks found).
 """
 
 import argparse
@@ -71,7 +74,7 @@ ANTI_PATTERNS = [
     {
         "id": "SNAPSHOT_NO_AWAIT",
         "name": "Non-awaited locator value in expect",
-        "pattern": r"expect\s*\(\s*await\s+\w+\.(?:textContent|innerText|innerHTML|getAttribute|inputValue)\s*\(",
+        "pattern": r"expect\s*\(\s*await\s+[\w.]+(?:\([^)]*\))?\.(?:textContent|innerText|innerHTML|getAttribute|inputValue|isVisible|isHidden|isChecked|isEnabled|isDisabled)\s*\(",
         "severity": "high",
         "message": "Use expect(locator).toHaveText() instead of expect(await locator.textContent()); the latter does not auto-retry",
         "rule": "Rule #3: expect(locator) auto-retries",
@@ -127,6 +130,34 @@ ANTI_PATTERNS = [
 ]
 
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
+
+
+def concrete_fix(ap_id, code, message):
+    """Return a rewrite of the offending line where one can be derived, else the rule's fix."""
+    c = code.strip()
+    if ap_id == "WAIT_TIMEOUT":
+        return f"delete `{c}` and wait on the condition instead: await expect(page.getByRole('...')).toBeVisible();"
+    if ap_id == "HARDCODED_URL":
+        m = re.search(r"(goto|navigate)\s*\(\s*['\"]https?://[^/'\"]+(/[^'\"]*)?['\"]", c)
+        path = (m.group(2) or "/") if m else "/path"
+        return f"set baseURL in playwright.config.ts and write page.goto('{path}')"
+    if ap_id == "FORCE_CLICK":
+        return re.sub(r"\.click\s*\(\s*\{\s*force\s*:\s*true\s*,?\s*\}?\s*\)", ".click()", c) + "   // then fix the overlay that blocks the click"
+    if ap_id == "SNAPSHOT_NO_AWAIT":
+        m = re.search(r"expect\s*\(\s*await\s+([\w.]+(?:\([^)]*\))?)\.(\w+)\(", c)
+        if m:
+            meth = {"textContent": "toHaveText", "innerText": "toHaveText", "innerHTML": "toContainText",
+                    "getAttribute": "toHaveAttribute", "inputValue": "toHaveValue",
+                    "isVisible": "toBeVisible", "isHidden": "toBeHidden", "isChecked": "toBeChecked",
+                    "isEnabled": "toBeEnabled", "isDisabled": "toBeDisabled"}.get(m.group(2), "toHaveText")
+            return f"await expect({m.group(1)}).{meth}({'' if meth.startswith('toBe') else '...'})"
+    if ap_id == "CSS_SELECTOR":
+        m = re.search(r"page\.locator\s*\(\s*['\"]([#.])([\w-]+)", c)
+        if m:
+            return f"add data-testid=\"{m.group(2)}\" to the element and use page.getByTestId('{m.group(2)}'), or getByRole/getByLabel if it has an accessible name"
+    if ap_id == "NTH_CHILD":
+        return "give the target element an accessible name or data-testid and locate it with getByLabel()/getByRole()/getByTestId() instead of its position"
+    return message
 
 
 def find_test_files(path):
@@ -189,7 +220,7 @@ def analyze_file(filepath):
     try:
         content = filepath.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        return [{"file": str(filepath), "error": str(e)}]
+        return None, 0
 
     lines = content.split("\n")
     test_blocks = extract_test_blocks(content)
@@ -200,8 +231,11 @@ def analyze_file(filepath):
             continue
         regex = re.compile(ap["pattern"])
         for i, line in enumerate(lines, 1):
+            if line.lstrip().startswith(("//", "*", "/*")):
+                continue
             if regex.search(line):
                 findings.append({
+                    "fix": concrete_fix(ap["id"], line, ap["message"]),
                     "file": str(filepath),
                     "line": i,
                     "code": line.strip(),
@@ -217,6 +251,7 @@ def analyze_file(filepath):
         if check_no_assertion(block):
             ap = next(a for a in ANTI_PATTERNS if a["id"] == "NO_ASSERTION")
             findings.append({
+                "fix": ap["message"],
                 "file": str(filepath),
                 "line": block["start_line"],
                 "code": f"test('{block['name']}', ...)",
@@ -230,6 +265,7 @@ def analyze_file(filepath):
         if check_multiple_goto(block):
             ap = next(a for a in ANTI_PATTERNS if a["id"] == "MULTIPLE_GOTO")
             findings.append({
+                "fix": ap["message"],
                 "file": str(filepath),
                 "line": block["start_line"],
                 "code": f"test('{block['name']}', ...)",
@@ -240,7 +276,7 @@ def analyze_file(filepath):
                 "rule": ap["rule"],
             })
 
-    return findings
+    return findings, len(test_blocks)
 
 
 def format_human(findings, stats):
@@ -251,8 +287,10 @@ def format_human(findings, stats):
     output.append("=" * 70)
     output.append("")
 
+    output.append(f"Read: {stats['files_scanned']} file(s), {stats['tests_found']} test() block(s)")
+    output.append("")
     if not findings:
-        output.append("No anti-patterns detected. Your tests look clean!")
+        output.append("PASS: no anti-patterns detected")
         return "\n".join(output)
 
     # Group by file
@@ -268,7 +306,7 @@ def format_human(findings, stats):
             sev = finding["severity"].upper()
             output.append(f"  [{sev}] Line {finding['line']}: {finding['name']}")
             output.append(f"         Code: {finding['code'][:80]}")
-            output.append(f"         Fix:  {finding['message']}")
+            output.append(f"         Fix:  {finding['fix']}")
             output.append(f"         Ref:  {finding['rule']}")
             output.append("")
         output.append("")
@@ -278,18 +316,17 @@ def format_human(findings, stats):
     output.append("SUMMARY")
     output.append("=" * 70)
     output.append(f"  Files scanned:    {stats['files_scanned']}")
+    output.append(f"  Tests found:      {stats['tests_found']}")
     output.append(f"  Total findings:   {stats['total_findings']}")
     output.append(f"  High severity:    {stats['high']}")
     output.append(f"  Medium severity:  {stats['medium']}")
     output.append(f"  Low severity:     {stats['low']}")
     output.append("")
 
-    if stats["high"] > 0:
-        output.append("  VERDICT: NEEDS ATTENTION - High severity issues found")
-    elif stats["medium"] > 0:
-        output.append("  VERDICT: ACCEPTABLE - Consider fixing medium issues")
+    if stats["high"] or stats["medium"]:
+        output.append(f"FIX {stats['high'] + stats['medium']} issues ({stats['high']} high, {stats['medium']} medium)")
     else:
-        output.append("  VERDICT: GOOD - Only minor suggestions")
+        output.append("PASS: only low-severity suggestions")
 
     return "\n".join(output)
 
@@ -300,7 +337,8 @@ def main():
         epilog="Example: python test_analyzer.py ./tests/e2e/ --severity medium",
     )
     parser.add_argument("path", help="Path to test file or directory containing test files")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
     parser.add_argument(
         "--severity",
         choices=["high", "medium", "low"],
@@ -314,33 +352,48 @@ def main():
         print(f"Error: Path '{args.path}' does not exist.", file=sys.stderr)
         sys.exit(2)
 
+    if target.is_file() and target.suffix not in (".ts", ".js"):
+        print(f"Error: '{args.path}' is not a Playwright test file (.spec.ts/.test.ts/.spec.js/.test.js).", file=sys.stderr)
+        sys.exit(2)
     test_files = find_test_files(target)
     if not test_files:
-        print(f"No test files (.spec.ts/.test.ts) found in '{args.path}'.", file=sys.stderr)
+        print(f"Error: no test files (.spec.ts/.test.ts) found in '{args.path}'.", file=sys.stderr)
         sys.exit(2)
 
     all_findings = []
+    tests_found = 0
+    readable = 0
     for tf in test_files:
-        all_findings.extend(analyze_file(tf))
+        found, n_tests = analyze_file(tf)
+        if found is None:
+            print(f"Warning: cannot read {tf}", file=sys.stderr)
+            continue
+        readable += 1
+        tests_found += n_tests
+        all_findings.extend(found)
+    if readable == 0 or tests_found == 0:
+        print(f"Error: no readable test() blocks found in '{args.path}'; nothing to analyze.", file=sys.stderr)
+        sys.exit(2)
 
     # Filter by severity
     min_sev = SEVERITY_ORDER[args.severity]
     filtered = [f for f in all_findings if SEVERITY_ORDER.get(f.get("severity", "low"), 9) <= min_sev]
 
     stats = {
-        "files_scanned": len(test_files),
+        "files_scanned": readable,
+        "tests_found": tests_found,
         "total_findings": len(filtered),
         "high": sum(1 for f in filtered if f.get("severity") == "high"),
         "medium": sum(1 for f in filtered if f.get("severity") == "medium"),
         "low": sum(1 for f in filtered if f.get("severity") == "low"),
     }
 
-    if args.json_output:
+    if args.json_output or args.format == "json":
         result = {"stats": stats, "findings": filtered}
         print(json.dumps(result, indent=2))
     else:
         print(format_human(filtered, stats))
-    sys.exit(1 if stats["high"] else 0)  # high-severity findings fail the gate
+    sys.exit(1 if (stats["high"] or stats["medium"]) else 0)  # high/medium findings fail the gate
 
 
 if __name__ == "__main__":

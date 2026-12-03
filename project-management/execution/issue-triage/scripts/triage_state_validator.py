@@ -55,14 +55,43 @@ def prefixed(labels: List[str], prefix: str) -> List[str]:
     return [lab[len(prefix):] for lab in labels if isinstance(lab, str) and lab.startswith(prefix)]
 
 
+FIXES = {
+    "register-concept": "give the register entry a short concept name, e.g. \"per-user-themes\"",
+    "register-reason": "add a durable reason that will still hold in a year (design principle, not 'no time')",
+    "register-misuse": "remove the entry from the out-of-scope register and close the item as already-implemented with a link to the feature",
+    "type-label": "keep exactly one type: label (type:bug, type:enhancement, ...)",
+    "state-label": "keep exactly one state: label that matches the last transition",
+    "state-drift": "set the state: label to the last transition's state, or record the missing transition",
+    "priority-label": "keep one priority: label (priority:p0 .. p3); add one before accepting",
+    "history": "record at least the opening transition: {\"from\": null, \"to\": \"new\", \"at\": \"YYYY-MM-DD\"}",
+    "entry-state": "start the history with {\"from\": null, \"to\": \"new\"}",
+    "unknown-state": "use one of: " + ", ".join(sorted(STATES)),
+    "broken-chain": "make each transition's 'from' equal the previous transition's 'to', or add the missing step",
+    "illegal-transition": "route through a legal state first (see references/state-machine-and-labels.md)",
+    "reply-actor": "move needs-info -> new only when the reporter replies; otherwise leave it in needs-info",
+    "date-order": "fix the transition date or reorder the transitions",
+    "closing-note": "add a 'note' saying why it was closed, with the evidence",
+    "kind": "set kind to \"issue\" or \"pr\"",
+    "skipped-repro": "reproduce the bug (or verify the PR diff) and record a 'reproduced' transition before 'accepted'",
+    "missing-brief": "write a brief from assets/agent_brief_template.md and attach it as 'brief'",
+    "human-reason": "add 'human_reason' saying why a person must do this (judgment, access, public contract)",
+    "duplicate-link": "set 'duplicate_of' to the canonical issue id",
+    "register-missing": "add an out-of-scope register entry listing this id under prior_requests",
+    "stale-needs-info": "close as stale-closed with a note that the reporter can reopen",
+    "nudge-needs-info": "comment asking the one question that decides the next state",
+}
+
+
 def finding(out: List[Dict[str, str]], sev: str, item: str, rule: str, msg: str) -> None:
     """Append one finding record."""
-    out.append({"severity": sev, "item": item, "rule": rule, "message": msg})
+    out.append({"severity": sev, "item": item, "rule": rule, "message": msg, "fix": FIXES.get(rule, "")})
 
 
 def register_index(register: List[Dict[str, Any]], out: List[Dict[str, str]]) -> Dict[str, str]:
     """Validate the out-of-scope register and map each listed issue id to its concept."""
     index: Dict[str, str] = {}
+    if not isinstance(register, list) or not all(isinstance(e, dict) for e in register):
+        raise ValueError("'out_of_scope_register' must be a list of objects")
     for entry in register:
         concept = str(entry.get("concept") or "").strip()
         if not concept:
@@ -102,6 +131,8 @@ def check_history(iid: str, issue: Dict[str, Any], out: List[Dict[str, str]]) ->
     if not steps:
         finding(out, "error", iid, "history", "no transitions recorded")
         return []
+    if not isinstance(steps, list) or not all(isinstance(x, dict) for x in steps):
+        raise ValueError(f"{iid}: 'transitions' must be a list of objects")
     first = steps[0]
     if first.get("from") not in (None, "") or first.get("to") != "new":
         finding(out, "error", iid, "entry-state", "history must start with a transition into 'new'")
@@ -183,12 +214,14 @@ def validate(data: Dict[str, Any], today: Optional[str], nudge: int, stale: int)
     out: List[Dict[str, str]] = []
     register = register_index(data.get("out_of_scope_register") or [], out)
     ref_day = parse_day(today, "--today") if today else latest_date(issues)
+    if not all(isinstance(i, dict) for i in issues):
+        raise ValueError("every entry in 'issues' must be an object")
     for issue in issues:
         check_issue(issue, register, ref_day, nudge, stale, out)
     counts: Dict[str, int] = {}
     for issue in issues:
         steps = issue.get("transitions") or []
-        state = steps[-1].get("to", "?") if steps else "?"
+        state = steps[-1].get("to", "?") if steps and isinstance(steps[-1], dict) else "?"
         counts[state] = counts.get(state, 0) + 1
     errors = sum(1 for f in out if f["severity"] == "error")
     return {"today": ref_day.isoformat(), "issues": len(issues), "state_counts": counts,
@@ -206,17 +239,31 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     print(f"Errors: {report['errors']}  Warnings: {report['warnings']}")
     for f in sorted(report["findings"], key=lambda x: (x["severity"] != "error", x["item"])):
         print(f"  [{f['severity']:5}] {f['item']:<10} {f['rule']:<20} {f['message']}")
+        if f.get("fix"):
+            print(f"{'':15}fix: {f['fix']}")
+    if report["errors"]:
+        print(f"FIX {report['errors']} error(s) before moving these items")
+    else:
+        print("PASS")
 
 
 def main() -> None:
     """Parse arguments, validate the history, and exit with the gate code."""
     parser = argparse.ArgumentParser(description="Validate issue/PR triage history against the state machine.")
-    parser.add_argument("--input", required=True, help="JSON file with 'issues' and optional 'out_of_scope_register'")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="JSON file with 'issues' and optional 'out_of_scope_register'")
+    parser.add_argument("--input", dest="input_opt", help="same as the positional INPUT")
     parser.add_argument("--today", help="reference date YYYY-MM-DD (default: newest transition date in the file)")
     parser.add_argument("--nudge-days", type=int, default=7, help="warn when needs-info waits longer (default 7)")
     parser.add_argument("--stale-days", type=int, default=21, help="error when needs-info waits longer (default 21)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", dest="as_json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.as_json:
+        args.format = "json"
+    args.input = args.input_opt or args.input_pos
+    if not args.input:
+        print("error: no input file given (pass INPUT or --input)", file=sys.stderr)
+        sys.exit(2)
     try:
         data = json.loads(Path(args.input).read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -224,6 +271,9 @@ def main() -> None:
         report = validate(data, args.today, args.nudge_days, args.stale_days)
     except FileNotFoundError:
         print(f"error: input file not found: {args.input}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"error: cannot read {args.input}: {exc}", file=sys.stderr)
         sys.exit(2)
     except (json.JSONDecodeError, ValueError, AttributeError, TypeError) as exc:
         print(f"error: invalid triage history: {exc}", file=sys.stderr)

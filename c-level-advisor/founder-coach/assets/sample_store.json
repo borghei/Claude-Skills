@@ -1,0 +1,141 @@
+{
+  "milestones": [
+    {
+      "id": 1,
+      "category": "delegation",
+      "milestone": "Identified 5 tasks to delegate",
+      "counted": true,
+      "date_achieved": "2026-02-10",
+      "notes": ""
+    },
+    {
+      "id": 2,
+      "category": "delegation",
+      "milestone": "Hired first manager",
+      "counted": true,
+      "date_achieved": "2026-03-10",
+      "notes": ""
+    },
+    {
+      "id": 3,
+      "category": "delegation",
+      "milestone": "3 tasks at delegation Level 3",
+      "counted": true,
+      "date_achieved": "2026-04-10",
+      "notes": ""
+    },
+    {
+      "id": 4,
+      "category": "delegation",
+      "milestone": "Written decision parameters for direct reports",
+      "counted": true,
+      "date_achieved": "2026-05-10",
+      "notes": ""
+    },
+    {
+      "id": 5,
+      "category": "leadership",
+      "milestone": "Transitioned from IC to Manager (teaching not doing)",
+      "counted": true,
+      "date_achieved": "2026-06-10",
+      "notes": ""
+    },
+    {
+      "id": 6,
+      "category": "leadership",
+      "milestone": "Hired 2+ managers you trust",
+      "counted": true,
+      "date_achieved": "2026-07-10",
+      "notes": ""
+    },
+    {
+      "id": 7,
+      "category": "leadership",
+      "milestone": "Leadership team can run company for 2 weeks",
+      "counted": true,
+      "date_achieved": "2026-08-10",
+      "notes": ""
+    },
+    {
+      "id": 8,
+      "category": "succession",
+      "milestone": "Level 0: Key knowledge documented",
+      "counted": true,
+      "date_achieved": "2026-09-10",
+      "notes": ""
+    },
+    {
+      "id": 9,
+      "category": "succession",
+      "milestone": "Level 1: Processes written down",
+      "counted": true,
+      "date_achieved": "2026-10-10",
+      "notes": ""
+    },
+    {
+      "id": 10,
+      "category": "wellbeing",
+      "milestone": "Established exercise routine (3+ days/week)",
+      "counted": true,
+      "date_achieved": "2026-11-10",
+      "notes": ""
+    },
+    {
+      "id": 11,
+      "category": "wellbeing",
+      "milestone": "Sleep consistently 7+ hours",
+      "counted": true,
+      "date_achieved": "2026-01-10",
+      "notes": ""
+    },
+    {
+      "id": 12,
+      "category": "wellbeing",
+      "milestone": "Joined founder peer group",
+      "counted": true,
+      "date_achieved": "2026-02-10",
+      "notes": ""
+    },
+    {
+      "id": 13,
+      "category": "wellbeing",
+      "milestone": "Started therapy or coaching",
+      "counted": true,
+      "date_achieved": "2026-03-10",
+      "notes": ""
+    },
+    {
+      "id": 14,
+      "category": "wellbeing",
+      "milestone": "Protected recovery time on calendar",
+      "counted": true,
+      "date_achieved": "2026-04-10",
+      "notes": ""
+    },
+    {
+      "id": 15,
+      "category": "self_awareness",
+      "milestone": "Completed founder archetype assessment",
+      "counted": true,
+      "date_achieved": "2026-05-10",
+      "notes": ""
+    },
+    {
+      "id": 16,
+      "category": "self_awareness",
+      "milestone": "Identified top 3 blind spots",
+      "counted": true,
+      "date_achieved": "2026-06-10",
+      "notes": ""
+    },
+    {
+      "id": 17,
+      "category": "self_awareness",
+      "milestone": "Ran first 360 feedback",
+      "counted": true,
+      "date_achieved": "2026-07-10",
+      "notes": ""
+    }
+  ],
+  "next_id": 18
+}

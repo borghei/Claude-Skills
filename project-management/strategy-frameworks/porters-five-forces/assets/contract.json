@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/five_forces_scorer.py", "args": ["assets/sample_forces.json"], "exit": 0},
+    {"tool": "scripts/five_forces_scorer.py", "args": ["assets/sample_forces_flawed.json"], "exit": 1},
+    {"tool": "scripts/five_forces_scorer.py", "args": ["assets/malformed_forces.json"], "exit": 2},
+    {"tool": "scripts/five_forces_scorer.py", "args": ["assets/sample_forces_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

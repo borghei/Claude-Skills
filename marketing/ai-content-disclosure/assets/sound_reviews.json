@@ -1,0 +1,30 @@
+{
+  "reviews": [
+    {
+      "id": "r-1",
+      "text": "Bought the 2L kettle in March. Boils fast, the lid hinge squeaks after a month. Would buy again.",
+      "date": "2026-08-02",
+      "source": "customer"
+    },
+    {
+      "id": "r-2",
+      "text": "Three stars. The handle gets warm and the cord is short, but it keeps temperature well for tea.",
+      "date": "2026-08-09",
+      "source": "customer"
+    },
+    {
+      "id": "r-3",
+      "text": "I work at the brand's support team. The descaling cycle is easy and I use this model at home.",
+      "date": "2026-08-20",
+      "source": "employee"
+    },
+    {
+      "id": "r-4",
+      "text": "I received a free sample for this review. The filter is fiddly to clean but the pour is clean.",
+      "date": "2026-09-01",
+      "source": "customer",
+      "incentive": "free_product",
+      "incentive_conditioned_on_sentiment": false
+    }
+  ]
+}

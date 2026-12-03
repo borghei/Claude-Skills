@@ -1,9 +1,12 @@
 ---
 name: solutions-architect
 description: >
-  Solutions architecture for technical pre-sales. Use when running technical
-  discovery, designing integration architectures, running security assessments,
-  scoping proof-of-concepts, or writing solution architecture documents.
+  Solutions architecture for technical pre-sales, with scripts that score an
+  architecture, size infrastructure and assess migration complexity from CSV
+  or JSON. Use when running technical discovery, designing integration
+  architectures, checking a proposal against SOC 2/HIPAA/GDPR controls,
+  sizing a workload, scoping a migration or proof-of-concept, or writing
+  solution architecture documents.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -228,16 +231,55 @@ The agent tracks three dimensions of POC success:
 
 ## Scripts
 
+Three stdlib-only tools. Each reads a CSV or JSON file (one row per architecture, project or workload; positional or `--input`), prints a Markdown report ending in a verdict line (`PASS` or `FIX n issues`), and supports `--format text|json` (`--json` is a legacy alias). Every finding quotes the offending input value, states the threshold and gives a concrete fix. Samples live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2).
+
 ```bash
-# Architecture scorer
-python scripts/architecture_scorer.py --data architecture.csv
+# Score control ratings (0-10) per dimension, with SOC 2/HIPAA/GDPR/PCI DSS/FedRAMP screening
+python3 scripts/architecture_scorer.py assets/flawed_architecture.json --threshold 70
 
-# Sizing calculator
-python scripts/sizing_calculator.py --data workloads.csv --growth-factor 1.5
+# Size compute, storage, database and network from user counts and data volume
+python3 scripts/sizing_calculator.py assets/sample_workloads.json --growth-factor 1.5
 
-# Migration assessor
-python scripts/migration_assessor.py --data migration.csv --detailed
+# Score migration complexity and get a strategy, phase table and team size
+python3 scripts/migration_assessor.py assets/flawed_migration.csv --format json
 ```
+
+Input columns:
+
+| Tool | Columns |
+|------|---------|
+| `architecture_scorer.py` | `name`, optional `compliance` (`soc2`, `hipaa`, `gdpr`, `pci_dss`, `fedramp`), and 24 controls rated 0-10: `horizontal_scaling auto_scaling load_balancing data_partitioning authentication authorization encryption audit_logging api_design event_driven data_consistency error_handling high_availability disaster_recovery monitoring failover response_time throughput caching optimization modularity documentation deployment testing` |
+| `sizing_calculator.py` | `name`, `data_volume_gb`, and `concurrent_users` or `total_users`; optional `retention_months`, `ha_required`, `uptime_target`, `environments` |
+| `migration_assessor.py` | `name`, `application_count`, `infrastructure_type`, `database_count`, `architecture_style`, `compliance_requirements`, `downtime_tolerance`, `data_volume_gb` |
+
+Real output (`python3 scripts/migration_assessor.py assets/sample_migration.json`, first lines):
+
+```
+## Initech web tier: Colo VMs -> Managed cloud
+Read: 7/7 dimensions (100% of weight)
+Complexity: 16.2/100 (Low); strategy: Lift and shift; 4-8 weeks, team of 4 (2 eng, 1 arch, 1 PM) [internal heuristic band, not a quote]
+```
+
+A flawed run (`python3 scripts/sizing_calculator.py assets/flawed_workloads.csv`) reports:
+
+```
+- [concurrency-assumed] total_users=50000, concurrent_users missing (need measured peak concurrency). Fix: replace the assumed 10% (5000 concurrent, heuristic) with measured peak concurrent_users
+- [sla-vs-ha] uptime_target=99.99%, ha_required=false (...). Fix: set ha_required=true, or lower the uptime target the customer is promised
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings: weak or missing ratings, unrecognised facts, score below `--threshold`, migration complexity 65+, SLA/HA contradiction, assumed inputs |
+| 2 | Unusable input: missing file, not CSV/JSON, empty, invalid JSON, no recognised columns, or no row with the required sizing inputs. One `BLOCKED:` line on stderr, no traceback |
+
+### What the numbers are
+
+- Missing ratings or facts are reported as missing and left out of the score (weights renormalised); never scored as zero or a default.
+- Weights, the 5/7/8 rating cut-offs, migration bands (weeks, team size, phases), tier capacities, prices, 5% monthly data growth and 1.5x backup are **internal heuristics**, not published benchmarks or vendor quotes. Calibrate against your own projects and a real price sheet before quoting.
+- Compliance screening maps each framework to the controls it commonly requires; it is a gap screen, not an audit.
 
 ## Troubleshooting
 

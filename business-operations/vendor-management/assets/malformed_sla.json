@@ -1,0 +1,13 @@
+{
+  "vendor": "Northwind Data Cloud",
+  "period": "2026-Q2",
+  "slas": [
+    {
+      "metric": "Platform uptime",
+      "unit": "%",
+      "direction": "higher_is_better",
+      "target": 99.9,
+      "actual": 99.4
+    }
+  ]
+}

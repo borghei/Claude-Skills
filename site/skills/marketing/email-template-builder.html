@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Email Template Builder - Claude Skills</title>
-  <meta name="description" content="Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email desig">
+  <meta name="description" content="Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when s">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/marketing/email-template-builder.html">
   <meta property="og:title" content="Email Template Builder - Claude Skills">
-  <meta property="og:description" content="Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email desig">
+  <meta property="og:description" content="Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when s">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/marketing/email-template-builder.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Email Template Builder", "description": "Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email design systems, or debugging deliverability.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/email-template-builder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Email Template Builder", "description": "Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when setting up transactional email, building an email design system, or debugging deliverability of an HTML email file.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/email-template-builder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Email Template Builder</h1>
-    <p class="page-subtitle">Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email design systems, or debugging deliverability.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
+    <p class="page-subtitle">Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when setting up transactional email, building an email design system, or debugging deliverability of an HTML email file.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">email-templates</span><span class="tag">react-email</span><span class="tag">mjml</span><span class="tag">transactional-email</span><span class="tag">deliverability</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,24 +395,24 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Email Template Builder (Marketing domain).
 
-Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email design systems, or debugging deliverability.
+Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when setting up transactional email, building an email design system, or debugging deliverability of an HTML email file.
 
 **Tier:** POWERFUL **Category:** Engineering / Marketing **Tags:** email templates, React Email, MJML, responsive email, deliverability, transactional email, dark mode
 
 ## Your Key Capabilities
-- Welcome Email
-- Invoice Email
 - DNS Records (Required)
 - Content Rules
 - Infrastructure
 - Known Quirks
+- Testing Matrix
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Email Template Builder
-- ├── templates/
-- │   └── render.ts                    # Template rendering
-- Template Examples
-- // emails/templates/welcome.tsx
+- Test every template on these clients before production:
+- | **launch-strategy** | Coordinating email templates for product launches |
+- - Template renders correctly on Gmail, Apple Mail, and Outlook (Windows)
+- - One-click unsubscribe (RFC 8058) implemented in all templates
 
 ## How to Help
 When the user asks for help in this domain:
@@ -430,24 +432,24 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Email Template Builder (Marketing domain).
 
-Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email design systems, or debugging deliverability.
+Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when setting up transactional email, building an email design system, or debugging deliverability of an HTML email file.
 
 **Tier:** POWERFUL **Category:** Engineering / Marketing **Tags:** email templates, React Email, MJML, responsive email, deliverability, transactional email, dark mode
 
 ## Your Key Capabilities
-- Welcome Email
-- Invoice Email
 - DNS Records (Required)
 - Content Rules
 - Infrastructure
 - Known Quirks
+- Testing Matrix
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Email Template Builder
-- ├── templates/
-- │   └── render.ts                    # Template rendering
-- Template Examples
-- // emails/templates/welcome.tsx
+- Test every template on these clients before production:
+- | **launch-strategy** | Coordinating email templates for product launches |
+- - Template renders correctly on Gmail, Apple Mail, and Outlook (Windows)
+- - One-click unsubscribe (RFC 8058) implemented in all templates
 
 ## How to Help
 When the user asks for help in this domain:
@@ -516,390 +518,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Project Structure
+## Code Reference
 
-```
-emails/
-├── components/
-│   ├── layout/
-│   │   ├── base-layout.tsx          # Shared wrapper: header, footer, styles
-│   │   ├── button.tsx               # CTA button component
-│   │   └── divider.tsx              # Styled horizontal rule
-│   ├── blocks/
-│   │   ├── hero.tsx                 # Hero section with heading + text
-│   │   ├── feature-row.tsx          # Icon + text feature highlight
-│   │   ├── testimonial.tsx          # Quote + attribution
-│   │   └── pricing-table.tsx        # Plan comparison
-├── templates/
-│   ├── welcome.tsx                  # Welcome / confirm email
-│   ├── password-reset.tsx           # Password reset link
-│   ├── invoice.tsx                  # Payment receipt / invoice
-│   ├── trial-expiring.tsx           # Trial expiration warning
-│   ├── weekly-digest.tsx            # Activity summary
-│   └── team-invite.tsx              # Team invitation
-├── lib/
-│   ├── send.ts                      # Unified send function
-│   ├── providers/
-│   │   ├── resend.ts                # Resend adapter
-│   │   ├── sendgrid.ts              # SendGrid adapter
-│   │   ├── postmark.ts              # Postmark adapter
-│   │   └── ses.ts                   # AWS SES adapter
-│   ├── tracking.ts                  # UTM parameter injection
-│   └── render.ts                    # Template rendering
-├── i18n/
-│   ├── en.ts                        # English strings
-│   ├── de.ts                        # German strings
-│   └── types.ts                     # Typed translation keys
-└── package.json
-```
-
----
-
-## Base Layout Component
-
-```tsx
-// emails/components/layout/base-layout.tsx
-import {
-  Body, Container, Head, Html, Img, Preview,
-  Section, Text, Hr, Font
-} from &quot;@react-email/components&quot;;
-
-interface BaseLayoutProps {
-  preview: string;
-  locale?: string;
-  children: React.ReactNode;
-}
-
-export function BaseLayout({ preview, locale = &quot;en&quot;, children }: BaseLayoutProps) {
-  return (
-    &lt;Html lang={locale}&gt;
-      &lt;Head&gt;
-        &lt;Font
-          fontFamily=&quot;Inter&quot;
-          fallbackFontFamily=&quot;Arial&quot;
-          webFont={{
-            url: &quot;https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfAZ9hiJ-Ek-_EeA.woff2&quot;,
-            format: &quot;woff2&quot;,
-          }}
-          fontWeight={400}
-          fontStyle=&quot;normal&quot;
-        /&gt;
-        &lt;style&gt;{`
-          @media (prefers-color-scheme: dark) {
-            .email-body { background-color: #111827 !important; }
-            .email-container { background-color: #1f2937 !important; }
-            .email-text { color: #e5e7eb !important; }
-            .email-heading { color: #f9fafb !important; }
-            .email-muted { color: #9ca3af !important; }
-          }
-          @media only screen and (max-width: 600px) {
-            .email-container { width: 100% !important; padding: 16px !important; }
-          }
-        `}&lt;/style&gt;
-      &lt;/Head&gt;
-      &lt;Preview&gt;{preview}&lt;/Preview&gt;
-      &lt;Body className=&quot;email-body&quot; style={body}&gt;
-        &lt;Container className=&quot;email-container&quot; style={container}&gt;
-          &lt;Section style={header}&gt;
-            &lt;Img
-              src={`${process.env.ASSET_URL}/logo.png`}
-              width={120} height={36} alt=&quot;[Product]&quot;
-            /&gt;
-          &lt;/Section&gt;
-          &lt;Section style={content}&gt;{children}&lt;/Section&gt;
-          &lt;Hr className=&quot;email-muted&quot; style={divider} /&gt;
-          &lt;Section style={footer}&gt;
-            &lt;Text className=&quot;email-muted&quot; style={footerText}&gt;
-              [Company] Inc. - [Address]
-            &lt;/Text&gt;
-            &lt;Text className=&quot;email-muted&quot; style={footerText}&gt;
-              &lt;a href=&quot;{{unsubscribe_url}}&quot; style={link}&gt;Unsubscribe&lt;/a&gt;
-              {&quot; | &quot;}
-              &lt;a href=&quot;{{preferences_url}}&quot; style={link}&gt;Email Preferences&lt;/a&gt;
-              {&quot; | &quot;}
-              &lt;a href=&quot;{{privacy_url}}&quot; style={link}&gt;Privacy Policy&lt;/a&gt;
-            &lt;/Text&gt;
-          &lt;/Section&gt;
-        &lt;/Container&gt;
-      &lt;/Body&gt;
-    &lt;/Html&gt;
-  );
-}
-
-// Styles (inline for email client compatibility)
-const body = { backgroundColor: &quot;#f3f4f6&quot;, fontFamily: &quot;Inter, Arial, sans-serif&quot;, margin: 0, padding: &quot;40px 0&quot; };
-const container = { maxWidth: &quot;600px&quot;, margin: &quot;0 auto&quot;, backgroundColor: &quot;#ffffff&quot;, borderRadius: &quot;8px&quot;, overflow: &quot;hidden&quot; };
-const header = { padding: &quot;24px 32px&quot;, borderBottom: &quot;1px solid #e5e7eb&quot; };
-const content = { padding: &quot;32px&quot; };
-const divider = { borderColor: &quot;#e5e7eb&quot;, margin: &quot;0 32px&quot; };
-const footer = { padding: &quot;24px 32px&quot; };
-const footerText = { fontSize: &quot;12px&quot;, color: &quot;#6b7280&quot;, textAlign: &quot;center&quot; as const, margin: &quot;4px 0&quot;, lineHeight: &quot;1.6&quot; };
-const link = { color: &quot;#6b7280&quot;, textDecoration: &quot;underline&quot; };
-```
-
----
-
-## Template Examples
-
-### Welcome Email
-
-```tsx
-// emails/templates/welcome.tsx
-import { Button, Heading, Text } from &quot;@react-email/components&quot;;
-import { BaseLayout } from &quot;../components/layout/base-layout&quot;;
-
-interface WelcomeProps {
-  name: string;
-  confirmUrl: string;
-  trialDays?: number;
-}
-
-export default function Welcome({ name, confirmUrl, trialDays = 14 }: WelcomeProps) {
-  return (
-    &lt;BaseLayout preview={`Welcome, ${name}! Confirm your email to get started.`}&gt;
-      &lt;Heading className=&quot;email-heading&quot; style={h1}&gt;
-        Welcome to [Product], {name}
-      &lt;/Heading&gt;
-      &lt;Text className=&quot;email-text&quot; style={text}&gt;
-        You have {trialDays} days to explore everything -- no credit card required.
-        Confirm your email to activate your account:
-      &lt;/Text&gt;
-      &lt;Button href={confirmUrl} style={button}&gt;
-        Confirm Email Address
-      &lt;/Button&gt;
-      &lt;Text className=&quot;email-muted&quot; style={muted}&gt;
-        Button not working? Paste this link in your browser:{&quot; &quot;}
-        &lt;a href={confirmUrl} style={linkStyle}&gt;{confirmUrl}&lt;/a&gt;
-      &lt;/Text&gt;
-    &lt;/BaseLayout&gt;
-  );
-}
-
-const h1 = { fontSize: &quot;24px&quot;, fontWeight: &quot;700&quot;, color: &quot;#111827&quot;, margin: &quot;0 0 16px&quot;, lineHeight: &quot;1.3&quot; };
-const text = { fontSize: &quot;16px&quot;, lineHeight: &quot;1.6&quot;, color: &quot;#374151&quot;, margin: &quot;0 0 24px&quot; };
-const button = { backgroundColor: &quot;#4f46e5&quot;, color: &quot;#ffffff&quot;, borderRadius: &quot;6px&quot;, fontSize: &quot;16px&quot;, fontWeight: &quot;600&quot;, padding: &quot;12px 24px&quot;, textDecoration: &quot;none&quot;, display: &quot;inline-block&quot; };
-const muted = { fontSize: &quot;13px&quot;, color: &quot;#6b7280&quot;, marginTop: &quot;24px&quot;, lineHeight: &quot;1.5&quot; };
-const linkStyle = { color: &quot;#4f46e5&quot;, wordBreak: &quot;break-all&quot; as const };
-```
-
-### Invoice Email
-
-```tsx
-// emails/templates/invoice.tsx
-import { Row, Column, Section, Heading, Text, Hr, Button } from &quot;@react-email/components&quot;;
-import { BaseLayout } from &quot;../components/layout/base-layout&quot;;
-
-interface LineItem { description: string; amount: number; }
-
-interface InvoiceProps {
-  name: string;
-  invoiceNumber: string;
-  date: string;
-  dueDate: string;
-  items: LineItem[];
-  total: number;
-  currency?: string;
-  downloadUrl: string;
-}
-
-export default function Invoice({
-  name, invoiceNumber, date, dueDate, items,
-  total, currency = &quot;USD&quot;, downloadUrl,
-}: InvoiceProps) {
-  const fmt = new Intl.NumberFormat(&quot;en-US&quot;, { style: &quot;currency&quot;, currency });
-
-  return (
-    &lt;BaseLayout preview={`Invoice ${invoiceNumber} -- ${fmt.format(total / 100)}`}&gt;
-      &lt;Heading className=&quot;email-heading&quot; style={h1}&gt;
-        Invoice #{invoiceNumber}
-      &lt;/Heading&gt;
-      &lt;Text className=&quot;email-text&quot; style={text}&gt;Hi {name},&lt;/Text&gt;
-      &lt;Text className=&quot;email-text&quot; style={text}&gt;
-        Here is your invoice. Thank you for your business.
-      &lt;/Text&gt;
-
-      {/* Meta row */}
-      &lt;Section style={metaBox}&gt;
-        &lt;Row&gt;
-          &lt;Column&gt;
-            &lt;Text style={metaLabel}&gt;Invoice Date&lt;/Text&gt;
-            &lt;Text style={metaValue}&gt;{date}&lt;/Text&gt;
-          &lt;/Column&gt;
-          &lt;Column&gt;
-            &lt;Text style={metaLabel}&gt;Due Date&lt;/Text&gt;
-            &lt;Text style={metaValue}&gt;{dueDate}&lt;/Text&gt;
-          &lt;/Column&gt;
-          &lt;Column&gt;
-            &lt;Text style={metaLabel}&gt;Amount Due&lt;/Text&gt;
-            &lt;Text style={metaValueBold}&gt;{fmt.format(total / 100)}&lt;/Text&gt;
-          &lt;/Column&gt;
-        &lt;/Row&gt;
-      &lt;/Section&gt;
-
-      {/* Line items */}
-      {items.map((item, i) =&gt; (
-        &lt;Row key={i} style={i % 2 === 0 ? rowEven : rowOdd}&gt;
-          &lt;Column&gt;&lt;Text style={cell}&gt;{item.description}&lt;/Text&gt;&lt;/Column&gt;
-          &lt;Column&gt;&lt;Text style={cellRight}&gt;{fmt.format(item.amount / 100)}&lt;/Text&gt;&lt;/Column&gt;
-        &lt;/Row&gt;
-      ))}
-      &lt;Hr style={divider} /&gt;
-      &lt;Row&gt;
-        &lt;Column&gt;&lt;Text style={totalLabel}&gt;Total&lt;/Text&gt;&lt;/Column&gt;
-        &lt;Column&gt;&lt;Text style={totalValue}&gt;{fmt.format(total / 100)}&lt;/Text&gt;&lt;/Column&gt;
-      &lt;/Row&gt;
-
-      &lt;Button href={downloadUrl} style={button}&gt;
-        Download PDF
-      &lt;/Button&gt;
-    &lt;/BaseLayout&gt;
-  );
-}
-
-const h1 = { fontSize: &quot;24px&quot;, fontWeight: &quot;700&quot;, color: &quot;#111827&quot;, margin: &quot;0 0 16px&quot; };
-const text = { fontSize: &quot;15px&quot;, lineHeight: &quot;1.6&quot;, color: &quot;#374151&quot;, margin: &quot;0 0 12px&quot; };
-const metaBox = { backgroundColor: &quot;#f9fafb&quot;, borderRadius: &quot;8px&quot;, padding: &quot;16px&quot;, margin: &quot;16px 0&quot; };
-const metaLabel = { fontSize: &quot;11px&quot;, color: &quot;#6b7280&quot;, fontWeight: &quot;600&quot;, textTransform: &quot;uppercase&quot; as const, margin: &quot;0 0 4px&quot;, letterSpacing: &quot;0.05em&quot; };
-const metaValue = { fontSize: &quot;14px&quot;, color: &quot;#111827&quot;, margin: &quot;0&quot; };
-const metaValueBold = { fontSize: &quot;18px&quot;, fontWeight: &quot;700&quot;, color: &quot;#4f46e5&quot;, margin: &quot;0&quot; };
-const rowEven = { backgroundColor: &quot;#ffffff&quot; };
-const rowOdd = { backgroundColor: &quot;#f9fafb&quot; };
-const cell = { fontSize: &quot;14px&quot;, color: &quot;#374151&quot;, padding: &quot;10px 12px&quot; };
-const cellRight = { ...cell, textAlign: &quot;right&quot; as const };
-const divider = { borderColor: &quot;#e5e7eb&quot;, margin: &quot;8px 0&quot; };
-const totalLabel = { fontSize: &quot;16px&quot;, fontWeight: &quot;700&quot;, color: &quot;#111827&quot;, padding: &quot;8px 12px&quot; };
-const totalValue = { ...totalLabel, textAlign: &quot;right&quot; as const };
-const button = { backgroundColor: &quot;#4f46e5&quot;, color: &quot;#ffffff&quot;, borderRadius: &quot;6px&quot;, padding: &quot;12px 24px&quot;, fontSize: &quot;15px&quot;, fontWeight: &quot;600&quot;, textDecoration: &quot;none&quot;, display: &quot;inline-block&quot;, marginTop: &quot;16px&quot; };
-```
-
----
-
-## Multi-Provider Send Abstraction
-
-```typescript
-// emails/lib/send.ts
-import { render } from &quot;@react-email/render&quot;;
-
-interface EmailPayload {
-  to: string;
-  subject: string;
-  template: React.ReactElement;
-  tags?: Record&lt;string, string&gt;;
-}
-
-interface EmailProvider {
-  send(payload: { to: string; subject: string; html: string; text: string; tags?: Record&lt;string, string&gt; }): Promise&lt;{ id: string }&gt;;
-}
-
-// Provider factory
-function getProvider(): EmailProvider {
-  const provider = process.env.EMAIL_PROVIDER || &quot;resend&quot;;
-  switch (provider) {
-    case &quot;resend&quot;: return require(&quot;./providers/resend&quot;).default;
-    case &quot;sendgrid&quot;: return require(&quot;./providers/sendgrid&quot;).default;
-    case &quot;postmark&quot;: return require(&quot;./providers/postmark&quot;).default;
-    case &quot;ses&quot;: return require(&quot;./providers/ses&quot;).default;
-    default: throw new Error(`Unknown email provider: ${provider}`);
-  }
-}
-
-export async function sendEmail(payload: EmailPayload) {
-  const html = addTracking(render(payload.template), { campaign: payload.tags?.type || &quot;transactional&quot; });
-  const text = render(payload.template, { plainText: true });
-
-  return getProvider().send({
-    to: payload.to,
-    subject: payload.subject,
-    html,
-    text,
-    tags: payload.tags,
-  });
-}
-```
-
----
-
-## UTM Tracking Injection
-
-```typescript
-// emails/lib/tracking.ts
-interface TrackingConfig {
-  campaign: string;
-  source?: string;
-  medium?: string;
-}
-
-export function addTracking(html: string, config: TrackingConfig): string {
-  const params = new URLSearchParams({
-    utm_source: config.source || &quot;email&quot;,
-    utm_medium: config.medium || &quot;transactional&quot;,
-    utm_campaign: config.campaign,
-  }).toString();
-
-  // Add UTM to all internal links (skip unsubscribe and external)
-  return html.replace(
-    /href=&quot;(https?:\/\/(?:www\.)?yourdomain\.com[^&quot;]*?)&quot;/g,
-    (match, url) =&gt; {
-      const sep = url.includes(&quot;?&quot;) ? &quot;&amp;&quot; : &quot;?&quot;;
-      return `href=&quot;${url}${sep}${params}&quot;`;
-    }
-  );
-}
-```
-
----
-
-## i18n System
-
-```typescript
-// emails/i18n/types.ts
-export interface EmailStrings {
-  welcome: {
-    preview: (name: string) =&gt; string;
-    heading: (name: string) =&gt; string;
-    body: (days: number) =&gt; string;
-    cta: string;
-    fallbackLink: string;
-  };
-  invoice: {
-    preview: (number: string, amount: string) =&gt; string;
-    heading: (number: string) =&gt; string;
-    greeting: (name: string) =&gt; string;
-    downloadCta: string;
-  };
-  common: {
-    unsubscribe: string;
-    preferences: string;
-    privacy: string;
-  };
-}
-
-// emails/i18n/en.ts
-import type { EmailStrings } from &quot;./types&quot;;
-export const en: EmailStrings = {
-  welcome: {
-    preview: (name) =&gt; `Welcome, ${name}! Confirm your email to get started.`,
-    heading: (name) =&gt; `Welcome to [Product], ${name}`,
-    body: (days) =&gt; `You have ${days} days to explore everything -- no credit card required.`,
-    cta: &quot;Confirm Email Address&quot;,
-    fallbackLink: &quot;Button not working? Paste this link in your browser:&quot;,
-  },
-  // ... other templates
-};
-
-// emails/i18n/de.ts
-import type { EmailStrings } from &quot;./types&quot;;
-export const de: EmailStrings = {
-  welcome: {
-    preview: (name) =&gt; `Willkommen, ${name}! Bestaetigen Sie Ihre E-Mail.`,
-    heading: (name) =&gt; `Willkommen bei [Product], ${name}`,
-    body: (days) =&gt; `Sie haben ${days} Tage Zeit, alles zu erkunden -- keine Kreditkarte noetig.`,
-    cta: &quot;E-Mail-Adresse bestaetigen&quot;,
-    fallbackLink: &quot;Button funktioniert nicht? Fuegen Sie diesen Link in Ihren Browser ein:&quot;,
-  },
-  // ... other templates
-};
-```
+Project structure, the base layout component, welcome and invoice templates, the multi-provider send abstraction, UTM injection and the i18n system are in [references/template-code.md](references/template-code.md). Read it when scaffolding.
 
 ---
 
@@ -965,18 +586,13 @@ Test every template on these clients before production:
 
 ## Dev Workflow
 
-```bash
-# Start preview server with hot reload
-npx email dev --dir emails/templates --port 3001
+Commands depend on your own project scaffold, which this skill does not ship. Adapt the paths and addresses:
 
-# Export to static HTML (for testing with Litmus/Email on Acid)
-npx email export --dir emails/templates --outDir emails/dist
-
-# Send test email
-npx tsx emails/lib/send-test.ts --template welcome --to test@example.com
-
-# Validate HTML
-npx email lint --dir emails/templates
+```text
+# Preview with hot reload (React Email project):   npx email dev --dir &lt;your templates dir&gt; --port 3001
+# Export to static HTML for Litmus/Email on Acid:  npx email export --dir &lt;your templates dir&gt; --outDir &lt;out dir&gt;
+# Send a test:   your own send script, to an inbox you control
+# Validate the exported HTML with this skill:  python3 scripts/template_validator.py &lt;out dir&gt;/welcome.html
 ```
 
 ---
@@ -990,7 +606,7 @@ npx email lint --dir emails/templates
 | Missing plain text version | Lower deliverability score | Always generate plain text with `render(template, { plainText: true })` |
 | Same domain for transactional + marketing | Marketing complaints tank transactional delivery | Separate sending domains/subdomains |
 | Skipping email warm-up | Emails go to spam | Start low, increase gradually over 2-4 weeks |
-| Dark mode ignoring | Unreadable emails for 30%+ of users | Add `prefers-color-scheme: dark` media queries with `!important` |
+| Dark mode ignoring | Unreadable emails for readers who use a dark theme | Add `prefers-color-scheme: dark` media queries with `!important` |
 
 ---
 
@@ -1024,7 +640,7 @@ npx email lint --dir emails/templates
 - Template renders correctly on Gmail, Apple Mail, and Outlook (Windows)
 - HTML under 80KB (well under Gmail&#x27;s 102KB clip threshold)
 - Text-to-image ratio above 60%
-- Dark mode tested and readable for 30%+ of users
+- Dark mode tested and readable in Apple Mail, Gmail and Outlook
 - All images have alt text and explicit width/height dimensions
 - One-click unsubscribe (RFC 8058) implemented in all templates
 - Separate sending domains for transactional vs. marketing email
@@ -1039,31 +655,47 @@ npx email lint --dir emails/templates
 
 ---
 
+---
+
 ## Python Automation Tools
 
-### 1. Spam Score Checker (`scripts/spam_score_checker.py`)
-Analyzes email HTML for spam risk: text-to-image ratio, link density, spam words, unsubscribe presence, HTML structure.
+Three checkers read a rendered email HTML file (not React/MJML source; render first with `email export` or `mjml`). All take a file path (or `--input`, or `-` for stdin) and `--format text|json` (`--json` is a legacy alias). `scripts/emailkit.py` is a shared helper, not a command.
+
+| Tool | Checks |
+|------|--------|
+| `scripts/spam_score_checker.py` | unsubscribe, postal address, preheader, shorteners, alt text, image-heavy mail, trigger phrases, unbalanced tags |
+| `scripts/template_validator.py` | doctype/lang/viewport/charset, flex/grid/calc/CSS variables, table layout, inline styles, media queries, 600px width, dark mode |
+| `scripts/render_size_analyzer.py` | HTML size vs Gmail&#x27;s ~102 KB clip, base64 images, comments, whitespace; `--dir` for a folder |
 
 ```bash
-python scripts/spam_score_checker.py template.html
-python scripts/spam_score_checker.py template.html --json
+python3 scripts/spam_score_checker.py assets/flawed_email.html
+python3 scripts/template_validator.py assets/sample_email.html --format json
+python3 scripts/render_size_analyzer.py --dir assets/size_demo
 ```
 
-### 2. Template Validator (`scripts/template_validator.py`)
-Validates email templates for client compatibility (Outlook, Gmail), accessibility, responsive design, and inline styles.
+Real output (excerpt, `spam_score_checker.py assets/flawed_email.html`):
 
-```bash
-python scripts/template_validator.py template.html
-python scripts/template_validator.py template.html --json
+```text
+spam_score_checker: FIX 14 issues
+Read: bytes=980; words=20; images=1; links=1
+
+1. [error] missing-unsubscribe
+   found: no unsubscribe or preference link in the HTML
+   limit: at least 1 visible unsubscribe link (CAN-SPAM Act; Google/Yahoo bulk-sender requirements, 2024)
+   fix:   add &lt;a href=&quot;{{unsubscribe_url}}&quot;&gt;Unsubscribe&lt;/a&gt; to the footer and send the List-Unsubscribe ...
 ```
 
-### 3. Render Size Analyzer (`scripts/render_size_analyzer.py`)
-Analyzes template file size, estimates render weight, and checks against Gmail&#x27;s 102KB clip threshold with detailed breakdown.
+There is no numeric score: each tool lists findings that quote the template, state the limit and source (or &quot;heuristic&quot;), and give a fix. The three highest-impact fixes are repeated as next actions. The final line is the verdict (`PASS` or `FIX n issues`).
 
-```bash
-python scripts/render_size_analyzer.py template.html
-python scripts/render_size_analyzer.py --dir templates/ --json
-```
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | no findings |
+| 1 | findings to fix |
+| 2 | unusable input: file missing, empty, not UTF-8, or plain text with no HTML tags (one-line `BLOCKED:` message on stderr) |
+
+Samples: `assets/sample_email.html` (exit 0), `assets/flawed_email.html` (exit 1), `assets/malformed_email.html` (exit 2); runs are declared in `assets/contract.json`.
 
 ---
 
@@ -1091,7 +723,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Email Template Builder&quot;**
-   - Description: &quot;Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email design systems, or debugging deliverability.&quot;
+   - Description: &quot;Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when setting up transactional email, building an email design system, or debugging deliverability of an HTML email file.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1155,390 +787,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Project Structure
+## Code Reference
 
-```
-emails/
-├── components/
-│   ├── layout/
-│   │   ├── base-layout.tsx          # Shared wrapper: header, footer, styles
-│   │   ├── button.tsx               # CTA button component
-│   │   └── divider.tsx              # Styled horizontal rule
-│   ├── blocks/
-│   │   ├── hero.tsx                 # Hero section with heading + text
-│   │   ├── feature-row.tsx          # Icon + text feature highlight
-│   │   ├── testimonial.tsx          # Quote + attribution
-│   │   └── pricing-table.tsx        # Plan comparison
-├── templates/
-│   ├── welcome.tsx                  # Welcome / confirm email
-│   ├── password-reset.tsx           # Password reset link
-│   ├── invoice.tsx                  # Payment receipt / invoice
-│   ├── trial-expiring.tsx           # Trial expiration warning
-│   ├── weekly-digest.tsx            # Activity summary
-│   └── team-invite.tsx              # Team invitation
-├── lib/
-│   ├── send.ts                      # Unified send function
-│   ├── providers/
-│   │   ├── resend.ts                # Resend adapter
-│   │   ├── sendgrid.ts              # SendGrid adapter
-│   │   ├── postmark.ts              # Postmark adapter
-│   │   └── ses.ts                   # AWS SES adapter
-│   ├── tracking.ts                  # UTM parameter injection
-│   └── render.ts                    # Template rendering
-├── i18n/
-│   ├── en.ts                        # English strings
-│   ├── de.ts                        # German strings
-│   └── types.ts                     # Typed translation keys
-└── package.json
-```
-
----
-
-## Base Layout Component
-
-```tsx
-// emails/components/layout/base-layout.tsx
-import {
-  Body, Container, Head, Html, Img, Preview,
-  Section, Text, Hr, Font
-} from &quot;@react-email/components&quot;;
-
-interface BaseLayoutProps {
-  preview: string;
-  locale?: string;
-  children: React.ReactNode;
-}
-
-export function BaseLayout({ preview, locale = &quot;en&quot;, children }: BaseLayoutProps) {
-  return (
-    &lt;Html lang={locale}&gt;
-      &lt;Head&gt;
-        &lt;Font
-          fontFamily=&quot;Inter&quot;
-          fallbackFontFamily=&quot;Arial&quot;
-          webFont={{
-            url: &quot;https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfAZ9hiJ-Ek-_EeA.woff2&quot;,
-            format: &quot;woff2&quot;,
-          }}
-          fontWeight={400}
-          fontStyle=&quot;normal&quot;
-        /&gt;
-        &lt;style&gt;{`
-          @media (prefers-color-scheme: dark) {
-            .email-body { background-color: #111827 !important; }
-            .email-container { background-color: #1f2937 !important; }
-            .email-text { color: #e5e7eb !important; }
-            .email-heading { color: #f9fafb !important; }
-            .email-muted { color: #9ca3af !important; }
-          }
-          @media only screen and (max-width: 600px) {
-            .email-container { width: 100% !important; padding: 16px !important; }
-          }
-        `}&lt;/style&gt;
-      &lt;/Head&gt;
-      &lt;Preview&gt;{preview}&lt;/Preview&gt;
-      &lt;Body className=&quot;email-body&quot; style={body}&gt;
-        &lt;Container className=&quot;email-container&quot; style={container}&gt;
-          &lt;Section style={header}&gt;
-            &lt;Img
-              src={`${process.env.ASSET_URL}/logo.png`}
-              width={120} height={36} alt=&quot;[Product]&quot;
-            /&gt;
-          &lt;/Section&gt;
-          &lt;Section style={content}&gt;{children}&lt;/Section&gt;
-          &lt;Hr className=&quot;email-muted&quot; style={divider} /&gt;
-          &lt;Section style={footer}&gt;
-            &lt;Text className=&quot;email-muted&quot; style={footerText}&gt;
-              [Company] Inc. - [Address]
-            &lt;/Text&gt;
-            &lt;Text className=&quot;email-muted&quot; style={footerText}&gt;
-              &lt;a href=&quot;{{unsubscribe_url}}&quot; style={link}&gt;Unsubscribe&lt;/a&gt;
-              {&quot; | &quot;}
-              &lt;a href=&quot;{{preferences_url}}&quot; style={link}&gt;Email Preferences&lt;/a&gt;
-              {&quot; | &quot;}
-              &lt;a href=&quot;{{privacy_url}}&quot; style={link}&gt;Privacy Policy&lt;/a&gt;
-            &lt;/Text&gt;
-          &lt;/Section&gt;
-        &lt;/Container&gt;
-      &lt;/Body&gt;
-    &lt;/Html&gt;
-  );
-}
-
-// Styles (inline for email client compatibility)
-const body = { backgroundColor: &quot;#f3f4f6&quot;, fontFamily: &quot;Inter, Arial, sans-serif&quot;, margin: 0, padding: &quot;40px 0&quot; };
-const container = { maxWidth: &quot;600px&quot;, margin: &quot;0 auto&quot;, backgroundColor: &quot;#ffffff&quot;, borderRadius: &quot;8px&quot;, overflow: &quot;hidden&quot; };
-const header = { padding: &quot;24px 32px&quot;, borderBottom: &quot;1px solid #e5e7eb&quot; };
-const content = { padding: &quot;32px&quot; };
-const divider = { borderColor: &quot;#e5e7eb&quot;, margin: &quot;0 32px&quot; };
-const footer = { padding: &quot;24px 32px&quot; };
-const footerText = { fontSize: &quot;12px&quot;, color: &quot;#6b7280&quot;, textAlign: &quot;center&quot; as const, margin: &quot;4px 0&quot;, lineHeight: &quot;1.6&quot; };
-const link = { color: &quot;#6b7280&quot;, textDecoration: &quot;underline&quot; };
-```
-
----
-
-## Template Examples
-
-### Welcome Email
-
-```tsx
-// emails/templates/welcome.tsx
-import { Button, Heading, Text } from &quot;@react-email/components&quot;;
-import { BaseLayout } from &quot;../components/layout/base-layout&quot;;
-
-interface WelcomeProps {
-  name: string;
-  confirmUrl: string;
-  trialDays?: number;
-}
-
-export default function Welcome({ name, confirmUrl, trialDays = 14 }: WelcomeProps) {
-  return (
-    &lt;BaseLayout preview={`Welcome, ${name}! Confirm your email to get started.`}&gt;
-      &lt;Heading className=&quot;email-heading&quot; style={h1}&gt;
-        Welcome to [Product], {name}
-      &lt;/Heading&gt;
-      &lt;Text className=&quot;email-text&quot; style={text}&gt;
-        You have {trialDays} days to explore everything -- no credit card required.
-        Confirm your email to activate your account:
-      &lt;/Text&gt;
-      &lt;Button href={confirmUrl} style={button}&gt;
-        Confirm Email Address
-      &lt;/Button&gt;
-      &lt;Text className=&quot;email-muted&quot; style={muted}&gt;
-        Button not working? Paste this link in your browser:{&quot; &quot;}
-        &lt;a href={confirmUrl} style={linkStyle}&gt;{confirmUrl}&lt;/a&gt;
-      &lt;/Text&gt;
-    &lt;/BaseLayout&gt;
-  );
-}
-
-const h1 = { fontSize: &quot;24px&quot;, fontWeight: &quot;700&quot;, color: &quot;#111827&quot;, margin: &quot;0 0 16px&quot;, lineHeight: &quot;1.3&quot; };
-const text = { fontSize: &quot;16px&quot;, lineHeight: &quot;1.6&quot;, color: &quot;#374151&quot;, margin: &quot;0 0 24px&quot; };
-const button = { backgroundColor: &quot;#4f46e5&quot;, color: &quot;#ffffff&quot;, borderRadius: &quot;6px&quot;, fontSize: &quot;16px&quot;, fontWeight: &quot;600&quot;, padding: &quot;12px 24px&quot;, textDecoration: &quot;none&quot;, display: &quot;inline-block&quot; };
-const muted = { fontSize: &quot;13px&quot;, color: &quot;#6b7280&quot;, marginTop: &quot;24px&quot;, lineHeight: &quot;1.5&quot; };
-const linkStyle = { color: &quot;#4f46e5&quot;, wordBreak: &quot;break-all&quot; as const };
-```
-
-### Invoice Email
-
-```tsx
-// emails/templates/invoice.tsx
-import { Row, Column, Section, Heading, Text, Hr, Button } from &quot;@react-email/components&quot;;
-import { BaseLayout } from &quot;../components/layout/base-layout&quot;;
-
-interface LineItem { description: string; amount: number; }
-
-interface InvoiceProps {
-  name: string;
-  invoiceNumber: string;
-  date: string;
-  dueDate: string;
-  items: LineItem[];
-  total: number;
-  currency?: string;
-  downloadUrl: string;
-}
-
-export default function Invoice({
-  name, invoiceNumber, date, dueDate, items,
-  total, currency = &quot;USD&quot;, downloadUrl,
-}: InvoiceProps) {
-  const fmt = new Intl.NumberFormat(&quot;en-US&quot;, { style: &quot;currency&quot;, currency });
-
-  return (
-    &lt;BaseLayout preview={`Invoice ${invoiceNumber} -- ${fmt.format(total / 100)}`}&gt;
-      &lt;Heading className=&quot;email-heading&quot; style={h1}&gt;
-        Invoice #{invoiceNumber}
-      &lt;/Heading&gt;
-      &lt;Text className=&quot;email-text&quot; style={text}&gt;Hi {name},&lt;/Text&gt;
-      &lt;Text className=&quot;email-text&quot; style={text}&gt;
-        Here is your invoice. Thank you for your business.
-      &lt;/Text&gt;
-
-      {/* Meta row */}
-      &lt;Section style={metaBox}&gt;
-        &lt;Row&gt;
-          &lt;Column&gt;
-            &lt;Text style={metaLabel}&gt;Invoice Date&lt;/Text&gt;
-            &lt;Text style={metaValue}&gt;{date}&lt;/Text&gt;
-          &lt;/Column&gt;
-          &lt;Column&gt;
-            &lt;Text style={metaLabel}&gt;Due Date&lt;/Text&gt;
-            &lt;Text style={metaValue}&gt;{dueDate}&lt;/Text&gt;
-          &lt;/Column&gt;
-          &lt;Column&gt;
-            &lt;Text style={metaLabel}&gt;Amount Due&lt;/Text&gt;
-            &lt;Text style={metaValueBold}&gt;{fmt.format(total / 100)}&lt;/Text&gt;
-          &lt;/Column&gt;
-        &lt;/Row&gt;
-      &lt;/Section&gt;
-
-      {/* Line items */}
-      {items.map((item, i) =&gt; (
-        &lt;Row key={i} style={i % 2 === 0 ? rowEven : rowOdd}&gt;
-          &lt;Column&gt;&lt;Text style={cell}&gt;{item.description}&lt;/Text&gt;&lt;/Column&gt;
-          &lt;Column&gt;&lt;Text style={cellRight}&gt;{fmt.format(item.amount / 100)}&lt;/Text&gt;&lt;/Column&gt;
-        &lt;/Row&gt;
-      ))}
-      &lt;Hr style={divider} /&gt;
-      &lt;Row&gt;
-        &lt;Column&gt;&lt;Text style={totalLabel}&gt;Total&lt;/Text&gt;&lt;/Column&gt;
-        &lt;Column&gt;&lt;Text style={totalValue}&gt;{fmt.format(total / 100)}&lt;/Text&gt;&lt;/Column&gt;
-      &lt;/Row&gt;
-
-      &lt;Button href={downloadUrl} style={button}&gt;
-        Download PDF
-      &lt;/Button&gt;
-    &lt;/BaseLayout&gt;
-  );
-}
-
-const h1 = { fontSize: &quot;24px&quot;, fontWeight: &quot;700&quot;, color: &quot;#111827&quot;, margin: &quot;0 0 16px&quot; };
-const text = { fontSize: &quot;15px&quot;, lineHeight: &quot;1.6&quot;, color: &quot;#374151&quot;, margin: &quot;0 0 12px&quot; };
-const metaBox = { backgroundColor: &quot;#f9fafb&quot;, borderRadius: &quot;8px&quot;, padding: &quot;16px&quot;, margin: &quot;16px 0&quot; };
-const metaLabel = { fontSize: &quot;11px&quot;, color: &quot;#6b7280&quot;, fontWeight: &quot;600&quot;, textTransform: &quot;uppercase&quot; as const, margin: &quot;0 0 4px&quot;, letterSpacing: &quot;0.05em&quot; };
-const metaValue = { fontSize: &quot;14px&quot;, color: &quot;#111827&quot;, margin: &quot;0&quot; };
-const metaValueBold = { fontSize: &quot;18px&quot;, fontWeight: &quot;700&quot;, color: &quot;#4f46e5&quot;, margin: &quot;0&quot; };
-const rowEven = { backgroundColor: &quot;#ffffff&quot; };
-const rowOdd = { backgroundColor: &quot;#f9fafb&quot; };
-const cell = { fontSize: &quot;14px&quot;, color: &quot;#374151&quot;, padding: &quot;10px 12px&quot; };
-const cellRight = { ...cell, textAlign: &quot;right&quot; as const };
-const divider = { borderColor: &quot;#e5e7eb&quot;, margin: &quot;8px 0&quot; };
-const totalLabel = { fontSize: &quot;16px&quot;, fontWeight: &quot;700&quot;, color: &quot;#111827&quot;, padding: &quot;8px 12px&quot; };
-const totalValue = { ...totalLabel, textAlign: &quot;right&quot; as const };
-const button = { backgroundColor: &quot;#4f46e5&quot;, color: &quot;#ffffff&quot;, borderRadius: &quot;6px&quot;, padding: &quot;12px 24px&quot;, fontSize: &quot;15px&quot;, fontWeight: &quot;600&quot;, textDecoration: &quot;none&quot;, display: &quot;inline-block&quot;, marginTop: &quot;16px&quot; };
-```
-
----
-
-## Multi-Provider Send Abstraction
-
-```typescript
-// emails/lib/send.ts
-import { render } from &quot;@react-email/render&quot;;
-
-interface EmailPayload {
-  to: string;
-  subject: string;
-  template: React.ReactElement;
-  tags?: Record&lt;string, string&gt;;
-}
-
-interface EmailProvider {
-  send(payload: { to: string; subject: string; html: string; text: string; tags?: Record&lt;string, string&gt; }): Promise&lt;{ id: string }&gt;;
-}
-
-// Provider factory
-function getProvider(): EmailProvider {
-  const provider = process.env.EMAIL_PROVIDER || &quot;resend&quot;;
-  switch (provider) {
-    case &quot;resend&quot;: return require(&quot;./providers/resend&quot;).default;
-    case &quot;sendgrid&quot;: return require(&quot;./providers/sendgrid&quot;).default;
-    case &quot;postmark&quot;: return require(&quot;./providers/postmark&quot;).default;
-    case &quot;ses&quot;: return require(&quot;./providers/ses&quot;).default;
-    default: throw new Error(`Unknown email provider: ${provider}`);
-  }
-}
-
-export async function sendEmail(payload: EmailPayload) {
-  const html = addTracking(render(payload.template), { campaign: payload.tags?.type || &quot;transactional&quot; });
-  const text = render(payload.template, { plainText: true });
-
-  return getProvider().send({
-    to: payload.to,
-    subject: payload.subject,
-    html,
-    text,
-    tags: payload.tags,
-  });
-}
-```
-
----
-
-## UTM Tracking Injection
-
-```typescript
-// emails/lib/tracking.ts
-interface TrackingConfig {
-  campaign: string;
-  source?: string;
-  medium?: string;
-}
-
-export function addTracking(html: string, config: TrackingConfig): string {
-  const params = new URLSearchParams({
-    utm_source: config.source || &quot;email&quot;,
-    utm_medium: config.medium || &quot;transactional&quot;,
-    utm_campaign: config.campaign,
-  }).toString();
-
-  // Add UTM to all internal links (skip unsubscribe and external)
-  return html.replace(
-    /href=&quot;(https?:\/\/(?:www\.)?yourdomain\.com[^&quot;]*?)&quot;/g,
-    (match, url) =&gt; {
-      const sep = url.includes(&quot;?&quot;) ? &quot;&amp;&quot; : &quot;?&quot;;
-      return `href=&quot;${url}${sep}${params}&quot;`;
-    }
-  );
-}
-```
-
----
-
-## i18n System
-
-```typescript
-// emails/i18n/types.ts
-export interface EmailStrings {
-  welcome: {
-    preview: (name: string) =&gt; string;
-    heading: (name: string) =&gt; string;
-    body: (days: number) =&gt; string;
-    cta: string;
-    fallbackLink: string;
-  };
-  invoice: {
-    preview: (number: string, amount: string) =&gt; string;
-    heading: (number: string) =&gt; string;
-    greeting: (name: string) =&gt; string;
-    downloadCta: string;
-  };
-  common: {
-    unsubscribe: string;
-    preferences: string;
-    privacy: string;
-  };
-}
-
-// emails/i18n/en.ts
-import type { EmailStrings } from &quot;./types&quot;;
-export const en: EmailStrings = {
-  welcome: {
-    preview: (name) =&gt; `Welcome, ${name}! Confirm your email to get started.`,
-    heading: (name) =&gt; `Welcome to [Product], ${name}`,
-    body: (days) =&gt; `You have ${days} days to explore everything -- no credit card required.`,
-    cta: &quot;Confirm Email Address&quot;,
-    fallbackLink: &quot;Button not working? Paste this link in your browser:&quot;,
-  },
-  // ... other templates
-};
-
-// emails/i18n/de.ts
-import type { EmailStrings } from &quot;./types&quot;;
-export const de: EmailStrings = {
-  welcome: {
-    preview: (name) =&gt; `Willkommen, ${name}! Bestaetigen Sie Ihre E-Mail.`,
-    heading: (name) =&gt; `Willkommen bei [Product], ${name}`,
-    body: (days) =&gt; `Sie haben ${days} Tage Zeit, alles zu erkunden -- keine Kreditkarte noetig.`,
-    cta: &quot;E-Mail-Adresse bestaetigen&quot;,
-    fallbackLink: &quot;Button funktioniert nicht? Fuegen Sie diesen Link in Ihren Browser ein:&quot;,
-  },
-  // ... other templates
-};
-```
+Project structure, the base layout component, welcome and invoice templates, the multi-provider send abstraction, UTM injection and the i18n system are in [references/template-code.md](references/template-code.md). Read it when scaffolding.
 
 ---
 
@@ -1604,18 +855,13 @@ Test every template on these clients before production:
 
 ## Dev Workflow
 
-```bash
-# Start preview server with hot reload
-npx email dev --dir emails/templates --port 3001
+Commands depend on your own project scaffold, which this skill does not ship. Adapt the paths and addresses:
 
-# Export to static HTML (for testing with Litmus/Email on Acid)
-npx email export --dir emails/templates --outDir emails/dist
-
-# Send test email
-npx tsx emails/lib/send-test.ts --template welcome --to test@example.com
-
-# Validate HTML
-npx email lint --dir emails/templates
+```text
+# Preview with hot reload (React Email project):   npx email dev --dir &lt;your templates dir&gt; --port 3001
+# Export to static HTML for Litmus/Email on Acid:  npx email export --dir &lt;your templates dir&gt; --outDir &lt;out dir&gt;
+# Send a test:   your own send script, to an inbox you control
+# Validate the exported HTML with this skill:  python3 scripts/template_validator.py &lt;out dir&gt;/welcome.html
 ```
 
 ---
@@ -1629,7 +875,7 @@ npx email lint --dir emails/templates
 | Missing plain text version | Lower deliverability score | Always generate plain text with `render(template, { plainText: true })` |
 | Same domain for transactional + marketing | Marketing complaints tank transactional delivery | Separate sending domains/subdomains |
 | Skipping email warm-up | Emails go to spam | Start low, increase gradually over 2-4 weeks |
-| Dark mode ignoring | Unreadable emails for 30%+ of users | Add `prefers-color-scheme: dark` media queries with `!important` |
+| Dark mode ignoring | Unreadable emails for readers who use a dark theme | Add `prefers-color-scheme: dark` media queries with `!important` |
 
 ---
 
@@ -1663,7 +909,7 @@ npx email lint --dir emails/templates
 - Template renders correctly on Gmail, Apple Mail, and Outlook (Windows)
 - HTML under 80KB (well under Gmail&#x27;s 102KB clip threshold)
 - Text-to-image ratio above 60%
-- Dark mode tested and readable for 30%+ of users
+- Dark mode tested and readable in Apple Mail, Gmail and Outlook
 - All images have alt text and explicit width/height dimensions
 - One-click unsubscribe (RFC 8058) implemented in all templates
 - Separate sending domains for transactional vs. marketing email
@@ -1678,31 +924,47 @@ npx email lint --dir emails/templates
 
 ---
 
+---
+
 ## Python Automation Tools
 
-### 1. Spam Score Checker (`scripts/spam_score_checker.py`)
-Analyzes email HTML for spam risk: text-to-image ratio, link density, spam words, unsubscribe presence, HTML structure.
+Three checkers read a rendered email HTML file (not React/MJML source; render first with `email export` or `mjml`). All take a file path (or `--input`, or `-` for stdin) and `--format text|json` (`--json` is a legacy alias). `scripts/emailkit.py` is a shared helper, not a command.
+
+| Tool | Checks |
+|------|--------|
+| `scripts/spam_score_checker.py` | unsubscribe, postal address, preheader, shorteners, alt text, image-heavy mail, trigger phrases, unbalanced tags |
+| `scripts/template_validator.py` | doctype/lang/viewport/charset, flex/grid/calc/CSS variables, table layout, inline styles, media queries, 600px width, dark mode |
+| `scripts/render_size_analyzer.py` | HTML size vs Gmail&#x27;s ~102 KB clip, base64 images, comments, whitespace; `--dir` for a folder |
 
 ```bash
-python scripts/spam_score_checker.py template.html
-python scripts/spam_score_checker.py template.html --json
+python3 scripts/spam_score_checker.py assets/flawed_email.html
+python3 scripts/template_validator.py assets/sample_email.html --format json
+python3 scripts/render_size_analyzer.py --dir assets/size_demo
 ```
 
-### 2. Template Validator (`scripts/template_validator.py`)
-Validates email templates for client compatibility (Outlook, Gmail), accessibility, responsive design, and inline styles.
+Real output (excerpt, `spam_score_checker.py assets/flawed_email.html`):
 
-```bash
-python scripts/template_validator.py template.html
-python scripts/template_validator.py template.html --json
+```text
+spam_score_checker: FIX 14 issues
+Read: bytes=980; words=20; images=1; links=1
+
+1. [error] missing-unsubscribe
+   found: no unsubscribe or preference link in the HTML
+   limit: at least 1 visible unsubscribe link (CAN-SPAM Act; Google/Yahoo bulk-sender requirements, 2024)
+   fix:   add &lt;a href=&quot;{{unsubscribe_url}}&quot;&gt;Unsubscribe&lt;/a&gt; to the footer and send the List-Unsubscribe ...
 ```
 
-### 3. Render Size Analyzer (`scripts/render_size_analyzer.py`)
-Analyzes template file size, estimates render weight, and checks against Gmail&#x27;s 102KB clip threshold with detailed breakdown.
+There is no numeric score: each tool lists findings that quote the template, state the limit and source (or &quot;heuristic&quot;), and give a fix. The three highest-impact fixes are repeated as next actions. The final line is the verdict (`PASS` or `FIX n issues`).
 
-```bash
-python scripts/render_size_analyzer.py template.html
-python scripts/render_size_analyzer.py --dir templates/ --json
-```
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | no findings |
+| 1 | findings to fix |
+| 2 | unusable input: file missing, empty, not UTF-8, or plain text with no HTML tags (one-line `BLOCKED:` message on stderr) |
+
+Samples: `assets/sample_email.html` (exit 0), `assets/flawed_email.html` (exit 1), `assets/malformed_email.html` (exit 2); runs are declared in `assets/contract.json`.
 
 ---
 
@@ -1730,7 +992,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Email Template Builder&quot;**
-   - Description: &quot;Build email template systems with React Email or MJML: responsive layouts, dark mode, multi-provider sending, and spam score optimization. Use when setting up transactional email, building email design systems, or debugging deliverability.&quot;
+   - Description: &quot;Build email template systems with React Email or MJML (responsive layouts, dark mode, multi-provider sending) and check rendered HTML for spam risk, client compatibility and Gmail clipping. Use when setting up transactional email, building an email design system, or debugging deliverability of an HTML email file.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1791,7 +1053,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python marketing/email-template-builder/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and analyze A/B tests: sample size, test duration, and statistical significance for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy,...</p></a></div>
+  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/marketing/email-template-builder/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

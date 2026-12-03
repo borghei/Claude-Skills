@@ -23,7 +23,7 @@ For board, investor, sales, and conference decks before sending or presenting.
 | No leftover hidden slides | `hidden_slide_count = 0` | [ ] |
 | Speaker-notes coverage adequate | `notes_coverage_pct` ≥ target | [ ] |
 | Words-per-slide max within target | `words_per_slide_max` ≤ rubric target | [ ] |
-| Animation count within target | `animations_total` ≤ 100 | [ ] |
+| Animation count within target | `animation_effects_total` within the purpose cap | [ ] |
 | Brand theme applied | `theme` matches brand template | [ ] |
 | Embedded media plays | manual check | [ ] |
 

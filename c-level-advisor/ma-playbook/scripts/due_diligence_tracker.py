@@ -1,289 +1,278 @@
 #!/usr/bin/env python3
-"""Due Diligence Tracker - Track DD items across 8 domains with priority and red flags.
+"""Due Diligence Tracker: audit an M&A due-diligence tracker file across 8 domains.
 
-Manage due diligence items for M&A transactions across financial, technical, legal,
-people, market, customers, product, and security domains. Tracks status, priority,
-and surfaces red flags.
+Commands:
+  report FILE   judge the tracker: red flags, open Priority-1 items, uncovered domains
+  list FILE     list items (filter by --domain / --priority)
+  init          write a standard 25-item tracker (--store FILE, or stdout without it)
+  add / update  edit a tracker file (--store FILE is required; nothing is written elsewhere)
 
-Usage:
-    python due_diligence_tracker.py add --domain financial --item "Revenue recognition audit" --priority 1
-    python due_diligence_tracker.py list --domain technical
-    python due_diligence_tracker.py report --json
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
-
 import argparse
 import json
 import os
 import sys
 from datetime import datetime
 
-DEFAULT_STORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dd_data.json")
-
 DOMAINS = {
-    "financial": {"name": "Financial", "owner": "CFO", "key_questions": ["Revenue quality?", "Customer concentration?", "Burn rate?", "Deferred revenue?"], "red_flags": ["> 30% from 1 customer", "Declining margins", "Hidden liabilities", "Aggressive revenue recognition"]},
-    "technical": {"name": "Technical", "owner": "CTO", "key_questions": ["Code quality?", "Tech debt?", "Architecture fit?", "Security posture?"], "red_flags": ["Monolith with no tests", "No CI/CD", "Critical security gaps", "Key person dependency"]},
-    "legal": {"name": "Legal", "owner": "Legal Counsel", "key_questions": ["IP ownership?", "Pending litigation?", "Contract assignability?"], "red_flags": ["Key IP owned by individuals", "Active lawsuits", "Non-assignable contracts"]},
-    "people": {"name": "People", "owner": "CHRO", "key_questions": ["Key person risk?", "Culture fit?", "Retention likelihood?"], "red_flags": ["Founders with no lockup", "Team wants to leave", "Culture mismatch"]},
-    "market": {"name": "Market", "owner": "CEO/CPO", "key_questions": ["Market position?", "Competitive threats?", "Customer satisfaction?"], "red_flags": ["Declining market share", "Commoditizing market", "Low NPS"]},
-    "customers": {"name": "Customers", "owner": "CRO/CPO", "key_questions": ["Churn rate?", "NPS?", "Contract terms?", "Expansion potential?"], "red_flags": ["High churn", "Short contracts", "Declining usage"]},
-    "product": {"name": "Product", "owner": "CPO", "key_questions": ["PMF evidence?", "Roadmap alignment?", "Technical overlap?"], "red_flags": ["No retention data", "Divergent roadmap", "Redundant technology"]},
-    "security": {"name": "Security", "owner": "CISO", "key_questions": ["Compliance status?", "Incident history?", "Data practices?"], "red_flags": ["No SOC 2", "History of breaches", "Poor data handling"]}
+    "financial": "CFO", "technical": "CTO", "legal": "Legal Counsel", "people": "CHRO",
+    "market": "CEO/CPO", "customers": "CRO/CPO", "product": "CPO", "security": "CISO",
 }
-
-PRIORITIES = {1: "Deal-breaker (Week 1-2)", 2: "Valuation impact (Week 2-4)", 3: "Integration planning (Week 3-6)", 4: "Post-close optimization (Week 4-8)"}
+PRIORITIES = {1: "Deal-breaker (Week 1-2)", 2: "Valuation impact (Week 2-4)",
+              3: "Integration planning (Week 3-6)", 4: "Post-close optimization (Week 4-8)"}
 STATUSES = ["not-started", "in-progress", "complete", "red-flag", "clear"]
+DONE = ("complete", "clear")
+
+STANDARD_ITEMS = [
+    ("financial", "Revenue recognition verification", 1), ("financial", "Customer concentration analysis", 1),
+    ("financial", "Cash position and burn rate verification", 1), ("financial", "Liability inventory (known and contingent)", 1),
+    ("financial", "Cohort retention analysis", 2), ("technical", "Code quality and architecture review", 2),
+    ("technical", "Tech debt assessment", 2), ("technical", "Security posture evaluation", 1),
+    ("technical", "CI/CD and deployment practices", 3), ("legal", "IP ownership verification", 1),
+    ("legal", "Pending litigation review", 1), ("legal", "Contract assignability assessment", 2),
+    ("legal", "Employee agreement review", 2), ("people", "Key person risk assessment", 1),
+    ("people", "Culture compatibility evaluation", 3), ("people", "Retention plan for critical talent", 2),
+    ("people", "Org structure and compensation review", 3), ("market", "Market position assessment", 2),
+    ("market", "Competitive landscape analysis", 2), ("customers", "Churn rate and NPS verification", 2),
+    ("customers", "Contract terms review", 2), ("product", "PMF evidence review", 2),
+    ("product", "Roadmap alignment assessment", 3), ("security", "Compliance certification status", 2),
+    ("security", "Incident history review", 2),
+]
 
 
-def load_data(store_path):
-    if os.path.exists(store_path):
-        with open(store_path, "r") as f:
-            return json.load(f)
-    return {"items": [], "next_id": 1, "deal_name": "", "created": datetime.now().strftime("%Y-%m-%d")}
+class Bad(Exception):
+    pass
 
 
-def save_data(data, store_path):
-    with open(store_path, "w") as f:
+def today():
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def load(path):
+    if not os.path.isfile(path):
+        raise Bad(f"file not found: {path}")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (ValueError, OSError) as e:
+        raise Bad(f"{path} is not valid JSON ({e})")
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise Bad(f"{path}: expected an object with an 'items' list")
+    if not data["items"]:
+        raise Bad(f"{path}: 'items' is empty, nothing to audit (run: init --store {path})")
+    for n, it in enumerate(data["items"], 1):
+        if not isinstance(it, dict):
+            raise Bad(f"{path}: item {n} is not an object")
+        if it.get("domain") not in DOMAINS:
+            raise Bad(f"{path}: item {n} has domain {it.get('domain')!r}; use one of {', '.join(DOMAINS)}")
+        if not it.get("item"):
+            raise Bad(f"{path}: item {n} has no 'item' text")
+        if it.get("priority") not in PRIORITIES:
+            raise Bad(f"{path}: item {n} ('{it['item']}') has priority {it.get('priority')!r}; use 1-4")
+        if it.get("status", "not-started") not in STATUSES:
+            raise Bad(f"{path}: item {n} ('{it['item']}') has status {it.get('status')!r}; use {', '.join(STATUSES)}")
+    return data
+
+
+def load_or_new(path):
+    if os.path.exists(path):
+        return load(path) if os.path.getsize(path) else {"items": []}
+    return {"deal_name": "", "items": [], "next_id": 1, "created": today()}
+
+
+def save(data, path):
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
 
+def next_id(data):
+    return max([i.get("id", 0) for i in data["items"]] + [0]) + 1
+
+
 def add_item(data, domain, item, priority, assignee="", notes=""):
-    dd_item = {
-        "id": data["next_id"],
-        "domain": domain,
-        "item": item,
-        "priority": priority,
-        "priority_label": PRIORITIES.get(priority, "Unknown"),
-        "status": "not-started",
-        "assignee": assignee or DOMAINS[domain]["owner"],
-        "notes": notes,
-        "red_flag": False,
-        "created": datetime.now().strftime("%Y-%m-%d"),
-        "updated": datetime.now().strftime("%Y-%m-%d")
-    }
-    data["items"].append(dd_item)
-    data["next_id"] += 1
-    return dd_item
+    it = {"id": next_id(data), "domain": domain, "item": item, "priority": priority,
+          "status": "not-started", "assignee": assignee or DOMAINS[domain], "notes": notes,
+          "red_flag": False, "created": today(), "updated": today()}
+    data["items"].append(it)
+    return it
 
 
-def update_item(data, item_id, status=None, red_flag=None, notes=None):
-    for item in data["items"]:
-        if item["id"] == item_id:
-            if status:
-                item["status"] = status
-            if red_flag is not None:
-                item["red_flag"] = red_flag
-                if red_flag:
-                    item["status"] = "red-flag"
-            if notes:
-                item["notes"] = notes
-            item["updated"] = datetime.now().strftime("%Y-%m-%d")
-            return item
-    return None
-
-
-def generate_report(data):
+def analyse(data):
     items = data["items"]
-    total = len(items)
-
+    done = lambda i: i.get("status", "not-started") in DONE
+    flagged = lambda i: bool(i.get("red_flag")) or i.get("status") == "red-flag"
+    findings = []
+    for i in items:
+        if flagged(i):
+            note = f" (notes: {i['notes']})" if i.get("notes") else ""
+            sev = "deal-breaker" if i["priority"] == 1 else "non-deal-breaker"
+            findings.append({
+                "rule": "red-flag", "item_id": i.get("id"), "domain": i["domain"], "priority": i["priority"],
+                "quote": f"{i['item']}{note}",
+                "detail": f"red flag on a P{i['priority']} item ({sev})",
+                "fix": ("Escalate to the deal lead now; quantify the exposure and either price it in "
+                        "(price cut, escrow, indemnity) or stop the deal." if i["priority"] == 1 else
+                        "Quantify the exposure and carry it into the price or integration plan."),
+            })
+        elif i["priority"] == 1 and not done(i):
+            findings.append({
+                "rule": "p1-open", "item_id": i.get("id"), "domain": i["domain"], "priority": 1,
+                "quote": f"{i['item']} [status: {i.get('status', 'not-started')}]",
+                "detail": "Priority 1 (deal-breaker, due Week 1-2) is not complete or clear",
+                "fix": f"Assign {i.get('assignee') or DOMAINS[i['domain']]} a date inside Week 1-2 and mark it complete or clear once evidence is in.",
+            })
+    covered = {i["domain"] for i in items}
+    for d, owner in DOMAINS.items():
+        if d not in covered:
+            findings.append({
+                "rule": "domain-uncovered", "item_id": None, "domain": d, "priority": None,
+                "quote": f"no items for domain '{d}'",
+                "detail": "all 8 domains need at least one item (framework in SKILL.md)",
+                "fix": f"python3 scripts/due_diligence_tracker.py add --store <file> --domain {d} --item \"<first {d} check>\" --priority 2",
+            })
     by_domain = {}
-    for d_key, d_info in DOMAINS.items():
-        domain_items = [i for i in items if i["domain"] == d_key]
-        completed = len([i for i in domain_items if i["status"] in ("complete", "clear")])
-        red_flags = [i for i in domain_items if i["red_flag"]]
-        by_domain[d_key] = {
-            "name": d_info["name"],
-            "total": len(domain_items),
-            "completed": completed,
-            "completion_pct": round(completed / len(domain_items) * 100) if domain_items else 0,
-            "red_flags": len(red_flags),
-            "red_flag_items": [{"id": r["id"], "item": r["item"]} for r in red_flags]
-        }
-
+    for d in DOMAINS:
+        di = [i for i in items if i["domain"] == d]
+        c = len([i for i in di if done(i)])
+        by_domain[d] = {"total": len(di), "completed": c, "red_flags": len([i for i in di if flagged(i)])}
     by_priority = {}
     for p, label in PRIORITIES.items():
-        p_items = [i for i in items if i["priority"] == p]
-        completed = len([i for i in p_items if i["status"] in ("complete", "clear")])
-        by_priority[p] = {"label": label, "total": len(p_items), "completed": completed}
-
-    all_red_flags = [i for i in items if i["red_flag"]]
-    overall_completion = round(len([i for i in items if i["status"] in ("complete", "clear")]) / total * 100) if total else 0
-
-    deal_status = "ON TRACK"
-    if len(all_red_flags) > 0:
-        p1_flags = [f for f in all_red_flags if f["priority"] == 1]
-        if p1_flags:
-            deal_status = "AT RISK - Deal-breaker red flags identified"
-        else:
-            deal_status = "CAUTION - Red flags identified (non-deal-breaker)"
-
+        pi = [i for i in items if i["priority"] == p]
+        by_priority[str(p)] = {"label": label, "total": len(pi), "completed": len([i for i in pi if done(i)])}
+    complete = len([i for i in items if done(i)])
+    p1_flags = [f for f in findings if f["rule"] == "red-flag" and f["priority"] == 1]
+    if p1_flags:
+        status = "AT RISK: deal-breaker red flag(s)"
+    elif findings:
+        status = "NOT CLEAR: open findings"
+    else:
+        status = "CLEAR"
+    order = {"red-flag": 0, "p1-open": 1, "domain-uncovered": 2}
+    findings.sort(key=lambda f: (order[f["rule"]], f["priority"] or 9))
+    actions = []
+    if p1_flags:
+        actions.append(f"Resolve or price the {len(p1_flags)} deal-breaker red flag(s) before signing.")
+    n_open = len([f for f in findings if f["rule"] == "p1-open"])
+    if n_open:
+        actions.append(f"Close {n_open} open Priority 1 item(s) inside Week 1-2.")
+    n_unc = len([f for f in findings if f["rule"] == "domain-uncovered"])
+    if n_unc:
+        actions.append(f"Add items for {n_unc} uncovered domain(s).")
     return {
-        "report_date": datetime.now().strftime("%Y-%m-%d"),
-        "deal_name": data.get("deal_name", ""),
-        "overall_completion": overall_completion,
-        "deal_status": deal_status,
-        "total_items": total,
-        "red_flags_count": len(all_red_flags),
-        "by_domain": by_domain,
-        "by_priority": by_priority,
-        "red_flags": [{"id": f["id"], "domain": f["domain"], "item": f["item"], "priority": f["priority"], "notes": f["notes"]} for f in all_red_flags],
-        "items": items
+        "verdict": status, "deal_name": data.get("deal_name", ""), "read": {"items": len(items)},
+        "completion": f"{complete}/{len(items)} items complete or clear",
+        "by_domain": by_domain, "by_priority": by_priority, "findings": findings,
+        "next_actions": actions[:3],
     }
 
 
-def print_report_human(report):
-    print(f"\n{'='*70}")
-    print(f"DUE DILIGENCE REPORT" + (f" - {report['deal_name']}" if report["deal_name"] else ""))
-    print(f"Date: {report['report_date']}")
-    print(f"{'='*70}\n")
+def print_report(r):
+    print(f"DUE DILIGENCE REPORT" + (f": {r['deal_name']}" if r["deal_name"] else ""))
+    print(f"Read: {r['read']['items']} items. Completion: {r['completion']}")
+    for d, v in r["by_domain"].items():
+        if v["total"]:
+            print(f"  {d:<10s} {v['completed']}/{v['total']} done" + (f", {v['red_flags']} red flag(s)" if v["red_flags"] else ""))
+    for n, f in enumerate(r["findings"], 1):
+        print(f"\n{n}. [{f['rule']}] {f['domain']}: {f['quote']}")
+        print(f"   Why: {f['detail']}")
+        print(f"   Fix: {f['fix']}")
+    if r["next_actions"]:
+        print("\nNext actions:")
+        for n, a in enumerate(r["next_actions"], 1):
+            print(f"  {n}. {a}")
+    print(f"\n{'PASS' if not r['findings'] else 'FIX ' + str(len(r['findings'])) + ' issue(s)'}: {r['verdict']}")
 
-    print(f"STATUS: {report['deal_status']}")
-    print(f"Overall Completion: {report['overall_completion']}% ({report['total_items']} items)")
-    print(f"Red Flags: {report['red_flags_count']}\n")
 
-    print("BY DOMAIN:")
-    print("-" * 60)
-    for d_key, d_data in report["by_domain"].items():
-        if d_data["total"] > 0:
-            bar = "#" * (d_data["completion_pct"] // 10) + "." * (10 - d_data["completion_pct"] // 10)
-            flag_indicator = f" [!{d_data['red_flags']} RED FLAGS]" if d_data["red_flags"] else ""
-            print(f"  {d_data['name']:<15s} [{bar}] {d_data['completion_pct']:>3}% ({d_data['completed']}/{d_data['total']}){flag_indicator}")
-
-    print("\nBY PRIORITY:")
-    for p, p_data in report["by_priority"].items():
-        if p_data["total"] > 0:
-            print(f"  P{p}: {p_data['label']:<35s} {p_data['completed']}/{p_data['total']} complete")
-
-    if report["red_flags"]:
-        print(f"\nRED FLAGS ({report['red_flags_count']}):")
-        print("-" * 60)
-        for f in report["red_flags"]:
-            print(f"  [!] P{f['priority']} {f['domain']}: {f['item']}")
-            if f["notes"]:
-                print(f"      Notes: {f['notes']}")
-    print()
+def fmt(args):
+    return "json" if getattr(args, "json", False) else args.format
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Track M&A due diligence items")
-    subparsers = parser.add_subparsers(dest="command")
+    ap = argparse.ArgumentParser(description="Audit an M&A due-diligence tracker file. Exit 0 clean, 1 findings, 2 unusable input.")
+    sub = ap.add_subparsers(dest="command")
 
-    add_p = subparsers.add_parser("add", help="Add DD item")
-    add_p.add_argument("--domain", required=True, choices=list(DOMAINS.keys()))
-    add_p.add_argument("--item", required=True, help="DD item description")
-    add_p.add_argument("--priority", type=int, required=True, choices=[1,2,3,4])
-    add_p.add_argument("--assignee", default="")
-    add_p.add_argument("--notes", default="")
-    add_p.add_argument("--json", action="store_true")
-    add_p.add_argument("--store", default=DEFAULT_STORE)
+    def common(p, store=False):
+        p.add_argument("--format", choices=["text", "json"], default="text")
+        p.add_argument("--json", action="store_true", help="alias for --format json")
+        if store:
+            p.add_argument("--store", help="tracker JSON file")
 
-    update_p = subparsers.add_parser("update", help="Update DD item")
-    update_p.add_argument("--id", type=int, required=True)
-    update_p.add_argument("--status", choices=STATUSES)
-    update_p.add_argument("--red-flag", action="store_true")
-    update_p.add_argument("--notes", default="")
-    update_p.add_argument("--json", action="store_true")
-    update_p.add_argument("--store", default=DEFAULT_STORE)
-
-    list_p = subparsers.add_parser("list", help="List DD items")
-    list_p.add_argument("--domain", choices=list(DOMAINS.keys()))
-    list_p.add_argument("--priority", type=int, choices=[1,2,3,4])
-    list_p.add_argument("--json", action="store_true")
-    list_p.add_argument("--store", default=DEFAULT_STORE)
-
-    report_p = subparsers.add_parser("report", help="Full DD report")
-    report_p.add_argument("--json", action="store_true")
-    report_p.add_argument("--store", default=DEFAULT_STORE)
-
-    init_p = subparsers.add_parser("init", help="Initialize DD tracker with standard items")
-    init_p.add_argument("--deal-name", required=True)
-    init_p.add_argument("--json", action="store_true")
-    init_p.add_argument("--store", default=DEFAULT_STORE)
-
-    args = parser.parse_args()
+    r = sub.add_parser("report", help="judge a tracker file")
+    r.add_argument("file", nargs="?"); common(r, True)
+    l = sub.add_parser("list", help="list items")
+    l.add_argument("file", nargs="?"); l.add_argument("--domain", choices=list(DOMAINS)); l.add_argument("--priority", type=int, choices=[1, 2, 3, 4]); common(l, True)
+    i = sub.add_parser("init", help="write a standard tracker")
+    i.add_argument("--deal-name", required=True); common(i, True)
+    a = sub.add_parser("add", help="add an item")
+    a.add_argument("--domain", required=True, choices=list(DOMAINS)); a.add_argument("--item", required=True)
+    a.add_argument("--priority", type=int, required=True, choices=[1, 2, 3, 4])
+    a.add_argument("--assignee", default=""); a.add_argument("--notes", default=""); common(a, True)
+    u = sub.add_parser("update", help="update an item")
+    u.add_argument("--id", type=int, required=True); u.add_argument("--status", choices=STATUSES)
+    u.add_argument("--red-flag", action="store_true"); u.add_argument("--notes", default=""); common(u, True)
+    args = ap.parse_args()
     if not args.command:
-        parser.print_help()
-        sys.exit(1)
-
-    data = load_data(args.store)
-
-    if args.command == "init":
-        data["deal_name"] = args.deal_name
-        # Add standard DD items
-        standard_items = [
-            ("financial", "Revenue recognition verification", 1),
-            ("financial", "Customer concentration analysis", 1),
-            ("financial", "Cash position and burn rate verification", 1),
-            ("financial", "Liability inventory (known and contingent)", 1),
-            ("financial", "Cohort retention analysis", 2),
-            ("technical", "Code quality and architecture review", 2),
-            ("technical", "Tech debt assessment", 2),
-            ("technical", "Security posture evaluation", 1),
-            ("technical", "CI/CD and deployment practices", 3),
-            ("legal", "IP ownership verification", 1),
-            ("legal", "Pending litigation review", 1),
-            ("legal", "Contract assignability assessment", 2),
-            ("legal", "Employee agreement review", 2),
-            ("people", "Key person risk assessment", 1),
-            ("people", "Culture compatibility evaluation", 3),
-            ("people", "Retention plan for critical talent", 2),
-            ("people", "Org structure and compensation review", 3),
-            ("market", "Market position assessment", 2),
-            ("market", "Competitive landscape analysis", 2),
-            ("customers", "Churn rate and NPS verification", 2),
-            ("customers", "Contract terms review", 2),
-            ("product", "PMF evidence review", 2),
-            ("product", "Roadmap alignment assessment", 3),
-            ("security", "Compliance certification status", 2),
-            ("security", "Incident history review", 2),
-        ]
-        for domain, item, priority in standard_items:
-            add_item(data, domain, item, priority)
-        save_data(data, args.store)
-        if args.json:
-            print(json.dumps({"deal_name": args.deal_name, "items_created": len(standard_items)}, indent=2))
-        else:
-            print(f"DD tracker initialized for '{args.deal_name}' with {len(standard_items)} standard items")
-
-    elif args.command == "add":
-        item = add_item(data, args.domain, args.item, args.priority, args.assignee, args.notes)
-        save_data(data, args.store)
-        if args.json:
-            print(json.dumps(item, indent=2))
-        else:
-            print(f"DD item #{item['id']} added: [{args.domain}] {args.item}")
-
-    elif args.command == "update":
-        item = update_item(data, args.id, args.status, args.red_flag if args.red_flag else None, args.notes)
-        if item:
-            save_data(data, args.store)
-            if args.json:
-                print(json.dumps(item, indent=2))
+        ap.print_help()
+        return 2
+    try:
+        path = getattr(args, "file", None) or args.store
+        if args.command in ("add", "update") and not args.store:
+            raise Bad(f"{args.command} needs --store FILE (the tracker to edit)")
+        if args.command in ("report", "list") and not path:
+            raise Bad(f"{args.command} needs a tracker file: {args.command} FILE")
+        if args.command == "init":
+            data = {"deal_name": args.deal_name, "items": [], "created": today()}
+            for d, it, p in STANDARD_ITEMS:
+                add_item(data, d, it, p)
+            if args.store:
+                save(data, args.store)
+                print(f"Initialized '{args.deal_name}' with {len(STANDARD_ITEMS)} items in {args.store}")
             else:
-                print(f"DD item #{item['id']} updated: {item['status']}" + (" [RED FLAG]" if item["red_flag"] else ""))
+                print(json.dumps(data, indent=2))
+            return 0
+        if args.command == "add":
+            data = load_or_new(args.store)
+            data.setdefault("items", [])
+            it = add_item(data, args.domain, args.item, args.priority, args.assignee, args.notes)
+            save(data, args.store)
+            print(json.dumps(it, indent=2) if fmt(args) == "json" else f"Added #{it['id']} [{args.domain}] {args.item}")
+            return 0
+        data = load(path)
+        if args.command == "update":
+            for it in data["items"]:
+                if it.get("id") == args.id:
+                    if args.status:
+                        it["status"] = args.status
+                    if args.red_flag:
+                        it["red_flag"] = True
+                        it["status"] = "red-flag"
+                    if args.notes:
+                        it["notes"] = args.notes
+                    it["updated"] = today()
+                    save(data, args.store)
+                    print(json.dumps(it, indent=2) if fmt(args) == "json" else f"Updated #{it['id']}: {it['status']}")
+                    return 0
+            raise Bad(f"item #{args.id} not found in {args.store}")
+        if args.command == "list":
+            items = [x for x in data["items"] if (not args.domain or x["domain"] == args.domain) and (not args.priority or x["priority"] == args.priority)]
+            if fmt(args) == "json":
+                print(json.dumps(items, indent=2))
+            else:
+                for x in items:
+                    print(f"  {'[!]' if x.get('red_flag') else '   '} #{x.get('id', '?')} P{x['priority']} [{x['domain']}] {x.get('status', 'not-started')}: {x['item']}")
+                print(f"Read {len(data['items'])} items, showing {len(items)}.")
+            return 0
+        rep = analyse(data)
+        if fmt(args) == "json":
+            print(json.dumps(rep, indent=2))
         else:
-            print(f"Error: Item #{args.id} not found", file=sys.stderr)
-            sys.exit(1)
-
-    elif args.command == "list":
-        items = data["items"]
-        if args.domain:
-            items = [i for i in items if i["domain"] == args.domain]
-        if args.priority:
-            items = [i for i in items if i["priority"] == args.priority]
-        if args.json:
-            print(json.dumps(items, indent=2))
-        else:
-            for i in items:
-                flag = "[!]" if i["red_flag"] else "   "
-                print(f"  {flag} #{i['id']:>3} P{i['priority']} [{i['domain']:<10s}] {i['status']:<12s} {i['item']}")
-
-    elif args.command == "report":
-        report = generate_report(data)
-        if args.json:
-            print(json.dumps(report, indent=2))
-        else:
-            print_report_human(report)
+            print_report(rep)
+        return 1 if rep["findings"] else 0
+    except Bad as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

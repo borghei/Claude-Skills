@@ -1,261 +1,194 @@
 #!/usr/bin/env python3
-"""Price Sensitivity Calculator - Van Westendorp Price Sensitivity Meter implementation.
+"""Price Sensitivity Calculator - Van Westendorp Price Sensitivity Meter.
 
-Takes survey responses for the four Van Westendorp questions and calculates:
-optimal price point, indifference price, acceptable range, and point of marginal
-cheapness/expensiveness.
+Reads survey responses (too_cheap, bargain, expensive, too_expensive per respondent)
+and computes the four standard intersections:
+    OPP  optimal price point        too cheap x too expensive
+    IDP  indifference price point   cheap (bargain) x expensive
+    PMC  point of marginal cheapness   too cheap x not cheap
+    PME  point of marginal expensiveness  too expensive x not expensive
+The range PMC..PME is the acceptable range.
 
 Usage:
-    python price_sensitivity_calculator.py survey.json
-    python price_sensitivity_calculator.py survey.json --format json
+    python3 price_sensitivity_calculator.py survey.json
+    python3 price_sensitivity_calculator.py survey.json --format json
+
+Input (JSON): {"responses": [{"too_cheap": 5, "bargain": 12, "expensive": 25, "too_expensive": 40}, ...],
+               "planned_price": 29}     # planned_price optional; checked against the range
+Exit codes: 0 clean, 1 findings, 2 unusable input (fewer than 10 usable responses, bad JSON, ...).
 """
 
 import argparse
 import json
+import statistics
 import sys
-from typing import Any
+
+from pricing_io import InputError, finding, is_num, load_json_object, render_findings
+
+KEYS = ("too_cheap", "bargain", "expensive", "too_expensive")
+MIN_RESPONSES = 10   # below this the curves are meaningless
+RECOMMENDED = 30     # sample-size rule of thumb used in this skill's SKILL.md (heuristic)
+MAX_BAD_ORDER = 0.20  # heuristic
 
 
-def calculate_cumulative_distribution(values: list[float], price_points: list[float], ascending: bool = True) -> list[float]:
-    """Calculate cumulative distribution at each price point.
-
-    Args:
-        values: Raw survey responses (price values from respondents).
-        price_points: The set of price points to evaluate.
-        ascending: If True, cumulative from low to high (% who said this or less).
-                   If False, cumulative from high to low (% who said this or more).
-
-    Returns:
-        List of cumulative percentages (0-100) at each price point.
-    """
+def curve(values, grid, descending):
     n = len(values)
-    if n == 0:
-        return [0.0] * len(price_points)
-
-    sorted_vals = sorted(values)
-    result = []
-
-    for pp in price_points:
-        if ascending:
-            count = sum(1 for v in sorted_vals if v <= pp)
-        else:
-            count = sum(1 for v in sorted_vals if v >= pp)
-        result.append((count / n) * 100)
-
-    return result
+    if descending:  # share whose answer is >= price
+        return [100.0 * sum(1 for v in values if v >= p) / n for p in grid]
+    return [100.0 * sum(1 for v in values if v <= p) / n for p in grid]
 
 
-def find_intersection(x_points: list[float], y1: list[float], y2: list[float]) -> float | None:
-    """Find approximate intersection point of two curves using linear interpolation."""
-    for i in range(len(x_points) - 1):
-        diff1 = y1[i] - y2[i]
-        diff2 = y1[i + 1] - y2[i + 1]
-
-        if diff1 == 0:
-            return x_points[i]
-        if diff2 == 0:
-            return x_points[i + 1]
-
-        # Sign change indicates intersection
-        if (diff1 > 0 and diff2 < 0) or (diff1 < 0 and diff2 > 0):
-            # Linear interpolation
-            t = diff1 / (diff1 - diff2)
-            return x_points[i] + t * (x_points[i + 1] - x_points[i])
-
+def cross(xs, a, b):
+    """x where curve a crosses curve b (first sign change; midpoint of a tie plateau)."""
+    for i in range(len(xs) - 1):
+        d1, d2 = a[i] - b[i], a[i + 1] - b[i + 1]
+        if d1 == 0 and d2 == 0:
+            continue
+        if d1 == 0:
+            j = i
+            while j + 1 < len(xs) and a[j + 1] - b[j + 1] == 0:
+                j += 1
+            return (xs[i] + xs[j]) / 2
+        if d1 * d2 < 0:
+            t = d1 / (d1 - d2)
+            return xs[i] + t * (xs[i + 1] - xs[i])
     return None
 
 
-def analyze_sensitivity(data: dict) -> dict:
-    """Run Van Westendorp price sensitivity analysis."""
-    responses = data.get("responses", [])
-
-    if len(responses) < 10:
-        return {"error": f"Need at least 10 responses for valid analysis (got {len(responses)}). Recommended: 30+."}
-
-    # Extract the four price arrays
-    too_cheap = [r["too_cheap"] for r in responses if "too_cheap" in r]
-    bargain = [r["bargain"] for r in responses if "bargain" in r]
-    expensive = [r["expensive"] for r in responses if "expensive" in r]
-    too_expensive = [r["too_expensive"] for r in responses if "too_expensive" in r]
-
-    if not all([too_cheap, bargain, expensive, too_expensive]):
-        return {"error": "Each response must have: too_cheap, bargain, expensive, too_expensive"}
-
-    # Validate ordering within each response
-    validation_issues = []
-    for i, r in enumerate(responses):
-        if not all(k in r for k in ["too_cheap", "bargain", "expensive", "too_expensive"]):
+def analyze(data):
+    raw = data.get("responses")
+    if not isinstance(raw, list):
+        raise InputError("input needs a 'responses' list")
+    usable, skipped, bad_order = [], [], []
+    for i, r in enumerate(raw, 1):
+        if not isinstance(r, dict) or not all(k in r and is_num(r[k]) and r[k] >= 0 for k in KEYS):
+            skipped.append(i)
             continue
+        usable.append((i, r))
         if not (r["too_cheap"] <= r["bargain"] <= r["expensive"] <= r["too_expensive"]):
-            validation_issues.append(f"Response {i+1}: prices not in expected order (too_cheap <= bargain <= expensive <= too_expensive)")
+            bad_order.append((i, r))
+    if len(usable) < MIN_RESPONSES:
+        raise InputError(f"only {len(usable)} usable responses of {len(raw)} (need at least {MIN_RESPONSES}; "
+                         f"each needs numeric non-negative {', '.join(KEYS)})")
+    planned = data.get("planned_price")
+    if planned is not None and (not is_num(planned) or planned <= 0):
+        raise InputError("planned_price must be a positive number")
 
-    # Generate price points for analysis
-    all_prices = too_cheap + bargain + expensive + too_expensive
-    min_price = min(all_prices)
-    max_price = max(all_prices)
+    cols = {k: [r[k] for _, r in usable] for k in KEYS}
+    allv = [v for c in cols.values() for v in c]
+    lo, hi = min(allv), max(allv)
+    if hi == lo:
+        raise InputError("all answers are the same price; no curves can be drawn")
+    N = 400
+    grid = [lo + (hi - lo) * i / N for i in range(N + 1)]
+    too_cheap = curve(cols["too_cheap"], grid, True)
+    cheap = curve(cols["bargain"], grid, True)
+    not_cheap = [100 - x for x in cheap]
+    expensive = curve(cols["expensive"], grid, False)
+    not_exp = [100 - x for x in expensive]
+    too_exp = curve(cols["too_expensive"], grid, False)
 
-    # Create fine-grained price points
-    step = max((max_price - min_price) / 200, 0.01)
-    price_points = []
-    p = min_price
-    while p <= max_price:
-        price_points.append(round(p, 2))
-        p += step
+    pts = {"OPP": cross(grid, too_cheap, too_exp), "IDP": cross(grid, cheap, expensive),
+           "PMC": cross(grid, too_cheap, not_cheap), "PME": cross(grid, too_exp, not_exp)}
+    pts = {k: (round(v, 2) if v is not None else None) for k, v in pts.items()}
 
-    # Calculate cumulative distributions
-    # "Too cheap" - % who said this price or HIGHER is too cheap (descending)
-    too_cheap_cum = calculate_cumulative_distribution(too_cheap, price_points, ascending=False)
-    # "Bargain" - % who said this price or HIGHER is a bargain (descending)
-    bargain_cum = calculate_cumulative_distribution(bargain, price_points, ascending=False)
-    # "Expensive" - % who said this price or LOWER is expensive (ascending)
-    expensive_cum = calculate_cumulative_distribution(expensive, price_points, ascending=True)
-    # "Too expensive" - % who said this price or LOWER is too expensive (ascending)
-    too_expensive_cum = calculate_cumulative_distribution(too_expensive, price_points, ascending=True)
+    findings = []
+    n = len(usable)
+    if n < RECOMMENDED:
+        findings.append(finding(
+            "small-sample", f"{n} usable respondents", f"{RECOMMENDED}+ recommended (rule of thumb used in this skill)",
+            f"Collect {RECOMMENDED - n} more responses before setting a price; treat the numbers below as directional."))
+    if bad_order:
+        r0 = bad_order[0][1]
+        share = len(bad_order) / n
+        sev = share > MAX_BAD_ORDER
+        findings.append(finding(
+            "answers-out-of-order",
+            f"{len(bad_order)} of {n} responses break too_cheap <= bargain <= expensive <= too_expensive; "
+            f"e.g. response {bad_order[0][0]}: {json.dumps({k: r0[k] for k in KEYS})}",
+            f"more than {int(MAX_BAD_ORDER * 100)}% inverted means the survey was misread" if sev else "any inverted answer should be dropped or re-asked",
+            "Drop or re-ask these respondents; re-run on the cleaned file." + (" Check the question wording." if sev else ""),
+            "Van Westendorp method requires the four answers to ascend"))
+    for k, v in pts.items():
+        if v is None:
+            findings.append(finding(
+                f"no-{k.lower()}", f"{k} curves never cross in the {lo:g}-{hi:g} answer range", "intersection required",
+                "Widen the survey price range or collect more responses.", "Van Westendorp method"))
+    if pts["PMC"] is not None and pts["PME"] is not None and pts["PMC"] > pts["PME"]:
+        findings.append(finding(
+            "range-inverted", f"PMC {pts['PMC']} > PME {pts['PME']}", "PMC must not exceed PME",
+            "Responses are too noisy or mixed across segments; analyse segments separately.", "Van Westendorp method"))
+    if planned is not None and pts["PMC"] is not None and pts["PME"] is not None:
+        mid = pts["IDP"] if pts["IDP"] is not None else pts["OPP"]
+        if planned < pts["PMC"]:
+            findings.append(finding("below-range", f"planned_price {planned:g} < PMC {pts['PMC']}",
+                                    "price should be inside PMC..PME",
+                                    f"Raise to about {mid if mid is not None else pts['PMC']}; this price signals low quality to this sample.",
+                                    "Van Westendorp method"))
+        elif planned > pts["PME"]:
+            findings.append(finding("above-range", f"planned_price {planned:g} > PME {pts['PME']}",
+                                    "price should be inside PMC..PME",
+                                    f"Lower to {pts['PME']} or below (about {mid if mid is not None else pts['PME']} is the indifference point), or prove extra value to this segment.",
+                                    "Van Westendorp method"))
 
-    # Find key intersection points
-    # OPP (Optimal Price Point): intersection of "too cheap" and "too expensive"
-    opp = find_intersection(price_points, too_cheap_cum, too_expensive_cum)
-
-    # IDP (Indifference Price Point): intersection of "bargain" and "expensive"
-    idp = find_intersection(price_points, bargain_cum, expensive_cum)
-
-    # PMC (Point of Marginal Cheapness): intersection of "too cheap" and "expensive"
-    pmc = find_intersection(price_points, too_cheap_cum, expensive_cum)
-
-    # PME (Point of Marginal Expensiveness): intersection of "bargain" and "too expensive"
-    pme = find_intersection(price_points, bargain_cum, too_expensive_cum)
-
-    # Summary statistics
-    summary_stats = {
-        "respondent_count": len(responses),
-        "too_cheap_median": round(sorted(too_cheap)[len(too_cheap) // 2], 2),
-        "bargain_median": round(sorted(bargain)[len(bargain) // 2], 2),
-        "expensive_median": round(sorted(expensive)[len(expensive) // 2], 2),
-        "too_expensive_median": round(sorted(too_expensive)[len(too_expensive) // 2], 2),
-    }
-
-    # Recommendations
-    recommendations = []
-    if opp:
-        recommendations.append(f"Optimal Price Point (OPP): ${opp:.2f} -- the price that maximizes the number of buyers while minimizing resistance")
-    if pmc and pme:
-        recommendations.append(f"Acceptable Price Range: ${pmc:.2f} to ${pme:.2f} -- pricing outside this range risks losing significant market share")
-    if idp:
-        recommendations.append(f"Indifference Price Point: ${idp:.2f} -- equal number of respondents find this cheap vs expensive")
-
-    if opp and pmc and pme:
-        if pmc <= opp <= pme:
-            recommendations.append("OPP falls within the acceptable range -- pricing model is viable")
-        else:
-            recommendations.append("WARNING: OPP falls outside the acceptable range -- review survey data quality")
-
-    return {
-        "key_price_points": {
-            "optimal_price_point": round(opp, 2) if opp else None,
-            "indifference_price_point": round(idp, 2) if idp else None,
-            "point_of_marginal_cheapness": round(pmc, 2) if pmc else None,
-            "point_of_marginal_expensiveness": round(pme, 2) if pme else None,
-            "acceptable_range": {
-                "low": round(pmc, 2) if pmc else None,
-                "high": round(pme, 2) if pme else None,
-            },
-        },
-        "summary_stats": summary_stats,
-        "recommendations": recommendations,
-        "validation_issues": validation_issues[:5],  # Cap at 5
-        "methodology": "Van Westendorp Price Sensitivity Meter (4-question model)",
-    }
-
-
-def format_text(result: dict) -> str:
-    """Format analysis as human-readable text."""
-    lines = []
-
-    if "error" in result:
-        return f"Error: {result['error']}"
-
-    lines.append("=" * 60)
-    lines.append("VAN WESTENDORP PRICE SENSITIVITY ANALYSIS")
-    lines.append("=" * 60)
-    lines.append("")
-
-    kp = result["key_price_points"]
-    lines.append("-" * 40)
-    lines.append("KEY PRICE POINTS")
-    lines.append("-" * 40)
-    lines.append(f"  Optimal Price Point (OPP):      ${kp['optimal_price_point']:>8.2f}" if kp["optimal_price_point"] else "  Optimal Price Point: Could not be calculated")
-    lines.append(f"  Indifference Price (IDP):        ${kp['indifference_price_point']:>8.2f}" if kp["indifference_price_point"] else "  Indifference Price: Could not be calculated")
-    lines.append(f"  Marginal Cheapness (PMC):        ${kp['point_of_marginal_cheapness']:>8.2f}" if kp["point_of_marginal_cheapness"] else "  Marginal Cheapness: Could not be calculated")
-    lines.append(f"  Marginal Expensiveness (PME):    ${kp['point_of_marginal_expensiveness']:>8.2f}" if kp["point_of_marginal_expensiveness"] else "  Marginal Expensiveness: Could not be calculated")
-
-    ar = kp.get("acceptable_range", {})
-    if ar.get("low") and ar.get("high"):
-        lines.append(f"\n  ACCEPTABLE RANGE: ${ar['low']:.2f} - ${ar['high']:.2f}")
-    lines.append("")
-
-    ss = result["summary_stats"]
-    lines.append("-" * 40)
-    lines.append(f"SURVEY SUMMARY ({ss['respondent_count']} respondents)")
-    lines.append("-" * 40)
-    lines.append(f"  Too Cheap median:      ${ss['too_cheap_median']:>8.2f}")
-    lines.append(f"  Bargain median:        ${ss['bargain_median']:>8.2f}")
-    lines.append(f"  Expensive median:      ${ss['expensive_median']:>8.2f}")
-    lines.append(f"  Too Expensive median:  ${ss['too_expensive_median']:>8.2f}")
-    lines.append("")
-
-    if result["recommendations"]:
-        lines.append("-" * 40)
-        lines.append("RECOMMENDATIONS")
-        lines.append("-" * 40)
-        for rec in result["recommendations"]:
-            lines.append(f"  - {rec}")
-        lines.append("")
-
-    if result["validation_issues"]:
-        lines.append("-" * 40)
-        lines.append("VALIDATION WARNINGS")
-        lines.append("-" * 40)
-        for vi in result["validation_issues"]:
-            lines.append(f"  - {vi}")
-
-    lines.append("")
-    return "\n".join(lines)
+    med = {k + "_median": round(statistics.median(cols[k]), 2) for k in KEYS}
+    verdict = f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}" if findings else "PASS"
+    if not findings:
+        verdict += f": acceptable range ${pts['PMC']:.2f} to ${pts['PME']:.2f}, optimal ${pts['OPP']:.2f}"
+    nxt = []
+    if n < RECOMMENDED:
+        nxt.append(f"Get to {RECOMMENDED}+ respondents.")
+    if pts["PMC"] is not None and pts["PME"] is not None:
+        nxt.append(f"Test price points inside ${pts['PMC']:.2f}-${pts['PME']:.2f}, starting near IDP/OPP, in an A/B or pilot.")
+    nxt.append("Re-run per segment (SMB vs enterprise) if answers are spread widely.")
+    art = None
+    if all(v is not None for v in pts.values()):
+        art = (f"| Point | Price |\n|---|---|\n| PMC (marginal cheapness) | ${pts['PMC']:.2f} |\n"
+               f"| OPP (optimal) | ${pts['OPP']:.2f} |\n| IDP (indifference) | ${pts['IDP']:.2f} |\n"
+               f"| PME (marginal expensiveness) | ${pts['PME']:.2f} |")
+    return {"verdict": verdict,
+            "read": {"responses_total": len(raw), "responses_used": n, "skipped_unparseable": skipped[:10],
+                     "skipped_count": len(skipped), "out_of_order_count": len(bad_order), **med},
+            "key_price_points": pts, "findings": findings, "next_actions": nxt[:3], "artifact_markdown": art}
 
 
-def main() -> None:
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Van Westendorp Price Sensitivity Meter calculator."
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file with Van Westendorp survey responses",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    args = parser.parse_args()
-
-    try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    result = analyze_sensitivity(data)
-
-    if args.format == "json":
-        print(json.dumps(result, indent=2))
+def to_text(r):
+    rd = r["read"]
+    out = [r["verdict"], "",
+           f"Read: {rd['responses_used']} of {rd['responses_total']} responses used; {rd['skipped_count']} unparseable; "
+           f"{rd['out_of_order_count']} out of order",
+           "Medians: " + ", ".join(f"{k[:-7]} {rd[k]:g}" for k in rd if k.endswith("_median")), ""]
+    if r["artifact_markdown"]:
+        out += [r["artifact_markdown"], ""]
     else:
-        print(format_text(result))
+        out += ["Price points: " + ", ".join(f"{k}={v}" for k, v in r["key_price_points"].items()), ""]
+    if r["findings"]:
+        out.append("Findings:")
+        out += render_findings(r["findings"])
+        out.append("")
+    out.append("Next actions:")
+    out += [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    return "\n".join(out)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Van Westendorp Price Sensitivity Meter calculator.")
+    p.add_argument("input", nargs="?", help="JSON file, or - for stdin")
+    p.add_argument("--input", dest="input_opt", help="same as the positional argument")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    try:
+        if not path:
+            raise InputError("no input file given (pass a JSON file or - for stdin)")
+        res = analyze(load_json_object(path))
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(res, indent=2) if (a.json or a.format == "json") else to_text(res))
+    return 1 if res["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

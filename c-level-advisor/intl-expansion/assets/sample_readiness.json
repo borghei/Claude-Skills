@@ -1,0 +1,3 @@
+{"market": "Germany", "product_type": "saas", "languages": ["en", "de"], "currencies": ["USD", "EUR"],
+ "payment_methods": ["Credit Card", "SEPA"], "privacy_compliant": true, "local_contract_template": true,
+ "local_pricing": true, "local_icp": true, "has_entity": true, "arr_from_market": 650000}

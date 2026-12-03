@@ -7,9 +7,13 @@ account-level guardrail gaps — each scored by severity with provider-specific
 remediation.
 
 Usage:
-    python3 posture_auditor.py --input inventory.json
+    python3 posture_auditor.py inventory.json
     python3 posture_auditor.py --input inventory.json --format json \
         --min-severity high --fail-on critical
+    python3 posture_auditor.py --list-rules
+
+Exit codes: 0 no findings, 1 findings (at or above --fail-on when given),
+2 unusable input.
 """
 
 import argparse
@@ -21,7 +25,7 @@ from typing import Any, Dict, List
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from posture_rules import (  # noqa: E402
     DATA_STORES, OPEN_CIDRS, SENSITIVE_PORTS, SEVERITY_RANK, SEVERITY_WEIGHT,
-    check_account, finding, fix_for)
+    check_account, finding, fix_for, rule_catalog, ACCOUNT_KEYS)
 
 
 def load_inventory(path: Path) -> Dict[str, Any]:
@@ -31,17 +35,39 @@ def load_inventory(path: Path) -> Dict[str, Any]:
             data = json.load(handle)
     except FileNotFoundError:
         print(f"ERROR: inventory not found: {path}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except json.JSONDecodeError as exc:
         print(f"ERROR: {path} is not valid JSON (line {exc.lineno}): {exc.msg}",
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     if not isinstance(data, dict) or "resources" not in data:
         print("ERROR: inventory must be a JSON object with a 'resources' array. "
               "See assets/sample_inventory.json for the expected shape.",
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
+    resources = data["resources"]
+    if not isinstance(resources, list) or not resources:
+        print("ERROR: 'resources' must be a non-empty array; nothing to audit.",
+              file=sys.stderr)
+        sys.exit(2)
+    if not all(isinstance(r, dict) for r in resources):
+        print("ERROR: every entry in 'resources' must be a JSON object.",
+              file=sys.stderr)
+        sys.exit(2)
     return data
+
+
+def port_hits(ports: str) -> List[str]:
+    """Sensitive services covered by a port list such as '22,80' or '3000-6000'."""
+    hits: List[str] = []
+    for part in ports.replace(" ", "").split(","):
+        lo, _, hi = part.partition("-")
+        if not lo.isdigit() or (hi and not hi.isdigit()):
+            continue
+        lo_n, hi_n = int(lo), int(hi or lo)
+        hits += [name for p, name in SENSITIVE_PORTS.items()
+                 if lo_n <= int(p) <= hi_n and name not in hits]
+    return hits
 
 
 def check_resource(res: Dict[str, Any], provider: str) -> List[Dict[str, Any]]:
@@ -75,8 +101,8 @@ def check_resource(res: Dict[str, Any], provider: str) -> List[Dict[str, Any]]:
         ports = str(rule.get("ports", ""))
         if source not in OPEN_CIDRS:
             continue
-        hits = [SENSITIVE_PORTS[p] for p in SENSITIVE_PORTS if p in ports.split(",")]
-        if ports in {"all", "-1", "0-65535", "*"}:
+        hits = port_hits(ports)
+        if ports in {"all", "-1", "*"} or ports.replace(" ", "") in {"0-65535", "1-65535"}:
             hits = ["all ports"]
         if hits:
             out.append(finding(
@@ -91,7 +117,7 @@ def check_resource(res: Dict[str, Any], provider: str) -> List[Dict[str, Any]]:
                 f"ingress {ports} from {rule.get('source')}",
                 fix_for("open_ingress", provider), "Network exposure"))
 
-    if rtype in DATA_STORES:
+    if rtype in DATA_STORES and res.get("encryption"):
         if not enc.get("at_rest", False):
             out.append(finding(
                 "CS-020", "critical" if sensitive else "high", name,
@@ -145,14 +171,30 @@ def check_resource(res: Dict[str, Any], provider: str) -> List[Dict[str, Any]]:
     return out
 
 
+def next_actions(findings: List[Dict[str, Any]]) -> List[str]:
+    """Up to three actions, one per finding class, most severe first."""
+    seen, acts = set(), []
+    for f in findings:
+        if f["id"] in seen:
+            continue
+        seen.add(f["id"])
+        n = sum(1 for g in findings if g["id"] == f["id"])
+        acts.append(f"{f['id']} ({n}x, {f['severity']}): {f['remediation']}")
+        if len(acts) == 3:
+            break
+    return acts
+
+
 def audit(inventory: Dict[str, Any]) -> Dict[str, Any]:
     """Audit the full inventory and compute the posture score."""
     provider = str(inventory.get("provider", "aws")).lower()
+    acct = inventory.get("account_settings") or {}
+    unassessed = [k for k in ACCOUNT_KEYS if k not in acct]
     findings: List[Dict[str, Any]] = []
     for res in inventory.get("resources", []):
         findings.extend(check_resource(res, provider))
     findings.extend(check_account(inventory.get("account_settings", {}) or {}, provider))
-    findings.sort(key=lambda f: (SEVERITY_RANK[f["severity"]], f["id"]))
+    findings.sort(key=lambda f: (SEVERITY_RANK[f["severity"]], f["id"], f["resource"]))
 
     counts = {sev: sum(1 for f in findings if f["severity"] == sev)
               for sev in SEVERITY_RANK}
@@ -166,13 +208,22 @@ def audit(inventory: Dict[str, Any]) -> Dict[str, Any]:
         grade = "fair — close the highs before the next audit"
     else:
         grade = "strong"
+    not_assessed = unassessed + [
+        f"encryption of {r.get('name') or r.get('id', '<unnamed>')} (no 'encryption' object)"
+        for r in inventory["resources"]
+        if r.get("type") in DATA_STORES and not r.get("encryption")]
+    if not_assessed and not counts["critical"]:
+        grade = f"incomplete export, {len(not_assessed)} items not assessed; score not meaningful"
     return {
         "provider": provider,
         "account_id": inventory.get("account_id", "unknown"),
         "resources_audited": len(inventory.get("resources", [])),
         "posture_score": score,
+        "score_note": "heuristic: 100 minus severity weights (critical 25, high 10, medium 4, low 1); gate on critical count, not on this number",
         "grade": grade,
         "counts": counts,
+        "not_assessed": not_assessed,
+        "next_actions": next_actions(findings),
         "findings": findings,
     }
 
@@ -186,8 +237,8 @@ def output(report: Dict[str, Any], fmt: str, min_severity: str) -> None:
         return
     print(f"Cloud posture audit — {report['provider'].upper()} "
           f"account {report['account_id']}")
-    print(f"Resources audited: {report['resources_audited']}   "
-          f"Posture score: {report['posture_score']}/100 ({report['grade']})")
+    print(f"Read: {report['resources_audited']} resources. "
+          f"Heuristic posture score: {report['posture_score']}/100 ({report['grade']})")
     counts = report["counts"]
     print(f"Findings: {counts['critical']} critical, {counts['high']} high, "
           f"{counts['medium']} medium, {counts['low']} low")
@@ -198,32 +249,50 @@ def output(report: Dict[str, Any], fmt: str, min_severity: str) -> None:
         print(f"           evidence: {item['evidence']}")
         print(f"           fix: {item['remediation']}")
         print(f"           control: {item['control']}")
-    if not shown:
-        print(f"No findings at or above severity '{min_severity}'.")
+    if report["not_assessed"]:
+        print("NOT ASSESSED (missing from the export): " + "; ".join(report["not_assessed"]))
+    if report["next_actions"]:
+        print("Next actions:")
+        for i, act in enumerate(report["next_actions"], 1):
+            print(f"  {i}. {act}")
 
 
 def main() -> None:
     """Parse arguments, run the audit, and emit the report."""
     parser = argparse.ArgumentParser(
-        description="Audit an exported cloud-resource inventory for posture weaknesses.")
-    parser.add_argument("--input", required=True,
-                        help="Path to the normalized inventory JSON export.")
+        description="Audit an exported cloud-resource inventory for posture weaknesses. "
+                    "Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("path", nargs="?", help="Inventory JSON (or use --input).")
+    parser.add_argument("--input", help="Path to the normalized inventory JSON export.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json.")
     parser.add_argument("--min-severity", choices=list(SEVERITY_RANK),
                         default="low",
-                        help="Lowest severity to display (default: low).")
+                        help="Lowest severity to display and count (default: low).")
     parser.add_argument("--fail-on", choices=list(SEVERITY_RANK), default=None,
-                        help="Exit 2 if any finding at or above this severity exists.")
+                        help="Exit 1 only if a finding at or above this severity exists.")
+    parser.add_argument("--list-rules", action="store_true",
+                        help="Print the rule inputs (weights, ports, remediation) and exit.")
     args = parser.parse_args()
 
-    report = audit(load_inventory(Path(args.input)))
+    if args.list_rules:
+        print(json.dumps(rule_catalog(), indent=2))
+        return
+    src = args.input or args.path
+    if not src:
+        print("ERROR: give an inventory file (positional or --input).", file=sys.stderr)
+        sys.exit(2)
+
+    report = audit(load_inventory(Path(src)))
     output(report, args.format, args.min_severity)
 
-    if args.fail_on:
-        limit = SEVERITY_RANK[args.fail_on]
-        if any(SEVERITY_RANK[f["severity"]] <= limit for f in report["findings"]):
-            sys.exit(2)
+    limit = SEVERITY_RANK[args.fail_on or args.min_severity]
+    bad = [f for f in report["findings"] if SEVERITY_RANK[f["severity"]] <= limit]
+    if args.format == "text":
+        print(f"FIX {len(bad)} findings" if bad else "PASS: no findings")
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":

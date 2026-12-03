@@ -1,0 +1,46 @@
+{
+  "skills": [
+    {
+      "name": "gtm-strategy",
+      "domain": "project-management",
+      "path": "project-management/gtm/gtm-strategy",
+      "tags": [
+        "go-to-market",
+        "launch",
+        "positioning"
+      ],
+      "description": "Build a go to market strategy: segments, channels, pricing and launch plan."
+    },
+    {
+      "name": "pricing-strategy",
+      "domain": "business-growth",
+      "path": "business-growth/pricing-strategy",
+      "tags": [
+        "pricing",
+        "packaging"
+      ],
+      "description": "Design pricing tiers and packaging for a SaaS product."
+    },
+    {
+      "name": "breach-response",
+      "domain": "legal",
+      "path": "legal/breach-response",
+      "tags": [
+        "data breach",
+        "incident",
+        "gdpr"
+      ],
+      "description": "Respond to a personal data breach: notification deadlines and regulator filings."
+    },
+    {
+      "name": "sprint-plan",
+      "domain": "project-management",
+      "path": "project-management/execution/sprint-plan",
+      "tags": [
+        "sprint",
+        "planning"
+      ],
+      "description": "Plan a sprint from backlog and capacity."
+    }
+  ]
+}

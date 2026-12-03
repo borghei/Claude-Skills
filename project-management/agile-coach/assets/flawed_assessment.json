@@ -1,0 +1,15 @@
+{
+  "organization": "Globex",
+  "teams_assessed": 3,
+  "dimensions": {
+    "values_and_mindset": 4,
+    "team_practices": {
+      "score": 4,
+      "evidence": "Ceremonies run on schedule"
+    },
+    "technical_excellence": 1,
+    "product_ownership": 2,
+    "leadership_support": 4,
+    "continuous_improvement": 2
+  }
+}

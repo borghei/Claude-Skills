@@ -1,0 +1,5 @@
+department,headcount,voluntary_turnover_pct,regrettable_turnover_pct,engagement_score,enps,high_performer_pct,low_performer_pct,promotion_rate_pct,training_hours_avg,compa_ratio_avg,open_role_pct,span_of_control,manager_score
+Engineering,45,9,18,78,32,19,7,10,38,1.00,4,6.5,4.1
+Sales,30,24,40,52,-15,42,2,3,10,0.86,14,13,2.9
+Support,22,18,32,58,5,30,18,4,12,0.92,12,9,3.4
+Legal,4,,,,,,,,,,,,

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Channel Economics - Claude Skills</title>
-  <meta name="description" content="Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzin">
+  <meta name="description" content="Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs res">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html">
   <meta property="og:title" content="Channel Economics - Claude Skills">
-  <meta property="og:description" content="Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzin">
+  <meta property="og:description" content="Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs res">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Channel Economics", "description": "Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzing channel conflict.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Channel Economics", "description": "Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs reseller vs marketplace margin, designing partner tiers and rebates, rebalancing the channel mix, or analyzing channel conflict.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Channel Economics</h1>
-    <p class="page-subtitle">Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzing channel conflict.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs reseller vs marketplace margin, designing partner tiers and rebates, rebalancing the channel mix, or analyzing channel conflict.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">channel-economics</span><span class="tag">channel-strategy</span><span class="tag">partner-program</span><span class="tag">margin-analysis</span><span class="tag">gtm</span><span class="tag">reseller</span><span class="tag">distributor</span><span class="tag">marketplace</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Channel Economics (Business &amp; Growth domain).
 
-Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzing channel conflict.
+Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs reseller vs marketplace margin, designing partner tiers and rebates, rebalancing the channel mix, or analyzing channel conflict.
 
 End-to-end financial modeling and design of go-to-market channels: direct sales economics, reseller / distributor margin structures, marketplace fees, partner tier economics, channel conflict resolution, and the TCO frameworks that compare channel options apples-to-apples. This skill provides the fi
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Channel Economics (Business &amp; Growth domain).
 
-Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzing channel conflict.
+Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs reseller vs marketplace margin, designing partner tiers and rebates, rebalancing the channel mix, or analyzing channel conflict.
 
 End-to-end financial modeling and design of go-to-market channels: direct sales economics, reseller / distributor margin structures, marketplace fees, partner tier economics, channel conflict resolution, and the TCO frameworks that compare channel options apples-to-apples. This skill provides the fi
 
@@ -484,7 +486,7 @@ This skill provides the financial backbone for channel strategy. For strategic p
 | Modeling a specific partner deal&#x27;s margin / payback | Yes — `scripts/channel_margin_calculator.py` |
 | Analyzing channel conflict (overlapping direct + partner deals) | Yes — see **channel conflict** + `scripts/channel_mix_optimizer.py` |
 | Building a partner program rebate / SPIFF structure | Yes — see **rebate design** |
-| Comparing AWS Marketplace vs direct list-price economics | Yes — `scripts/channel_margin_calculator.py --channel marketplace` |
+| Comparing AWS Marketplace vs direct list-price economics | Yes — `python3 scripts/channel_margin_calculator.py --deal &lt;deal.yaml&gt; --channel marketplace` |
 | Negotiating a specific partner contract | Use `business-growth/contract-and-proposal-writer` for the contract; this for the economics |
 | Strategic partnership design (joint go-to-market, OEM, white-label) | Use `business-growth/partnerships-architect` first |
 
@@ -542,7 +544,7 @@ Channel Contribution Margin
 
 ### Side-by-side comparison
 
-For a $100k ACV deal:
+Illustrative only: invented round numbers for a $100k ACV deal, not benchmarks. Run the calculator on your own contract and cost figures:
 
 | Component | Direct | Reseller (30% off) | AWS Marketplace |
 |-----------|--------|---------------------|-----------------|
@@ -558,9 +560,9 @@ For a $100k ACV deal:
 | **Net contribution** | **$53,000** | **$38,500** | **$61,950** |
 | **% of ACV** | 53% | 38.5% | 62% |
 
-The &quot;30% discount&quot; reseller deal is more like 14.5% margin difference once everything&#x27;s counted. Marketplace can look better than direct on per-deal basis (Amazon&#x27;s sales team brings the buyer) — but volume varies.
+In an example like this, the headline discount is only part of the gap: sales, marketing and enablement costs shift too, so compare net contribution, not discount. A marketplace deal can beat direct per deal when the marketplace brings the buyer, but volume varies.
 
-Use `scripts/channel_margin_calculator.py --deal deal.yaml --channel &lt;type&gt;` to model this for any deal.
+Use `python3 scripts/channel_margin_calculator.py --deal assets/sample_deal.yaml --channel &lt;type&gt;` to model this for any deal.
 
 See [references/margin-and-tco-frameworks.md](references/margin-and-tco-frameworks.md) for the full TCO framework, per-cost-line guidance, and how to allocate &quot;fully-loaded&quot; sales / marketing / ops costs.
 
@@ -587,7 +589,7 @@ Multi-tier partner programs (Authorized → Silver → Gold → Platinum) are co
 4. **Renewable status.** Tiers re-evaluated annually. Partners can move down if they don&#x27;t maintain.
 5. **Anti-gaming protection.** Discount-stacking, registration gaming, transfer pricing — design out.
 
-Use `scripts/partner_tier_economics.py --tiers tiers.yaml` to model tier economics: gross margin per tier, partner-side incentive, break-even revenue per partner per tier.
+Use `python3 scripts/partner_tier_economics.py --tiers assets/sample_tiers.yaml` to check the ladder: vendor margin per tier, partner margin, deals needed to reach each threshold, and whether each step up pays enough to motivate graduation.
 
 ---
 
@@ -687,14 +689,14 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow: Evaluate a specific partner deal
 
 1. **Inputs**: ACV, partner discount %, expected close, partner&#x27;s contribution (lead source? sales effort? implementation?)
-2. **Calculate net contribution** — `scripts/channel_margin_calculator.py --deal deal.yaml --channel partner`
+2. **Calculate net contribution** — `scripts/channel_margin_calculator.py --deal deal.yaml --channel reseller`
 3. **Compare to direct alternative** — would this deal have closed direct? at what cost?
 4. **Decide**: approve / counter / decline (often via deal desk if it&#x27;s a non-standard partner discount)
 
 ### Workflow: Channel mix analysis
 
 1. **Inputs**: actual revenue by channel for last 4 quarters
-2. **Run mix optimizer** — `scripts/channel_mix_optimizer.py --revenue revenue.csv` examines contribution margin per channel + identifies under-/over-invested channels
+2. **Run mix optimizer** — `python3 scripts/channel_mix_optimizer.py --revenue revenue.csv` compares revenue share with contribution share per channel and flags under-/over-invested channels
 3. **Recommend rebalancing** — e.g., &quot;Reseller channel: 20% of revenue, 8% of contribution margin — reduce investment; marketplace: 15% of revenue, 25% of contribution — increase listing visibility&quot;
 4. **Quarterly review**: present to CRO / CFO
 
@@ -723,15 +725,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Tooling outputs
+## Tooling
+
+Three standard-library tools. Each prints a verdict line, quotes the offending input, gives a fix per finding, and lists at most three next actions. Every tool takes `--format text|json` (`--json` is an alias) and `--output FILE`.
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/channel_margin_calculator.py` | Deal spec YAML + channel type | Per-channel net contribution margin, cost line breakdown, comparison vs direct baseline |
-| `scripts/partner_tier_economics.py` | Tier definitions YAML | Per-tier: gross margin to us, gross margin to partner, partner break-even, tier graduation incentive analysis |
-| `scripts/channel_mix_optimizer.py` | Revenue CSV (by channel + quarter) | Per-channel revenue contribution, per-channel margin contribution, recommended rebalancing |
+| `scripts/channel_margin_calculator.py --deal D.yaml --channel C` | Deal YAML (`customer_payment` or `acv`, `cogs_pct`, optional `min_contribution_pct`, optional `channel_overrides`). `C` is direct, reseller, var, marketplace, oem, msp or all | Cost-line table per channel, net contribution, the heuristic defaults it had to assume, and a fix (maximum partner margin) for any channel below the target |
+| `scripts/partner_tier_economics.py --tiers T.yaml` | Tier YAML (`tiers:` with `name`, `threshold_revenue`, `discount_pct`, `rebate_pct`; `deal_size`, `vendor_cogs_pct` required, `partner_cost_pct` and `min_vendor_margin_pct` optional; flags override the file) | Per-tier vendor and partner margin, deals to reach each threshold, graduation steps; flags margin over 100%, vendor margin below your floor, unprofitable tiers, duplicate thresholds, weak or missing step-ups |
+| `scripts/channel_mix_optimizer.py --revenue R.csv` | CSV `channel,period,revenue,partner_margin,sales_cost,marketing_cost,other_cost` | Revenue share vs contribution share, ROI, flags negative-contribution, low-ROI and over-weighted channels with the dollar gap |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+`scripts/channel_common.py` is a shared helper (YAML subset parser, exit handling), not a command.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: every channel clears the target / ladder is coherent / no rebalancing needed |
+| 1 | FIX: at least one finding; each one carries a fix |
+| 2 | Unusable input: missing, empty or wrong-shape file, non-numeric cell, unknown channel, a required value absent. One line on stderr, no traceback |
+
+Nothing is assumed silently. `cogs_pct`, `deal_size` and `vendor_cogs_pct` are required; a missing value exits 2. The per-channel cost percentages in the margin calculator are heuristic starting points, not benchmarks, and the output lists each one it used so you can replace it in `channel_overrides`. The 2-point minimum tier step and the 10-point revenue-vs-contribution gap are internal heuristics.
+
+### Example
+
+```
+$ python3 scripts/channel_margin_calculator.py --deal assets/flawed_deal.yaml --channel all
+...
+| **Net contribution %** | **42.0%** | **46.2%** | **21.2%** | **62.0%** | **12.8%** | **35.8%** |
+...
+- FINDING [contribution-floor] oem: net contribution $12,800 (12.8%) on $100,000 (threshold: target &gt;= 20% of customer payment (below target)). Fix: cut partner_margin_pct from 62.0% to at most 53.5%; or lower another cost line by 7.2% of price
+
+FIX 1 channel(s) below target
+```
+
+Sample inputs: `assets/sample_*` (exit 0), `assets/flawed_*` (exit 1), `assets/malformed_*` (exit 2).
 
 ---
 
@@ -774,7 +802,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - `business-growth/revenue-operations` — channel revenue is segmented in RevOps reporting
 - `business-growth/contract-and-proposal-writer` — drafts partner agreements
 - `sales-success/sales-operations` — runs channel ops (deal registration, MDF approval, certification tracking)
-- `c-level-advisor/cs-cro-advisor` — strategic channel-mix decisions are CRO-level
+- `business-growth/agents/cs-revenue-lead` — channel-mix decisions against pipeline and revenue
 
 ---
 
@@ -802,7 +830,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Channel Economics&quot;**
-   - Description: &quot;Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzing channel conflict.&quot;
+   - Description: &quot;Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs reseller vs marketplace margin, designing partner tiers and rebates, rebalancing the channel mix, or analyzing channel conflict.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -842,7 +870,7 @@ This skill provides the financial backbone for channel strategy. For strategic p
 | Modeling a specific partner deal&#x27;s margin / payback | Yes — `scripts/channel_margin_calculator.py` |
 | Analyzing channel conflict (overlapping direct + partner deals) | Yes — see **channel conflict** + `scripts/channel_mix_optimizer.py` |
 | Building a partner program rebate / SPIFF structure | Yes — see **rebate design** |
-| Comparing AWS Marketplace vs direct list-price economics | Yes — `scripts/channel_margin_calculator.py --channel marketplace` |
+| Comparing AWS Marketplace vs direct list-price economics | Yes — `python3 scripts/channel_margin_calculator.py --deal &lt;deal.yaml&gt; --channel marketplace` |
 | Negotiating a specific partner contract | Use `business-growth/contract-and-proposal-writer` for the contract; this for the economics |
 | Strategic partnership design (joint go-to-market, OEM, white-label) | Use `business-growth/partnerships-architect` first |
 
@@ -900,7 +928,7 @@ Channel Contribution Margin
 
 ### Side-by-side comparison
 
-For a $100k ACV deal:
+Illustrative only: invented round numbers for a $100k ACV deal, not benchmarks. Run the calculator on your own contract and cost figures:
 
 | Component | Direct | Reseller (30% off) | AWS Marketplace |
 |-----------|--------|---------------------|-----------------|
@@ -916,9 +944,9 @@ For a $100k ACV deal:
 | **Net contribution** | **$53,000** | **$38,500** | **$61,950** |
 | **% of ACV** | 53% | 38.5% | 62% |
 
-The &quot;30% discount&quot; reseller deal is more like 14.5% margin difference once everything&#x27;s counted. Marketplace can look better than direct on per-deal basis (Amazon&#x27;s sales team brings the buyer) — but volume varies.
+In an example like this, the headline discount is only part of the gap: sales, marketing and enablement costs shift too, so compare net contribution, not discount. A marketplace deal can beat direct per deal when the marketplace brings the buyer, but volume varies.
 
-Use `scripts/channel_margin_calculator.py --deal deal.yaml --channel &lt;type&gt;` to model this for any deal.
+Use `python3 scripts/channel_margin_calculator.py --deal assets/sample_deal.yaml --channel &lt;type&gt;` to model this for any deal.
 
 See [references/margin-and-tco-frameworks.md](references/margin-and-tco-frameworks.md) for the full TCO framework, per-cost-line guidance, and how to allocate &quot;fully-loaded&quot; sales / marketing / ops costs.
 
@@ -945,7 +973,7 @@ Multi-tier partner programs (Authorized → Silver → Gold → Platinum) are co
 4. **Renewable status.** Tiers re-evaluated annually. Partners can move down if they don&#x27;t maintain.
 5. **Anti-gaming protection.** Discount-stacking, registration gaming, transfer pricing — design out.
 
-Use `scripts/partner_tier_economics.py --tiers tiers.yaml` to model tier economics: gross margin per tier, partner-side incentive, break-even revenue per partner per tier.
+Use `python3 scripts/partner_tier_economics.py --tiers assets/sample_tiers.yaml` to check the ladder: vendor margin per tier, partner margin, deals needed to reach each threshold, and whether each step up pays enough to motivate graduation.
 
 ---
 
@@ -1045,14 +1073,14 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow: Evaluate a specific partner deal
 
 1. **Inputs**: ACV, partner discount %, expected close, partner&#x27;s contribution (lead source? sales effort? implementation?)
-2. **Calculate net contribution** — `scripts/channel_margin_calculator.py --deal deal.yaml --channel partner`
+2. **Calculate net contribution** — `scripts/channel_margin_calculator.py --deal deal.yaml --channel reseller`
 3. **Compare to direct alternative** — would this deal have closed direct? at what cost?
 4. **Decide**: approve / counter / decline (often via deal desk if it&#x27;s a non-standard partner discount)
 
 ### Workflow: Channel mix analysis
 
 1. **Inputs**: actual revenue by channel for last 4 quarters
-2. **Run mix optimizer** — `scripts/channel_mix_optimizer.py --revenue revenue.csv` examines contribution margin per channel + identifies under-/over-invested channels
+2. **Run mix optimizer** — `python3 scripts/channel_mix_optimizer.py --revenue revenue.csv` compares revenue share with contribution share per channel and flags under-/over-invested channels
 3. **Recommend rebalancing** — e.g., &quot;Reseller channel: 20% of revenue, 8% of contribution margin — reduce investment; marketplace: 15% of revenue, 25% of contribution — increase listing visibility&quot;
 4. **Quarterly review**: present to CRO / CFO
 
@@ -1081,15 +1109,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Tooling outputs
+## Tooling
+
+Three standard-library tools. Each prints a verdict line, quotes the offending input, gives a fix per finding, and lists at most three next actions. Every tool takes `--format text|json` (`--json` is an alias) and `--output FILE`.
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/channel_margin_calculator.py` | Deal spec YAML + channel type | Per-channel net contribution margin, cost line breakdown, comparison vs direct baseline |
-| `scripts/partner_tier_economics.py` | Tier definitions YAML | Per-tier: gross margin to us, gross margin to partner, partner break-even, tier graduation incentive analysis |
-| `scripts/channel_mix_optimizer.py` | Revenue CSV (by channel + quarter) | Per-channel revenue contribution, per-channel margin contribution, recommended rebalancing |
+| `scripts/channel_margin_calculator.py --deal D.yaml --channel C` | Deal YAML (`customer_payment` or `acv`, `cogs_pct`, optional `min_contribution_pct`, optional `channel_overrides`). `C` is direct, reseller, var, marketplace, oem, msp or all | Cost-line table per channel, net contribution, the heuristic defaults it had to assume, and a fix (maximum partner margin) for any channel below the target |
+| `scripts/partner_tier_economics.py --tiers T.yaml` | Tier YAML (`tiers:` with `name`, `threshold_revenue`, `discount_pct`, `rebate_pct`; `deal_size`, `vendor_cogs_pct` required, `partner_cost_pct` and `min_vendor_margin_pct` optional; flags override the file) | Per-tier vendor and partner margin, deals to reach each threshold, graduation steps; flags margin over 100%, vendor margin below your floor, unprofitable tiers, duplicate thresholds, weak or missing step-ups |
+| `scripts/channel_mix_optimizer.py --revenue R.csv` | CSV `channel,period,revenue,partner_margin,sales_cost,marketing_cost,other_cost` | Revenue share vs contribution share, ROI, flags negative-contribution, low-ROI and over-weighted channels with the dollar gap |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+`scripts/channel_common.py` is a shared helper (YAML subset parser, exit handling), not a command.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: every channel clears the target / ladder is coherent / no rebalancing needed |
+| 1 | FIX: at least one finding; each one carries a fix |
+| 2 | Unusable input: missing, empty or wrong-shape file, non-numeric cell, unknown channel, a required value absent. One line on stderr, no traceback |
+
+Nothing is assumed silently. `cogs_pct`, `deal_size` and `vendor_cogs_pct` are required; a missing value exits 2. The per-channel cost percentages in the margin calculator are heuristic starting points, not benchmarks, and the output lists each one it used so you can replace it in `channel_overrides`. The 2-point minimum tier step and the 10-point revenue-vs-contribution gap are internal heuristics.
+
+### Example
+
+```
+$ python3 scripts/channel_margin_calculator.py --deal assets/flawed_deal.yaml --channel all
+...
+| **Net contribution %** | **42.0%** | **46.2%** | **21.2%** | **62.0%** | **12.8%** | **35.8%** |
+...
+- FINDING [contribution-floor] oem: net contribution $12,800 (12.8%) on $100,000 (threshold: target &gt;= 20% of customer payment (below target)). Fix: cut partner_margin_pct from 62.0% to at most 53.5%; or lower another cost line by 7.2% of price
+
+FIX 1 channel(s) below target
+```
+
+Sample inputs: `assets/sample_*` (exit 0), `assets/flawed_*` (exit 1), `assets/malformed_*` (exit 2).
 
 ---
 
@@ -1132,7 +1186,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - `business-growth/revenue-operations` — channel revenue is segmented in RevOps reporting
 - `business-growth/contract-and-proposal-writer` — drafts partner agreements
 - `sales-success/sales-operations` — runs channel ops (deal registration, MDF approval, certification tracking)
-- `c-level-advisor/cs-cro-advisor` — strategic channel-mix decisions are CRO-level
+- `business-growth/agents/cs-revenue-lead` — channel-mix decisions against pipeline and revenue
 
 ---
 
@@ -1160,7 +1214,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Channel Economics&quot;**
-   - Description: &quot;Channel economics: design and analyze the financial structure of go-to-market channels. Use when picking a channel mix, modeling partner margin or TCO, designing partner tiers and rebates, or analyzing channel conflict.&quot;
+   - Description: &quot;Channel economics: model the net contribution of a deal per channel, check a partner tier ladder, and find over- or under-invested channels from revenue and cost data. Use when comparing direct vs reseller vs marketplace margin, designing partner tiers and rebates, rebalancing the channel mix, or analyzing channel conflict.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1221,7 +1275,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-growth/channel-economics/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Commercial policy: the governance framework defining what terms sales can offer and what...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis covering product teardowns, 12-dimension scoring rubric, feature...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Create competitor comparison and alternative pages for SEO and sales enablement. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Generate business documents — contracts, proposals, SOWs, NDAs, MSAs — with jurisdiction-aware...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Monitors customer health, predicts churn risk, and identifies expansion opportunities using...</p></a></div>
+  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis: 12-dimension evidence-backed scoring, feature comparison...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Plan, write and check competitor comparison and alternative pages for SEO and sales enablement;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Draft contracts, proposals, SOWs, NDAs and MSAs with jurisdiction-aware clauses (US, EU, UK,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Scores customer health, flags churn warning signals and ranks expansion opportunities from a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-growth/channel-economics/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

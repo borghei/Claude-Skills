@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/competitor_scorer.py",
+      "args": [
+        "assets/sample_scores.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/competitor_scorer.py",
+      "args": [
+        "assets/flawed_scores.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/competitor_scorer.py",
+      "args": [
+        "assets/malformed_scores.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/competitor_scorer.py",
+      "args": [
+        "assets/flawed_scores.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/feature_matrix_builder.py",
+      "args": [
+        "assets/sample_features.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feature_matrix_builder.py",
+      "args": [
+        "assets/flawed_features.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/feature_matrix_builder.py",
+      "args": [
+        "assets/malformed_features.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/feature_matrix_builder.py",
+      "args": [
+        "assets/flawed_features.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/battle_card_generator.py",
+      "args": [
+        "assets/sample_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/battle_card_generator.py",
+      "args": [
+        "assets/flawed_profile.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/battle_card_generator.py",
+      "args": [
+        "assets/malformed_profile.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/battle_card_generator.py",
+      "args": [
+        "assets/flawed_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/battle_card_generator.py",
+      "args": [
+        "assets/sample_profile.json",
+        "--format",
+        "markdown"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/competitor_scorer.py",
+      "args": [
+        "assets/sample_scores.json",
+        "--weights",
+        "{\"pricing\": 3, \"security\": 2}"
+      ],
+      "exit": 0
+    }
+  ]
+}

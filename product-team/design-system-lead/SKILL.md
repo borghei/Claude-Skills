@@ -2,8 +2,9 @@
 name: design-system-lead
 description: >
   Design systems leadership across component libraries, design tokens, and
-  design-dev collaboration. Use when architecting a token system, building a
-  component library, defining governance, or generating cross-platform tokens.
+  design-dev collaboration. Use when you need to generate design tokens from a
+  brand color (with a WCAG contrast check), scaffold a component spec, or audit
+  design system adoption from a per-product CSV.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -206,6 +207,8 @@ const buttonVariants = cva(
 
 ## Adoption Metrics Dashboard
 
+Illustrative layout only (the numbers are an example, not data from any real product; run `adoption_analyzer.py` on your own CSV):
+
 ```
 Design System Health
   Adoption: 82% (12/15 products)
@@ -222,59 +225,95 @@ Design System Health
 
 ## Tool Reference
 
+All three tools use only the Python standard library, take their input from arguments or a file, and share one exit-code contract.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Done / clean |
+| 1 | Findings to act on (adoption gaps; a brand color that fails WCAG AA with white text) |
+| 2 | Unusable input (one-line `BLOCKED: ...` message on stderr, no traceback) |
+
 ### token_gen.py
 
-Generates a three-tier design token system (primitive, semantic, component) from a brand color. Supports CSS, SCSS, and JSON output. Includes WCAG contrast ratio checking.
+Generates a three-tier token set (primitive, semantic, component) from a brand color. The brand color is exactly step 500 of the scale. The semantic `primary` is the lightest step from 500 up that gives at least 4.5:1 against white (WCAG 2.x AA, normal text); when 500 itself fails, the tool says so, names the step it used, and exits 1. CSS/SCSS output has every `{reference}` resolved to a literal value.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--color`, `-c` | string | #0066CC | Brand color in hex |
-| `--format`, `-f` | choice | summary | Output format: `json`, `css`, `scss`, `summary` |
-| `--tiers`, `-t` | choice | all | Token tiers: `all`, `primitive`, `semantic`, `component` |
-| `--output`, `-o` | string | (stdout) | Output directory for generated files |
-| `--json` | flag | False | Shortcut for `--format json` |
+| Flag | Description |
+|------|-------------|
+| `--color`, `-c` | Required. Brand color, `#rgb` or `#rrggbb` |
+| `--format`, `-f` | `text` (summary, default), `json`, `css`, `scss` |
+| `--tiers`, `-t` | `all` (default), `primitive`, `semantic`, `component` |
+| `--output`, `-o` | Directory to write `tokens.css` / `tokens.scss` into |
+| `--json` | Alias for `--format json` |
 
 ```bash
-python scripts/token_gen.py --color "#0066CC"
-python scripts/token_gen.py --color "#0066CC" --format css --output dist/
-python scripts/token_gen.py --color "#8B4513" --tiers primitive --json
+python3 scripts/token_gen.py --color "#FFD60A"
+python3 scripts/token_gen.py --color "#0066CC" --format css --output dist/
+python3 scripts/token_gen.py --color "#8B4513" --tiers primitive --format json
+```
+
+Real output for a light brand color (exit 1):
+
+```
+CONTRAST (white text on fill, WCAG 2.x AA needs 4.5:1)
+  blue.500 #ffd60a: 1.41:1 FAIL
+  blue.800 #796400: 5.78:1 PASS
+
+Findings
+- [brand-contrast] --color #ffd60a: white text on #ffd609 (blue.500) = 1.41:1 (need >= 4.5:1 (WCAG 2.x AA, normal text))
+  fix: primary is mapped to blue.800 (#796400, 5.78:1) instead of blue.500; use a darker brand color if blue.500 must be the button fill
+
+FIX 1 issue
 ```
 
 ### component_scaffold.py
 
-Generates component documentation scaffolds with props tables, variants, states, accessibility requirements, anatomy, usage guidelines, and code examples.
+Generates a component spec scaffold: anatomy, variants, sizes, states, props table, proposed token mapping, accessibility requirements, usage guidelines, file layout and test checklist. Variants and sizes come from your arguments (category defaults otherwise). The token names it lists are proposals; define them in your token set.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--name`, `-n` | string | (required) | Component name in PascalCase |
-| `--category`, `-c` | choice | (required) | Category: `primitive`, `composite`, `pattern` |
-| `--variants`, `-v` | string | (category default) | Comma-separated variant names |
-| `--sizes`, `-s` | string | sm,md,lg | Comma-separated size names |
-| `--json` | flag | False | Output as JSON |
+| Flag | Description |
+|------|-------------|
+| `--name`, `-n` | Required. PascalCase component name |
+| `--category`, `-c` | Required. `primitive`, `composite` or `pattern` |
+| `--variants`, `-v` | Comma-separated variant names |
+| `--sizes`, `-s` | Comma-separated size names |
+| `--format`, `-f` | `text` (default) or `json` (`--json` alias) |
 
 ```bash
-python scripts/component_scaffold.py --name Button --category primitive
-python scripts/component_scaffold.py --name DataTable --category pattern --variants "default,compact,striped"
-python scripts/component_scaffold.py --name Modal --category composite --json
+python3 scripts/component_scaffold.py --name Button --category primitive
+python3 scripts/component_scaffold.py --name DataTable --category pattern --variants "default,compact,striped"
+python3 scripts/component_scaffold.py --name Modal --category composite --format json
 ```
 
 ### adoption_analyzer.py
 
-Analyzes design system adoption across products by evaluating component coverage, token compliance, custom overrides, and accessibility scores. Produces a health dashboard with per-product and portfolio-level analysis.
+Reads a per-product CSV and reports component coverage, token compliance, override rate and a health score. Every finding quotes the CSV line, states the threshold and gives a concrete fix (for example how many components to migrate). The targets (80% coverage, 90% token compliance, 85 a11y, at most 10 overrides) and the 30/30/20/20 health-score weights are internal heuristics from this skill's success criteria, not industry benchmarks. Rows that cannot be parsed are reported with their line number and skipped; a missing column or an empty file exits 2.
 
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `input` | positional | (required) | CSV file with adoption data or "sample" |
-| `--threshold`, `-t` | int | 75 | Health score threshold for flagging |
-| `--json` | flag | False | Output as JSON |
+CSV columns: `product, total_components, ds_components, total_tokens, ds_tokens, custom_overrides, a11y_score` and optional `last_audit`.
 
-**CSV columns:** `product, total_components, ds_components, total_tokens, ds_tokens, custom_overrides, a11y_score, last_audit`
+| Flag | Description |
+|------|-------------|
+| `input` / `--input` | CSV file, or `-` for stdin |
+| `--threshold`, `-t` | Health score below this is flagged (default 75) |
+| `--format`, `-f` | `text` (default) or `json` (`--json` alias) |
+| `--demo` | Run on built-in example rows, labelled `DEMO DATA` |
 
 ```bash
-python scripts/adoption_analyzer.py sample
-python scripts/adoption_analyzer.py adoption_data.csv
-python scripts/adoption_analyzer.py adoption_data.csv --threshold 80 --json
+python3 scripts/adoption_analyzer.py assets/flawed_adoption.csv
+python3 scripts/adoption_analyzer.py adoption.csv --threshold 80 --format json
 ```
+
+Real output (exit 1):
+
+```
+Product               Coverage   Tokens   A11y  Health
+Marketing Site           66.7%    70.0%     78    56.6 *
+
+- [component-coverage] line 3 (Marketing Site): ds_components=30 of total_components=45 (66.7%) (need >= 80% (internal target))
+  fix: migrate at least 6 of the 15 custom components to reach 80%
+```
+
+Samples live in `assets/` (`sample_adoption.csv` exits 0, `flawed_adoption.csv` exits 1, `malformed_adoption.csv` exits 2); `assets/contract.json` lists every run.
 
 ---
 
@@ -334,5 +373,5 @@ python scripts/adoption_analyzer.py adoption_data.csv --threshold 80 --json
 | Style Dictionary | Use token_gen JSON as source | Build multi-platform tokens (iOS, Android, web) |
 | Storybook | component_scaffold output as stories template | Auto-generate component documentation |
 | Chromatic / Percy | Pair with component_scaffold test checklist | Visual regression testing pipeline |
-| CI/CD | adoption_analyzer `--json` in pipeline | Automated adoption health checks on PRs |
+| CI/CD | adoption_analyzer `--format json` in pipeline (exit 1 fails the job) | Automated adoption health checks on PRs |
 | Tailwind / CSS-in-JS | token_gen CSS/JSON export | Theme configuration from design tokens |

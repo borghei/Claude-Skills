@@ -1,0 +1,384 @@
+{
+  "organization": {
+    "name": "Fjordtech Hosting AS (sample)",
+    "entity_type": "important",
+    "sector": "digital_infrastructure",
+    "assessment_date": "2026-11-30"
+  },
+  "measures": {
+    "measure_1": {
+      "title": "Risk analysis and information system security policies",
+      "controls": {
+        "M1.1": {
+          "question": "Is there a formal risk assessment methodology documented and approved?",
+          "response": "no",
+          "notes": "Risk register exists in a spreadsheet, no methodology"
+        },
+        "M1.2": {
+          "question": "Is a comprehensive asset inventory maintained covering all information systems?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M1.3": {
+          "question": "Are information security policies documented and approved by management?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M1.4": {
+          "question": "Are risk assessments performed at least annually or upon significant changes?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M1.5": {
+          "question": "Are risk treatment plans documented with clear ownership and timelines?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M1.6": {
+          "question": "Are policies reviewed and updated at least annually?",
+          "response": "partial",
+          "notes": ""
+        }
+      }
+    },
+    "measure_2": {
+      "title": "Incident handling",
+      "controls": {
+        "M2.1": {
+          "question": "Are incident detection capabilities deployed (SIEM, IDS/IPS, EDR)?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M2.2": {
+          "question": "Is there a documented incident classification and triage procedure?",
+          "response": "no",
+          "notes": ""
+        },
+        "M2.3": {
+          "question": "Are incident response plans and playbooks documented for key scenarios?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M2.4": {
+          "question": "Is there a 24/7 incident response capability or on-call rotation?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M2.5": {
+          "question": "Are post-incident reviews conducted and lessons learned documented?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M2.6": {
+          "question": "Are incident response exercises conducted at least annually?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    },
+    "measure_3": {
+      "title": "Business continuity and crisis management",
+      "controls": {
+        "M3.1": {
+          "question": "Has a business impact analysis (BIA) been conducted?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M3.2": {
+          "question": "Are business continuity plans (BCP) documented and approved?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M3.3": {
+          "question": "Are disaster recovery plans (DRP) in place for critical systems?",
+          "response": "no",
+          "notes": ""
+        },
+        "M3.4": {
+          "question": "Are backups performed regularly with tested restoration procedures?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M3.5": {
+          "question": "Are BCP/DRP plans tested at least annually?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    },
+    "measure_4": {
+      "title": "Supply chain security",
+      "controls": {
+        "M4.1": {
+          "question": "Is there a documented supplier risk assessment process?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M4.2": {
+          "question": "Do contracts with suppliers include cybersecurity requirements?",
+          "response": "maybe",
+          "notes": ""
+        },
+        "M4.3": {
+          "question": "Is supplier security posture monitored on an ongoing basis?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M4.4": {
+          "question": "Are suppliers required to notify of security incidents?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M4.5": {
+          "question": "Are aggregate supply chain risks assessed (concentration, geographic, geopolitical)?",
+          "response": "no",
+          "notes": ""
+        },
+        "M4.6": {
+          "question": "Are supplier tiers defined with proportionate security requirements?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    },
+    "measure_5": {
+      "title": "Security in network and information systems acquisition, development, and maintenance",
+      "controls": {
+        "M5.1": {
+          "question": "Is a secure development lifecycle (SDLC) implemented?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M5.2": {
+          "question": "Is there a vulnerability management program with defined SLAs?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M5.3": {
+          "question": "Is patch management performed with defined timelines?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M5.4": {
+          "question": "Are security reviews conducted for system changes?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M5.5": {
+          "question": "Is secure configuration management applied to all systems?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    },
+    "measure_6": {
+      "title": "Policies and procedures for assessing effectiveness of cybersecurity risk management",
+      "controls": {
+        "M6.1": {
+          "question": "Are cybersecurity metrics and KPIs defined and tracked?",
+          "response": "no",
+          "notes": ""
+        },
+        "M6.2": {
+          "question": "Are regular internal security assessments or audits conducted?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M6.3": {
+          "question": "Is penetration testing performed at least annually?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M6.4": {
+          "question": "Is continuous vulnerability scanning operational?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M6.5": {
+          "question": "Is there a documented continuous improvement process?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    },
+    "measure_7": {
+      "title": "Basic cyber hygiene practices and cybersecurity training",
+      "controls": {
+        "M7.1": {
+          "question": "Do all employees receive cybersecurity awareness training at onboarding and annually?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M7.2": {
+          "question": "Do management body members receive dedicated cybersecurity training?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M7.3": {
+          "question": "Are phishing simulation exercises conducted regularly?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M7.4": {
+          "question": "Is role-based security training provided for technical staff?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M7.5": {
+          "question": "Are training records maintained and effectiveness measured?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    },
+    "measure_8": {
+      "title": "Policies and procedures regarding use of cryptography and encryption",
+      "controls": {
+        "M8.1": {
+          "question": "Is there a documented cryptography and encryption policy?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M8.2": {
+          "question": "Is data encrypted at rest using strong algorithms (AES-256 or equivalent)?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M8.3": {
+          "question": "Is data encrypted in transit using TLS 1.2+ for all communications?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M8.4": {
+          "question": "Are key management procedures documented and followed?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M8.5": {
+          "question": "Are cryptographic implementations reviewed for weaknesses periodically?",
+          "response": "no",
+          "notes": ""
+        }
+      }
+    },
+    "measure_9": {
+      "title": "Human resources security, access control policies, and asset management",
+      "controls": {
+        "M9.1": {
+          "question": "Are pre-employment background checks conducted for sensitive roles?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M9.2": {
+          "question": "Is role-based access control (RBAC) implemented?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M9.3": {
+          "question": "Is privileged access management (PAM) deployed for administrative accounts?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M9.4": {
+          "question": "Are access rights reviewed at least quarterly for critical systems?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M9.5": {
+          "question": "Are departure procedures ensuring timely access revocation in place?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M9.6": {
+          "question": "Is there a comprehensive asset inventory with ownership?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    },
+    "measure_10": {
+      "title": "Multi-factor authentication, secured communications, and secured emergency communications",
+      "controls": {
+        "M10.1": {
+          "question": "Is MFA enforced for all remote access?",
+          "response": "no",
+          "notes": ""
+        },
+        "M10.2": {
+          "question": "Is MFA enforced for all privileged and administrative accounts?",
+          "response": "partial",
+          "notes": ""
+        },
+        "M10.3": {
+          "question": "Is MFA enforced for access to critical systems and sensitive data?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M10.4": {
+          "question": "Are communications encrypted end-to-end for sensitive exchanges?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M10.5": {
+          "question": "Are out-of-band emergency communication channels established and tested?",
+          "response": "yes",
+          "notes": ""
+        },
+        "M10.6": {
+          "question": "Are hardware security keys (FIDO2/WebAuthn) supported for high-risk accounts?",
+          "response": "yes",
+          "notes": ""
+        }
+      }
+    }
+  },
+  "incident_reporting": {
+    "IR.1": {
+      "question": "Can the organization issue an early warning within 24 hours of detecting a significant incident?",
+      "response": "no",
+      "notes": "Early warning process not defined; on-call is business hours only"
+    },
+    "IR.2": {
+      "question": "Can the organization submit an incident notification within 72 hours?",
+      "response": "no",
+      "notes": ""
+    },
+    "IR.3": {
+      "question": "Can the organization produce a final report within 1 month of incident notification?",
+      "response": "yes",
+      "notes": ""
+    },
+    "IR.4": {
+      "question": "Is the national CSIRT contact information documented and accessible to incident responders?",
+      "response": "yes",
+      "notes": ""
+    },
+    "IR.5": {
+      "question": "Are templates prepared for early warning, notification, and final report submissions?",
+      "response": "yes",
+      "notes": ""
+    }
+  },
+  "management_accountability": {
+    "MA.1": {
+      "question": "Has the management body formally approved the cybersecurity risk management measures?",
+      "response": "partial",
+      "notes": ""
+    },
+    "MA.2": {
+      "question": "Does the management body oversee implementation of cybersecurity measures?",
+      "response": "yes",
+      "notes": ""
+    },
+    "MA.3": {
+      "question": "Have management body members completed cybersecurity training?",
+      "response": "yes",
+      "notes": ""
+    },
+    "MA.4": {
+      "question": "Is cybersecurity a regular agenda item in management body meetings?",
+      "response": "no",
+      "notes": ""
+    }
+  }
+}

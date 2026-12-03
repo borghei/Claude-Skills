@@ -8,7 +8,11 @@ stability scores and recommended actions.
 Usage:
     python flaky_detector.py --results-dir ./test-results/ --runs 10
     python flaky_detector.py --results-dir ./test-results/ --runs 10 --threshold 0.9
-    python flaky_detector.py --results-dir ./test-results/ --runs 10 --json
+    python flaky_detector.py --results-dir ./test-results/ --runs 10 --format json
+
+Exit codes: 0 no flaky tests, 1 at least one flaky or intermittently failing test,
+2 unusable input (missing directory, no readable Playwright JSON reports, no tests in them).
+Thresholds (stability 0.95, duration CV 0.5) are internal heuristics, not published benchmarks.
 """
 
 import argparse
@@ -32,7 +36,7 @@ def load_result_files(results_dir, max_runs):
 
     json_files = sorted(
         result_dir.glob("*.json"),
-        key=lambda f: f.stat().st_mtime,
+        key=lambda f: (f.stat().st_mtime, f.name),
         reverse=True,
     )[:max_runs]
 
@@ -41,8 +45,11 @@ def load_result_files(results_dir, max_runs):
         try:
             with open(jf, "r") as f:
                 data = json.load(f)
+            if not isinstance(data, dict) or not isinstance(data.get("suites"), list):
+                print(f"Warning: Skipping {jf}: not a Playwright JSON report (no 'suites' array)", file=sys.stderr)
+                continue
             runs.append({"file": str(jf), "data": data})
-        except (json.JSONDecodeError, OSError) as e:
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError) as e:
             print(f"Warning: Skipping {jf}: {e}", file=sys.stderr)
 
     return runs
@@ -240,13 +247,10 @@ def format_human(test_results, threshold, runs_analyzed):
     # Verdict
     output.append("=" * 70)
     if not flaky_tests:
-        output.append("VERDICT: STABLE - No flaky tests detected")
-    elif any(classify_action(t, threshold) == "QUARANTINE" for t in flaky_tests):
-        output.append("VERDICT: CRITICAL - Tests need quarantine")
-    elif any(classify_action(t, threshold) == "FIX_URGENTLY" for t in flaky_tests):
-        output.append("VERDICT: URGENT - Flaky tests need immediate attention")
+        output.append("PASS: no flaky tests detected")
     else:
-        output.append("VERDICT: INVESTIGATE - Some tests show intermittent behavior")
+        output.append(f"FIX {len(flaky_tests)} flaky test(s)")
+        output.append("Fix: run the worst one with `npx playwright test <file> --repeat-each=10 --trace on`, open the failing trace, fix the race (wait on a condition, isolate state); do not add retries or sleeps.")
     output.append("=" * 70)
 
     return "\n".join(output)
@@ -260,7 +264,8 @@ def main():
     parser.add_argument("--results-dir", required=True, help="Directory containing Playwright JSON result files")
     parser.add_argument("--runs", type=int, default=10, help="Number of recent runs to analyze (default: 10)")
     parser.add_argument("--threshold", type=float, default=0.95, help="Stability threshold (default: 0.95)")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
 
     args = parser.parse_args()
 
@@ -270,8 +275,11 @@ def main():
         sys.exit(2)
 
     test_results = compute_flakiness(runs)
+    if not test_results:
+        print(f"Error: {len(runs)} report(s) read but none contains any test results.", file=sys.stderr)
+        sys.exit(2)
 
-    if args.json_output:
+    if args.json_output or args.format == "json":
         result = {
             "runs_analyzed": len(runs),
             "total_tests": len(test_results),
@@ -283,6 +291,7 @@ def main():
         print(json.dumps(result, indent=2))
     else:
         print(format_human(test_results, args.threshold, len(runs)))
+    sys.exit(1 if any(t["is_flaky"] for t in test_results) else 0)
 
 
 if __name__ == "__main__":

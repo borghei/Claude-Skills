@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -579,6 +581,35 @@ All five are standalone, stdlib-only, deterministic, offline, and support `--for
 (light and dark), 21 type pairings, 91 UX rules, 22 chart rules, 23 page patterns
 (13 landing, 10 screen), 12 motion interactions, 14 stacks, plus token presets.
 
+## Exit codes
+
+| Code | Meaning (all five tools) |
+|------|--------------------------|
+| 0 | Clean: consistent spec, complete extraction, no critical/high finding, or a search with results |
+| 1 | Findings to act on: brief conflicts (`fail`), extraction gaps, critical/high token findings (any with `--strict`), or a search with no match |
+| 2 | Unusable input: missing, unreadable, empty, not JSON, wrong shape, no CSS custom properties, bad flag value. One-line `error:` message, never a traceback |
+
+## Real output
+
+Auditing the flawed inherited theme shipped in `assets/` (exit 1):
+
+```bash
+python3 product-team/design-direction/scripts/css_token_extractor.py \
+  --css product-team/design-direction/assets/sample_theme_flawed.css --format json &gt; tokens.json
+python3 product-team/design-direction/scripts/design_spec_checker.py --tokens tokens.json
+```
+
+```
+TOKEN AUDIT  FAIL  target AA  modes light
+  critical 3  high 10  medium 7  low 0
+  [critical] A11Y-04  [light] on_primary #FFFFFF on primary #60A5FA is 2.54:1, needs 4.5:1
+  [critical] A11Y-05  focus ring 1px is thinner than 2px
+  [high    ] A11Y-02  [light] muted_fg #9CA3AF on bg #FFFFFF is 2.54:1, needs 4.5:1
+  [high    ] CLR-02  no dark-mode roles defined; ... (declare &quot;modes&quot;: [&quot;light&quot;] or color-scheme: light if light-only is deliberate)
+```
+
+Each finding quotes the measured value, the rule id and the threshold.
+
 ## Workflows
 
 ### Workflow 1 — Brief to spec
@@ -859,6 +890,10 @@ entries, only transform and opacity, and the listed reduced-motion replacement.
 | `assets/sample_theme.css` | Sound CSS theme rendered from the sound brief (extractor and checker exit 0) |
 | `assets/sample_theme_flawed.css` | Flawed inherited theme (extractor exit 1, checker exit 1) |
 | `assets/sample_theme_framework.css` | Sound theme in component-library style: bare HSL channels, `oklch`, `color-mix`, `var()` chains, `@layer`, nested `.dark &amp;` (extractor and checker exit 0) |
+| `assets/sample_spec.json`, `assets/sample_spec_flawed.json` | Specs rendered from the sound and the contradictory brief (renderer exit 0 / 1) |
+| `assets/sample_tokens_flawed.json` | Tokens extracted from the flawed theme (checker exit 1) |
+| `assets/malformed_*.json`, `assets/malformed_theme.css` | Unusable inputs for each tool (exit 2) |
+| `assets/contract.json` | 26 runs covering every command, checked by `scripts/skill_contract_check.py` |
 | `assets/design-spec-template.md` | Decision record and sign-off sheet |
 
 ## Scope &amp; Limitations
@@ -1042,6 +1077,35 @@ All five are standalone, stdlib-only, deterministic, offline, and support `--for
 (light and dark), 21 type pairings, 91 UX rules, 22 chart rules, 23 page patterns
 (13 landing, 10 screen), 12 motion interactions, 14 stacks, plus token presets.
 
+## Exit codes
+
+| Code | Meaning (all five tools) |
+|------|--------------------------|
+| 0 | Clean: consistent spec, complete extraction, no critical/high finding, or a search with results |
+| 1 | Findings to act on: brief conflicts (`fail`), extraction gaps, critical/high token findings (any with `--strict`), or a search with no match |
+| 2 | Unusable input: missing, unreadable, empty, not JSON, wrong shape, no CSS custom properties, bad flag value. One-line `error:` message, never a traceback |
+
+## Real output
+
+Auditing the flawed inherited theme shipped in `assets/` (exit 1):
+
+```bash
+python3 product-team/design-direction/scripts/css_token_extractor.py \
+  --css product-team/design-direction/assets/sample_theme_flawed.css --format json &gt; tokens.json
+python3 product-team/design-direction/scripts/design_spec_checker.py --tokens tokens.json
+```
+
+```
+TOKEN AUDIT  FAIL  target AA  modes light
+  critical 3  high 10  medium 7  low 0
+  [critical] A11Y-04  [light] on_primary #FFFFFF on primary #60A5FA is 2.54:1, needs 4.5:1
+  [critical] A11Y-05  focus ring 1px is thinner than 2px
+  [high    ] A11Y-02  [light] muted_fg #9CA3AF on bg #FFFFFF is 2.54:1, needs 4.5:1
+  [high    ] CLR-02  no dark-mode roles defined; ... (declare &quot;modes&quot;: [&quot;light&quot;] or color-scheme: light if light-only is deliberate)
+```
+
+Each finding quotes the measured value, the rule id and the threshold.
+
 ## Workflows
 
 ### Workflow 1 — Brief to spec
@@ -1322,6 +1386,10 @@ entries, only transform and opacity, and the listed reduced-motion replacement.
 | `assets/sample_theme.css` | Sound CSS theme rendered from the sound brief (extractor and checker exit 0) |
 | `assets/sample_theme_flawed.css` | Flawed inherited theme (extractor exit 1, checker exit 1) |
 | `assets/sample_theme_framework.css` | Sound theme in component-library style: bare HSL channels, `oklch`, `color-mix`, `var()` chains, `@layer`, nested `.dark &amp;` (extractor and checker exit 0) |
+| `assets/sample_spec.json`, `assets/sample_spec_flawed.json` | Specs rendered from the sound and the contradictory brief (renderer exit 0 / 1) |
+| `assets/sample_tokens_flawed.json` | Tokens extracted from the flawed theme (checker exit 1) |
+| `assets/malformed_*.json`, `assets/malformed_theme.css` | Unusable inputs for each tool (exit 2) |
+| `assets/contract.json` | 26 runs covering every command, checked by `scripts/skill_contract_check.py` |
 | `assets/design-spec-template.md` | Decision record and sign-off sheet |
 
 ## Scope &amp; Limitations
@@ -1454,7 +1522,7 @@ python3 product-team/design-direction/scripts/design_spec_checker.py --tokens to
 # 4. Look up rules, charts, palettes, pairings or stack notes
 python3 product-team/design-direction/scripts/ux_rules_search.py --query &quot;form errors&quot;
 </code></pre>
-  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and run statistically rigorous A/B tests and experiments. Use when planning experiments,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use for writing user...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html" class="skill-card" style="text-decoration:none"><h3>Design System Lead</h3><p>Design systems leadership across component libraries, design tokens, and design-dev...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics for instrumenting products, defining metrics, and building retention funnels....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-designer.html" class="skill-card" style="text-decoration:none"><h3>Product Designer</h3><p>Turns user research into design decisions: journey maps with gap checks, SUS and task scoring,...</p></a></div>
+  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Check an A/B hypothesis, size the test, and analyse results from a CSV with data-quality checks...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use when you have an epic...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html" class="skill-card" style="text-decoration:none"><h3>Design System Lead</h3><p>Design systems leadership across component libraries, design tokens, and design-dev...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics checks for metric trees, event taxonomies and retention cohorts. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-designer.html" class="skill-card" style="text-decoration:none"><h3>Product Designer</h3><p>Turns user research into design decisions: journey maps with gap checks, SUS and task scoring,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/product-team/design-direction/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

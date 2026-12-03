@@ -3,7 +3,8 @@ name: stripe-integration-expert
 description: >
   Implement Stripe integrations for SaaS billing: subscriptions, checkout, proration, usage-
   based billing, idempotent webhooks, customer portal, dunning, and SCA. Use when building
-  billing, handling webhooks, or testing with Stripe CLI.
+  billing, auditing a Stripe webhook handler or integration for missing safeguards (signature
+  check, dedup, idempotency keys, pinned API version), or generating checkout boilerplate.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -55,21 +56,39 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 Three stdlib CLIs. The two checkers are regex-based: they confirm the common safeguards are
 present, not that they are correct, so read the flagged handler before declaring it fixed.
+Each finding quotes the offending line (`Input:`), names the rule and gives a concrete fix; the
+text report ends with up to three ranked next actions and one verdict line.
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `scripts/webhook_validator.py` | Webhook handler check: signature verification, event dedup, required billing events, 200-on-error, hardcoded `whsec_` secrets (`--json`, `--strict` fails on warnings) | `python scripts/webhook_validator.py assets/sample_project_flawed` |
-| `scripts/integration_auditor.py` | Integration audit: hardcoded keys, unpinned `apiVersion`, missing idempotency keys, hardcoded price IDs, checkout without metadata, `.env` exposure (`--json`, `--severity critical/warning/info`) | `python scripts/integration_auditor.py assets/sample_project_sound` |
-| `scripts/checkout_scaffolder.py` | Generate checkout, webhook, subscription, portal and usage (meter events) code for `nextjs`, `express` or `django` (`--features`, `--all`, `--json`, `--list-features`) | `python scripts/checkout_scaffolder.py --framework nextjs --features checkout,webhooks` |
+| `scripts/webhook_validator.py` | Webhook handler check: signature verification, event dedup (comments do not count), required billing events, 200-on-error, hardcoded `whsec_` secrets. Finds handlers by path or by `constructEvent` / `stripe-signature` in the content. Flags: `--format text\|json` (`--json` alias), `--strict` fails on warnings | `python3 scripts/webhook_validator.py assets/sample_project_flawed` |
+| `scripts/integration_auditor.py` | Integration audit: hardcoded keys (masked in output), unpinned `apiVersion`, missing idempotency keys, hardcoded price IDs, checkout without metadata, `.env` exposure. Flags: `--format text\|json`, `--severity critical/warning/info` | `python3 scripts/integration_auditor.py assets/sample_project_sound` |
+| `scripts/checkout_scaffolder.py` | Generate checkout, webhook, subscription, portal and usage (meter events) code for `nextjs`, `express` or `django`. Flags: `--framework`, `--features`, `--all`, `--format text\|json`, `--list-features` | `python3 scripts/checkout_scaffolder.py --framework nextjs --features checkout,webhooks` |
 
-Exit codes: `0` pass; `1` critical findings (validator: also warnings under `--strict`, or
-no webhook handler found); `2` bad input (path is not a directory, unknown feature). The
-auditor exits `0` with status `NO_STRIPE_CODE` when the target contains no Stripe code, so
-check the status rather than the exit code alone.
+Real output (`python3 scripts/integration_auditor.py assets/sample_project_flawed`, trimmed):
 
-Samples: `assets/sample_project_flawed/` (unverified payload, no dedup, 5 billing events
-missing, unpinned version, no checkout metadata) exits 1 on both checkers;
-`assets/sample_project_sound/` exits 0 on both.
+```
+  [CRITICAL] META-001: Checkout session created without metadata in stripe_webhook.ts. ... (stripe_webhook.ts:20)
+    Input: return stripe.checkout.sessions.create({
+    Fix: Add `metadata: { userId: user.id }` next to mode/line_items in that create() call ...
+  [WARNING]  PRICE-001: Hardcoded price ID found: stripe_webhook.ts:23 (stripe_webhook.ts:23)
+    Input: line_items: [{ price: "price_1PbasicMonthly", quantity: 1 }],
+Summary: 1 critical, 4 warnings, 0 info, 0 passed
+Status: FAIL
+FIX 5 issues (1 critical)
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean (`PASS`, or warnings only). The scaffolder exits 0 on success. |
+| `1` | Findings to act on: critical findings (also warnings under `--strict`); the validator also exits 1 when source exists but no webhook handler is found. |
+| `2` | Unusable input: not a directory, no source files, no Stripe code in the project, unknown framework or feature. Prints `BLOCKED: <reason>`. |
+
+Samples: `assets/sample_project_sound/` exits 0, `assets/sample_project_flawed/` exits 1 and
+`assets/sample_project_malformed/` (no source code) exits 2 on both checkers.
+`assets/contract.json` lists every run.
 
 Before writing code that names an API version or a newer Stripe feature, check Stripe's API
 changelog: pinned versions and billing APIs change yearly, and the references here are a
@@ -80,8 +99,8 @@ snapshot.
 1. Settle the Clarify First inputs, then generate the pieces you need with `checkout_scaffolder.py` (or adapt the reference code).
 2. Run both checkers on the project and fix every critical finding:
    ```bash
-   python scripts/webhook_validator.py path/to/project --strict
-   python scripts/integration_auditor.py path/to/project --severity warning
+   python3 scripts/webhook_validator.py path/to/project --strict
+   python3 scripts/integration_auditor.py path/to/project --severity warning
    ```
 3. Test end to end with the Stripe CLI (`stripe listen --forward-to localhost:3000/api/webhooks/stripe`, then `stripe trigger invoice.payment_failed`) and verify that each handled event changes local state exactly once, including on a replay.
 4. Done when both checkers exit 0, replayed events are no-ops, a failed handler returns 5xx and Stripe retries it, and the pinned `apiVersion` is the version your SDK ships with (2026-10-28.endive for stripe-node 23.1.0, as of November 2026).
@@ -143,5 +162,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/integration_auditor.py` | Integration anti-pattern audit |
 | `scripts/checkout_scaffolder.py` | Framework boilerplate generator |
 | `assets/sample_project_flawed/stripe_webhook.ts` | Flawed handler and checkout (checkers exit 1) |
+| `assets/sample_project_malformed/notes.txt` | No source code (checkers exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/sample_project_sound/stripe_webhook.ts` | Sound handler and checkout (checkers exit 0) |
 | `references/*.md` | Payment flows, subscriptions and meters, webhooks, testing |

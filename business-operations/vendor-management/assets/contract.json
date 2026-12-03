@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/sample_portfolio.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/sla_report.py",
+      "args": [
+        "assets/sample_sla.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/sla_report.py",
+      "args": [
+        "assets/flawed_sla.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/sla_report.py",
+      "args": [
+        "assets/malformed_sla.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/vendor_scorecard.py",
+      "args": [
+        "assets/sample_vendor_candidates.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vendor_scorecard.py",
+      "args": [
+        "assets/flawed_vendor_candidates.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/vendor_scorecard.py",
+      "args": [
+        "assets/malformed_vendor_candidates.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/sla_report.py",
+      "args": [
+        "assets/flawed_sla.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/vendor_scorecard.py",
+      "args": [
+        "assets/flawed_vendor_candidates.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

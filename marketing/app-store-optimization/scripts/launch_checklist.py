@@ -1,10 +1,32 @@
+#!/usr/bin/env python3
 """
-Launch checklist module for App Store Optimization.
-Generates comprehensive pre-launch and update checklists.
+Launch checklist for App Store Optimization.
+Checks your launch data against the store submission basics (privacy policy, icon, feature
+graphic, title and short-description limits), builds the pre-launch checklist with your completed
+items ticked, and lays out the milestone timeline back from your launch date.
+
+Usage:
+    python3 launch_checklist.py launch.json
+    python3 launch_checklist.py launch.json --format json
+
+Input (JSON):
+    {"platform": "apple" | "google" | "both",
+     "app": {"name": "...", "category": "...", "title": "...", "subtitle": "...", "keywords": "...",
+             "short_description": "...", "privacy_policy_url": "https://...",
+             "app_icon": "icon-1024.png", "feature_graphic": "feature-1024x500.png"},
+     "per_platform": {"google": {"title": "a longer Play title"}},     # optional overrides
+     "launch_date": "2027-03-02", "as_of": "2026-12-01",              # as_of defaults to today
+     "completed": ["App bundle ID registered", "..."],               # checklist task names
+     "update_plan": {"current_version": "1.0.0", "planned_features": ["..."],
+                     "update_frequency": "monthly"}}                  # optional
+
+Exit codes: 0 submission data complete and timeline feasible, 1 findings (missing required
+asset or URL, field over limit, empty subtitle, missed milestones), 2 unusable input.
 """
 
 from typing import Dict, List, Any, Optional
 from datetime import datetime, timedelta
+import re
 
 
 class LaunchChecklistGenerator:
@@ -737,3 +759,169 @@ def generate_launch_checklist(
     """
     generator = LaunchChecklistGenerator(platform)
     return generator.generate_prelaunch_checklist(app_info, launch_date)
+
+
+# --------------------------------------------------------------------------- command line
+
+COMPLIANCE_FIXES = [
+    ('Privacy Policy URL', 'Add app.privacy_policy_url: a public https page with your privacy policy.', 5),
+    ('App icon', 'Add app.app_icon: a 1024x1024 px icon file.', 5),
+    ('Feature graphic', 'Add app.feature_graphic: a 1024x500 px image (required on Google Play).', 5),
+    ('Subtitle is empty', 'Add a subtitle of up to 30 characters that carries your top keyword.', 2),
+    ('Short description is empty', 'Add an 80-character short description that leads with your top keyword.', 3),
+]
+
+
+def main() -> int:
+    from aso_cli import InputError, base_parser, build_report, emit, finding, load_input, require_object, trim_to_limit
+
+    parser = base_parser(
+        "Check launch data against store submission basics and build the checklist and timeline.",
+        "launch JSON (platform, app, launch_date, completed, ...)",
+    )
+    args = parser.parse_args()
+    data = require_object(load_input(args.input), 'launch input')
+    platform = str(data.get('platform', '')).strip().lower()
+    platform = {'ios': 'apple', 'android': 'google'}.get(platform, platform)
+    if platform not in ('apple', 'google', 'both'):
+        raise InputError(f"platform must be apple, google or both, got {data.get('platform')!r}")
+    app = data.get('app')
+    if not isinstance(app, dict) or not app:
+        raise InputError("'app' must be an object with the listing fields")
+    overrides = data.get('per_platform') or {}
+    if not isinstance(overrides, dict):
+        raise InputError("'per_platform' must be an object like {\"google\": {...}}")
+
+    def parse_date(field: str, value: Any) -> datetime:
+        try:
+            return datetime.strptime(str(value), '%Y-%m-%d')
+        except ValueError:
+            raise InputError(f"{field} must be YYYY-MM-DD, got {value!r}")
+
+    launch_date = data.get('launch_date')
+    launch_dt = parse_date('launch_date', launch_date) if launch_date else None
+    as_of = data.get('as_of') or datetime.now().strftime('%Y-%m-%d')
+    as_of_dt = parse_date('as_of', as_of)
+    completed = data.get('completed') or []
+    if not isinstance(completed, list):
+        raise InputError("'completed' must be a list of checklist task names")
+
+    gen = LaunchChecklistGenerator(platform)
+    findings: List[Dict[str, Any]] = []
+    not_read: List[str] = []
+    targets = ['apple', 'google'] if platform == 'both' else [platform]
+    compliance = {}
+    for target in targets:
+        fields = dict(app)
+        extra = overrides.get(target) or {}
+        if not isinstance(extra, dict):
+            raise InputError(f"per_platform.{target} must be an object")
+        fields.update(extra)
+        res = gen.validate_app_store_compliance(fields, target)
+        compliance[target] = res
+        limit = {'apple': 30, 'google': 50}[target]
+        for msg in res['errors'] + res['warnings']:
+            if msg.startswith('Title exceeds'):
+                fix = f"Shorten the {target} title to \"{trim_to_limit(fields.get('title', ''), limit)}\" or rewrite it under {limit}."
+                value, impact = fields.get('title', ''), 5
+            elif msg.startswith('Short description exceeds'):
+                fix = f"Shorten the short description to \"{trim_to_limit(fields.get('short_description', ''), 80)}\"."
+                value, impact = fields.get('short_description', ''), 5
+            elif msg.startswith('Keywords field underutilized'):
+                fix = (f"Fill the keyword field to 80-100 chars with singular, comma-separated terms not in the "
+                       f"title (run metadata_optimizer.py for a suggested field).")
+                value, impact = fields.get('keywords', ''), 2
+            else:
+                hit = next((f for f in COMPLIANCE_FIXES if msg.startswith(f[0])), None)
+                fix, impact = (hit[1], hit[2]) if hit else ('Resolve: ' + msg, 3)
+                value = 'missing'
+            heuristic = msg.startswith('Keywords field underutilized')
+            same = next((f for f in findings if f['value'] == msg and value == 'missing'), None)
+            if same:  # one finding for a gap both stores share
+                same['where'] += f", {target}"
+                continue
+            findings.append(finding(
+                'submission-blocker' if msg in res['errors'] else 'listing-gap', f"{target}",
+                f"{msg}" + (f": \"{value}\"" if value not in ('missing', '') else ''),
+                'required for submission' if msg in res['errors'] else
+                ('under 80 of 100 characters used' if heuristic else 'recommended before launch'),
+                fix, impact=impact, heuristic=heuristic))
+
+    checklist = gen.generate_prelaunch_checklist(
+        {k: app.get(k) for k in ('name', 'category', 'target_audience')}, launch_date)
+    done = {str(c).strip().lower() for c in completed}
+    matched = set()
+    for cats in checklist['checklists'].values():
+        for cat in cats:
+            for item in cat['items']:
+                if item['task'].lower() in done:
+                    item['status'] = 'completed'
+                    matched.add(item['task'].lower())
+    for c in completed:
+        if str(c).strip().lower() not in matched:
+            not_read.append(f"completed: '{c}' is not a checklist task (copy the exact task text)")
+    checklist['summary'] = gen._calculate_checklist_summary(checklist['checklists'])
+
+    result: Dict[str, Any] = {'platform': platform, 'as_of': as_of, 'launch_date': launch_date,
+                              'compliance': {t: {'errors': c['errors'], 'warnings': c['warnings']}
+                                             for t, c in compliance.items()},
+                              'checklist': checklist['checklists'], 'summary': checklist['summary']}
+    if launch_dt:
+        timeline = checklist['timeline']
+        result['timeline'] = timeline
+        missed = [m for m in timeline if datetime.strptime(m['date'], '%Y-%m-%d') < as_of_dt
+                  and datetime.strptime(m['date'], '%Y-%m-%d') <= launch_dt]
+        if missed:
+            earliest = (as_of_dt + timedelta(days=90)).strftime('%Y-%m-%d')
+            findings.append(finding(
+                'timeline-compressed', 'launch_date',
+                f"{launch_date}: {len(missed)} milestone(s) already past on {as_of}, first "
+                f"\"{missed[0]['milestone']}\" due {missed[0]['date']}",
+                'the 90-day pre-launch timeline',
+                f"Move launch_date to {earliest} or later, or confirm the missed milestones are done and list "
+                f"them under 'completed'.", impact=4, heuristic=True))
+    else:
+        not_read.append('launch_date not given: no timeline')
+
+    plan = data.get('update_plan')
+    if plan is not None:
+        if not isinstance(plan, dict) or not isinstance(plan.get('planned_features'), list) \
+                or not plan.get('planned_features'):
+            raise InputError("'update_plan' needs current_version and a non-empty planned_features list")
+        version = str(plan.get('current_version', ''))
+        if not re.match(r'^\d+\.\d+(\.\d+)?$', version):
+            raise InputError(f"update_plan.current_version must look like 1.2.0, got {version!r}")
+        freq = str(plan.get('update_frequency', 'monthly'))
+        if freq not in ('weekly', 'biweekly', 'monthly', 'quarterly'):
+            raise InputError(f"update_plan.update_frequency must be weekly, biweekly, monthly or quarterly, got {freq!r}")
+        up = gen.create_update_plan(version, [str(f) for f in plan['planned_features']], freq)
+        result['update_plan'] = {'schedule': up['feature_schedule'],
+                                 'whats_new': [t['template'].replace('[App Name]', str(app.get('name') or '[App Name]'))
+                                               for t in up['whats_new_templates']]}
+
+    report = build_report('launch_checklist', args.input,
+                          {'platform': platform, 'app fields': len(app), 'completed items': len(matched)},
+                          not_read, findings, result)
+
+    def render(r: Dict[str, Any]) -> List[str]:
+        sm = r['summary']
+        out = [f"Checklist ({sm['completed_items']}/{sm['total_items']} done, {sm['completion_percentage']}%) "
+               f"- paste-ready:"]
+        for plat, cats in r['checklist'].items():
+            for cat in cats:
+                out.append(f"### {cat['category']}")
+                out.extend(f"- [{'x' if i['status'] == 'completed' else ' '}] {i['task']}" for i in cat['items'])
+        if r.get('timeline'):
+            out += ['', f"Timeline to {r['launch_date']}:"]
+            out.extend(f"  {m['date']}  {m['milestone']}" for m in r['timeline'])
+        if r.get('update_plan'):
+            out += ['', 'Update plan:']
+            out.extend(f"  {v['version']}: {', '.join(v['features'])}" for v in r['update_plan']['schedule'])
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

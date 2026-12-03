@@ -1,0 +1,4 @@
+[
+  {"story": "User can log in with email and password", "page": "LoginPage", "route": "/login"},
+  {"story": "User can add item to cart", "page": "CartPage", "route": "/cart"}
+]

@@ -1,441 +1,117 @@
 ---
 name: customer-success-manager
 description: >
-  Monitors customer health, predicts churn risk, and identifies expansion
-  opportunities using weighted scoring models for SaaS customer success
+  Scores customer health, flags churn warning signals and ranks expansion
+  opportunities from a JSON export of your accounts, quoting each input value
+  with a concrete fix. Use when preparing a QBR or renewal review, triaging a
+  customer portfolio for risk, or finding upsell and cross-sell targets.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
   author: borghei
   category: business-growth
   domain: customer-success
-  updated: 2026-02-06
+  updated: 2026-12-03
   tags: [customer-success, churn, health-score, expansion, saas]
   python-tools: health_score_calculator.py, churn_risk_analyzer.py, expansion_opportunity_scorer.py
   tech-stack: customer-success, saas-metrics, health-scoring
 ---
 # Customer Success Manager
 
-Production-grade customer success analytics with multi-dimensional health scoring, churn risk prediction, and expansion opportunity identification. Three Python CLI tools provide deterministic, repeatable analysis using standard library only -- no external dependencies, no API calls, no ML models.
+Three stdlib-only Python tools that read your customer export and return findings tied to your own values: a health score, churn warning signals and expansion opportunities. Weights, targets and revenue fractions are internal heuristics, labelled as such in the output; calibrate them to your base before trusting the colours.
 
----
+## When to use
 
-## Table of Contents
+- Weekly or monthly portfolio health review (health_score_calculator.py)
+- Renewal or QBR prep, deciding which accounts need a save plan (churn_risk_analyzer.py)
+- Looking for seat, tier, module or department expansion in healthy accounts (expansion_opportunity_scorer.py)
 
-- [Capabilities](#capabilities)
-- [Input Requirements](#input-requirements)
-- [Output Formats](#output-formats)
-- [How to Use](#how-to-use)
-- [Scripts](#scripts)
-- [Reference Guides](#reference-guides)
-- [Templates](#templates)
-- [Best Practices](#best-practices)
-- [Limitations](#limitations)
-
----
-
-## Capabilities
-
-- **Customer Health Scoring**: Multi-dimensional weighted scoring across usage, engagement, support, and relationship dimensions with Red/Yellow/Green classification
-- **Churn Risk Analysis**: Behavioral signal detection with tier-based intervention playbooks and time-to-renewal urgency multipliers
-- **Expansion Opportunity Scoring**: Adoption depth analysis, whitespace mapping, and revenue opportunity estimation with effort-vs-impact prioritization
-- **Segment-Aware Benchmarking**: Configurable thresholds for Enterprise, Mid-Market, and SMB customer segments
-- **Trend Analysis**: Period-over-period comparison to detect improving or declining trajectories
-- **Executive Reporting**: QBR templates, success plans, and executive business review templates
-
----
-
-## Input Requirements
-
-All scripts accept a JSON file as positional input argument. See `assets/sample_customer_data.json` for complete examples.
-
-### Health Score Calculator
-
-```json
-{
-  "customers": [
-    {
-      "customer_id": "CUST-001",
-      "name": "Acme Corp",
-      "segment": "enterprise",
-      "arr": 120000,
-      "usage": {
-        "login_frequency": 85,
-        "feature_adoption": 72,
-        "dau_mau_ratio": 0.45
-      },
-      "engagement": {
-        "support_ticket_volume": 3,
-        "meeting_attendance": 90,
-        "nps_score": 8,
-        "csat_score": 4.2
-      },
-      "support": {
-        "open_tickets": 2,
-        "escalation_rate": 0.05,
-        "avg_resolution_hours": 18
-      },
-      "relationship": {
-        "executive_sponsor_engagement": 80,
-        "multi_threading_depth": 4,
-        "renewal_sentiment": "positive"
-      },
-      "previous_period": {
-        "usage_score": 70,
-        "engagement_score": 65,
-        "support_score": 75,
-        "relationship_score": 60
-      }
-    }
-  ]
-}
-```
-
-### Churn Risk Analyzer
-
-```json
-{
-  "customers": [
-    {
-      "customer_id": "CUST-001",
-      "name": "Acme Corp",
-      "segment": "enterprise",
-      "arr": 120000,
-      "contract_end_date": "2026-06-30",
-      "usage_decline": {
-        "login_trend": -15,
-        "feature_adoption_change": -10,
-        "dau_mau_change": -0.08
-      },
-      "engagement_drop": {
-        "meeting_cancellations": 2,
-        "response_time_days": 5,
-        "nps_change": -3
-      },
-      "support_issues": {
-        "open_escalations": 1,
-        "unresolved_critical": 0,
-        "satisfaction_trend": "declining"
-      },
-      "relationship_signals": {
-        "champion_left": false,
-        "sponsor_change": false,
-        "competitor_mentions": 1
-      },
-      "commercial_factors": {
-        "contract_type": "annual",
-        "pricing_complaints": false,
-        "budget_cuts_mentioned": false
-      }
-    }
-  ]
-}
-```
-
-### Expansion Opportunity Scorer
-
-```json
-{
-  "customers": [
-    {
-      "customer_id": "CUST-001",
-      "name": "Acme Corp",
-      "segment": "enterprise",
-      "arr": 120000,
-      "contract": {
-        "licensed_seats": 100,
-        "active_seats": 95,
-        "plan_tier": "professional",
-        "available_tiers": ["professional", "enterprise", "enterprise_plus"]
-      },
-      "product_usage": {
-        "core_platform": {"adopted": true, "usage_pct": 85},
-        "analytics_module": {"adopted": true, "usage_pct": 60},
-        "integrations_module": {"adopted": false, "usage_pct": 0},
-        "api_access": {"adopted": true, "usage_pct": 40},
-        "advanced_reporting": {"adopted": false, "usage_pct": 0}
-      },
-      "departments": {
-        "current": ["engineering", "product"],
-        "potential": ["marketing", "sales", "support"]
-      }
-    }
-  ]
-}
-```
-
----
-
-## Output Formats
-
-All scripts support two output formats via the `--format` flag:
-
-- **`text`** (default): Human-readable formatted output for terminal viewing
-- **`json`**: Machine-readable JSON output for integrations and pipelines
-
----
-
-## Clarify First
-
-Before running the analysis, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
-
-- **Which analysis:** health score, churn risk, or expansion opportunity (selects which of the three scripts and its input schema).
-- **Customer segment:** Enterprise / Mid-Market / SMB (segment-aware thresholds change every Red/Yellow/Green and risk-tier cutoff).
-- **Previous-period data availability:** without it, trend analysis (declining vs improving) cannot run.
-- **Renewal date / contract end:** drives the time-to-renewal urgency multiplier in churn scoring.
-
-Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
-
-## How to Use
-
-### Quick Start
+## Quick start
 
 ```bash
-# Health scoring
-python scripts/health_score_calculator.py assets/sample_customer_data.json
-python scripts/health_score_calculator.py assets/sample_customer_data.json --format json
-
-# Churn risk analysis
-python scripts/churn_risk_analyzer.py assets/sample_customer_data.json
-python scripts/churn_risk_analyzer.py assets/sample_customer_data.json --format json
-
-# Expansion opportunity scoring
-python scripts/expansion_opportunity_scorer.py assets/sample_customer_data.json
-python scripts/expansion_opportunity_scorer.py assets/sample_customer_data.json --format json
+python3 scripts/health_score_calculator.py assets/sample_customer_data.json
+python3 scripts/churn_risk_analyzer.py assets/sample_customer_data.json --as-of 2026-01-15
+python3 scripts/expansion_opportunity_scorer.py assets/sample_customer_data.json --format json
 ```
 
-### Workflow Integration
+Real output of the first command (excerpt: header plus the TechStart block, abridged):
+
+```
+FIX 1 of 4 customers need attention
+
+Read 4 customers; scored 4, not scored 0. Targets are internal heuristics.
+----------------------------------------------------------------------
+TechStart Inc (CUST-002)  smb  $18,000
+  Overall 53.7/100 [NEEDS ATTENTION]  (13/13 metrics read)
+  - relationship.renewal_sentiment = 'negative'; scores 20/100, below 60 (sentiment scale: ...)
+    Fix: Ask directly what would make renewal an easy yes, and write the answer into the success plan.
+  - usage.feature_adoption = 30 vs smb target 60 (internal heuristic); scores 50/100, below 60
+    Fix: Run a guided walkthrough of the 2-3 unused core features; goal: feature_adoption 30 -> 60.
+```
+
+## Commands
+
+All take the JSON file positionally or with `--input`, and `--format text|json` (`--json` is an alias). Field layout: `references/input-schema.md`.
+
+| Tool | Reads | Finding means |
+|------|-------|---------------|
+| `scripts/health_score_calculator.py` | usage, engagement, support, relationship, optional previous_period | a yellow/red customer, or one with under 6 of 13 metrics |
+| `scripts/churn_risk_analyzer.py [--as-of YYYY-MM-DD]` | usage_decline, engagement_drop, support_issues, relationship_signals, commercial_factors, contract_end_date | any warning signal, or fewer than 3 of 5 signal groups |
+| `scripts/expansion_opportunity_scorer.py` | arr, contract, product_usage, departments | a "not expansion-ready" finding (adopted modules under 30% usage) or no arr; opportunities are listed but are not findings |
+
+`scripts/cs_common.py` is a helper library, not a command.
+
+## How the tools behave
+
+- Missing fields are listed under "Not provided" and excluded; weights are renormalised over what was read. Missing is never scored as zero or filled with a default. `segment` is required for health scoring (no segment is assumed).
+- Every finding quotes the field and value, the rule and threshold, and a fix. At most three ranked next actions per customer.
+- Health: a higher-is-better metric below 60/100 of its target is a finding; a lower-is-better metric (tickets, escalations, resolution hours) is a finding at 75% of its ceiling. Heuristic targets per segment.
+- Churn: a critical warning never leaves a customer in the LOW tier. The renewal multiplier (1.0 to 1.5) uses `--as-of` (default today); no end date means no adjustment, and a past date is itself a finding.
+- Expansion: revenue is a heuristic share of current ARR, not a quote. Accounts whose adopted modules average under 30% usage get an enablement finding instead of sales plays. Unknown plan tiers or modules are reported as not modelled.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all customers healthy / no warning signals / nothing to act on |
+| 1 | Findings: yellow or red customers, churn warnings, expansion-scorer customers that are not expansion-ready or could not be scored (listed with the reason). Expansion opportunities alone exit 0 |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, no `customers` list, empty list, or no customer with enough data. One line on stderr, no traceback |
+
+Samples (`assets/contract.json` runs them): `sound_customer_data.json` exits 0, `sample_customer_data.json` exits 1 for health and churn (and 0 for expansion, which only lists opportunities); `flawed_expansion_data.json` exits 1 for expansion; `malformed_customer_data.json` and `malformed_empty_records.json` exit 2. Verify with `python3 scripts/skill_contract_check.py --skill business-growth/customer-success-manager` from the repo root.
+
+## Clarify first
+
+Ask only what changes the result: which analysis, the customer segment (health scoring needs it), whether previous-period data exists (trends), and the renewal date (churn urgency). If the user wants a result now, run it and state what was missing.
+
+## Workflow
 
 ```bash
-# 1. Score customer health across portfolio
-python scripts/health_score_calculator.py customer_portfolio.json --format json > health_results.json
-
-# 2. Identify at-risk accounts
-python scripts/churn_risk_analyzer.py customer_portfolio.json --format json > risk_results.json
-
-# 3. Find expansion opportunities in healthy accounts
-python scripts/expansion_opportunity_scorer.py customer_portfolio.json --format json > expansion_results.json
-
-# 4. Prepare QBR using templates
-# Reference: assets/qbr_template.md
+python3 scripts/health_score_calculator.py portfolio.json --format json > health.json
+python3 scripts/churn_risk_analyzer.py portfolio.json --format json > risk.json
+python3 scripts/expansion_opportunity_scorer.py portfolio.json --format json > expansion.json
 ```
 
----
+Health and churn exit 1 whenever there is something to act on, so do not chain with `&&` in scripts. Then prepare the QBR from `assets/qbr_template.md`.
 
-## Scripts
+## References and templates
 
-### 1. health_score_calculator.py
-
-**Purpose:** Multi-dimensional customer health scoring with trend analysis and segment-aware benchmarking.
-
-**Dimensions and Weights:**
-| Dimension | Weight | Metrics |
-|-----------|--------|---------|
-| Usage | 30% | Login frequency, feature adoption, DAU/MAU ratio |
-| Engagement | 25% | Support ticket volume, meeting attendance, NPS/CSAT |
-| Support | 20% | Open tickets, escalation rate, avg resolution time |
-| Relationship | 25% | Executive sponsor engagement, multi-threading depth, renewal sentiment |
-
-**Classification:**
-- Green (75-100): Healthy -- customer achieving value
-- Yellow (50-74): Needs attention -- monitor closely
-- Red (0-49): At risk -- immediate intervention required
-
-**Usage:**
-```bash
-python scripts/health_score_calculator.py customer_data.json
-python scripts/health_score_calculator.py customer_data.json --format json
-```
-
-### 2. churn_risk_analyzer.py
-
-**Purpose:** Identify at-risk accounts with behavioral signal detection and tier-based intervention recommendations.
-
-**Risk Signal Weights:**
-| Signal Category | Weight | Indicators |
-|----------------|--------|------------|
-| Usage Decline | 30% | Login trend, feature adoption change, DAU/MAU change |
-| Engagement Drop | 25% | Meeting cancellations, response time, NPS change |
-| Support Issues | 20% | Open escalations, unresolved critical, satisfaction trend |
-| Relationship Signals | 15% | Champion left, sponsor change, competitor mentions |
-| Commercial Factors | 10% | Contract type, pricing complaints, budget cuts |
-
-**Risk Tiers:**
-- Critical (80-100): Immediate executive escalation
-- High (60-79): Urgent CSM intervention
-- Medium (40-59): Proactive outreach
-- Low (0-39): Standard monitoring
-
-**Usage:**
-```bash
-python scripts/churn_risk_analyzer.py customer_data.json
-python scripts/churn_risk_analyzer.py customer_data.json --format json
-```
-
-### 3. expansion_opportunity_scorer.py
-
-**Purpose:** Identify upsell, cross-sell, and expansion opportunities with revenue estimation and priority ranking.
-
-**Expansion Types:**
-- **Upsell**: Upgrade to higher tier or more of existing product
-- **Cross-sell**: Add new product modules
-- **Expansion**: Additional seats or departments
-
-**Usage:**
-```bash
-python scripts/expansion_opportunity_scorer.py customer_data.json
-python scripts/expansion_opportunity_scorer.py customer_data.json --format json
-```
-
----
-
-## Reference Guides
-
-| Reference | Description |
-|-----------|-------------|
-| `references/health-scoring-framework.md` | Complete health scoring methodology, dimension definitions, weighting rationale, threshold calibration |
-| `references/cs-playbooks.md` | Intervention playbooks for each risk tier, onboarding, renewal, expansion, and escalation procedures |
-| `references/cs-metrics-benchmarks.md` | Industry benchmarks for NRR, GRR, churn rates, health scores, expansion rates by segment and industry |
-
----
-
-## Templates
-
-| Template | Purpose |
-|----------|---------|
-| `assets/qbr_template.md` | Quarterly Business Review presentation structure |
-| `assets/success_plan_template.md` | Customer success plan with goals, milestones, and metrics |
-| `assets/onboarding_checklist_template.md` | 90-day onboarding checklist with phase gates |
-| `assets/executive_business_review_template.md` | Executive stakeholder review for strategic accounts |
-
----
-
-## Best Practices
-
-1. **Score regularly**: Run health scoring weekly for Enterprise, bi-weekly for Mid-Market, monthly for SMB
-2. **Act on trends, not snapshots**: A declining Green is more urgent than a stable Yellow
-3. **Combine signals**: Use all three scripts together for a complete customer picture
-4. **Calibrate thresholds**: Adjust segment benchmarks based on your product and industry
-5. **Document interventions**: Track what actions you took and outcomes for playbook refinement
-6. **Prepare with data**: Run scripts before every QBR and executive meeting
-
----
-
-## Limitations
-
-- **No real-time data**: Scripts analyze point-in-time snapshots from JSON input files
-- **No CRM integration**: Data must be exported manually from your CRM/CS platform
-- **Deterministic only**: No predictive ML -- scoring is algorithmic based on weighted signals
-- **Threshold tuning**: Default thresholds are industry-standard but may need calibration for your business
-- **Revenue estimates**: Expansion revenue estimates are approximations based on usage patterns
-
----
-
----
-
-## Tool Reference
-
-### 1. health_score_calculator.py
-
-**Purpose:** Multi-dimensional customer health scoring with trend analysis and segment-aware benchmarking.
-
-```bash
-python scripts/health_score_calculator.py customer_data.json
-python scripts/health_score_calculator.py customer_data.json --format json
-```
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `customer_data.json` | Yes | JSON file with customer health data (usage, engagement, support, relationship metrics) |
-| `--format` | No | Output format: text (default) or json |
-
-**Dimensions and Weights:** Usage (30%), Engagement (25%), Support (20%), Relationship (25%)
-
-**Classification:** Green (75-100), Yellow (50-74), Red (0-49) -- thresholds adjust by segment (Enterprise, Mid-Market, SMB)
-
-### 2. churn_risk_analyzer.py
-
-**Purpose:** Identify at-risk accounts with behavioral signal detection and tier-based intervention recommendations.
-
-```bash
-python scripts/churn_risk_analyzer.py customer_data.json
-python scripts/churn_risk_analyzer.py customer_data.json --format json
-```
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `customer_data.json` | Yes | JSON file with churn risk signals (usage decline, engagement drop, support issues, relationship signals, commercial factors) |
-| `--format` | No | Output format: text (default) or json |
-
-**Risk Tiers:** Critical (80-100), High (60-79), Medium (40-59), Low (0-39)
-
-**Signal Weights:** Usage Decline (30%), Engagement Drop (25%), Support Issues (20%), Relationship Signals (15%), Commercial Factors (10%)
-
-### 3. expansion_opportunity_scorer.py
-
-**Purpose:** Identify upsell, cross-sell, and expansion opportunities with revenue estimation and priority ranking.
-
-```bash
-python scripts/expansion_opportunity_scorer.py customer_data.json
-python scripts/expansion_opportunity_scorer.py customer_data.json --format json
-```
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `customer_data.json` | Yes | JSON file with customer contract, product usage, and department data |
-| `--format` | No | Output format: text (default) or json |
-
-**Expansion Types:** Upsell (tier upgrade), Cross-sell (new modules), Expansion (seats/departments)
-
----
+| File | Purpose |
+|------|---------|
+| `references/input-schema.md` | JSON field layout for each tool |
+| `references/health-scoring-framework.md` | Methodology, dimensions, threshold calibration |
+| `references/cs-playbooks.md` | Intervention playbooks by tier, onboarding, renewal, escalation |
+| `references/cs-metrics-benchmarks.md` | Unsourced working heuristics, not industry benchmarks; replace with your own data |
+| `assets/qbr_template.md`, `success_plan_template.md`, `onboarding_checklist_template.md`, `executive_business_review_template.md` | Customer-facing templates |
 
 ## Troubleshooting
 
-| Problem | Likely Cause | Solution |
-|---------|-------------|----------|
-| Health scores do not correlate with actual churn | Default thresholds do not match your product | Calibrate segment thresholds using historical churn data; compare 90-day retained vs churned cohorts |
-| All accounts show as Yellow | Thresholds too strict or data quality issues | Review input data completeness; adjust benchmarks in health_score_calculator.py constants for your industry |
-| Churn risk scores are uniformly low | Missing key signals (champion left, competitor mentions) | Ensure all signal categories have data; missing data defaults to low risk, which understates actual risk |
-| Expansion scores do not reflect reality | Product usage data is incomplete or stale | Verify product_usage fields cover all modules; run with fresh data exports from your product analytics |
-| Scripts error on input data | JSON format does not match expected schema | Reference the Input Requirements section for exact JSON structure; validate JSON before running |
-| Trend analysis shows no change | Previous period data not provided | Include the previous_period block in health score input for meaningful trend comparison |
-| Intervention recommendations feel generic | Segment is not specified | Always include the segment field (enterprise, mid-market, smb) for segment-appropriate playbooks |
+| Problem | Cause | Fix |
+|---------|-------|-----|
+| "NOT SCORED: segment ... missing" | Health needs enterprise, mid-market or smb | Add `segment` |
+| "only N of 5 signal groups present" | Churn needs 3 groups | Add the missing blocks listed |
+| Trend shows `no_data` | No `previous_period` block | Add previous scores |
+| Everything flagged | Heuristic targets do not match your base | Edit `SEGMENT_BENCHMARKS` in the script and compare against churned vs retained cohorts |
 
----
+## Limitations
 
-## Success Criteria
-
-- Health scores run weekly for Enterprise, bi-weekly for Mid-Market, monthly for SMB accounts
-- Portfolio health distribution: 60%+ Green, less than 15% Red
-- Churn risk critical accounts have executive escalation within 48 hours
-- Expansion pipeline generated covers 20%+ of net retention target
-- Health score trends (improving/declining) drive proactive outreach before renewal window
-- QBR preparation includes health score, risk assessment, and expansion opportunities for every strategic account
-- Intervention playbooks followed for all High and Critical risk accounts
-
----
-
-## Scope & Limitations
-
-- **In scope:** Customer health scoring, churn risk analysis, expansion opportunity identification, segment benchmarking, trend analysis, QBR preparation
-- **Out of scope:** CRM integration, real-time monitoring, predictive ML modeling, automated outreach
-- **Data dependency:** Scripts analyze point-in-time JSON snapshots; data must be exported manually from your CRM/CS platform
-- **Deterministic scoring:** All analysis is algorithmic based on weighted signals -- no machine learning predictions
-- **Threshold tuning:** Default thresholds are industry-standard benchmarks; calibrate for your specific product and customer base
-- **Revenue estimates:** Expansion revenue estimates are approximations based on usage patterns, not binding forecasts
-
----
-
-## Integration Points
-
-- **churn-prevention** -- High-risk accounts from churn_risk_analyzer.py should trigger cancel flow optimization and save offer review
-- **revenue-operations** -- Expansion opportunities feed into pipeline forecasting; health scores inform forecast confidence
-- **onboarding-cro** -- When health scores show low usage in early lifecycle, the root cause is often poor activation
-- **pricing-strategy** -- When expansion analysis reveals pricing as a barrier to upsell, feed into pricing-strategy for packaging review
-- **competitive-teardown** -- When churn risk signals include competitor mentions, use teardown data to build counter-positioning
-
----
-
-**Last Updated:** March 2026
-**Tools:** 3 Python CLI tools
-**Dependencies:** Python 3.7+ standard library only
+Point-in-time JSON snapshots, no CRM connection, no ML, heuristic weights and revenue fractions. Related skills: churn-prevention, revenue-operations, pricing-strategy.

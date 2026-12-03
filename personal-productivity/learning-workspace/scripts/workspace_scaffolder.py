@@ -43,9 +43,17 @@ def load_spec(path: Path) -> Dict[str, Any]:
         raise InputError(f"spec is not valid JSON ({path}): {exc}")
     if not isinstance(data, dict):
         raise InputError("spec must be a JSON object")
+    if not {"topic", "why", "success", "modules"} & set(data):
+        raise InputError("not a workspace spec: none of topic, why, success, modules present")
     for key in ("modules", "success", "resources", "prior_knowledge"):
         if key in data and not isinstance(data[key], list):
             raise InputError(f"'{key}' must be a list")
+    for key in ("modules", "resources"):
+        bad = [x for x in data.get(key) or [] if not isinstance(x, dict)]
+        if bad:
+            raise InputError(f"'{key}' entries must be objects, got {bad[0]!r}")
+    if not isinstance(data.get("constraints") or {}, dict):
+        raise InputError("'constraints' must be an object")
     return data
 
 
@@ -215,7 +223,10 @@ def main() -> None:
     parser.add_argument("--output-dir", help="directory to scaffold into (omit for a dry run)")
     parser.add_argument("--force", action="store_true", help="overwrite files that already exist")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
     try:
         spec = load_spec(Path(args.input))
         findings = validate(spec)

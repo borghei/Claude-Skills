@@ -1,0 +1,27 @@
+name: Northwind Integrations
+ideal_customer_overlap: yes
+vertical_alignment: yes
+geographic_alignment: yes
+technology_alignment: yes
+strategic_alignment_explicit: yes
+realistic_pipeline_24mo: 1800000
+partner_age_years: 9
+partner_revenue_annual: 14000000
+named_customers_count: 40
+technical_capability: yes
+brand_recognition: yes
+partner_commitment:
+  dedicated_fte_count: 2
+  executive_sponsor_named: yes
+  budget_committed: 120000
+  specific_targets_agreed: yes
+operational_fit:
+  crm_integration_feasible: yes
+  cultural_match: yes
+  process_compatibility: yes
+  timezone_overlap_acceptable: yes
+  language_compatible: yes
+creates_customer_lock_in: no
+requires_irreversible_engineering: no
+exclusive_arrangement: no
+clear_exit_terms_in_term_sheet: yes

@@ -1,385 +1,266 @@
 #!/usr/bin/env python3
 """
-Process Mapper - Map and analyze business processes for optimization.
+Process Mapper - analyze a business process from a CSV of steps.
 
-Reads a CSV of process steps and produces a process analysis including
-cycle time calculation, bottleneck identification, handoff analysis,
-value-add vs non-value-add classification, and improvement recommendations.
+Computes cycle time, flow efficiency, handoffs and bottlenecks from the user's
+steps, and gives a concrete fix for every finding.
 
 Usage:
-    python process_mapper.py --file process_steps.csv
-    python process_mapper.py --file process_steps.csv --json
-    python process_mapper.py --file process_steps.csv --target-cycle 480
+    python3 process_mapper.py process_steps.csv
+    python3 process_mapper.py --file process_steps.csv --target-cycle 480 --format json
 
-Input CSV columns:
-    step_id         - Step sequence number or ID
-    step_name       - Name/description of the step
-    owner           - Role or team responsible
-    duration_min    - Average duration in minutes
-    wait_time_min   - Average wait/queue time before this step (minutes)
-    type            - Step type: process, decision, handoff, rework, inspection
-    value_add       - Is this step value-adding? (yes/no)
-    error_rate_pct  - Error/rework rate at this step (percentage, optional)
-    automation      - Automation level: manual, semi-auto, automated (optional)
-    notes           - Additional notes (optional)
+Input CSV columns (header names are case-insensitive):
+    step_id, step_name, duration_min     required
+    owner, wait_time_min, type, value_add (yes/no), error_rate_pct, automation   optional
 
-Output: Process analysis with cycle time, bottlenecks, efficiency metrics, and recommendations.
+Optional columns that are absent, or blank on a row, are reported as missing and
+the metrics that need them are not computed (never scored as zero).
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
-import argparse
-import csv
-import json
-import os
+import argparse  # noqa: F401 (parser class lives in opscommon)
+import math
 import sys
 from collections import defaultdict
 
+from opscommon import (OneLineParser, add_format_args, fail, num, print_json, read_csv, top_actions,
+                       verdict_line, want_json)
 
-def read_csv(path: str) -> list:
-    if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    with open(path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    required = {"step_id", "step_name", "duration_min"}
-    if rows:
-        missing = required - set(rows[0].keys())
-        if missing:
-            print(f"Error: Missing required columns: {', '.join(missing)}", file=sys.stderr)
-            sys.exit(1)
-    return rows
+YES = {"yes", "true", "1", "y"}
+NO = {"no", "false", "0", "n"}
 
-
-def safe_float(val: str, default: float = 0.0) -> float:
-    try:
-        return float(val)
-    except (ValueError, TypeError):
-        return default
+# Internal heuristics (not external benchmarks); tune with the flags below.
+FLOW_EFF_MIN = 25.0      # % - lean rule of thumb used in this skill
+ERROR_MAX = 5.0          # % - matches the 95% first-pass-yield target in SKILL.md
+DOMINANT_STEP_PCT = 25.0  # % of cycle time one step may take
+OUTLIER_X = 2.0          # x the mean duration / wait
+HANDOFF_SHARE = 0.30
+MANUAL_SHARE = 0.60
+NVA_SHARE = 0.30
 
 
-def analyze_process(steps: list, target_cycle: float = None) -> dict:
-    """Analyze process steps."""
-    total_duration = 0
-    total_wait = 0
-    total_steps = len(steps)
-    value_add_time = 0
-    non_value_add_time = 0
-    handoffs = 0
-    decisions = 0
-    rework_steps = 0
-    manual_steps = 0
-    errors_weighted = 0
+def parse_steps(rows, header):
+    steps, skipped = [], []
+    has = lambda c: c in header
+    missing_vals = defaultdict(int)
+    for r in rows:
+        try:
+            dur = num(r["duration_min"])
+        except ValueError:
+            skipped.append(f"line {r['_line']}: duration_min '{r['duration_min']}' is not a non-negative number")
+            continue
+        if dur is None:
+            skipped.append(f"line {r['_line']}: duration_min is blank")
+            continue
+        s = {"line": r["_line"], "step_id": r["step_id"], "step_name": r["step_name"] or f"step {r['step_id']}",
+             "duration_min": dur, "owner": r.get("owner", "") if has("owner") else "",
+             "type": (r.get("type", "").lower() if has("type") else ""),
+             "automation": (r.get("automation", "").lower() if has("automation") else "")}
+        for col in ("wait_time_min", "error_rate_pct"):
+            val = None
+            if has(col):
+                try:
+                    val = num(r[col])
+                except ValueError:
+                    val = None
+                if val is None:
+                    missing_vals[col] += 1
+            s[col] = val
+        va = None
+        if has("value_add"):
+            t = r["value_add"].lower()
+            va = True if t in YES else False if t in NO else None
+            if va is None:
+                missing_vals["value_add"] += 1
+        s["value_add"] = va
+        if not s["owner"]:
+            missing_vals["owner"] += 1 if has("owner") else 0
+        steps.append(s)
+    return steps, skipped, dict(missing_vals)
 
-    step_details = []
-    owners = set()
-    prev_owner = None
 
-    for step in steps:
-        duration = safe_float(step.get("duration_min", 0))
-        wait = safe_float(step.get("wait_time_min", 0))
-        error_rate = safe_float(step.get("error_rate_pct", 0))
-        step_type = step.get("type", "process").strip().lower()
-        is_value_add = step.get("value_add", "yes").strip().lower() in ("yes", "true", "1", "y")
-        automation = step.get("automation", "manual").strip().lower()
-        owner = step.get("owner", "Unknown").strip()
-
-        total_duration += duration
-        total_wait += wait
-
-        if is_value_add:
-            value_add_time += duration
-        else:
-            non_value_add_time += duration
-
-        if step_type == "handoff" or (prev_owner and owner != prev_owner):
-            handoffs += 1
-        if step_type == "decision":
-            decisions += 1
-        if step_type == "rework":
-            rework_steps += 1
-        if automation == "manual":
-            manual_steps += 1
-
-        errors_weighted += duration * error_rate / 100
-        owners.add(owner)
-        prev_owner = owner
-
-        # Cycle time contribution
-        step_cycle = duration + wait
-        cycle_pct = 0  # Will calculate after totals
-
-        step_details.append({
-            "step_id": step.get("step_id", ""),
-            "step_name": step.get("step_name", ""),
-            "owner": owner,
-            "duration_min": duration,
-            "wait_time_min": wait,
-            "total_time_min": step_cycle,
-            "type": step_type,
-            "value_add": is_value_add,
-            "error_rate_pct": error_rate,
-            "automation": automation,
-        })
-
-    total_cycle = total_duration + total_wait
-
-    # Calculate percentages
-    for sd in step_details:
-        sd["cycle_pct"] = round(sd["total_time_min"] / max(1, total_cycle) * 100, 1)
-
-    # Process efficiency
-    process_efficiency = round(value_add_time / max(1, total_duration) * 100, 1)
-    flow_efficiency = round(value_add_time / max(1, total_cycle) * 100, 1)
-
+def analyze(steps, header, target):
+    n = len(steps)
+    dur_total = sum(s["duration_min"] for s in steps)
+    wait_known = "wait_time_min" in header and all(s["wait_time_min"] is not None for s in steps)
+    wait_total = sum(s["wait_time_min"] for s in steps) if wait_known else None
+    cycle = dur_total + (wait_total or 0)
+    va_known = "value_add" in header and all(s["value_add"] is not None for s in steps)
+    va_time = sum(s["duration_min"] for s in steps if s["value_add"]) if va_known else None
+    for s in steps:
+        s["cycle_pct"] = round((s["duration_min"] + (s["wait_time_min"] or 0)) / cycle * 100, 1) if cycle else 0.0
+    handoffs = []
+    for a, b in zip(steps, steps[1:]):
+        if (a["owner"] and b["owner"] and a["owner"] != b["owner"]) or b["type"] == "handoff":
+            handoffs.append((a, b))
+    manual = [s for s in steps if s["automation"] == "manual"] if "automation" in header else None
     return {
-        "total_steps": total_steps,
-        "total_duration_min": round(total_duration, 1),
-        "total_wait_time_min": round(total_wait, 1),
-        "total_cycle_time_min": round(total_cycle, 1),
-        "total_cycle_time_hours": round(total_cycle / 60, 2),
-        "target_cycle_min": target_cycle,
-        "cycle_gap_min": round(total_cycle - target_cycle, 1) if target_cycle else None,
-        "cycle_gap_pct": round((total_cycle - target_cycle) / target_cycle * 100, 1) if target_cycle else None,
-        "value_add_time_min": round(value_add_time, 1),
-        "non_value_add_time_min": round(non_value_add_time, 1),
-        "process_efficiency_pct": process_efficiency,
-        "flow_efficiency_pct": flow_efficiency,
-        "handoffs": handoffs,
-        "decisions": decisions,
-        "rework_steps": rework_steps,
-        "manual_steps": manual_steps,
-        "unique_owners": len(owners),
-        "owners": sorted(owners),
-        "steps": step_details,
-    }
+        "steps": n, "duration_min": round(dur_total, 1),
+        "wait_min": round(wait_total, 1) if wait_known else None,
+        "cycle_min": round(cycle, 1), "cycle_hours": round(cycle / 60, 2),
+        "target_cycle_min": target,
+        "cycle_gap_min": round(cycle - target, 1) if target is not None else None,
+        "value_add_min": round(va_time, 1) if va_known else None,
+        "process_efficiency_pct": round(va_time / dur_total * 100, 1) if va_known and dur_total else None,
+        "flow_efficiency_pct": round(va_time / cycle * 100, 1) if va_known and wait_known and cycle else None,
+        "handoffs": len(handoffs), "handoff_pairs": handoffs,
+        "manual_steps": len(manual) if manual is not None else None,
+        "unique_owners": len({s["owner"] for s in steps if s["owner"]}),
+    }, wait_known, va_known
 
 
-def identify_bottlenecks(analysis: dict) -> list:
-    """Identify process bottlenecks."""
-    bottlenecks = []
-    steps = analysis["steps"]
-    avg_duration = analysis["total_duration_min"] / max(1, analysis["total_steps"])
-    avg_wait = analysis["total_wait_time_min"] / max(1, analysis["total_steps"])
-
-    for step in steps:
-        issues = []
-
-        # Long duration (> 2x average)
-        if step["duration_min"] > avg_duration * 2:
-            issues.append(f"Duration {step['duration_min']:.0f} min is {step['duration_min']/max(1,avg_duration):.1f}x the average")
-
-        # Long wait time (> 2x average)
-        if step["wait_time_min"] > avg_wait * 2 and step["wait_time_min"] > 30:
-            issues.append(f"Wait time {step['wait_time_min']:.0f} min is {step['wait_time_min']/max(1,avg_wait):.1f}x the average")
-
-        # High error rate
-        if step["error_rate_pct"] > 5:
-            issues.append(f"Error rate {step['error_rate_pct']:.1f}% exceeds 5% threshold")
-
-        # Large cycle contribution
-        if step["cycle_pct"] > 25:
-            issues.append(f"Accounts for {step['cycle_pct']:.1f}% of total cycle time")
-
-        if issues:
-            severity = "HIGH" if len(issues) >= 2 or step["cycle_pct"] > 30 else "MEDIUM"
-            bottlenecks.append({
-                "step_id": step["step_id"],
-                "step_name": step["step_name"],
-                "owner": step["owner"],
-                "severity": severity,
-                "issues": issues,
-                "duration_min": step["duration_min"],
-                "wait_time_min": step["wait_time_min"],
-                "cycle_pct": step["cycle_pct"],
-            })
-
-    bottlenecks.sort(key=lambda x: x["cycle_pct"], reverse=True)
-    return bottlenecks
+def q(s):
+    """Quote a step as it appears in the input."""
+    bits = [f"duration_min={s['duration_min']:g}"]
+    if s["wait_time_min"] is not None:
+        bits.append(f"wait_time_min={s['wait_time_min']:g}")
+    if s["error_rate_pct"] is not None:
+        bits.append(f"error_rate_pct={s['error_rate_pct']:g}")
+    return f"line {s['line']}, step {s['step_id']} '{s['step_name']}' ({', '.join(bits)})"
 
 
-def compute_owner_analysis(analysis: dict) -> list:
-    """Analyze workload by owner/team."""
-    owner_data = defaultdict(lambda: {"steps": 0, "duration": 0, "wait": 0, "errors_weighted": 0})
-
-    for step in analysis["steps"]:
-        owner = step["owner"]
-        owner_data[owner]["steps"] += 1
-        owner_data[owner]["duration"] += step["duration_min"]
-        owner_data[owner]["wait"] += step["wait_time_min"]
-        owner_data[owner]["errors_weighted"] += step["duration_min"] * step["error_rate_pct"] / 100
-
-    results = []
-    for owner, data in sorted(owner_data.items()):
-        total_time = data["duration"] + data["wait"]
-        results.append({
-            "owner": owner,
-            "steps": data["steps"],
-            "duration_min": round(data["duration"], 1),
-            "wait_time_min": round(data["wait"], 1),
-            "total_time_min": round(total_time, 1),
-            "pct_of_cycle": round(total_time / max(1, analysis["total_cycle_time_min"]) * 100, 1),
-        })
-
-    results.sort(key=lambda x: x["total_time_min"], reverse=True)
-    return results
-
-
-def build_recommendations(analysis: dict, bottlenecks: list) -> list:
-    """Generate improvement recommendations."""
-    recs = []
-
-    # Flow efficiency
-    if analysis["flow_efficiency_pct"] < 25:
-        recs.append(
-            f"Flow efficiency is {analysis['flow_efficiency_pct']:.1f}% (target: >25%). "
-            f"Total wait time ({analysis['total_wait_time_min']:.0f} min) exceeds processing time. "
-            "Focus on reducing queue and handoff delays between steps."
-        )
-
-    # Handoffs
-    if analysis["handoffs"] > analysis["total_steps"] * 0.3:
-        recs.append(
-            f"Process has {analysis['handoffs']} handoffs across {analysis['unique_owners']} owners. "
-            "Consider consolidating steps under fewer owners to reduce handoff delays and communication overhead."
-        )
-
-    # Manual steps
-    manual_pct = analysis["manual_steps"] / max(1, analysis["total_steps"]) * 100
-    if manual_pct > 60:
-        recs.append(
-            f"{analysis['manual_steps']}/{analysis['total_steps']} steps ({manual_pct:.0f}%) are manual. "
-            "Identify repetitive, rule-based steps for automation to reduce cycle time and error rates."
-        )
-
-    # Top bottlenecks
-    high_bottlenecks = [b for b in bottlenecks if b["severity"] == "HIGH"]
-    for bn in high_bottlenecks[:2]:
-        recs.append(
-            f"Bottleneck at '{bn['step_name']}' ({bn['cycle_pct']:.1f}% of cycle): "
-            + "; ".join(bn["issues"][:2]) + ". "
-            "Apply 5 Whys root cause analysis to this step."
-        )
-
-    # Non-value-add
-    nva_pct = analysis["non_value_add_time_min"] / max(1, analysis["total_duration_min"]) * 100
-    if nva_pct > 30:
-        recs.append(
-            f"Non-value-add activities account for {nva_pct:.0f}% of processing time. "
-            "Review each non-value-add step: can it be eliminated, combined, or automated?"
-        )
-
-    # Target gap
-    if analysis.get("cycle_gap_min") and analysis["cycle_gap_min"] > 0:
-        recs.append(
-            f"Current cycle time ({analysis['total_cycle_time_min']:.0f} min) exceeds target "
-            f"({analysis['target_cycle_min']:.0f} min) by {analysis['cycle_gap_pct']:.1f}%. "
-            "Address the top bottlenecks above to close the gap."
-        )
-
-    if not recs:
-        recs.append("Process metrics are within acceptable ranges. Consider incremental improvements through Kaizen events.")
-
-    return recs
+def find_issues(steps, m, wait_known, va_known):
+    f = []
+    n = len(steps)
+    avg_d = m["duration_min"] / n
+    avg_w = (m["wait_min"] / n) if wait_known else None
+    for s in steps:
+        if n > 1 and s["duration_min"] > avg_d * OUTLIER_X:
+            cap = avg_d * OUTLIER_X
+            f.append({"rule": f"duration > {OUTLIER_X:g}x mean ({avg_d:.0f} min) [heuristic]", "quote": q(s),
+                      "fix": f"Cut '{s['step_name']}' from {s['duration_min']:.0f} to <= {cap:.0f} min "
+                             f"(split it, time-box it or automate part of it); saves {s['duration_min'] - cap:.0f} min/case. "
+                             "Run a 5 Whys on this step first.",
+                      "impact": s["duration_min"] - cap})
+        if wait_known and n > 1 and s["wait_time_min"] > avg_w * OUTLIER_X and s["wait_time_min"] > 30:
+            cap = avg_w * OUTLIER_X
+            f.append({"rule": f"wait > {OUTLIER_X:g}x mean ({avg_w:.0f} min) and > 30 min [heuristic]", "quote": q(s),
+                      "fix": f"Cap the queue before '{s['step_name']}' at {cap:.0f} min (WIP limit, pull trigger or "
+                             f"named on-call); saves {s['wait_time_min'] - cap:.0f} min/case.",
+                      "impact": s["wait_time_min"] - cap})
+        e = s["error_rate_pct"]
+        if e is not None and e > ERROR_MAX:
+            rework = s["duration_min"] * (e - ERROR_MAX) / 100
+            f.append({"rule": f"error rate > {ERROR_MAX:g}% (95% first-pass-yield target, SKILL.md)", "quote": q(s),
+                      "fix": f"Add a check at the input of '{s['step_name']}' and bring errors from {e:g}% to <= {ERROR_MAX:g}%; "
+                             f"removes about {rework:.1f} min of rework per case.",
+                      "impact": rework})
+        if s["cycle_pct"] > DOMINANT_STEP_PCT and n > 1:
+            tot = s["duration_min"] + (s["wait_time_min"] or 0)
+            new = (m["cycle_min"] - tot) / 3
+            f.append({"rule": f"one step > {DOMINANT_STEP_PCT:g}% of cycle time [heuristic]", "quote": q(s) + f" = {s['cycle_pct']}% of cycle",
+                      "fix": f"Bring '{s['step_name']}' from {tot:.0f} to <= {new:.0f} min total time "
+                             f"so it falls to {DOMINANT_STEP_PCT:g}% of the cycle; saves {tot - new:.0f} min/case.",
+                      "impact": tot - new})
+    if m["flow_efficiency_pct"] is not None and m["flow_efficiency_pct"] < FLOW_EFF_MIN:
+        top = sorted((s for s in steps if s["wait_time_min"]), key=lambda s: -s["wait_time_min"])[:3]
+        names = ", ".join(f"'{s['step_name']}' ({s['wait_time_min']:.0f} min)" for s in top)
+        f.append({"rule": f"flow efficiency < {FLOW_EFF_MIN:g}% [heuristic]",
+                  "quote": f"value-add {m['value_add_min']:.0f} min of {m['cycle_min']:.0f} min cycle = {m['flow_efficiency_pct']}%",
+                  "fix": f"Attack the longest waits first: {names}. Halving them lifts flow efficiency to about "
+                         f"{m['value_add_min'] / (m['cycle_min'] - sum(s['wait_time_min'] for s in top) / 2) * 100:.1f}%.",
+                  "impact": sum(s["wait_time_min"] for s in top) / 2})
+    if n > 1 and m["handoffs"] > n * HANDOFF_SHARE:
+        pairs = "; ".join(f"{a['owner'] or a['step_name']} -> {b['owner'] or b['step_name']}" for a, b in m["handoff_pairs"][:3])
+        f.append({"rule": f"handoffs > {HANDOFF_SHARE:.0%} of steps [heuristic]",
+                  "quote": f"{m['handoffs']} handoffs across {n} steps ({pairs})",
+                  "fix": f"Merge adjacent steps across the first handoffs ({pairs}) under one owner; "
+                         f"target <= {int(n * HANDOFF_SHARE)} handoffs.",
+                  "impact": 0})
+    if m["manual_steps"] is not None and m["manual_steps"] > n * MANUAL_SHARE:
+        top = sorted((s for s in steps if s["automation"] == "manual"), key=lambda s: -s["duration_min"])[:2]
+        names = ", ".join(f"'{s['step_name']}' ({s['duration_min']:.0f} min)" for s in top)
+        f.append({"rule": f"manual steps > {MANUAL_SHARE:.0%} [heuristic]",
+                  "quote": f"{m['manual_steps']}/{n} steps have automation=manual",
+                  "fix": f"Automate the longest rule-based manual steps first: {names}.", "impact": 0})
+    if va_known and m["duration_min"]:
+        nva = m["duration_min"] - m["value_add_min"]
+        if nva / m["duration_min"] > NVA_SHARE:
+            lst = sorted((s for s in steps if s["value_add"] is False), key=lambda s: -s["duration_min"])[:3]
+            names = ", ".join(f"'{s['step_name']}' ({s['duration_min']:.0f} min)" for s in lst)
+            f.append({"rule": f"non-value-add > {NVA_SHARE:.0%} of processing time [heuristic]",
+                      "quote": f"{nva:.0f} of {m['duration_min']:.0f} min processing time is value_add=no",
+                      "fix": f"Eliminate or combine: {names}. Removing them saves up to {nva:.0f} min/case.", "impact": nva})
+    if m["cycle_gap_min"] is not None and m["cycle_gap_min"] > 0:
+        f.append({"rule": f"cycle time above --target-cycle {m['target_cycle_min']:g} min",
+                  "quote": f"cycle {m['cycle_min']:.0f} min vs target {m['target_cycle_min']:g} min (+{m['cycle_gap_min']:.0f} min)",
+                  "fix": f"Remove {m['cycle_gap_min']:.0f} min/case: the duration, wait and error findings above total "
+                         f"{sum(x['impact'] for x in f):.0f} min/case.",
+                  "impact": m["cycle_gap_min"]})
+    return f
 
 
-def format_human(analysis: dict, bottlenecks: list, owners: list, recommendations: list) -> str:
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("PROCESS ANALYSIS REPORT")
-    lines.append("=" * 70)
-    lines.append("")
-    lines.append(f"  Total Steps:           {analysis['total_steps']}")
-    lines.append(f"  Processing Time:       {analysis['total_duration_min']:.0f} min ({analysis['total_duration_min']/60:.1f} hrs)")
-    lines.append(f"  Wait/Queue Time:       {analysis['total_wait_time_min']:.0f} min ({analysis['total_wait_time_min']/60:.1f} hrs)")
-    lines.append(f"  Total Cycle Time:      {analysis['total_cycle_time_min']:.0f} min ({analysis['total_cycle_time_hours']:.1f} hrs)")
-    if analysis.get("target_cycle_min"):
-        lines.append(f"  Target Cycle Time:     {analysis['target_cycle_min']:.0f} min")
-        lines.append(f"  Gap:                   {analysis['cycle_gap_min']:+.0f} min ({analysis['cycle_gap_pct']:+.1f}%)")
-    lines.append(f"  Flow Efficiency:       {analysis['flow_efficiency_pct']:.1f}%")
-    lines.append(f"  Process Efficiency:    {analysis['process_efficiency_pct']:.1f}%")
-    lines.append(f"  Handoffs:              {analysis['handoffs']}")
-    lines.append(f"  Unique Owners:         {analysis['unique_owners']}")
-    lines.append(f"  Manual Steps:          {analysis['manual_steps']}/{analysis['total_steps']}")
+def artifact(steps):
+    out = ["| # | Action | Owner | Duration (min) | Wait (min) | Value-add |", "|---|---|---|---|---|---|"]
+    for s in steps:
+        va = "" if s["value_add"] is None else ("yes" if s["value_add"] else "no")
+        w = "" if s["wait_time_min"] is None else f"{s['wait_time_min']:g}"
+        out.append(f"| {s['step_id']} | {s['step_name']} | {s['owner']} | {s['duration_min']:g} | {w} | {va} |")
+    return "\n".join(out)
 
-    # Step-by-step map
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("PROCESS MAP")
-    lines.append("-" * 70)
-    lines.append(f"  {'#':<4} {'Step':<25} {'Owner':<15} {'Dur':>5} {'Wait':>5} {'Err%':>5} {'%Cyc':>5} {'VA':>3}")
-    lines.append(f"  {'-'*4} {'-'*25} {'-'*15} {'-'*5} {'-'*5} {'-'*5} {'-'*5} {'-'*3}")
-    for step in analysis["steps"]:
-        va = "Y" if step["value_add"] else "N"
-        lines.append(
-            f"  {step['step_id']:<4} {step['step_name']:<25} {step['owner']:<15} "
-            f"{step['duration_min']:>5.0f} {step['wait_time_min']:>5.0f} {step['error_rate_pct']:>5.1f} "
-            f"{step['cycle_pct']:>5.1f} {va:>3}"
-        )
 
-    # Owner analysis
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("WORKLOAD BY OWNER")
-    lines.append("-" * 70)
-    lines.append(f"  {'Owner':<20} {'Steps':>6} {'Dur (min)':>10} {'Wait (min)':>10} {'% Cycle':>8}")
-    lines.append(f"  {'-'*20} {'-'*6} {'-'*10} {'-'*10} {'-'*8}")
-    for o in owners:
-        lines.append(f"  {o['owner']:<20} {o['steps']:>6} {o['duration_min']:>10.0f} {o['wait_time_min']:>10.0f} {o['pct_of_cycle']:>7.1f}%")
-
-    # Bottlenecks
-    if bottlenecks:
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append("BOTTLENECKS")
-        lines.append("-" * 70)
-        for bn in bottlenecks:
-            lines.append(f"\n  [{bn['severity']}] Step {bn['step_id']}: {bn['step_name']} ({bn['cycle_pct']:.1f}% of cycle)")
-            for issue in bn["issues"]:
-                lines.append(f"    - {issue}")
-
-    # Recommendations
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("RECOMMENDATIONS")
-    lines.append("-" * 70)
-    for i, rec in enumerate(recommendations, 1):
-        lines.append(f"  {i}. {rec}")
-
-    lines.append("")
-    return "\n".join(lines)
+def render_text(path, m, steps, skipped, missing, findings, actions, art, verdict):
+    L = [verdict, ""]
+    L.append(f"Read {m['steps']} steps from {path}" + (f"; skipped {len(skipped)}" if skipped else ""))
+    for s in skipped:
+        L.append(f"  skipped {s}")
+    for c, k in missing.items():
+        L.append(f"  missing: {c} blank/invalid on {k} rows; metrics that need it were not computed")
+    L.append("")
+    L.append(f"Processing time {m['duration_min']:.0f} min | wait " + (f"{m['wait_min']:.0f} min" if m['wait_min'] is not None else "n/a (not provided)")
+             + f" | cycle {m['cycle_min']:.0f} min ({m['cycle_hours']} h)")
+    if m["target_cycle_min"] is not None:
+        L.append(f"Target {m['target_cycle_min']:g} min, gap {m['cycle_gap_min']:+.0f} min")
+    fe, pe = m["flow_efficiency_pct"], m["process_efficiency_pct"]
+    L.append(f"Flow efficiency {f'{fe}%' if fe is not None else 'n/a'} | process efficiency {f'{pe}%' if pe is not None else 'n/a'} | "
+             f"handoffs {m['handoffs']} | owners {m['unique_owners']}")
+    L.append("")
+    L.append("Findings:")
+    if not findings:
+        L.append("  none")
+    for i, x in enumerate(findings, 1):
+        L += [f"  {i}. {x['rule']}", f"     input: {x['quote']}", f"     fix:   {x['fix']}"]
+    L.append("")
+    L.append("Next actions (ranked by minutes saved):")
+    for i, a in enumerate(actions, 1):
+        L.append(f"  {i}. {a}")
+    if not actions:
+        L.append("  none")
+    L += ["", "Process table (paste-ready):", art, ""]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Map and analyze business processes for optimization opportunities."
-    )
-    parser.add_argument("--file", required=True, help="Path to process steps CSV")
-    parser.add_argument("--target-cycle", type=float, default=None, help="Target cycle time in minutes")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    args = parser.parse_args()
-
-    steps = read_csv(args.file)
+    p = OneLineParser(description="Analyze a business process from a CSV of steps.")
+    p.add_argument("input", nargs="?", help="process steps CSV")
+    p.add_argument("--file", "--input", dest="file", help="process steps CSV (same as positional)")
+    p.add_argument("--target-cycle", type=float, default=None, help="target cycle time in minutes")
+    add_format_args(p)
+    a = p.parse_args()
+    path = a.file or a.input
+    if a.target_cycle is not None and (not math.isfinite(a.target_cycle) or a.target_cycle <= 0):
+        fail("--target-cycle must be a finite number > 0")
+    rows, header = read_csv(path, ["step_id", "step_name", "duration_min"], "process steps")
+    steps, skipped, missing = parse_steps(rows, header)
     if not steps:
-        print("Error: No data found in CSV file.", file=sys.stderr)
-        sys.exit(1)
-
-    analysis = analyze_process(steps, args.target_cycle)
-    bottlenecks = identify_bottlenecks(analysis)
-    owners = compute_owner_analysis(analysis)
-    recommendations = build_recommendations(analysis, bottlenecks)
-
-    if args.json:
-        output = {
-            "process_summary": {k: v for k, v in analysis.items() if k != "steps"},
-            "steps": analysis["steps"],
-            "bottlenecks": bottlenecks,
-            "owner_analysis": owners,
-            "recommendations": recommendations,
-        }
-        print(json.dumps(output, indent=2))
+        fail(f"no usable step rows in {path} (duration_min must be a non-negative number)")
+    m, wait_known, va_known = analyze(steps, header, a.target_cycle)
+    if m["cycle_min"] <= 0:
+        fail("total time is 0 minutes; duration_min has no positive values")
+    findings = find_issues(steps, m, wait_known, va_known)
+    actions = top_actions(findings)
+    art = artifact(steps)
+    verdict = verdict_line(findings)
+    if want_json(a):
+        summ = {k: v for k, v in m.items() if k != "handoff_pairs"}
+        print_json({"verdict": verdict, "read": {"file": path, "steps": len(steps), "skipped": skipped, "missing": missing},
+                    "summary": summ, "findings": [{k: v for k, v in x.items()} for x in findings],
+                    "next_actions": actions, "artifact": {"process_table_markdown": art},
+                    "steps": [{k: v for k, v in s.items()} for s in steps]})
     else:
-        print(format_human(analysis, bottlenecks, owners, recommendations))
+        print(render_text(path, m, steps, skipped, missing, findings, actions, art, verdict))
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

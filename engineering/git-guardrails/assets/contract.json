@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/guardrail_test.py",
+      "args": [
+        "--corpus",
+        "assets/sample_command_corpus.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/guardrail_test.py",
+      "args": [
+        "--corpus",
+        "assets/sample_command_corpus.json",
+        "--hook",
+        "assets/flawed_hook_grep.py"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/guardrail_test.py",
+      "args": [
+        "--corpus",
+        "assets/malformed_command_corpus.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/guardrail_test.py",
+      "args": [
+        "--corpus",
+        "assets/sample_command_corpus.json",
+        "--hook",
+        "assets/flawed_hook_grep.py",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/guardrail_test.py",
+      "args": [
+        "--command",
+        "git reset --hard",
+        "--expect",
+        "block"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/install_guardrails.py",
+      "args": [
+        "--project",
+        "assets/sample_project_sound",
+        "--dry-run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/install_guardrails.py",
+      "args": [
+        "--project",
+        "assets/sample_project_flawed",
+        "--dry-run"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/install_guardrails.py",
+      "args": [
+        "--project",
+        "assets/sample_project_malformed",
+        "--dry-run"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/install_guardrails.py",
+      "args": [
+        "--project",
+        "assets/sample_project_flawed",
+        "--dry-run",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/install_guardrails.py",
+      "args": [
+        "--project",
+        ""
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/guardrail_test.py",
+      "args": [
+        "--command",
+        "git status",
+        "--branch",
+        ""
+      ],
+      "exit": 2
+    }
+  ]
+}

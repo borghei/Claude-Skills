@@ -51,21 +51,48 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/schema_analyzer.py --input assets/sample_schema.sql --output-format text      # 11 tables, 14 FKs
-python3 scripts/schema_analyzer.py --input assets/sample_schema.sql --erd-only               # Mermaid ERD
+python3 scripts/schema_analyzer.py --input assets/sample_schema.sql                 # findings, exit 1
+python3 scripts/schema_analyzer.py --input assets/sample_schema.sql --erd-only      # Mermaid ERD
 python3 scripts/index_optimizer.py --schema assets/sample_schema.json --queries assets/sample_query_patterns.json --analyze-existing
 python3 scripts/migration_generator.py --current assets/sample_schema.json --target assets/sample_schema_target.json --format sql
 ```
+
+Real output of the first command (excerpt):
+
+```
+SCHEMA OVERVIEW
+Total Tables: 11
+Total Columns: 136
+...
+• products: Columns ['category_id', 'category_name'] may have transitive dependency through 'category_id'
+  Suggestion: Consider creating separate 'category' table with these columns
+• users.email: VARCHAR(255) antipattern
+  Current: VARCHAR(255) → Suggested: VARCHAR(n) sized to the real maximum; measure with: SELECT max(length(email)) FROM users;
+...
+FIX 36 issues
+```
+
+A clean schema ends with `PASS: no schema issues found` (try `assets/sound_schema.json`).
 
 ## Tools Overview
 
 | Tool | What it does | Key flags |
 |------|--------------|-----------|
-| `scripts/schema_analyzer.py` | Parse DDL (`CREATE TABLE`, inline and table-level `REFERENCES`, `CREATE INDEX`) or JSON; report 1NF-BCNF smells, missing PK/FK/NOT NULL/CHECK, VARCHAR(255) defaults, naming; Mermaid ERD | `--input`, `--output-format json|text`, `--generate-erd`, `--erd-only`, `--output` |
-| `scripts/index_optimizer.py` | Recommend single, composite and covering indexes from query patterns; order composite columns by selectivity; flag redundant and overlapping indexes | `--schema`, `--queries`, `--analyze-existing`, `--min-priority 1-4`, `--format json|text` |
-| `scripts/migration_generator.py` | Diff two JSON schemas into ordered steps with forward and rollback SQL, risk level and validation queries | `--current`, `--target`, `--format json|text|sql`, `--zero-downtime`, `--include-validations`, `--validate-only` |
+| `scripts/schema_analyzer.py` | Parse DDL (`CREATE TABLE`, inline and table-level `REFERENCES`, `CREATE INDEX`) or JSON (with `indexes`); report 1NF-BCNF smells, missing PK/FK/NOT NULL/CHECK, VARCHAR(255) defaults, naming, unindexed foreign keys; Mermaid ERD | `--input`, `--format json\|text` (alias `--output-format`), `--generate-erd`, `--erd-only`, `--output` |
+| `scripts/index_optimizer.py` | Recommend single, composite and covering indexes from query patterns; order composite columns by selectivity; flag redundant and overlapping indexes; list queries that name tables/columns missing from the schema; `--analyze-existing` adds a KEEP/REVIEW verdict per declared index | `--schema`, `--queries`, `--analyze-existing`, `--min-priority 1-4`, `--format json\|text` |
+| `scripts/migration_generator.py` | Diff two JSON schemas into ordered steps with forward and rollback SQL, risk level and validation queries | `--current`, `--target`, `--format json\|text\|sql`, `--zero-downtime`, `--include-validations`, `--validate-only` |
 
-Exit codes: 0 report produced, 2 bad input (missing file, invalid JSON, no tables found).
+Selectivity and benefit labels in `index_optimizer.py` are heuristics (column-name and type patterns) unless the schema supplies `cardinality_estimate` per column (and optionally `row_count` per table). Risk levels in `migration_generator.py` are rules of thumb (drops and narrowing type changes are HIGH). Neither replaces `EXPLAIN` or a rehearsal on a copy.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `schema_analyzer.py` / `index_optimizer.py`: no findings (`PASS ...`). `migration_generator.py`: plan produced (`PLAN READY ...`) or the two schemas are identical (`PASS ...`) |
+| 1 | `schema_analyzer.py` / `index_optimizer.py`: findings to act on (`FIX N issues`). Never returned by `migration_generator.py` |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, no tables, a table without columns, a column without a `type`, a query without `id`/`table`. One-line message, no traceback |
+
+Schema JSON shape: see `assets/sound_schema.json`. Query JSON shape: `assets/sound_queries.json`. Malformed examples: `assets/malformed_*`.
 
 ## Anti-Patterns
 
@@ -84,8 +111,9 @@ Exit codes: 0 report produced, 2 bad input (missing file, invalid JSON, no table
 ## Files
 
 - `scripts/schema_analyzer.py`, `scripts/index_optimizer.py`, `scripts/migration_generator.py` — the tools above.
+- `assets/contract.json` — declared runs (sound / flawed / malformed) checked by `scripts/skill_contract_check.py`; `assets/sound_*` exit 0, `assets/malformed_*` exit 2.
 - `assets/sample_schema.sql` (DDL, 11 tables), `assets/sample_schema.json` (same schema as JSON), `assets/sample_schema_target.json` (adds `users.phone` and an index, drops `products.brand`), `assets/sample_query_patterns.json`.
-- `expected_outputs/` — reference outputs; `README.md` — longer walkthrough.
+- `expected_outputs/` — real outputs of the Quick Start commands; `README.md` — longer walkthrough.
 
 ## Reference Documentation
 

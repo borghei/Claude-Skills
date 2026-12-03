@@ -3,7 +3,8 @@ name: security-audit
 description: >
   Multi-agent source security audit with a coverage ledger, independently
   verified findings, and machine-checked records. Use when asked to audit a
-  codebase, find vulnerabilities, or run a source-level pen test.
+  codebase, find vulnerabilities, or run a source-level pen test, or when an
+  audit's coverage ledger or findings.json needs validating before the report.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -67,12 +68,12 @@ Before a full audit, settle the inputs below. When one is missing or vague and w
   | `full` | Core + all 10 companions | High-stakes targets, native code, multi-tenant platforms, device apps |
 
 - **Target and scope:** the repository root, and whether to audit all of it, named paths, or a diff between two refs.
-- **Output location:** a directory outside the target (default `~/security-audits/<repo>/run-<N>`).
+- **Output location:** a directory outside the target, passed as `--output-root` (suggest `~/security-audits`; the run lands in `<root>/<repo>/run-<N>`).
 - **Profile and budget:** `quick`, `standard`, or `deep`, and any cap on agent invocations.
 
 Always ask the tier; ask the others only if the request leaves them
 open. If the user says "just run it", use `focused`, `standard`, whole
-repository, default output, no budget cap — and state those choices at the top
+repository, `~/security-audits` as the output root, no budget cap — and state those choices at the top
 of the report.
 
 A tier limits which companions are eligible. A boundary whose companion is
@@ -135,7 +136,7 @@ gap is stated in the report's first paragraph.
 ```bash
 # 1. Create the run outside the target (asks nothing; pass what the user chose)
 python3 engineering/security-audit/scripts/audit_run.py init \
-  --target ~/code/app --tier focused --profile standard
+  --target ~/code/app --output-root ~/security-audits --tier focused --profile standard
 
 # 2. After seeding units from reconnaissance, and after every ledger edit
 python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
@@ -155,11 +156,55 @@ python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
 python3 engineering/security-audit/scripts/audit_run.py summary --run-dir <run-dir>
 ```
 
+### Try it on the bundled samples
+
+From the repository root, validate the sample run end to end, including the `--final` gate:
+
+```bash
+python3 engineering/security-audit/scripts/validate_coverage_ledger.py \
+  engineering/security-audit/assets/sample_coverage_ledger.json \
+  --metadata engineering/security-audit/assets/sample_run_metadata.json \
+  --findings engineering/security-audit/assets/sample_findings.json \
+  --run-dir engineering/security-audit/assets/sample_run --final
+```
+
+Real output (exit 0):
+
+```
+VALID: engineering/security-audit/assets/sample_coverage_ledger.json
+  blocked: 1
+  candidate: 3
+  covered: 2
+  deferred: 1
+  out_of_scope: 1
+  total: 8
+  unvalidated_candidates: 0
+```
+
+The same command on `assets/empty_coverage_ledger.json` exits 1: a ledger with zero units claims no coverage.
+
+```
+INVALID: engineering/security-audit/assets/empty_coverage_ledger.json
+  total: 0
+  - $.units: the ledger has zero units, so it claims no coverage; seed units from reconnaissance (coverage-id derives each ID) before validating
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Valid, or the action succeeded (run created, ID derived, files promoted) |
+| 1 | Findings the lead must fix: an invalid ledger or findings file (including a ledger with zero units), an infeasible budget, an empty ledger on `summary`, or a file `promote_evidence.py` rejected |
+| 2 | Unusable input, one line on stderr: unreadable or non-JSON file, wrong shape (no `units` / `findings` array), missing target, bad agent ID, blank reference, non-positive budget or units |
+
+All tools accept `--format text|json`. For `audit_run.py` the flag goes before the subcommand (`audit_run.py --format json summary ...`).
+Samples for every command are in `assets/` (`sample_*` exit 0, `flawed_*` / `empty_*` exit 1, `malformed_*` exit 2) and are declared in `assets/contract.json`.
+
 ### Workflow 2 — Scoped or budgeted audit
 
 ```bash
 python3 engineering/security-audit/scripts/audit_run.py init \
-  --target ~/code/app --tier core --profile quick \
+  --target ~/code/app --output-root ~/security-audits --tier core --profile quick \
   --scope services/billing --budget 14
 
 python3 engineering/security-audit/scripts/audit_run.py budget \
@@ -276,6 +321,7 @@ of the harm is too high.
 | `assets/sample_coverage_ledger.json` | Units in each state, including a reopened attempt; passes the validator |
 | `assets/sample_run_metadata.json` | Run metadata as `init` writes it |
 | `assets/report_template.md` | Layout for `REPORT.md` |
+| `assets/flawed_*`, `empty_*`, `malformed_*`, `sample_run/`, `sample_target/` | Samples for the exit 1 and exit 2 paths and a full run directory; used by `assets/contract.json` |
 
 ## Scope & Limitations
 

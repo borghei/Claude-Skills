@@ -1,0 +1,8 @@
+{"quarter": "Q1 2027",
+ "company_rocks": [
+  {"description": "Improve sales process", "owner": "CRO", "status": "on_track", "due_date": "2027-03-31"},
+  {"description": "Launch enterprise tier by Mar 15", "owner": "CPO", "status": "off_track", "due_date": "2027-03-31", "blocker": "API redesign delayed 3 weeks"},
+  {"description": "Hire 5 key roles by Mar 31", "owner": "CHRO", "status": "60% done", "due_date": "2027-03-31"}],
+ "individual_rocks": [
+  {"description": "Build hiring scorecard v2 by Feb 28", "owner": "CHRO", "status": "off_track", "due_date": "2027-03-31"},
+  {"description": "Fill 2 senior roles by Mar 1", "owner": "CHRO", "status": "off_track", "due_date": "2027-03-31"}]}

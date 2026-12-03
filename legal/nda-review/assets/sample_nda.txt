@@ -1,0 +1,11 @@
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Agreement is made between Alpha Ltd (the Disclosing Party) and Beta Inc (the Receiving Party) for the purpose of evaluating a possible software partnership.
+
+1. Confidential Information means information disclosed by either party that is marked as confidential, or, if disclosed orally, identified as confidential and confirmed in writing within 10 business days.
+
+2. Exceptions. Confidential Information does not include information that (a) is or becomes publicly available through no fault of the Receiving Party; (b) was already known to the Receiving Party prior to disclosure, as shown by written records; (c) is independently developed by the Receiving Party without use of the Confidential Information; (d) is received from a third party who had the right to disclose it; or (e) is required to be disclosed by law, court order or subpoena, provided the Receiving Party gives prompt notice.
+
+3. Obligations. Each Receiving Party shall use the Confidential Information solely for the stated purpose and protect it with reasonable care, and shall return or destroy it on request.
+
+4. Term. The obligations under this Agreement last three years from the date of disclosure. Remedies are limited to injunctive relief and actual damages. This Agreement is governed by the laws of England and Wales.

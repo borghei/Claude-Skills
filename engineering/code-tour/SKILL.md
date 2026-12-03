@@ -2,8 +2,9 @@
 name: code-tour
 description: >
   Build ordered, annotated tours of an unfamiliar codebase and keep the anchors from
-  rotting. Use when onboarding an engineer, handing off a service, or explaining a
-  subsystem before a review.
+  rotting: proposes stops, audits notes for why-not-what, validates anchors against the
+  tree. Use when onboarding an engineer, handing off a service, explaining a subsystem
+  before a review, or checking whether an existing tour.json has gone stale.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -85,12 +86,24 @@ scores as a ranked shortlist to review, not a verdict.
 
 ```bash
 python3 engineering/code-tour/scripts/tour_render.py \
-  --input engineering/code-tour/assets/sample_tour.json \
-  --audit-only --min-why-ratio 0.8 --format text
+  --input engineering/code-tour/assets/flawed_tour.json \
+  --audit-only --format text
 ```
 
-The shipped sample scores 83% — stop 5 fails deliberately, so you can see what a
-what-only note looks like next to four that explain why.
+Real output (excerpt):
+
+```
+6 stops read, 5 explain why (why-ratio 83%, heuristic: note length, opening phrase and causal wording; ...)
+  weak  stop 5: Fingerprinting
+          note: "This function hashes the body."
+          - note is 5 words (heuristic minimum 20) — too thin to carry the reasoning
+            fix: extend the note to at least 20 words: what was tried first, why it was dropped, ...
+FIX 1 weak stop
+```
+
+`--audit-only` exits 1 unless every note passes, whatever `--min-why-ratio` says; without
+`--audit-only` the document is rendered and `--min-why-ratio` (default 0.0) is the floor. `assets/sound_tour.json`
+is the clean counterpart (exit 0).
 
 ### Workflow 3 — Validate the tour against the current tree
 
@@ -104,16 +117,39 @@ what-only note looks like next to four that explain why.
 
 ```bash
 python3 engineering/code-tour/scripts/tour_validate.py \
-  --tour engineering/code-tour/assets/sample_tour.json \
+  --tour engineering/code-tour/assets/flawed_tour.json \
   --repo engineering/code-tour --format text
+```
+
+Real output (excerpt):
+
+```
+[deleted       ] stop 6: A stop that has since moved
+                 scripts/tour_export.py::render_confluence
+                 file does not exist at the recorded path
+                 fix: remove stop 'A stop that has since moved' or point it at the file that replaced ...
+FIX 1 broken stop
 ```
 
 Stop paths are relative to the tour's own `repo` root, so `--repo` points at the
 package the tour describes — here, this skill itself. Exit code is 1 when any stop is
-broken, which is what lets a tour live in CI. The shipped sample exits 1 on purpose:
-stop 6 points at a `scripts/tour_export.py` that was never shipped. All three scripts exit
-2 on input errors (missing or invalid tour file, missing repo directory, bad flags), so CI can
-tell a broken tour (1) from a tour that could not be checked (2).
+broken, which is what lets a tour live in CI. `flawed_tour.json` exits 1 on purpose:
+stop 6 points at a `scripts/tour_export.py` that was never shipped; `sound_tour.json` exits 0.
+`--update` prints the tour with refreshed lines and fingerprints (exit 0) and leaves broken
+stops unchanged.
+
+## Exit codes
+
+| Code | `tour_propose.py` | `tour_render.py` | `tour_validate.py` |
+|------|-------------------|------------------|--------------------|
+| 0 | proposal printed | document rendered, or audit clean | every anchor resolves (line shifts are cosmetic) |
+| 1 | never | `--audit-only`: any weak note; render: why-ratio below `--min-why-ratio` | a stop is deleted, moved, missing or drifted |
+| 2 | missing dir, no source files (or only tests), bad `--max-stops` | tour file missing, invalid JSON, empty `stops`, a stop that is not an object, lacks a string `path` or has a non-integer `line` | the same, plus non-integer `line`, a path escaping `--repo`, bad `--repo` |
+
+CI can tell a broken tour (1) from a tour that could not be checked (2). Every script accepts
+`--format text|json`. Scores are heuristics: `tour_propose` weights are entry 40, config 22,
+boundary 18, +6 per importer, +1 per 40 lines (max 10); the why-ratio looks at word count and
+causal wording only.
 
 ## Decision frameworks
 
@@ -204,7 +240,10 @@ wild are broken within a month of being written.
 | `scripts/tour_render.py` | Render a tour into an onboarding document and audit notes for why-not-what quality |
 | `references/tour-construction.md` | Stop selection, ordering models, note-writing patterns, and audience variants |
 | `references/tour-maintenance.md` | Anchoring strategies, rot mechanics, CI wiring, and the rules for updating a drifted tour |
-| `assets/sample_tour.json` | Runnable tour of this skill's own scripts, with a deliberately broken stop and a weak note |
+| `assets/sound_tour.json` | Runnable tour of this skill's own scripts; validate and audit both exit 0 |
+| `assets/flawed_tour.json` | Same tour with a deleted stop and a weak note; both tools exit 1 |
+| `assets/malformed_tour.json` | Not a valid tour; both tools exit 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/tour-template.json` | Empty tour definition with every supported field documented |
 
 ## Scope & Limitations

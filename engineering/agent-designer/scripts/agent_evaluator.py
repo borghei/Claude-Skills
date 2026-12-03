@@ -235,7 +235,26 @@ class AgentEvaluator:
         """Parse raw execution logs into structured format"""
         logs = []
         
-        for log_entry in logs_data:
+        self.skipped = []
+        self.no_cost = 0
+        valid_status = {"success", "failure", "partial", "timeout"}
+        for idx, log_entry in enumerate(logs_data):
+            label = f"execution_logs[{idx}]"
+            if not isinstance(log_entry, dict):
+                self.skipped.append(f"{label}: not an object")
+                continue
+            if not isinstance(log_entry.get("agent_id"), str) or not log_entry.get("agent_id"):
+                self.skipped.append(f"{label}: missing agent_id")
+                continue
+            if log_entry.get("status") not in valid_status:
+                self.skipped.append(f"{label}: status={log_entry.get('status')!r}, expected one of {sorted(valid_status)}")
+                continue
+            dur = log_entry.get("duration_ms")
+            if isinstance(dur, bool) or not isinstance(dur, (int, float)) or dur < 0:
+                self.skipped.append(f"{label}: duration_ms={dur!r}, expected a number >= 0")
+                continue
+            if not isinstance(log_entry.get("cost_usd"), (int, float)):
+                self.no_cost += 1
             try:
                 log = ExecutionLog(
                     task_id=log_entry.get("task_id", ""),
@@ -899,8 +918,8 @@ class AgentEvaluator:
         # Create summary
         summary = {
             "evaluation_period": {
-                "start_time": min(log.start_time for log in logs if log.start_time) if logs else None,
-                "end_time": max(log.end_time for log in logs if log.end_time) if logs else None,
+                "start_time": min((log.start_time for log in logs if log.start_time), default=None),
+                "end_time": max((log.end_time for log in logs if log.end_time), default=None),
                 "total_duration_hours": system_metrics.total_tasks / system_metrics.throughput_tasks_per_hour if system_metrics.throughput_tasks_per_hour > 0 else 0
             },
             "overall_health": self._assess_overall_health(system_metrics),
@@ -1066,14 +1085,9 @@ class AgentEvaluator:
         else:
             health_score += 0
         
-        # Cost efficiency contribution (10%)
-        if metrics.cost_per_token <= 0.00005:
-            health_score += 10
-        elif metrics.cost_per_token <= 0.0001:
-            health_score += 7
-        else:
-            health_score += 3
-        
+        # Cost is not scored: there is no sourced cost benchmark. Scale the 90 points to 100.
+        health_score = health_score * 100 / 90
+
         if health_score >= 85:
             return "excellent"
         elif health_score >= 70:
@@ -1106,9 +1120,6 @@ class AgentEvaluator:
         if critical_bottlenecks:
             findings.append(f"{len(critical_bottlenecks)} critical bottlenecks found")
         
-        # Cost findings
-        if metrics.cost_per_token > 0.0001:
-            findings.append("Token usage costs above optimal range")
         
         return findings
 
@@ -1127,112 +1138,121 @@ def _load_json(path):
     return data
 
 
+def _findings(report, evaluator):
+    """Findings with the offending value, the heuristic threshold and a fix."""
+    m = report.system_metrics
+    out = []
+    if m.success_rate < 0.95:
+        out.append({"rule": "success-rate (heuristic target 95%)", "input": f"success rate {m.success_rate:.1%} "
+                    f"({m.successful_tasks}/{m.total_tasks} tasks)", "fix": "fix the top error pattern below first, then add retries with backoff"})
+    if m.average_duration_ms > 10000:
+        out.append({"rule": "average latency (heuristic target 10s)", "input": f"average {m.average_duration_ms/1000:.1f}s, "
+                    f"p95 {m.percentile_95_duration_ms/1000:.1f}s", "fix": "profile the slowest agent (see bottlenecks), parallelise independent steps, cache repeated calls"})
+    if m.error_rate > 0.05:
+        out.append({"rule": "error rate (heuristic target 5%)", "input": f"error rate {m.error_rate:.1%}",
+                    "fix": "address the error patterns below in order of count"})
+    for e in report.error_analysis:
+        if e.impact_level == "high":
+            out.append({"rule": "high-impact error pattern", "input": f"{e.error_type}: {e.count} tasks "
+                        f"({e.percentage:.1f}%), agents {', '.join(e.affected_agents) or '-'}",
+                        "fix": e.suggested_fixes[0] if e.suggested_fixes else "investigate the error messages"})
+    for b in report.bottleneck_analysis:
+        if b.severity == "critical":
+            out.append({"rule": f"{b.bottleneck_type} bottleneck", "input": f"{b.location}: {b.description}",
+                        "fix": (f"read error_details of {b.location}'s failed tasks, fix the most common cause, rerun this evaluation"
+                                if b.bottleneck_type == "agent" else
+                                (b.optimization_suggestions[0] if b.optimization_suggestions else "investigate"))})
+    return out
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Multi-Agent System Performance Evaluator")
-    parser.add_argument("input_file", help="JSON file with execution logs")
-    parser.add_argument("-o", "--output", help="Also write PREFIX.json (plus extra files with --format both). Without -o no file is written; the summary prints to stdout (--format json prints the JSON report instead)")
-    parser.add_argument("--format", choices=["json", "both"], default="both", 
-                       help="Output format")
-    parser.add_argument("--detailed", action="store_true", 
-                       help="Include detailed analysis in output")
-    
+    parser = argparse.ArgumentParser(description="Multi-Agent System Performance Evaluator. Reads execution logs "
+                                     "(status, duration_ms, cost_usd per task) and reports measured metrics and findings.")
+    parser.add_argument("input_file", help='JSON file: {"execution_logs": [{"agent_id", "status", "duration_ms", ...}]}')
+    parser.add_argument("-o", "--output", help="Also write PREFIX.json (plus _summary/_recommendations/_errors with --format both)")
+    parser.add_argument("--format", choices=["text", "json", "both"], default="text",
+                        help="text (default) or json on stdout; 'both' also writes the extra files with -o")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--detailed", action="store_true", help="add per-agent metrics, all errors, bottlenecks, recommendations")
     args = parser.parse_args()
-    
-    try:
-        # Load execution logs
-        logs_data = _load_json(args.input_file)
-        
-        # Parse logs
-        evaluator = AgentEvaluator()
-        logs = evaluator.parse_execution_logs(logs_data.get("execution_logs", []))
-        
-        if not logs:
-            print("No valid execution logs found in input file", file=sys.stderr)
-            sys.exit(2)
-        
-        # Generate evaluation report
-        report = evaluator.generate_report(logs)
-        
-        # Prepare output
-        output_data = asdict(report)
-        
-        # Output files
-        # Files are written only with -o. Without it nothing touches the disk; the summary
-        # (and validation results) still print to stdout, and --format json prints the report.
-        output_prefix = args.output
-        if not output_prefix and args.format == "json":
-            print(json.dumps(output_data, indent=2, default=str))
-            return
-        
-        if output_prefix and args.format in ["json", "both"]:
-            with open(f"{output_prefix}.json", 'w') as f:
-                json.dump(output_data, f, indent=2, default=str)
-            print(f"JSON report written to {output_prefix}.json", file=sys.stderr)
-        
-        if output_prefix and args.format == "both":
-            # Generate separate detailed files
-            
-            # Performance summary
-            summary_data = {
-                "summary": report.summary,
-                "system_metrics": asdict(report.system_metrics),
-                "sla_compliance": report.sla_compliance
-            }
-            with open(f"{output_prefix}_summary.json", 'w') as f:
-                json.dump(summary_data, f, indent=2, default=str)
-            print(f"Summary report written to {output_prefix}_summary.json", file=sys.stderr)
-            
-            # Recommendations
-            recommendations_data = {
-                "optimization_recommendations": [asdict(rec) for rec in report.optimization_recommendations],
-                "bottleneck_analysis": [asdict(b) for b in report.bottleneck_analysis]
-            }
-            with open(f"{output_prefix}_recommendations.json", 'w') as f:
-                json.dump(recommendations_data, f, indent=2)
-            print(f"Recommendations written to {output_prefix}_recommendations.json", file=sys.stderr)
-            
-            # Error analysis
-            error_data = {
-                "error_analysis": [asdict(e) for e in report.error_analysis],
-                "error_summary": {
-                    "total_errors": sum(e.count for e in report.error_analysis),
-                    "high_impact_errors": len([e for e in report.error_analysis if e.impact_level == "high"])
-                }
-            }
-            with open(f"{output_prefix}_errors.json", 'w') as f:
-                json.dump(error_data, f, indent=2)
-            print(f"Error analysis written to {output_prefix}_errors.json", file=sys.stderr)
-        
-        # Print executive summary
-        print(f"\n{'='*60}")
-        print(f"AGENT SYSTEM EVALUATION REPORT")
-        print(f"{'='*60}")
-        print(f"Overall Health: {report.summary['overall_health'].upper()}")
-        print(f"Total Tasks: {report.system_metrics.total_tasks}")
-        print(f"Success Rate: {report.system_metrics.success_rate:.1%}")
-        print(f"Average Duration: {report.system_metrics.average_duration_ms/1000:.1f}s")
-        print(f"Total Cost: ${report.system_metrics.total_cost_usd:.2f}")
-        print(f"Agents Analyzed: {len(report.agent_metrics)}")
-        
-        print(f"\nKey Findings:")
-        for finding in report.summary['key_findings']:
-            print(f"  • {finding}")
-        
-        print(f"\nTop Recommendations:")
-        high_priority_recs = [r for r in report.optimization_recommendations if r.priority == "high"][:3]
-        for i, rec in enumerate(high_priority_recs, 1):
-            print(f"  {i}. {rec.title}")
-        
-        if report.summary['critical_issues'] > 0:
-            print(f"\n⚠️  CRITICAL: {report.summary['critical_issues']} critical issues require immediate attention")
-        
-        if output_prefix:
-            print(f"\n📊 Detailed reports written with prefix {output_prefix}")
-        print(f"{'='*60}")
-        
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
+    fmt = "json" if args.json else args.format
+
+    logs_data = _load_json(args.input_file)
+    raw = logs_data.get("execution_logs")
+    if not isinstance(raw, list) or not raw:
+        print(f'BLOCKED: {args.input_file} must contain a non-empty "execution_logs" list', file=sys.stderr)
         sys.exit(2)
+    evaluator = AgentEvaluator()
+    logs = evaluator.parse_execution_logs(raw)
+    if not logs:
+        print(f"BLOCKED: none of the {len(raw)} records is usable (need agent_id, status in "
+              f"success/failure/partial/timeout, duration_ms >= 0). First problem: {evaluator.skipped[0]}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        report = evaluator.generate_report(logs)
+    except Exception as e:
+        print(f"BLOCKED: could not evaluate {args.input_file}: {e}", file=sys.stderr)
+        sys.exit(2)
+
+    findings = _findings(report, evaluator)
+    sla_ok = report.sla_compliance["overall_compliant"]
+    verdict = "PASS" if (sla_ok and not findings) else "FIX %d issue%s" % (len(findings), "" if len(findings) == 1 else "s")
+    exit_code = 0 if verdict == "PASS" else 1
+    output_data = asdict(report)
+    output_data["verdict"] = verdict
+    output_data["findings"] = findings
+    output_data["read"] = {"records": len(raw), "used": len(logs), "skipped": evaluator.skipped,
+                           "records_without_cost_usd": evaluator.no_cost}
+    output_data["notes"] = ("Targets (95% success, 10s latency, 5% errors) are internal heuristics. "
+                            "expected_impact and estimated_* fields in recommendations are template estimates, not measurements.")
+
+    prefix = args.output
+    if prefix:
+        with open(f"{prefix}.json", 'w') as f:
+            json.dump(output_data, f, indent=2, default=str)
+        if fmt == "both":
+            with open(f"{prefix}_summary.json", 'w') as f:
+                json.dump({"summary": report.summary, "system_metrics": asdict(report.system_metrics),
+                           "sla_compliance": report.sla_compliance}, f, indent=2, default=str)
+            with open(f"{prefix}_recommendations.json", 'w') as f:
+                json.dump({"optimization_recommendations": [asdict(r) for r in report.optimization_recommendations],
+                           "bottleneck_analysis": [asdict(b) for b in report.bottleneck_analysis]}, f, indent=2)
+            with open(f"{prefix}_errors.json", 'w') as f:
+                json.dump({"error_analysis": [asdict(e) for e in report.error_analysis]}, f, indent=2)
+
+    if fmt == "json":
+        print(json.dumps(output_data, indent=2, default=str))
+        sys.exit(exit_code)
+
+    m = report.system_metrics
+    print(f"Read {len(logs)} of {len(raw)} records from {args.input_file}"
+          + (f"; skipped {len(evaluator.skipped)}" if evaluator.skipped else ""))
+    for sk in evaluator.skipped[:5]:
+        print(f"  skipped {sk}")
+    if evaluator.no_cost:
+        print(f"  {evaluator.no_cost} record(s) have no cost_usd: total cost below is a lower bound")
+    print(f"Tasks {m.total_tasks} | success {m.success_rate:.1%} | avg {m.average_duration_ms/1000:.1f}s | "
+          f"p95 {m.percentile_95_duration_ms/1000:.1f}s | cost ${m.total_cost_usd:.2f} | agents {len(report.agent_metrics)}")
+    print(f"Health (heuristic): {report.summary['overall_health']}")
+    for i, f in enumerate(findings, 1):
+        print(f"\n[{i}] {f['rule']}: {f['input']}\n    fix: {f['fix']}")
+
+    if args.detailed:
+        print(f"\nPer-agent metrics:")
+        print(f"  {'agent':<28} {'tasks':>5} {'success':>8} {'avg s':>8} {'cost $':>8}")
+        for agent_id, am in sorted(report.agent_metrics.items()):
+            print(f"  {agent_id:<28} {am.total_tasks:>5} {am.success_rate:>8.1%} "
+                  f"{am.average_duration_ms/1000:>8.1f} {am.total_cost_usd:>8.2f}")
+        print(f"\nAll recommendations:")
+        for i, rec in enumerate(report.optimization_recommendations, 1):
+            print(f"  {i}. [{rec.priority}/{rec.category}] {rec.title} (effort: {rec.implementation_effort})")
+    top = [r for r in report.optimization_recommendations if r.priority == "high"][:3]
+    if top:
+        print("\nNext actions:")
+        for i, rec in enumerate(top, 1):
+            print(f"  {i}. {rec.title}: {rec.implementation_steps[0] if rec.implementation_steps else rec.description}")
+    print("\n" + verdict)
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

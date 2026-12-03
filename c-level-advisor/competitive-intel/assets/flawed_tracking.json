@@ -1,0 +1,5 @@
+{"competitors": [
+ {"name": "Rival One", "tier": 1, "tracking_entries": [
+   {"date": "2026-10-01", "scores": {"product": 8, "pricing": 6, "funding": 3}},
+   {"date": "2026-09-01", "scores": {"product": 5, "pricing": 6, "funding": 3}}]},
+ {"name": "Newcomer", "tier": 2, "tracking_entries": [{"date": "2026-10-01", "scores": {"product": 4}}]}]}

@@ -1,0 +1,6 @@
+name,stage,amount,created_date,close_date,stage_date
+Globex,Proposal,100000,2025-10-01,2025-12-15,2025-11-01
+Initech,Discovery,50000,2026-01-10,,2026-01-15
+Umbrella,Mystery Stage,70000,2026-01-10,2026-03-30,2026-02-20
+Hooli,Demo,,2026-02-01,2026-03-30,2026-02-22
+Pied Piper,Negotiation,80000,2026-01-02,2026-03-20,2026-02-25

@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/csf_maturity_assessor.py",
+      "args": [
+        "assets/sample_assessment.json",
+        "--target-tier",
+        "3"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/csf_maturity_assessor.py",
+      "args": [
+        "assets/flawed_assessment.json",
+        "--target-tier",
+        "3"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/csf_maturity_assessor.py",
+      "args": [
+        "assets/malformed_assessment.json",
+        "--target-tier",
+        "3"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/csf_maturity_assessor.py",
+      "args": [
+        "assets/flawed_assessment.json",
+        "--target-tier",
+        "3",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/csf_maturity_assessor.py",
+      "args": [
+        "assets/flawed_assessment.json",
+        "--target-tier",
+        "3",
+        "--format",
+        "markdown"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/csf_control_mapper.py",
+      "args": [
+        "assets/sample_controls.txt",
+        "--source-framework",
+        "iso27001",
+        "--target-framework",
+        "soc2"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/csf_control_mapper.py",
+      "args": [
+        "assets/flawed_controls.txt",
+        "--source-framework",
+        "iso27001",
+        "--target-framework",
+        "soc2"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/csf_control_mapper.py",
+      "args": [
+        "assets/malformed_controls.txt",
+        "--source-framework",
+        "iso27001",
+        "--target-framework",
+        "soc2"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/csf_control_mapper.py",
+      "args": [
+        "assets/flawed_controls.txt",
+        "--source-framework",
+        "iso27001",
+        "--target-framework",
+        "nist-csf",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/csf_control_mapper.py",
+      "args": [
+        "--target-framework",
+        "all",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

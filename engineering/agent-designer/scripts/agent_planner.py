@@ -113,6 +113,7 @@ class AgentPlanner:
     def __init__(self):
         self.common_tools = self._define_common_tools()
         self.pattern_heuristics = self._define_pattern_heuristics()
+        self.last_scores = {}
     
     def _define_common_tools(self) -> Dict[str, Tool]:
         """Define commonly used tools across agents"""
@@ -257,6 +258,7 @@ class AgentPlanner:
             pattern_scores[pattern] = score
         
         # Select the highest scoring pattern
+        self.last_scores = {k.value: v for k, v in pattern_scores.items()}
         best_pattern = max(pattern_scores.items(), key=lambda x: x[1])[0]
         return best_pattern
     
@@ -860,71 +862,140 @@ def _load_json(path):
     return data
 
 
+REQUIRED_FIELDS = ("goal", "tasks", "team_size")
+OPTIONAL_DEFAULTS = {
+    "description": "", "constraints": {}, "performance_requirements": {},
+    "safety_requirements": [], "integration_requirements": [], "scale_requirements": {},
+}
+
+
+def _fail(msg):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def _build_requirements(data, path):
+    """Validate input; return (SystemRequirements, input_gaps). Exit 2 on unusable input."""
+    unknown = sorted(set(data) - set(REQUIRED_FIELDS) - set(OPTIONAL_DEFAULTS))
+    missing = [k for k in REQUIRED_FIELDS if k not in data]
+    if missing:
+        _fail(f"{path} is missing required field(s): {', '.join(missing)} "
+              f"(need goal: string, tasks: list of strings, team_size: integer >= 1)")
+    if not isinstance(data["goal"], str) or not data["goal"].strip():
+        _fail("'goal' must be a non-empty string")
+    tasks = data["tasks"]
+    if not isinstance(tasks, list) or not tasks or not all(isinstance(t, str) and t.strip() for t in tasks):
+        _fail("'tasks' must be a non-empty list of non-empty strings")
+    ts = data["team_size"]
+    if isinstance(ts, bool) or not isinstance(ts, int) or ts < 1:
+        _fail(f"'team_size' must be an integer >= 1, got {ts!r}")
+    kwargs = {k: data[k] for k in REQUIRED_FIELDS}
+    gaps = []
+    for k, default in OPTIONAL_DEFAULTS.items():
+        v = data.get(k, default)
+        if k in data and not isinstance(v, type(default)):
+            _fail(f"'{k}' must be a {type(default).__name__}")
+        if not v:
+            gaps.append(k)
+        kwargs[k] = v
+    return SystemRequirements(**kwargs), gaps, unknown
+
+
+def _findings(req, design, planner, gaps):
+    """Heuristic design checks. Each finding quotes the input and gives a fix."""
+    out = []
+    pat = design.pattern
+    lo, hi = planner.pattern_heuristics[pat]["team_size_range"]
+    if not (lo <= req.team_size <= hi):
+        out.append({"rule": "team-size-fit (heuristic range)",
+                    "input": f"team_size={req.team_size}",
+                    "problem": f"{pat.value} is designed for {lo}-{hi} agents",
+                    "fix": f"set team_size to {lo}-{hi}, or pick a pattern whose range holds {req.team_size}"})
+    scores = sorted(planner.last_scores.items(), key=lambda kv: -kv[1])
+    if len(scores) > 1 and scores[0][1] == scores[1][1]:
+        out.append({"rule": "pattern-tie (heuristic scoring)",
+                    "input": f"{scores[0][0]}={scores[0][1]}, {scores[1][0]}={scores[1][1]}",
+                    "problem": "the top two patterns score the same, the pick is arbitrary",
+                    "fix": "add 'parallel', 'sequential' or 'hierarchical' to description if it is true, "
+                           "or choose between the two by hand"})
+    if len(design.agents) > 1 and not req.safety_requirements:
+        out.append({"rule": "safety-requirements-missing",
+                    "input": "safety_requirements=[]",
+                    "problem": "a multi-agent design with no safety requirements gets no guardrails tied to your needs",
+                    "fix": 'add e.g. "human approval before external writes" to safety_requirements'})
+    if len(req.tasks) > 3 * req.team_size:
+        out.append({"rule": "tasks-per-agent (heuristic: > 3)",
+                    "input": f"{len(req.tasks)} tasks, team_size={req.team_size}",
+                    "problem": "each agent would own more than three tasks",
+                    "fix": f"raise team_size to at least {-(-len(req.tasks)//3)} or merge tasks"})
+    return out
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Multi-Agent System Architecture Planner")
-    parser.add_argument("input_file", help="JSON file with system requirements")
-    parser.add_argument("-o", "--output", help="Also write PREFIX.json (plus extra files with --format both). Without -o no file is written; the summary prints to stdout (--format json prints the JSON report instead)")
-    parser.add_argument("--format", choices=["json", "yaml", "both"], default="both", 
-                       help="Output format")
-    
+    parser = argparse.ArgumentParser(description="Multi-Agent System Architecture Planner. "
+                                     "Reads a requirements JSON and picks a pattern by heuristic scoring.")
+    parser.add_argument("input_file", help="JSON file with goal, tasks, team_size (+ optional constraints)")
+    parser.add_argument("-o", "--output", help="Also write PREFIX.json (plus _diagram.mmd and _roadmap.json with --format both)")
+    parser.add_argument("--format", choices=["text", "json", "both", "yaml"], default="text",
+                        help="text (default) or json on stdout; 'both' also writes the extra files with -o")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
-    
+    fmt = "json" if args.json else args.format
+
+    data = _load_json(args.input_file)
     try:
-        # Load requirements
-        requirements_data = _load_json(args.input_file)
-        
-        requirements = SystemRequirements(**requirements_data)
-        
-        # Plan the system
+        requirements, gaps, unknown = _build_requirements(data, args.input_file)
         planner = AgentPlanner()
         design, mermaid_diagram, roadmap = planner.plan_system(requirements)
-        
-        # Prepare output
-        output_data = {
-            "architecture_design": asdict(design),
-            "mermaid_diagram": mermaid_diagram,
-            "implementation_roadmap": roadmap,
-            "metadata": {
-                "generated_by": "agent_planner.py",
-                "requirements_file": args.input_file,
-                "architecture_pattern": design.pattern.value,
-                "agent_count": len(design.agents)
-            }
-        }
-        
-        # Output files
-        # Files are written only with -o. Without it nothing touches the disk; the summary
-        # (and validation results) still print to stdout, and --format json prints the report.
-        output_prefix = args.output
-        if not output_prefix and args.format == "json":
-            print(json.dumps(output_data, indent=2, default=str))
-            return
-        
-        if output_prefix and args.format in ["json", "both"]:
-            with open(f"{output_prefix}.json", 'w') as f:
-                json.dump(output_data, f, indent=2, default=str)
-            print(f"JSON output written to {output_prefix}.json", file=sys.stderr)
-        
-        if output_prefix and args.format == "both":
-            # Also create separate files for key components
-            with open(f"{output_prefix}_diagram.mmd", 'w') as f:
-                f.write(mermaid_diagram)
-            print(f"Mermaid diagram written to {output_prefix}_diagram.mmd", file=sys.stderr)
-            
-            with open(f"{output_prefix}_roadmap.json", 'w') as f:
-                json.dump(roadmap, f, indent=2)
-            print(f"Implementation roadmap written to {output_prefix}_roadmap.json", file=sys.stderr)
-        
-        # Print summary
-        print(f"\nArchitecture Summary:")
-        print(f"Pattern: {design.pattern.value}")
-        print(f"Agents: {len(design.agents)}")
-        print(f"Communication Links: {len(design.communication_topology)}")
-        print(f"Estimated Duration: {roadmap['total_duration']}")
-        
+    except SystemExit:
+        raise
     except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(2)
+        _fail(f"could not plan from {args.input_file}: {e}")
+
+    findings = _findings(requirements, design, planner, gaps)
+    output_data = {
+        "verdict": "FIX %d issue%s" % (len(findings), "" if len(findings) == 1 else "s") if findings else "PASS",
+        "read": {"goal": requirements.goal, "tasks": len(requirements.tasks),
+                 "team_size": requirements.team_size, "not_provided": gaps,
+                 "ignored_unknown_fields": unknown},
+        "pattern_scores": planner.last_scores,
+        "pattern_scoring_note": "internal heuristic, not a benchmark",
+        "findings": findings,
+        "architecture_design": asdict(design),
+        "mermaid_diagram": mermaid_diagram,
+        "implementation_roadmap": roadmap,
+        "metadata": {"generated_by": "agent_planner.py", "requirements_file": args.input_file,
+                     "architecture_pattern": design.pattern.value, "agent_count": len(design.agents)},
+    }
+
+    prefix = args.output
+    if prefix:
+        with open(f"{prefix}.json", 'w') as f:
+            json.dump(output_data, f, indent=2, default=str)
+        if fmt in ("both", "yaml"):
+            with open(f"{prefix}_diagram.mmd", 'w') as f:
+                f.write(mermaid_diagram)
+            with open(f"{prefix}_roadmap.json", 'w') as f:
+                json.dump(roadmap, f, indent=2)
+
+    if fmt == "json":
+        print(json.dumps(output_data, indent=2, default=str))
+    else:
+        print(f"Read: goal, {len(requirements.tasks)} tasks, team_size={requirements.team_size}")
+        if gaps:
+            print(f"Not provided (treated as empty, not guessed): {', '.join(gaps)}")
+        if unknown:
+            print(f"Ignored unknown fields: {', '.join(unknown)}")
+        print(f"Pattern: {design.pattern.value}  (heuristic scores: "
+              + ", ".join(f"{k}={v}" for k, v in sorted(planner.last_scores.items(), key=lambda kv: -kv[1])) + ")")
+        print(f"Agents ({len(design.agents)}): " + ", ".join(a.name for a in design.agents))
+        print(f"Communication links: {len(design.communication_topology)}")
+        print(f"Roadmap duration (template estimate, not a forecast): {roadmap['total_duration']}")
+        print("\nDiagram (Mermaid):\n" + mermaid_diagram)
+        for i, f in enumerate(findings, 1):
+            print(f"\n[{i}] {f['rule']}: {f['input']}\n    {f['problem']}\n    fix: {f['fix']}")
+        print("\n" + output_data["verdict"])
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,17 @@
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Mutual Non-Disclosure Agreement is made between Alpha Systems Ltd and Beta Analytics Inc (the "Parties") for the purpose of evaluating a potential business relationship concerning a data integration project (the "Purpose"). Each party may disclose Confidential Information to the other, and each party agrees to the obligations below.
+
+1. Definition. "Confidential Information" means non-public information relating to the Purpose that is marked as confidential or that a reasonable person would understand to be confidential, limited to information disclosed during the Term. Oral disclosures must be identified as confidential and summarized in writing within 30 days.
+
+2. Obligations. The Receiving Party shall use reasonable care, at least the same degree of care it uses for its own information, and shall use the Confidential Information solely for the Purpose. The Receiving Party shall not disclose Confidential Information except to its employees, advisors and affiliates who have a need-to-know basis for the Purpose and are bound by equivalent duties.
+
+3. Exclusions. Confidential Information does not include information that (a) is or becomes publicly available through no fault of the Receiving Party; (b) was in the Receiving Party's prior possession before disclosure; (c) is independently developed without use of the Confidential Information; (d) is received from a third party without a duty of confidence; or (e) is required by law or court order to be disclosed, with prompt notice to the Disclosing Party.
+
+4. Term. The term of this Agreement is 3 years from the effective date. The obligations survive for 2 years after termination or expiry.
+
+5. Return. On request or termination the Receiving Party shall return or destroy all Confidential Information and provide written certification of destruction.
+
+6. Remedies. Each party may seek injunctive relief for breach, as monetary damages may be inadequate.
+
+7. Governing law. This Agreement is governed by the laws of the State of Delaware. Any dispute resolution shall be in the jurisdiction of the courts of Delaware.

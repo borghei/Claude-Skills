@@ -3,7 +3,8 @@ name: codebase-onboarding
 description: >
   Gathers facts about a codebase (stack, layers, entry points, setup gaps) and turns them into
   onboarding docs: architecture overview, file map, setup guide, debugging guide. Use when
-  onboarding engineers or re-documenting after a refactor.
+  onboarding engineers, re-documenting after a refactor, or checking whether a repo can be set
+  up from its own files.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -63,29 +64,48 @@ finished guide is yours: replace every TODO from reading the code and asking the
 templates in `references/documentation-templates.md`.
 
 ```bash
-# 1. Facts report: stack, frameworks, entry points, key files, file-type spread
-#    (manifests first; without one it counts source files by extension)
-python scripts/onboarding_generator.py /path/to/project
-#    Draft guide with TODO placeholders (sample: package.json scripts, .env keys, README summary)
-python scripts/onboarding_generator.py assets/sample_project --format markdown > /tmp/ONBOARDING.md
+# 1. Facts report: stack, frameworks, entry points, key files, file-type spread, gaps with fixes
+python3 scripts/onboarding_generator.py /path/to/project
+#    Draft guide with TODO placeholders
+python3 scripts/onboarding_generator.py assets/sample_project --format markdown > ONBOARDING.md
 
-# 2. Architecture patterns and layers by directory, with dependency hints
-python scripts/architecture_mapper.py /path/to/project --json
+# 2. Architecture patterns and layers by directory (also looks one level inside src/, app/, lib/)
+python3 scripts/architecture_mapper.py /path/to/project --format json
 
-# 3. Setup completeness: README, .env template, lockfile, CI, lint config, tests, licence; 0-100 score
-python scripts/setup_validator.py /path/to/project
+# 3. Setup completeness checklist: README, .env template, lockfile, CI, lint, tests, licence
+python3 scripts/setup_validator.py /path/to/project
+```
+
+Real output of `python3 scripts/setup_validator.py assets/sample_project` (tail):
+
+```
+Next actions (ranked):
+  1. README.md has under 3 non-empty lines; add what the project is, how to install, run and test it
+  2. Run: echo '.env' >> .gitignore (stops accidental secret commits)
+  3. Generate and commit the lock file (npm install / poetry lock / uv lock / go mod tidy)
+
+FIX 8 of 11 setup checks
 ```
 
 ## Tools Overview
 
 | Tool | Gives you | Use it for |
 |------|-----------|------------|
-| `onboarding_generator.py` | Stack, frameworks, entry points, key files, top-level dirs, package.json scripts, Makefile targets, env-template keys, README summary; `--format text\|json\|markdown` | The draft guide (`markdown`) and the key file map |
-| `architecture_mapper.py` | Detected pattern (monorepo, microservices, MVC, layered) and per-directory layer roles | The architecture overview and its diagram |
-| `setup_validator.py` | Pass/warn/fail on README, .env template, lockfile, CI, lint config, tests, CONTRIBUTING and LICENSE, with fixes and a health score | The setup guide, and the gaps to fix before the guide is honest |
+| `onboarding_generator.py` | Stack, frameworks, entry points, key files, top-level dirs, package.json scripts, Makefile targets, env-template keys, README summary, gaps with a fix each; `--format text\|json\|markdown` | The draft guide (`markdown`) and the key file map |
+| `architecture_mapper.py` | Pattern signals (monorepo, microservices, MVC, layered), per-directory layer roles, dependency names, a Mermaid diagram (arrows are an assumed flow, not read from imports) | The architecture overview and its diagram |
+| `setup_validator.py` | Pass/warn/fail per check with the exact fix; no numeric score | The setup guide, and the gaps to fix before the guide is honest |
 
-All take a directory (default `.`) and `--json`. **Exit codes:** `0` report printed; `2` the
-directory does not exist. A low setup score does not change the exit code.
+All take a directory (default `.`) and `--format text|json` (`--json` is an alias).
+Sample inputs live in `assets/`: `sound_project/` (exit 0), `flawed_project/` (exit 1),
+`malformed_project.txt` (exit 2), `sample_project/` (the draft-guide demo).
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Nothing to fix (setup_validator: every check passes; architecture_mapper: layers or a pattern recognised; onboarding_generator: stack, entry points, README, run commands and env keys all found). `--format markdown` always exits 0 on success. |
+| 1 | Findings printed, each with a fix and a final `FIX n ...` verdict line. |
+| 2 | Unusable input: the path is not a directory, or it holds no files. One-line message on stderr. |
 
 For an ordered reading path through the code (stop-by-stop tour), use `engineering/code-tour`
 instead; this skill produces the reference documents a newcomer keeps open.
@@ -117,7 +137,7 @@ instead; this skill produces the reference documents a newcomer keeps open.
 ## Files
 
 - `scripts/onboarding_generator.py`, `scripts/architecture_mapper.py`, `scripts/setup_validator.py` — the three fact-gathering CLIs above.
-- `assets/sample_project/` — small Node service (package.json scripts, `.env.example`, README) for the draft-guide demo.
+- `assets/sound_project/`, `assets/flawed_project/`, `assets/malformed_project.txt`, `assets/sample_project/` — sample inputs; `assets/contract.json` declares the checked runs.
 - `references/` — fact-gathering commands and pattern table, document templates, quality checklist.
 
 ## Reference Documentation

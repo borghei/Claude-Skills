@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Lead Scoring Simulator - Simulate and validate lead scoring models.
+"""Lead Scoring Simulator - score leads against a model and validate it against outcomes.
 
-Scores leads based on demographic fit and behavioral signals, validates
-model effectiveness against actual outcomes, and tunes thresholds.
+Reads a JSON list of leads (or {"leads": [...]}). Signals are fields on each lead
+(title_match, company_size_fit, industry_fit, pricing_page_visit, ...). If leads carry a
+boolean "converted", the model is checked: do high-scored leads convert more than low-scored?
+The built-in point values and thresholds are internal heuristics; pass --model to use yours.
 
 Usage:
     python lead_scoring_simulator.py leads.json
-    python lead_scoring_simulator.py leads.json --model scoring_model.json --json
-    python lead_scoring_simulator.py --demo
+    python lead_scoring_simulator.py leads.json --model model.json --format json
+    python lead_scoring_simulator.py --demo            # labelled DEMO DATA
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
+import difflib
 import json
+import re
 import sys
-
 
 DEFAULT_MODEL = {
     "demographic": {
@@ -22,260 +27,251 @@ DEFAULT_MODEL = {
         "industry_fit": {"values": ["saas", "technology", "fintech", "software"], "score": 15},
     },
     "behavioral": {
-        "pricing_page_visit": {"score": 25},
-        "demo_requested": {"score": 30},
-        "case_study_viewed": {"score": 15},
-        "emails_opened_3plus": {"score": 10},
-        "content_downloaded": {"score": 10},
-        "webinar_attended": {"score": 15},
-        "trial_started": {"score": 30},
-        "feature_used": {"score": 20},
+        "pricing_page_visit": {"score": 25}, "demo_requested": {"score": 30},
+        "case_study_viewed": {"score": 15}, "emails_opened_3plus": {"score": 10},
+        "content_downloaded": {"score": 10}, "webinar_attended": {"score": 15},
+        "trial_started": {"score": 30}, "feature_used": {"score": 20},
     },
     "negative": {
-        "competitor_employee": {"score": -50},
-        "student_email": {"score": -40},
-        "unsubscribed": {"score": -30},
-        "bounced_email": {"score": -20},
+        "competitor_employee": {"score": -50}, "student_email": {"score": -40},
+        "unsubscribed": {"score": -30}, "bounced_email": {"score": -20},
     },
-    "thresholds": {
-        "hot": 76,
-        "sql": 51,
-        "mql": 26,
-        "nurture": 0,
-    },
+    "thresholds": {"hot": 76, "sql": 51, "mql": 26},
 }
+META = {"name", "email", "converted"}
+MIN_OUTCOMES = 50  # validation needs this many labelled leads to mean much (heuristic)
 
 
-def score_lead(lead, model=None):
-    """Score a single lead against the scoring model."""
-    if model is None:
-        model = DEFAULT_MODEL
+class Unusable(Exception):
+    pass
 
-    total_score = 0
-    scoring_details = []
 
-    # Demographic scoring
-    for signal, config in model.get("demographic", {}).items():
-        lead_value = lead.get(signal)
-        if lead_value is None:
+def check_model(m):
+    if not isinstance(m, dict):
+        raise Unusable("model must be a JSON object")
+    for sec in ("demographic", "behavioral", "negative"):
+        s = m.get(sec, {})
+        if not isinstance(s, dict):
+            raise Unusable(f"model.{sec} must be an object")
+        for sig, cfg in s.items():
+            if not isinstance(cfg, dict) or isinstance(cfg.get("score"), bool) or not isinstance(cfg.get("score"), (int, float)):
+                raise Unusable(f"model.{sec}.{sig} needs a numeric 'score'")
+    th = m.get("thresholds", DEFAULT_MODEL["thresholds"])
+    if not isinstance(th, dict) or not all(isinstance(th.get(k), (int, float)) for k in ("hot", "sql", "mql")):
+        raise Unusable("model.thresholds needs numeric hot, sql and mql")
+    if not th["hot"] > th["sql"] > th["mql"]:
+        raise Unusable("model.thresholds must satisfy hot > sql > mql")
+    return m
+
+
+def signals(model):
+    return {s for sec in ("demographic", "behavioral", "negative") for s in model.get(sec, {})}
+
+
+def word_match(values, text):
+    t = text.lower()
+    return any(re.search(r"\b" + re.escape(v.lower()) + r"\b", t) for v in values)
+
+
+def score_lead(lead, model):
+    total, det = 0, []
+    for sig, cfg in model.get("demographic", {}).items():
+        v = lead.get(sig)
+        if v is None:
             continue
-
-        matched = False
-        if "values" in config:
-            if isinstance(lead_value, str):
-                matched = any(v.lower() in lead_value.lower() for v in config["values"])
-            elif isinstance(lead_value, bool):
-                matched = lead_value
-        elif "min" in config and "max" in config:
+        ok = False
+        if "values" in cfg and isinstance(v, str):
+            ok = word_match(cfg["values"], v)
+        elif "values" in cfg and isinstance(v, bool):
+            ok = v
+        elif "min" in cfg and "max" in cfg and not isinstance(v, bool):
             try:
-                val = float(lead_value)
-                matched = config["min"] <= val <= config["max"]
-            except (ValueError, TypeError):
-                pass
-
-        if matched:
-            total_score += config["score"]
-            scoring_details.append({
-                "signal": signal,
-                "type": "demographic",
-                "score": config["score"],
-                "value": lead_value,
-            })
-
-    # Behavioral scoring
-    for signal, config in model.get("behavioral", {}).items():
-        lead_value = lead.get(signal, False)
-        if lead_value:
-            total_score += config["score"]
-            scoring_details.append({
-                "signal": signal,
-                "type": "behavioral",
-                "score": config["score"],
-            })
-
-    # Negative signals
-    for signal, config in model.get("negative", {}).items():
-        lead_value = lead.get(signal, False)
-        if lead_value:
-            total_score += config["score"]
-            scoring_details.append({
-                "signal": signal,
-                "type": "negative",
-                "score": config["score"],
-            })
-
-    # Determine segment
-    thresholds = model.get("thresholds", DEFAULT_MODEL["thresholds"])
-    if total_score >= thresholds.get("hot", 76):
-        segment = "hot"
-    elif total_score >= thresholds.get("sql", 51):
-        segment = "sql"
-    elif total_score >= thresholds.get("mql", 26):
-        segment = "mql"
-    else:
-        segment = "nurture"
-
-    return {
-        "lead": lead.get("name", lead.get("email", "Unknown")),
-        "total_score": total_score,
-        "segment": segment,
-        "details": scoring_details,
-        "demographic_score": sum(d["score"] for d in scoring_details if d["type"] == "demographic"),
-        "behavioral_score": sum(d["score"] for d in scoring_details if d["type"] == "behavioral"),
-        "negative_score": sum(d["score"] for d in scoring_details if d["type"] == "negative"),
-    }
+                ok = cfg["min"] <= float(v) <= cfg["max"]
+            except (TypeError, ValueError):
+                ok = False
+        if ok:
+            total += cfg["score"]
+            det.append({"signal": sig, "type": "demographic", "score": cfg["score"], "value": v})
+    for kind in ("behavioral", "negative"):
+        for sig, cfg in model.get(kind, {}).items():
+            if lead.get(sig) is True:
+                total += cfg["score"]
+                det.append({"signal": sig, "type": kind, "score": cfg["score"]})
+    th = model.get("thresholds", DEFAULT_MODEL["thresholds"])
+    seg = "hot" if total >= th["hot"] else "sql" if total >= th["sql"] else "mql" if total >= th["mql"] else "nurture"
+    return {"lead": str(lead.get("name") or lead.get("email") or "unnamed"), "total_score": total, "segment": seg,
+            "details": det, "negative_signals": [d["signal"] for d in det if d["type"] == "negative"],
+            "converted": lead.get("converted")}
 
 
-def simulate_scoring(leads, model=None):
-    """Score all leads and generate distribution analysis."""
-    results = [score_lead(lead, model) for lead in leads]
+def parse(data):
+    leads = data if isinstance(data, list) else (data.get("leads") if isinstance(data, dict) else None)
+    if not isinstance(leads, list) or not leads:
+        raise Unusable('expected a non-empty JSON list of leads (or {"leads": [...]})')
+    for i, l in enumerate(leads, 1):
+        if not isinstance(l, dict):
+            raise Unusable(f"lead #{i} is not an object: {json.dumps(l)[:60]}")
+        if "converted" in l and not isinstance(l["converted"], bool):
+            raise Unusable(f"lead #{i}: 'converted' must be true or false, got {json.dumps(l['converted'])}")
+    return leads
 
-    # Segment distribution
-    segments = {"hot": 0, "sql": 0, "mql": 0, "nurture": 0}
+
+def simulate(leads, model):
+    known = signals(model) | META
+    if not any(k in known - META for l in leads for k in l):
+        raise Unusable("no lead has any field the model scores (e.g. " + ", ".join(sorted(signals(model))[:4]) + "); nothing to read")
+    findings = []
+    seen = {}
+    for l in leads:
+        for k in l:
+            if k not in known:
+                seen.setdefault(k, str(l.get("name") or l.get("email") or "unnamed"))
+    ignored = sorted(seen)
+    for k, who in seen.items():
+        close = difflib.get_close_matches(k, sorted(signals(model)), n=1, cutoff=0.75)
+        if close:
+            findings.append({"severity": "high", "rule": "unrecognized-signal", "lead": who,
+                             "quote": f"field '{k}' on lead '{who}' is not in the model and was ignored",
+                             "fix": f"Rename '{k}' to '{close[0]}' in the lead data; those points are currently not counted."})
+    results = [score_lead(l, model) for l in leads]
+    segs = {s: sum(1 for r in results if r["segment"] == s) for s in ("hot", "sql", "mql", "nurture")}
+    if len(results) >= 5:
+        for s, c in segs.items():
+            if c == len(results):
+                findings.append({"severity": "medium", "rule": "no-discrimination", "lead": "(all)",
+                                 "quote": f"all {c} leads landed in '{s}'",
+                                 "fix": "Scores do not separate these leads. Check that signal fields are populated, then move thresholds so that segments split."})
     for r in results:
-        segments[r["segment"]] = segments.get(r["segment"], 0) + 1
-
-    # Score distribution
-    scores = [r["total_score"] for r in results]
-    avg_score = sum(scores) / max(len(scores), 1)
-    min_score = min(scores) if scores else 0
-    max_score = max(scores) if scores else 0
-
-    # Validation against outcomes (if available)
+        if r["negative_signals"] and r["segment"] in ("hot", "sql"):
+            findings.append({"severity": "high", "rule": "negative-signal-routed", "lead": r["lead"],
+                             "quote": f"{r['lead']}: score {r['total_score']} ({r['segment']}) with {', '.join(r['negative_signals'])}",
+                             "fix": f"Route {r['lead']} to nurture or suppress: add a rule that caps the segment at 'mql' when a negative signal fires."})
     validation = None
-    leads_with_outcome = [l for l in leads if "converted" in l]
-    if leads_with_outcome:
-        scored_with_outcome = []
-        for lead in leads_with_outcome:
-            result = score_lead(lead, model)
-            result["actual_converted"] = lead["converted"]
-            scored_with_outcome.append(result)
-
-        # Check if high scores correlate with conversions
-        high_scored = [s for s in scored_with_outcome if s["segment"] in ("hot", "sql")]
-        low_scored = [s for s in scored_with_outcome if s["segment"] in ("mql", "nurture")]
-
-        high_conversion = (
-            sum(1 for s in high_scored if s["actual_converted"]) / max(len(high_scored), 1) * 100
-        )
-        low_conversion = (
-            sum(1 for s in low_scored if s["actual_converted"]) / max(len(low_scored), 1) * 100
-        )
-
-        validation = {
-            "leads_with_outcome": len(leads_with_outcome),
-            "high_score_conversion_rate": round(high_conversion, 1),
-            "low_score_conversion_rate": round(low_conversion, 1),
-            "model_effective": high_conversion > low_conversion,
-            "lift": round(high_conversion / max(low_conversion, 0.1), 1),
-        }
-
-    results.sort(key=lambda x: x["total_score"], reverse=True)
-
-    return {
-        "total_leads": len(leads),
-        "segments": segments,
-        "score_stats": {
-            "average": round(avg_score, 1),
-            "min": min_score,
-            "max": max_score,
-        },
-        "leads": results,
-        "validation": validation,
-        "segment_percentages": {
-            seg: round(count / max(len(leads), 1) * 100, 1)
-            for seg, count in segments.items()
-        },
-    }
+    labelled = [r for r in results if r["converted"] is not None]
+    if labelled:
+        hi = [r for r in labelled if r["segment"] in ("hot", "sql")]
+        lo = [r for r in labelled if r["segment"] in ("mql", "nurture")]
+        validation = {"labelled_leads": len(labelled), "high_segment_leads": len(hi), "low_segment_leads": len(lo),
+                      "min_recommended_outcomes": MIN_OUTCOMES, "computable": bool(hi and lo)}
+        if hi and lo:
+            hr = sum(r["converted"] for r in hi) / len(hi) * 100
+            lr = sum(r["converted"] for r in lo) / len(lo) * 100
+            validation.update(high_conversion_pct=round(hr, 1), low_conversion_pct=round(lr, 1),
+                              lift=round(hr / lr, 1) if lr > 0 else None)
+            q = (f"hot+sql: {sum(r['converted'] for r in hi)}/{len(hi)} converted ({hr:.0f}%); "
+                 f"mql+nurture: {sum(r['converted'] for r in lo)}/{len(lo)} ({lr:.0f}%)")
+            if hr <= lr:
+                findings.append({"severity": "high", "rule": "model-not-predictive", "lead": "(model)", "quote": q,
+                                 "fix": "High scores do not convert better than low ones. Re-weight: raise points for signals common to converters (compare each signal's rate among converted vs not), lower the rest."})
+            elif lr > 0 and hr / lr < 2:
+                findings.append({"severity": "medium", "rule": "weak-lift", "lead": "(model)", "quote": q,
+                                 "fix": f"Lift is {hr/lr:.1f}x, under the 2x working target (heuristic). Re-weight the signals that separate converters, then re-run."})
+        else:
+            findings.append({"severity": "medium", "rule": "validation-not-computable", "lead": "(model)",
+                             "quote": f"{len(hi)} labelled leads in hot+sql, {len(lo)} in mql+nurture",
+                             "fix": "Validation needs labelled leads on both sides of the 51-point line; add more outcomes or lower thresholds.sql."})
+    order = {"high": 0, "medium": 1}
+    findings.sort(key=lambda f: order[f["severity"]])
+    results.sort(key=lambda r: r["total_score"], reverse=True)
+    return {"read": {"leads": len(leads), "labelled_with_outcome": len(labelled), "ignored_fields": ignored},
+            "segments": segs, "leads": results, "validation": validation, "findings": findings,
+            "model_note": "point values and thresholds are internal heuristics unless you passed --model"}
 
 
-def get_demo_data():
+def table(res):
+    L = ["| Lead | Score | Segment | Signals |", "|---|---:|---|---|"]
+    for r in res["leads"]:
+        L.append(f"| {r['lead']} | {r['total_score']} | {r['segment']} | {', '.join(d['signal'] for d in r['details']) or '-'} |")
+    return "\n".join(L)
+
+
+def render(res, demo):
+    n = len(res["findings"])
+    r = res["read"]
+    L = []
+    if demo:
+        L.append("DEMO DATA - not your leads")
+    L.append(f"Read {r['leads']} leads ({r['labelled_with_outcome']} with outcome)."
+             + (f" Ignored fields: {', '.join(r['ignored_fields'])}." if r["ignored_fields"] else ""))
+    L.append("Segments: " + ", ".join(f"{k}={v}" for k, v in res["segments"].items()))
+    v = res["validation"]
+    if v and v["computable"]:
+        lift = f"{v['lift']}x" if v["lift"] is not None else "undefined (low segment had 0 conversions)"
+        L.append(f"Validation: high {v['high_conversion_pct']}% vs low {v['low_conversion_pct']}%, lift {lift}"
+                 + (f"; only {v['labelled_leads']} labelled leads (want {v['min_recommended_outcomes']}+), directional only"
+                    if v["labelled_leads"] < v["min_recommended_outcomes"] else ""))
+    L.append("")
+    L.append(table(res))
+    L.append("")
+    for f in res["findings"]:
+        L.append(f"[{f['severity'].upper()}] {f['rule']}: {f['lead']}")
+        L.append(f"  input: {f['quote']}")
+        L.append(f"  fix:   {f['fix']}")
+    if res["findings"]:
+        L.append("")
+        L.append("Next actions:")
+        for i, a in enumerate(res["next_actions"], 1):
+            L.append(f"  {i}. {a}")
+    L.append("")
+    L.append(f"({res['model_note']})")
+    L.append("PASS: no findings" if not n else f"FIX {n} issue{'s' if n != 1 else ''}")
+    return "\n".join(L)
+
+
+def demo_data():
     return [
-        {"name": "Alice VP", "title_match": "VP of Marketing", "company_size_fit": 200, "industry_fit": "saas", "pricing_page_visit": True, "demo_requested": True, "emails_opened_3plus": True, "converted": True},
-        {"name": "Bob Manager", "title_match": "Product Manager", "company_size_fit": 500, "industry_fit": "technology", "case_study_viewed": True, "content_downloaded": True, "converted": True},
+        {"name": "Alice VP", "title_match": "VP of Marketing", "company_size_fit": 200, "industry_fit": "saas", "pricing_page_visit": True, "demo_requested": True, "converted": True},
         {"name": "Carol Dev", "title_match": "Developer", "company_size_fit": 100, "industry_fit": "saas", "trial_started": True, "feature_used": True, "converted": False},
         {"name": "Dan Student", "title_match": "Student", "company_size_fit": 5, "student_email": True, "content_downloaded": True, "converted": False},
-        {"name": "Eve Director", "title_match": "Director of Ops", "company_size_fit": 1000, "industry_fit": "fintech", "pricing_page_visit": True, "webinar_attended": True, "demo_requested": True, "converted": True},
         {"name": "Frank Lead", "title_match": "Team Lead", "company_size_fit": 80, "industry_fit": "retail", "emails_opened_3plus": True, "converted": False},
     ]
 
 
-def format_report(analysis):
-    """Format human-readable report."""
-    lines = []
-    lines.append("=" * 65)
-    lines.append("LEAD SCORING SIMULATION")
-    lines.append("=" * 65)
-    lines.append(f"Total Leads: {analysis['total_leads']}")
-    lines.append(f"Avg Score:   {analysis['score_stats']['average']}")
-    lines.append(f"Range:       {analysis['score_stats']['min']} to {analysis['score_stats']['max']}")
-    lines.append("")
-
-    # Segment distribution
-    lines.append("--- SEGMENT DISTRIBUTION ---")
-    for seg in ["hot", "sql", "mql", "nurture"]:
-        count = analysis["segments"].get(seg, 0)
-        pct = analysis["segment_percentages"].get(seg, 0)
-        bar = "#" * int(pct / 5) + "." * (20 - int(pct / 5))
-        lines.append(f"  {seg.upper():<8} [{bar}] {count:>4} ({pct:.0f}%)")
-    lines.append("")
-
-    # Top leads
-    lines.append("--- LEAD SCORES ---")
-    lines.append(f"{'Lead':<20} {'Score':>6} {'Demo':>5} {'Behav':>5} {'Neg':>5} {'Segment':>8}")
-    lines.append("-" * 55)
-    for lead in analysis["leads"]:
-        lines.append(
-            f"{lead['lead']:<20} {lead['total_score']:>6} {lead['demographic_score']:>5} "
-            f"{lead['behavioral_score']:>5} {lead['negative_score']:>5} {lead['segment']:>8}"
-        )
-    lines.append("")
-
-    # Validation
-    if analysis["validation"]:
-        v = analysis["validation"]
-        lines.append("--- MODEL VALIDATION ---")
-        lines.append(f"  High-score conversion: {v['high_score_conversion_rate']:.0f}%")
-        lines.append(f"  Low-score conversion:  {v['low_score_conversion_rate']:.0f}%")
-        lines.append(f"  Lift:                  {v['lift']:.1f}x")
-        lines.append(f"  Model effective:       {'Yes' if v['model_effective'] else 'No'}")
-
-    return "\n".join(lines)
-
-
 def main():
-    parser = argparse.ArgumentParser(description="Simulate and validate lead scoring models")
-    parser.add_argument("input", nargs="?", help="JSON file with lead data")
-    parser.add_argument("--model", help="Custom scoring model JSON")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
+    p = argparse.ArgumentParser(description="Score leads against a model and validate it against outcomes (JSON input)")
+    p.add_argument("input", nargs="?", help="JSON file with leads")
+    p.add_argument("--model", help="custom scoring model JSON (default: built-in heuristic model)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    p.add_argument("--demo", action="store_true", help="run on built-in DEMO DATA")
+    a = p.parse_args()
+    fmt = "json" if a.json_alias else a.format
 
-    model = None
-    if args.model:
-        with open(args.model, "r") as f:
-            model = json.load(f)
-
-    if args.demo:
-        leads = get_demo_data()
-    elif args.input:
+    def load(path):
         try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            leads = data if isinstance(data, list) else data.get("leads", [])
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    analysis = simulate_scoring(leads, model)
-
-    if args.json_output:
-        print(json.dumps(analysis, indent=2))
-    else:
-        print(format_report(analysis))
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, UnicodeDecodeError) as e:
+            raise Unusable(f"cannot read {path}: {e.__class__.__name__}")
+        except json.JSONDecodeError as e:
+            raise Unusable(f"{path} is not valid JSON ({e.msg} at line {e.lineno})")
+    try:
+        model = check_model(load(a.model)) if a.model else DEFAULT_MODEL
+        if a.demo:
+            leads = parse(demo_data())
+        elif a.input:
+            leads = parse(load(a.input))
+        else:
+            raise Unusable("no input: pass a JSON file (or --demo)")
+        res = simulate(leads, model)
+    except Unusable as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    rules = [f["rule"] for f in res["findings"]]
+    acts = []
+    if "model-not-predictive" in rules or "weak-lift" in rules:
+        acts.append("Re-weight the model against conversion outcomes and re-run this check.")
+    if "unrecognized-signal" in rules:
+        acts.append("Fix misspelled signal fields so their points count.")
+    if "negative-signal-routed" in rules:
+        acts.append("Cap segment at mql when a negative signal fires.")
+    res["next_actions"] = acts[:3]
+    res["artifact_markdown"] = table(res)
+    res["verdict"] = "PASS" if not res["findings"] else f"FIX {len(res['findings'])} issues"
+    if a.demo:
+        res["demo"] = True
+    print(json.dumps(res, indent=2) if fmt == "json" else render(res, a.demo))
+    sys.exit(1 if res["findings"] else 0)
 
 
 if __name__ == "__main__":

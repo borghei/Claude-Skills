@@ -1,0 +1,17 @@
+{
+  "category": "Productivity",
+  "platform": "apple",
+  "your_app": {
+    "app_name": "TaskFlow",
+    "title": "TaskFlow - Task Planner Lists",
+    "description": "TaskFlow keeps your team's work in one place.\n\nKEY FEATURES\n• Shared lists that update in real time\n• Smart priority that puts urgent tasks first\n• Calendar sync with reminders before each deadline\n• Recurring tasks for weekly routines\n• Comments and file attachments on every task\n• Offline mode that syncs when you reconnect\n\nWHO IT IS FOR\nTeams of 3 to 50 who want fewer status meetings and a clear view of who is doing what this week. Managers see workload at a glance; everyone else sees only what is due.\n\nStart free and invite your team in under a minute.",
+    "rating": 4.7,
+    "ratings_count": 8200,
+    "keywords": ["todo", "checklist"]
+  },
+  "competitors": [
+    {"app_name": "ListPilot", "title": "ListPilot: Task Planner", "description": "Plan tasks with your team.\n• Shared lists\n• Reminders\n• Calendar view\nDownload today and plan better. Simple task planning for busy teams who need lists that stay in sync across every device they use.", "rating": 4.5, "ratings_count": 12000},
+    {"app_name": "DoneDeck", "title": "DoneDeck - Lists & Planner", "description": "Lists for everything.\n• Shopping lists\n• Work lists\n• Planner view\nGet organised in minutes with lists you can share with family and colleagues alike.", "rating": 4.6, "ratings_count": 6400},
+    {"app_name": "Tickr", "title": "Tickr Task Lists", "description": "Fast task lists.\n• Quick add\n• Widgets\nStart now and tick off more each day with a list that opens instantly.", "rating": 4.4, "ratings_count": 3100}
+  ]
+}

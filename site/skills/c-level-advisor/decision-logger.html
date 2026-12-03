@@ -10,7 +10,7 @@
   <meta property="og:description" content="Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overd">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/decision-logger.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Decision Logger", "description": "Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/decision-logger.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Decision Logger", "description": "Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items. Use when you have a decisions JSON log to audit for overdue actions, stale or conflicting decisions, self-scored decision quality to review, or a decision tree to evaluate by expected value.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/decision-logger.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Decision Logger</h1>
-    <p class="page-subtitle">Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items.</p>
+    <p class="page-subtitle">Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items. Use when you have a decisions JSON log to audit for overdue actions, stale or conflicting decisions, self-scored decision quality to review, or a decision tree to evaluate by expected value.</p>
     <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v2.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">decision-log</span><span class="tag">executive-decisions</span><span class="tag">memory</span><span class="tag">governance</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Decision Logger (C-Level Advisory domain).
 
-Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items.
+Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items. Use when you have a decisions JSON log to audit for overdue actions, stale or conflicting decisions, self-scored decision quality to review, or a decision tree to evaluate by expected value.
 
 Two-layer memory system for executive decisions. Layer 1 stores everything discussed. Layer 2 stores only what the founder approved. Future sessions read Layer 2 only -- this prevents hallucinated consensus from past debates bleeding into new deliberations. decision log, memory, approved decisions, 
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Decision Logger (C-Level Advisory domain).
 
-Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items.
+Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items. Use when you have a decisions JSON log to audit for overdue actions, stale or conflicting decisions, self-scored decision quality to review, or a decision tree to evaluate by expected value.
 
 Two-layer memory system for executive decisions. Layer 1 stores everything discussed. Layer 2 stores only what the founder approved. Future sessions read Layer 2 only -- this prevents hallucinated consensus from past debates bleeding into new deliberations. decision log, memory, approved decisions, 
 
@@ -823,47 +825,59 @@ memory/
 
 ## Tool Reference
 
+Run from the skill folder. Input is a positional file or `--input`; `--format text|json` (`--json` is an alias). Missing data is reported as missing, never defaulted. Weights and thresholds marked &quot;heuristic&quot; are internal, not external benchmarks.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings to act on (each quotes the input, names the rule, gives a fix) |
+| 2 | Unusable input: missing file, bad JSON, empty list, wrong shape (one-line `BLOCKED:` message on stderr) |
+
 ### 1. decision_tracker.py
 
-Tracks executive decisions with full lifecycle management (Proposed &gt; Approved &gt; Active &gt; Completed/Superseded/Expired). Scans for overdue action items, stale decisions, and generates status summaries.
+Lifecycle checks on a decision log: overdue action items, past-due reviews, stale decisions (&gt;90 days, heuristic), missing owner/date/status, owner concentration, and possible conflicts (two or more shared tags between live decisions, heuristic). Input: `{&quot;analysis_date&quot;: &quot;YYYY-MM-DD&quot;, &quot;decisions&quot;: [{title, date, status, owner, review_date, last_updated, tags, action_items: [{description, owner, due_date, completed}]}]}`. `--today YYYY-MM-DD` overrides the analysis date; without either the system clock is used and stated.
 
 ```bash
-python scripts/decision_tracker.py --input decisions.json --json
-python scripts/decision_tracker.py --input decisions.json
+python3 scripts/decision_tracker.py assets/flawed_decisions.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision records (title, status, owner, deadline, action items, tags) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output (excerpt):
+
+```
+Read 3 decisions, 2 action items (0 done); as of 2026-06-01 (analysis_date)
+Status: active=1, approved=1, maybe=1
+
+[action-overdue] Adopt usage-based pricing for the API
+  Found: &quot;Publish new price page&quot; owner=Marketing lead due 2026-01-15 (137d overdue)
+  Rule: due date before analysis date
+  Fix: finish &quot;Publish new price page&quot; or move its due_date with a reason; escalate if &gt;14d
+
+[review-overdue] Adopt usage-based pricing for the API
+...
+FIX 11 issue(s)
+```
 
 ### 2. decision_quality_scorer.py
 
-Scores decision quality across 6 dimensions: framing (problem definition), alternatives (options considered), information (evidence quality), reasoning (logic soundness), commitment (action clarity), and metacognition (awareness of uncertainty). Generates improvement recommendations.
+Reviews self-assessed scores (1-10) for framing, alternatives, information, reasoning, commitment and metacognition. A dimension below 5 is a finding with a specific fix; an unscored dimension is a finding and is excluded from the weighted average (never defaulted). Weights are a heuristic; outcome data is shown as counts only. Scores outside 1-10 or unknown dimensions exit 2.
 
 ```bash
-python scripts/decision_quality_scorer.py --input decision_assessments.json --json
-python scripts/decision_quality_scorer.py --input decision_assessments.json
+python3 scripts/decision_quality_scorer.py assets/flawed_assessments.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision assessments (dimension scores 1-10, optional outcome data) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ### 3. decision_tree_builder.py
 
-Builds decision trees with expected value analysis. Calculates optimal paths through probability-weighted outcomes, identifies highest-value decisions, and generates sensitivity analysis on key assumptions.
+Expected value of a tree you supply (`decision` &gt; `chance` &gt; `outcome` nodes; option `cost` is subtracted). Findings: chance probabilities not summing to 1 (with rescaled values), a single-option decision, a close call (top two within 5%, heuristic), a recommendation that flips under +/-20% of `sensitivity_variable`, or a sensitivity variable that matches nothing.
 
 ```bash
-python scripts/decision_tree_builder.py --input tree_data.json --json
-python scripts/decision_tree_builder.py --input tree_data.json
+python3 scripts/decision_tree_builder.py assets/sample_tree.json --format json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision nodes (options, probabilities, outcomes, values) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+### Samples and contract
+
+`assets/` holds `sample_*` (exit 0), `flawed_*` (exit 1) and `malformed_*` (exit 2) inputs for each tool, and `assets/contract.json` declares the runs. Verify with `python3 scripts/skill_contract_check.py --skill c-level-advisor/decision-logger` from the repo root.
 
 ---
 
@@ -937,7 +951,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Decision Logger&quot;**
-   - Description: &quot;Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items.&quot;
+   - Description: &quot;Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items. Use when you have a decisions JSON log to audit for overdue actions, stale or conflicting decisions, self-scored decision quality to review, or a decision tree to evaluate by expected value.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1322,47 +1336,59 @@ memory/
 
 ## Tool Reference
 
+Run from the skill folder. Input is a positional file or `--input`; `--format text|json` (`--json` is an alias). Missing data is reported as missing, never defaulted. Weights and thresholds marked &quot;heuristic&quot; are internal, not external benchmarks.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings to act on (each quotes the input, names the rule, gives a fix) |
+| 2 | Unusable input: missing file, bad JSON, empty list, wrong shape (one-line `BLOCKED:` message on stderr) |
+
 ### 1. decision_tracker.py
 
-Tracks executive decisions with full lifecycle management (Proposed &gt; Approved &gt; Active &gt; Completed/Superseded/Expired). Scans for overdue action items, stale decisions, and generates status summaries.
+Lifecycle checks on a decision log: overdue action items, past-due reviews, stale decisions (&gt;90 days, heuristic), missing owner/date/status, owner concentration, and possible conflicts (two or more shared tags between live decisions, heuristic). Input: `{&quot;analysis_date&quot;: &quot;YYYY-MM-DD&quot;, &quot;decisions&quot;: [{title, date, status, owner, review_date, last_updated, tags, action_items: [{description, owner, due_date, completed}]}]}`. `--today YYYY-MM-DD` overrides the analysis date; without either the system clock is used and stated.
 
 ```bash
-python scripts/decision_tracker.py --input decisions.json --json
-python scripts/decision_tracker.py --input decisions.json
+python3 scripts/decision_tracker.py assets/flawed_decisions.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision records (title, status, owner, deadline, action items, tags) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output (excerpt):
+
+```
+Read 3 decisions, 2 action items (0 done); as of 2026-06-01 (analysis_date)
+Status: active=1, approved=1, maybe=1
+
+[action-overdue] Adopt usage-based pricing for the API
+  Found: &quot;Publish new price page&quot; owner=Marketing lead due 2026-01-15 (137d overdue)
+  Rule: due date before analysis date
+  Fix: finish &quot;Publish new price page&quot; or move its due_date with a reason; escalate if &gt;14d
+
+[review-overdue] Adopt usage-based pricing for the API
+...
+FIX 11 issue(s)
+```
 
 ### 2. decision_quality_scorer.py
 
-Scores decision quality across 6 dimensions: framing (problem definition), alternatives (options considered), information (evidence quality), reasoning (logic soundness), commitment (action clarity), and metacognition (awareness of uncertainty). Generates improvement recommendations.
+Reviews self-assessed scores (1-10) for framing, alternatives, information, reasoning, commitment and metacognition. A dimension below 5 is a finding with a specific fix; an unscored dimension is a finding and is excluded from the weighted average (never defaulted). Weights are a heuristic; outcome data is shown as counts only. Scores outside 1-10 or unknown dimensions exit 2.
 
 ```bash
-python scripts/decision_quality_scorer.py --input decision_assessments.json --json
-python scripts/decision_quality_scorer.py --input decision_assessments.json
+python3 scripts/decision_quality_scorer.py assets/flawed_assessments.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision assessments (dimension scores 1-10, optional outcome data) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ### 3. decision_tree_builder.py
 
-Builds decision trees with expected value analysis. Calculates optimal paths through probability-weighted outcomes, identifies highest-value decisions, and generates sensitivity analysis on key assumptions.
+Expected value of a tree you supply (`decision` &gt; `chance` &gt; `outcome` nodes; option `cost` is subtracted). Findings: chance probabilities not summing to 1 (with rescaled values), a single-option decision, a close call (top two within 5%, heuristic), a recommendation that flips under +/-20% of `sensitivity_variable`, or a sensitivity variable that matches nothing.
 
 ```bash
-python scripts/decision_tree_builder.py --input tree_data.json --json
-python scripts/decision_tree_builder.py --input tree_data.json
+python3 scripts/decision_tree_builder.py assets/sample_tree.json --format json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with decision nodes (options, probabilities, outcomes, values) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+### Samples and contract
+
+`assets/` holds `sample_*` (exit 0), `flawed_*` (exit 1) and `malformed_*` (exit 2) inputs for each tool, and `assets/contract.json` declares the runs. Verify with `python3 scripts/skill_contract_check.py --skill c-level-advisor/decision-logger` from the repo root.
 
 ---
 
@@ -1436,7 +1462,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Decision Logger&quot;**
-   - Description: &quot;Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items.&quot;
+   - Description: &quot;Two-layer memory for executive decisions, separating raw deliberation from approved decisions to prevent hallucinated consensus. Use when logging decisions, reviewing past decisions, or checking overdue action items. Use when you have a decisions JSON log to audit for overdue actions, stale or conflicting decisions, self-scored decision quality to review, or a decision tree to evaluate by expected value.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1497,7 +1523,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/decision-logger/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/decision-logger/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

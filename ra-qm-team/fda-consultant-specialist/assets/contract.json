@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/fda_common.py"],
+  "runs": [
+    {"tool": "scripts/qsr_compliance_checker.py", "args": ["assets/sound_qms"], "exit": 0},
+    {"tool": "scripts/qsr_compliance_checker.py", "args": ["assets/flawed_qms"], "exit": 1},
+    {"tool": "scripts/qsr_compliance_checker.py", "args": ["assets/malformed_qms.txt"], "exit": 2},
+    {"tool": "scripts/qsr_compliance_checker.py", "args": ["assets/flawed_qms", "--section", "820.30", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/hipaa_risk_assessment.py", "args": ["assets/sound_hipaa"], "exit": 0},
+    {"tool": "scripts/hipaa_risk_assessment.py", "args": ["assets/flawed_hipaa"], "exit": 1},
+    {"tool": "scripts/hipaa_risk_assessment.py", "args": ["assets/malformed_hipaa.txt"], "exit": 2},
+    {"tool": "scripts/hipaa_risk_assessment.py", "args": ["assets/flawed_hipaa", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/fda_submission_tracker.py", "args": ["assets/sound_submission", "--as-of", "2026-04-15"], "exit": 0},
+    {"tool": "scripts/fda_submission_tracker.py", "args": ["assets/flawed_submission", "--as-of", "2026-04-15"], "exit": 1},
+    {"tool": "scripts/fda_submission_tracker.py", "args": ["assets/malformed_submission"], "exit": 2},
+    {"tool": "scripts/fda_submission_tracker.py", "args": ["assets/flawed_submission", "--as-of", "2026-04-15", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

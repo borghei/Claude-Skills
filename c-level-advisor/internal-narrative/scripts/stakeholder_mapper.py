@@ -1,268 +1,224 @@
 #!/usr/bin/env python3
-"""Stakeholder Mapper - Map stakeholders by influence, interest, and communication needs.
+"""Stakeholder Mapper - influence/interest map with communication-gap findings.
 
-Build and maintain a stakeholder map with influence/interest scoring, communication
-frequency recommendations, and engagement strategy. Stored in local JSON for persistence.
+Keeps a small JSON store (default ./stakeholder_data.json in the current directory).
+Commands: add, contact (record a communication), list, matrix, report.
+`report` is the checker: it flags stakeholders never contacted, overdue against their own
+frequency, or on a frequency slower than their quadrant calls for (internal heuristic).
+
+Exit codes: 0 done / no findings, 1 report has findings, 2 unusable input (corrupt or
+wrong-shape store, empty store for list/matrix/report, unknown name, duplicate name, bad date).
 
 Usage:
-    python stakeholder_mapper.py add --name "Board of Directors" --influence high --interest high --frequency quarterly
-    python stakeholder_mapper.py list
-    python stakeholder_mapper.py matrix
-    python stakeholder_mapper.py report --json
+    python3 stakeholder_mapper.py add --name "Board" --influence high --interest high --frequency monthly
+    python3 stakeholder_mapper.py contact --name "Board" --date 2026-11-20
+    python3 stakeholder_mapper.py report --today 2026-12-03 --format json
 """
 
 import argparse
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 
-DEFAULT_STORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stakeholder_data.json")
+DEFAULT_STORE = "stakeholder_data.json"
+LEVELS = {"low": 1, "medium": 2, "high": 3}
+FREQ_DAYS = {"weekly": 7, "bi-weekly": 14, "monthly": 31, "quarterly": 92, "annually": 366}
 
-INFLUENCE_LEVELS = {"low": 1, "medium": 2, "high": 3}
-INTEREST_LEVELS = {"low": 1, "medium": 2, "high": 3}
-
-QUADRANT_STRATEGIES = {
-    "manage_closely": {
-        "quadrant": "High Influence / High Interest",
-        "strategy": "Manage Closely - key players who need regular, detailed communication",
-        "actions": [
-            "Engage frequently and proactively",
-            "Involve in decision-making where appropriate",
-            "Anticipate their concerns and address preemptively",
-            "Use face-to-face or video communication"
-        ],
-        "recommended_frequency": "Weekly or bi-weekly"
-    },
-    "keep_satisfied": {
-        "quadrant": "High Influence / Low Interest",
-        "strategy": "Keep Satisfied - powerful but not deeply engaged; keep informed without overwhelming",
-        "actions": [
-            "Provide executive summaries, not detailed reports",
-            "Engage on decisions that affect their domain",
-            "Anticipate their needs and proactively address",
-            "Minimize effort required from them"
-        ],
-        "recommended_frequency": "Monthly"
-    },
-    "keep_informed": {
-        "quadrant": "Low Influence / High Interest",
-        "strategy": "Keep Informed - engaged supporters who need updates to maintain confidence",
-        "actions": [
-            "Regular updates through scalable channels",
-            "Invite feedback and input",
-            "Leverage their enthusiasm for internal advocacy",
-            "Provide channels for questions"
-        ],
-        "recommended_frequency": "Bi-weekly to monthly"
-    },
-    "monitor": {
-        "quadrant": "Low Influence / Low Interest",
-        "strategy": "Monitor - minimal effort; keep on radar without over-investing",
-        "actions": [
-            "Include in broad communications (all-hands, company updates)",
-            "Do not require their engagement",
-            "Watch for changes in influence or interest",
-            "Periodic check-in to reassess positioning"
-        ],
-        "recommended_frequency": "Quarterly"
-    }
+# Slowest sensible cadence per quadrant, in days. Internal heuristic, not an external benchmark.
+QUADRANTS = {
+    "manage_closely": {"label": "High Influence / High Interest", "max_days": 31, "advice": "monthly or faster",
+                       "strategy": "Manage closely: regular, detailed, two-way communication"},
+    "keep_satisfied": {"label": "High Influence / Low Interest", "max_days": 92, "advice": "quarterly or faster",
+                       "strategy": "Keep satisfied: short executive summaries on decisions in their domain"},
+    "keep_informed": {"label": "Low Influence / High Interest", "max_days": 31, "advice": "monthly or faster",
+                      "strategy": "Keep informed: scalable updates, invite feedback"},
+    "monitor": {"label": "Low Influence / Low Interest", "max_days": 366, "advice": "annually or faster",
+                "strategy": "Monitor: include in broad communications, reassess position"},
 }
 
 
-def get_quadrant(influence, interest):
-    inf = INFLUENCE_LEVELS.get(influence, 2)
-    int_ = INTEREST_LEVELS.get(interest, 2)
-    if inf >= 2 and int_ >= 2:
-        return "manage_closely"
-    elif inf >= 2 and int_ < 2:
-        return "keep_satisfied"
-    elif inf < 2 and int_ >= 2:
-        return "keep_informed"
-    return "monitor"
+def die(msg):
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
-def load_data(store_path):
-    if os.path.exists(store_path):
-        with open(store_path, "r") as f:
-            return json.load(f)
-    return {"stakeholders": [], "next_id": 1}
+def parse_date(s, what):
+    try:
+        return datetime.strptime(s, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        die(f"{what} must be YYYY-MM-DD, got {s!r}")
 
 
-def save_data(data, store_path):
-    with open(store_path, "w") as f:
-        json.dump(data, f, indent=2)
+def quadrant(influence, interest):
+    hi_inf, hi_int = LEVELS[influence] >= 2, LEVELS[interest] >= 2  # medium counts as high
+    return {(True, True): "manage_closely", (True, False): "keep_satisfied",
+            (False, True): "keep_informed", (False, False): "monitor"}[(hi_inf, hi_int)]
 
 
-def add_stakeholder(data, name, influence, interest, frequency, role="", notes=""):
-    quadrant = get_quadrant(influence, interest)
-    strategy = QUADRANT_STRATEGIES[quadrant]
-
-    stakeholder = {
-        "id": data["next_id"],
-        "name": name,
-        "role": role,
-        "influence": influence,
-        "interest": interest,
-        "frequency": frequency,
-        "quadrant": quadrant,
-        "quadrant_label": strategy["quadrant"],
-        "strategy": strategy["strategy"],
-        "notes": notes,
-        "created": datetime.now().strftime("%Y-%m-%d"),
-        "last_communication": None
-    }
-    data["stakeholders"].append(stakeholder)
-    data["next_id"] += 1
-    return stakeholder
+def load(path, must_have=False):
+    if not os.path.exists(path):
+        if must_have:
+            die(f"store not found: {path} (run `add` first or pass --store)")
+        return {"stakeholders": [], "next_id": 1}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        die(f"cannot read store {path}: {exc.__class__.__name__}")
+    ok = isinstance(data, dict) and isinstance(data.get("stakeholders"), list) and all(
+        isinstance(s, dict) and s.get("name") and s.get("influence") in LEVELS and s.get("interest") in LEVELS
+        and s.get("frequency") in FREQ_DAYS for s in data["stakeholders"])
+    if not ok:
+        die(f"{path} is not a stakeholder store (need stakeholders[] with name, influence, interest, frequency)")
+    data.setdefault("next_id", len(data["stakeholders"]) + 1)
+    if must_have and not data["stakeholders"]:
+        die(f"{path} has no stakeholders")
+    return data
 
 
-def generate_matrix(data):
-    """Generate stakeholder matrix visualization."""
-    matrix = {q: [] for q in QUADRANT_STRATEGIES}
+def save(data, path):
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+
+
+def find(data, name):
     for s in data["stakeholders"]:
-        matrix[s["quadrant"]].append({"name": s["name"], "role": s["role"]})
-    return matrix
+        if s["name"].lower() == name.lower():
+            return s
+    return None
 
 
-def generate_report(data):
-    stakeholders = data["stakeholders"]
-    matrix = generate_matrix(data)
-
-    by_quadrant = {}
-    for q, names in matrix.items():
-        by_quadrant[q] = {
-            "label": QUADRANT_STRATEGIES[q]["quadrant"],
-            "count": len(names),
-            "stakeholders": names,
-            "strategy": QUADRANT_STRATEGIES[q]["strategy"],
-            "actions": QUADRANT_STRATEGIES[q]["actions"]
-        }
-
-    return {
-        "report_date": datetime.now().strftime("%Y-%m-%d"),
-        "total_stakeholders": len(stakeholders),
-        "by_quadrant": by_quadrant,
-        "stakeholders": stakeholders,
-        "communication_plan": [
-            {
-                "name": s["name"],
-                "frequency": s["frequency"],
-                "quadrant": s["quadrant_label"],
-                "last_communication": s["last_communication"] or "Never"
-            }
-            for s in sorted(stakeholders, key=lambda x: INFLUENCE_LEVELS.get(x["influence"], 0), reverse=True)
-        ]
-    }
+def findings_for(data, today):
+    out = []
+    for s in sorted(data["stakeholders"], key=lambda x: -LEVELS[x["influence"]]):
+        q = QUADRANTS[quadrant(s["influence"], s["interest"])]
+        last = s.get("last_communication")
+        if not last:
+            out.append({"stakeholder": s["name"], "kind": "never-contacted",
+                        "evidence": f"{s['name']} ({s['influence']} influence) has no recorded communication",
+                        "rule": f"planned cadence is {s['frequency']}",
+                        "fix": f"Send the first update now, then record it: stakeholder_mapper.py contact --name \"{s['name']}\""})
+        else:
+            age = (today - parse_date(last, "last_communication")).days
+            limit = FREQ_DAYS[s["frequency"]]
+            if age > limit:
+                out.append({"stakeholder": s["name"], "kind": "overdue",
+                            "evidence": f"last contact {last}, {age} days before {today}",
+                            "rule": f"{s['frequency']} cadence allows {limit} days",
+                            "fix": f"Contact {s['name']} this week, then record it with the contact command"})
+        if FREQ_DAYS[s["frequency"]] > q["max_days"]:
+            out.append({"stakeholder": s["name"], "kind": "cadence-too-slow",
+                        "evidence": f"{s['influence']} influence / {s['interest']} interest, cadence {s['frequency']}",
+                        "rule": f"{q['label']} calls for {q['advice']} (internal heuristic)",
+                        "fix": f"Change {s['name']} to a faster cadence ({q['advice']}), e.g. re-run add with --frequency "
+                               f"{'monthly' if q['max_days'] == 31 else 'quarterly'}"})
+    return out
 
 
-def print_matrix_human(matrix):
-    print(f"\n{'='*70}")
-    print(f"STAKEHOLDER MATRIX")
-    print(f"{'='*70}\n")
-
-    print(f"                    HIGH INTEREST          LOW INTEREST")
-    print(f"                  +-----------------------+-----------------------+")
-    manage = [s["name"] for s in matrix.get("manage_closely", [])]
-    satisfy = [s["name"] for s in matrix.get("keep_satisfied", [])]
-    print(f"  HIGH INFLUENCE  | MANAGE CLOSELY        | KEEP SATISFIED        |")
-    for i in range(max(len(manage), len(satisfy), 1)):
-        m = manage[i] if i < len(manage) else ""
-        s = satisfy[i] if i < len(satisfy) else ""
-        print(f"                  | {m:<21s} | {s:<21s} |")
-    print(f"                  +-----------------------+-----------------------+")
-    inform = [s["name"] for s in matrix.get("keep_informed", [])]
-    monitor = [s["name"] for s in matrix.get("monitor", [])]
-    print(f"  LOW INFLUENCE   | KEEP INFORMED         | MONITOR               |")
-    for i in range(max(len(inform), len(monitor), 1)):
-        inf = inform[i] if i < len(inform) else ""
-        mon = monitor[i] if i < len(monitor) else ""
-        print(f"                  | {inf:<21s} | {mon:<21s} |")
-    print(f"                  +-----------------------+-----------------------+")
-    print()
+def table(data):
+    return [f"  #{s['id']} {s['name']:<25s} inf:{s['influence']:<6s} int:{s['interest']:<6s} {s['frequency']:<10s} "
+            f"{QUADRANTS[quadrant(s['influence'], s['interest'])]['label']}" for s in data["stakeholders"]]
 
 
-def print_report_human(report):
-    print(f"\n{'='*70}")
-    print(f"STAKEHOLDER MAP REPORT - {report['report_date']}")
-    print(f"Total Stakeholders: {report['total_stakeholders']}")
-    print(f"{'='*70}\n")
-
-    for q_key, q_data in report["by_quadrant"].items():
-        if q_data["count"] > 0:
-            print(f"\n{q_data['label']} ({q_data['count']})")
-            print(f"  Strategy: {q_data['strategy']}")
-            for s in q_data["stakeholders"]:
-                print(f"    - {s['name']}" + (f" ({s['role']})" if s["role"] else ""))
-
-    print(f"\nCOMMUNICATION PLAN:")
-    print("-" * 60)
-    for cp in report["communication_plan"]:
-        print(f"  {cp['name']:<25s} {cp['frequency']:<12s} Last: {cp['last_communication']}")
-    print()
+def matrix(data):
+    m = {q: [] for q in QUADRANTS}
+    for s in data["stakeholders"]:
+        m[quadrant(s["influence"], s["interest"])].append(s["name"])
+    return m
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Map stakeholders by influence and interest")
-    subparsers = parser.add_subparsers(dest="command")
+    ap = argparse.ArgumentParser(description="Map stakeholders by influence and interest")
+    sub = ap.add_subparsers(dest="command")
 
-    add_p = subparsers.add_parser("add", help="Add stakeholder")
-    add_p.add_argument("--name", required=True)
-    add_p.add_argument("--influence", required=True, choices=["low", "medium", "high"])
-    add_p.add_argument("--interest", required=True, choices=["low", "medium", "high"])
-    add_p.add_argument("--frequency", default="monthly", choices=["weekly", "bi-weekly", "monthly", "quarterly", "annually"])
-    add_p.add_argument("--role", default="")
-    add_p.add_argument("--notes", default="")
-    add_p.add_argument("--json", action="store_true")
-    add_p.add_argument("--store", default=DEFAULT_STORE)
+    def common(p):
+        p.add_argument("--store", default=DEFAULT_STORE, help=f"JSON store (default ./{DEFAULT_STORE})")
+        p.add_argument("--format", choices=["text", "json"], default="text")
+        p.add_argument("--json", action="store_true", help="alias for --format json")
 
-    list_p = subparsers.add_parser("list", help="List stakeholders")
-    list_p.add_argument("--json", action="store_true")
-    list_p.add_argument("--store", default=DEFAULT_STORE)
+    p = sub.add_parser("add", help="add a stakeholder"); common(p)
+    p.add_argument("--name", required=True)
+    p.add_argument("--influence", required=True, choices=list(LEVELS))
+    p.add_argument("--interest", required=True, choices=list(LEVELS))
+    p.add_argument("--frequency", default="monthly", choices=list(FREQ_DAYS))
+    p.add_argument("--role", default="")
+    p.add_argument("--notes", default="")
+    p = sub.add_parser("contact", help="record a communication"); common(p)
+    p.add_argument("--name", required=True)
+    p.add_argument("--date", help="YYYY-MM-DD (default today)")
+    p = sub.add_parser("list", help="list stakeholders"); common(p)
+    p = sub.add_parser("matrix", help="influence/interest matrix"); common(p)
+    p = sub.add_parser("report", help="communication-gap report"); common(p)
+    p.add_argument("--today", help="YYYY-MM-DD reference date (default today)")
 
-    matrix_p = subparsers.add_parser("matrix", help="Show stakeholder matrix")
-    matrix_p.add_argument("--json", action="store_true")
-    matrix_p.add_argument("--store", default=DEFAULT_STORE)
-
-    report_p = subparsers.add_parser("report", help="Full stakeholder report")
-    report_p.add_argument("--json", action="store_true")
-    report_p.add_argument("--store", default=DEFAULT_STORE)
-
-    args = parser.parse_args()
+    args = ap.parse_args()
     if not args.command:
-        parser.print_help()
-        sys.exit(1)
-
-    data = load_data(args.store)
+        ap.print_help()
+        sys.exit(2)
+    fmt = "json" if args.json else args.format
 
     if args.command == "add":
-        s = add_stakeholder(data, args.name, args.influence, args.interest, args.frequency, args.role, args.notes)
-        save_data(data, args.store)
-        if args.json:
-            print(json.dumps(s, indent=2))
-        else:
-            print(f"Stakeholder #{s['id']} added: {s['name']} -> {s['quadrant_label']}")
+        data = load(args.store)
+        if not args.name.strip():
+            die("name is empty")
+        if find(data, args.name):
+            die(f"{args.name!r} already exists; names must be unique")
+        q = quadrant(args.influence, args.interest)
+        s = {"id": data["next_id"], "name": args.name.strip(), "role": args.role, "influence": args.influence,
+             "interest": args.interest, "frequency": args.frequency, "quadrant": q,
+             "quadrant_label": QUADRANTS[q]["label"], "strategy": QUADRANTS[q]["strategy"], "notes": args.notes,
+             "last_communication": None}
+        data["stakeholders"].append(s)
+        data["next_id"] += 1
+        save(data, args.store)
+        print(json.dumps(s, indent=2) if fmt == "json" else f"OK: #{s['id']} {s['name']} -> {s['quadrant_label']} (saved to {args.store})")
+        return
 
+    data = load(args.store, must_have=True)
+
+    if args.command == "contact":
+        s = find(data, args.name)
+        if not s:
+            die(f"no stakeholder named {args.name!r}")
+        d = parse_date(args.date, "--date") if args.date else date.today()
+        s["last_communication"] = d.isoformat()
+        save(data, args.store)
+        print(json.dumps(s, indent=2) if fmt == "json" else f"OK: {s['name']} last contacted {s['last_communication']}")
     elif args.command == "list":
-        if args.json:
+        if fmt == "json":
             print(json.dumps(data["stakeholders"], indent=2))
         else:
-            for s in data["stakeholders"]:
-                print(f"  #{s['id']} {s['name']:<25s} Inf:{s['influence']:<6s} Int:{s['interest']:<6s} -> {s['quadrant_label']}")
-
+            print(f"Read {len(data['stakeholders'])} stakeholders from {args.store}")
+            print("\n".join(table(data)))
     elif args.command == "matrix":
-        matrix = generate_matrix(data)
-        if args.json:
-            print(json.dumps(matrix, indent=2))
+        m = matrix(data)
+        if fmt == "json":
+            print(json.dumps(m, indent=2))
         else:
-            print_matrix_human(matrix)
-
-    elif args.command == "report":
-        report = generate_report(data)
-        if args.json:
-            print(json.dumps(report, indent=2))
+            for q, names in m.items():
+                print(f"{QUADRANTS[q]['label']}: {', '.join(names) or '-'}")
+    else:
+        today = parse_date(args.today, "--today") if args.today else date.today()
+        fs = findings_for(data, today)
+        verdict = f"FIX {len(fs)} issue{'s' if len(fs) != 1 else ''}" if fs else \
+            f"PASS: {len(data['stakeholders'])} stakeholders, no communication gaps as of {today}"
+        res = {"verdict": verdict, "as_of": today.isoformat(), "stakeholders_read": len(data["stakeholders"]),
+               "matrix": matrix(data), "findings": fs, "next_actions": [f["fix"] for f in fs[:3]]}
+        if fmt == "json":
+            print(json.dumps(res, indent=2))
         else:
-            print_report_human(report)
+            print(f"STAKEHOLDER REPORT as of {today}: read {res['stakeholders_read']} stakeholders from {args.store}")
+            for q, names in res["matrix"].items():
+                print(f"  {QUADRANTS[q]['label']}: {', '.join(names) or '-'}")
+            for n, f in enumerate(fs, 1):
+                print(f"{n}. [{f['kind']}] {f['stakeholder']}: {f['evidence']}\n   rule: {f['rule']}\n   fix: {f['fix']}")
+            if fs:
+                print("NEXT ACTIONS")
+                for k, a in enumerate(res["next_actions"], 1):
+                    print(f"  {k}. {a}")
+            print(verdict)
+        sys.exit(1 if fs else 0)
 
 
 if __name__ == "__main__":

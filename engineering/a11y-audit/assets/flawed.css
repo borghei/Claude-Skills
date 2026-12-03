@@ -1,0 +1,4 @@
+.muted { color: #aaaaaa; background-color: #ffffff; }
+.btn { color: #ffffff; background: #ffcc00; }
+.ok { color: #000; background-color: #fff; }
+.themed { color: var(--fg); background-color: #fff; }

@@ -314,7 +314,13 @@ def convert_skill(
     frontmatter, body = parse_yaml_frontmatter(content)
 
     if not frontmatter:
-        result["warnings"].append("No YAML frontmatter found. Using defaults.")
+        result["status"] = "error"
+        result["unusable"] = True
+        result["errors"].append(
+            f"{skill_md.name} has no YAML frontmatter (--- name/description ---); "
+            "nothing to convert. Add name and description, then re-run."
+        )
+        return result
 
     # Extract key fields
     name = frontmatter.get("name", skill_dir.name)
@@ -322,8 +328,13 @@ def convert_skill(
     title = extract_title(body) or name
 
     if not description:
-        description = f"Expert guidance for {title}."
-        result["warnings"].append("No description in frontmatter. Generated a default.")
+        result["status"] = "error"
+        result["unusable"] = True
+        result["errors"].append(
+            "Frontmatter has no description; add 'description: <what it does. Use when ...>' "
+            "rather than converting with an invented one."
+        )
+        return result
 
     # Extract metadata
     metadata = frontmatter.get("metadata", {})
@@ -457,25 +468,35 @@ def main() -> None:
         help="Output directory for the converted skill (default: same as source)",
     )
     parser.add_argument(
+        "--format", choices=["text", "json"], default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
-        help="Output results in JSON format",
+        help="Alias for --format json",
     )
 
     args = parser.parse_args()
     if not os.path.isfile(args.skill_md):
-        print(f"Error: SKILL.md not found: {args.skill_md}", file=sys.stderr)
+        print(f"BLOCKED: SKILL.md not found: {args.skill_md}", file=sys.stderr)
         sys.exit(2)
 
     result = convert_skill(args.skill_md, args.output_dir)
 
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print(format_human_output(result))
 
+    if result.get("unusable"):
+        if not (args.json or args.format == "json"):
+            print("BLOCKED: " + result["errors"][0])
+        sys.exit(2)
     if result["status"] != "success":
         sys.exit(1)
+    if not (args.json or args.format == "json"):
+        print(f"PASS: converted, wrote agents/openai.yaml ({len(result['warnings'])} warning(s))")
 
 
 if __name__ == "__main__":

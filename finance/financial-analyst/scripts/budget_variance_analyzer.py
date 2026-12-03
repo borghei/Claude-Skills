@@ -1,406 +1,156 @@
 #!/usr/bin/env python3
-"""
-Budget Variance Analyzer
+"""Budget Variance Analyzer.
 
-Analyzes actual vs budget vs prior year performance with materiality
-threshold filtering, favorable/unfavorable classification, and
-department/category breakdown.
+Actual vs budget (and prior year) per line, with materiality filtering and a
+favourable/unfavourable call. Every unfavourable material variance becomes a
+finding with the amount to recover. Rows that cannot be parsed are listed, not
+counted as zero.
 
 Usage:
-    python budget_variance_analyzer.py budget_data.json
-    python budget_variance_analyzer.py budget_data.json --format json
-    python budget_variance_analyzer.py budget_data.json --threshold-pct 5 --threshold-amt 25000
+    python3 budget_variance_analyzer.py budget_data.json
+    python3 budget_variance_analyzer.py budget_data.json --format json
+    python3 budget_variance_analyzer.py budget_data.json --threshold-pct 5 --threshold-amt 25000
+
+Exit codes: 0 no unfavourable material variance, 1 findings, 2 unusable input.
 """
 
 import argparse
-import json
+import math
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+
+from fin_common import InputError, finish, load_json, money
+
+REVENUE = {"revenue", "income", "sales"}
+EXPENSE = {"expense", "cost", "cogs", "opex"}
 
 
-def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> float:
-    """Safely divide two numbers, returning default if denominator is zero."""
-    if denominator == 0 or denominator is None:
-        return default
-    return numerator / denominator
+def num_ok(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-class BudgetVarianceAnalyzer:
-    """Analyze budget variances with materiality filtering and classification."""
+def parse_rows(data):
+    items = data.get("line_items")
+    if not isinstance(items, list) or not items:
+        raise InputError("'line_items' must be a non-empty list")
+    rows, skipped = [], []
+    for i, it in enumerate(items, 1):
+        label = it.get("name", f"row {i}") if isinstance(it, dict) else f"row {i}"
+        if not isinstance(it, dict):
+            skipped.append(f"{label}: not an object")
+            continue
+        t = str(it.get("type", "")).lower()
+        if t not in REVENUE | EXPENSE:
+            skipped.append(f"{label}: type {it.get('type')!r} must be revenue or expense")
+            continue
+        if not num_ok(it.get("actual")) or not num_ok(it.get("budget")):
+            skipped.append(f"{label}: actual and budget must both be numbers")
+            continue
+        py = it.get("prior_year")
+        rows.append({
+            "name": label, "type": "revenue" if t in REVENUE else "expense",
+            "department": it.get("department") or "(unassigned)",
+            "category": it.get("category") or "(uncategorised)",
+            "actual": float(it["actual"]), "budget": float(it["budget"]),
+            "prior_year": float(py) if num_ok(py) else None,
+        })
+    if not rows:
+        raise InputError("no usable line items: " + "; ".join(skipped[:5]))
+    return rows, skipped
 
-    def __init__(
-        self,
-        data: Dict[str, Any],
-        threshold_pct: float = 10.0,
-        threshold_amt: float = 50000.0,
-    ) -> None:
-        """
-        Initialize the analyzer.
 
-        Args:
-            data: Budget data with line items
-            threshold_pct: Materiality threshold as percentage (default 10%)
-            threshold_amt: Materiality threshold as dollar amount (default $50K)
-        """
-        self.line_items: List[Dict[str, Any]] = data.get("line_items", [])
-        self.period: str = data.get("period", "Current Period")
-        self.company: str = data.get("company", "Company")
-        self.threshold_pct = threshold_pct
-        self.threshold_amt = threshold_amt
-        self.variances: List[Dict[str, Any]] = []
-        self.material_variances: List[Dict[str, Any]] = []
-        self.summary: Dict[str, Any] = {}
-
-    def classify_favorability(
-        self, line_type: str, variance_amount: float
-    ) -> str:
-        """
-        Classify variance as favorable or unfavorable.
-
-        Revenue: over budget = favorable
-        Expense: under budget = favorable
-        """
-        if line_type.lower() in ("revenue", "income", "sales"):
-            return "Favorable" if variance_amount > 0 else "Unfavorable"
+def analyse(rows, thr_pct, thr_amt):
+    for r in rows:
+        var = r["actual"] - r["budget"]
+        r["variance"] = var
+        r["variance_pct"] = var / r["budget"] * 100 if r["budget"] else None
+        r["py_variance_pct"] = ((r["actual"] - r["prior_year"]) / r["prior_year"] * 100
+                                if r["prior_year"] else None)
+        if var == 0:
+            r["favorability"] = "On budget"
+        elif r["type"] == "revenue":
+            r["favorability"] = "Favorable" if var > 0 else "Unfavorable"
         else:
-            # For expenses, under budget (negative variance) is favorable
-            return "Favorable" if variance_amount < 0 else "Unfavorable"
-
-    def calculate_variances(self) -> List[Dict[str, Any]]:
-        """Calculate variances for all line items."""
-        self.variances = []
-
-        for item in self.line_items:
-            name = item.get("name", "Unknown")
-            line_type = item.get("type", "expense")
-            department = item.get("department", "General")
-            category = item.get("category", "Other")
-            actual = item.get("actual", 0)
-            budget = item.get("budget", 0)
-            prior_year = item.get("prior_year", None)
-
-            # Budget variance
-            budget_var_amt = actual - budget
-            budget_var_pct = safe_divide(budget_var_amt, budget) * 100
-
-            # Prior year variance (if available)
-            py_var_amt = (actual - prior_year) if prior_year is not None else None
-            py_var_pct = (
-                safe_divide(py_var_amt, prior_year) * 100
-                if prior_year is not None
-                else None
-            )
-
-            favorability = self.classify_favorability(line_type, budget_var_amt)
-
-            is_material = (
-                abs(budget_var_pct) >= self.threshold_pct
-                or abs(budget_var_amt) >= self.threshold_amt
-            )
-
-            variance_record = {
-                "name": name,
-                "type": line_type,
-                "department": department,
-                "category": category,
-                "actual": actual,
-                "budget": budget,
-                "prior_year": prior_year,
-                "budget_variance_amount": budget_var_amt,
-                "budget_variance_pct": round(budget_var_pct, 2),
-                "prior_year_variance_amount": py_var_amt,
-                "prior_year_variance_pct": (
-                    round(py_var_pct, 2) if py_var_pct is not None else None
-                ),
-                "favorability": favorability,
-                "is_material": is_material,
-            }
-
-            self.variances.append(variance_record)
-
-        # Filter material variances
-        self.material_variances = [v for v in self.variances if v["is_material"]]
-
-        return self.variances
-
-    def department_summary(self) -> Dict[str, Dict[str, Any]]:
-        """Summarize variances by department."""
-        departments: Dict[str, Dict[str, float]] = {}
-
-        for v in self.variances:
-            dept = v["department"]
-            if dept not in departments:
-                departments[dept] = {
-                    "total_actual": 0.0,
-                    "total_budget": 0.0,
-                    "total_variance": 0.0,
-                    "favorable_count": 0,
-                    "unfavorable_count": 0,
-                    "line_count": 0,
-                }
-
-            departments[dept]["total_actual"] += v["actual"]
-            departments[dept]["total_budget"] += v["budget"]
-            departments[dept]["total_variance"] += v["budget_variance_amount"]
-            departments[dept]["line_count"] += 1
-            if v["favorability"] == "Favorable":
-                departments[dept]["favorable_count"] += 1
+            r["favorability"] = "Favorable" if var < 0 else "Unfavorable"
+        pct_hit = r["variance_pct"] is None and var != 0 or (
+            r["variance_pct"] is not None and abs(r["variance_pct"]) >= thr_pct)
+        r["material"] = pct_hit or abs(var) >= thr_amt
+    findings = []
+    for r in rows:
+        if r["material"] and r["favorability"] == "Unfavorable":
+            pct = "budget is 0" if r["variance_pct"] is None else f"{r['variance_pct']:+.1f}%"
+            if r["type"] == "expense":
+                fix = (f"cut {money(abs(r['variance']))} from {r['name']} in the remaining periods, or "
+                       f"get a budget amendment approved for {money(r['actual'])}")
             else:
-                departments[dept]["unfavorable_count"] += 1
-
-        # Add variance percentage
-        for dept_data in departments.values():
-            dept_data["variance_pct"] = round(
-                safe_divide(
-                    dept_data["total_variance"], dept_data["total_budget"]
-                )
-                * 100,
-                2,
-            )
-
-        return departments
-
-    def category_summary(self) -> Dict[str, Dict[str, Any]]:
-        """Summarize variances by category."""
-        categories: Dict[str, Dict[str, float]] = {}
-
-        for v in self.variances:
-            cat = v["category"]
-            if cat not in categories:
-                categories[cat] = {
-                    "total_actual": 0.0,
-                    "total_budget": 0.0,
-                    "total_variance": 0.0,
-                    "line_count": 0,
-                }
-
-            categories[cat]["total_actual"] += v["actual"]
-            categories[cat]["total_budget"] += v["budget"]
-            categories[cat]["total_variance"] += v["budget_variance_amount"]
-            categories[cat]["line_count"] += 1
-
-        for cat_data in categories.values():
-            cat_data["variance_pct"] = round(
-                safe_divide(
-                    cat_data["total_variance"], cat_data["total_budget"]
-                )
-                * 100,
-                2,
-            )
-
-        return categories
-
-    def generate_executive_summary(self) -> Dict[str, Any]:
-        """Generate an executive summary of the variance analysis."""
-        total_actual = sum(
-            v["actual"] for v in self.variances if v["type"].lower() in ("revenue", "income", "sales")
-        )
-        total_budget = sum(
-            v["budget"] for v in self.variances if v["type"].lower() in ("revenue", "income", "sales")
-        )
-        total_expense_actual = sum(
-            v["actual"] for v in self.variances if v["type"].lower() not in ("revenue", "income", "sales")
-        )
-        total_expense_budget = sum(
-            v["budget"] for v in self.variances if v["type"].lower() not in ("revenue", "income", "sales")
-        )
-
-        revenue_variance = total_actual - total_budget
-        expense_variance = total_expense_actual - total_expense_budget
-
-        favorable_count = sum(
-            1 for v in self.variances if v["favorability"] == "Favorable"
-        )
-        unfavorable_count = sum(
-            1 for v in self.variances if v["favorability"] == "Unfavorable"
-        )
-
-        self.summary = {
-            "period": self.period,
-            "company": self.company,
-            "total_line_items": len(self.variances),
-            "material_variances_count": len(self.material_variances),
-            "favorable_count": favorable_count,
-            "unfavorable_count": unfavorable_count,
-            "revenue": {
-                "actual": total_actual,
-                "budget": total_budget,
-                "variance_amount": revenue_variance,
-                "variance_pct": round(
-                    safe_divide(revenue_variance, total_budget) * 100, 2
-                ),
-            },
-            "expenses": {
-                "actual": total_expense_actual,
-                "budget": total_expense_budget,
-                "variance_amount": expense_variance,
-                "variance_pct": round(
-                    safe_divide(expense_variance, total_expense_budget) * 100, 2
-                ),
-            },
-            "net_impact": revenue_variance - expense_variance,
-            "materiality_thresholds": {
-                "percentage": self.threshold_pct,
-                "amount": self.threshold_amt,
-            },
-        }
-
-        return self.summary
-
-    def run_analysis(self) -> Dict[str, Any]:
-        """Run the complete variance analysis."""
-        self.calculate_variances()
-        dept_summary = self.department_summary()
-        cat_summary = self.category_summary()
-        exec_summary = self.generate_executive_summary()
-
-        return {
-            "executive_summary": exec_summary,
-            "all_variances": self.variances,
-            "material_variances": self.material_variances,
-            "department_summary": dept_summary,
-            "category_summary": cat_summary,
-        }
-
-    def format_text(self, results: Dict[str, Any]) -> str:
-        """Format results as human-readable text."""
-        lines: List[str] = []
-        lines.append("=" * 70)
-        lines.append("BUDGET VARIANCE ANALYSIS")
-        lines.append("=" * 70)
-
-        summary = results["executive_summary"]
-        lines.append(f"\n  Company: {summary['company']}")
-        lines.append(f"  Period:  {summary['period']}")
-
-        def fmt_money(val: float) -> str:
-            sign = "+" if val > 0 else ""
-            if abs(val) >= 1e6:
-                return f"{sign}${val / 1e6:,.2f}M"
-            if abs(val) >= 1e3:
-                return f"{sign}${val / 1e3:,.1f}K"
-            return f"{sign}${val:,.2f}"
-
-        lines.append(f"\n--- EXECUTIVE SUMMARY ---")
-        rev = summary["revenue"]
-        exp = summary["expenses"]
-        lines.append(
-            f"  Revenue:  Actual {fmt_money(rev['actual'])} vs "
-            f"Budget {fmt_money(rev['budget'])} "
-            f"({fmt_money(rev['variance_amount'])}, {rev['variance_pct']:+.1f}%)"
-        )
-        lines.append(
-            f"  Expenses: Actual {fmt_money(exp['actual'])} vs "
-            f"Budget {fmt_money(exp['budget'])} "
-            f"({fmt_money(exp['variance_amount'])}, {exp['variance_pct']:+.1f}%)"
-        )
-        lines.append(f"  Net Impact: {fmt_money(summary['net_impact'])}")
-        lines.append(
-            f"  Total Items: {summary['total_line_items']}  |  "
-            f"Material: {summary['material_variances_count']}  |  "
-            f"Favorable: {summary['favorable_count']}  |  "
-            f"Unfavorable: {summary['unfavorable_count']}"
-        )
-
-        # Material variances
-        material = results["material_variances"]
-        if material:
-            lines.append(f"\n--- MATERIAL VARIANCES ---")
-            lines.append(
-                f"  (Threshold: {self.threshold_pct}% or "
-                f"${self.threshold_amt:,.0f})"
-            )
-            for v in material:
-                lines.append(
-                    f"\n  {v['name']} ({v['department']})"
-                )
-                lines.append(
-                    f"    Actual: {fmt_money(v['actual'])} | "
-                    f"Budget: {fmt_money(v['budget'])}"
-                )
-                lines.append(
-                    f"    Variance: {fmt_money(v['budget_variance_amount'])} "
-                    f"({v['budget_variance_pct']:+.1f}%) - {v['favorability']}"
-                )
-
-        # Department summary
-        dept = results["department_summary"]
-        if dept:
-            lines.append(f"\n--- DEPARTMENT SUMMARY ---")
-            for dept_name, d in dept.items():
-                lines.append(
-                    f"  {dept_name}: Variance {fmt_money(d['total_variance'])} "
-                    f"({d['variance_pct']:+.1f}%) | "
-                    f"Fav: {d['favorable_count']} / Unfav: {d['unfavorable_count']}"
-                )
-
-        # Category summary
-        cat = results["category_summary"]
-        if cat:
-            lines.append(f"\n--- CATEGORY SUMMARY ---")
-            for cat_name, c in cat.items():
-                lines.append(
-                    f"  {cat_name}: Variance {fmt_money(c['total_variance'])} "
-                    f"({c['variance_pct']:+.1f}%)"
-                )
-
-        lines.append("\n" + "=" * 70)
-        return "\n".join(lines)
+                fix = (f"close the {money(abs(r['variance']))} revenue gap on {r['name']}, or offset it with "
+                       f"{money(abs(r['variance']))} of cost cuts to hold net impact")
+            findings.append({
+                "rule": "unfavorable-material-variance",
+                "evidence": f"{r['name']} ({r['department']}): actual {money(r['actual'])} vs budget "
+                            f"{money(r['budget'])}, {money(r['variance'])} ({pct}), {r['type']}",
+                "threshold": f"|variance| >= {thr_pct:g}% or >= {money(thr_amt)} (your thresholds; defaults are heuristics)",
+                "fix": fix, "impact": abs(r["variance"]),
+            })
+    return findings
 
 
-def main() -> None:
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Analyze budget variances with materiality filtering"
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file with budget data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    parser.add_argument(
-        "--threshold-pct",
-        type=float,
-        default=10.0,
-        help="Materiality threshold percentage (default: 10)",
-    )
-    parser.add_argument(
-        "--threshold-amt",
-        type=float,
-        default=50000.0,
-        help="Materiality threshold dollar amount (default: 50000)",
-    )
+def group(rows, key):
+    g = {}
+    for r in rows:
+        d = g.setdefault(r[key], {"actual": 0.0, "budget": 0.0, "variance": 0.0, "lines": 0})
+        d["actual"] += r["actual"]
+        d["budget"] += r["budget"]
+        d["variance"] += r["variance"] if r["type"] == "revenue" else -r["variance"]  # profit impact
+        d["lines"] += 1
+    return g
 
-    args = parser.parse_args()
 
+def main():
+    p = argparse.ArgumentParser(description="Budget variance analysis with materiality filtering.")
+    p.add_argument("input", nargs="?", help="JSON file ('-' for stdin)")
+    p.add_argument("--input", dest="input_opt")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--threshold-pct", type=float, default=10.0, help="materiality %% (heuristic default 10)")
+    p.add_argument("--threshold-amt", type=float, default=50000.0, help="materiality amount (heuristic default 50000)")
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.input_opt or a.input
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File '{args.input_file}' not found.", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in '{args.input_file}': {e}", file=sys.stderr)
-        sys.exit(1)
-
-    analyzer = BudgetVarianceAnalyzer(
-        data,
-        threshold_pct=args.threshold_pct,
-        threshold_amt=args.threshold_amt,
-    )
-
-    results = analyzer.run_analysis()
-
-    if args.format == "json":
-        print(json.dumps(results, indent=2))
-    else:
-        print(analyzer.format_text(results))
+        if not path:
+            raise InputError("no input file given")
+        data = load_json(path, "budget_variance")
+        rows, skipped = parse_rows(data)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    findings = analyse(rows, a.threshold_pct, a.threshold_amt)
+    rev = [r for r in rows if r["type"] == "revenue"]
+    exp = [r for r in rows if r["type"] == "expense"]
+    rv = sum(r["variance"] for r in rev)
+    ev = sum(r["variance"] for r in exp)
+    summ = {"company": data.get("company"), "period": data.get("period"),
+            "revenue_variance": rv, "expense_variance": ev, "net_impact": rv - ev,
+            "material_count": sum(r["material"] for r in rows)}
+    L = ["BUDGET VARIANCE", f"Read: {len(rows)} of {len(rows) + len(skipped)} line items"
+         f" ({len(rev)} revenue, {len(exp)} expense); company {data.get('company') or 'not given'}, "
+         f"period {data.get('period') or 'not given'}"]
+    for s in skipped:
+        L.append("SKIPPED: " + s)
+    L.append(f"\nRevenue variance {money(rv)} | Expense variance {money(ev)} | Net impact {money(rv - ev)}")
+    L.append("\nMATERIAL LINES")
+    for r in rows:
+        if r["material"]:
+            pct = "n/a" if r["variance_pct"] is None else f"{r['variance_pct']:+.1f}%"
+            L.append(f"  {r['name']:<26s} {money(r['variance']):>10s} {pct:>8s}  {r['favorability']}")
+    L.append("\nBY DEPARTMENT")
+    for k, d in group(rows, "department").items():
+        L.append(f"  {k:<22s} profit impact {money(d['variance'])} on budget {money(d['budget'])}")
+    result = {"read": {"parsed": len(rows), "skipped": skipped}, "summary": summ,
+              "lines": rows, "by_department": group(rows, "department"), "by_category": group(rows, "category"),
+              "thresholds": {"pct": a.threshold_pct, "amount": a.threshold_amt}}
+    return finish(result, findings, fmt, "\n".join(L))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

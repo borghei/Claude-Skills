@@ -15,6 +15,7 @@ Usage:
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -856,62 +857,68 @@ def print_result(result: Dict, as_json: bool = False) -> None:
         return
 
     if "templates" in result:
-        print("\nAvailable Templates:")
-        print("=" * 50)
+        print("Available templates:")
         for t in result["templates"]:
-            print(f"\n  {t['name']}")
-            print(f"    {t['description']}")
+            print(f"  {t['name']}: {t['description']}")
+        print("PASS")
         return
 
-    if not result.get("success"):
-        print(f"Error: {result.get('error')}")
-        return
-
-    print("\n" + "=" * 50)
-    print("Project Created Successfully")
-    print("=" * 50)
-    print(f"Project: {result['project_name']}")
-    print(f"Template: {result['template']}")
+    print(f"Project: {result['project_name']}  Template: {result['template']}")
     print(f"Location: {result['location']}")
-    print(f"Files: {result['files_created']}")
-    print("\nNext Steps:")
+    print(f"Wrote {result['files_created']} files in {result['directories_created']} directories")
+    print("Next steps:")
     for i, step in enumerate(result["next_steps"], 1):
         print(f"  {i}. {step}")
-    print()
+    print("PASS: scaffold written (dev defaults: replace secrets in .env.example before deploying)")
+
+
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Generate fullstack project scaffolding",
-        epilog="Examples:\n  %(prog)s nextjs my-app\n  %(prog)s fastapi-react my-api\n  %(prog)s --list-templates",
+        epilog="Exit: 0 written, 2 bad input.\nExamples:\n  %(prog)s nextjs my-app --output ./projects\n  %(prog)s --list-templates",
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("template", nargs="?", help="Project template")
-    parser.add_argument("project_name", nargs="?", help="Project name")
-    parser.add_argument("--output", "-o", default=".", help="Output directory")
+    parser.add_argument("project_name", nargs="?", help="Project name (letters, digits, . _ -)")
+    parser.add_argument("--output", "-o", help="Output directory (required; the project is created inside it)")
     parser.add_argument("--list-templates", "-l", action="store_true", help="List templates")
-    parser.add_argument("--json", action="store_true", help="JSON output")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
 
     if args.list_templates:
-        print_result(list_templates(), args.json)
-        return
+        print_result(list_templates(), as_json)
+        return 0
 
     if not args.template or not args.project_name:
-        parser.print_help()
-        sys.exit(2)
+        print("error: need a template and a project name (see --list-templates)", file=sys.stderr)
+        return 2
+    if not args.output:
+        print("error: --output <dir> is required so nothing is written into the current directory by accident", file=sys.stderr)
+        return 2
+    if not NAME_RE.match(args.project_name) or args.project_name in (".", ".."):
+        print(f"error: invalid project name {args.project_name!r}: use letters, digits, '.', '_' or '-' (max 64)", file=sys.stderr)
+        return 2
 
     try:
         result = create_project(args.template, args.project_name, Path(args.output).resolve())
     except OSError as exc:
         print(f"error: cannot write project: {exc}", file=sys.stderr)
-        sys.exit(2)
-    print_result(result, args.json)
-
+        return 2
     if not result.get("success"):
-        sys.exit(2)
+        msg = result.get("error")
+        if "available" in result:
+            msg += f" (available: {', '.join(result['available'])})"
+        print(f"error: {msg}", file=sys.stderr)
+        return 2
+    print_result(result, as_json)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
