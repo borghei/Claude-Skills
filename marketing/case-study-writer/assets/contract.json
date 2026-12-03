@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/case_cli.py",
+    "scripts/case_numbers.py",
+    "scripts/case_notes.py",
+    "scripts/case_draft.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/case_study_scaffold.py",
+      "args": [
+        "assets/sample_notes.md",
+        "--metrics",
+        "assets/sample_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/case_study_scaffold.py",
+      "args": [
+        "assets/flawed_notes.md",
+        "--metrics",
+        "assets/flawed_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/case_study_scaffold.py",
+      "args": [
+        "assets/malformed_notes.md",
+        "--metrics",
+        "assets/sample_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/case_study_scaffold.py",
+      "args": [
+        "assets/sample_notes.md",
+        "--metrics",
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/case_study_scaffold.py",
+      "args": [
+        "assets/flawed_notes.md",
+        "--metrics",
+        "assets/flawed_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/proof_checker.py",
+      "args": [
+        "assets/sample_draft.md",
+        "--metrics",
+        "assets/sample_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/proof_checker.py",
+      "args": [
+        "assets/sample_draft.md",
+        "--metrics",
+        "assets/sample_metrics.json",
+        "--notes",
+        "assets/sample_notes.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/proof_checker.py",
+      "args": [
+        "assets/flawed_draft.md",
+        "--metrics",
+        "assets/sample_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/proof_checker.py",
+      "args": [
+        "assets/flawed_draft.md",
+        "--metrics",
+        "assets/sample_metrics.json",
+        "--notes",
+        "assets/sample_notes.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/proof_checker.py",
+      "args": [
+        "assets/malformed_draft.md",
+        "--metrics",
+        "assets/sample_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/proof_checker.py",
+      "args": [
+        "assets/sample_draft.md",
+        "--metrics",
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/proof_checker.py",
+      "args": [
+        "assets/flawed_draft.md",
+        "--metrics",
+        "assets/sample_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

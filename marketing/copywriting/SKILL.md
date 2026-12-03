@@ -1,24 +1,22 @@
 ---
 name: copywriting
 description: >
-  Write and audit conversion copy for homepages, landing, pricing, feature and
-  product pages: headline formulas, CTA rewrites and objection handling, with tools
-  that quote each weak line and rewrite it from the page's own words.
-  Use when writing page copy, improving headlines, crafting CTAs, or conversion
-  copy.
+  Write and audit conversion copy for homepages, landing, pricing and feature pages: headlines, CTAs, objections, plus a review miner that turns customer reviews into a message map. Use when writing page copy or mining reviews.
 license: MIT
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: borghei
   category: marketing
   domain: copywriting
-  updated: 2026-03-09
+  updated: 2026-12-03
   tags:
     - copywriting
     - landing-pages
     - headlines
     - cta
     - conversion
+    - voice-of-customer
+    - review-mining
 ---
 # Copywriting
 
@@ -59,6 +57,7 @@ Apply the rewrites and `assets/sample_page.html` prints `PASS` (112 words, 1 H1,
 python3 scripts/page_copy_auditor.py assets/flawed_page.html
 python3 scripts/cta_optimizer.py --file assets/flawed_ctas.txt --product "invoice tool"
 python3 scripts/headline_scorer.py --file assets/flawed_headlines.txt
+python3 scripts/review_miner.py assets/sample_reviews.csv --brand ledgerline
 ```
 
 For the whole job end to end, use the `cs-content-strategist` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-content-strategist`).
@@ -78,6 +77,7 @@ Conversion-focused marketing copy that is clear, compelling, and drives action a
 - [CTA Framework](#cta-framework)
 - [Objection Handling in Copy](#objection-handling-in-copy)
 - [Voice and Tone Calibration](#voice-and-tone-calibration)
+- [Mine Reviews for Customer Language](#mine-reviews-for-customer-language)
 - [Best Practices](#best-practices)
 - [Integration Points](#integration-points)
 - [Python Tools](#python-tools)
@@ -89,6 +89,13 @@ Conversion-focused marketing copy that is clear, compelling, and drives action a
 copywriting, marketing copy, conversion copy, headline writing, CTA copy, landing page copy, homepage copy, pricing page copy, feature page copy, persuasive writing, value proposition, benefit-driven copy, sales copy, page copy, web copy, product copy, SaaS copy, PAS framework, AIDA framework, BAB framework, objection handling
 
 ---
+
+## When to Use
+
+- **A page needs copy** (homepage, landing, pricing, feature) with a headline, CTA and objection plan
+- **Existing copy underperforms** and needs each weak line quoted with a rewrite
+- **You have customer reviews** (G2, app store, Amazon exports) and want the pains, outcomes and objections in the customers' own words
+- **A headline or button label** needs a quick pass before it ships
 
 ## Clarify First
 
@@ -123,7 +130,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Core Principles
+## Core Principles [PROVEN]
 
 ### 1. Clarity Over Cleverness
 
@@ -260,6 +267,49 @@ Position risk reversals near CTAs:
 
 ---
 
+## Mine Reviews for Customer Language
+
+Principle 4 says to mirror your customers' words. `scripts/review_miner.py` does the digging: give it a reviews CSV (G2, app store or Amazon export, columns `source, rating, date, text`) and it builds a message map from what customers actually wrote.
+
+```bash
+python3 scripts/review_miner.py reviews.csv --brand "YourProduct"
+```
+
+Real output on `assets/sample_reviews.csv` (40 fictional reviews, excerpt, exit 0):
+
+```
+PASS
+Read assets/sample_reviews.csv: 40 reviews (0 duplicate dropped, 0 empty row skipped); sources: G2 19, App Store 11, Amazon 10; 2026-01-08 to 2026-10-22 (40 dated)
+Bands: positive 24, mixed 8, negative 8, unrated 0
+
+Objections (what gives them pause)
+  - price: 9 of 40 reviews [mixed 5, negative 4] (recurring)
+      "Overpriced and the interface is overwhelming." (G2, 2/5, 2026-10-22, line 41)
+      "Took us weeks and the price is not worth it." (Amazon, 1/5, 2026-09-28, line 40)
+...
+Phrases worth reusing (in 3+ reviews; verbatim customer wording)
+  - "month-end close": 8 reviews [positive 8]
+      e.g. "Saves hours at month-end close." (G2, 5/5, 2026-08-18, line 21)
+```
+
+What the map holds, each entry with a count of distinct reviews, a split by rating band (positive 4-5, mixed 3, negative 1-2) and quoted evidence with source, rating, date and file line:
+
+- **Pains**: how customers describe the problem before and around your product.
+- **Desired outcomes**: what they say they got (mined from positive, mixed and unrated reviews only).
+- **Objections**: what gives them pause, mostly from mixed and negative reviews.
+- **Phrases worth reusing**: wording that repeats across reviews, verbatim.
+
+**Thin data is flagged, not hidden.** Under 30 reviews (`--min-reviews`), a rating band with fewer than 5 reviews, over 20% missing ratings, mostly one-line reviews or heavy duplication each produce a finding with the quote, the rule (internal heuristic) and a fix, and the verdict becomes `FIX n issues` (exit 1). The map still prints, but a theme in fewer than 3 reviews (`--min-theme`) is labelled "anecdote". Missing ratings are shown as "unrated", never as 0 stars. See `assets/flawed_reviews.csv` for the flagged case.
+
+### Workflow: voice-of-customer copy [RECOMMENDED]
+
+1. Export reviews (use the long-form fields: G2 "like best" / "dislike", Amazon body, store review text) from one or two sources and run the miner. Fix any data finding first.
+2. Read the quoted evidence, not just the labels: matching is keyword-based (internal heuristic) and a label can be wrong.
+3. Turn each recurring pain into the hero's problem line, each outcome into a headline candidate (then run `headline_scorer.py`), each objection into an FAQ answer or a line beside the CTA (then run `page_copy_auditor.py`).
+4. Verify every claim against your product before it goes on the page: a customer saying "saves hours" is a lead for a number you measure, not a number to print.
+
+Match the audience: reviews come from people who already bought. Pains and outcomes in 5-star reviews describe converted customers; the objections that stopped non-buyers are only partly visible. Use sales calls and lost-deal notes to fill that gap.
+
 ## Best Practices
 
 1. **Write the CTA first** — Know what action you want before writing anything else. Every sentence leads to that action.
@@ -310,6 +360,30 @@ Position risk reversals near CTAs:
 
 ---
 
+## Anti-Patterns
+
+### Invented Proof
+**Mistake:** A fabricated testimonial, customer count or "saves hours" claim you did not measure.
+**Why it happens:** Proof converts, and an empty proof slot looks unfinished.
+**Instead:** Quote real customers (with permission, or anonymously) and print only numbers you can show. A customer saying "saves hours" is a lead for a figure you measure.
+
+### Writing From One Loud Review
+**Mistake:** Building a headline on a theme that appears in one or two reviews.
+**Why it happens:** A vivid quote feels like the voice of the customer.
+**Instead:** Run `review_miner.py`; treat anything labelled "anecdote" or any `thin-data` finding as a lead to verify, not a message.
+
+### Burying the Objection
+**Mistake:** Leaving the pricing, setup or support doubts that reviews repeat out of the page, or hiding them in a footer.
+**Why it happens:** Objections feel like bad news.
+**Instead:** Answer them in an FAQ or beside the CTA, and fix real product gaps rather than writing around them.
+
+### Vague Buttons and Company-First Copy
+**Mistake:** "Learn more" under a sharp headline, and a hero where "we" outnumbers "you".
+**Why it happens:** Both fit every page.
+**Instead:** Run `cta_optimizer.py` and `page_copy_auditor.py`; a verb plus what the visitor gets, and you/your at least 2:1.
+
+---
+
 ## Success Criteria
 
 - Every headline passes the 5-second test: visitor understands value without scrolling
@@ -324,15 +398,15 @@ Position risk reversals near CTAs:
 
 ## Scope & Limitations
 
-**In Scope:** Marketing page copy for homepages, landing pages, pricing pages, feature pages, and product pages. Headline formulas, CTA frameworks, objection handling, voice calibration.
+**In Scope:** Voice-of-customer mining of a reviews CSV you export; marketing page copy for homepages, landing pages, pricing pages, feature pages, and product pages. Headline formulas, CTA frameworks, objection handling, voice calibration.
 
-**Out of Scope:** Ad copy (use ad-creative), email copy (use email-sequence), blog/content writing (use content-creator), page design/code (use landing-page-generator), copy editing (use copy-editing).
+**Out of Scope:** Scraping or fetching reviews (you export them; nothing here touches the network), sentiment scoring by language model (matching is keyword based), review authenticity or disclosure checks (use ai-content-disclosure), ad copy (use ad-creative), email copy (use email-sequence), blog/content writing (use content-creator), page design/code (use landing-page-generator), copy editing (use copy-editing).
 
 ---
 
 ## Python Tools
 
-Three stdlib-only tools plus a shared module (`scripts/copy_rules.py`). All read your copy, quote the line they judge, and rewrite it from your own words. Facts only you know (a number, a customer name) stay in `[brackets]`; nothing is invented. All take `--format text|json` (`--json` still works).
+Four stdlib-only tools plus a shared module (`scripts/copy_rules.py`; `review_miner.py` is self-contained). All read your copy, quote the line they judge, and rewrite it from your own words. Facts only you know (a number, a customer name) stay in `[brackets]`; nothing is invented. All take `--format text|json` (`--json` still works).
 
 ```bash
 # Audit a whole page (HTML, markdown or text)
@@ -344,6 +418,10 @@ python3 scripts/cta_optimizer.py "Learn more" "Submit" --product "payout matchin
 python3 scripts/cta_optimizer.py --file assets/flawed_ctas.txt --product "payout matching"
 python3 scripts/cta_optimizer.py --page assets/flawed_page.html
 
+# Mine reviews for customer language (CSV: source, rating, date, text)
+python3 scripts/review_miner.py assets/sample_reviews.csv --brand ledgerline
+python3 scripts/review_miner.py reviews.csv --min-reviews 50 --format json
+
 # Check headlines
 python3 scripts/headline_scorer.py "We provide innovative solutions for finance teams" --product "payout matching"
 python3 scripts/headline_scorer.py --file assets/flawed_headlines.txt --format json
@@ -353,6 +431,7 @@ What each checks:
 
 - **`page_copy_auditor.py`**: H1 present and single; every button and CTA-like link (vague labels get a rewrite from the page's product phrase and offer); buzzword lines; company-first lines when we/our outnumbers you/your; sentences over 30 words (internal heuristic). Risk reversal ("Cancel anytime", "cancel any time", "No credit card needed", money-back, refund policy, free trial) and social proof (counts, ratings, attributed quotes) are read from the page in any casing and listed under "Already on the page". If they are missing the tool says so, but this never sets the exit code: the fix is your real terms or your real customer, or nothing.
 - **`cta_optimizer.py`**: a label passes when it starts with an action verb and says what the visitor gets. "Learn more", "Submit", "Click here", "Get started" and non-words fail and get a rewrite such as "Start my free 14-day trial" or "See how Ledgerline handles Stripe payouts".
+- **`review_miner.py`**: reads the reviews CSV (header aliases such as `review`, `stars`, `platform`, G2-style "like best" / "dislike" columns are accepted) and prints a message map of pains, outcomes, objections and repeated phrases with counts, band split and quotes. Thresholds (`--min-reviews`, `--min-theme`, `--min-phrase`) are configurable internal heuristics. Findings are about data quality: thin overall, thin band, missing ratings, mostly one-line reviews, duplicates.
 - **`headline_scorer.py`**: no 0-100 score (a pattern score could not separate a headline from keyword soup). It reports failed checks: no outcome, buzzwords, We/Our opening, length outside 4-14 words (internal heuristic), non-words.
 
 Real run (excerpt):
@@ -378,8 +457,18 @@ Already on the page (no action)
 |---|---|---|---|
 | `page_copy_auditor.py` | no findings | missing/duplicate H1, no CTA, vague CTA, buzzword, company-first or run-on lines | missing, unreadable or binary file; under 10 words; mostly non-words |
 | `cta_optimizer.py` | every label is specific | at least one weak label | no labels given, unreadable file, page without buttons |
+| `review_miner.py` | enough reviews, no data finding | thin or lopsided data (map still printed) | missing, empty, binary or JSON file; no text column; no review text |
 | `headline_scorer.py` | every headline passes | at least one fails a check | no headlines given or unreadable file |
 
 ### Samples
 
 `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2 for each tool; `assets/contract.json` lists the runs.
+
+---
+
+## Files
+
+- `scripts/page_copy_auditor.py`, `scripts/cta_optimizer.py`, `scripts/headline_scorer.py`, `scripts/review_miner.py`: the four tools
+- `scripts/copy_rules.py`, `scripts/copy_data.py`, `scripts/copy_parse.py`: shared rules for the page tools; `scripts/review_lexicon.py`, `scripts/review_reader.py`, `scripts/review_mining.py`: the review miner's helpers
+- `references/frameworks-and-headlines.md`: PAS, AIDA, BAB, page structures, headline formulas
+- `assets/`: `sample_*`, `flawed_*`, `malformed_*` inputs for every tool and `contract.json`

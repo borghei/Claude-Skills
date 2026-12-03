@@ -127,8 +127,8 @@ There is no `dev → main` release PR. A release is simply an annotated tag on `
 
 ```bash
 git checkout main && git pull origin main
-git tag -a v5.0.1 -m "v5.0.1 — <summary>"
-git push origin v5.0.1
+git tag -a v5.1.0 -m "v5.1.0 — <summary>"
+git push origin v5.1.0
 ```
 
 (`cli-v*` tags trigger the npm publish workflow; `vX.Y.Z` tags do not.)

@@ -1,0 +1,36 @@
+{
+  "themes": {
+    "booking": [
+      "book",
+      "calendar",
+      "waitlist",
+      "app"
+    ],
+    "facilities": [
+      "shower",
+      "towel",
+      "changing room",
+      "locker",
+      "parking",
+      "clean"
+    ],
+    "staff": [
+      "instructor",
+      "teacher",
+      "front desk",
+      "friendly"
+    ],
+    "price": [
+      "price",
+      "expensive",
+      "cost",
+      "value"
+    ],
+    "classes": [
+      "class",
+      "evening",
+      "spin",
+      "yoga"
+    ]
+  }
+}

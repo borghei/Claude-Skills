@@ -1,0 +1,12 @@
+# Quillfern strings
+invoice:
+  title: Create An Invoice
+  client:
+    placeholder: Client
+  send_button: Submit
+  errors:
+    send_failed: Failed
+    bad_client: You must choose a client.
+empty:
+  invoices:
+    title: No invoices yet

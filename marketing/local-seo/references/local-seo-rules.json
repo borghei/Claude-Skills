@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "checked": "2026-12-03",
+  "note": "Platform limits and thresholds the tools read, checked against Google Business Profile Help on 2026-12-03. Rows marked heuristic are internal rules of thumb, not Google policy. Google changes these figures: recheck before relying on them (or pass --rules your_file.json).",
+  "sources": {
+    "gbp_guidelines": "Google Business Profile Help, 'Guidelines for representing your business on Google' https://support.google.com/business/answer/3038177 (name must reflect the real-world name; states no character limit and no numeric category cap), checked 2026-12-03",
+    "gbp_reviews": "Google Business Profile Help, 'Read and reply to reviews' and the Maps user-contributed content policy",
+    "gbp_name_and_categories_limits": "Google Business Profile Help, 'Create a bulk upload spreadsheet for Business Profiles' https://support.google.com/business/answer/3370250 (name up to 100 characters; up to 9 additional categories), checked 2026-12-03"
+  },
+  "name": {
+    "max_chars": 100,
+    "confidence": "verified 2026-12-03: 'Be up to 100 characters' (bulk upload help page); the guidelines page itself states no number",
+    "promo_words": [
+      "best",
+      "cheapest",
+      "cheap",
+      "top",
+      "#1",
+      "no.1",
+      "number one",
+      "affordable",
+      "leading",
+      "premier",
+      "near me",
+      "open now",
+      "open 24/7",
+      "24/7",
+      "24 hour",
+      "same day",
+      "free estimate",
+      "free quote",
+      "call now",
+      "discount"
+    ],
+    "separators": [
+      " | ",
+      " - ",
+      " – ",
+      " — ",
+      " : ",
+      ", ",
+      " / ",
+      " @ "
+    ],
+    "min_signals": 2,
+    "min_signals_note": "Soft signals needed to flag a name; any single hard signal (phone number, URL, near me, words outside the real-world name) flags it alone.",
+    "heuristic": "Which signals count as stuffing, and how many are needed, is an internal heuristic.",
+    "source": "https://support.google.com/business/answer/3370250"
+  },
+  "categories": {
+    "max_additional": 9,
+    "confidence": "verified 2026-12-03: 'You can add up to 9 additional categories' (bulk upload help page)",
+    "note": "The category help page (https://support.google.com/business/answer/7249669) gives no cap and advises using as few categories as possible. Google has changed this number before; confirm in the Business Profile editor.",
+    "source": "https://support.google.com/business/answer/3370250"
+  },
+  "photos": {
+    "min_total": 10,
+    "heuristic": true,
+    "note": "Google publishes no minimum photo count. 10 is an internal heuristic floor for exterior, interior, team and product shots."
+  },
+  "attributes": {
+    "min_count": 1,
+    "heuristic": true
+  },
+  "reviews": {
+    "min_reply_rate": 0.8,
+    "max_median_reply_days": 7,
+    "max_single_reply_days": 30,
+    "low_rating_max": 2,
+    "trend_window_days": 90,
+    "trend_min_reviews_per_window": 5,
+    "trend_drop_stars": 0.3,
+    "stale_after_days": 90,
+    "heuristic": true,
+    "note": "Google's help pages advise replying to reviews but publish no reply-rate or latency target. Every number here is an internal heuristic; set your own."
+  }
+}

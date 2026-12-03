@@ -1,0 +1,13 @@
+{
+  "metrics": [
+    {"metric": "Invoice dispute resolution time", "before": 18, "after": 6, "unit": "days",
+     "period": "first 90 days after go-live", "source": "RouteLedger dispute log, exported 2026-09-30"},
+    {"metric": "Freight invoices matched automatically", "before": 22, "after": 81, "unit": "%",
+     "period": "Q2 2026", "source": "RouteLedger match report, June 2026"},
+    {"metric": "Monthly overcharge recovered", "before": 4200, "after": 11800, "unit": "USD",
+     "period": "Q2 2026 vs Q4 2025 baseline", "source": "Alderbrook finance ledger"}
+  ],
+  "facts": [
+    {"label": "employees", "value": 240, "source": "customer interview"}
+  ]
+}

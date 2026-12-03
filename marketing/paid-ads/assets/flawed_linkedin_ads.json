@@ -1,0 +1,36 @@
+{
+  "baseline": {
+    "baseline_ctr": 0.55,
+    "baseline_cpc": 7.5,
+    "baseline_cpa": 140
+  },
+  "ads": [
+    {
+      "name": "Northwind Payroll - overlong",
+      "objective": "video views",
+      "format": "single image",
+      "intro_text": "Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every finance team works, Our revolutionary platform transforms how every f ",
+      "headline": "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "cta": "Click Here",
+      "audience_size": 240,
+      "daily_budget": 5,
+      "spend": 1800,
+      "impressions": 50000,
+      "clicks": 150,
+      "conversions": 2,
+      "frequency": 6.4
+    },
+    {
+      "name": "Northwind Payroll - text ad",
+      "objective": "brand awareness",
+      "format": "text ad",
+      "headline": "Payroll software built for fast growing teams",
+      "description": "Run payroll in minutes",
+      "intro_text": "This field does not exist on text ads",
+      "audience_size": 30000,
+      "daily_budget": 40,
+      "spend": 900,
+      "impressions": 3000
+    }
+  ]
+}

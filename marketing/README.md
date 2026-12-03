@@ -1,7 +1,7 @@
 # Fix Your Marketing Copy, Pages and Funnel: Marketing Skills
 
 Give Claude a landing page, a cold email, a post or a campaign export and get the exact lines at fault
-with a fix for each. 41 skills with stdlib Python tools that run offline on your own files; nothing is uploaded.
+with a fix for each. 46 skills with stdlib Python tools that run offline on your own files; nothing is uploaded.
 
 ## Try it in 60 seconds
 
@@ -98,7 +98,9 @@ One command per skill, from the repo root. Replace `<file>` placeholders with yo
 | Is my brand consistent | `brand-guidelines` | `python3 marketing/brand-guidelines/scripts/brand_audit_scorer.py <audit.json>` |
 | Where do I sit against rivals | `brand-strategist` | `python3 marketing/brand-strategist/scripts/positioning_map_generator.py <map.json>` |
 | Which campaigns pay back | `campaign-analytics` | `python3 marketing/campaign-analytics/scripts/campaign_roi_calculator.py <campaigns.json>` |
+| Is my case study backed by evidence | `case-study-writer` | `python3 marketing/case-study-writer/scripts/proof_checker.py <draft.md> --metrics <metrics.json> --notes <notes.md>` |
 | Will this cold email land in the inbox | `cold-email` | `python3 marketing/cold-email/scripts/deliverability_checker.py <email.txt>` |
+| Will my post survive the community's rules | `community-marketing` | `python3 marketing/community-marketing/scripts/draft_checker.py <draft.md> --rules <rules.txt>` |
 | Does my brand voice hold up | `content-creator` | `python3 marketing/content-creator/scripts/brand_voice_analyzer.py <voice.md>` |
 | Does this read like AI wrote it | `content-humanizer` | `python3 marketing/content-humanizer/scripts/ai_pattern_detector.py <post.md>` |
 | Score headlines for a keyword | `content-production` | `python3 marketing/content-production/scripts/headline_analyzer.py <headlines.txt> --keyword "<keyword>"` |
@@ -106,11 +108,13 @@ One command per skill, from the repo root. Replace `<file>` placeholders with yo
 | Lint ads that sit inside AI answers | `conversational-ads` | `python3 marketing/conversational-ads/scripts/answer_adjacent_copy_linter.py <ad_copy.json>` |
 | Edit a draft in focused passes | `copy-editing` | `python3 marketing/copy-editing/scripts/style_checker.py <draft.md>` |
 | Audit page copy, find weak lines | `copywriting` | `python3 marketing/copywriting/scripts/page_copy_auditor.py <page.html>` |
+| Turn customer reviews into a message map | `copywriting` | `python3 marketing/copywriting/scripts/review_miner.py <reviews.csv> --brand <name>` |
 | Where does my lifecycle sequence leak | `email-sequence` | `python3 marketing/email-sequence/scripts/sequence_mapper.py <sequence.json>` |
 | Will this HTML email hit spam | `email-template-builder` | `python3 marketing/email-template-builder/scripts/spam_score_checker.py <email.html>` |
 | Which growth experiment first | `growth-marketer` | `python3 marketing/growth-marketer/scripts/experiment_prioritizer.py <experiments.json>` |
 | Is my landing page ready to convert | `landing-page-generator` | `python3 marketing/landing-page-generator/scripts/conversion_checklist.py <page.html>` |
 | Go or no-go on a launch | `launch-strategy` | `python3 marketing/launch-strategy/scripts/launch_readiness_checker.py <checklist.json>` |
+| Is my local listing consistent and answered | `local-seo` | `python3 marketing/local-seo/scripts/nap_audit.py <profile.json> <citations.csv>` |
 | Do my cohorts retain | `marketing-analyst` | `python3 marketing/marketing-analyst/scripts/cohort_analyzer.py <cohorts.json>` |
 | Is my positioning doc complete | `marketing-context` | `python3 marketing/marketing-context/scripts/context_completeness_checker.py <context.md>` |
 | What does a customer cost me | `marketing-demand-acquisition` | `python3 marketing/marketing-demand-acquisition/scripts/calculate_cac.py <spend.csv> <conversions.csv> --max-cac 300` |
@@ -118,7 +122,10 @@ One command per skill, from the repo root. Replace `<file>` placeholders with yo
 | Audit my martech stack | `marketing-ops` | `python3 marketing/marketing-ops/scripts/martech_stack_auditor.py <stack.json>` |
 | Which persuasion levers does my copy use | `marketing-psychology` | `python3 marketing/marketing-psychology/scripts/persuasion_auditor.py <copy.txt>` |
 | Why do we lose deals | `marketing-strategy-pmm` | `python3 marketing/marketing-strategy-pmm/scripts/win_loss_analyzer.py <deals.json>` |
+| Fix my Amazon, Etsy or Shopify listing | `marketplace-listing` | `python3 marketing/marketplace-listing/scripts/listing_optimizer.py <listing.json>` |
+| Is this newsletter issue ready to send | `newsletter` | `python3 marketing/newsletter/scripts/issue_checker.py <issue.html>` |
 | Score ad copy before it runs | `paid-ads` | `python3 marketing/paid-ads/scripts/ad_copy_scorer.py <ads.json>` |
+| Do my LinkedIn ads fit the format limits | `paid-ads` | `python3 marketing/paid-ads/scripts/linkedin_ads_checker.py <ads.json>` |
 | Is my page template safe to scale | `programmatic-seo` | `python3 marketing/programmatic-seo/scripts/template_scorer.py <template.html>` |
 | Is my JSON-LD valid | `schema-markup` | `python3 marketing/schema-markup/scripts/schema_validator.py <page.html>` |
 | Audit title, meta, headings, links | `seo-audit` | `python3 marketing/seo-audit/scripts/page_auditor.py <page.html>` |
@@ -138,8 +145,8 @@ The skills are tools you run. The agents run them in order, read the output and 
 
 | Agent | Hand it | It does |
 |---|---|---|
-| `cs-content-strategist` | A landing page, article, headline or CTA list, saved HTML, sitemap, redirect map, brand voice sample or social export | Audits and rewrites page copy, article SEO, tag-level SEO and social content; every finding quoted with a paste-ready fix. Uses `copywriting`, `content-creator`, `seo-audit`, `social-media-manager`. |
-| `cs-growth-marketer` | A landing page HTML file, a cold email or send data, ad copy or campaign exports, spend and customer CSVs | Finds where the funnel leaks (page, inbox, ad, budget) and computes CAC from your spend. Uses `landing-page-generator`, `cold-email`, `paid-ads`, `marketing-demand-acquisition`. |
+| `cs-content-strategist` | A landing page, article, headline or CTA list, saved HTML, sitemap, redirect map, brand voice sample, social export, reviews, case-study draft or newsletter issue | Audits and rewrites page copy, article SEO, tag-level SEO, social content, case studies and newsletter issues, and mines reviews for customer wording; every finding quoted with a paste-ready fix. Uses `copywriting`, `content-creator`, `seo-audit`, `social-media-manager`, `case-study-writer`, `newsletter`. |
+| `cs-growth-marketer` | A landing page HTML file, a cold email or send data, ad copy or campaign exports, spend and customer CSVs, a business profile and citations, a marketplace listing or a community post draft | Finds where the funnel leaks (page, inbox, ad, budget, local listing, marketplace listing, community post) and computes CAC from your spend. Uses `landing-page-generator`, `cold-email`, `paid-ads`, `marketing-demand-acquisition`, `local-seo`, `marketplace-listing`, `community-marketing`. |
 | `cs-marketing-lead` | Your product, buyer, competitor and proof facts; a launch checklist; funnel or campaign exports | Builds positioning, messaging and launch plans from your own context document, checks readiness item by item, reads funnel, attribution and ROI data. Uses `marketing-strategy-pmm`, `launch-strategy`, `marketing-context`, `campaign-analytics`. |
 
 Install:
@@ -218,7 +225,7 @@ Python standard library only, with no API keys and no model calls. The only tool
 with `--url` or `--file`, `seo-audit/scripts/sitemap_analyzer.py --sitemap <url>`, and
 `site-architecture/scripts/redirect_checker.py` with `--url` or `--live`. Every other tool is offline.
 
-## All 41 skills
+## All 46 skills
 
 - `ab-test-setup`: Sample size, duration and a reviewable test plan; reads results with the guards intact
 - `ad-creative`: Ad variant matrices, headline generation and creative-fatigue detection across platforms
@@ -230,19 +237,22 @@ with `--url` or `--file`, `seo-audit/scripts/sitemap_analyzer.py --sitemap <url>
 - `brand-guidelines`: Brand audit, color accessibility and messaging-consistency checks
 - `brand-strategist`: Positioning maps, brand architecture and brand health tracking
 - `campaign-analytics`: Attribution models, funnel analysis and campaign ROI from your own data
+- `case-study-writer`: Builds a case-study scaffold from interview notes and metrics; checks a draft so every number and quote traces to evidence
 - `cold-email`: Subject lines, deliverability and sequences for B2B cold outreach
+- `community-marketing`: Checks a post against a community's pasted rules and audits your promotion share and cadence
 - `content-creator`: Brand voice analysis and an SEO checker that reads the real title and meta
 - `content-humanizer`: Detects AI writing patterns and scores readability to guide a rewrite
 - `content-production`: Content briefs, headline analysis and readability from blank page to publish
 - `content-strategy`: Pillars, topic clusters, briefs and a publishing calendar
 - `conversational-ads`: Plans, lints and measures ads inside AI assistants and AI search
 - `copy-editing`: Seven focused editing passes with AI-pattern, readability and style checks
-- `copywriting`: Audits page copy line by line with rewrites built from your own product words
+- `copywriting`: Audits page copy line by line with rewrites built from your own product words; mines customer reviews into a message map
 - `email-sequence`: Maps and diagnoses lifecycle email sequences and their performance
 - `email-template-builder`: React Email and MJML template systems with spam, size and validity checks
 - `growth-marketer`: Experiment prioritization (ICE/RICE), growth loops and viral coefficient
 - `landing-page-generator`: Page structure, CTA analysis, conversion checklist and speed estimate
 - `launch-strategy`: Launch timeline, readiness go/no-go and launch metrics
+- `local-seo`: Audits a local business from your exports: NAP consistency, hours, category, review reply rate and trend
 - `marketing-analyst`: Channel mix, cohort analysis and marketing forecasts
 - `marketing-context`: The foundational positioning and ICP document, with completeness and fit checks
 - `marketing-demand-acquisition`: Multi-channel demand generation planning and CAC calculation
@@ -250,7 +260,9 @@ with `--url` or `--file`, `seo-audit/scripts/sitemap_analyzer.py --sitemap <url>
 - `marketing-ops`: Budget allocation, lead scoring simulation and martech stack audit; routes to the right skill
 - `marketing-psychology`: Cognitive-bias, persuasion and pricing-psychology checks on your copy
 - `marketing-strategy-pmm`: Positioning, GTM plans, battlecards and win/loss analysis
-- `paid-ads`: Ad copy scoring, audience sizing and CPC/CPA math for paid channels
+- `marketplace-listing`: Audits Amazon, Etsy and Shopify listings for limits, keyword coverage, risky claims and title formula
+- `newsletter`: Checks an issue before sending and its performance after: clicks, churn and complaints against your own median
+- `paid-ads`: Ad copy scoring, audience sizing, CPC/CPA math and a LinkedIn Ads checker for paid channels
 - `programmatic-seo`: Template, data and keyword-pattern checks for pages generated at scale
 - `schema-markup`: Generates, validates and audits JSON-LD structured data
 - `seo-audit`: Technical SEO: page, sitemap, redirect and content audits

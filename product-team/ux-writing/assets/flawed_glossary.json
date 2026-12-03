@@ -1,0 +1,9 @@
+{
+  "_voice": {"name": "Quillfern", "casing": "sentence"},
+  "workspace": {"avoid": ["team space", "client"], "definition": "The shared account area."},
+  "Workspace": {"avoid": ["project space"]},
+  "sign in": {"avoid": ["log in", "login", "sign in"]},
+  "invoice": {"avoid": []},
+  "client": {"avoid": ["customer", "team space"], "definition": "Someone who receives invoices."},
+  "payment method": "billing method"
+}

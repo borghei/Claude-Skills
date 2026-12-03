@@ -8,7 +8,7 @@ description: >
   sizing a targeting plan, judging a campaign export, or fixing ad copy before launch.
 license: MIT
 metadata:
-  version: 2.0.0
+  version: 2.1.0
   author: borghei
   category: marketing
   domain: advertising
@@ -35,6 +35,7 @@ comes from you or from a named source, and anything else is reported as missing.
 - [Clarify First](#clarify-first)
 - [Quick Start](#quick-start)
 - [Tools](#tools)
+- [LinkedIn Ads](#linkedin-ads)
 - [Exit Codes](#exit-codes)
 - [Example Run](#example-run)
 - [Campaign Playbook](#campaign-playbook)
@@ -88,7 +89,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-All three read your input (a JSON file, positional or `--input`/`--file`, or flags), take
+All four read your input (a JSON file, positional or `--input`/`--file`, or flags), take
 `--format text|json` (`--json` is an alias), and use only the Python standard library.
 
 ### 1. Audience Sizer (`scripts/audience_sizer.py`)
@@ -142,7 +143,49 @@ python3 scripts/ad_copy_scorer.py assets/flawed_ads.json --format json
 
 Usage: `ad_copy_scorer.py [input.json] [--input FILE] [--platform google|meta|linkedin|tiktok|x] [--headline TEXT ...] [--description TEXT ...] [--cta TEXT] [--format text|json] [--json]`
 
-Input shapes for all three are documented in each script's `--help` and shown in `assets/`.
+### 4. LinkedIn Ads Checker (`scripts/linkedin_ads_checker.py`)
+
+Reads a LinkedIn campaign/ad export (JSON or CSV) and checks each ad against LinkedIn's published
+limits: intro text, headline and description length per format (hard limit vs the length where
+the feed cuts the text off), CTA button names, the 300-member audience minimum, the minimum daily
+budget, and objective/format fit. Performance (CTR, CPC, CPA) is judged only against YOUR baseline,
+and only once the ad has enough impressions or clicks. Missing fields are listed as "not computed".
+The limits live in `references/linkedin-ad-specs.json` with the source named; override any of them
+with `--limits FILE` and re-check LinkedIn's current ad specs before a large launch.
+
+```bash
+python3 scripts/linkedin_ads_checker.py assets/sample_linkedin_ads.json
+python3 scripts/linkedin_ads_checker.py export.csv --baseline-ctr 0.55 --baseline-cpa 140
+python3 scripts/linkedin_ads_checker.py assets/flawed_linkedin_ads.json --format json
+```
+
+Usage: `linkedin_ads_checker.py [input.json|input.csv] [--input FILE] [--limits FILE] [--baseline-ctr PCT] [--baseline-cpc X] [--baseline-cpa X] [--demo] [--format text|json] [--json]`
+
+Input shapes for all four are documented in each script's `--help` and shown in `assets/`.
+
+---
+
+## LinkedIn Ads
+
+LinkedIn targets by job title, seniority and company, so audiences are small and the checks differ from Google or Meta.
+
+**Workflow: launch a LinkedIn campaign**
+1. Pick the objective first; it decides which formats are available (`objective_formats` in the spec file).
+2. Build the targeting, read the audience estimate, and run `audience_sizer.py --platform linkedin` for budget fit.
+3. Put the hook and offer in the first 150 characters of the intro text (the spec file's recommended length; longer text may be cut off in the feed).
+4. Export or write the ads as JSON/CSV and run `linkedin_ads_checker.py` until it prints `PASS`.
+
+**Workflow: judge a running campaign**
+1. Export 14-30 days per ad with impressions, clicks, conversions, spend and frequency.
+2. Run `linkedin_ads_checker.py export.csv --baseline-ctr N --baseline-cpa N` with numbers from your own account.
+3. Fix the top finding only; rerun after a full learning period.
+
+**Most damaging mistakes**
+- Launching with an audience under the 300-member floor, or so small for your budget that frequency passes the 5 ceiling (internal heuristic).
+- Pairing an objective with a format it does not offer (for example video views with a static image).
+- Burying the offer after the recommended 150 characters of intro text.
+- Judging an ad on a handful of clicks; the checker waits for enough impressions or clicks, so do you.
+- Comparing with an industry benchmark instead of your own baseline.
 
 ---
 
@@ -188,6 +231,29 @@ Findings:
   2. [audience-too-small-for-budget] "$400.00/day at $40.00 CPM into 9,000 people"
      7.8 impressions per person per week (heuristic ceiling 5). ...
      Fix: Cut the daily budget to $102.86 (= 2 x 9,000 / 7 x $40.00 / 1000), or broaden the audience to about 35,000.
+```
+
+
+Same tool family for LinkedIn exports:
+
+```bash
+python3 scripts/linkedin_ads_checker.py assets/flawed_linkedin_ads.json --baseline-ctr 0.5
+```
+
+```
+FIX 13 issues
+
+Read: 2 ad(s) from assets/flawed_linkedin_ads.json; limits from linkedin-ad-specs.json
+  Northwind Payroll - overlong: ctr_pct=0.30, cpc=12.00, cpa=900.00
+  Northwind Payroll - text ad: ctr_pct=not computed, cpc=not computed, cpa=not computed; missing: clicks
+
+Findings:
+  1. [text-over-limit] Northwind Payroll - overlong: intro_text 3041 chars: "Our revolutionary platform transforms how every finance team..."
+     Rule: single_image intro text allows 3000 characters. Source: LinkedIn Marketing Solutions ad specs, checked 2026-12-03; verify current specs.
+     Fix: Cut 41 characters; keep the claim and the number, drop the lead-in.
+...
+  6. [objective-format-mismatch] Northwind Payroll - overlong: objective "video views" with format "single image"
+     Fix: Use one of: video, or change the objective.
 ```
 
 ---
@@ -286,4 +352,4 @@ statistics. Use your own account data as targets and feed it to the scripts.
 
 **Out of scope:** creative design and production, marketing automation, CRM configuration, live platform data (the scripts read exports and numbers you paste; they make no network calls).
 
-**Limitations:** the audience sizer cannot size a text description; it needs a platform estimate or a base count. Frequency and budget-fit thresholds are heuristics. Platform specs in the copy checker are cited with the year they were checked; platforms change them, so re-check the current spec page before a large launch.
+**Limitations:** the audience sizer cannot size a text description; it needs a platform estimate or a base count. Frequency and budget-fit thresholds are heuristics. Platform specs in the copy and LinkedIn checkers are cited with the year they were checked; platforms change them, so re-check the current spec page before a large launch.

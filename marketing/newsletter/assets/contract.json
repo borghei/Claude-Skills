@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/issue_parse.py",
+    "scripts/issue_rules.py",
+    "scripts/perf_reader.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/issue_checker.py",
+      "args": [
+        "assets/sample_issue.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/issue_checker.py",
+      "args": [
+        "assets/sample_issue.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/issue_checker.py",
+      "args": [
+        "assets/flawed_issue.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/issue_checker.py",
+      "args": [
+        "assets/flawed_issue.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/issue_checker.py",
+      "args": [
+        "assets/malformed_issue.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/issue_checker.py",
+      "args": [
+        "assets/flawed_issue.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/issue_checker.py",
+      "args": [
+        "assets/sample_issue.md",
+        "--subject",
+        "Five knots, five minutes, one printable guide for the chart table drawer"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/sample_export.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/flawed_export.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/malformed_export.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/performance_analyzer.py",
+      "args": [
+        "assets/flawed_export.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

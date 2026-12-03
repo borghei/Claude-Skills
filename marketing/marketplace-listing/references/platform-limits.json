@@ -1,0 +1,189 @@
+{
+  "_meta": {
+    "note": "Limits checked against each platform's own documentation on 2026-12-03; see each platform's 'verification' list for the URL and status of every figure. Platforms change these: confirm before you submit. Amazon limits vary by category and marketplace. Override any figure with --limits your_limits.json (same shape, only the keys you want to change). Keys named *_recommended, *_front_chars, images_min and required_* are internal heuristics, not platform rules.",
+    "checked": "2026-12-03",
+    "confidence": "verified where the platform verification entry says so; entries marked unverified have no official source"
+  },
+  "platforms": {
+    "amazon": {
+      "source": "Amazon Seller Central product title requirements, checked 2026-12-03 (category rules can be stricter)",
+      "title_max": 75,
+      "title_recommended": 75,
+      "title_front_chars": 50,
+      "title_separator": " - ",
+      "bullets_max_count": 5,
+      "bullets_recommended_count": 5,
+      "bullet_max": 500,
+      "description_max": 2000,
+      "keywords_field": "backend search terms",
+      "keywords_max_bytes": 249,
+      "images_min": 7,
+      "images_max": 9,
+      "required_fields": [
+        "title",
+        "bullets",
+        "description",
+        "keywords",
+        "images",
+        "price"
+      ],
+      "required_attributes": [
+        "brand",
+        "color",
+        "size",
+        "material"
+      ],
+      "indexed_fields": [
+        "title",
+        "bullets",
+        "description",
+        "keywords"
+      ],
+      "item_highlights_max": 125,
+      "verification": {
+        "checked": "2026-12-03",
+        "items": [
+          {
+            "figure": "title_max 75 (was 200), all categories except Media, effective 2026-07-27; Item highlights field 125 (new, not read by the tools); brand counts toward the 75",
+            "url": "https://sellercentral.amazon.com/seller-forums/discussions/t/4ba9a173-d896-4b69-81fb-57e148f98356",
+            "status": "verified via Amazon staff post in Seller Central forums quoting the policy ('75 characters or less including spaces'; 'Item name (75 characters) and Item highlights (125 characters)'). The official help page GYTR6SYGFA5E3EQC could not be read (login/JS wall); the January 2025 announcement of the earlier 200-character limit is at https://sellercentral.amazon.com/seller-forums/discussions/t/533f9cf7-3b5e-4974-b523-02e4a1a42c5f"
+          },
+          {
+            "figure": "title_recommended 75, title_front_chars 50",
+            "url": "",
+            "status": "internal heuristics (front chars: Amazon staff say mobile truncates around 50-75 characters)"
+          },
+          {
+            "figure": "keywords_max_bytes 249 (was 250), measured in bytes, English marketplaces; other marketplaces differ",
+            "url": "https://sellercentral.amazon.ca/seller-forums/discussions/t/0283121e-841c-49f8-a8c8-5f112a1a0715",
+            "status": "partly verified: Amazon staff reply says the Generic keyword field stops at the byte limit and cites the 'Keyword attributes explained' help page; the 249 figure comes from staff replies in the forum, the help page itself was not readable"
+          },
+          {
+            "figure": "bullets_max_count 5, bullet_max 500, description_max 2000, images_min 7, images_max 9",
+            "url": "",
+            "status": "unverified: no Amazon-owned page found stating these; they vary by category and style guide (https://sellercentral.amazon.com/gp/help/external/G200270100 was not readable). Treat as starting points."
+          }
+        ]
+      }
+    },
+    "etsy": {
+      "source": "Etsy Help Center listing and tag articles, checked 2026-12-03",
+      "title_max": 140,
+      "title_recommended": 140,
+      "title_front_chars": 40,
+      "title_separator": " | ",
+      "tags_max_count": 13,
+      "tag_max": 20,
+      "keywords_field": "tags",
+      "images_min": 5,
+      "images_max": 20,
+      "required_fields": [
+        "title",
+        "description",
+        "keywords",
+        "images",
+        "price"
+      ],
+      "required_attributes": [
+        "materials",
+        "primary_color"
+      ],
+      "indexed_fields": [
+        "title",
+        "keywords",
+        "attributes"
+      ],
+      "verification": {
+        "checked": "2026-12-03",
+        "items": [
+          {
+            "figure": "title_max 140",
+            "url": "https://help.etsy.com/hc/en-us/articles/115015628707",
+            "status": "verified: 'A listing's title can be up to 140 characters long.'"
+          },
+          {
+            "figure": "tags_max_count 13, tag_max 20",
+            "url": "https://help.etsy.com/hc/en-us/articles/360000336307",
+            "status": "verified: up to 13 tags, 'Each tag can contain up to 20 characters.'"
+          },
+          {
+            "figure": "images_max 20 (also up to 2 videos of 5-15 s)",
+            "url": "https://help.etsy.com/hc/en-us/articles/115015628707",
+            "status": "verified"
+          },
+          {
+            "figure": "images_min 5, title_front_chars 40, title_recommended 140",
+            "url": "",
+            "status": "internal heuristics; Etsy states no minimum photo count"
+          }
+        ]
+      }
+    },
+    "shopify": {
+      "source": "Shopify Help Center SEO, tags and product media articles, checked 2026-12-03",
+      "title_max": 255,
+      "title_recommended": 70,
+      "title_front_chars": 60,
+      "title_separator": " - ",
+      "tags_max_count": 250,
+      "tag_max": 255,
+      "seo_title_max": 70,
+      "seo_description_max": 160,
+      "keywords_field": "tags",
+      "images_min": 3,
+      "images_max": 250,
+      "required_fields": [
+        "title",
+        "description",
+        "images",
+        "price"
+      ],
+      "required_attributes": [
+        "vendor",
+        "product_type"
+      ],
+      "indexed_fields": [
+        "title",
+        "description",
+        "keywords",
+        "seo_title",
+        "seo_description"
+      ],
+      "verification": {
+        "checked": "2026-12-03",
+        "items": [
+          {
+            "figure": "seo_title_max 70",
+            "url": "https://help.shopify.com/en/manual/promoting-marketing/seo/adding-keywords",
+            "status": "verified: 'You can enter up to 70 characters in the title.' Shopify recommends 60 or fewer to avoid cut-off"
+          },
+          {
+            "figure": "seo_description_max 160",
+            "url": "https://help.shopify.com/en/manual/promoting-marketing/seo/adding-keywords",
+            "status": "160 is Shopify's recommended length ('It's recommended that 160 characters is used'); the help page states no hard maximum"
+          },
+          {
+            "figure": "tags_max_count 250, tag_max 255",
+            "url": "https://help.shopify.com/en/manual/productivity-tools/using-tags",
+            "status": "verified: up to 250 tags per product (Plus shops unlimited, only 250 shown in bulk edit); product tags up to 255 characters"
+          },
+          {
+            "figure": "images_max 250",
+            "url": "https://help.shopify.com/en/manual/products/product-media/add-media",
+            "status": "verified: 'a maximum of 250 images, 3D models, or videos' per product (cannot be raised)"
+          },
+          {
+            "figure": "title_max 255",
+            "url": "",
+            "status": "unverified: no Shopify help page states a product title limit (255 appears only for collection names); kept as a third-party-reported value"
+          },
+          {
+            "figure": "title_recommended 70, title_front_chars 60, images_min 3",
+            "url": "",
+            "status": "internal heuristics"
+          }
+        ]
+      }
+    }
+  }
+}

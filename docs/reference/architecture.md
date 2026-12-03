@@ -22,7 +22,7 @@ Claude-Skills/
 ├── ra-qm-team/              # 21 compliance skills + 38 tools
 ├── business-growth/          # 16 growth skills + 48 tools
 ├── finance/                  # 4 finance skills + 12 tools
-├── data-analytics/           # 5 analytics skills + 16 tools
+├── data-analytics/           # 8 analytics skills + 35 tools
 ├── sales-success/            # 5 sales skills + 15 tools
 ├── hr-operations/            # 4 HR skills + 12 tools
 ├── standards/                # Best practices library
@@ -67,7 +67,7 @@ Sixteen `cs-*` Claude Code agents ship inside the domain plugin whose skills the
 
 | File | Purpose |
 |---|---|
-| `skills.json` | Machine-readable catalog of all 403 skills with metadata |
+| `skills.json` | Machine-readable catalog of all 411 skills with metadata |
 | `CHANGELOG.md` | Version history and release notes |
 | `CONTRIBUTING.md` | Contribution guidelines |
 | `LICENSE` | MIT + Commons Clause license |

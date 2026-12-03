@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Claude Skills</h1>
-<p align="center"><b>403 skills that turn your AI assistant into a specialist: board prep, product planning, compliance audits, code review, marketing and the rest of the business.</b></p>
+<p align="center"><b>411 skills that turn your AI assistant into a specialist: board prep, product planning, compliance audits, code review, marketing and the rest of the business.</b></p>
 
 <p align="center">
   <a href="https://github.com/borghei/Claude-Skills/stargazers"><img src="https://img.shields.io/github/stars/borghei/Claude-Skills?style=social" alt="GitHub Stars"></a>
@@ -12,10 +12,10 @@
   <img src="https://img.shields.io/badge/Works_with-11_AI_assistants-orange.svg" alt="Works with 11 AI assistants">
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/Skills-403-brightgreen.svg" alt="403 Skills">
+  <img src="https://img.shields.io/badge/Skills-411-brightgreen.svg" alt="411 Skills">
   <img src="https://img.shields.io/badge/Domains-21-blue.svg" alt="21 Domains">
   <img src="https://img.shields.io/badge/Agents-16-purple.svg" alt="16 Agents">
-  <img src="https://img.shields.io/badge/Python_Tools-1,044-informational.svg" alt="1,044 Python Tools">
+  <img src="https://img.shields.io/badge/Python_Tools-1,099-informational.svg" alt="1,099 Python Tools">
   <img src="https://img.shields.io/badge/Compliance_Frameworks-18-red.svg" alt="18 Compliance Frameworks">
 </p>
 
@@ -97,18 +97,18 @@ Install any of them with `/plugin install <name>@claude-code-skills`; the plugin
 
 **Leadership and business:** [C-Level Advisory (31)](c-level-advisor/) · [Business & Growth (21)](business-growth/) · [Business Operations (6)](business-operations/) · [Finance (4)](finance/) · [Sales (5)](sales-success/) · [HR (4)](hr-operations/) · [Vertical Advisors (7)](vertical-advisors/)
 
-**Product and engineering:** [Project Management (74)](project-management/) · [Product Team (14)](product-team/) · [Engineering (100)](engineering/) · [Data (6)](data-analytics/)
+**Product and engineering:** [Project Management (74)](project-management/) · [Product Team (15)](product-team/) · [Engineering (100)](engineering/) · [Data (8)](data-analytics/)
 
 **Compliance and legal:** [Compliance & Quality (27)](ra-qm-team/) · [Legal (17)](legal/)
 
-**Content and everyday work:** [Marketing (41)](marketing/) · [LinkedIn tools (12)](tools/) · [Personal Productivity (14)](personal-productivity/) · [Documents (4)](documents/) · [Markdown to HTML (4)](markdown-html/) · [Research (4)](research/) · [Research Ops (5)](research-ops/) · [Workflow (3)](workflow/)
+**Content and everyday work:** [Marketing (46)](marketing/) · [LinkedIn tools (12)](tools/) · [Personal Productivity (14)](personal-productivity/) · [Documents (4)](documents/) · [Markdown to HTML (4)](markdown-html/) · [Research (4)](research/) · [Research Ops (5)](research-ops/) · [Workflow (3)](workflow/)
 
 [Every skill, with descriptions →](https://borghei.github.io/Claude-Skills/skills/)
 
 What sets it apart:
 
 - **Regulated work, not just code.** SOC 2, ISO 13485, MDR, FDA, EU AI Act, NIS2, DORA, HIPAA and GDPR, with gap analyses and audit-ready output.
-- **Tools that compute.** 1,044 Python tools do the scoring, sizing and checking, using only the standard library, so you can also run them in CI.
+- **Tools that compute.** 1,099 Python tools do the scoring, sizing and checking, using only the standard library, so you can also run them in CI.
 - **Asks before it writes.** Skills that produce a deliverable confirm the two or three inputs that change it, so you don't get a polished document built on a guess.
 
 ## More ways to use it

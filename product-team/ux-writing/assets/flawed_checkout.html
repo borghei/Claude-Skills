@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Quillfern checkout</title></head>
+<body>
+  <h1>Pay For Your Plan</h1>
+  <form action="/pay">
+    <input name="email" type="email" placeholder="Enter your email">
+    <input id="card" name="card" type="text" placeholder="Card number">
+    <p class="error">You entered an invalid card number!</p>
+    <p class="error">Something went wrong</p>
+    <button type="submit">Submit</button>
+    <a href="/billing/history">Click here</a>
+    <a href="/pricing">See pricing.</a>
+    <button class="btn">Confirm Your Subscription And Start The Free Trial Today</button>
+  </form>
+  <section class="empty-state">
+    <p>No invoices yet.</p>
+  </section>
+  <div class="modal">
+    <p>Delete this client? This cannot be undone.</p>
+    <button>OK</button>
+    <button>Cancel</button>
+  </div>
+  <p>Customers can log in to the team space to view each bill.</p>
+</body>
+</html>

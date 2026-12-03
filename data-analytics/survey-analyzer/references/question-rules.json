@@ -1,0 +1,27 @@
+{
+  "_note": "Word lists and limits behind questionnaire_check.py. These are internal heuristics for spotting common questionnaire-design faults, not a published standard; they will miss some faults and flag some fair questions. Edit the lists to fit your language and domain, then pass the file with --rules. Matching is case-insensitive.",
+  "leading_phrases": [
+    "don't you agree", "do you agree that", "wouldn't you agree", "you would agree", "isn't it true",
+    "surely", "obviously", "of course", "how much do you love", "how much do you enjoy", "don't you think",
+    "wouldn't you say", "how great", "how helpful was our", "would you be happy to", "shouldn't"
+  ],
+  "loaded_words": [
+    "amazing", "fantastic", "wonderful", "awesome", "terrible", "awful", "horrible", "outstanding",
+    "excellent", "best-in-class", "world-class", "disappointing", "annoying", "useless"
+  ],
+  "double_barrel_exclusions": [
+    "terms and conditions", "pros and cons", "yes or no", "or not", "or less", "or more", "or older",
+    "and older", "and above", "and over", "q&a", "research and development", "health and safety", "and other"
+  ],
+  "neutral_words": ["neither", "neutral", "undecided", "no opinion", "average", "fair", "moderate", "sometimes",
+                    "occasionally", "okay", "about right", "somewhat"],
+  "negative_words": ["dissatisfied", "unsatisfied", "disagree", "unlikely", "unhappy", "poor", "bad", "never",
+                     "not at all", "not satisfied", "not likely", "negative", "terrible", "unacceptable", "dislike",
+                     "unimportant", "not important", "difficult", "hard", "rarely"],
+  "positive_words": ["satisfied", "agree", "likely", "happy", "good", "excellent", "always", "important",
+                     "positive", "great", "easy", "satisfactory", "like", "often", "frequently"],
+  "escape_words": ["none", "n/a", "not applicable", "don't know", "do not know", "prefer not", "other", "no opinion",
+                   "not sure", "unsure", "can't say"],
+  "min_scale_points": 3,
+  "max_scale_points": 11
+}

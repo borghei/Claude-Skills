@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-03T10:42:06+00:00",
-  "skill_count": 403,
+  "generated_at": "2026-12-03T16:36:22+00:00",
+  "skill_count": 411,
   "domain_count": 21,
   "skills": [
     {
@@ -5056,6 +5056,53 @@
       "has_assets": true
     },
     {
+      "name": "case-study-writer",
+      "domain": "marketing",
+      "description": "Turn customer interview notes and a metrics file into a case-study scaffold, and check a draft so every number traces to evidence. Use when writing a customer story, checking a case study before publishing, or verifying quotes and results.",
+      "tags": [
+        "case-study",
+        "customer-story",
+        "proof",
+        "testimonials",
+        "b2b-marketing"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT",
+      "category": "marketing",
+      "subdomain": "",
+      "path": "marketing/case-study-writer",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_draft.md",
+        "assets/flawed_metrics.json",
+        "assets/flawed_notes.md",
+        "assets/malformed_draft.md",
+        "assets/malformed_metrics.json",
+        "assets/malformed_notes.md",
+        "assets/sample_draft.md",
+        "assets/sample_metrics.json",
+        "assets/sample_notes.md",
+        "references/input-formats.md",
+        "references/interview-guide.md",
+        "references/proof-rules.md",
+        "scripts/case_cli.py",
+        "scripts/case_draft.py",
+        "scripts/case_notes.py",
+        "scripts/case_numbers.py",
+        "scripts/case_study_scaffold.py",
+        "scripts/proof_checker.py"
+      ],
+      "size_bytes": 80667,
+      "tools_count": 6,
+      "has_scripts": true,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "cold-email",
       "domain": "marketing",
       "description": "Write, audit and fix B2B cold email: checks subject lines (unrendered merge tags, nonsense, generic wording, mobile length, spam phrases, caps), audits a full email or raw .eml against CAN-SPAM and the 2024 Gmail/Yahoo bulk-sender rules, diagnoses sequence send data, and returns rewrites built from the user's own text. Use when writing cold outreach, prospecting/SDR emails, checking a draft before it is sent, or fixing an outbound sequence that gets no replies.",
@@ -5093,6 +5140,53 @@
       ],
       "size_bytes": 102599,
       "tools_count": 3,
+      "has_scripts": true,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
+      "name": "community-marketing",
+      "domain": "marketing",
+      "description": "Post in Reddit, Discord, Slack and forum communities without removal: check a draft against the community's pasted rules and audit your promotion share and cadence. Use when drafting a community post, after a removal, or before a launch.",
+      "tags": [
+        "community",
+        "reddit",
+        "discord",
+        "slack",
+        "self-promotion",
+        "moderation"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT",
+      "category": "marketing",
+      "subdomain": "",
+      "path": "marketing/community-marketing",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_draft.md",
+        "assets/flawed_history.csv",
+        "assets/malformed_draft.md",
+        "assets/malformed_history.csv",
+        "assets/malformed_rules.json",
+        "assets/sample_draft.md",
+        "assets/sample_history.csv",
+        "assets/sample_rules.json",
+        "assets/sample_rules.txt",
+        "references/community-playbook.md",
+        "references/platform-limits.json",
+        "scripts/account_history.py",
+        "scripts/community_cli.py",
+        "scripts/draft_checker.py",
+        "scripts/draft_generic.py",
+        "scripts/draft_text.py",
+        "scripts/rule_matcher.py"
+      ],
+      "size_bytes": 60441,
+      "tools_count": 6,
       "has_scripts": true,
       "has_references": true,
       "has_assets": true
@@ -5330,41 +5424,53 @@
     {
       "name": "copywriting",
       "domain": "marketing",
-      "description": "Write and audit conversion copy for homepages, landing, pricing, feature and product pages: headline formulas, CTA rewrites and objection handling, with tools that quote each weak line and rewrite it from the page's own words. Use when writing page copy, improving headlines, crafting CTAs, or conversion copy.",
+      "description": "Write and audit conversion copy for homepages, landing, pricing and feature pages: headlines, CTAs, objections, plus a review miner that turns customer reviews into a message map. Use when writing page copy or mining reviews.",
       "tags": [
         "copywriting",
         "landing-pages",
         "headlines",
         "cta",
-        "conversion"
+        "conversion",
+        "voice-of-customer",
+        "review-mining"
       ],
-      "version": "1.0.0",
-      "updated": "2026-03-09",
+      "version": "1.1.0",
+      "updated": "2026-12-03",
       "author": "borghei",
       "license": "MIT",
       "category": "marketing",
       "subdomain": "",
       "path": "marketing/copywriting",
       "files": [
+        "README.md",
         "SKILL.md",
         "assets/contract.json",
         "assets/flawed_ctas.txt",
         "assets/flawed_headlines.txt",
         "assets/flawed_page.html",
+        "assets/flawed_reviews.csv",
         "assets/malformed_ctas.txt",
         "assets/malformed_headlines.txt",
         "assets/malformed_page.html",
+        "assets/malformed_reviews.csv",
         "assets/sample_ctas.txt",
         "assets/sample_headlines.txt",
         "assets/sample_page.html",
+        "assets/sample_reviews.csv",
         "references/frameworks-and-headlines.md",
+        "scripts/copy_data.py",
+        "scripts/copy_parse.py",
         "scripts/copy_rules.py",
         "scripts/cta_optimizer.py",
         "scripts/headline_scorer.py",
-        "scripts/page_copy_auditor.py"
+        "scripts/page_copy_auditor.py",
+        "scripts/review_lexicon.py",
+        "scripts/review_miner.py",
+        "scripts/review_mining.py",
+        "scripts/review_reader.py"
       ],
-      "size_bytes": 72371,
-      "tools_count": 4,
+      "size_bytes": 113917,
+      "tools_count": 10,
       "has_scripts": true,
       "has_references": true,
       "has_assets": true
@@ -5560,6 +5666,54 @@
       "tools_count": 3,
       "has_scripts": true,
       "has_references": false,
+      "has_assets": true
+    },
+    {
+      "name": "local-seo",
+      "domain": "marketing",
+      "description": "Audits a local business from your exports: NAP consistency across listings, hours conflicts, primary category, stuffed names, review reply rate and trend. Use when checking a Google Business Profile or citations.",
+      "tags": [
+        "local-seo",
+        "google-business-profile",
+        "citations",
+        "nap",
+        "reviews",
+        "hours"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT",
+      "category": "marketing",
+      "subdomain": "",
+      "path": "marketing/local-seo",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_citations.csv",
+        "assets/flawed_profile.json",
+        "assets/flawed_reviews.csv",
+        "assets/malformed_citations.csv",
+        "assets/malformed_profile.json",
+        "assets/malformed_reviews.csv",
+        "assets/sample_citations.csv",
+        "assets/sample_profile.json",
+        "assets/sample_reviews.csv",
+        "references/gbp-guidelines.md",
+        "references/local-seo-rules.json",
+        "references/tool-reference.md",
+        "scripts/local_cli.py",
+        "scripts/local_hours.py",
+        "scripts/local_norm.py",
+        "scripts/nap_audit.py",
+        "scripts/profile_audit.py",
+        "scripts/review_audit.py"
+      ],
+      "size_bytes": 83807,
+      "tools_count": 6,
+      "has_scripts": true,
+      "has_references": true,
       "has_assets": true
     },
     {
@@ -5850,6 +6004,93 @@
       "has_assets": true
     },
     {
+      "name": "marketplace-listing",
+      "domain": "marketing",
+      "description": "Audit Amazon, Etsy and Shopify listings for limits, keyword coverage, risky claims and title formula. Use when optimising listing SEO, backend keywords, Etsy tags or product titles.",
+      "tags": [
+        "amazon",
+        "etsy",
+        "shopify",
+        "listing-seo",
+        "product-titles",
+        "keywords"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT",
+      "category": "marketing",
+      "subdomain": "",
+      "path": "marketing/marketplace-listing",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_etsy_listing.json",
+        "assets/flawed_listing.json",
+        "assets/flawed_shopify_listing.json",
+        "assets/malformed_listing.json",
+        "assets/sample_etsy_listing.json",
+        "assets/sample_listing.json",
+        "assets/sample_shopify_listing.json",
+        "references/claims.json",
+        "references/platform-limits.json",
+        "references/title-and-keyword-notes.md",
+        "scripts/listing_checks.py",
+        "scripts/listing_common.py",
+        "scripts/listing_optimizer.py",
+        "scripts/listing_revise.py"
+      ],
+      "size_bytes": 63329,
+      "tools_count": 4,
+      "has_scripts": true,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
+      "name": "newsletter",
+      "domain": "marketing",
+      "description": "Audit a newsletter issue before sending and its performance after: subject, links, unsubscribe, one call to action, then clicks, churn and complaints against your own median. Use when reviewing an issue draft or ESP export.",
+      "tags": [
+        "newsletter",
+        "email-marketing",
+        "deliverability",
+        "list-growth",
+        "click-rate"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT",
+      "category": "marketing",
+      "subdomain": "",
+      "path": "marketing/newsletter",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_export.csv",
+        "assets/flawed_issue.html",
+        "assets/flawed_issue.md",
+        "assets/malformed_export.csv",
+        "assets/malformed_issue.md",
+        "assets/sample_export.csv",
+        "assets/sample_issue.html",
+        "assets/sample_issue.md",
+        "references/thresholds.json",
+        "scripts/issue_checker.py",
+        "scripts/issue_parse.py",
+        "scripts/issue_rules.py",
+        "scripts/perf_reader.py",
+        "scripts/performance_analyzer.py"
+      ],
+      "size_bytes": 76941,
+      "tools_count": 5,
+      "has_scripts": true,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "paid-ads",
       "domain": "marketing",
       "description": "Plan, check and optimize paid ad campaigns on Google, Meta, LinkedIn, X and TikTok: sizes an audience from the numbers you supply (with the arithmetic shown), checks budget fit, computes CPC/CPA/ROAS against your own targets, and checks ad copy against documented platform specs with rewrites from your own words. Use when running PPC or paid social, sizing a targeting plan, judging a campaign export, or fixing ad copy before launch.",
@@ -5861,7 +6102,7 @@
         "retargeting",
         "bidding"
       ],
-      "version": "2.0.0",
+      "version": "2.1.0",
       "updated": "2026-12-03",
       "author": "borghei",
       "license": "MIT",
@@ -5869,25 +6110,32 @@
       "subdomain": "",
       "path": "marketing/paid-ads",
       "files": [
+        "README.md",
         "SKILL.md",
         "assets/contract.json",
         "assets/flawed_ads.json",
         "assets/flawed_audience.json",
         "assets/flawed_campaigns.json",
+        "assets/flawed_linkedin_ads.json",
         "assets/malformed_ads.json",
         "assets/malformed_audience.json",
         "assets/malformed_campaigns.json",
+        "assets/malformed_linkedin_ads.json",
         "assets/sample_ads.json",
         "assets/sample_audience.json",
         "assets/sample_campaigns.json",
+        "assets/sample_linkedin_ads.csv",
+        "assets/sample_linkedin_ads.json",
         "assets/unsized_audience.json",
         "references/campaign-playbook.md",
+        "references/linkedin-ad-specs.json",
         "scripts/ad_copy_scorer.py",
         "scripts/audience_sizer.py",
-        "scripts/cpc_calculator.py"
+        "scripts/cpc_calculator.py",
+        "scripts/linkedin_ads_checker.py"
       ],
-      "size_bytes": 81719,
-      "tools_count": 3,
+      "size_bytes": 118581,
+      "tools_count": 4,
       "has_scripts": true,
       "has_references": true,
       "has_assets": true
@@ -13274,8 +13522,10 @@
     {
       "name": "product-designer",
       "domain": "product-team",
-      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, and heuristic design critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
+      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, design critique and flow critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
       "tags": [
+        "wireframe-review",
+        "flow-critique",
         "ux",
         "journey-mapping",
         "usability-testing",
@@ -13291,14 +13541,18 @@
       "subdomain": "",
       "path": "product-team/product-designer",
       "files": [
+        "README.md",
         "SKILL.md",
         "assets/contract.json",
         "assets/malformed_critique_answers.json",
+        "assets/malformed_flow.json",
         "assets/malformed_journey.json",
         "assets/malformed_sus.csv",
         "assets/malformed_tasks.csv",
         "assets/sample_critique_answers.json",
         "assets/sample_critique_answers_flawed.json",
+        "assets/sample_flow.json",
+        "assets/sample_flow_flawed.json",
         "assets/sample_journey.json",
         "assets/sample_journey_flawed.json",
         "assets/sample_sus.csv",
@@ -13313,11 +13567,12 @@
         "references/research-to-design-guide.md",
         "references/sus-questions.json",
         "scripts/design_critique.py",
+        "scripts/flow_critique.py",
         "scripts/journey_mapper.py",
         "scripts/usability_scorer.py"
       ],
-      "size_bytes": 120492,
-      "tools_count": 3,
+      "size_bytes": 141822,
+      "tools_count": 4,
       "has_scripts": true,
       "has_references": true,
       "has_assets": true
@@ -13612,6 +13867,65 @@
       "has_assets": true
     },
     {
+      "name": "ux-writing",
+      "domain": "product-team",
+      "description": "Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.",
+      "tags": [
+        "ux-writing",
+        "microcopy",
+        "error-messages",
+        "localization",
+        "content-design",
+        "terminology",
+        "accessibility"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT + Commons Clause",
+      "category": "product-team",
+      "subdomain": "",
+      "path": "product-team/ux-writing",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_Plans.vue",
+        "assets/flawed_Settings.tsx",
+        "assets/flawed_checkout.html",
+        "assets/flawed_glossary.json",
+        "assets/flawed_strings.json",
+        "assets/flawed_strings.yml",
+        "assets/malformed_Plans.vue",
+        "assets/malformed_Settings.tsx",
+        "assets/malformed_checkout.html",
+        "assets/malformed_glossary.json",
+        "assets/malformed_strings.json",
+        "assets/sample_Plans.vue",
+        "assets/sample_Settings.tsx",
+        "assets/sample_checkout.html",
+        "assets/sample_glossary.json",
+        "assets/sample_strings.json",
+        "assets/sample_strings.yml",
+        "references/ux-writing-limits.json",
+        "references/ux-writing-rules.md",
+        "scripts/copy_audit.py",
+        "scripts/uxw_cli.py",
+        "scripts/uxw_extract.py",
+        "scripts/uxw_markup.py",
+        "scripts/uxw_model.py",
+        "scripts/uxw_rules.py",
+        "scripts/uxw_strings.py",
+        "scripts/uxw_style.py",
+        "scripts/voice_sheet.py"
+      ],
+      "size_bytes": 93754,
+      "tools_count": 9,
+      "has_scripts": true,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "analytics-engineer",
       "domain": "data-analytics",
       "description": "Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.",
@@ -13662,7 +13976,7 @@
     {
       "name": "business-intelligence",
       "domain": "data-analytics",
-      "description": "Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.",
+      "description": "Score KPIs against targets, validate metric definitions, lay out dashboards and review a finished dashboard spec for overload, chart misuse and conflicting definitions. Use when designing, reviewing or automating BI dashboards and KPIs.",
       "tags": [
         "bi",
         "dashboards",
@@ -13670,7 +13984,7 @@
         "reporting",
         "insights"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "updated": "2026-03-31",
       "author": "borghei",
       "license": "MIT + Commons Clause",
@@ -13678,23 +13992,28 @@
       "subdomain": "",
       "path": "data-analytics/business-intelligence",
       "files": [
+        "README.md",
         "SKILL.md",
         "assets/contract.json",
+        "assets/flawed_dashboard_review.json",
         "assets/flawed_kpis.json",
         "assets/flawed_metrics.json",
         "assets/malformed_dashboard_kpis.json",
+        "assets/malformed_dashboard_review.json",
         "assets/malformed_kpis.json",
         "assets/malformed_metrics.json",
         "assets/sales.csv",
         "assets/sample_dashboard_kpis.json",
+        "assets/sample_dashboard_review.json",
         "assets/sample_kpis.json",
         "assets/sample_metrics.json",
+        "scripts/dashboard_reviewer.py",
         "scripts/dashboard_spec_generator.py",
         "scripts/kpi_tracker.py",
         "scripts/metric_validator.py"
       ],
-      "size_bytes": 46364,
-      "tools_count": 3,
+      "size_bytes": 62795,
+      "tools_count": 4,
       "has_scripts": true,
       "has_references": false,
       "has_assets": true
@@ -13787,6 +14106,56 @@
       "has_assets": true
     },
     {
+      "name": "data-storytelling",
+      "domain": "data-analytics",
+      "description": "Check that an analysis write-up says what the data says: figures traced to the results file, headline and caveats, chart choices. Use when reviewing a report, dashboard narrative or findings memo before it goes out.",
+      "tags": [
+        "data-storytelling",
+        "analysis-review",
+        "charts",
+        "reporting",
+        "number-checking"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT + Commons Clause",
+      "category": "data-analytics",
+      "subdomain": "",
+      "path": "data-analytics/data-storytelling",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_chart_spec.json",
+        "assets/flawed_numbers_draft.md",
+        "assets/flawed_story_draft.md",
+        "assets/flawed_survey.csv",
+        "assets/malformed_chart_spec.json",
+        "assets/malformed_draft.md",
+        "assets/malformed_results.csv",
+        "assets/malformed_results.json",
+        "assets/sample_chart_spec.json",
+        "assets/sample_draft.md",
+        "assets/sample_regions.csv",
+        "assets/sample_results.csv",
+        "assets/sample_story_draft.md",
+        "assets/sample_survey.csv",
+        "references/chart-rules.json",
+        "references/matching-rules.md",
+        "scripts/chart_recommender.py",
+        "scripts/figure_index.py",
+        "scripts/finding_checker.py",
+        "scripts/number_checker.py",
+        "scripts/story_core.py"
+      ],
+      "size_bytes": 76639,
+      "tools_count": 5,
+      "has_scripts": true,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "ml-ops-engineer",
       "domain": "data-analytics",
       "description": "MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.",
@@ -13867,6 +14236,54 @@
       ],
       "size_bytes": 91952,
       "tools_count": 4,
+      "has_scripts": true,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
+      "name": "survey-analyzer",
+      "domain": "data-analytics",
+      "description": "Analyse survey CSV exports (completion, Wilson intervals, segment cross-tabs, open-text themes) and vet questionnaires. Use when reporting survey results or checking leading, double-barrelled questions.",
+      "tags": [
+        "survey",
+        "csv",
+        "likert",
+        "top-2-box",
+        "confidence-interval",
+        "cross-tab",
+        "questionnaire",
+        "open-text"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "author": "borghei",
+      "license": "MIT",
+      "category": "data-analytics",
+      "subdomain": "",
+      "path": "data-analytics/survey-analyzer",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_questions.json",
+        "assets/flawed_responses.csv",
+        "assets/malformed_questions.json",
+        "assets/malformed_responses.csv",
+        "assets/malformed_themes.json",
+        "assets/sample_questions.json",
+        "assets/sample_responses.csv",
+        "assets/sample_themes.json",
+        "references/question-rules.json",
+        "references/survey-methods.md",
+        "references/themes.json",
+        "scripts/questionnaire_check.py",
+        "scripts/survey_core.py",
+        "scripts/survey_items.py",
+        "scripts/survey_results.py",
+        "scripts/survey_segments.py"
+      ],
+      "size_bytes": 95306,
+      "tools_count": 5,
       "has_scripts": true,
       "has_references": true,
       "has_assets": true
@@ -16885,15 +17302,22 @@
       "name": "cs-content-strategist",
       "domain": "marketing",
       "plugin": "marketing-skills",
-      "description": "Content strategist who audits and rewrites page copy, article SEO, tag-level SEO and social content from the user's own files, with every finding quoted and a paste-ready fix. Use when the user shares a landing page, article, headline or CTA list, saved HTML, sitemap, redirect map, brand voice sample or social export and asks to review, rewrite, optimize or plan content.",
+      "description": "Content strategist who audits and rewrites page copy, article SEO, tag-level SEO, social content, case studies and newsletter issues from the user's own files, mines customer reviews for voice-of-customer wording, and quotes every finding with a paste-ready fix. Use when the user shares a landing page, article, headline or CTA list, saved HTML, sitemap, redirect map, brand voice sample, social export, customer reviews, interview notes, a case-study draft, a newsletter issue or a send export and asks to review, rewrite, optimize or plan content.",
       "path": "marketing/agents/cs-content-strategist.md",
       "skills": [
         "copywriting",
         "content-creator",
         "seo-audit",
-        "social-media-manager"
+        "social-media-manager",
+        "case-study-writer",
+        "newsletter"
       ],
       "uses": [
+        {
+          "name": "case-study-writer",
+          "path": "marketing/case-study-writer",
+          "rel": "case-study-writer"
+        },
         {
           "name": "content-creator",
           "path": "marketing/content-creator",
@@ -16903,6 +17327,11 @@
           "name": "copywriting",
           "path": "marketing/copywriting",
           "rel": "copywriting"
+        },
+        {
+          "name": "newsletter",
+          "path": "marketing/newsletter",
+          "rel": "newsletter"
         },
         {
           "name": "seo-audit",
@@ -16920,19 +17349,27 @@
       "name": "cs-growth-marketer",
       "domain": "marketing",
       "plugin": "marketing-skills",
-      "description": "Growth marketer who audits landing pages for conversion, cold emails and sequences for deliverability, paid ad copy, audience size and campaign CPC/CPA/ROAS, and computes CAC from the user's spend. Use when the user shares a landing page HTML file, a cold email or send data, ad copy or campaign exports, or spend and customer CSVs and asks why it is not converting, replying or paying back.",
+      "description": "Growth marketer who audits landing pages for conversion, cold emails and sequences for deliverability, paid ad copy (incl. LinkedIn), audience size and campaign CPC/CPA/ROAS, local listings and reviews, marketplace listings and community posts, and computes CAC from the user's spend. Use when the user shares a landing page HTML file, a cold email or send data, ad copy or campaign exports, spend and customer CSVs, a business profile and citations, a product listing or a community post draft and asks why it is not converting, replying, ranking or paying back.",
       "path": "marketing/agents/cs-growth-marketer.md",
       "skills": [
         "landing-page-generator",
         "cold-email",
         "paid-ads",
-        "marketing-demand-acquisition"
+        "marketing-demand-acquisition",
+        "local-seo",
+        "marketplace-listing",
+        "community-marketing"
       ],
       "uses": [
         {
           "name": "cold-email",
           "path": "marketing/cold-email",
           "rel": "cold-email"
+        },
+        {
+          "name": "community-marketing",
+          "path": "marketing/community-marketing",
+          "rel": "community-marketing"
         },
         {
           "name": "email-sequence",
@@ -16945,9 +17382,19 @@
           "rel": "landing-page-generator"
         },
         {
+          "name": "local-seo",
+          "path": "marketing/local-seo",
+          "rel": "local-seo"
+        },
+        {
           "name": "marketing-demand-acquisition",
           "path": "marketing/marketing-demand-acquisition",
           "rel": "marketing-demand-acquisition"
+        },
+        {
+          "name": "marketplace-listing",
+          "path": "marketing/marketplace-listing",
+          "rel": "marketplace-listing"
         },
         {
           "name": "paid-ads",
@@ -17129,12 +17576,13 @@
       "name": "cs-design-lead",
       "domain": "product-team",
       "plugin": "product-skills",
-      "description": "Design lead for heuristic critique, design direction, design-system tokens and contrast, and accessibility checks of a flow or token file. Use when the user asks to critique a flow or screen, choose a visual direction from a brief, check a theme's contrast or tokens, or review accessibility.",
+      "description": "Design lead for heuristic critique, structural flow checks, design direction, design-system tokens and contrast, interface microcopy and accessibility checks of a flow or token file. Use when the user asks to critique a flow or screen, check a flow file for dead ends, choose a visual direction from a brief, check a theme's contrast or tokens, audit UI copy or build a voice sheet, or review accessibility.",
       "path": "product-team/agents/cs-design-lead.md",
       "skills": [
         "product-designer",
         "design-direction",
-        "ui-design-system"
+        "ui-design-system",
+        "ux-writing"
       ],
       "uses": [
         {
@@ -17151,6 +17599,11 @@
           "name": "ui-design-system",
           "path": "product-team/ui-design-system",
           "rel": "ui-design-system"
+        },
+        {
+          "name": "ux-writing",
+          "path": "product-team/ux-writing",
+          "rel": "ux-writing"
         }
       ]
     },
@@ -17227,12 +17680,14 @@
       "name": "cs-data-analyst",
       "domain": "data-analytics",
       "plugin": "data-analytics-skills",
-      "description": "Data analyst for CSV/JSON exports and SQL. Profiles the data first, then answers what it says, tests any claimed difference between groups, and returns a paste-ready summary table. Use proactively when the user shares a dataset or a query and asks what the data says, whether a number can be trusted, or whether one group really differs from another.",
+      "description": "Data analyst for CSV/JSON exports, SQL, survey exports and written reports. Profiles the data first, then answers what it says, tests any claimed difference between groups, checks a write-up's numbers against the data, analyses survey results, and returns a paste-ready summary table. Use proactively when the user shares a dataset, a query, a survey export or a report draft and asks what the data says, whether a number can be trusted, or whether one group really differs from another.",
       "path": "data-analytics/agents/cs-data-analyst.md",
       "skills": [
         "data-analyst",
         "statistical-analyst",
-        "business-intelligence"
+        "business-intelligence",
+        "data-storytelling",
+        "survey-analyzer"
       ],
       "uses": [
         {
@@ -17246,9 +17701,19 @@
           "rel": "data-analyst"
         },
         {
+          "name": "data-storytelling",
+          "path": "data-analytics/data-storytelling",
+          "rel": "data-storytelling"
+        },
+        {
           "name": "statistical-analyst",
           "path": "data-analytics/statistical-analyst",
           "rel": "statistical-analyst"
+        },
+        {
+          "name": "survey-analyzer",
+          "path": "data-analytics/survey-analyzer",
+          "rel": "survey-analyzer"
         }
       ]
     },

@@ -1,0 +1,19 @@
+{
+  "_source": "Expansion ratios: planning ratios for English-to-German/French/Finnish-style growth, commonly attributed to localization guidance (W3C Internationalization, 'Text size in translation'; IBM globalization guidelines). The lower bound of each commonly quoted range is used. These figures were not re-verified against the current source when this file was written: check it, and replace them with the ratios from your own translation memory if you have them. Budgets: internal heuristic (characters that fit a typical slot); measure your own components and override with --budget kind=N.",
+  "_note": "Platform and policy figures belong in a file like this one, not in the script. Check the current guidance before relying on any number here.",
+  "expansion": [
+    {"max_chars": 10, "factor": 2.0},
+    {"max_chars": 20, "factor": 1.8},
+    {"max_chars": 30, "factor": 1.6},
+    {"max_chars": 50, "factor": 1.4},
+    {"max_chars": 70, "factor": 1.3},
+    {"max_chars": 100000, "factor": 1.3}
+  ],
+  "budgets": {
+    "button": 32,
+    "link": 40,
+    "label": 30,
+    "placeholder": 36,
+    "heading": 70
+  }
+}

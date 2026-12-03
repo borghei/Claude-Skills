@@ -1,7 +1,7 @@
 # Analyse Your Data with Claude: Data Analytics Skills
 
 Give Claude a CSV, a SQL query or an A/B test export and get a verdict, the exact rows and values
-at fault, and a fix for each. Six skills, 19 offline Python tools, two agents; nothing is uploaded.
+at fault, and a fix for each. Eight skills, 35 offline Python tools, two agents; nothing is uploaded.
 
 **Three fast wins from the repo root, on the bundled flawed samples:**
 
@@ -82,6 +82,10 @@ next actions, and the SQL tool prints a mechanically rewritten query to review.
 | Is my SQL right and fast | `data-analyst` | `python3 data-analytics/data-analyst/scripts/query_optimizer.py <query.sql>` |
 | Which statistical test fits my question | `statistical-analyst` | `python3 data-analytics/statistical-analyst/scripts/test_selector.py --input <question.json>` |
 | Is this result significant | `statistical-analyst` | `python3 data-analytics/statistical-analyst/scripts/run_test.py --input <test.json>` |
+| Do the numbers in my write-up match the results file | `data-storytelling` | `python3 data-analytics/data-storytelling/scripts/number_checker.py <results.csv> <draft.md>` |
+| Which chart fits each question my data can answer | `data-storytelling` | `python3 data-analytics/data-storytelling/scripts/chart_recommender.py <results.csv>` |
+| What do my survey responses say | `survey-analyzer` | `python3 data-analytics/survey-analyzer/scripts/survey_results.py <responses.csv> --questions <questions.json>` |
+| Are my survey questions leading or double-barrelled | `survey-analyzer` | `python3 data-analytics/survey-analyzer/scripts/questionnaire_check.py <questions.json>` |
 | Did the A/B test variant win | `data-scientist` | `python3 data-analytics/data-scientist/scripts/hypothesis_tester.py abtest --file <ab.csv> --group-col <c> --metric-col <c> --unit-col <c>` |
 | How big a sample do I need | `data-scientist` | `python3 data-analytics/data-scientist/scripts/hypothesis_tester.py sample-size --baseline 0.08 --mde 0.10 --daily-traffic 4000` |
 | Which features leak the target | `data-scientist` | `python3 data-analytics/data-scientist/scripts/feature_selector.py <train.csv> --target <col>` |
@@ -92,6 +96,7 @@ next actions, and the SQL tool prints a mechanically rewritten query to review.
 | Did my schema change break consumers | `analytics-engineer` | `python3 data-analytics/analytics-engineer/scripts/schema_diff.py --source <prod.json> --target <dev.json>` |
 | Metric layer and KPI definitions | `business-intelligence` | `python3 data-analytics/business-intelligence/scripts/metric_validator.py --definitions <metrics.json>` |
 | Dashboard design | `business-intelligence` | `python3 data-analytics/business-intelligence/scripts/dashboard_spec_generator.py --definitions <kpis.json>` |
+| Will people ignore or misread my dashboard | `business-intelligence` | `python3 data-analytics/business-intelligence/scripts/dashboard_reviewer.py <dashboard_spec.json>` |
 | Is my KPI on target | `business-intelligence` | `python3 data-analytics/business-intelligence/scripts/kpi_tracker.py --definitions <kpis.json> --data <data.csv>` |
 | Has production data drifted | `ml-ops-engineer` | `python3 data-analytics/ml-ops-engineer/scripts/drift_detector.py --reference <train.csv> --current <live.csv>` |
 | Is my training pipeline safe to deploy | `ml-ops-engineer` | `python3 data-analytics/ml-ops-engineer/scripts/pipeline_validator.py <pipeline.json>` |
@@ -108,14 +113,14 @@ The skills are tools you run. The agents run them in order, read the output and 
 
 | Agent | Hand it | It does |
 |---|---|---|
-| `cs-data-analyst` | A CSV/JSON export, a SQL file, "what does this say / can I trust it / do these groups differ" | Profile gate, then SQL check, summary report, a significance test for every claimed difference, and a paste-ready table. Says "provisional" until the data is fixed. |
+| `cs-data-analyst` | A CSV/JSON export, a SQL file, a survey export or a report draft, "what does this say / can I trust it / do these groups differ" | Profile gate, then SQL check, summary report, a significance test for every claimed difference, a number and finding check of a write-up (`data-storytelling`), survey results (`survey-analyzer`), a dashboard spec review, and a paste-ready table. Says "provisional" until the data is fixed. |
 | `cs-data-scientist` | "How long must this test run", an experiment export, a training table, a predictions file or a runs log | Sizes the experiment, reads out the A/B test, screens features for leakage, judges the model against baseline. Never says "significant" or "winner" without a test run. |
 
 Both stop and list what is missing instead of inventing input, and never substitute the sample files
 for your data. Install:
 
 ```bash
-# Claude Code plugin: all six skills plus both agents
+# Claude Code plugin: all eight skills plus both agents
 /plugin marketplace add borghei/Claude-Skills
 /plugin install data-analytics-skills@claude-code-skills
 
@@ -223,4 +228,4 @@ precisely, cite methodology (Kimball, dbt best practices) and cover data governa
 ---
 
 **Last Updated:** December 2026
-**Skills:** 6 (data-analyst, data-scientist, statistical-analyst, analytics-engineer, business-intelligence, ml-ops-engineer), 2 agents
+**Skills:** 8 (data-analyst, data-scientist, statistical-analyst, analytics-engineer, business-intelligence, ml-ops-engineer, data-storytelling, survey-analyzer), 2 agents

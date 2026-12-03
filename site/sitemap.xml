@@ -666,7 +666,17 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/marketing/case-study-writer.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://borghei.github.io/Claude-Skills/skills/marketing/cold-email.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/marketing/community-marketing.html</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.7</priority>
   </url>
@@ -731,6 +741,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/marketing/local-seo.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://borghei.github.io/Claude-Skills/skills/marketing/marketing-analyst.html</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.7</priority>
@@ -762,6 +777,16 @@
   </url>
   <url>
     <loc>https://borghei.github.io/Claude-Skills/skills/marketing/marketing-strategy-pmm.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/marketing/marketplace-listing.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/marketing/newsletter.html</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.7</priority>
   </url>
@@ -1741,6 +1766,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/product-team/ux-writing.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.7</priority>
@@ -1761,12 +1791,22 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/data-analytics/data-storytelling.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://borghei.github.io/Claude-Skills/skills/data-analytics/survey-analyzer.html</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.7</priority>
   </url>

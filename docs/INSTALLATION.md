@@ -1,6 +1,6 @@
 # Installation Guide - AI Skills Library
 
-Complete installation guide for all 403 production-ready skills across 21 domains, 1,044 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 18 compliance frameworks and 6 CI/CD workflows. Works with Claude Code, Claude.ai, Cursor, Copilot, Codex, Gemini CLI, Windsurf, Cline, Aider, Goose, ChatGPT and more.
+Complete installation guide for all 411 production-ready skills across 21 domains, 1,099 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 18 compliance frameworks and 6 CI/CD workflows. Works with Claude Code, Claude.ai, Cursor, Copilot, Codex, Gemini CLI, Windsurf, Cline, Aider, Goose, ChatGPT and more.
 
 ## Table of Contents
 
@@ -122,7 +122,7 @@ Install **one skill per domain group** into your project with built-in auto-upda
 ### List Available Skills
 
 ```bash
-# List all 403 skills across 21 domains
+# List all 411 skills across 21 domains
 python3 scripts/skill-installer.py list
 
 # List skills in a specific group
@@ -183,7 +183,7 @@ python3 scripts/skill-installer.py uninstall content-creator
 | **project-management** | 9 | PM, scrum, Jira, Confluence, delivery |
 | **product-team** | 7 | product manager, UX, design systems |
 | **c-level-advisor** | 5 | CEO, CTO, CFO, CMO, COO |
-| **data-analytics** | 5 | data analyst, BI, analytics engineer |
+| **data-analytics** | 8 | data analyst, BI, analytics engineer |
 | **sales-success** | 5 | account exec, sales engineer, CS |
 | **hr-operations** | 4 | talent, people analytics, HR partner |
 | **business-growth** | 3 | customer success, revenue ops |
@@ -210,15 +210,15 @@ This adds the skills library to your available marketplaces.
 # Install by domain — one plugin per domain (skill counts as of September 2026)
 /plugin install pm-skills@claude-code-skills                   # 74 project management skills
 /plugin install engineering-advanced-skills@claude-code-skills # 91 engineering skills
-/plugin install marketing-skills@claude-code-skills                  # 41 marketing skills
+/plugin install marketing-skills@claude-code-skills                  # 46 marketing skills
 /plugin install c-level-skills@claude-code-skills              # 31 C-level advisory skills
 /plugin install ra-qm-skills@claude-code-skills                # 27 regulatory/quality skills
 /plugin install business-growth-skills@claude-code-skills      # 21 business & growth skills
 /plugin install legal-skills@claude-code-skills                # 17 legal skills (experimental)
-/plugin install product-skills@claude-code-skills              # 14 product skills
+/plugin install product-skills@claude-code-skills              # 15 product skills
 /plugin install personal-productivity-skills@claude-code-skills # 14 personal productivity skills
 /plugin install vertical-advisor-skills@claude-code-skills     # 7 vertical advisors
-/plugin install data-analytics-skills@claude-code-skills       # 6 data analytics skills
+/plugin install data-analytics-skills@claude-code-skills       # 8 data analytics skills
 /plugin install business-operations-skills@claude-code-skills  # 6 business operations skills
 /plugin install sales-success-skills@claude-code-skills        # 5 sales success skills
 /plugin install documents-skills@claude-code-skills            # 4 document skills
@@ -964,5 +964,5 @@ See `.codex/skills-index.json` for the complete manifest with descriptions.
 ---
 
 **Last Updated:** December 2026
-**Skills Version:** 5.0.1 (403 production skills, 1,044 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 6 CI/CD workflows)
+**Skills Version:** 5.1.0 (411 production skills, 1,099 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 6 CI/CD workflows)
 **Universal Installer:** [Agent Skills CLI](https://github.com/Karanjot786/agent-skills-cli)

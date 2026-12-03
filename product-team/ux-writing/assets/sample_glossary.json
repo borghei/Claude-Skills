@@ -1,0 +1,28 @@
+{
+  "_voice": {
+    "name": "Quillfern",
+    "casing": "sentence",
+    "person": "Second person (you), active voice, present tense.",
+    "tone": "Plain, calm and specific. Say what happened and what to do next.",
+    "principles": [
+      {"name": "Name the thing", "means": "Use the glossary term every time; never a synonym.", "example": "Create an invoice"},
+      {"name": "Never blame", "means": "Errors say what the product could not do, then offer a next step.", "example": "We couldn't send this invoice. Check the client's email and try again."},
+      "Keep labels short enough to survive translation"
+    ],
+    "do": ["Start buttons with a verb", "Put the next action in every error and empty state"],
+    "dont": ["Use Submit, OK or Click here as a label", "Exclaim in error messages"]
+  },
+  "workspace": {
+    "avoid": ["team space", "project space"],
+    "definition": "The shared account area where one team keeps its clients and invoices.",
+    "example": "Switch workspace"
+  },
+  "sign in": {
+    "avoid": ["log in", "login"],
+    "definition": "Verb for entering an existing account. The noun is 'sign-in page'.",
+    "example": "Sign in to your workspace"
+  },
+  "invoice": {"avoid": ["bill", "statement"], "definition": "A request for payment sent to a client."},
+  "client": {"avoid": ["customer"], "definition": "A person or company that receives invoices."},
+  "payment method": {"avoid": ["billing method", "card on file"], "definition": "A card or bank account saved for paying the Quillfern plan.", "example": "Update payment method"}
+}

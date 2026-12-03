@@ -15,7 +15,7 @@ This is the **universal AI skills library** — 204 production-ready skill packa
 - `c-level-advisor/` — 26 C-level advisory skills + 75 Python tools
 - `ra-qm-team/` — 21 regulatory/quality/compliance skills + 38 Python tools
 - `business-growth/` — 16 business & growth skills + 48 Python tools
-- `data-analytics/` — 5 data analytics skills + 16 Python tools
+- `data-analytics/` — 8 data analytics skills + 35 Python tools
 - `hr-operations/` — 4 HR operations skills + 12 Python tools
 - `sales-success/` — 5 sales success skills + 15 Python tools
 - `finance/` — 1 finance skill + 4 Python tools

@@ -1,6 +1,6 @@
 # Product Team Skills Collection
 
-**14 product skills** covering product management, agile delivery, strategy, UX research, design systems, product analytics, Apple HIG, research synthesis, spec-to-repo and roadmap communication. This guide covers the 5 core skills in depth; the full list is in the [Product catalog](../docs/skills/product.md). Project management has its own domain: [project-management/](../project-management/).
+**15 product skills** covering product management, agile delivery, strategy, UX research, design systems, product analytics, Apple HIG, research synthesis, spec-to-repo and roadmap communication. This guide covers the 5 core skills in depth; the full list is in the [Product catalog](../docs/skills/product.md). Project management has its own domain: [project-management/](../project-management/).
 
 ---
 
@@ -47,7 +47,7 @@ The CLI auto-detects Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, 
 This product team skills collection provides comprehensive product management capabilities from discovery through delivery, covering strategy, execution, research, and design.
 
 **What's Included:**
-- **13 skills**; the 5 core skills (product management, agile, strategy, UX, design) are covered in depth below
+- **15 skills**; the 5 core skills (product management, agile, strategy, UX, design) are covered in depth below
 - **15+ Python automation tools** for prioritization, analysis, and generation
 - **Comprehensive frameworks** for discovery, delivery, research, and design systems
 - **Ready-to-use templates** for PRDs, user stories, OKRs, personas, and design tokens

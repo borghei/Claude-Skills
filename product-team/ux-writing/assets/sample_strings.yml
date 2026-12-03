@@ -1,0 +1,13 @@
+# Quillfern strings
+invoice:
+  title: Create an invoice
+  client:
+    label: Client
+    placeholder: Choose a client
+  send_button: Send invoice
+  errors:
+    send_failed: "We couldn't send this invoice. Check the client's email and try again."
+empty:
+  invoices:
+    title: No invoices yet
+    cta: Create invoice

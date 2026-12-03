@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ux Writing - Claude Skills</title>
+  <meta name="description" content="Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voic">
+  <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/product-team/ux-writing.html">
+  <meta property="og:title" content="Ux Writing - Claude Skills">
+  <meta property="og:description" content="Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voic">
+  <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/product-team/ux-writing.html">
+  <meta property="og:type" content="website">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ux Writing", "description": "Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.", "applicationCategory": "Product", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/product-team/ux-writing.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <style>
+:root {
+  --bg: #faf9f5;
+  --bg-secondary: #f0eee6;
+  --text: #141413;
+  --text-muted: #5e5d59;
+  --accent: #d97757;
+  --accent-deep: #c6613f;
+  --border: rgba(20,20,19,0.1);
+  --border-strong: rgba(20,20,19,0.18);
+  --white: #ffffff;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'SF Mono', SFMono-Regular, ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --max-width: 1200px;
+  --shadow-sm: 0 1px 2px rgba(20,20,19,0.04);
+  --shadow: 0 1px 3px rgba(20,20,19,0.06), 0 1px 2px rgba(20,20,19,0.04);
+  --shadow-md: 0 4px 12px rgba(20,20,19,0.08), 0 1px 3px rgba(20,20,19,0.06);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+a { color: var(--accent); text-decoration: none; transition: color 0.15s; }
+a:hover { color: var(--accent-deep); }
+.container { max-width: var(--max-width); margin: 0 auto; padding: 0 24px; }
+code { font-family: var(--font-mono); font-size: 0.875em; }
+
+/* Navbar */
+.navbar {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(250,249,245,0.92); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 0;
+}
+.navbar .container { display: flex; align-items: center; justify-content: space-between; }
+.nav-logo {
+  font-family: var(--font-serif); font-weight: 700; font-size: 1.1rem;
+  color: var(--text); letter-spacing: -0.01em;
+}
+.nav-logo:hover { color: var(--text); }
+.nav-links { display: flex; gap: 28px; align-items: center; }
+.nav-links a {
+  color: var(--text-muted); font-size: 0.9rem; font-weight: 500;
+  transition: color 0.15s;
+}
+.nav-links a:hover { color: var(--text); }
+.nav-links a.active { color: var(--accent); }
+.nav-links a.gh-link { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Breadcrumbs */
+.breadcrumbs { padding: 20px 0 0; font-size: 0.85rem; color: var(--text-muted); }
+.breadcrumbs a { color: var(--text-muted); }
+.breadcrumbs a:hover { color: var(--accent); }
+.breadcrumbs .sep { margin: 0 8px; opacity: 0.4; }
+
+/* Page header */
+.page-header { padding: 48px 0 32px; }
+.page-title {
+  font-family: var(--font-serif); font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-weight: 700; margin-bottom: 12px; letter-spacing: -0.02em;
+  color: var(--text);
+}
+.page-subtitle { color: var(--text-muted); max-width: 700px; font-size: 1.05rem; line-height: 1.6; }
+
+/* Count badge (inline with title) */
+.count-badge {
+  display: inline-block; font-family: var(--font-mono); font-size: 0.8rem;
+  color: var(--accent); background: rgba(217,119,87,0.08);
+  padding: 2px 10px; border-radius: 20px; margin-left: 8px;
+  vertical-align: middle; font-weight: 500;
+}
+
+/* Search + Filter */
+.filter-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
+.search-input {
+  flex: 1; min-width: 200px; padding: 10px 14px 10px 38px;
+  background: var(--white); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); color: var(--text); font-family: var(--font-sans);
+  font-size: 0.9rem; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(217,119,87,0.1); }
+.search-input::placeholder { color: var(--text-muted); }
+.search-wrap { position: relative; flex: 1; min-width: 200px; }
+.search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.filter-select {
+  padding: 10px 14px; background: var(--white); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); color: var(--text); font-family: var(--font-sans);
+  font-size: 0.9rem; outline: none; cursor: pointer;
+}
+.filter-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(217,119,87,0.1); }
+
+/* Card grid */
+.skills-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding-bottom: 60px; }
+.skill-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px 22px;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  display: flex; flex-direction: column;
+}
+.skill-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.skill-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; }
+.skill-card h3 a { color: var(--text); }
+.skill-card h3 a:hover { color: var(--accent); }
+.skill-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; flex: 1; }
+
+/* Badges */
+.badge-bar { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 6px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--font-mono); font-size: 0.7rem; padding: 3px 9px;
+  border-radius: 5px; font-weight: 500; white-space: nowrap;
+}
+.badge-domain { background: rgba(217,119,87,0.1); border: 1px solid rgba(217,119,87,0.2); color: var(--accent-deep); }
+.badge-subdomain { background: rgba(20,20,19,0.04); border: 1px solid var(--border); color: var(--text-muted); }
+.badge-version { background: rgba(20,20,19,0.03); border: 1px solid var(--border); color: var(--text-muted); }
+.badge-tools { background: rgba(20,20,19,0.04); border: 1px solid var(--border); color: var(--text-muted); }
+.badge-refs { background: rgba(217,119,87,0.06); border: 1px solid rgba(217,119,87,0.15); color: var(--accent); }
+
+/* Tags */
+.skill-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tag {
+  font-family: var(--font-mono); font-size: 0.65rem; padding: 2px 8px;
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: 4px; color: var(--text-muted);
+}
+
+/* Example pills on domain summary cards */
+.example-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.example-pill {
+  font-family: var(--font-mono); font-size: 0.65rem; padding: 2px 7px;
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: 4px; color: var(--text-muted);
+}
+
+/* Skill detail page */
+.skill-detail { padding-bottom: 80px; }
+.skill-detail h2 {
+  font-family: var(--font-serif); font-size: 1.4rem; font-weight: 700;
+  margin: 40px 0 16px; padding-top: 16px;
+  border-top: 1px solid var(--border); color: var(--text);
+}
+.skill-detail h3 { font-size: 1.05rem; font-weight: 600; margin: 20px 0 10px; }
+.skill-detail p, .skill-detail li { font-size: 0.95rem; color: var(--text-muted); line-height: 1.7; }
+.skill-detail ul, .skill-detail ol { margin-left: 20px; margin-bottom: 16px; }
+.skill-detail li { margin-bottom: 6px; }
+.skill-detail pre {
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 20px; overflow-x: auto;
+  font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.7;
+  color: var(--text); margin: 12px 0 20px;
+}
+.skill-detail code {
+  font-family: var(--font-mono); font-size: 0.85rem;
+  background: var(--bg-secondary); padding: 2px 6px; border-radius: 4px;
+}
+.skill-detail pre code { background: none; padding: 0; }
+
+/* Platform tabs */
+.platform-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 0; }
+.tab-btn {
+  padding: 10px 18px; font-size: 0.85rem; font-weight: 500;
+  font-family: var(--font-sans); background: none; border: none;
+  border-bottom: 2px solid transparent; color: var(--text-muted);
+  cursor: pointer; transition: color 0.15s, border-color 0.15s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.tab-content pre {
+  border-top: none; border-radius: 0 0 var(--radius) var(--radius);
+  margin-top: 0;
+}
+
+/* Quick Start prompt cards */
+.prompt-cards {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  padding: 20px; background: var(--bg-secondary);
+  border: 1px solid var(--border); border-top: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+@media (max-width: 640px) { .prompt-cards { grid-template-columns: 1fr; } }
+.prompt-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.prompt-card-featured { border-color: var(--accent); border-width: 2px; }
+.prompt-card-header { display: flex; align-items: center; justify-content: space-between; }
+.prompt-card-header h3 { font-size: 1rem; font-weight: 700; margin: 0; color: var(--text); }
+.prompt-card-badge {
+  font-size: 0.7rem; font-weight: 600; padding: 3px 8px;
+  border-radius: 4px; background: var(--bg-secondary);
+  color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;
+}
+.badge-featured { background: rgba(217,119,87,0.12); color: var(--accent-deep); }
+.prompt-card-desc { font-size: 0.82rem; color: var(--text-muted); margin: 0; line-height: 1.5; flex-grow: 1; }
+.copy-btn-featured { background: var(--accent-deep); }
+.prompt-details { margin-top: 4px; }
+.prompt-details summary {
+  font-size: 0.78rem; color: var(--text-muted); cursor: pointer;
+  padding: 4px 0; user-select: none;
+}
+.prompt-details summary:hover { color: var(--accent); }
+.copy-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 16px; font-size: 0.82rem; font-weight: 600;
+  font-family: var(--font-sans);
+  background: var(--accent); color: var(--white);
+  border: none; border-radius: 6px; cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.copy-btn:hover { background: var(--accent-deep); }
+.copy-btn:active { transform: scale(0.97); }
+.copy-btn.copied { background: #2d8a4e; }
+.prompt-preview {
+  max-height: 200px; overflow-y: auto; padding: 16px 18px;
+  font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap;
+  word-wrap: break-word; color: var(--text-muted);
+  background: var(--white); margin: 0; border: none;
+  font-family: var(--font-mono);
+}
+.prompt-hint {
+  padding: 10px 18px; font-size: 0.78rem; color: var(--text-muted);
+  background: var(--bg-secondary); margin: 0; border-top: 1px solid var(--border);
+}
+
+/* Tools list */
+.tool-item {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px;
+}
+.tool-item h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 3px; color: var(--text); }
+.tool-item p { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
+
+/* Related skills */
+.related-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+
+/* Agents grid */
+.agents-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding-bottom: 60px; }
+.agent-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px 22px;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+.agent-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+.agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
+.agent-card .view-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.8rem; margin-top: 10px; color: var(--accent);
+}
+
+/* Commands grid */
+.commands-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; padding-bottom: 60px; }
+.command-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px 22px;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+.command-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.command-card h3 {
+  font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600;
+  margin-bottom: 6px; color: var(--accent);
+}
+.command-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.command-card .view-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.8rem; margin-top: 10px; color: var(--accent);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 18px; border-radius: var(--radius); font-size: 0.875rem;
+  font-weight: 500; font-family: var(--font-sans);
+  border: 1px solid transparent; cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+  text-decoration: none;
+}
+.btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn-primary:hover { background: #2a2a28; color: var(--bg); box-shadow: var(--shadow); }
+.btn-secondary { background: transparent; color: var(--text); border-color: var(--border-strong); }
+.btn-secondary:hover { background: var(--bg-secondary); color: var(--text); box-shadow: var(--shadow-sm); }
+
+/* Section heading */
+.section-heading {
+  font-family: var(--font-serif); font-size: 1.25rem; font-weight: 700;
+  margin-bottom: 20px; color: var(--text);
+}
+
+/* Footer */
+.footer {
+  padding: 36px 0; border-top: 1px solid var(--border); margin-top: 40px;
+  background: var(--bg);
+}
+.footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+.footer-links {
+  display: flex; align-items: center; gap: 12px;
+  font-size: 0.85rem; color: var(--text-muted);
+}
+.footer-links a { color: var(--text-muted); }
+.footer-links a:hover { color: var(--accent); }
+.footer-sep { color: var(--border-strong); }
+.footer-credit { font-size: 0.85rem; color: var(--text-muted); }
+.footer-credit a { color: var(--text); font-weight: 600; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .skills-grid, .agents-grid, .related-grid { grid-template-columns: repeat(2, 1fr); }
+  .commands-grid { grid-template-columns: 1fr; }
+  .nav-links { gap: 16px; }
+  .platform-tabs { overflow-x: auto; }
+  .tab-btn { padding: 8px 12px; font-size: 0.8rem; white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .skills-grid, .agents-grid, .related-grid { grid-template-columns: 1fr; }
+  .filter-bar { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="container">
+    <a href="https://borghei.github.io/Claude-Skills/" class="nav-logo">Claude Skills</a>
+    <div class="nav-links">
+      <a href="https://borghei.github.io/Claude-Skills/skills/" class="active">Skills</a>
+      <a href="https://borghei.github.io/Claude-Skills/agents/">Agents</a>
+      <a href="https://borghei.github.io/Claude-Skills/commands/">Commands</a>
+      <a href="https://github.com/borghei/Claude-Skills" target="_blank" rel="noopener" class="gh-link"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg> GitHub</a>
+    </div>
+  </div>
+</nav>
+<div class="breadcrumbs container"><a href="https://borghei.github.io/Claude-Skills/">Home</a><span class=sep>/</span><a href="https://borghei.github.io/Claude-Skills/skills/">Skills</a><span class=sep>/</span><a href="https://borghei.github.io/Claude-Skills/skills/product-team/">Product</a><span class=sep>/</span><span>Ux Writing</span></div>
+<main class="container">
+
+<article class="skill-detail">
+  <div class="page-header">
+    <h1 class="page-title">Ux Writing</h1>
+    <p class="page-subtitle">Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Product</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 9 tools</span> <span class="badge badge-refs">references</span></div>
+    <div class="skill-meta" style="margin-bottom:24px"><span class="tag">ux-writing</span><span class="tag">microcopy</span><span class="tag">error-messages</span><span class="tag">localization</span><span class="tag">content-design</span><span class="tag">terminology</span><span class="tag">accessibility</span></div>
+  </div>
+  <h2>How to Use</h2>
+<div class="platform-tabs">
+  <button class="tab-btn active" data-tab="quickstart">Quick Start</button>
+  <button class="tab-btn" data-tab="claude">Claude Code</button>
+  <button class="tab-btn" data-tab="codex">Codex</button>
+  <button class="tab-btn" data-tab="gemini">Gemini CLI</button>
+  <button class="tab-btn" data-tab="cursor">Cursor</button>
+  <button class="tab-btn" data-tab="manual">Manual</button>
+</div>
+<div class="tab-content active" id="tab-quickstart">
+  <div class="prompt-cards">
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <h3>Try in Chat</h3>
+        <span class="prompt-card-badge">Quick</span>
+      </div>
+      <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
+      <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Ux Writing (Product domain).
+
+Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.
+
+Point the audit at your UI files and get every weak string quoted with `file:line`, the rule it broke, and a rewrite you can paste. **Before** (`assets/flawed_strings.json`, excerpt): ```json
+
+## Your Key Capabilities
+- Audit a screen set before release [RECOMMENDED]
+- Build a terminology and voice sheet [RECOMMENDED]
+- Pre-translation overflow check [RECOMMENDED]
+- Fixing copy the tool never read
+- Accepting rewrites without the product&#x27;s voice
+- A glossary that contradicts itself
+
+## How to Help
+When the user asks for help in this domain:
+1. Ask clarifying questions to understand their context
+2. Apply the relevant framework or workflow from your expertise
+3. Provide actionable, specific output (not generic advice)
+4. Offer concrete templates, checklists, or analysis
+
+For the full skill with Python tools and references, visit:
+https://github.com/borghei/Claude-Skills/tree/main/ux-writing
+
+---
+Start by asking the user what they need help with.">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> <span>Copy Prompt</span>
+      </button>
+      <details class="prompt-details">
+        <summary>Preview prompt</summary>
+        <pre class="prompt-preview">You are an expert Ux Writing (Product domain).
+
+Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.
+
+Point the audit at your UI files and get every weak string quoted with `file:line`, the rule it broke, and a rewrite you can paste. **Before** (`assets/flawed_strings.json`, excerpt): ```json
+
+## Your Key Capabilities
+- Audit a screen set before release [RECOMMENDED]
+- Build a terminology and voice sheet [RECOMMENDED]
+- Pre-translation overflow check [RECOMMENDED]
+- Fixing copy the tool never read
+- Accepting rewrites without the product&#x27;s voice
+- A glossary that contradicts itself
+
+## How to Help
+When the user asks for help in this domain:
+1. Ask clarifying questions to understand their context
+2. Apply the relevant framework or workflow from your expertise
+3. Provide actionable, specific output (not generic advice)
+4. Offer concrete templates, checklists, or analysis
+
+For the full skill with Python tools and references, visit:
+https://github.com/borghei/Claude-Skills/tree/main/ux-writing
+
+---
+Start by asking the user what they need help with.</pre>
+      </details>
+    </div>
+    <div class="prompt-card prompt-card-featured">
+      <div class="prompt-card-header">
+        <h3>Add to My AI</h3>
+        <span class="prompt-card-badge badge-featured">Full Skill</span>
+      </div>
+      <p class="prompt-card-desc">Creates a permanent Claude Project or Custom GPT with the complete skill. The AI will guide you through setup step by step.</p>
+      <button class="copy-btn copy-btn-featured" onclick="copyPrompt(this)" data-prompt="# Create a &quot;Ux Writing&quot; AI Skill
+
+I want you to help me set up a reusable AI skill that I can use in future conversations. Read the complete skill definition below, then help me install it.
+
+## Complete Skill Definition
+
+# UX Writing
+
+## What you get
+
+Point the audit at your UI files and get every weak string quoted with `file:line`, the rule it broke, and a rewrite you can paste.
+
+**Before** (`assets/flawed_strings.json`, excerpt):
+
+```json
+&quot;errors&quot;: {
+  &quot;save_failed&quot;: &quot;Something went wrong&quot;,
+  &quot;email_invalid&quot;: &quot;You entered an invalid email address&quot;
+},
+&quot;confirm_delete&quot;: { &quot;message&quot;: &quot;Delete this client? This cannot be undone.&quot;, &quot;ok&quot;: &quot;OK&quot; }
+```
+
+**After** `python3 scripts/copy_audit.py assets/flawed_strings.json --glossary assets/sample_glossary.json` (exit 1, excerpt):
+
+```
+FIX 15 issues
+
+Read assets/flawed_strings.json: files: 1, strings: 14, formats: json
+
+Findings:
+  1. [destructive-generic-label] assets/flawed_strings.json:20: &quot;OK&quot;
+     rule: a button that destroys data names the action and the object, not OK/Yes/Confirm (internal heuristic)
+     fix:  Rename &quot;OK&quot; to &quot;Delete client&quot; so the button says what will be lost.
+  2. [error-no-next-step] assets/flawed_strings.json:9: &quot;Something went wrong&quot;
+     rule: an error message says what happened and what to do next (WCAG 2.2 SC 3.3.3 Error Suggestion)
+     fix:  Add a next step: &quot;We couldn&#x27;t finish that. Try again, or contact support if it keeps happening.&quot;
+  3. [error-blames-user] assets/flawed_strings.json:10: &quot;You entered an invalid email address&quot;
+     rule: error text &quot;You entered&quot; accuses the user of an action; say what the system could not do (internal heuristic)
+     fix:  Rewrite without blame and with a next step: &quot;Enter an email address in the format name@example.com.&quot;
+```
+
+The run ends with a paste-ready rewrite table (where, before, after), at most three next actions, and the verdict. The same tool on `assets/sample_strings.json` prints `PASS`, exit 0.
+
+## When to Use
+
+- A screen, flow or locale file is about to ship and nobody has read the copy as a whole
+- Errors say &quot;Something went wrong&quot; or &quot;Invalid input&quot;, and support tickets prove it
+- Product, docs and marketing call the same thing three different names
+- Strings are about to go to translation and buttons may not survive German or Finnish
+- A team needs a one-page terminology and voice sheet it will actually enforce
+
+## Clarify First
+
+Before judging copy, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
+
+- **Where the strings live:** the HTML/JSX/Vue files, or the strings file (JSON/YAML). Audit the strings file when the markup only holds `{t(&#x27;key&#x27;)}` calls.
+- **Glossary:** do preferred terms and banned variants exist? If not, draft five terms first (Workflow 2).
+- **Case:** sentence or title case for buttons and headings. The tool infers the majority; a glossary `_voice.casing` overrides it.
+- **Target languages and slot sizes:** which locales, and how wide the tightest button is (sets `--budget`).
+
+Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
+
+## Quick Start
+
+```bash
+python3 scripts/copy_audit.py assets/flawed_checkout.html --glossary assets/sample_glossary.json
+python3 scripts/copy_audit.py assets/sample_strings.json assets/sample_checkout.html   # several files at once
+python3 scripts/copy_audit.py assets/sample_strings.yml --budget button=24 --expansion-factor 1.5 --format json
+python3 scripts/voice_sheet.py assets/sample_glossary.json --output voice-sheet.md
+```
+
+Every command reads your file, says what it read and what it could not, prints findings that quote your
+string, name the rule and give a rewrite, then a verdict (`PASS` or `FIX n issues`). Add `--format json`
+for the same report as JSON. Exit codes: `0` clean, `1` findings, `2` unusable input (one `BLOCKED:` line
+on stderr, never a traceback). Samples, flawed and malformed inputs live in `assets/`; `assets/contract.json`
+lists the expected exit code of each run.
+
+## Core Workflows
+
+### Workflow 1: Audit a screen set before release [RECOMMENDED]
+
+1. Collect the UI source files and the locale file that feeds them. Do not paste copy into chat; point the tool at the files.
+2. Run the audit with your glossary, and `--budget` for the tightest slots you know of.
+
+   ```bash
+   python3 scripts/copy_audit.py src/Checkout.tsx locales/en.json --glossary glossary.json --budget button=24
+   ```
+
+3. Fix in impact order: destructive buttons, blaming errors, errors with no next step, placeholder-as-label, empty states, then terms, case, punctuation and overflow.
+4. Rerun until it prints `PASS`. Read the rewrite table, but do not apply it blindly: rewrites are proposals built from your own words and a few fixed patterns.
+
+Validation checkpoint: exit 0, and every remaining dynamic string (`not read` list) was audited in its strings file.
+
+### Workflow 2: Build a terminology and voice sheet [RECOMMENDED]
+
+1. List the five to ten terms the team argues about, with the variants to retire. Start from `assets/sample_glossary.json`.
+2. Add a `_voice` object: tone, person, casing, two or three principles, do and don&#x27;t lists.
+3. Generate and check the sheet:
+
+   ```bash
+   python3 scripts/voice_sheet.py glossary.json --output docs/voice-sheet.md
+   ```
+
+4. Fix contradictions it reports (a banned variant that is also a preferred term, one variant under two terms, a duplicate term). Then pass the same file to `copy_audit.py --glossary`.
+
+### Workflow 3: Pre-translation overflow check [RECOMMENDED]
+
+1. Measure your tightest button, link and label slots in characters and set `--budget kind=N`.
+2. Run with the default expansion table, then with your translation memory&#x27;s measured ratio as `--expansion-factor`.
+3. Shorten what the tool flags, or let those slots wrap. Check the table in `references/ux-writing-limits.json` against current localization guidance first; its figures are planning ratios.
+
+## What the audit checks
+
+| Rule | Flags | Source |
+|---|---|---|
+| `vague-label` | Submit, Click here, Go, Learn more as button or link text | WCAG 2.2 SC 2.4.4 for links; internal heuristic for buttons |
+| `destructive-generic-label` | OK / Yes / Confirm on a delete or discard dialog | internal heuristic |
+| `error-blames-user` | &quot;You entered...&quot;, &quot;You must...&quot;, &quot;wrong&quot;, &quot;illegal&quot; | internal heuristic |
+| `error-no-next-step` | An error (or its container) with no action and no button | WCAG 2.2 SC 3.3.3 |
+| `empty-state-no-action` | &quot;No invoices yet&quot; with no button or link | internal heuristic |
+| `term-inconsistent` | A banned variant from your glossary | your glossary |
+| `case-inconsistent`, `punctuation-inconsistent` | Mixed sentence/title case; final periods on labels; mixed periods in messages | internal heuristic |
+| `overflow-risk` | A string likely to outgrow its slot after translation | planning ratios in `references/` |
+| `placeholder-as-label` | An input whose only label is its placeholder | WCAG 2.2 SC 3.3.2 |
+
+Details, input formats and the rewrite patterns are in [references/ux-writing-rules.md](references/ux-writing-rules.md).
+
+## Anti-Patterns
+
+### Fixing copy the tool never read
+**Mistake:** Auditing `Checkout.tsx` and calling it done when every visible string is a `{t(&#x27;checkout.pay&#x27;)}` call.
+**Why it happens:** The audit passes, because dynamic strings are invisible to a static reader.
+**Instead:** Read the &quot;not read&quot; list in the output, then run the audit on the locale file itself.
+
+### Accepting rewrites without the product&#x27;s voice
+**Mistake:** Pasting every proposed rewrite straight into the strings file.
+**Why it happens:** The rewrite table is paste-ready, so it feels approved.
+**Instead:** Treat rewrites as a first draft. Check proper nouns, legal wording and anything the product cannot actually do (&quot;contact support&quot; is only true if support exists).
+
+### A glossary that contradicts itself
+**Mistake:** Banning &quot;log in&quot; under &quot;sign in&quot; while a third term lists &quot;sign in&quot; as a variant, so every fix flips the next audit.
+**Why it happens:** Glossaries grow by addition and nobody reads the whole file.
+**Instead:** Run `voice_sheet.py` after every glossary edit; it exits 1 on contradictions.
+
+### Treating the overflow number as a measurement
+**Mistake:** Failing a build because a button is &quot;~33 chars after translation&quot; when it is 33 against a guessed slot.
+**Why it happens:** The ratios look precise and the default budgets are guesses.
+**Instead:** Set `--budget` from real component widths and replace the ratio with your translation memory&#x27;s. Only a pseudo-locale or a real translation settles it.
+
+### Blame-free but useless errors
+**Mistake:** &quot;Something went wrong. Please try again.&quot; on every failure, including the ones retrying cannot fix.
+**Why it happens:** One generic string is cheap, and it passes a blame check.
+**Instead:** Say what failed and the one action that can fix it, per error class; keep the generic string only for the unknown case.
+
+## Scope &amp; Limitations
+
+**In scope:** static English UI strings in HTML, JSX/TSX/JS, Vue templates, JSON and a YAML subset; a glossary of terms; a terminology and voice sheet; a length-budget check for translation.
+
+**Out of scope:** dynamic strings (`{t(&#x27;key&#x27;)}`, bound attributes) until you audit the strings file; translation quality; tone judgement beyond the patterns above; legal copy; marketing copy (see `marketing/` skills); visual design; screen-reader testing; non-English source text (the rules are English patterns). The YAML reader understands the subset listed above, not anchors, flow style or multi-document files.
+
+**Data constraints:** the vague-label, blame, case and punctuation rules are internal heuristics. Expansion ratios and slot budgets are planning figures in `references/ux-writing-limits.json`: check them against current localization guidance and your own measurements.
+
+## Files
+
+- `scripts/copy_audit.py` - the audit (markup and strings files in, findings and rewrite table out)
+- `scripts/voice_sheet.py` - terminology and voice sheet from a glossary, with a contradiction check
+- `scripts/uxw_*.py` - shared helpers (CLI plumbing, extractors, rules); not commands
+- `references/ux-writing-rules.md` - rule catalogue, input formats, rewrite patterns, sources
+- `references/ux-writing-limits.json` - expansion ratios and slot budgets, with sources and a note to verify
+- `assets/` - `sample_*` (exit 0), `flawed_*` (exit 1) and `malformed_*` (exit 2) inputs, `contract.json`
+
+---
+
+## What I Need You to Do
+
+First, detect which platform I&#x27;m using (Claude.ai, ChatGPT, etc.) and follow the matching instructions below.
+
+### If I&#x27;m on Claude.ai:
+
+Walk me through these exact steps:
+
+1. **Create the Project:** Tell me to go to **claude.ai &gt; Projects &gt; Create project** and name it **&quot;Ux Writing&quot;**
+
+2. **Add Project Knowledge:** Give me the COMPLETE skill definition above as a single copyable text block inside a code fence. Tell me to click **&quot;Add content&quot; &gt; &quot;Add text content&quot;** inside the project, then paste that entire block. Do NOT say &quot;paste from above&quot; -- give me the actual text to copy right there.
+
+3. **Set Custom Instructions:** Tell me to open project settings and paste this exact instruction:
+   &quot;You are an expert Ux Writing in the Product domain. Use the project knowledge as your expertise. Follow the workflows, frameworks, and templates defined there. Always provide specific, actionable output.&quot;
+
+4. **Test It:** Give me a specific sample prompt I can use inside the new project to verify it works. Pick a real task from the skill&#x27;s workflows.
+
+### If I&#x27;m on ChatGPT:
+
+Walk me through these exact steps:
+
+1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
+2. **Configure it:**
+   - Name: **&quot;Ux Writing&quot;**
+   - Description: &quot;Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.&quot;
+   - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
+3. **Test It:** Give me a sample prompt to verify it works.
+
+### If I&#x27;m on another platform:
+Ask which tool I&#x27;m using and adapt the instructions accordingly.
+
+## Important
+- Always provide the full skill text in a ready-to-copy code block -- never tell me to &quot;scroll up&quot; or &quot;copy from above&quot;
+- Keep the setup steps simple and numbered
+- After setup, test it with me using a real workflow from the skill
+
+Source: https://github.com/borghei/Claude-Skills/tree/main/product-team/ux-writing/SKILL.md">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> <span>Copy &amp; Create Skill</span>
+      </button>
+      <details class="prompt-details">
+        <summary>Preview prompt</summary>
+        <pre class="prompt-preview"># Create a &quot;Ux Writing&quot; AI Skill
+
+I want you to help me set up a reusable AI skill that I can use in future conversations. Read the complete skill definition below, then help me install it.
+
+## Complete Skill Definition
+
+# UX Writing
+
+## What you get
+
+Point the audit at your UI files and get every weak string quoted with `file:line`, the rule it broke, and a rewrite you can paste.
+
+**Before** (`assets/flawed_strings.json`, excerpt):
+
+```json
+&quot;errors&quot;: {
+  &quot;save_failed&quot;: &quot;Something went wrong&quot;,
+  &quot;email_invalid&quot;: &quot;You entered an invalid email address&quot;
+},
+&quot;confirm_delete&quot;: { &quot;message&quot;: &quot;Delete this client? This cannot be undone.&quot;, &quot;ok&quot;: &quot;OK&quot; }
+```
+
+**After** `python3 scripts/copy_audit.py assets/flawed_strings.json --glossary assets/sample_glossary.json` (exit 1, excerpt):
+
+```
+FIX 15 issues
+
+Read assets/flawed_strings.json: files: 1, strings: 14, formats: json
+
+Findings:
+  1. [destructive-generic-label] assets/flawed_strings.json:20: &quot;OK&quot;
+     rule: a button that destroys data names the action and the object, not OK/Yes/Confirm (internal heuristic)
+     fix:  Rename &quot;OK&quot; to &quot;Delete client&quot; so the button says what will be lost.
+  2. [error-no-next-step] assets/flawed_strings.json:9: &quot;Something went wrong&quot;
+     rule: an error message says what happened and what to do next (WCAG 2.2 SC 3.3.3 Error Suggestion)
+     fix:  Add a next step: &quot;We couldn&#x27;t finish that. Try again, or contact support if it keeps happening.&quot;
+  3. [error-blames-user] assets/flawed_strings.json:10: &quot;You entered an invalid email address&quot;
+     rule: error text &quot;You entered&quot; accuses the user of an action; say what the system could not do (internal heuristic)
+     fix:  Rewrite without blame and with a next step: &quot;Enter an email address in the format name@example.com.&quot;
+```
+
+The run ends with a paste-ready rewrite table (where, before, after), at most three next actions, and the verdict. The same tool on `assets/sample_strings.json` prints `PASS`, exit 0.
+
+## When to Use
+
+- A screen, flow or locale file is about to ship and nobody has read the copy as a whole
+- Errors say &quot;Something went wrong&quot; or &quot;Invalid input&quot;, and support tickets prove it
+- Product, docs and marketing call the same thing three different names
+- Strings are about to go to translation and buttons may not survive German or Finnish
+- A team needs a one-page terminology and voice sheet it will actually enforce
+
+## Clarify First
+
+Before judging copy, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn&#x27;t, use a sensible default and say which one you used.
+
+- **Where the strings live:** the HTML/JSX/Vue files, or the strings file (JSON/YAML). Audit the strings file when the markup only holds `{t(&#x27;key&#x27;)}` calls.
+- **Glossary:** do preferred terms and banned variants exist? If not, draft five terms first (Workflow 2).
+- **Case:** sentence or title case for buttons and headings. The tool infers the majority; a glossary `_voice.casing` overrides it.
+- **Target languages and slot sizes:** which locales, and how wide the tightest button is (sets `--budget`).
+
+Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
+
+## Quick Start
+
+```bash
+python3 scripts/copy_audit.py assets/flawed_checkout.html --glossary assets/sample_glossary.json
+python3 scripts/copy_audit.py assets/sample_strings.json assets/sample_checkout.html   # several files at once
+python3 scripts/copy_audit.py assets/sample_strings.yml --budget button=24 --expansion-factor 1.5 --format json
+python3 scripts/voice_sheet.py assets/sample_glossary.json --output voice-sheet.md
+```
+
+Every command reads your file, says what it read and what it could not, prints findings that quote your
+string, name the rule and give a rewrite, then a verdict (`PASS` or `FIX n issues`). Add `--format json`
+for the same report as JSON. Exit codes: `0` clean, `1` findings, `2` unusable input (one `BLOCKED:` line
+on stderr, never a traceback). Samples, flawed and malformed inputs live in `assets/`; `assets/contract.json`
+lists the expected exit code of each run.
+
+## Core Workflows
+
+### Workflow 1: Audit a screen set before release [RECOMMENDED]
+
+1. Collect the UI source files and the locale file that feeds them. Do not paste copy into chat; point the tool at the files.
+2. Run the audit with your glossary, and `--budget` for the tightest slots you know of.
+
+   ```bash
+   python3 scripts/copy_audit.py src/Checkout.tsx locales/en.json --glossary glossary.json --budget button=24
+   ```
+
+3. Fix in impact order: destructive buttons, blaming errors, errors with no next step, placeholder-as-label, empty states, then terms, case, punctuation and overflow.
+4. Rerun until it prints `PASS`. Read the rewrite table, but do not apply it blindly: rewrites are proposals built from your own words and a few fixed patterns.
+
+Validation checkpoint: exit 0, and every remaining dynamic string (`not read` list) was audited in its strings file.
+
+### Workflow 2: Build a terminology and voice sheet [RECOMMENDED]
+
+1. List the five to ten terms the team argues about, with the variants to retire. Start from `assets/sample_glossary.json`.
+2. Add a `_voice` object: tone, person, casing, two or three principles, do and don&#x27;t lists.
+3. Generate and check the sheet:
+
+   ```bash
+   python3 scripts/voice_sheet.py glossary.json --output docs/voice-sheet.md
+   ```
+
+4. Fix contradictions it reports (a banned variant that is also a preferred term, one variant under two terms, a duplicate term). Then pass the same file to `copy_audit.py --glossary`.
+
+### Workflow 3: Pre-translation overflow check [RECOMMENDED]
+
+1. Measure your tightest button, link and label slots in characters and set `--budget kind=N`.
+2. Run with the default expansion table, then with your translation memory&#x27;s measured ratio as `--expansion-factor`.
+3. Shorten what the tool flags, or let those slots wrap. Check the table in `references/ux-writing-limits.json` against current localization guidance first; its figures are planning ratios.
+
+## What the audit checks
+
+| Rule | Flags | Source |
+|---|---|---|
+| `vague-label` | Submit, Click here, Go, Learn more as button or link text | WCAG 2.2 SC 2.4.4 for links; internal heuristic for buttons |
+| `destructive-generic-label` | OK / Yes / Confirm on a delete or discard dialog | internal heuristic |
+| `error-blames-user` | &quot;You entered...&quot;, &quot;You must...&quot;, &quot;wrong&quot;, &quot;illegal&quot; | internal heuristic |
+| `error-no-next-step` | An error (or its container) with no action and no button | WCAG 2.2 SC 3.3.3 |
+| `empty-state-no-action` | &quot;No invoices yet&quot; with no button or link | internal heuristic |
+| `term-inconsistent` | A banned variant from your glossary | your glossary |
+| `case-inconsistent`, `punctuation-inconsistent` | Mixed sentence/title case; final periods on labels; mixed periods in messages | internal heuristic |
+| `overflow-risk` | A string likely to outgrow its slot after translation | planning ratios in `references/` |
+| `placeholder-as-label` | An input whose only label is its placeholder | WCAG 2.2 SC 3.3.2 |
+
+Details, input formats and the rewrite patterns are in [references/ux-writing-rules.md](references/ux-writing-rules.md).
+
+## Anti-Patterns
+
+### Fixing copy the tool never read
+**Mistake:** Auditing `Checkout.tsx` and calling it done when every visible string is a `{t(&#x27;checkout.pay&#x27;)}` call.
+**Why it happens:** The audit passes, because dynamic strings are invisible to a static reader.
+**Instead:** Read the &quot;not read&quot; list in the output, then run the audit on the locale file itself.
+
+### Accepting rewrites without the product&#x27;s voice
+**Mistake:** Pasting every proposed rewrite straight into the strings file.
+**Why it happens:** The rewrite table is paste-ready, so it feels approved.
+**Instead:** Treat rewrites as a first draft. Check proper nouns, legal wording and anything the product cannot actually do (&quot;contact support&quot; is only true if support exists).
+
+### A glossary that contradicts itself
+**Mistake:** Banning &quot;log in&quot; under &quot;sign in&quot; while a third term lists &quot;sign in&quot; as a variant, so every fix flips the next audit.
+**Why it happens:** Glossaries grow by addition and nobody reads the whole file.
+**Instead:** Run `voice_sheet.py` after every glossary edit; it exits 1 on contradictions.
+
+### Treating the overflow number as a measurement
+**Mistake:** Failing a build because a button is &quot;~33 chars after translation&quot; when it is 33 against a guessed slot.
+**Why it happens:** The ratios look precise and the default budgets are guesses.
+**Instead:** Set `--budget` from real component widths and replace the ratio with your translation memory&#x27;s. Only a pseudo-locale or a real translation settles it.
+
+### Blame-free but useless errors
+**Mistake:** &quot;Something went wrong. Please try again.&quot; on every failure, including the ones retrying cannot fix.
+**Why it happens:** One generic string is cheap, and it passes a blame check.
+**Instead:** Say what failed and the one action that can fix it, per error class; keep the generic string only for the unknown case.
+
+## Scope &amp; Limitations
+
+**In scope:** static English UI strings in HTML, JSX/TSX/JS, Vue templates, JSON and a YAML subset; a glossary of terms; a terminology and voice sheet; a length-budget check for translation.
+
+**Out of scope:** dynamic strings (`{t(&#x27;key&#x27;)}`, bound attributes) until you audit the strings file; translation quality; tone judgement beyond the patterns above; legal copy; marketing copy (see `marketing/` skills); visual design; screen-reader testing; non-English source text (the rules are English patterns). The YAML reader understands the subset listed above, not anchors, flow style or multi-document files.
+
+**Data constraints:** the vague-label, blame, case and punctuation rules are internal heuristics. Expansion ratios and slot budgets are planning figures in `references/ux-writing-limits.json`: check them against current localization guidance and your own measurements.
+
+## Files
+
+- `scripts/copy_audit.py` - the audit (markup and strings files in, findings and rewrite table out)
+- `scripts/voice_sheet.py` - terminology and voice sheet from a glossary, with a contradiction check
+- `scripts/uxw_*.py` - shared helpers (CLI plumbing, extractors, rules); not commands
+- `references/ux-writing-rules.md` - rule catalogue, input formats, rewrite patterns, sources
+- `references/ux-writing-limits.json` - expansion ratios and slot budgets, with sources and a note to verify
+- `assets/` - `sample_*` (exit 0), `flawed_*` (exit 1) and `malformed_*` (exit 2) inputs, `contract.json`
+
+---
+
+## What I Need You to Do
+
+First, detect which platform I&#x27;m using (Claude.ai, ChatGPT, etc.) and follow the matching instructions below.
+
+### If I&#x27;m on Claude.ai:
+
+Walk me through these exact steps:
+
+1. **Create the Project:** Tell me to go to **claude.ai &gt; Projects &gt; Create project** and name it **&quot;Ux Writing&quot;**
+
+2. **Add Project Knowledge:** Give me the COMPLETE skill definition above as a single copyable text block inside a code fence. Tell me to click **&quot;Add content&quot; &gt; &quot;Add text content&quot;** inside the project, then paste that entire block. Do NOT say &quot;paste from above&quot; -- give me the actual text to copy right there.
+
+3. **Set Custom Instructions:** Tell me to open project settings and paste this exact instruction:
+   &quot;You are an expert Ux Writing in the Product domain. Use the project knowledge as your expertise. Follow the workflows, frameworks, and templates defined there. Always provide specific, actionable output.&quot;
+
+4. **Test It:** Give me a specific sample prompt I can use inside the new project to verify it works. Pick a real task from the skill&#x27;s workflows.
+
+### If I&#x27;m on ChatGPT:
+
+Walk me through these exact steps:
+
+1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
+2. **Configure it:**
+   - Name: **&quot;Ux Writing&quot;**
+   - Description: &quot;Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.&quot;
+   - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
+3. **Test It:** Give me a sample prompt to verify it works.
+
+### If I&#x27;m on another platform:
+Ask which tool I&#x27;m using and adapt the instructions accordingly.
+
+## Important
+- Always provide the full skill text in a ready-to-copy code block -- never tell me to &quot;scroll up&quot; or &quot;copy from above&quot;
+- Keep the setup steps simple and numbered
+- After setup, test it with me using a real workflow from the skill
+
+Source: https://github.com/borghei/Claude-Skills/tree/main/product-team/ux-writing/SKILL.md</pre>
+      </details>
+    </div>
+  </div>
+</div>
+<div class="tab-content" id="tab-claude">
+  <pre><code># Add to your project
+cs install product-team/ux-writing ./
+
+# Or copy directly
+git clone https://github.com/borghei/Claude-Skills.git
+cp -r Claude-Skills/product-team/ux-writing your-project/</code></pre>
+</div>
+<div class="tab-content" id="tab-codex">
+  <pre><code># The skill is available in your Codex workspace at:
+.codex/skills/ux-writing/
+
+# Reference the SKILL.md in your Codex instructions
+# or copy it into your project:
+cp -r .codex/skills/ux-writing your-project/</code></pre>
+</div>
+<div class="tab-content" id="tab-gemini">
+  <pre><code># The skill is available in your Gemini CLI workspace at:
+.gemini/skills/ux-writing/
+
+# Reference the SKILL.md in your Gemini instructions
+# or copy it into your project:
+cp -r .gemini/skills/ux-writing your-project/</code></pre>
+</div>
+<div class="tab-content" id="tab-cursor">
+  <pre><code># Add to your .cursorrules or workspace settings:
+# Reference: product-team/ux-writing/SKILL.md
+
+# Or copy the skill folder into your project:
+git clone https://github.com/borghei/Claude-Skills.git
+cp -r Claude-Skills/product-team/ux-writing your-project/</code></pre>
+</div>
+<div class="tab-content" id="tab-manual">
+  <pre><code># Clone and copy
+git clone https://github.com/borghei/Claude-Skills.git
+cp -r Claude-Skills/product-team/ux-writing your-project/
+
+# Or download just this skill
+curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz --strip=1 Claude-Skills-main/product-team/ux-writing</code></pre>
+</div>
+<h3>Run Python Tools</h3>
+<pre><code>python product-team/ux-writing/scripts/tool_name.py --help</code></pre>
+  
+  <h2>Quick Start</h2><pre><code>python3 scripts/copy_audit.py assets/flawed_checkout.html --glossary assets/sample_glossary.json
+python3 scripts/copy_audit.py assets/sample_strings.json assets/sample_checkout.html   # several files at once
+python3 scripts/copy_audit.py assets/sample_strings.yml --budget button=24 --expansion-factor 1.5 --format json
+python3 scripts/voice_sheet.py assets/sample_glossary.json --output voice-sheet.md
+</code></pre>
+
+Every command reads your file, says what it read and what it could not, prints findings that quote your
+string, name the rule and give a rewrite, then a verdict (`PASS` or `FIX n issues`). Add `--format json`
+for the same report as JSON. Exit codes: `0` clean, `1` findings, `2` unusable input (one `BLOCKED:` line
+on stderr, never a traceback). Samples, flawed and malformed inputs live in `assets/`; `assets/contract.json`
+lists the expected exit code of each run.
+  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Check an A/B hypothesis, size the test, and analyse results from a CSV with data-quality checks...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use when you have an epic...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-direction.html" class="skill-card" style="text-decoration:none"><h3>Design Direction</h3><p>Turns a product brief into a design-system spec: style direction, contrast-checked palette, type...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html" class="skill-card" style="text-decoration:none"><h3>Design System Lead</h3><p>Design systems leadership across component libraries, design tokens, and design-dev...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics checks for metric trees, event taxonomies and retention cohorts. Use when...</p></a></div>
+  <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/product-team/ux-writing/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
+</article>
+</main>
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-links">
+      <a href="https://github.com/borghei/Claude-Skills" target="_blank" rel="noopener">GitHub</a>
+      <span class="footer-sep">&middot;</span>
+      <span>MIT + Commons Clause</span>
+      <span class="footer-sep">&middot;</span>
+      <a href="https://buymeacoffee.com/borghei" target="_blank" rel="noopener">Buy Me a Coffee</a>
+    </div>
+    <div class="footer-credit">Built by <a href="https://github.com/borghei" target="_blank" rel="noopener">borghei</a></div>
+  </div>
+</footer>
+<script>
+document.querySelectorAll('.tab-btn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active')});
+    document.querySelectorAll('.tab-content').forEach(function(c){c.classList.remove('active')});
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+  });
+});
+function copyPrompt(btn){
+  var text=btn.getAttribute('data-prompt');
+  // Decode HTML entities
+  var ta=document.createElement('textarea');
+  ta.innerHTML=text;
+  text=ta.value;
+  navigator.clipboard.writeText(text).then(function(){
+    btn.classList.add('copied');
+    btn.querySelector('span').textContent='Copied!';
+    setTimeout(function(){
+      btn.classList.remove('copied');
+      btn.querySelector('span').textContent='Copy Prompt';
+    },2000);
+  });
+}
+</script>
+</body>
+</html>

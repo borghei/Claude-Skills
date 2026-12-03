@@ -1,6 +1,6 @@
 # Product Team Skills - Claude Code Guidance
 
-This guide covers the 14 production-ready product management skills and their Python automation tools.
+This guide covers the 15 production-ready product management skills and their Python automation tools.
 
 ## Product Skills Overview
 
@@ -12,7 +12,7 @@ This guide covers the 14 production-ready product management skills and their Py
 5. **ui-design-system/** - Design tokens and component specs from a chosen brand colour and style, plus a WCAG contrast check of every text pair (2 tools)
 6. **ab-test-setup/** - Sample size calculation, experiment analysis, experiment planning (3 tools)
 7. **design-system-lead/** - Token generation, component scaffolding, adoption analysis (3 tools)
-8. **product-designer/** - Design critique, journey mapping, usability scoring (3 tools)
+8. **product-designer/** - Design critique, journey mapping, usability scoring, wireframe flow critique (4 tools)
 
 **Tier 2 additions (May 2026, 5 skills):**
 9. **product-analytics/** - Metric tree design, event taxonomy audit, retention cohort analysis (3 tools)
@@ -21,6 +21,7 @@ This guide covers the 14 production-ready product management skills and their Py
 12. **spec-to-repo/** - PRD-to-tickets decomposer, branch-naming validator, PR scope analyzer (3 tools)
 13. **roadmap-communicator/** - Audience translator, confidence band generator, roadmap diff reporter (3 tools)
 14. **design-direction/** - Brief to design-system spec: product-type matching, style direction, palette with computed WCAG contrast, type pairing, motion map, page patterns, token audit of real CSS themes (5 tools)
+15. **ux-writing/** - Interface microcopy audit of HTML, JSX/TSX, Vue and strings files (vague labels, blaming errors, empty states, glossary terms, case, translation overflow) and a voice sheet built from your glossary (2 tools)
 
 **Total Tools:** 36 Python automation tools (stdlib only)
 
@@ -36,7 +37,7 @@ first and stops with a list of what is missing.
 |-------|-----|--------------------|
 | `cs-product-manager` | Prioritise, write PRDs, audit and translate roadmaps, mine interviews | product-manager-toolkit, roadmap-communicator |
 | `cs-ux-researcher` | Evidence-cited personas, themes, journey maps, SUS and task findings | ux-researcher-designer, research-summarizer, product-designer |
-| `cs-design-lead` | Critique, design direction, tokens and contrast, accessibility | product-designer, design-direction, ui-design-system |
+| `cs-design-lead` | Critique, flow structure, design direction, tokens and contrast, UI microcopy, accessibility | product-designer, design-direction, ui-design-system, ux-writing |
 
 Metrics and experiment questions go to `cs-data-analyst` in the data-analytics plugin. Check an
 agent with `python3 scripts/agent_check.py product-team/agents/<file>`.
@@ -80,13 +81,14 @@ python3 product-team/ux-researcher-designer/scripts/persona_generator.py product
 
 ### 4. Product designer (`product-designer/scripts/`)
 
-Journey map, SUS and task scoring, and heuristic critique. Every finding quotes the input and
+Journey map, SUS and task scoring, heuristic critique and flow critique. Every finding quotes the input and
 carries a fix. Exit 0 clean, 1 findings, 2 bad input.
 
 ```bash
 python3 product-team/product-designer/scripts/journey_mapper.py --stages product-team/product-designer/assets/sample_journey.json
 python3 product-team/product-designer/scripts/usability_scorer.py --sus-responses product-team/product-designer/assets/sample_sus.csv --task-data product-team/product-designer/assets/sample_tasks.csv
 python3 product-team/product-designer/scripts/design_critique.py --answers product-team/product-designer/assets/sample_critique_answers_flawed.json   # exit 1
+python3 product-team/product-designer/scripts/flow_critique.py product-team/product-designer/assets/sample_flow_flawed.json --max-steps 5 --max-fields 6   # exit 1
 ```
 
 ### 5. Design tokens and contrast (`ui-design-system/scripts/`)
@@ -104,6 +106,18 @@ python3 product-team/design-direction/scripts/design_recommender.py --brief prod
 python3 product-team/design-direction/scripts/spec_renderer.py --spec spec.json --format markdown
 python3 product-team/design-direction/scripts/css_token_extractor.py --css product-team/design-direction/assets/sample_theme_flawed.css --format json > theme-tokens.json
 python3 product-team/design-direction/scripts/design_spec_checker.py --tokens theme-tokens.json --target AA   # exit 1
+```
+
+### 7. UX writing (`ux-writing/scripts/`)
+
+`copy_audit.py` audits interface microcopy in HTML, JSX/TSX, Vue and strings JSON/YAML files; each
+finding quotes the string with `file:line` and a rewrite. `voice_sheet.py` builds a terminology and
+voice sheet from a glossary and lists contradictions. Exit 0 clean, 1 findings, 2 bad input.
+
+```bash
+python3 product-team/ux-writing/scripts/copy_audit.py product-team/ux-writing/assets/flawed_checkout.html --glossary product-team/ux-writing/assets/sample_glossary.json   # exit 1
+python3 product-team/ux-writing/scripts/copy_audit.py product-team/ux-writing/assets/flawed_strings.yml --budget button=24 --format json   # exit 1
+python3 product-team/ux-writing/scripts/voice_sheet.py product-team/ux-writing/assets/sample_glossary.json
 ```
 
 ## Product Workflows

@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/survey_core.py",
+    "scripts/survey_items.py",
+    "scripts/survey_segments.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/sample_responses.csv",
+        "--questions",
+        "assets/sample_questions.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/sample_responses.csv",
+        "--questions",
+        "assets/sample_questions.json",
+        "--segment",
+        "plan"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/sample_responses.csv",
+        "--questions",
+        "assets/sample_questions.json",
+        "--themes",
+        "assets/sample_themes.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/sample_responses.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/flawed_responses.csv",
+        "--questions",
+        "assets/sample_questions.json",
+        "--segment",
+        "region"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/flawed_responses.csv",
+        "--questions",
+        "assets/sample_questions.json",
+        "--segment",
+        "region",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/malformed_responses.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/sample_responses.csv",
+        "--questions",
+        "assets/malformed_questions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/survey_results.py",
+      "args": [
+        "assets/sample_responses.csv",
+        "--questions",
+        "assets/sample_questions.json",
+        "--themes",
+        "assets/malformed_themes.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/questionnaire_check.py",
+      "args": [
+        "assets/sample_questions.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/questionnaire_check.py",
+      "args": [
+        "assets/flawed_questions.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/questionnaire_check.py",
+      "args": [
+        "assets/flawed_questions.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/questionnaire_check.py",
+      "args": [
+        "assets/malformed_questions.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

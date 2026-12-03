@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-03T10:42:06+00:00",
+  "generated_at": "2026-12-03T16:36:22+00:00",
   "repository": "claude-skills",
-  "skill_count": 403,
+  "skill_count": 411,
   "domain_count": 21,
   "domains": [
     "business-growth",
@@ -1929,6 +1929,23 @@
       "has_references": true
     },
     {
+      "name": "case-study-writer",
+      "domain": "marketing",
+      "description": "Turn customer interview notes and a metrics file into a case-study scaffold, and check a draft so every number traces to evidence. Use when writing a customer story, checking a case study before publishing, or verifying quotes and results.",
+      "tags": [
+        "case-study",
+        "customer-story",
+        "proof",
+        "testimonials",
+        "b2b-marketing"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "marketing/case-study-writer",
+      "has_scripts": true,
+      "has_references": true
+    },
+    {
       "name": "cold-email",
       "domain": "marketing",
       "description": "Write, audit and fix B2B cold email: checks subject lines (unrendered merge tags, nonsense, generic wording, mobile length, spam phrases, caps), audits a full email or raw .eml against CAN-SPAM and the 2024 Gmail/Yahoo bulk-sender rules, diagnoses sequence send data, and returns rewrites built from the user's own text. Use when writing cold outreach, prospecting/SDR emails, checking a draft before it is sent, or fixing an outbound sequence that gets no replies.",
@@ -1942,6 +1959,24 @@
       "version": "2.0.0",
       "updated": "2026-12-03",
       "path": "marketing/cold-email",
+      "has_scripts": true,
+      "has_references": true
+    },
+    {
+      "name": "community-marketing",
+      "domain": "marketing",
+      "description": "Post in Reddit, Discord, Slack and forum communities without removal: check a draft against the community's pasted rules and audit your promotion share and cadence. Use when drafting a community post, after a removal, or before a launch.",
+      "tags": [
+        "community",
+        "reddit",
+        "discord",
+        "slack",
+        "self-promotion",
+        "moderation"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "marketing/community-marketing",
       "has_scripts": true,
       "has_references": true
     },
@@ -2053,16 +2088,18 @@
     {
       "name": "copywriting",
       "domain": "marketing",
-      "description": "Write and audit conversion copy for homepages, landing, pricing, feature and product pages: headline formulas, CTA rewrites and objection handling, with tools that quote each weak line and rewrite it from the page's own words. Use when writing page copy, improving headlines, crafting CTAs, or conversion copy.",
+      "description": "Write and audit conversion copy for homepages, landing, pricing and feature pages: headlines, CTAs, objections, plus a review miner that turns customer reviews into a message map. Use when writing page copy or mining reviews.",
       "tags": [
         "copywriting",
         "landing-pages",
         "headlines",
         "cta",
-        "conversion"
+        "conversion",
+        "voice-of-customer",
+        "review-mining"
       ],
-      "version": "1.0.0",
-      "updated": "2026-03-09",
+      "version": "1.1.0",
+      "updated": "2026-12-03",
       "path": "marketing/copywriting",
       "has_scripts": true,
       "has_references": true
@@ -2151,6 +2188,24 @@
       "path": "marketing/launch-strategy",
       "has_scripts": true,
       "has_references": false
+    },
+    {
+      "name": "local-seo",
+      "domain": "marketing",
+      "description": "Audits a local business from your exports: NAP consistency across listings, hours conflicts, primary category, stuffed names, review reply rate and trend. Use when checking a Google Business Profile or citations.",
+      "tags": [
+        "local-seo",
+        "google-business-profile",
+        "citations",
+        "nap",
+        "reviews",
+        "hours"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "marketing/local-seo",
+      "has_scripts": true,
+      "has_references": true
     },
     {
       "name": "marketing-analyst",
@@ -2271,6 +2326,41 @@
       "has_references": true
     },
     {
+      "name": "marketplace-listing",
+      "domain": "marketing",
+      "description": "Audit Amazon, Etsy and Shopify listings for limits, keyword coverage, risky claims and title formula. Use when optimising listing SEO, backend keywords, Etsy tags or product titles.",
+      "tags": [
+        "amazon",
+        "etsy",
+        "shopify",
+        "listing-seo",
+        "product-titles",
+        "keywords"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "marketing/marketplace-listing",
+      "has_scripts": true,
+      "has_references": true
+    },
+    {
+      "name": "newsletter",
+      "domain": "marketing",
+      "description": "Audit a newsletter issue before sending and its performance after: subject, links, unsubscribe, one call to action, then clicks, churn and complaints against your own median. Use when reviewing an issue draft or ESP export.",
+      "tags": [
+        "newsletter",
+        "email-marketing",
+        "deliverability",
+        "list-growth",
+        "click-rate"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "marketing/newsletter",
+      "has_scripts": true,
+      "has_references": true
+    },
+    {
       "name": "paid-ads",
       "domain": "marketing",
       "description": "Plan, check and optimize paid ad campaigns on Google, Meta, LinkedIn, X and TikTok: sizes an audience from the numbers you supply (with the arithmetic shown), checks budget fit, computes CPC/CPA/ROAS against your own targets, and checks ad copy against documented platform specs with rewrites from your own words. Use when running PPC or paid social, sizing a targeting plan, judging a campaign export, or fixing ad copy before launch.",
@@ -2282,7 +2372,7 @@
         "retargeting",
         "bidding"
       ],
-      "version": "2.0.0",
+      "version": "2.1.0",
       "updated": "2026-12-03",
       "path": "marketing/paid-ads",
       "has_scripts": true,
@@ -5476,8 +5566,10 @@
     {
       "name": "product-designer",
       "domain": "product-team",
-      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, and heuristic design critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
+      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, design critique and flow critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
       "tags": [
+        "wireframe-review",
+        "flow-critique",
         "ux",
         "journey-mapping",
         "usability-testing",
@@ -5615,6 +5707,25 @@
       "has_references": true
     },
     {
+      "name": "ux-writing",
+      "domain": "product-team",
+      "description": "Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.",
+      "tags": [
+        "ux-writing",
+        "microcopy",
+        "error-messages",
+        "localization",
+        "content-design",
+        "terminology",
+        "accessibility"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "product-team/ux-writing",
+      "has_scripts": true,
+      "has_references": true
+    },
+    {
       "name": "analytics-engineer",
       "domain": "data-analytics",
       "description": "Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.",
@@ -5634,7 +5745,7 @@
     {
       "name": "business-intelligence",
       "domain": "data-analytics",
-      "description": "Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.",
+      "description": "Score KPIs against targets, validate metric definitions, lay out dashboards and review a finished dashboard spec for overload, chart misuse and conflicting definitions. Use when designing, reviewing or automating BI dashboards and KPIs.",
       "tags": [
         "bi",
         "dashboards",
@@ -5642,7 +5753,7 @@
         "reporting",
         "insights"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "updated": "2026-03-31",
       "path": "data-analytics/business-intelligence",
       "has_scripts": true,
@@ -5683,6 +5794,23 @@
       "has_references": false
     },
     {
+      "name": "data-storytelling",
+      "domain": "data-analytics",
+      "description": "Check that an analysis write-up says what the data says: figures traced to the results file, headline and caveats, chart choices. Use when reviewing a report, dashboard narrative or findings memo before it goes out.",
+      "tags": [
+        "data-storytelling",
+        "analysis-review",
+        "charts",
+        "reporting",
+        "number-checking"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "data-analytics/data-storytelling",
+      "has_scripts": true,
+      "has_references": true
+    },
+    {
       "name": "ml-ops-engineer",
       "domain": "data-analytics",
       "description": "MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.",
@@ -5713,6 +5841,26 @@
       "version": "1.1.0",
       "updated": "2026-12-03",
       "path": "data-analytics/statistical-analyst",
+      "has_scripts": true,
+      "has_references": true
+    },
+    {
+      "name": "survey-analyzer",
+      "domain": "data-analytics",
+      "description": "Analyse survey CSV exports (completion, Wilson intervals, segment cross-tabs, open-text themes) and vet questionnaires. Use when reporting survey results or checking leading, double-barrelled questions.",
+      "tags": [
+        "survey",
+        "csv",
+        "likert",
+        "top-2-box",
+        "confidence-interval",
+        "cross-tab",
+        "questionnaire",
+        "open-text"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-03",
+      "path": "data-analytics/survey-analyzer",
       "has_scripts": true,
       "has_references": true
     },

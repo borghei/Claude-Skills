@@ -1,7 +1,12 @@
 {
   "schema": 1,
   "library": [
-    "scripts/copy_rules.py"
+    "scripts/copy_rules.py",
+    "scripts/copy_data.py",
+    "scripts/copy_parse.py",
+    "scripts/review_lexicon.py",
+    "scripts/review_reader.py",
+    "scripts/review_mining.py"
   ],
   "runs": [
     {
@@ -117,6 +122,39 @@
       "args": [
         "--file",
         "assets/flawed_headlines.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/review_miner.py",
+      "args": [
+        "assets/sample_reviews.csv",
+        "--brand",
+        "ledgerline"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/review_miner.py",
+      "args": [
+        "assets/flawed_reviews.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/review_miner.py",
+      "args": [
+        "assets/malformed_reviews.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/review_miner.py",
+      "args": [
+        "assets/flawed_reviews.csv",
         "--format",
         "json"
       ],

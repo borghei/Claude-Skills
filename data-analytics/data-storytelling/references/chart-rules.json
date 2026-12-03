@@ -1,0 +1,45 @@
+{
+  "note": "Chart rules are design heuristics, not standards. Check them against your own style guide; the figures are configurable with the flags of chart_recommender.py.",
+  "rules": {
+    "pie_max_slices": {
+      "value": 5,
+      "source": "internal heuristic: angle comparison degrades quickly past a handful of slices; no standards body sets this figure"
+    },
+    "line_min_points": {
+      "value": 5,
+      "source": "internal heuristic: fewer points read better as columns than as a trend line"
+    },
+    "bar_horizontal_over": {
+      "value": 7,
+      "source": "internal heuristic: more than 7 categories, or labels over 12 characters, need horizontal bars to stay legible"
+    },
+    "label_max_chars_vertical": {
+      "value": 12,
+      "source": "internal heuristic"
+    },
+    "top_n_over": {
+      "value": 15,
+      "source": "internal heuristic: above this many categories show the top 10 and group the rest as Other"
+    },
+    "max_line_series": {
+      "value": 5,
+      "source": "internal heuristic: beyond five lines use small multiples or highlight one series"
+    },
+    "scale_gap_ratio": {
+      "value": 20,
+      "source": "internal heuristic: two measures whose typical values differ by more than this factor share an axis badly; use separate panels, not a second axis"
+    },
+    "histogram_min_rows": {
+      "value": 20,
+      "source": "internal heuristic: fewer observations make a distribution plot unstable"
+    }
+  },
+  "flags": {
+    "dual-axis": "Two y axes let the author pick scales that make any two series appear to track each other; use two stacked panels sharing the x axis.",
+    "truncated-bar-axis": "Bar and column length encodes the value, so an axis that starts above zero exaggerates differences (widely taught in visualization texts, e.g. Cairo, The Truthful Art, 2016; Tufte, The Visual Display of Quantitative Information, 1983).",
+    "pie-too-many-slices": "Angle comparison degrades past a handful of slices; the limit is pie_max_slices (default 5, configurable with --max-pie-slices).",
+    "pie-negative-or-not-parts": "A pie shows parts of one whole; negative values or values that are not shares of a total cannot be drawn as slices.",
+    "line-on-categories": "A line implies order between neighbouring points; unordered categories have none.",
+    "3d-effect": "Depth distorts the lengths and areas being compared."
+  }
+}

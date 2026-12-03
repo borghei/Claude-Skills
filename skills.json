@@ -1,12 +1,12 @@
 {
   "name": "claude-skills",
-  "description": "The Universal AI Skills Library — 403 production-ready skills across 21 domains. Project Management is the most-used domain (74 skills).",
-  "version": "5.0.1",
+  "description": "The Universal AI Skills Library — 411 production-ready skills across 21 domains. Project Management is the most-used domain (74 skills).",
+  "version": "5.1.0",
   "repository": "https://github.com/borghei/Claude-Skills",
   "website": "https://borghei.github.io/Claude-Skills",
   "author": "borghei",
   "license": "MIT + Commons Clause",
-  "total_skills": 403,
+  "total_skills": 411,
   "updated": "2026-12-03",
   "domains": {
     "business-growth": {
@@ -22,8 +22,8 @@
       "tools": 96
     },
     "data-analytics": {
-      "count": 6,
-      "tools": 24
+      "count": 8,
+      "tools": 35
     },
     "documents": {
       "count": 4,
@@ -50,16 +50,16 @@
       "tools": 15
     },
     "marketing": {
-      "count": 41,
-      "tools": 133
+      "count": 46,
+      "tools": 167
     },
     "personal-productivity": {
       "count": 14,
       "tools": 19
     },
     "product-team": {
-      "count": 14,
-      "tools": 39
+      "count": 15,
+      "tools": 49
     },
     "project-management": {
       "count": 74,
@@ -2326,6 +2326,26 @@
       "has_assets": true
     },
     {
+      "name": "case-study-writer",
+      "description": "Turn customer interview notes and a metrics file into a case-study scaffold, and check a draft so every number traces to evidence. Use when writing a customer story, checking a case study before publishing, or verifying quotes and results.",
+      "path": "marketing/case-study-writer/SKILL.md",
+      "domain": "marketing",
+      "category": "marketing",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT",
+      "tags": [
+        "case-study",
+        "customer-story",
+        "proof",
+        "testimonials",
+        "b2b-marketing"
+      ],
+      "tools": 6,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "cold-email",
       "description": "Write, audit and fix B2B cold email: checks subject lines (unrendered merge tags, nonsense, generic wording, mobile length, spam phrases, caps), audits a full email or raw .eml against CAN-SPAM and the 2024 Gmail/Yahoo bulk-sender rules, diagnoses sequence send data, and returns rewrites built from the user's own text. Use when writing cold outreach, prospecting/SDR emails, checking a draft before it is sent, or fixing an outbound sequence that gets no replies.",
       "path": "marketing/cold-email/SKILL.md",
@@ -2342,6 +2362,27 @@
         "sales-sequences"
       ],
       "tools": 3,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
+      "name": "community-marketing",
+      "description": "Post in Reddit, Discord, Slack and forum communities without removal: check a draft against the community's pasted rules and audit your promotion share and cadence. Use when drafting a community post, after a removal, or before a launch.",
+      "path": "marketing/community-marketing/SKILL.md",
+      "domain": "marketing",
+      "category": "marketing",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT",
+      "tags": [
+        "community",
+        "reddit",
+        "discord",
+        "slack",
+        "self-promotion",
+        "moderation"
+      ],
+      "tools": 6,
       "has_references": true,
       "has_assets": true
     },
@@ -2470,21 +2511,23 @@
     },
     {
       "name": "copywriting",
-      "description": "Write and audit conversion copy for homepages, landing, pricing, feature and product pages: headline formulas, CTA rewrites and objection handling, with tools that quote each weak line and rewrite it from the page's own words. Use when writing page copy, improving headlines, crafting CTAs, or conversion copy.",
+      "description": "Write and audit conversion copy for homepages, landing, pricing and feature pages: headlines, CTAs, objections, plus a review miner that turns customer reviews into a message map. Use when writing page copy or mining reviews.",
       "path": "marketing/copywriting/SKILL.md",
       "domain": "marketing",
       "category": "marketing",
       "subdomain": "",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "license": "MIT",
       "tags": [
         "copywriting",
         "landing-pages",
         "headlines",
         "cta",
-        "conversion"
+        "conversion",
+        "voice-of-customer",
+        "review-mining"
       ],
-      "tools": 4,
+      "tools": 10,
       "has_references": true,
       "has_assets": true
     },
@@ -2586,6 +2629,27 @@
       ],
       "tools": 3,
       "has_references": false,
+      "has_assets": true
+    },
+    {
+      "name": "local-seo",
+      "description": "Audits a local business from your exports: NAP consistency across listings, hours conflicts, primary category, stuffed names, review reply rate and trend. Use when checking a Google Business Profile or citations.",
+      "path": "marketing/local-seo/SKILL.md",
+      "domain": "marketing",
+      "category": "marketing",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT",
+      "tags": [
+        "local-seo",
+        "google-business-profile",
+        "citations",
+        "nap",
+        "reviews",
+        "hours"
+      ],
+      "tools": 6,
+      "has_references": true,
       "has_assets": true
     },
     {
@@ -2728,13 +2792,54 @@
       "has_assets": true
     },
     {
+      "name": "marketplace-listing",
+      "description": "Audit Amazon, Etsy and Shopify listings for limits, keyword coverage, risky claims and title formula. Use when optimising listing SEO, backend keywords, Etsy tags or product titles.",
+      "path": "marketing/marketplace-listing/SKILL.md",
+      "domain": "marketing",
+      "category": "marketing",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT",
+      "tags": [
+        "amazon",
+        "etsy",
+        "shopify",
+        "listing-seo",
+        "product-titles",
+        "keywords"
+      ],
+      "tools": 4,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
+      "name": "newsletter",
+      "description": "Audit a newsletter issue before sending and its performance after: subject, links, unsubscribe, one call to action, then clicks, churn and complaints against your own median. Use when reviewing an issue draft or ESP export.",
+      "path": "marketing/newsletter/SKILL.md",
+      "domain": "marketing",
+      "category": "marketing",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT",
+      "tags": [
+        "newsletter",
+        "email-marketing",
+        "deliverability",
+        "list-growth",
+        "click-rate"
+      ],
+      "tools": 5,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "paid-ads",
       "description": "Plan, check and optimize paid ad campaigns on Google, Meta, LinkedIn, X and TikTok: sizes an audience from the numbers you supply (with the arithmetic shown), checks budget fit, computes CPC/CPA/ROAS against your own targets, and checks ad copy against documented platform specs with rewrites from your own words. Use when running PPC or paid social, sizing a targeting plan, judging a campaign export, or fixing ad copy before launch.",
       "path": "marketing/paid-ads/SKILL.md",
       "domain": "marketing",
       "category": "marketing",
       "subdomain": "",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "license": "MIT",
       "tags": [
         "paid-ads",
@@ -2744,7 +2849,7 @@
         "retargeting",
         "bidding"
       ],
-      "tools": 3,
+      "tools": 4,
       "has_references": true,
       "has_assets": true
     },
@@ -6493,7 +6598,7 @@
     },
     {
       "name": "product-designer",
-      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, and heuristic design critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
+      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, design critique and flow critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
       "path": "product-team/product-designer/SKILL.md",
       "domain": "product-team",
       "category": "product-design",
@@ -6501,6 +6606,8 @@
       "version": "1.0.0",
       "license": "MIT + Commons Clause",
       "tags": [
+        "wireframe-review",
+        "flow-critique",
         "ux",
         "journey-mapping",
         "usability-testing",
@@ -6508,7 +6615,7 @@
         "heuristic-evaluation",
         "design-critique"
       ],
-      "tools": 3,
+      "tools": 4,
       "has_references": true,
       "has_assets": true
     },
@@ -6657,6 +6764,28 @@
       "has_assets": true
     },
     {
+      "name": "ux-writing",
+      "description": "Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.",
+      "path": "product-team/ux-writing/SKILL.md",
+      "domain": "product-team",
+      "category": "product-team",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT + Commons Clause",
+      "tags": [
+        "ux-writing",
+        "microcopy",
+        "error-messages",
+        "localization",
+        "content-design",
+        "terminology",
+        "accessibility"
+      ],
+      "tools": 9,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "analytics-engineer",
       "description": "Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.",
       "path": "data-analytics/analytics-engineer/SKILL.md",
@@ -6678,12 +6807,12 @@
     },
     {
       "name": "business-intelligence",
-      "description": "Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.",
+      "description": "Score KPIs against targets, validate metric definitions, lay out dashboards and review a finished dashboard spec for overload, chart misuse and conflicting definitions. Use when designing, reviewing or automating BI dashboards and KPIs.",
       "path": "data-analytics/business-intelligence/SKILL.md",
       "domain": "data-analytics",
       "category": "data-analytics",
       "subdomain": "",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "license": "MIT + Commons Clause",
       "tags": [
         "bi",
@@ -6692,7 +6821,7 @@
         "reporting",
         "insights"
       ],
-      "tools": 3,
+      "tools": 4,
       "has_references": false,
       "has_assets": true
     },
@@ -6737,6 +6866,26 @@
       "has_assets": true
     },
     {
+      "name": "data-storytelling",
+      "description": "Check that an analysis write-up says what the data says: figures traced to the results file, headline and caveats, chart choices. Use when reviewing a report, dashboard narrative or findings memo before it goes out.",
+      "path": "data-analytics/data-storytelling/SKILL.md",
+      "domain": "data-analytics",
+      "category": "data-analytics",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT + Commons Clause",
+      "tags": [
+        "data-storytelling",
+        "analysis-review",
+        "charts",
+        "reporting",
+        "number-checking"
+      ],
+      "tools": 5,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
       "name": "ml-ops-engineer",
       "description": "MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.",
       "path": "data-analytics/ml-ops-engineer/SKILL.md",
@@ -6773,6 +6922,29 @@
         "experimentation"
       ],
       "tools": 4,
+      "has_references": true,
+      "has_assets": true
+    },
+    {
+      "name": "survey-analyzer",
+      "description": "Analyse survey CSV exports (completion, Wilson intervals, segment cross-tabs, open-text themes) and vet questionnaires. Use when reporting survey results or checking leading, double-barrelled questions.",
+      "path": "data-analytics/survey-analyzer/SKILL.md",
+      "domain": "data-analytics",
+      "category": "data-analytics",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT",
+      "tags": [
+        "survey",
+        "csv",
+        "likert",
+        "top-2-box",
+        "confidence-interval",
+        "cross-tab",
+        "questionnaire",
+        "open-text"
+      ],
+      "tools": 5,
       "has_references": true,
       "has_assets": true
     },

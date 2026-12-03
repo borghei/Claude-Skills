@@ -4,7 +4,7 @@ title: Marketing Skills
 
 # Marketing Skills
 
-**41 skills** with **118+ Python tools** covering content creation, SEO, AEO (Answer Engine Optimization for LLM citation), demand generation, paid advertising, CRO, email marketing, social media, brand strategy, and analytics.
+**46 skills** with **167 Python tools** covering content creation, SEO, AEO (Answer Engine Optimization for LLM citation), demand generation, paid advertising, CRO, email marketing, social media, brand strategy, and analytics.
 
 ## Content & Copywriting
 
@@ -14,11 +14,12 @@ title: Marketing Skills
 | [content-humanizer](https://github.com/borghei/Claude-Skills/blob/main/marketing/content-humanizer/SKILL.md) | Transform AI-generated content into authentic, human-sounding writing | 3 |
 | [content-production](https://github.com/borghei/Claude-Skills/blob/main/marketing/content-production/SKILL.md) | Full content pipeline from blank page to publish-ready piece | 3 |
 | [content-strategy](https://github.com/borghei/Claude-Skills/blob/main/marketing/content-strategy/SKILL.md) | Content pillars, topic clustering, funnel mapping, editorial planning | 3 |
-| [copywriting](https://github.com/borghei/Claude-Skills/blob/main/marketing/copywriting/SKILL.md) | Homepage, landing page, pricing page, and feature page copy with CTA frameworks | 3 |
+| [copywriting](https://github.com/borghei/Claude-Skills/blob/main/marketing/copywriting/SKILL.md) | Homepage, landing page, pricing page, and feature page copy with CTA frameworks; review miner turns customer reviews into a message map | 4 |
 | [copy-editing](https://github.com/borghei/Claude-Skills/blob/main/marketing/copy-editing/SKILL.md) | Seven Sweeps Framework for systematic copy editing passes | 3 |
 | [marketing-context](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-context/SKILL.md) | Foundational marketing context -- positioning, ICP, competitive landscape, brand voice | 3 |
 | [marketing-ideas](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-ideas/SKILL.md) | Library of 139+ proven marketing strategies organized by category and budget | 3 |
 | [marketing-psychology](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-psychology/SKILL.md) | 70+ behavioral psychology mental models applied to marketing | 3 |
+| [case-study-writer](https://github.com/borghei/Claude-Skills/blob/main/marketing/case-study-writer/SKILL.md) | Case-study scaffold from interview notes and metrics; proof checker that traces every number and quote in a draft to evidence | 2 |
 
 ## SEO
 
@@ -32,12 +33,14 @@ title: Marketing Skills
 | [schema-markup](https://github.com/borghei/Claude-Skills/blob/main/marketing/schema-markup/SKILL.md) | JSON-LD for 20+ schema types, rich snippets, Knowledge Graph optimization | 3 |
 | [site-architecture](https://github.com/borghei/Claude-Skills/blob/main/marketing/site-architecture/SKILL.md) | URL hierarchy, internal linking strategy, navigation design, silo structure | 3 |
 | [app-store-optimization](https://github.com/borghei/Claude-Skills/blob/main/marketing/app-store-optimization/SKILL.md) | ASO for Apple App Store and Google Play -- keywords, ratings, metadata | 8 |
+| [local-seo](https://github.com/borghei/Claude-Skills/blob/main/marketing/local-seo/SKILL.md) | Local business audit from your exports: NAP consistency across listings, hours conflicts, primary category, review reply rate and trend | 3 |
+| [marketplace-listing](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketplace-listing/SKILL.md) | Amazon, Etsy and Shopify listing audit: limits, keyword coverage, risky claims, title formula | 1 |
 
 ## Advertising & Demand Gen
 
 | Skill | Description | Tools |
 |---|---|:---:|
-| [paid-ads](https://github.com/borghei/Claude-Skills/blob/main/marketing/paid-ads/SKILL.md) | Google Ads, Meta, LinkedIn, Twitter/X, TikTok campaign management | 3 |
+| [paid-ads](https://github.com/borghei/Claude-Skills/blob/main/marketing/paid-ads/SKILL.md) | Google Ads, Meta, LinkedIn, Twitter/X, TikTok campaign management; LinkedIn Ads checker for limits, audience minimum and format fit | 4 |
 | [conversational-ads](https://github.com/borghei/Claude-Skills/blob/main/marketing/conversational-ads/SKILL.md) | Ads in ChatGPT, Google AI Overviews / AI Mode and Copilot -- placement mix, holdout tests, copy linting | 2 |
 | [ad-creative](https://github.com/borghei/Claude-Skills/blob/main/marketing/ad-creative/SKILL.md) | Platform-specific ad creative with A/B testing frameworks | 3 |
 | [marketing-demand-acquisition](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-demand-acquisition/SKILL.md) | Multi-channel demand gen, paid media optimization, partnership programs | 1 |
@@ -52,6 +55,7 @@ title: Marketing Skills
 | [email-sequence](https://github.com/borghei/Claude-Skills/blob/main/marketing/email-sequence/SKILL.md) | Welcome, nurture, re-engagement, trial expiration, and sales sequences | 3 |
 | [email-template-builder](https://github.com/borghei/Claude-Skills/blob/main/marketing/email-template-builder/SKILL.md) | React Email or MJML templates with dark mode, i18n, spam score optimization | 3 |
 | [cold-email](https://github.com/borghei/Claude-Skills/blob/main/marketing/cold-email/SKILL.md) | B2B cold email outreach sequences with deliverability setup | 3 |
+| [newsletter](https://github.com/borghei/Claude-Skills/blob/main/marketing/newsletter/SKILL.md) | Newsletter issue check before sending (subject, links, unsubscribe, one call to action) and performance against your own median | 2 |
 
 ## Social Media
 
@@ -62,6 +66,7 @@ title: Marketing Skills
 | [social-media-analyzer](https://github.com/borghei/Claude-Skills/blob/main/marketing/social-media-analyzer/SKILL.md) | Engagement rate, ROI, and benchmark analysis across platforms | 2 |
 | [video-content-strategist](https://github.com/borghei/Claude-Skills/blob/main/marketing/video-content-strategist/SKILL.md) | Video content calendars, thumbnail analysis, metadata optimization | 3 |
 | [x-twitter-growth](https://github.com/borghei/Claude-Skills/blob/main/marketing/x-twitter-growth/SKILL.md) | X/Twitter growth -- tweet performance analysis, thread structuring | 3 |
+| [community-marketing](https://github.com/borghei/Claude-Skills/blob/main/marketing/community-marketing/SKILL.md) | Checks a post against a community's pasted rules and audits promotion share and cadence for Reddit, Discord, Slack and forums | 2 |
 
 ## Analytics & Brand
 

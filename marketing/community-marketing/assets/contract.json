@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "library": ["scripts/community_cli.py", "scripts/rule_matcher.py", "scripts/draft_generic.py", "scripts/draft_text.py"],
+  "runs": [
+    {"tool": "scripts/draft_checker.py", "args": ["assets/sample_draft.md", "--rules", "assets/sample_rules.txt"], "exit": 0},
+    {"tool": "scripts/draft_checker.py", "args": ["assets/sample_draft.md", "--rules", "assets/sample_rules.json", "--platform", "reddit"], "exit": 0},
+    {"tool": "scripts/draft_checker.py", "args": ["assets/flawed_draft.md", "--rules", "assets/sample_rules.txt", "--own-domain", "brightleaf.example"], "exit": 1},
+    {"tool": "scripts/draft_checker.py", "args": ["assets/malformed_draft.md", "--rules", "assets/sample_rules.txt"], "exit": 2},
+    {"tool": "scripts/draft_checker.py", "args": ["assets/sample_draft.md", "--rules", "assets/malformed_rules.json"], "exit": 2},
+    {"tool": "scripts/draft_checker.py", "args": ["assets/flawed_draft.md", "--rules", "assets/sample_rules.txt", "--own-domain", "brightleaf.example", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/account_history.py", "args": ["assets/sample_history.csv"], "exit": 0},
+    {"tool": "scripts/account_history.py", "args": ["assets/flawed_history.csv"], "exit": 1},
+    {"tool": "scripts/account_history.py", "args": ["assets/malformed_history.csv"], "exit": 2},
+    {"tool": "scripts/account_history.py", "args": ["assets/flawed_history.csv", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

@@ -1,0 +1,4 @@
+{"charts": [
+  {"id": "revenue-by-region", "type": "bar", "x": "region", "y": "revenue", "y_axis": {"min": 0}},
+  {"id": "orders-vs-revenue", "type": "scatter", "x": "orders", "y": "revenue"}
+]}

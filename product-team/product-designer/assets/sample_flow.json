@@ -1,0 +1,22 @@
+{
+  "name": "Book a studio session (sound)",
+  "main_task": {"start": "browse", "goal": "booked"},
+  "screens": [
+    {"id": "browse", "purpose": "Pick a studio and a time slot",
+     "elements": [{"type": "button", "label": "Choose slot", "target": "details", "primary": true},
+                  {"type": "icon", "label": "Account", "target": "exit"}]},
+    {"id": "details", "purpose": "Enter the contact details for the booking",
+     "elements": [{"type": "back", "label": "Back", "target": "back"},
+                  {"type": "field", "label": "Name"}, {"type": "field", "label": "Email"},
+                  {"type": "button", "label": "Review booking", "target": "review", "primary": true}]},
+    {"id": "review", "purpose": "Check the booking before confirming",
+     "elements": [{"type": "back", "label": "Back", "target": "back"},
+                  {"type": "button", "label": "Confirm booking", "target": "booked", "primary": true},
+                  {"type": "button", "label": "Cancel booking", "target": "confirm_cancel"}]},
+    {"id": "confirm_cancel", "kind": "confirm", "purpose": "Confirm that the draft booking will be discarded",
+     "elements": [{"type": "back", "label": "Keep booking", "target": "back"},
+                  {"type": "button", "label": "Discard", "target": "browse", "primary": true}]},
+    {"id": "booked", "purpose": "Show the booking reference", "terminal": true,
+     "elements": [{"type": "button", "label": "Done", "target": "exit", "primary": true}]}
+  ]
+}

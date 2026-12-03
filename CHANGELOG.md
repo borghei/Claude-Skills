@@ -5,6 +5,30 @@ All notable changes to the Claude Skills Library will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-03
+
+### Added
+
+- 8 skills, chosen from the pages people visit most (marketing, design and data), each meeting the output standard with sound / flawed / malformed samples and a contract:
+  - `product-team/ux-writing`: audits interface copy in HTML, JSX, Vue or a strings file. Flags vague buttons and links, errors that blame the user or give no next step, empty states with no action, placeholders used as labels, glossary clashes and strings that will overflow after translation, with a rewrite for each.
+  - `marketing/case-study-writer`: builds a case study from interview notes and a metrics file, and checks a draft so every number traces to your data, every result has a baseline and a timeframe, and every quote is attributed.
+  - `marketing/local-seo`: checks name, address and phone consistency across your listings export, Google Business Profile fields and hours, and review reply rate and speed.
+  - `marketing/newsletter`: checks an issue (subject, preheader, links, call to action, unsubscribe) and reads your email platform export against your own trailing median, with clicks as the main signal.
+  - `marketing/community-marketing`: checks a Reddit, Discord, Slack or forum post against the community's own rules, self-promotion share and value-before-ask, and reads your posting history. Nothing is posted or fetched.
+  - `marketing/marketplace-listing`: checks Amazon, Etsy and Shopify listings against field limits, keyword coverage and risky claims, and writes a revised title and keyword field from your own inputs.
+  - `data-analytics/data-storytelling`: checks that every number in a write-up matches the data, that the headline states the finding, that causal language is earned and small samples are flagged, and recommends chart types from the data's shape.
+  - `data-analytics/survey-analyzer`: analyses a survey export (response and completion rates, rating distributions with confidence intervals, cross-tabs with small-cell warnings, open-text themes) and checks the questionnaire for leading, double-barrelled and unbalanced questions.
+- New tools in 4 existing skills:
+  - `paid-ads`: LinkedIn Ads checker (ad text limits, audience minimum, objective and format fit, performance against your own baseline).
+  - `business-intelligence`: dashboard reviewer (KPI overload, metrics with no definition or target, missing comparisons, chart misuse).
+  - `product-designer`: flow and wireframe critique (dead ends, no way back, competing primary actions, step and field budgets, unconfirmed destructive actions).
+  - `copywriting`: review mining that turns a reviews export into a message map of customers' own words, with quoted evidence.
+
+### Changed
+
+- Four agents now run the new skills and tools: `cs-data-analyst` (data-storytelling, survey-analyzer, dashboard reviewer), `cs-content-strategist` (case-study-writer, newsletter, review mining), `cs-growth-marketer` (local-seo, marketplace-listing, community-marketing, LinkedIn Ads checker) and `cs-design-lead` (ux-writing, flow critique).
+- The docs home page shows the current agent and per-domain counts (16 agents; marketing 46, product 15, data and HR 12).
+
 ## [5.0.1] - 2026-12-03
 
 ### Fixed

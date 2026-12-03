@@ -1,6 +1,6 @@
 # Skills Reference
 
-Complete reference for **403 skills across 21 domains**. Each skill is a self-contained package with documentation (`SKILL.md`), Python CLI tools (`scripts/`), knowledge bases (`references/`), and user templates (`assets/`).
+Complete reference for **411 skills across 21 domains**. Each skill is a self-contained package with documentation (`SKILL.md`), Python CLI tools (`scripts/`), knowledge bases (`references/`), and user templates (`assets/`).
 
 > **Note:** The per-domain tables below are the canonical listing and are generated against `cli/skills.json`. The dated *Additions* sections that follow are a historical changelog — the skills they mention also appear in their domain table.
 
@@ -343,7 +343,7 @@ Strategic decision-making for executive leadership.
 | [general-counsel-advisor](https://github.com/borghei/Claude-Skills/blob/main/c-level-advisor/general-counsel-advisor/SKILL.md) | Legal risk register, contract portfolio analysis, regulatory calendar | 3 |
 | [vpe-advisor](https://github.com/borghei/Claude-Skills/blob/main/c-level-advisor/vpe-advisor/SKILL.md) | Engineering org health, DORA/DevEx dashboards, capacity planning | 3 |
 
-## Marketing (41)
+## Marketing (46)
 
 Data-driven marketing with Python automation tools.
 
@@ -366,14 +366,14 @@ Data-driven marketing with Python automation tools.
 | [content-humanizer](https://github.com/borghei/Claude-Skills/blob/main/marketing/content-humanizer/SKILL.md) | Natural writing patterns, AI detection avoidance, authenticity | - |
 | [content-production](https://github.com/borghei/Claude-Skills/blob/main/marketing/content-production/SKILL.md) | Content ops, editorial calendar, workflow management | - |
 | [content-strategy](https://github.com/borghei/Claude-Skills/blob/main/marketing/content-strategy/SKILL.md) | Content pillars, audience research, funnel mapping | - |
-| [copywriting](https://github.com/borghei/Claude-Skills/blob/main/marketing/copywriting/SKILL.md) | Persuasive writing, PAS, AIDA, BAB frameworks | - |
+| [copywriting](https://github.com/borghei/Claude-Skills/blob/main/marketing/copywriting/SKILL.md) | Persuasive writing, PAS, AIDA, BAB frameworks, review mining into a message map | - |
 | [copy-editing](https://github.com/borghei/Claude-Skills/blob/main/marketing/copy-editing/SKILL.md) | Style consistency, grammar, editorial standards | - |
 | [landing-page-generator](https://github.com/borghei/Claude-Skills/blob/main/marketing/landing-page-generator/SKILL.md) | Landing page design, conversion optimization, CTA strategy | - |
 | [marketing-context](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-context/SKILL.md) | Market research, customer insights, positioning context | - |
 | [marketing-ideas](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-ideas/SKILL.md) | Campaign ideation, creative brainstorming, trend analysis | - |
 | [marketing-ops](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-ops/SKILL.md) | Marketing automation, MarTech stack, data management | - |
 | [marketing-psychology](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketing-psychology/SKILL.md) | Behavioral psychology, cognitive biases, persuasion | - |
-| [paid-ads](https://github.com/borghei/Claude-Skills/blob/main/marketing/paid-ads/SKILL.md) | PPC campaigns, Google/Meta/LinkedIn Ads, budget optimization | - |
+| [paid-ads](https://github.com/borghei/Claude-Skills/blob/main/marketing/paid-ads/SKILL.md) | PPC campaigns, Google/Meta/LinkedIn Ads, budget optimization, LinkedIn Ads checker | - |
 | [social-content](https://github.com/borghei/Claude-Skills/blob/main/marketing/social-content/SKILL.md) | Social media content creation, platform-specific formats | - |
 | [programmatic-seo](https://github.com/borghei/Claude-Skills/blob/main/marketing/programmatic-seo/SKILL.md) | Programmatic page generation, template-based SEO at scale | - |
 | [schema-markup](https://github.com/borghei/Claude-Skills/blob/main/marketing/schema-markup/SKILL.md) | Structured data, JSON-LD, rich snippets, Knowledge Graph | - |
@@ -390,8 +390,13 @@ Data-driven marketing with Python automation tools.
 | [x-twitter-growth](https://github.com/borghei/Claude-Skills/blob/main/marketing/x-twitter-growth/SKILL.md) | Tweet analysis, thread building, posting schedule, follower growth | 3 |
 | [ai-content-disclosure](https://github.com/borghei/Claude-Skills/blob/main/marketing/ai-content-disclosure/SKILL.md) ★ NEW | AI-content and review disclosure checks: EU AI Act Art. 50, FTC reviews rule, platform AI labels | 2 |
 | [conversational-ads](https://github.com/borghei/Claude-Skills/blob/main/marketing/conversational-ads/SKILL.md) ★ NEW | Ads in ChatGPT, Google AI Overviews / AI Mode and Copilot: placement mix, holdout tests, copy linting | 2 |
+| [case-study-writer](https://github.com/borghei/Claude-Skills/blob/main/marketing/case-study-writer/SKILL.md) | Case-study scaffold from interview notes and metrics; proof checker that traces every number and quote in a draft to evidence | 2 |
+| [local-seo](https://github.com/borghei/Claude-Skills/blob/main/marketing/local-seo/SKILL.md) | Local business audit from your exports: NAP consistency across listings, hours conflicts, primary category, review reply rate and trend | 3 |
+| [newsletter](https://github.com/borghei/Claude-Skills/blob/main/marketing/newsletter/SKILL.md) | Newsletter issue check before sending (subject, links, unsubscribe, one call to action) and performance against your own median | 2 |
+| [community-marketing](https://github.com/borghei/Claude-Skills/blob/main/marketing/community-marketing/SKILL.md) | Checks a post against a community's pasted rules and audits promotion share and cadence for Reddit, Discord, Slack and forums | 2 |
+| [marketplace-listing](https://github.com/borghei/Claude-Skills/blob/main/marketing/marketplace-listing/SKILL.md) | Amazon, Etsy and Shopify listing audit: limits, keyword coverage, risky claims, title formula | 1 |
 
-## Product Team (14)
+## Product Team (15)
 
 User-centered product development with automation tools.
 
@@ -403,7 +408,7 @@ User-centered product development with automation tools.
 | [product-strategist](https://github.com/borghei/Claude-Skills/blob/main/product-team/product-strategist/SKILL.md) | OKR cascade, market analysis, vision setting | 1 |
 | [ui-design-system](https://github.com/borghei/Claude-Skills/blob/main/product-team/ui-design-system/SKILL.md) | Design tokens and component specs from a chosen brand colour, with a WCAG check of every text pair | 2 |
 | [ux-researcher-designer](https://github.com/borghei/Claude-Skills/blob/main/product-team/ux-researcher-designer/SKILL.md) | Personas, journey mapping, usability research | 1 |
-| [product-designer](https://github.com/borghei/Claude-Skills/blob/main/product-team/product-designer/SKILL.md) | Journey maps, SUS usability scoring and heuristic design critique that gate on real findings | 3 |
+| [product-designer](https://github.com/borghei/Claude-Skills/blob/main/product-team/product-designer/SKILL.md) | Journey maps, SUS usability scoring and heuristic design critique and wireframe flow critique that gate on real findings | 4 |
 | [design-system-lead](https://github.com/borghei/Claude-Skills/blob/main/product-team/design-system-lead/SKILL.md) | Design tokens, component libraries, documentation | - |
 | [ab-test-setup](https://github.com/borghei/Claude-Skills/blob/main/product-team/ab-test-setup/SKILL.md) | A/B testing design, statistical significance, feature flags | - |
 | [product-analytics](https://github.com/borghei/Claude-Skills/blob/main/product-team/product-analytics/SKILL.md) | Metric tree designer, event taxonomy auditor, retention cohorts | 3 |
@@ -411,6 +416,7 @@ User-centered product development with automation tools.
 | [research-summarizer](https://github.com/borghei/Claude-Skills/blob/main/product-team/research-summarizer/SKILL.md) | Synthesis organizer, insight quality scoring, findings briefs | 3 |
 | [spec-to-repo](https://github.com/borghei/Claude-Skills/blob/main/product-team/spec-to-repo/SKILL.md) | PRD-to-tickets decomposition, branch naming, PR scope analysis | 3 |
 | [roadmap-communicator](https://github.com/borghei/Claude-Skills/blob/main/product-team/roadmap-communicator/SKILL.md) | Audience translation, confidence bands, roadmap diff reporting | 3 |
+| [ux-writing](https://github.com/borghei/Claude-Skills/blob/main/product-team/ux-writing/SKILL.md) | Interface microcopy audit of HTML, JSX/TSX, Vue and strings files, and a voice sheet built from your glossary | 2 |
 
 ## Project Management (70) ★ most-visited domain
 
@@ -622,7 +628,7 @@ Financial analysis and valuation.
 | [saas-metrics-coach](https://github.com/borghei/Claude-Skills/blob/main/finance/saas-metrics-coach/SKILL.md) | MRR, churn, cohort retention, LTV/CAC, unit economics | 3 |
 | [business-investment-advisor](https://github.com/borghei/Claude-Skills/blob/main/finance/business-investment-advisor/SKILL.md) | Investment screening, portfolio analysis, due diligence, ROI | 3 |
 
-## Data & Analytics (6)
+## Data & Analytics (8)
 
 Data-driven insights and ML operations.
 
@@ -630,10 +636,12 @@ Data-driven insights and ML operations.
 |-------|-------------|-------|
 | [data-analyst](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/data-analyst/SKILL.md) | SQL, visualization, statistical analysis, reporting | - |
 | [data-scientist](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/data-scientist/SKILL.md) | ML modeling, experimentation, statistical inference | - |
-| [business-intelligence](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/business-intelligence/SKILL.md) | Dashboard design, KPI development, data storytelling | - |
+| [business-intelligence](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/business-intelligence/SKILL.md) | Dashboard design, KPI development, dashboard spec review | - |
 | [analytics-engineer](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/analytics-engineer/SKILL.md) | dbt, data modeling, transformation, semantic layer | 4 |
 | [ml-ops-engineer](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/ml-ops-engineer/SKILL.md) | Model deployment, monitoring, feature stores, pipelines | - |
 | [statistical-analyst](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/statistical-analyst/SKILL.md) | Test selection, assumption checks, power planning, effect sizes | 4 |
+| [data-storytelling](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/data-storytelling/SKILL.md) | Checks an analysis write-up against its results file: figures traced, headline and caveats, chart choices | 3 |
+| [survey-analyzer](https://github.com/borghei/Claude-Skills/blob/main/data-analytics/survey-analyzer/SKILL.md) | Survey CSV analysis (completion, Wilson intervals, segment cross-tabs, open-text themes) and questionnaire vetting | 2 |
 
 ## Sales & Success (5)
 

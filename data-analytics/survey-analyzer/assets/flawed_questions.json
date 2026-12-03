@@ -1,0 +1,93 @@
+{
+  "questions": [
+    {
+      "id": "q1",
+      "text": "Don't you agree that our instructors are amazing?",
+      "type": "likert",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": [
+          "Strongly agree",
+          "Agree",
+          "Somewhat agree",
+          "Neutral",
+          "Disagree"
+        ]
+      }
+    },
+    {
+      "id": "q2",
+      "text": "How satisfied are you with the price and quality of the plans?",
+      "type": "likert",
+      "scale": 5
+    },
+    {
+      "id": "q3",
+      "text": "Which of these facilities have you used?",
+      "type": "multi",
+      "options": [
+        "Showers",
+        "Lockers",
+        "Towels",
+        "Parking"
+      ]
+    },
+    {
+      "id": "q4",
+      "text": "How old are you?",
+      "type": "single",
+      "options": [
+        "18-25",
+        "25-34",
+        "35-44",
+        "50+"
+      ]
+    },
+    {
+      "id": "q5",
+      "text": "How many classes do you take per week?",
+      "type": "single",
+      "options": [
+        "Under 2",
+        "2-4",
+        "5-7"
+      ]
+    },
+    {
+      "id": "q6",
+      "text": "Would you rejoin next year?",
+      "type": "likert",
+      "scale": {
+        "min": 1,
+        "max": 2,
+        "labels": [
+          "No",
+          "Yes"
+        ]
+      }
+    },
+    {
+      "id": "q7",
+      "text": "Rate the front desk",
+      "type": "rating"
+    },
+    {
+      "id": "q8",
+      "text": "How do you rate the equipment?",
+      "type": "single",
+      "options": [
+        "Excellent",
+        "Very good",
+        "Good",
+        "Fair",
+        "Poor"
+      ]
+    },
+    {
+      "id": "q1",
+      "text": "What is your favourite class?",
+      "type": "open"
+    }
+  ]
+}

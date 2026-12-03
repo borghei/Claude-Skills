@@ -1,0 +1,21 @@
+{
+  "signin": {
+    "title": "Sign in to your workspace",
+    "email": {"label": "Email address", "placeholder": "name@example.com"},
+    "submit": "Sign in",
+    "forgot_link": "Reset your password"
+  },
+  "errors": {
+    "save_failed": "We couldn't save your changes. Check your connection and try again.",
+    "email_invalid": "Enter an email address in the format name@example.com.",
+    "card_declined": "This card was declined. Use another payment method or contact your bank."
+  },
+  "empty": {
+    "clients": {"title": "No clients yet", "cta": "Add client"}
+  },
+  "confirm_delete": {
+    "message": "Delete this client? This cannot be undone.",
+    "ok": "Delete client",
+    "cancel": "Keep client"
+  }
+}
