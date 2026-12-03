@@ -5,6 +5,12 @@ All notable changes to the Claude Skills Library will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.1] - 2026-12-03
+
+### Fixed
+
+- The sample audit logs for `secrets-vault-manager` and the sample trace for `security-audit` were left out of 5.0.0 by the `*.log` ignore rule, so those two skills failed their own sample runs on a fresh install. Sample logs under `assets/` are now tracked.
+
 ## [5.0.0] - 2026-12-03
 
 ### Changed
