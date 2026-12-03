@@ -964,5 +964,5 @@ See `.codex/skills-index.json` for the complete manifest with descriptions.
 ---
 
 **Last Updated:** December 2026
-**Skills Version:** 5.0.0 (403 production skills, 1,044 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 6 CI/CD workflows)
+**Skills Version:** 5.0.1 (403 production skills, 1,044 Python tools, 16 agents, 26 slash commands, 21 compound sub-skills, 6 CI/CD workflows)
 **Universal Installer:** [Agent Skills CLI](https://github.com/Karanjot786/agent-skills-cli)

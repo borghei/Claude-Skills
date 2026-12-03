@@ -8,6 +8,10 @@ For the complete version history and release notes, see [CHANGELOG.md](https://g
 
 ## Current Version
 
+**v5.0.1** (December 2026)
+
+- Sample audit logs for `secrets-vault-manager` and `security-audit` ship again, so both skills pass their sample runs on a fresh install
+
 **v5.0.0** (December 2026)
 
 - All 403 skills meet one output standard: a verdict, exit codes 0/1/2, findings that quote your input with a fix each, missing data reported as missing, and a sound/flawed/malformed sample set replayed by `skill_contract_check.py`

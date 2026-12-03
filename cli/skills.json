@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-03T10:38:22+00:00",
+  "generated_at": "2026-12-03T10:42:06+00:00",
   "skill_count": 403,
   "domain_count": 21,
   "skills": [
@@ -3162,8 +3162,11 @@
       "files": [
         "SKILL.md",
         "assets/contract.json",
+        "assets/malformed_audit.log",
         "assets/malformed_inventory.json",
         "assets/rotation_policy.json",
+        "assets/sample_audit_flawed.log",
+        "assets/sample_audit_sound.log",
         "assets/sample_inventory_flawed.json",
         "assets/sample_inventory_sound.json",
         "references/secrets-management-guide.md",
@@ -3171,7 +3174,7 @@
         "scripts/rotation_planner.py",
         "scripts/vault_config_generator.py"
       ],
-      "size_bytes": 64183,
+      "size_bytes": 71644,
       "tools_count": 3,
       "has_scripts": true,
       "has_references": true,
@@ -3215,6 +3218,7 @@
         "assets/sample_findings.json",
         "assets/sample_run/agents/hunter-01/evidence/refund_cross_tenant.txt",
         "assets/sample_run/agents/hunter-03/scratch/result.txt",
+        "assets/sample_run/agents/hunter-03/scratch/trace.log",
         "assets/sample_run/coverage-ledger.json",
         "assets/sample_run/findings.json",
         "assets/sample_run/run-metadata.json",
@@ -3241,7 +3245,7 @@
         "scripts/validate_coverage_ledger.py",
         "scripts/validate_findings.py"
       ],
-      "size_bytes": 277411,
+      "size_bytes": 277451,
       "tools_count": 6,
       "has_scripts": true,
       "has_references": true,

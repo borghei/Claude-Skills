@@ -25,6 +25,8 @@ node_modules/
 
 # Misc
 *.log
+# Skill sample inputs are data, not runtime logs
+!**/assets/**/*.log
 *.tmp
 *.bak
 *.zip
