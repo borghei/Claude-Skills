@@ -1,0 +1,122 @@
+{
+  "questions": [
+    {
+      "id": "overall",
+      "text": "Overall, how satisfied are you with Fernwood Studio?",
+      "type": "likert",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": [
+          "Very dissatisfied",
+          "Dissatisfied",
+          "Neither satisfied nor dissatisfied",
+          "Satisfied",
+          "Very satisfied"
+        ]
+      }
+    },
+    {
+      "id": "staff",
+      "text": "How satisfied are you with the instructors?",
+      "type": "likert",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": [
+          "Very dissatisfied",
+          "Dissatisfied",
+          "Neither satisfied nor dissatisfied",
+          "Satisfied",
+          "Very satisfied"
+        ]
+      }
+    },
+    {
+      "id": "cleanliness",
+      "text": "How would you rate the cleanliness of the studio?",
+      "type": "likert",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": [
+          "Very poor",
+          "Poor",
+          "Fair",
+          "Good",
+          "Very good"
+        ]
+      }
+    },
+    {
+      "id": "value",
+      "text": "How would you rate the value of your membership?",
+      "type": "likert",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": [
+          "Very poor",
+          "Poor",
+          "Fair",
+          "Good",
+          "Very good"
+        ]
+      }
+    },
+    {
+      "id": "recommend",
+      "text": "How likely are you to recommend Fernwood Studio to a friend?",
+      "type": "likert",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": [
+          "Very unlikely",
+          "Unlikely",
+          "Neither likely nor unlikely",
+          "Likely",
+          "Very likely"
+        ]
+      }
+    },
+    {
+      "id": "visits",
+      "text": "On average, how many times a week do you visit?",
+      "type": "numeric",
+      "scale": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "found_via",
+      "text": "How did you first hear about Fernwood Studio?",
+      "type": "single",
+      "options": [
+        "A friend",
+        "Online search",
+        "Social media",
+        "Walked past",
+        "Other"
+      ]
+    },
+    {
+      "id": "classes",
+      "text": "Which classes have you taken in the last month?",
+      "type": "multi",
+      "options": [
+        "Yoga",
+        "Spin",
+        "Strength",
+        "Pilates",
+        "None of these"
+      ]
+    },
+    {
+      "id": "comments",
+      "text": "What is the one thing we should change?",
+      "type": "open"
+    }
+  ]
+}

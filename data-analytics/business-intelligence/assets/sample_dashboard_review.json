@@ -1,0 +1,12 @@
+{
+  "title": "Regional Sales Weekly",
+  "audience": "Regional sales managers at Northwind Outfitters",
+  "decision": "Decide each Monday which regions get extra pipeline coverage",
+  "refresh": "daily 06:00",
+  "tiles": [
+    {"metric": "Net Revenue", "definition": "SUM(invoice_amount) - SUM(refunds), booked month", "chart_type": "line", "has_target": true, "comparison_period": "vs prior month", "filters": ["region"]},
+    {"metric": "Win Rate", "definition": "closed_won / (closed_won + closed_lost), by close date", "chart_type": "bar", "axis_starts_at_zero": true, "has_target": true, "comparison_period": "vs prior quarter", "filters": ["region"]},
+    {"metric": "Pipeline Coverage", "definition": "open pipeline value / remaining quota", "chart_type": "bullet", "has_target": true, "comparison_period": "vs target", "filters": ["region"]},
+    {"metric": "Revenue Mix", "definition": "net revenue share by product line", "chart_type": "donut", "slices": 4, "has_target": true, "comparison_period": "vs prior month", "filters": ["region"]}
+  ]
+}

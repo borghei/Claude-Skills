@@ -1,0 +1,264 @@
+{
+  "_note": "Figures checked against LinkedIn's own help pages on 2026-12-03 (see 'verification' for the URL behind each figure). LinkedIn changes them: recheck before a large launch. Any value can be overridden with --limits FILE (same shape, partial files allowed).",
+  "source": "LinkedIn Help Center (linkedin.com/help/lms) and LinkedIn Marketing Solutions (business.linkedin.com), checked 2026-12-03",
+  "text_limits": {
+    "single_image": {
+      "intro_text": {
+        "max": 3000,
+        "recommended": 150
+      },
+      "headline": {
+        "max": 200,
+        "recommended": 70
+      },
+      "description": {
+        "max": 300,
+        "recommended": 100
+      }
+    },
+    "video": {
+      "intro_text": {
+        "max": 3000,
+        "recommended": 150
+      },
+      "headline": {
+        "max": 200,
+        "recommended": 70
+      }
+    },
+    "carousel": {
+      "intro_text": {
+        "max": 255,
+        "recommended": 150
+      },
+      "headline": {
+        "max": 45,
+        "recommended": 45
+      }
+    },
+    "document": {
+      "intro_text": {
+        "max": 3000,
+        "recommended": 150
+      },
+      "headline": {
+        "max": 200,
+        "recommended": 70
+      }
+    },
+    "text_ad": {
+      "headline": {
+        "max": 25,
+        "recommended": 25
+      },
+      "description": {
+        "max": 75,
+        "recommended": 75
+      }
+    },
+    "message": {
+      "intro_text": {
+        "max": 1500,
+        "recommended": 500
+      },
+      "headline": {
+        "max": 60,
+        "recommended": 60
+      }
+    },
+    "conversation": {
+      "intro_text": {
+        "max": 8000,
+        "recommended": 500
+      }
+    }
+  },
+  "cta_buttons": {
+    "_note": "The 10 labels on LinkedIn's single image ads specs page. The Campaign Manager dropdown varies by objective and format (message ads allow 20-character custom CTA text, conversation ads up to 5 buttons of 25 characters); verify there.",
+    "values": [
+      "Apply",
+      "Download",
+      "View Quote",
+      "Learn More",
+      "Sign Up",
+      "Subscribe",
+      "Register",
+      "Join",
+      "Attend",
+      "Request Demo"
+    ]
+  },
+  "audience": {
+    "min_members": 300,
+    "min_members_source": "LinkedIn Help Center: 'The minimum audience size required to run an ad campaign is 300 members.'",
+    "recommended_min_members": 50000,
+    "recommended_note": "LinkedIn's own suggestion on the same help page: 'a minimum audience size of 50,000 members to drive results'. A suggestion, not a rule; configurable."
+  },
+  "budget": {
+    "min_daily": 10,
+    "min_daily_source": "LinkedIn Marketing Solutions: 'The minimum daily budget amount required to start on LinkedIn is $10 USD, for any ad format.' (Dynamic Group Budget needs $30 USD per campaign per day.) Figure is USD; other currencies not checked."
+  },
+  "objective_formats": {
+    "_note": "Per LinkedIn's 'Ad formats for objective-based advertising' help page (a422880), checked 2026-12-03. thought_leader and article ads are listed there under brand awareness, engagement and (article) lead generation. An objective or format missing here is reported as not checked, never as a mismatch.",
+    "brand_awareness": [
+      "single_image",
+      "carousel",
+      "video",
+      "event",
+      "text_ad",
+      "spotlight",
+      "follower",
+      "document",
+      "article",
+      "thought_leader",
+      "conversation"
+    ],
+    "website_visits": [
+      "single_image",
+      "carousel",
+      "video",
+      "event",
+      "text_ad",
+      "spotlight",
+      "message",
+      "conversation",
+      "document"
+    ],
+    "engagement": [
+      "single_image",
+      "carousel",
+      "video",
+      "event",
+      "follower",
+      "document",
+      "article",
+      "thought_leader",
+      "conversation"
+    ],
+    "video_views": [
+      "video"
+    ],
+    "lead_generation": [
+      "single_image",
+      "carousel",
+      "video",
+      "event",
+      "message",
+      "conversation",
+      "document",
+      "article"
+    ],
+    "website_conversions": [
+      "single_image",
+      "carousel",
+      "video",
+      "event",
+      "text_ad",
+      "message",
+      "spotlight",
+      "document",
+      "conversation"
+    ],
+    "job_applicants": [
+      "single_job",
+      "jobs",
+      "single_image",
+      "spotlight"
+    ]
+  },
+  "objective_aliases": {
+    "awareness": "brand_awareness",
+    "brand awareness": "brand_awareness",
+    "traffic": "website_visits",
+    "website visits": "website_visits",
+    "video views": "video_views",
+    "lead generation": "lead_generation",
+    "lead gen": "lead_generation",
+    "leads": "lead_generation",
+    "website conversions": "website_conversions",
+    "conversions": "website_conversions",
+    "job applicants": "job_applicants"
+  },
+  "format_aliases": {
+    "single image": "single_image",
+    "image": "single_image",
+    "single image ad": "single_image",
+    "text ad": "text_ad",
+    "text": "text_ad",
+    "message ad": "message",
+    "message ads": "message",
+    "inmail": "message",
+    "conversation ad": "conversation",
+    "conversation ads": "conversation",
+    "document ad": "document",
+    "video ad": "video",
+    "carousel ad": "carousel"
+  },
+  "performance": {
+    "_note": "internal heuristics, not LinkedIn rules; all compared with the user's own baseline",
+    "worse_than_baseline_pct": 25,
+    "frequency_ceiling": 5,
+    "min_clicks_to_judge": 100,
+    "min_impressions_to_judge": 5000
+  },
+  "verification": {
+    "checked": "2026-12-03",
+    "items": [
+      {
+        "figure": "single_image intro 3000 max / 150 recommended; headline 200 / 70; description 300 / 100",
+        "url": "https://www.linkedin.com/help/lms/answer/a426534",
+        "status": "verified (description limit may vary on LinkedIn Audience Network)"
+      },
+      {
+        "figure": "video intro 3000 / 150; headline 200 / 70",
+        "url": "https://www.linkedin.com/help/linkedin/answer/85306",
+        "status": "verified"
+      },
+      {
+        "figure": "carousel intro 255 max / 150 recommended; card headline 45",
+        "url": "https://www.linkedin.com/help/lms/answer/88137",
+        "status": "verified (45 is the stated limit for carousel ads with a destination URL or Lead Gen Form CTA)"
+      },
+      {
+        "figure": "document intro 3000 / 150; headline 200 / 70",
+        "url": "https://www.linkedin.com/help/lms/answer/a493903",
+        "status": "verified"
+      },
+      {
+        "figure": "text ad headline 25, description 75",
+        "url": "https://www.linkedin.com/help/lms/answer/a423705",
+        "status": "verified"
+      },
+      {
+        "figure": "message ad subject 60 (headline), message text 1500",
+        "url": "https://www.linkedin.com/help/lms/answer/a425533",
+        "status": "verified; the 500 recommended is the help center's 'generally under 500' guidance, not a limit"
+      },
+      {
+        "figure": "conversation intro message 8000; recommended 500",
+        "url": "https://www.linkedin.com/help/lms/answer/a426057",
+        "status": "verified (500 is the point where Campaign Manager shows a shorter-is-better recommendation)"
+      },
+      {
+        "figure": "CTA labels (10)",
+        "url": "https://business.linkedin.com/advertise/ads/sponsored-content/single-image-ads-specs",
+        "status": "verified for single image ads; 'See More' and 'Get Quote' are not on the official list and were removed"
+      },
+      {
+        "figure": "audience minimum 300; suggested 50000",
+        "url": "https://www.linkedin.com/help/linkedin/answer/a422123",
+        "status": "verified"
+      },
+      {
+        "figure": "minimum daily budget USD 10",
+        "url": "https://business.linkedin.com/advertise/ads/best-practices/maximize-your-budget",
+        "status": "verified"
+      },
+      {
+        "figure": "objective/format pairs",
+        "url": "https://www.linkedin.com/help/lms/answer/a422880",
+        "status": "verified (job_applicants previously wrong)"
+      }
+    ]
+  }
+}

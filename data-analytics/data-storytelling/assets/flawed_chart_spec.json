@@ -1,0 +1,6 @@
+{"charts": [
+  {"id": "share-of-revenue", "type": "pie", "x": "region", "y": "revenue"},
+  {"id": "revenue-vs-returns", "type": "line", "x": "region", "y": "revenue", "y2": "return_rate"},
+  {"id": "revenue-compare", "type": "bar", "x": "region", "y": "revenue", "y_axis": {"min": 60000}},
+  {"id": "orders-3d", "type": "column", "x": "region", "y": "orders", "3d": true}
+]}

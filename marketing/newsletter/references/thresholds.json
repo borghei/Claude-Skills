@@ -1,0 +1,88 @@
+{
+  "_note": "Limits used by scripts/issue_checker.py and scripts/performance_analyzer.py. Mailbox-provider and legal rules change: check the current guidelines linked in each source before relying on a figure. Every value can be overridden on the command line. Values marked internal heuristic are common practice, not a published rule.",
+  "issue": {
+    "subject_max_chars": {
+      "value": 60,
+      "source": "internal heuristic: desktop clients cut subjects near 60 characters and phone clients earlier (roughly 30-45); put the point of the subject first"
+    },
+    "preheader_min_chars": {
+      "value": 20,
+      "source": "internal heuristic: a shorter preheader lets the first body text or 'View in browser' fill the preview line"
+    },
+    "preheader_max_chars": {
+      "value": 130,
+      "source": "internal heuristic: clients show roughly 40-130 characters of preview text"
+    },
+    "max_links": {
+      "value": 15,
+      "source": "internal heuristic: unique, non-footer links per issue; a curated digest may need more, so raise it with --max-links"
+    },
+    "max_primary_ctas": {
+      "value": 1,
+      "source": "internal heuristic: one primary call to action per issue; raise it with --max-ctas for a curated digest"
+    },
+    "min_words_with_images": {
+      "value": 60,
+      "source": "internal heuristic: image-led issues with almost no text give the plain-text part and spam filters nothing to read"
+    },
+    "vague_link_text": [
+      "click here",
+      "here",
+      "read more",
+      "learn more",
+      "more",
+      "link",
+      "this",
+      "this link",
+      "click",
+      "go"
+    ],
+    "unsubscribe": {
+      "source": "CAN-SPAM Act, 15 U.S.C. 7704(a)(3)-(5) (US, FTC): a working opt-out mechanism and a valid physical postal address in every commercial message. Gmail and Yahoo bulk-sender requirements (2024) also expect one-click unsubscribe via the List-Unsubscribe header (RFC 8058), which lives in the message headers and cannot be seen from the issue body.",
+      "short": "CAN-SPAM Act, 15 U.S.C. 7704(a)(3)-(5); Gmail and Yahoo bulk-sender requirements, 2024"
+    }
+  },
+  "performance": {
+    "complaint_warn_pct": {
+      "value": 0.1,
+      "source": "Google email sender guidelines (bulk senders, Feb 2024): keep the user-reported spam rate below 0.10%"
+    },
+    "complaint_max_pct": {
+      "value": 0.3,
+      "source": "Google email sender guidelines (Feb 2024) and Yahoo sender requirements (2024): never reach 0.30%. Both measure the spam rate in the provider's own tools (Gmail Postmaster Tools, Yahoo Complaint Feedback Loop); your ESP's complaint count is a proxy"
+    },
+    "bounce_warn_pct": {
+      "value": 2.0,
+      "source": "internal heuristic: many ESPs suspend or review sending above a low single-digit bounce rate; this figure is not published by the mailbox providers, so confirm your ESP's own limit and set --bounce-max"
+    },
+    "unsubscribe_warn_pct": {
+      "value": 0.5,
+      "source": "internal heuristic: per-issue unsubscribe rate"
+    },
+    "unsubscribe_vs_median_ratio": {
+      "value": 2.0,
+      "source": "internal heuristic: unsubscribes at least 2x your own trailing median and at least 0.2%"
+    },
+    "click_drop_ratio": {
+      "value": 0.3,
+      "source": "internal heuristic: click rate more than 30% below your own trailing median"
+    },
+    "window_issues": {
+      "value": 6,
+      "source": "internal heuristic: trailing window of prior issues for the median"
+    },
+    "min_prior_issues": {
+      "value": 3,
+      "source": "internal heuristic: fewest prior issues needed before a median is trusted"
+    },
+    "min_delivered": {
+      "value": 100,
+      "source": "internal heuristic: below this, rates swing too much to judge"
+    },
+    "recent_issues": {
+      "value": 4,
+      "source": "internal heuristic: how many of the latest issues get findings; the table shows all"
+    },
+    "opens_note": "Apple Mail Privacy Protection (Apple, iOS 15 / macOS Monterey, 2021) loads tracking pixels for every message regardless of reading, so opens are inflated and are shown but never judged. Clicks are the primary signal."
+  }
+}

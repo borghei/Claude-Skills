@@ -1,0 +1,12 @@
+{
+  "name": "Northgate Family Dental",
+  "real_world_name": "Northgate Family Dental",
+  "address": {"line1": "412 Harbor Street", "line2": "Suite 200", "city": "Portland", "region": "ME", "postal_code": "04101"},
+  "phone": "(207) 555-0142",
+  "website": "https://www.northgatefamilydental.example",
+  "primary_category": "Dentist",
+  "categories": ["Cosmetic dentist", "Emergency dental service", "Pediatric dentist"],
+  "hours": {"mon": "08:00-17:00", "tue": "08:00-17:00", "wed": "08:00-17:00", "thu": "08:00-19:00", "fri": "08:00-14:00", "sat": "closed", "sun": "closed"},
+  "photos": 24,
+  "attributes": ["Wheelchair accessible entrance", "Appointment required", "Accepts new patients"]
+}

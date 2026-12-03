@@ -11,6 +11,10 @@
     {"tool": "scripts/metric_validator.py", "args": ["--definitions", "assets/flawed_metrics.json", "--format", "json"], "exit": 1, "json": true},
     {"tool": "scripts/dashboard_spec_generator.py", "args": ["--definitions", "assets/sample_dashboard_kpis.json"], "exit": 0},
     {"tool": "scripts/dashboard_spec_generator.py", "args": ["--definitions", "assets/malformed_dashboard_kpis.json"], "exit": 2},
-    {"tool": "scripts/dashboard_spec_generator.py", "args": ["--definitions", "assets/sample_dashboard_kpis.json", "--format", "json"], "exit": 0, "json": true}
+    {"tool": "scripts/dashboard_spec_generator.py", "args": ["--definitions", "assets/sample_dashboard_kpis.json", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/dashboard_reviewer.py", "args": ["assets/sample_dashboard_review.json"], "exit": 0},
+    {"tool": "scripts/dashboard_reviewer.py", "args": ["assets/flawed_dashboard_review.json"], "exit": 1},
+    {"tool": "scripts/dashboard_reviewer.py", "args": ["assets/malformed_dashboard_review.json"], "exit": 2},
+    {"tool": "scripts/dashboard_reviewer.py", "args": ["assets/flawed_dashboard_review.json", "--format", "json"], "exit": 1, "json": true}
   ]
 }

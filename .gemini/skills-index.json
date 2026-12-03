@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "updated": "2026-12-03T10:42:06+00:00",
-  "total_skills": 403,
+  "updated": "2026-12-03T16:36:22+00:00",
+  "total_skills": 411,
   "skills": [
     {
       "name": "a11y-audit",
@@ -2042,6 +2042,27 @@
       ]
     },
     {
+      "name": "case-study-writer",
+      "description": "Turn customer interview notes and a metrics file into a case-study scaffold, and check a draft so every number traces to evidence. Use when writing a customer story, checking a case study before publishing, or verifying quotes and results.",
+      "domain": "marketing",
+      "path": "marketing/case-study-writer/SKILL.md",
+      "tools": [
+        "case_cli.py",
+        "case_draft.py",
+        "case_notes.py",
+        "case_numbers.py",
+        "case_study_scaffold.py",
+        "proof_checker.py"
+      ],
+      "tags": [
+        "case-study",
+        "customer-story",
+        "proof",
+        "testimonials",
+        "b2b-marketing"
+      ]
+    },
+    {
       "name": "cold-email",
       "description": "Write, audit and fix B2B cold email: checks subject lines (unrendered merge tags, nonsense, generic wording, mobile length, spam phrases, caps), audits a full email or raw .eml against CAN-SPAM and the 2024 Gmail/Yahoo bulk-sender rules, diagnoses sequence send data, and returns rewrites built from the user's own text. Use when writing cold outreach, prospecting/SDR emails, checking a draft before it is sent, or fixing an outbound sequence that gets no replies.",
       "domain": "marketing",
@@ -2057,6 +2078,28 @@
         "b2b",
         "deliverability",
         "sales-sequences"
+      ]
+    },
+    {
+      "name": "community-marketing",
+      "description": "Post in Reddit, Discord, Slack and forum communities without removal: check a draft against the community's pasted rules and audit your promotion share and cadence. Use when drafting a community post, after a removal, or before a launch.",
+      "domain": "marketing",
+      "path": "marketing/community-marketing/SKILL.md",
+      "tools": [
+        "account_history.py",
+        "community_cli.py",
+        "draft_checker.py",
+        "draft_generic.py",
+        "draft_text.py",
+        "rule_matcher.py"
+      ],
+      "tags": [
+        "community",
+        "reddit",
+        "discord",
+        "slack",
+        "self-promotion",
+        "moderation"
       ]
     },
     {
@@ -2173,21 +2216,29 @@
     },
     {
       "name": "copywriting",
-      "description": "Write and audit conversion copy for homepages, landing, pricing, feature and product pages: headline formulas, CTA rewrites and objection handling, with tools that quote each weak line and rewrite it from the page's own words. Use when writing page copy, improving headlines, crafting CTAs, or conversion copy.",
+      "description": "Write and audit conversion copy for homepages, landing, pricing and feature pages: headlines, CTAs, objections, plus a review miner that turns customer reviews into a message map. Use when writing page copy or mining reviews.",
       "domain": "marketing",
       "path": "marketing/copywriting/SKILL.md",
       "tools": [
+        "copy_data.py",
+        "copy_parse.py",
         "copy_rules.py",
         "cta_optimizer.py",
         "headline_scorer.py",
-        "page_copy_auditor.py"
+        "page_copy_auditor.py",
+        "review_lexicon.py",
+        "review_miner.py",
+        "review_mining.py",
+        "review_reader.py"
       ],
       "tags": [
         "copywriting",
         "landing-pages",
         "headlines",
         "cta",
-        "conversion"
+        "conversion",
+        "voice-of-customer",
+        "review-mining"
       ]
     },
     {
@@ -2279,6 +2330,28 @@
         "product-hunt",
         "beta",
         "announcements"
+      ]
+    },
+    {
+      "name": "local-seo",
+      "description": "Audits a local business from your exports: NAP consistency across listings, hours conflicts, primary category, stuffed names, review reply rate and trend. Use when checking a Google Business Profile or citations.",
+      "domain": "marketing",
+      "path": "marketing/local-seo/SKILL.md",
+      "tools": [
+        "local_cli.py",
+        "local_hours.py",
+        "local_norm.py",
+        "nap_audit.py",
+        "profile_audit.py",
+        "review_audit.py"
+      ],
+      "tags": [
+        "local-seo",
+        "google-business-profile",
+        "citations",
+        "nap",
+        "reviews",
+        "hours"
       ]
     },
     {
@@ -2406,6 +2479,46 @@
       ]
     },
     {
+      "name": "marketplace-listing",
+      "description": "Audit Amazon, Etsy and Shopify listings for limits, keyword coverage, risky claims and title formula. Use when optimising listing SEO, backend keywords, Etsy tags or product titles.",
+      "domain": "marketing",
+      "path": "marketing/marketplace-listing/SKILL.md",
+      "tools": [
+        "listing_checks.py",
+        "listing_common.py",
+        "listing_optimizer.py",
+        "listing_revise.py"
+      ],
+      "tags": [
+        "amazon",
+        "etsy",
+        "shopify",
+        "listing-seo",
+        "product-titles",
+        "keywords"
+      ]
+    },
+    {
+      "name": "newsletter",
+      "description": "Audit a newsletter issue before sending and its performance after: subject, links, unsubscribe, one call to action, then clicks, churn and complaints against your own median. Use when reviewing an issue draft or ESP export.",
+      "domain": "marketing",
+      "path": "marketing/newsletter/SKILL.md",
+      "tools": [
+        "issue_checker.py",
+        "issue_parse.py",
+        "issue_rules.py",
+        "perf_reader.py",
+        "performance_analyzer.py"
+      ],
+      "tags": [
+        "newsletter",
+        "email-marketing",
+        "deliverability",
+        "list-growth",
+        "click-rate"
+      ]
+    },
+    {
       "name": "paid-ads",
       "description": "Plan, check and optimize paid ad campaigns on Google, Meta, LinkedIn, X and TikTok: sizes an audience from the numbers you supply (with the arithmetic shown), checks budget fit, computes CPC/CPA/ROAS against your own targets, and checks ad copy against documented platform specs with rewrites from your own words. Use when running PPC or paid social, sizing a targeting plan, judging a campaign export, or fixing ad copy before launch.",
       "domain": "marketing",
@@ -2413,7 +2526,8 @@
       "tools": [
         "ad_copy_scorer.py",
         "audience_sizer.py",
-        "cpc_calculator.py"
+        "cpc_calculator.py",
+        "linkedin_ads_checker.py"
       ],
       "tags": [
         "paid-ads",
@@ -5615,15 +5729,18 @@
     },
     {
       "name": "product-designer",
-      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, and heuristic design critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
+      "description": "Turns user research into design decisions: journey maps with gap checks, SUS and task scoring, design critique and flow critique. Use when mapping a journey, scoring a usability test, or critiquing a flow before it ships.",
       "domain": "product-team",
       "path": "product-team/product-designer/SKILL.md",
       "tools": [
         "design_critique.py",
+        "flow_critique.py",
         "journey_mapper.py",
         "usability_scorer.py"
       ],
       "tags": [
+        "wireframe-review",
+        "flow-critique",
         "ux",
         "journey-mapping",
         "usability-testing",
@@ -5759,6 +5876,32 @@
       ]
     },
     {
+      "name": "ux-writing",
+      "description": "Audits interface microcopy in HTML, JSX/TSX, Vue or strings files: vague labels, blaming errors, empty states, glossary terms, case, translation overflow. Use when reviewing UI copy or building a voice sheet.",
+      "domain": "product-team",
+      "path": "product-team/ux-writing/SKILL.md",
+      "tools": [
+        "copy_audit.py",
+        "uxw_cli.py",
+        "uxw_extract.py",
+        "uxw_markup.py",
+        "uxw_model.py",
+        "uxw_rules.py",
+        "uxw_strings.py",
+        "uxw_style.py",
+        "voice_sheet.py"
+      ],
+      "tags": [
+        "ux-writing",
+        "microcopy",
+        "error-messages",
+        "localization",
+        "content-design",
+        "terminology",
+        "accessibility"
+      ]
+    },
+    {
       "name": "analytics-engineer",
       "description": "Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.",
       "domain": "data-analytics",
@@ -5780,10 +5923,11 @@
     },
     {
       "name": "business-intelligence",
-      "description": "Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.",
+      "description": "Score KPIs against targets, validate metric definitions, lay out dashboards and review a finished dashboard spec for overload, chart misuse and conflicting definitions. Use when designing, reviewing or automating BI dashboards and KPIs.",
       "domain": "data-analytics",
       "path": "data-analytics/business-intelligence/SKILL.md",
       "tools": [
+        "dashboard_reviewer.py",
         "dashboard_spec_generator.py",
         "kpi_tracker.py",
         "metric_validator.py"
@@ -5836,6 +5980,26 @@
       ]
     },
     {
+      "name": "data-storytelling",
+      "description": "Check that an analysis write-up says what the data says: figures traced to the results file, headline and caveats, chart choices. Use when reviewing a report, dashboard narrative or findings memo before it goes out.",
+      "domain": "data-analytics",
+      "path": "data-analytics/data-storytelling/SKILL.md",
+      "tools": [
+        "chart_recommender.py",
+        "figure_index.py",
+        "finding_checker.py",
+        "number_checker.py",
+        "story_core.py"
+      ],
+      "tags": [
+        "data-storytelling",
+        "analysis-review",
+        "charts",
+        "reporting",
+        "number-checking"
+      ]
+    },
+    {
       "name": "ml-ops-engineer",
       "description": "MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.",
       "domain": "data-analytics",
@@ -5870,6 +6034,29 @@
         "effect-size",
         "power-analysis",
         "experimentation"
+      ]
+    },
+    {
+      "name": "survey-analyzer",
+      "description": "Analyse survey CSV exports (completion, Wilson intervals, segment cross-tabs, open-text themes) and vet questionnaires. Use when reporting survey results or checking leading, double-barrelled questions.",
+      "domain": "data-analytics",
+      "path": "data-analytics/survey-analyzer/SKILL.md",
+      "tools": [
+        "questionnaire_check.py",
+        "survey_core.py",
+        "survey_items.py",
+        "survey_results.py",
+        "survey_segments.py"
+      ],
+      "tags": [
+        "survey",
+        "csv",
+        "likert",
+        "top-2-box",
+        "confidence-interval",
+        "cross-tab",
+        "questionnaire",
+        "open-text"
       ]
     },
     {

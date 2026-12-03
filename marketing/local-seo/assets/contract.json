@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/local_cli.py",
+    "scripts/local_norm.py",
+    "scripts/local_hours.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/nap_audit.py",
+      "args": [
+        "assets/sample_profile.json",
+        "assets/sample_citations.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/nap_audit.py",
+      "args": [
+        "assets/sample_profile.json",
+        "assets/flawed_citations.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/nap_audit.py",
+      "args": [
+        "assets/sample_profile.json",
+        "assets/malformed_citations.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/nap_audit.py",
+      "args": [
+        "assets/malformed_profile.json",
+        "assets/sample_citations.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/nap_audit.py",
+      "args": [
+        "assets/sample_profile.json",
+        "assets/flawed_citations.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/profile_audit.py",
+      "args": [
+        "assets/sample_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/profile_audit.py",
+      "args": [
+        "assets/flawed_profile.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/profile_audit.py",
+      "args": [
+        "assets/malformed_profile.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/profile_audit.py",
+      "args": [
+        "assets/flawed_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/review_audit.py",
+      "args": [
+        "assets/sample_reviews.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/review_audit.py",
+      "args": [
+        "assets/flawed_reviews.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/review_audit.py",
+      "args": [
+        "assets/malformed_reviews.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/review_audit.py",
+      "args": [
+        "assets/flawed_reviews.csv",
+        "--as-of",
+        "2026-12-03",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

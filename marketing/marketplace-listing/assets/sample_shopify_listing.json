@@ -1,0 +1,13 @@
+{
+  "platform": "shopify",
+  "brand": "Quillmoor",
+  "title": "Linen Notebook Cover - A5 Refillable Journal",
+  "description": "A refillable A5 journal cover in washed linen with an elastic closure and two pen loops. Fits standard A5 notebooks.",
+  "tags": ["linen notebook cover", "refillable journal", "a5 journal cover", "stationery"],
+  "seo_title": "Linen Notebook Cover | A5 Refillable Journal | Quillmoor",
+  "seo_description": "Washed linen A5 notebook cover with pen loops and an elastic closure. Refill it with any standard A5 notebook.",
+  "images": 5,
+  "price": 38,
+  "attributes": {"vendor": "Quillmoor", "product_type": "Journal cover"},
+  "target_keywords": ["linen notebook cover", "refillable journal", "a5 journal cover"]
+}

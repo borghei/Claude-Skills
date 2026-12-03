@@ -1,0 +1,15 @@
+{
+  "note": "Figures are the platforms' published limits as the author last knew them. Platforms change them; check the current help pages before relying on any figure. null means no figure is built in: pass --max-title-chars or --max-chars yourself.",
+  "sources_to_check": {
+    "reddit": "Reddit Help: posting and submission limits",
+    "discord": "Discord Support: message character limit",
+    "slack": "Slack Help Center: message limits",
+    "forum": "Your forum's own admin or posting guidelines"
+  },
+  "platforms": {
+    "reddit": {"title_required": true, "max_title_chars": 300, "max_chars": 40000},
+    "discord": {"title_required": false, "max_title_chars": null, "max_chars": 2000},
+    "slack": {"title_required": false, "max_title_chars": null, "max_chars": null},
+    "forum": {"title_required": true, "max_title_chars": null, "max_chars": null}
+  }
+}

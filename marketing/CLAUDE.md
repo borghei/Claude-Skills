@@ -1,8 +1,8 @@
 # Marketing Skills - Claude Code Guidance
 
-This guide covers the 41 production-ready marketing skills across content, SEO/AEO, demand gen, growth, PR, and analytics, plus Python automation tools.
+This guide covers the 46 production-ready marketing skills across content, SEO/AEO, demand gen, growth, PR, and analytics, plus Python automation tools.
 
-## Marketing Skills Overview (41 skills)
+## Marketing Skills Overview (46 skills)
 
 **Core (highlighted; full inventory under `marketing/`):**
 1. **content-creator/** - Content creation, brand voice, SEO optimization (2 Python tools)
@@ -18,6 +18,13 @@ This guide covers the 41 production-ready marketing skills across content, SEO/A
 - **ai-content-disclosure/** *(Sep 2026)* — Disclosure checks for AI-generated/assisted marketing content and reviews: EU AI Act Art. 50, FTC Reviews Rule (16 CFR 465) and Endorsement Guides, EU/UK fake-review law, New York synthetic performer law, platform AI labels (2 Python tools: disclosure checker, review authenticity linter — both exit 2 on unresolved high-risk items; not legal advice)
 - **conversational-ads/** *(Sep 2026)* — Planning, copy and incrementality measurement for ads in ChatGPT, Google AI Overviews / AI Mode and Microsoft Copilot (2 Python tools: conversational ad planner, answer-adjacent copy linter — both exit 2 on blockers/errors)
 
+**Added December 2026:**
+- **case-study-writer/** *(Dec 2026)* — Case-study scaffold from interview notes and a metrics file (gaps marked `MISSING`), and a proof checker that traces every number and quote in a draft to evidence (2 Python tools)
+- **local-seo/** *(Dec 2026)* — Audits a local business from your exports: NAP consistency across listings, hours, primary category, stuffed names, review reply rate and trend (3 Python tools)
+- **newsletter/** *(Dec 2026)* — Pre-send issue check (subject, links, unsubscribe, one call to action) and performance against your own median (2 Python tools)
+- **community-marketing/** *(Dec 2026)* — Checks a Reddit, Discord, Slack or forum draft against the community's pasted rules and audits promotion share and cadence (2 Python tools; posts and fetches nothing)
+- **marketplace-listing/** *(Dec 2026)* — Amazon, Etsy and Shopify listing audit: limits, keyword coverage, risky claims, title formula (1 Python tool)
+
 **Total Tools:** 35+ Python automation tools, 30+ knowledge bases, 25+ templates
 
 ## Agents
@@ -25,8 +32,8 @@ This guide covers the 41 production-ready marketing skills across content, SEO/A
 Three agents ship in `agents/` with this plugin. Each one finds the user's real input, runs the tools
 below, rewrites what fails, re-runs the tool and reports before and after counts.
 
-- **cs-content-strategist** - audits and rewrites page copy, article and tag-level SEO, voice and social content (copywriting, content-creator, seo-audit, social-media-manager).
-- **cs-growth-marketer** - landing page conversion, cold email and sequences, paid ads, audience size and CAC (landing-page-generator, cold-email, paid-ads, marketing-demand-acquisition).
+- **cs-content-strategist** - audits and rewrites page copy, article and tag-level SEO, voice, social content, case studies and newsletter issues, and mines reviews for customer wording (copywriting, content-creator, seo-audit, social-media-manager, case-study-writer, newsletter).
+- **cs-growth-marketer** - landing page conversion, cold email and sequences, paid ads (incl. LinkedIn), audience size, CAC, local listings, marketplace listings and community posts (landing-page-generator, cold-email, paid-ads, marketing-demand-acquisition, local-seo, marketplace-listing, community-marketing).
 - **cs-marketing-lead** - positioning, launch readiness and plans, marketing strategy, funnel and campaign data (marketing-strategy-pmm, launch-strategy, marketing-context, campaign-analytics).
 
 Check them with `python3 scripts/agent_check.py marketing/agents/<file>` from the repo root. Pricing and
@@ -45,12 +52,15 @@ and thresholds are heuristics unless the output cites a source and year. Each sk
 `page_copy_auditor.py` audits a page and rewrites weak lines from the page's own words;
 `cta_optimizer.py` judges button labels; `headline_scorer.py` checks headlines for outcome, buzzwords
 and focus. Output: a verdict (`FIX 7 issues`), findings with quote, why and fix, and rewrites.
-Flags: `--product`, `--offer`, `--page`, `--file`, `--format`.
+Flags: `--product`, `--offer`, `--page`, `--file`, `--format`. `review_miner.py` reads a reviews CSV
+(`source, rating, date, text`) and prints a message map of pains, outcomes, objections and repeated
+phrases with counts and quoted evidence; thin data is flagged (`--min-reviews`, `--brand`).
 
 ```bash
 python3 copywriting/scripts/page_copy_auditor.py copywriting/assets/flawed_page.html --product "Stripe payouts" --offer trial
 python3 copywriting/scripts/cta_optimizer.py --page copywriting/assets/flawed_page.html
 python3 copywriting/scripts/headline_scorer.py --file copywriting/assets/flawed_headlines.txt --format json
+python3 copywriting/scripts/review_miner.py copywriting/assets/sample_reviews.csv --brand ledgerline
 ```
 
 ### 2. Brand Voice Analyzer and SEO Optimizer (`content-creator/scripts/`)
@@ -101,12 +111,16 @@ python3 cold-email/scripts/sequence_optimizer.py cold-email/assets/flawed_sequen
 from your words. `audience_sizer.py` sizes an audience from numbers you supply (`--platform-estimate`,
 `--base`, `--filter NAME=PCT`, `--daily-budget`, `--cpm`) and reports `UNKNOWN` rather than guessing.
 `cpc_calculator.py` computes CPC, CPA and ROAS from your numbers against your own targets
-(`--target-cpa`, `--target-roas`).
+(`--target-cpa`, `--target-roas`). `linkedin_ads_checker.py` checks a LinkedIn ad export (JSON or CSV)
+against LinkedIn's published text limits, CTA names, audience minimum, budget minimum and
+objective/format fit; performance is judged only against your own `--baseline-ctr`, `--baseline-cpc`,
+`--baseline-cpa`.
 
 ```bash
 python3 paid-ads/scripts/ad_copy_scorer.py paid-ads/assets/flawed_ads.json
 python3 paid-ads/scripts/audience_sizer.py paid-ads/assets/sample_audience.json
 python3 paid-ads/scripts/cpc_calculator.py paid-ads/assets/flawed_campaigns.json --format json
+python3 paid-ads/scripts/linkedin_ads_checker.py paid-ads/assets/flawed_linkedin_ads.json --baseline-ctr 0.5
 ```
 
 ### 6. Social Media Manager (`social-media-manager/scripts/`)
@@ -183,6 +197,23 @@ ROI, ROAS, CPA, CPL, CAC, CTR and conversion rate per campaign, channel and port
 
 ```bash
 python3 campaign-analytics/scripts/campaign_roi_calculator.py campaign-analytics/assets/sample_campaign_data.json
+```
+
+### Newer skills (December 2026)
+
+Each reads local files, exits 0/1/2 as above and ships `sample_*`, `flawed_*` and `malformed_*` inputs.
+
+```bash
+python3 case-study-writer/scripts/case_study_scaffold.py case-study-writer/assets/sample_notes.md --metrics case-study-writer/assets/sample_metrics.json
+python3 case-study-writer/scripts/proof_checker.py case-study-writer/assets/flawed_draft.md --metrics case-study-writer/assets/sample_metrics.json --format json
+python3 local-seo/scripts/nap_audit.py local-seo/assets/sample_profile.json local-seo/assets/flawed_citations.csv
+python3 local-seo/scripts/profile_audit.py local-seo/assets/flawed_profile.json
+python3 local-seo/scripts/review_audit.py local-seo/assets/flawed_reviews.csv --as-of 2026-12-03
+python3 newsletter/scripts/issue_checker.py newsletter/assets/flawed_issue.html
+python3 newsletter/scripts/performance_analyzer.py newsletter/assets/flawed_export.csv
+python3 community-marketing/scripts/draft_checker.py community-marketing/assets/flawed_draft.md --rules community-marketing/assets/sample_rules.txt --own-domain brightleaf.example
+python3 community-marketing/scripts/account_history.py community-marketing/assets/flawed_history.csv
+python3 marketplace-listing/scripts/listing_optimizer.py marketplace-listing/assets/flawed_listing.json
 ```
 
 ### Strategy tools that need care

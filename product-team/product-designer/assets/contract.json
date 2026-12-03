@@ -154,6 +154,37 @@
       ],
       "exit": 1,
       "json": true
+    },
+    {
+      "tool": "scripts/flow_critique.py",
+      "args": [
+        "assets/sample_flow.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/flow_critique.py",
+      "args": [
+        "assets/sample_flow_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/flow_critique.py",
+      "args": [
+        "assets/malformed_flow.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/flow_critique.py",
+      "args": [
+        "assets/sample_flow_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
     }
   ]
 }

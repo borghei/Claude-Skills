@@ -10,11 +10,11 @@ Production-ready skill packages that bundle domain expertise, best practices, an
 
 <div class="stats" markdown>
 <div class="stat">
-<div class="number">403</div>
+<div class="number">411</div>
 <div class="label">Skills</div>
 </div>
 <div class="stat">
-<div class="number">1,044</div>
+<div class="number">1,099</div>
 <div class="label">Python Tools</div>
 </div>
 <div class="stat">
@@ -22,7 +22,7 @@ Production-ready skill packages that bundle domain expertise, best practices, an
 <div class="label">Domains</div>
 </div>
 <div class="stat">
-<div class="number">76</div>
+<div class="number">16</div>
 <div class="label">Agents</div>
 </div>
 <div class="stat">
@@ -68,7 +68,7 @@ Fullstack, DevOps, security, mobile, ML, cloud (AWS/Azure/GCP), MCP servers, CI/
 
 <div class="card" markdown>
 ### :material-bullhorn: Marketing
-**41 skills** &middot; 118+ tools
+**46 skills** &middot; 167 tools
 
 Content, SEO, AEO, demand gen, paid ads, CRO, email, social, brand, analytics.
 
@@ -104,7 +104,7 @@ PRDs (incl. AI features), OKRs, NSM, roadmaps, retros, story splitting, post-mor
 
 <div class="card" markdown>
 ### :material-palette-outline: Product Team
-**14 skills** &middot; 30+ tools
+**15 skills** &middot; 49 tools
 
 UX research, design systems, A/B tests, product strategy, product analytics, Apple HIG, research synthesis, spec-to-repo, roadmap communication.
 
@@ -131,9 +131,9 @@ Literature review (PRISMA), grant proposals (NIH/NSF/SBIR), patent landscape, in
 
 <div class="card" markdown>
 ### :material-database: Data & HR
-**10 skills** &middot; 28 tools
+**12 skills** &middot; 49 tools
 
-SQL, ML ops, dbt, BI, talent acquisition, people analytics, operations.
+SQL, ML ops, dbt, BI, data storytelling, survey analysis, talent acquisition, people analytics, operations.
 
 [:octicons-arrow-right-24: Browse skills](skills/other.md)
 </div>
@@ -182,9 +182,9 @@ The LinkedIn suite: story interviews, planning, post writing, humanizing, commen
 
 | | |
 |---|---|
-| **403 Skills** | Production-ready expertise across 21 professional domains. Project Management is the most-used (74 skills). |
-| **1,044 Python Tools** | CLI scripts for code quality, SEO, DCF valuation, compliance auditing, flow metrics, capacity planning, statistical testing, clinical study sizing -- all standard library, no ML dependencies |
-| **25 Role-Based Agents** | Specialized AI personas (Tech Lead, CFO, CISO, Compliance Auditor, etc.) that orchestrate multiple skills |
+| **411 Skills** | Production-ready expertise across 21 professional domains. Project Management is the most-used (74 skills). |
+| **1,099 Python Tools** | CLI scripts for code quality, SEO, DCF valuation, compliance auditing, flow metrics, capacity planning, statistical testing, clinical study sizing -- all standard library, no ML dependencies |
+| **16 Agents** | One per job (tech lead, data analyst, growth marketer, compliance officer, etc.); each runs its skills' tools end to end and returns one verdict |
 | **6 Subagents** | Autonomous Claude Code agents for code review, security audit, QA, docs, changelog, and git workflows |
 | **12 CI/CD Workflows** | Ready-to-use GitHub Actions for quality gates, release drafting, skill validation |
 | **10 Platforms** | Claude Code, Cursor, Copilot, Codex, Windsurf, Cline, Aider, Goose, Jules, RooCode |

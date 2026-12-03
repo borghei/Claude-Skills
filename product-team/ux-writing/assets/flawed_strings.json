@@ -1,0 +1,24 @@
+{
+  "signin": {
+    "title": "Log In To Your Team Space",
+    "email": {"placeholder": "Email"},
+    "submit": "Submit",
+    "forgot_link": "Click here"
+  },
+  "errors": {
+    "save_failed": "Something went wrong",
+    "email_invalid": "You entered an invalid email address",
+    "card_declined": "Card declined.",
+    "network": "Network error"
+  },
+  "empty": {
+    "clients": {"title": "No clients yet"},
+    "invoices": {"title": "No invoices yet"}
+  },
+  "confirm_delete": {
+    "message": "Delete this client? This cannot be undone.",
+    "ok": "OK",
+    "cancel": "Cancel"
+  },
+  "billing": {"cta": "Update Payment Method Details And Billing Address Now"}
+}

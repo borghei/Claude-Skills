@@ -4,7 +4,7 @@ title: Skill Catalog
 
 # Skill Catalog
 
-403 production-ready skills across 21 domains, each with Python CLI tools, reference guides, and templates.
+411 production-ready skills across 21 domains, each with Python CLI tools, reference guides, and templates.
 
 ## Domains at a Glance
 
@@ -12,16 +12,16 @@ title: Skill Catalog
 |---|:---:|:---:|---|
 | **★ Project Management** (most-used) | **74** | **94** | **[View all](project-management.md)** |
 | Engineering | 100 | 325 | [View all](engineering.md) |
-| Marketing | 41 | 133 | [View all](marketing.md) |
+| Marketing | 46 | 167 | [View all](marketing.md) |
 | C-Level Advisory | 31 | 96 | [View all](c-level.md) |
 | RA/QM & Compliance | 27 | 56 | [View all](compliance.md) |
 | Business Growth | 21 | 69 | [View all](business.md#business-growth) |
 | Legal (Experimental) | 17 | 35 | [View all](legal.md) |
-| Product Team | 14 | 39 | [View all](product.md) |
+| Product Team | 15 | 49 | [View all](product.md) |
 | Research (new) | 4 | 14 | [View all](research.md) |
 | Personal Productivity | 14 | 19 | [View all](other.md) |
 | Vertical Advisors | 7 | 7 | [View all](other.md) |
-| Data & Analytics | 6 | 24 | [View all](other.md#data--analytics) |
+| Data & Analytics | 8 | 35 | [View all](other.md#data--analytics) |
 | Sales & Success | 5 | 19 | [View all](business.md#sales--success) |
 | HR & Operations | 4 | 14 | [View all](other.md#hr--operations) |
 | Documents | 4 | 4 | [View all](other.md) |
@@ -31,7 +31,7 @@ title: Skill Catalog
 | Tools — LinkedIn suite (new) | 12 | 27 | [View all](tools.md) |
 | Finance | 4 | 13 | [View all](business.md#finance) |
 | Workflow (meta-skills) | 3 | 4 | [View all](other.md) |
-| **Total** | **403** | **1,044** | |
+| **Total** | **411** | **1,099** | |
 
 ## Skill Package Structure
 

@@ -6,7 +6,7 @@
 
 ## What This Repository Is
 
-This is the universal AI skills library — **403 production-ready skill packages across 21 professional domains** with **1,044 Python automation tools**, 16 agents, 26 slash commands, and 6 CI/CD workflows. It works with every major AI coding assistant.
+This is the universal AI skills library — **411 production-ready skill packages across 21 professional domains** with **1,099 Python automation tools**, 16 agents, 26 slash commands, and 6 CI/CD workflows. It works with every major AI coding assistant.
 
 This is NOT a traditional application. It's a library of self-contained skill packages meant to be extracted and deployed into user workflows.
 
@@ -19,10 +19,10 @@ This is NOT a traditional application. It's a library of self-contained skill pa
 - ra-qm-team/ — 27 skills (ISO 13485, MDR, FDA, SOC 2, GDPR, EU AI Act, NIS2, DORA, NIST CSF)
 - business-growth/ — 21 skills (CRO, pricing, revenue ops, commercial)
 - legal/ — 17 skills (EXPERIMENTAL: contracts, NDA, privacy, DPIA, breach response)
-- product-team/ — 14 skills (RICE, OKRs, UX research, product analytics, Apple HIG)
+- product-team/ — 15 skills (RICE, OKRs, UX research, product analytics, Apple HIG)
 - personal-productivity/ — 14 skills (resume, leads, meetings, invoices, email triage)
 - vertical-advisors/ — 7 skills (fintech, healthtech, edtech, ecommerce, proptech, climate-tech, marketplace)
-- data-analytics/ — 5 skills (analysis, BI, data science, ML ops)
+- data-analytics/ — 8 skills (analysis, BI, data science, ML ops)
 - sales-success/ — 5 skills (account exec, sales ops, solutions architect)
 - documents/ — 4 skills (docx, pdf, pptx, xlsx — stdlib OOXML)
 - hr-operations/ — 4 skills (talent, people analytics, HRBP)

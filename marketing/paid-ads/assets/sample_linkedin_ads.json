@@ -1,0 +1,12 @@
+{
+  "baseline": {"baseline_ctr": 0.55, "baseline_cpc": 7.5, "baseline_cpa": 140},
+  "ads": [
+    {"name": "Harbor Ledger - close checklist", "objective": "lead generation", "format": "single image",
+     "intro_text": "Close your books in 3 days, not 10. See how 40 finance teams cut month-end work.",
+     "headline": "Month-end close checklist", "description": "Free 12-step PDF", "cta": "Download",
+     "audience_size": 82000, "daily_budget": 90, "spend": 2400, "impressions": 61000, "clicks": 360, "conversions": 21, "frequency": 2.3},
+    {"name": "Harbor Ledger - demo video", "objective": "website visits", "format": "video",
+     "intro_text": "Watch a 90-second walkthrough of automated reconciliation.", "headline": "Reconcile in minutes",
+     "cta": "Learn More", "audience_size": 120000, "daily_budget": 60, "spend": 1200, "impressions": 40000, "clicks": 240, "conversions": 9, "frequency": 1.8}
+  ]
+}

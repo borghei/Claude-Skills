@@ -2,7 +2,7 @@
 name: product-designer
 description: >
   Turns user research into design decisions: journey maps with gap checks, SUS and task
-  scoring, and heuristic design critique. Use when mapping a journey, scoring a usability
+  scoring, design critique and flow critique. Use when mapping a journey, scoring a usability
   test, or critiquing a flow before it ships.
 license: MIT + Commons Clause
 metadata:
@@ -11,7 +11,7 @@ metadata:
   category: product-design
   domain: product-design
   updated: 2026-11-08
-  tags: [ux, journey-mapping, usability-testing, sus, heuristic-evaluation, design-critique]
+  tags: [wireframe-review, flow-critique, ux, journey-mapping, usability-testing, sus, heuristic-evaluation, design-critique]
 ---
 
 # Product Designer
@@ -58,11 +58,12 @@ python3 scripts/usability_scorer.py --sus-responses assets/sample_sus.csv --task
 For the whole job end to end, use the `cs-design-lead` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-design-lead`).
 
 The work between research and pixels: deciding which moment in a journey hurts most, whether a
-flow is usable enough to ship, and which problems to fix first. Three tools do the arithmetic so
+flow is usable enough to ship, and which problems to fix first. Four tools do the arithmetic so
 the conclusions rest on the input rather than on impressions. The journey mapper builds the map
 from stages and flags low points nobody has an answer for. The usability scorer turns SUS
 responses and task logs into scores, severities and a pass line. The critique tool grades a flow
 against Nielsen's ten heuristics and a short accessibility pass, and orders the fixes by severity.
+The flow critique reads a screen-flow file and flags structural faults before anything is built.
 
 Report the tools' numbers and verdicts as printed. A score worked out by hand, or a grade that
 does not match the exit code, is the failure this skill exists to prevent.
@@ -96,6 +97,48 @@ straight away, run the tools on what they gave you and list your assumptions at 
 - **Prototype or live build:** a prototype critique skips performance and real-data checkpoints;
   mark them unanswered rather than passing them.
 
+## Flow critique: check a wireframe flow before it is built
+
+Describe the screens and what each element leads to; get the structural problems back, each naming the screen with a fix.
+
+```bash
+python3 scripts/flow_critique.py assets/sample_flow_flawed.json --max-steps 5 --max-fields 6
+```
+
+Real output (first lines, exit 1):
+
+```
+Flow critique: Order prints (flawed)
+Read 8 screens, 24 elements.
+Main task 'home' -> 'paid': 6 steps (budget 5)
+
+FINDINGS
+  1. [unlabeled-icon] screen 'home': icon with target 'settings' has no label
+     Rule: unlabeled-icon (internal heuristic)
+     Fix: Give the icon on 'home' a text label or an accessible name (for example 'Settings').
+  2. [form-over-budget] screen 'address': 8 fields, budget 6
+     Rule: form-over-budget (internal heuristic)
+     Fix: Cut 'address' to 6 fields: drop optional ones, defer them to later, or split into two steps.
+  3. [multiple-primary] screen 'shipping': 2 primary actions: 'Pay now', 'Save for later'
+  ...
+  FIX 8 issue(s)
+```
+
+Flow file: `main_task` (`start` and `goal` screen ids), then `screens`, each with `id`, `purpose`, optional `terminal` and `kind: "confirm"`, and `elements` (`type`, `label`, `target` as a screen id, `back` or `exit`, `primary`, `destructive`). Copy `assets/sample_flow.json`.
+
+| Rule | Flags |
+|------|-------|
+| `dead-end` | A non-terminal screen where nothing leads anywhere |
+| `no-way-back` | A screen (other than the start) with no back, close or exit |
+| `multiple-primary` | More than one primary action on a screen |
+| `steps-over-budget` / `goal-unreachable` | Shortest route for the main task over `--max-steps` (default 5), or no route |
+| `form-over-budget` | More fields on one screen than `--max-fields` (default 6) |
+| `destructive-no-confirm` | Delete/remove-style action not routed through a confirm screen |
+| `unlabeled-icon` | An icon with no label |
+| `no-purpose`, `broken-target` | A screen with no stated purpose; a target that does not exist |
+
+The two budgets are internal heuristics, not published limits: set them to your own. Without a `main_task` the step count is reported as not checked. Exit 0 PASS, 1 FIX n, 2 unusable input (missing file, empty, not an object, no screens, unknown element type, duplicate ids).
+
 ## Quick Start
 
 ```bash
@@ -120,6 +163,7 @@ python3 product-team/product-designer/scripts/design_critique.py \
 |------|-------|--------|------------|
 | `journey_mapper.py` | `--template saas\|ecommerce\|mobile_app` or `--stages file.json` | Emotion curve, stage details, health metrics (average, lowest stage, biggest drops), findings | 0 mapped, 1 a stage at emotion <= 2 has no opportunity, 2 bad input |
 | `usability_scorer.py` | `--sus-responses` CSV (participant, q1-q10) and/or `--task-data` CSV (participant, task, completed, time_seconds, errors); `sample [--out-dir DIR] [--force]` copies a borderline sample there (refuses to overwrite without `--force`) | Per-participant and aggregate SUS with grade, acceptability, spread and per-item averages; per-task completion, mean and median time, errors, severity | 0 SUS >= 68 and no task under 75%, 1 otherwise, 2 bad input |
+| `flow_critique.py` | flow JSON (screens, elements, optional `main_task`), `--max-steps`, `--max-fields` | Screen and element counts, main-task route length, findings with the screen named and a fix | 0 PASS, 1 findings, 2 bad input |
 | `design_critique.py` | `--checklist` or `--answers file.json` | Empty checklist (52 checkpoints), or compliance score, grade, severity distribution, top five priorities, strengths, all issues | 0 checklist or pass, 1 any Critical or grade D/F, 2 bad input |
 
 Each tool prints a FINDINGS block (the quoted input, the rule, a concrete fix) and ends on a
@@ -139,7 +183,7 @@ are not in the checklist. The SUS 68 line is the average reported across publish
 
 `journey_mapper.py --template` prints a labelled starting point, not your data.
 
-All three are stdlib-only, offline and deterministic, and take `--format text|json` (`--json`
+All four are stdlib-only, offline and deterministic, and take `--format text|json` (`--json`
 still works). Missing or out-of-range values exit 2 instead of being filled in: a neutral 3
 silently substituted for a missing SUS answer would move the score. Scales, thresholds and file
 formats are in `references/research-to-design-guide.md`.
@@ -183,6 +227,14 @@ formats are in `references/research-to-design-guide.md`.
    WCAG failures to `engineering/a11y-audit` for a full check.
 
 **Done when:** the critique exits 0, or every Critical issue has an owner and a date.
+
+### Flow critique: catch structural faults in wireframes
+
+1. List every screen with a one-line purpose; add each element's target. Name the main task's start and goal.
+2. Run `flow_critique.py`; fix dead ends and missing exits first, since they strand users.
+3. Cut steps and fields to the budget the team agreed, then rerun until PASS.
+
+**Done when:** exit 0, or each remaining finding has a written reason to stay.
 
 ### Before and after a redesign
 
@@ -241,6 +293,7 @@ reviewed.
 |------|---------|
 | `scripts/journey_mapper.py` | Journey map, health metrics, low-point findings |
 | `scripts/usability_scorer.py` | SUS and task metrics with a pass line |
+| `scripts/flow_critique.py` | Wireframe flow structure critique |
 | `scripts/design_critique.py` | Heuristic checklist and severity-ranked critique |
 | `references/research-to-design-guide.md` | Severity scale, SUS bands, task thresholds, input formats, sample sizes |
 | `references/heuristics.json` | Checklist wording: 10 heuristics, 3 accessibility groups, severity scale |
@@ -251,6 +304,8 @@ reviewed.
 | `assets/sample_sus.csv`, `assets/sample_tasks.csv` | Sound test: SUS 80.4, all tasks 100% (exit 0) |
 | `assets/sample_sus_flawed.csv`, `assets/sample_tasks_flawed.csv` | Failing test: SUS 44.6, checkout 40% (exit 1) |
 | `assets/sample_sus_borderline.csv`, `assets/sample_tasks_borderline.csv` | Source for `sample`, which copies them to `--out-dir` (default: current directory) as `sample_sus.csv` / `sample_tasks.csv`, refusing to overwrite unless `--force`: SUS 67.5, just under the line (exit 1) |
+| `assets/sample_flow.json`, `assets/sample_flow_flawed.json` | Sound flow (exit 0); flow with 8 findings (exit 1) |
+| `assets/malformed_flow.json` | Empty screens list (exit 2) |
 | `assets/sample_critique_answers.json` | Sound critique: 94.2%, grade A (exit 0) |
 | `assets/sample_critique_answers_flawed.json` | Failing critique: 61.5%, five Critical issues (exit 1) |
 | `assets/malformed_journey.json`, `malformed_sus.csv`, `malformed_tasks.csv`, `malformed_critique_answers.json` | Broken or invented input (exit 2) |
@@ -277,6 +332,7 @@ reviewed.
 - SUS scoring and task metrics from usability sessions, with a pass line
 - Heuristic critique with severity ranking and a short accessibility pass
 - Usability test planning
+- Structural flow critique: dead ends, exits, competing primaries, step and field budgets, unconfirmed destructive actions
 
 **Out of Scope:**
 - Visual direction, palettes, type and tokens (`product-team/design-direction`)
@@ -290,3 +346,15 @@ reviewed.
 - SUS bands are simplified; quote the number. Small samples give wide ranges.
 - The critique scores what a reviewer marked. It finds nothing on its own; its value is a
   consistent checklist and an honest severity order.
+- The flow critique reads structure only (targets, counts, labels); it cannot judge layout, wording quality or visual hierarchy.
+- Step and field budgets are internal heuristics; results depend on the flow file describing the real design.
+- Destructive detection uses an explicit `destructive` flag plus a short label word list (delete, remove, erase, discard, cancel plan); other wording needs the flag.
+- All tools are offline and stdlib-only; none replaces testing with real users.
+
+## Most damaging mistakes
+
+- Reporting a score or grade worked out by hand instead of the tool's printed verdict.
+- Marking checkpoints that cannot be judged at prototype fidelity as passed instead of unanswered.
+- Shipping a flow with a dead end or an unconfirmed destructive action because the happy path looked fine.
+- Setting a step or field budget after seeing the result, so the flow always passes.
+

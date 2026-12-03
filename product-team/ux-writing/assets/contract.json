@@ -1,0 +1,235 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/uxw_cli.py",
+    "scripts/uxw_extract.py",
+    "scripts/uxw_markup.py",
+    "scripts/uxw_model.py",
+    "scripts/uxw_rules.py",
+    "scripts/uxw_strings.py",
+    "scripts/uxw_style.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_checkout.html",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/flawed_checkout.html",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/malformed_checkout.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_Settings.tsx",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/flawed_Settings.tsx",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/malformed_Settings.tsx"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_strings.json",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/flawed_strings.json",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/malformed_strings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_Plans.vue",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/flawed_Plans.vue",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/malformed_Plans.vue"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_strings.yml",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/flawed_strings.yml",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/flawed_checkout.html",
+        "--glossary",
+        "assets/sample_glossary.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/flawed_strings.json",
+        "--glossary",
+        "assets/sample_glossary.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_checkout.html",
+        "assets/sample_strings.json",
+        "--glossary",
+        "assets/sample_glossary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_checkout.html",
+        "--budget",
+        "button=10",
+        "--budget",
+        "link=8"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_checkout.html",
+        "--case",
+        "title"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_audit.py",
+      "args": [
+        "assets/sample_checkout.html",
+        "--glossary",
+        "assets/malformed_glossary.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/voice_sheet.py",
+      "args": [
+        "assets/sample_glossary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/voice_sheet.py",
+      "args": [
+        "assets/flawed_glossary.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/voice_sheet.py",
+      "args": [
+        "assets/malformed_glossary.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/voice_sheet.py",
+      "args": [
+        "assets/flawed_glossary.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/voice_sheet.py",
+      "args": [
+        "assets/sample_glossary.json",
+        "--output",
+        "voice-sheet.md"
+      ],
+      "exit": 0
+    }
+  ]
+}

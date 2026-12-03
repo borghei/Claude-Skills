@@ -1,0 +1,24 @@
+{
+  "_meta": {
+    "note": "Internal heuristic word lists of claims that marketplaces restrict or that invite listing removal. They are starting points, not a legal or policy opinion. Each marketplace's current prohibited-claims policy (Amazon restricted products and claims policies, Etsy prohibited items and seller policy, Shopify acceptable use plus the payment provider's rules) decides what is allowed; check it before you publish. Add or remove phrases with --claims your_claims.json (same shape; categories you give replace the built-in category of the same name).",
+    "checked": "2026-12"
+  },
+  "categories": {
+    "health": {
+      "why": "medical or health-benefit claims are restricted unless the product is cleared for them",
+      "phrases": ["cure", "cures", "treat", "treats", "heal", "heals", "prevent", "prevents", "relieves pain", "relieve pain", "relieves headaches", "pain relief", "anti-inflammatory", "clinically proven", "fda approved", "detox", "detoxify", "boosts immunity", "kills germs", "antibacterial", "anti-bacterial", "doctor recommended"]
+    },
+    "superlative": {
+      "why": "unsupported superlatives are treated as unverifiable claims",
+      "phrases": ["best", "#1", "number one", "no. 1", "top rated", "top-rated", "world's best", "perfect", "ultimate", "greatest", "unbeatable", "award winning", "award-winning"]
+    },
+    "guarantee": {
+      "why": "guarantee and warranty language needs terms you can honour and the platform may restrict it in the title",
+      "phrases": ["guarantee", "guaranteed", "money back", "money-back", "100% satisfaction", "risk free", "risk-free", "lifetime warranty"]
+    },
+    "promo": {
+      "why": "price and promotion wording is restricted in titles and descriptions and goes stale",
+      "phrases": ["sale", "discount", "free shipping", "cheap", "limited time", "bestseller", "best seller", "on sale"]
+    }
+  }
+}

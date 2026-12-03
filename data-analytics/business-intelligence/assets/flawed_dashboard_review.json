@@ -1,0 +1,14 @@
+{
+  "title": "Everything Board",
+  "tiles": [
+    {"metric": "Revenue", "definition": "SUM(invoice_amount)", "chart_type": "3d column", "axis_starts_at_zero": false, "has_target": false, "comparison_period": "vs prior month"},
+    {"metric": "Revenue", "definition": "SUM(invoice_amount) - SUM(refunds)", "chart_type": "line", "has_target": true, "comparison_period": "YoY"},
+    {"metric": "Orders vs Revenue", "definition": "orders and revenue plotted together", "chart_type": "dual axis line", "has_target": true},
+    {"metric": "Sales by Product", "definition": "net revenue by product", "chart_type": "pie", "slices": 9, "has_target": true, "comparison_period": "vs prior month"},
+    {"metric": "Churn", "chart_type": "line", "has_target": false},
+    {"metric": "NPS", "definition": "promoters minus detractors", "chart_type": "gauge", "has_target": true, "comparison_period": "vs prior quarter"},
+    {"metric": "Leads", "definition": "new leads", "chart_type": "bar", "has_target": true, "comparison_period": "vs prior month"},
+    {"metric": "Headcount", "definition": "active employees", "chart_type": "line", "has_target": true, "comparison_period": "YoY"},
+    {"metric": "Tickets", "definition": "opened support tickets", "chart_type": "bar", "has_target": true, "comparison_period": "vs prior month"}
+  ]
+}

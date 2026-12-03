@@ -8,6 +8,12 @@ For the complete version history and release notes, see [CHANGELOG.md](https://g
 
 ## Current Version
 
+**v5.1.0** (December 2026)
+
+- 8 new skills: UX writing, case studies, local SEO, newsletters, community marketing, marketplace listings, data storytelling and survey analysis
+- New tools in 4 skills: LinkedIn Ads checker (paid-ads), dashboard reviewer (business-intelligence), flow critique (product-designer) and review mining (copywriting)
+- Four agents now use them: cs-data-analyst, cs-content-strategist, cs-growth-marketer and cs-design-lead
+
 **v5.0.1** (December 2026)
 
 - Sample audit logs for `secrets-vault-manager` and `security-audit` ship again, so both skills pass their sample runs on a fresh install

@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/story_core.py",
+    "scripts/figure_index.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/number_checker.py",
+      "args": [
+        "assets/sample_results.csv",
+        "assets/sample_draft.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/number_checker.py",
+      "args": [
+        "assets/sample_results.csv",
+        "assets/flawed_numbers_draft.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/number_checker.py",
+      "args": [
+        "assets/malformed_results.csv",
+        "assets/sample_draft.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/number_checker.py",
+      "args": [
+        "assets/sample_results.csv",
+        "assets/malformed_draft.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/number_checker.py",
+      "args": [
+        "assets/malformed_results.json",
+        "assets/sample_draft.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/number_checker.py",
+      "args": [
+        "assets/sample_results.csv",
+        "assets/flawed_numbers_draft.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/finding_checker.py",
+      "args": [
+        "assets/sample_story_draft.md",
+        "--data",
+        "assets/sample_survey.csv",
+        "--design",
+        "observational"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/finding_checker.py",
+      "args": [
+        "assets/flawed_story_draft.md",
+        "--data",
+        "assets/flawed_survey.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/finding_checker.py",
+      "args": [
+        "assets/malformed_draft.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/finding_checker.py",
+      "args": [
+        "assets/sample_story_draft.md",
+        "--data",
+        "assets/malformed_results.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/finding_checker.py",
+      "args": [
+        "assets/flawed_story_draft.md",
+        "--data",
+        "assets/flawed_survey.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/chart_recommender.py",
+      "args": [
+        "assets/sample_regions.csv",
+        "--spec",
+        "assets/sample_chart_spec.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/chart_recommender.py",
+      "args": [
+        "assets/sample_regions.csv",
+        "--spec",
+        "assets/flawed_chart_spec.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/chart_recommender.py",
+      "args": [
+        "assets/sample_regions.csv",
+        "--spec",
+        "assets/malformed_chart_spec.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/chart_recommender.py",
+      "args": [
+        "assets/malformed_results.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/chart_recommender.py",
+      "args": [
+        "assets/sample_results.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/chart_recommender.py",
+      "args": [
+        "assets/sample_regions.csv",
+        "--spec",
+        "assets/flawed_chart_spec.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/sample_listing.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/flawed_listing.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/malformed_listing.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/flawed_listing.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/sample_etsy_listing.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/flawed_etsy_listing.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/sample_shopify_listing.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/flawed_shopify_listing.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/listing_optimizer.py",
+      "args": [
+        "assets/flawed_shopify_listing.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

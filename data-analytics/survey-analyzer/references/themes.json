@@ -1,0 +1,11 @@
+{
+  "_note": "Starter keyword lists for open-text theme counts. Each keyword matches the start of a word, case-insensitive ('price' also finds 'prices'). Edit freely: add the words your respondents use, then run survey_results.py with --themes. A response can match several themes.",
+  "themes": {
+    "price": ["price", "pricing", "expensive", "cost", "cheap", "afford", "fees", "discount", "value for money"],
+    "support": ["support", "help desk", "customer service", "agent", "response time", "ticket", "waited"],
+    "ease of use": ["easy", "simple", "confus", "intuitive", "complicated", "hard to", "difficult", "clunky"],
+    "speed and reliability": ["slow", "fast", "crash", "bug", "went down", "outage", "reliab", "lag", "loading"],
+    "features": ["feature", "missing", "wish", "would like", "integration", "export", "option"],
+    "praise": ["love", "great", "excellent", "helpful", "recommend", "happy", "perfect"]
+  }
+}

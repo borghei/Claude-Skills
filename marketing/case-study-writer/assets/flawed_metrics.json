@@ -1,0 +1,5 @@
+[
+  {"metric": "Invoice dispute resolution time", "after": 6, "unit": "days", "source": "dispute log"},
+  {"metric": "Freight invoices matched automatically", "before": 22, "after": 81, "unit": "%", "period": "Q2 2026"},
+  {"metric": "Monthly overcharge recovered", "before": 4200, "after": "n/a", "unit": "USD", "period": "Q2 2026", "source": "finance ledger"}
+]
