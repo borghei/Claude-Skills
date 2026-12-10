@@ -6,7 +6,7 @@
   "website": "https://borghei.github.io/Claude-Skills",
   "author": "borghei",
   "license": "MIT + Commons Clause",
-  "total_skills": 411,
+  "total_skills": 412,
   "updated": "2026-12-03",
   "domains": {
     "business-growth": {
@@ -30,7 +30,7 @@
       "tools": 4
     },
     "engineering": {
-      "count": 100,
+      "count": 101,
       "tools": 325
     },
     "finance": {
@@ -885,6 +885,27 @@
       "tools": 3,
       "has_references": true,
       "has_assets": true
+    },
+    {
+      "name": "floo",
+      "description": "Build and run production web apps on Floo through its MCP server: hosting, managed Postgres, auth, scheduled jobs, storage, secrets, and logs. Use when deploying an agent-built app to production, adding Floo as the MCP platform in an agent workflow, or moving a prototype onto managed hosting with a database.",
+      "path": "engineering/floo/SKILL.md",
+      "domain": "engineering",
+      "category": "engineering",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT + Commons Clause",
+      "tags": [
+        "floo",
+        "deployment",
+        "hosting",
+        "postgres",
+        "mcp",
+        "internal-tools"
+      ],
+      "tools": 0,
+      "has_references": false,
+      "has_assets": false
     },
     {
       "name": "focused-fix",
