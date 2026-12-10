@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "generated_at": "2026-12-03T19:10:56+00:00",
   "repository": "claude-skills",
-  "skill_count": 411,
+  "skill_count": 412,
   "domain_count": 21,
   "domains": [
     "business-growth",
@@ -701,6 +701,24 @@
       "path": "engineering/feature-flags-architect",
       "has_scripts": true,
       "has_references": true
+    },
+    {
+      "name": "floo",
+      "domain": "engineering",
+      "description": "Build and run production web apps on Floo through its MCP server: hosting, managed Postgres, auth, scheduled jobs, storage, secrets, and logs. Use when deploying an agent-built app to production, adding Floo as the MCP platform in an agent workflow, or moving a prototype onto managed hosting with a database.",
+      "tags": [
+        "floo",
+        "deployment",
+        "hosting",
+        "postgres",
+        "mcp",
+        "internal-tools"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-09",
+      "path": "engineering/floo",
+      "has_scripts": false,
+      "has_references": false
     },
     {
       "name": "focused-fix",
