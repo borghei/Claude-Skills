@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-03T19:10:56+00:00",
+  "generated_at": "2026-12-14T23:04:48+00:00",
   "repository": "claude-skills",
-  "skill_count": 411,
+  "skill_count": 412,
   "domain_count": 21,
   "domains": [
     "business-growth",
@@ -5826,6 +5826,23 @@
       "path": "data-analytics/ml-ops-engineer",
       "has_scripts": true,
       "has_references": false
+    },
+    {
+      "name": "source-cited-metrics",
+      "domain": "data-analytics",
+      "description": "Cite the system, period and retrieval time behind every business number, and reconcile conflicts between tools. Use when reporting revenue, signups, spend, traffic or other business metrics from connected tools.",
+      "tags": [
+        "metrics",
+        "data-provenance",
+        "reconciliation",
+        "reporting",
+        "citations"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-14",
+      "path": "data-analytics/source-cited-metrics",
+      "has_scripts": true,
+      "has_references": true
     },
     {
       "name": "statistical-analyst",

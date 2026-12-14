@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "updated": "2026-12-03T19:10:56+00:00",
-  "total_skills": 411,
+  "updated": "2026-12-14T23:04:48+00:00",
+  "total_skills": 412,
   "skills": [
     {
       "name": "a11y-audit",
@@ -6015,6 +6015,23 @@
         "pipelines",
         "monitoring",
         "feature-store"
+      ]
+    },
+    {
+      "name": "source-cited-metrics",
+      "description": "Cite the system, period and retrieval time behind every business number, and reconcile conflicts between tools. Use when reporting revenue, signups, spend, traffic or other business metrics from connected tools.",
+      "domain": "data-analytics",
+      "path": "data-analytics/source-cited-metrics/SKILL.md",
+      "tools": [
+        "citation_audit.py",
+        "reconcile_bridge.py"
+      ],
+      "tags": [
+        "metrics",
+        "data-provenance",
+        "reconciliation",
+        "reporting",
+        "citations"
       ]
     },
     {
