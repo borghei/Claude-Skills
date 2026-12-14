@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/citation_audit.py",
+      "args": ["assets/sample_claims.json", "--as-of", "2026-12-14"],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/citation_audit.py",
+      "args": ["assets/flawed_claims.json", "--as-of", "2026-12-14"],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/citation_audit.py",
+      "args": ["assets/malformed_claims.json", "--as-of", "2026-12-14"],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/citation_audit.py",
+      "args": ["assets/flawed_claims.json", "--as-of", "2026-12-14", "--format", "json"],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/reconcile_bridge.py",
+      "args": ["assets/sample_bridge.json"],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/reconcile_bridge.py",
+      "args": ["assets/flawed_bridge.json"],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/reconcile_bridge.py",
+      "args": ["assets/malformed_bridge.json"],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/reconcile_bridge.py",
+      "args": ["assets/flawed_bridge.json", "--format", "json"],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

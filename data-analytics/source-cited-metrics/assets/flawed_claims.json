@@ -1,0 +1,65 @@
+{
+  "as_of": "2026-12-14",
+  "organization": "Acme Robotics",
+  "claims": [
+    {
+      "metric": "MRR",
+      "value": 48200,
+      "unit": "USD",
+      "period_start": "2026-11-01",
+      "period_end": "2026-11-30",
+      "source_system": "Stripe",
+      "source_kind": "billing",
+      "retrieved_at": "2026-12-14T09:12:00Z",
+      "query": "active subscriptions as of 2026-11-30, monthly plus annual/12",
+      "derived": false
+    },
+    {
+      "metric": "MRR",
+      "value": 51200,
+      "unit": "USD",
+      "period_start": "2026-11-01",
+      "period_end": "2026-11-30",
+      "source_system": "QuickBooks",
+      "source_kind": "accounting",
+      "retrieved_at": "2026-12-13T14:05:00Z",
+      "query": "subscription income accounts, November 2026, accrual basis",
+      "derived": false
+    },
+    {
+      "metric": "Net revenue",
+      "value": 89500,
+      "unit": "USD",
+      "period_start": "2026-11-01",
+      "period_end": "2026-11-30",
+      "source_system": "Finance sheet",
+      "source_kind": "spreadsheet",
+      "retrieved_at": "2026-10-01T10:00:00Z",
+      "derived": false
+    },
+    {
+      "metric": "Activation rate",
+      "value": 0.4219,
+      "unit": "ratio",
+      "period_start": "2026-11-01",
+      "period_end": "2026-11-30",
+      "source_system": "Postgres (app db)",
+      "source_kind": "app_database",
+      "retrieved_at": "2026-12-14T08:43:00Z",
+      "query": "activated users / signups for the same cohort period",
+      "derived": true
+    },
+    {
+      "metric": "Pipeline value",
+      "value": 240000,
+      "unit": "USD",
+      "period_start": "2026-12-01",
+      "period_end": "2026-12-31",
+      "source_system": "HubSpot",
+      "source_kind": "crm",
+      "retrieved_at": "2026-12-14T08:44:00Z",
+      "query": "sum(amount) where stage not in (closed_won, closed_lost)",
+      "derived": false
+    }
+  ]
+}

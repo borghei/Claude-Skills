@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-03T19:10:56+00:00",
-  "skill_count": 411,
+  "generated_at": "2026-12-14T23:04:48+00:00",
+  "skill_count": 412,
   "domain_count": 21,
   "skills": [
     {
@@ -14194,6 +14194,43 @@
       "tools_count": 3,
       "has_scripts": true,
       "has_references": false,
+      "has_assets": true
+    },
+    {
+      "name": "source-cited-metrics",
+      "domain": "data-analytics",
+      "description": "Cite the system, period and retrieval time behind every business number, and reconcile conflicts between tools. Use when reporting revenue, signups, spend, traffic or other business metrics from connected tools.",
+      "tags": [
+        "metrics",
+        "data-provenance",
+        "reconciliation",
+        "reporting",
+        "citations"
+      ],
+      "version": "1.0.0",
+      "updated": "2026-12-14",
+      "author": "borghei",
+      "license": "MIT + Commons Clause",
+      "category": "data-analytics",
+      "subdomain": "",
+      "path": "data-analytics/source-cited-metrics",
+      "files": [
+        "SKILL.md",
+        "assets/contract.json",
+        "assets/flawed_bridge.json",
+        "assets/flawed_claims.json",
+        "assets/malformed_bridge.json",
+        "assets/malformed_claims.json",
+        "assets/sample_bridge.json",
+        "assets/sample_claims.json",
+        "references/metric-owner-map.md",
+        "scripts/citation_audit.py",
+        "scripts/reconcile_bridge.py"
+      ],
+      "size_bytes": 48240,
+      "tools_count": 2,
+      "has_scripts": true,
+      "has_references": true,
       "has_assets": true
     },
     {

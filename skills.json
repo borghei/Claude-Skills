@@ -1,13 +1,13 @@
 {
   "name": "claude-skills",
-  "description": "The Universal AI Skills Library — 411 production-ready skills across 21 domains. Project Management is the most-used domain (74 skills).",
+  "description": "The Universal AI Skills Library — 412 production-ready skills across 21 domains. Project Management is the most-used domain (74 skills).",
   "version": "5.1.0",
   "repository": "https://github.com/borghei/Claude-Skills",
   "website": "https://borghei.github.io/Claude-Skills",
   "author": "borghei",
   "license": "MIT + Commons Clause",
-  "total_skills": 411,
-  "updated": "2026-12-03",
+  "total_skills": 412,
+  "updated": "2026-12-14",
   "domains": {
     "business-growth": {
       "count": 21,
@@ -22,8 +22,8 @@
       "tools": 96
     },
     "data-analytics": {
-      "count": 8,
-      "tools": 35
+      "count": 9,
+      "tools": 37
     },
     "documents": {
       "count": 4,
@@ -6903,6 +6903,26 @@
       ],
       "tools": 3,
       "has_references": false,
+      "has_assets": true
+    },
+    {
+      "name": "source-cited-metrics",
+      "description": "Cite the system, period and retrieval time behind every business number, and reconcile conflicts between tools. Use when reporting revenue, signups, spend, traffic or other business metrics from connected tools.",
+      "path": "data-analytics/source-cited-metrics/SKILL.md",
+      "domain": "data-analytics",
+      "category": "data-analytics",
+      "subdomain": "",
+      "version": "1.0.0",
+      "license": "MIT + Commons Clause",
+      "tags": [
+        "metrics",
+        "data-provenance",
+        "reconciliation",
+        "reporting",
+        "citations"
+      ],
+      "tools": 2,
+      "has_references": true,
       "has_assets": true
     },
     {

@@ -1,0 +1,7 @@
+{
+  "metric": "Revenue",
+  "left": {
+    "system": "Stripe",
+    "value": "not a number"
+  }
+}
