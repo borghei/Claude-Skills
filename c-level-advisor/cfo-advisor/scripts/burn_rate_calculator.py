@@ -11,6 +11,7 @@ import json
 import os
 import sys
 from datetime import date, timedelta
+from decimal import Decimal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cfo_common import InputError, load_object, money, num, run  # noqa: E402
@@ -58,9 +59,10 @@ def calculate(data):
 
     derived = None
     if headcount and salary and non_people is not None:
-        derived = headcount * salary + non_people
+        payroll = Decimal(str(headcount)) * Decimal(str(salary))
+        derived = float(payroll + Decimal(str(non_people)))
         if people is None:
-            people = headcount * salary
+            people = float(payroll)
     if exp is None:
         if derived is None:
             raise InputError("need 'monthly_expenses', or 'headcount' + 'avg_fully_loaded_salary' + 'non_people_monthly'")
@@ -79,12 +81,14 @@ def calculate(data):
     if people is not None and people > exp:
         raise InputError("people cost exceeds total monthly expenses")
 
-    net = exp - rev
-    runway = cash / net if net > 0 else None
+    # Equal cent offsets must cancel before comparing unrounded runway to the triggers.
+    net_decimal = Decimal(str(exp)) - Decimal(str(rev))
+    runway = Decimal(str(cash)) / net_decimal if net_decimal > 0 else None
+    net = float(net_decimal)
     cs = {
         "cash_balance": cash, "monthly_revenue": rev, "gross_burn": round(exp), "net_burn": round(net),
         "people_cost": round(people) if people is not None else None,
-        "runway_months": round(runway, 1) if runway is not None else None,
+        "runway_months": round(float(runway), 1) if runway is not None else None,
         "burning_cash": net > 0,
     }
 
