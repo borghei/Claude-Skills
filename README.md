@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Claude Skills</h1>
-<p align="center"><b>411 skills that turn your AI assistant into a specialist: board prep, product planning, compliance audits, code review, marketing and the rest of the business.</b></p>
+<p align="center"><b>412 skills that turn your AI assistant into a specialist: board prep, product planning, compliance audits, code review, marketing and the rest of the business.</b></p>
 
 <p align="center">
   <a href="https://github.com/borghei/Claude-Skills/stargazers"><img src="https://img.shields.io/github/stars/borghei/Claude-Skills?style=social" alt="GitHub Stars"></a>
@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Works_with-11_AI_assistants-orange.svg" alt="Works with 11 AI assistants">
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/Skills-411-brightgreen.svg" alt="411 Skills">
+  <img src="https://img.shields.io/badge/Skills-412-brightgreen.svg" alt="412 Skills">
   <img src="https://img.shields.io/badge/Domains-21-blue.svg" alt="21 Domains">
   <img src="https://img.shields.io/badge/Agents-16-purple.svg" alt="16 Agents">
   <img src="https://img.shields.io/badge/Python_Tools-1,099-informational.svg" alt="1,099 Python Tools">
