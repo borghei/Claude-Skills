@@ -1,0 +1,19 @@
+{
+  "note": "Fictional example of an intake too thin to match. Used by the contract runs to exercise exit code 1.",
+  "answers": {
+    "outcome_urgency": "I would like more money at some point.",
+    "first_proof": "Not sure.",
+    "constraints": "Some time available, no plans.",
+    "assets": "I am okay at things in general.",
+    "past_attempts": "Nothing really.",
+    "boundaries": "Nothing special.",
+    "reachable_buyers": "People I know.",
+    "work_preferences": "Anything that works.",
+    "market_tolerance": "Maybe.",
+    "accountability": "Not sure."
+  },
+  "signals": {
+    "weekly_hours": 4,
+    "budget_usd": 0
+  }
+}

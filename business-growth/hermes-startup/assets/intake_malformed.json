@@ -1,0 +1,7 @@
+{
+  "note": "Unusable example: most intake answers are missing, so the matcher exits 2.",
+  "answers": {
+    "outcome_urgency": "One paying customer.",
+    "first_proof": "One stranger pays."
+  }
+}

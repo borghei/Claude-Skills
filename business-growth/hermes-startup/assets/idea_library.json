@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "note": "Ten potential directions. Any three returned by the matcher are a sample, not a ranking, and demand is always unverified until a real buyer responds.",
+  "ideas": [
+    {
+      "id": "document-cleanup",
+      "title": "Done-for-you document cleanup",
+      "what": "One narrow document type (CVs, grant applications, SOPs, pitch one-pagers) cleaned up to a fixed standard and returned in 48 hours.",
+      "buyer": "People who must submit a document and have no time to polish it.",
+      "first_proof": "One paid cleanup delivered and accepted without rework.",
+      "demand_test": "Offer the cleanup to five people who already have the document in progress; pass if one pays before you build anything.",
+      "tags": ["writing", "editing", "documents", "cv", "resume", "report", "proofread", "english", "admin", "detail"],
+      "needs": ["hours_medium"],
+      "time_to_first_result": "1-3 days",
+      "boundary_flags": []
+    },
+    {
+      "id": "niche-research-brief",
+      "title": "Paid research brief for one narrow buyer group",
+      "what": "A short, sourced brief answering one recurring question for a specific group (a licensing step, a supplier comparison, a local rule).",
+      "buyer": "A group you can already reach that keeps asking the same expensive question.",
+      "first_proof": "One brief sold to a stranger from that group, not a friend.",
+      "demand_test": "Publish the question and the table of contents to the group; pass if two people ask the price or one prepays.",
+      "tags": ["research", "analysis", "writing", "industry", "knowledge", "reading", "report", "sourcing", "compare"],
+      "needs": ["hours_medium"],
+      "time_to_first_result": "3-7 days",
+      "boundary_flags": []
+    },
+    {
+      "id": "local-admin-automation",
+      "title": "Small admin automation for a local business",
+      "what": "A fixed-scope setup that removes one manual chore (quote follow-ups, invoice reminders, booking confirmations) for a business you can name.",
+      "buyer": "Owner-operated local businesses in a trade you already know.",
+      "first_proof": "One owner pays for the setup and confirms the chore stopped being manual.",
+      "demand_test": "Ask three owners what they still do by hand; pass if one asks you to fix it and agrees to a small fixed fee.",
+      "tags": ["automation", "spreadsheet", "local", "business", "operations", "excel", "sheets", "no-code", "workflow", "admin"],
+      "needs": ["hours_medium"],
+      "time_to_first_result": "3-10 days",
+      "boundary_flags": ["no_outreach"]
+    },
+    {
+      "id": "spreadsheet-repair",
+      "title": "Spreadsheet repair and dashboard service",
+      "what": "A broken or ad-hoc spreadsheet rebuilt to a clean standard: one source of truth, sensible formulas, a one-page summary.",
+      "buyer": "Small teams whose reporting breaks every month.",
+      "first_proof": "One paid rebuild where the buyer stops maintaining a parallel copy.",
+      "demand_test": "Offer a free five-minute diagnosis of one sheet; pass if two of five buyers ask for the paid fix.",
+      "tags": ["excel", "sheets", "spreadsheet", "data", "numbers", "accounting", "reporting", "dashboard", "analysis"],
+      "needs": ["hours_low"],
+      "time_to_first_result": "1-3 days",
+      "boundary_flags": []
+    },
+    {
+      "id": "verified-lead-list",
+      "title": "Hand-verified lead list for one niche",
+      "what": "A short list of named prospects in one niche, each checked by hand against stated criteria, with the source of every row.",
+      "buyer": "A small operator selling to that niche who has no time to build lists.",
+      "first_proof": "One paid list where the buyer contacts at least one row and confirms it was accurate.",
+      "demand_test": "Deliver five verified rows free to one operator; pass if they ask for the paid batch.",
+      "tags": ["research", "outreach", "sales", "leads", "lists", "prospecting", "crm", "niche"],
+      "needs": ["hours_medium"],
+      "time_to_first_result": "2-5 days",
+      "boundary_flags": []
+    },
+    {
+      "id": "workflow-template-pack",
+      "title": "Specialized template pack for one workflow",
+      "what": "A small pack of ready-to-use files (templates, checklists, calculators) for a workflow you already run well.",
+      "buyer": "People starting the same workflow who would rather not design it.",
+      "first_proof": "One stranger pays for the pack and reports using at least one file.",
+      "demand_test": "Post the one most useful file free; pass if three people ask for the rest or one prepays.",
+      "tags": ["template", "design", "organised", "organize", "checklist", "course", "teach", "system", "planning", "writing"],
+      "needs": ["hours_low"],
+      "time_to_first_result": "3-7 days",
+      "boundary_flags": []
+    },
+    {
+      "id": "paid-walkthrough",
+      "title": "Paid one-to-one walkthrough on a skill you already teach",
+      "what": "A bounded 45-minute session where you take one person through one specific task they are stuck on, with a written recap.",
+      "buyer": "Beginners one step behind you who prefer a person to a tutorial.",
+      "first_proof": "One paid session where the buyer completes the task themselves afterwards.",
+      "demand_test": "Offer three slots at a stated price in the group where those beginners already are; pass if one pays.",
+      "tags": ["teaching", "coaching", "tutoring", "language", "mentor", "explain", "training", "helping", "students"],
+      "needs": ["hours_low"],
+      "time_to_first_result": "1-3 days",
+      "boundary_flags": ["no_calls"]
+    },
+    {
+      "id": "document-localization",
+      "title": "Small translation or localization job for one document type",
+      "what": "One document type (product listings, contracts summaries, subtitles) translated into your stronger language with a consistent glossary.",
+      "buyer": "Small sellers or teams expanding into that language market.",
+      "first_proof": "One paid translation where the buyer publishes it without a second translator.",
+      "demand_test": "Translate one short sample for a seller who is already expanding; pass if they pay for the full document.",
+      "tags": ["language", "translation", "bilingual", "chinese", "japanese", "spanish", "malay", "indonesian", "localization", "subtitles"],
+      "needs": ["hours_low"],
+      "time_to_first_result": "1-4 days",
+      "boundary_flags": []
+    },
+    {
+      "id": "recording-to-asset",
+      "title": "Turn one expert's recordings into a clean written asset",
+      "what": "Recordings or long notes turned into a structured guide, checklist or summary that the expert can hand to clients.",
+      "buyer": "A practitioner with a backlog of recordings and no time to write.",
+      "first_proof": "One paid conversion the practitioner sends to a client.",
+      "demand_test": "Convert one short recording free for one practitioner; pass if they ask for the paid set.",
+      "tags": ["video", "audio", "transcription", "content", "writing", "podcast", "notes", "summary", "content"],
+      "needs": ["hours_low"],
+      "time_to_first_result": "2-5 days",
+      "boundary_flags": []
+    },
+    {
+      "id": "store-listing-fix",
+      "title": "Product listing fix for small online sellers",
+      "what": "One store's listings rewritten to a fixed standard: title, description, attributes and one keyword map per listing.",
+      "buyer": "Small marketplace sellers with a handful of slow listings.",
+      "first_proof": "One paid rewrite where the seller publishes it without edits.",
+      "demand_test": "Rewrite one listing free for a seller you can reach; pass if they pay for three more.",
+      "tags": ["ecommerce", "shop", "store", "product", "etsy", "shopify", "amazon", "copy", "listing", "seller"],
+      "needs": ["hours_low"],
+      "time_to_first_result": "1-4 days",
+      "boundary_flags": []
+    }
+  ]
+}

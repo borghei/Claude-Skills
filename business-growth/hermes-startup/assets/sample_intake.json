@@ -1,0 +1,21 @@
+{
+  "note": "Fictional example used in the skill documentation. Answers are illustrative, not a customer.",
+  "answers": {
+    "outcome_urgency": "I want one real paying customer this quarter because my hours at work are being cut.",
+    "first_proof": "One stranger pays for an edit without asking for a discount.",
+    "constraints": "About 5 hours a week this month and I can spend USD 40 on tools.",
+    "assets": "I write and edit reports at work; colleagues ask me to proofread CVs and grant applications. I keep my own budget spreadsheets and clean them up for fun.",
+    "past_attempts": "I made a template pack once but never showed it to a buyer.",
+    "boundaries": "No cold outreach to strangers and no legal or medical advice.",
+    "reachable_buyers": "A regional Etsy seller group and two former colleagues who run small shops.",
+    "work_preferences": "I like editing, writing and spreadsheet work; I avoid cold selling and phone calls.",
+    "market_tolerance": "Yes, I am willing to face rejection and silence to learn what works.",
+    "accountability": "I post a weekly update in a small group chat."
+  },
+  "signals": {
+    "weekly_hours": 5,
+    "budget_usd": 40,
+    "calls_ok": false,
+    "cold_outreach_ok": false
+  }
+}
